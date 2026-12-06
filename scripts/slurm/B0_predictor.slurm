@@ -21,4 +21,4 @@ if [[ "${4:-}" == packing ]]; then
     "${DECISIONLIFT_PYTHON:?}" -m decisionlift.platform.vsc.benchmark_jobs --check-gpu-packing --model "$DECISIONLIFT_MODEL"
     exit
 fi
-decisionlift_run "${DECISIONLIFT_MONITOR_PYTHON:?}" -m decisionlift.platform.vsc.monitor -- "${DECISIONLIFT_PYTHON:?}" -m decisionlift.evaluations.common.predictor_contracts --model "$DECISIONLIFT_MODEL" --execute
+decisionlift_run "${DECISIONLIFT_MONITOR_PYTHON:?}" -m decisionlift.platform.vsc.monitor --host-step -- "${DECISIONLIFT_PYTHON:?}" -m decisionlift.evaluations.common.predictor_contracts --model "$DECISIONLIFT_MODEL" --execute

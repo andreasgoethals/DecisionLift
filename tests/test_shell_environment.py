@@ -345,7 +345,9 @@ def test_all_monitored_jobs_separate_host_monitor_from_workload_interpreter():
             prefix = 'decisionlift_run "${DECISIONLIFT_MONITOR_PYTHON:?}" -m decisionlift.platform.vsc.monitor '
             assert call.lstrip().startswith(prefix)
             expected_flags = ("--host-step -- " if script.name in {
-                "B0_predictor_cpu.slurm", "prepare_tar.slurm", "A0_robustness.slurm", "A2_robustness.slurm", "A2_meaning_swap.slurm"} else "-- ")
+                "B0_predictor.slurm", "B0_predictor_cpu.slurm", "benchmark_array.slurm",
+                "prepare_tar.slurm", "A0_robustness.slurm", "A2_robustness.slurm", "A2_meaning_swap.slurm",
+            } else "-- ")
             assert call.lstrip()[len(prefix):].startswith(expected_flags)
             assert '-- "${DECISIONLIFT_PYTHON:?}" -m ' in call
             monitored.append(script.name)
