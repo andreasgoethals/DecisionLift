@@ -145,16 +145,19 @@ def test_new_generation_has_own_container_path_and_fixed_runtime(isolated_output
 
 
 def test_container_install_does_not_mix_tabstar_with_v5_tokenizer_dependencies(tmp_path, monkeypatch):
+    import shlex
     import sys
 
     source = (paths.REPO_ROOT / "scripts/build_decision_container.sh").read_text(encoding="utf-8")
-    start = source.index("import sys,shlex\n")
-    code = source[start:source.index("\nPY\n", start)]
+    _, body = source.split("<<'DECISIONLIFT_POST_INSTALL'\n")
+    code, _ = body.split("\nDECISIONLIFT_POST_INSTALL\n")
+    monkeypatch.setenv("VSC_DATA", str(tmp_path / "data"))
     monkeypatch.setattr(sys, "argv", ["build", str(tmp_path), str(paths.REPO_ROOT), "tabstar",
                                      str(tmp_path / "project"), "https://download.pytorch.org/whl/cu130",
                                      "blackwell-cu130"])
     exec(compile(code, "container-post-install-fixture", "exec"), {})
     generated = (tmp_path / "post_install.sh").read_text(encoding="utf-8")
+    assert "export VSC_DATA=" + shlex.quote(str(tmp_path / "data")) in generated
     assert ".[dev,tabstar]" in generated
     assert "token-audit" not in generated and "token_audit" not in generated
     assert "verify_runtime" in generated and "cu130" in generated

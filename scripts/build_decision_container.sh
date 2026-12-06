@@ -115,7 +115,7 @@ else
     # Fail before building/copying an environment if the allocation has no index access.
     "$DECISIONLIFT_BUILD_PYTHON" -m decisionlift.platform.vsc.build_network
     "$DECISIONLIFT_BUILD_PYTHON" -m decisionlift.platform.vsc.runtime_profiles --check-wheels --provider "$DECISIONLIFT_BUILD_PROVIDER"
-    "$DECISIONLIFT_BUILD_PYTHON" - "$DECISIONLIFT_BUILD_WORK" "$DECISIONLIFT_PACKAGE_REPO" "$DECISIONLIFT_BUILD_PROVIDER" "$DECISIONLIFT_STAGING_ROOT" "$DECISIONLIFT_TORCH_INDEX" "$DECISIONLIFT_RUNTIME_PROFILE" <<'PY'
+    "$DECISIONLIFT_BUILD_PYTHON" - "$DECISIONLIFT_BUILD_WORK" "$DECISIONLIFT_PACKAGE_REPO" "$DECISIONLIFT_BUILD_PROVIDER" "$DECISIONLIFT_STAGING_ROOT" "$DECISIONLIFT_TORCH_INDEX" "$DECISIONLIFT_RUNTIME_PROFILE" <<'DECISIONLIFT_POST_INSTALL'
 import os,sys,shlex
 from pathlib import Path
 work,repo,provider,root,index,profile=sys.argv[1:]
@@ -148,7 +148,7 @@ elif provider not in {'tabstar', 'catboost', 'linear', 'lightgbm', 'tabpfn_3_5',
 else:
     lines += [f"python -c 'from decisionlift.core.utils.config import load_yaml; from decisionlift.evaluations.common.predictors import verify_runtime; verify_runtime(load_yaml(\"B1/models\")[\"models\"][\"{provider}\"][\"runtime\"])'"]
 Path(work,'post_install.sh').write_text('\n'.join(lines)+'\n',encoding='utf-8')
-PY
+DECISIONLIFT_POST_INSTALL
     # Name-based creation/activation can resolve an existing host env1 despite envs_dirs.
     # Force the absolute image prefix in a private copy, leaving the site install untouched.
     DECISIONLIFT_PRIVATE_WRAPPER="$DECISIONLIFT_BUILD_WORK/wrapper"
@@ -172,6 +172,8 @@ cd "$DECISIONLIFT_BUILD_REPO"
 if [[ "$DECISIONLIFT_BUILD_MODE" == wrap ]]; then
     "$DECISIONLIFT_BUILD_PYTHON" -m decisionlift.platform.vsc.containers seal "$DECISIONLIFT_BUILD_PROVIDER" --wrapped-existing
 else
+    # The isolated interpreter must resolve the checkout used to install the image.
+    cd "$DECISIONLIFT_PACKAGE_REPO"
     "$DECISIONLIFT_BUILD_PYTHON" -m decisionlift.platform.vsc.containers seal "$DECISIONLIFT_BUILD_PROVIDER"
 fi
 echo 'Container sealed. No source environment was deleted. Run GPU contracts next.'
