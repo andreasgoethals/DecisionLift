@@ -9,11 +9,61 @@ This adapter is validated synthetically; its checkpoint still requires B0.
 
 from __future__ import annotations
 
+import warnings
 from types import MethodType
 
 import numpy as np
+from scipy import sparse
+from scipy.sparse.linalg import ArpackError, svds
+from sklearn.decomposition import TruncatedSVD
+from sklearn.utils import check_random_state
+from sklearn.utils.extmath import svd_flip
+from sklearn.utils.sparsefuncs import mean_variance_axis
+from sklearn.utils.validation import check_array
 
 POLICY = "limix_v2_training_only_preprocessing_v1"
+
+
+class _RetryingArpackSVD(TruncatedSVD):
+    """Retry ARPACK's no-shifts error with a larger search space on the same matrix."""
+
+    def fit_transform(self, X, y=None):
+        try:
+            return super().fit_transform(X, y)
+        except ArpackError as exc:
+            if self.algorithm != "arpack" or not str(exc).startswith("ARPACK error 3:"):
+                raise
+            x = check_array(X, accept_sparse=["csr", "csc"])
+            size = min(x.shape)
+            k = self.n_components
+            # SciPy's default is max(2*k+1, 20), bounded by the matrix size.
+            ncv = min(size - 1, max(40, min(4 * k, 2 * k + 64)))
+            if ncv <= max(2 * k + 1, 20):
+                raise
+
+        # Match sklearn's seeded start, ordering, signs and fitted variance attributes.
+        rng = check_random_state(self.random_state)
+        u, s, vt = svds(x, k=k, tol=self.tol, ncv=ncv, v0=rng.uniform(-1, 1, size))
+        u, vt = svd_flip(u[:, ::-1], vt[::-1], u_based_decision=False)
+        self.components_, self.singular_values_ = vt, s[::-1]
+        scores = x @ vt.T if self.tol > 0 else u * self.singular_values_
+        self.explained_variance_ = np.var(scores, axis=0)
+        variance = mean_variance_axis(x, axis=0)[1] if sparse.issparse(x) else np.var(x, axis=0)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            self.explained_variance_ratio_ = self.explained_variance_ / variance.sum()
+        warnings.warn(f"LimiX ARPACK recovered with ncv={ncv}, k={k}", RuntimeWarning, stacklevel=2)
+        return scores
+
+
+def _build_distribution_worker(self, *args, **kwargs):
+    worker, categories = self._decisionlift_original_set(*args, **kwargs)
+    if self.svd_n_comp > 0:
+        key = "svd_worker__svd__svd"
+        original = worker.get_params().get(key)
+        if type(original) is not TruncatedSVD or original.algorithm != "arpack":
+            raise ValueError("Unexpected LimiX V2 SVD pipeline")
+        worker.set_params(**{key: _RetryingArpackSVD(**original.get_params())})
+    return worker, categories
 
 
 def _support(x, y):
@@ -98,12 +148,18 @@ class TrainOnlyLimiX:
                     "FilterValidFeatures",
                     "CategoricalFeatureEncoder",
                     "PolynomialInteractionGenerator",
+                    "RebalanceFeatureDistribution",
                 }:
                     continue
                 if type(step).__module__ != "inference.v2_0.preprocess":
                     raise ValueError(
                         "LimiX preprocessing implementation differs from the reviewed API"
                     )
+                if name == "RebalanceFeatureDistribution":
+                    if not hasattr(step, "_decisionlift_original_set"):
+                        step._decisionlift_original_set = step._set
+                        step._set = MethodType(_build_distribution_worker, step)
+                    continue
                 if not hasattr(step, "_jevpfn_original_fit_transform"):
                     step._jevpfn_original_fit_transform = step.fit_transform
                 replacement = {

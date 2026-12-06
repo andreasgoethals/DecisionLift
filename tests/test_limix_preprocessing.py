@@ -9,10 +9,70 @@ from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
 
 from decisionlift.models.predictors.limix_preprocessing import (
     TrainOnlyLimiX,
+    _build_distribution_worker,
     _categorical_fit_transform,
     _filter_fit_transform,
     _polynomial_fit_transform,
+    _RetryingArpackSVD,
 )
+
+
+@pytest.mark.parametrize("sparse_input", [False, True])
+def test_arpack_no_shifts_retries_same_training_matrix_and_components(monkeypatch, sparse_input):
+    from scipy.sparse import csr_matrix
+    from scipy.sparse.linalg import ArpackError
+    from sklearn.decomposition import TruncatedSVD
+
+    x = np.random.default_rng(42).normal(size=(96, 68))
+    data = csr_matrix(x) if sparse_input else x
+    params = dict(n_components=10, algorithm="arpack", random_state=21)
+    original = TruncatedSVD(**params)
+    expected = original.fit_transform(data)
+    np.testing.assert_array_equal(_RetryingArpackSVD(**params).fit_transform(data), expected)
+
+    def no_shifts(estimator, inputs, y=None):
+        assert inputs is data
+        # sklearn has validated the training matrix before ARPACK is called.
+        estimator.n_features_in_ = inputs.shape[1]
+        raise ArpackError(3)
+
+    monkeypatch.setattr(TruncatedSVD, "fit_transform", no_shifts)
+    fitted = _RetryingArpackSVD(**params)
+    with pytest.warns(RuntimeWarning, match="ncv=40, k=10"):
+        observed = fitted.fit_transform(data)
+    np.testing.assert_allclose(observed, expected, rtol=1e-8, atol=1e-9)
+    for attr in ("components_", "singular_values_", "explained_variance_", "explained_variance_ratio_"):
+        np.testing.assert_allclose(getattr(fitted, attr), getattr(original, attr), atol=1e-9)
+    query = np.random.default_rng(3).normal(size=(12, 68))
+    np.testing.assert_allclose(fitted.transform(query), original.transform(query), atol=1e-9)
+
+
+@pytest.mark.parametrize(("code", "rows"), [(3, 12), (-9, 60)])
+def test_arpack_other_errors_and_too_small_search_spaces_propagate(monkeypatch, code, rows):
+    from scipy.sparse.linalg import ArpackError
+    from sklearn.decomposition import TruncatedSVD
+
+    def failed(*args, **kwargs):
+        raise ArpackError(code)
+
+    monkeypatch.setattr(TruncatedSVD, "fit_transform", failed)
+    with pytest.raises(ArpackError, match=f"ARPACK error {code}"):
+        _RetryingArpackSVD(3, algorithm="arpack").fit_transform(np.ones((rows, 30)))
+
+
+def test_only_the_publishers_optional_svd_is_replaced():
+    from sklearn.decomposition import TruncatedSVD
+    from sklearn.pipeline import FeatureUnion, Pipeline
+
+    old = TruncatedSVD(10, algorithm="arpack", random_state=60)
+    worker = Pipeline([("svd_worker", FeatureUnion([("svd", Pipeline([("svd", old)]))]))])
+    step = SimpleNamespace(_decisionlift_original_set=lambda: (worker, [2]), svd_n_comp=10)
+    result, categories = _build_distribution_worker(step)
+    new = result.get_params()["svd_worker__svd__svd"]
+    assert categories == [2] and type(new) is _RetryingArpackSVD
+    assert new.get_params() == old.get_params()
+    step.svd_n_comp = 0
+    assert _build_distribution_worker(step)[0] is worker
 
 
 def test_filter_schema_uses_support_even_when_all_query_values_are_missing():
