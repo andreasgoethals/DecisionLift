@@ -165,6 +165,35 @@ def test_plan_four_families_seven_engines_three_original_text_baselines():
         run_arm(plan[0], allow_model_runs=True)
 
 
+@pytest.mark.parametrize("size", [65_535, 65_536, 80_123])
+def test_contexttab_large_column_batches_preserve_every_row_and_original_order(size):
+    from decisionlift.models.native.contexttab import _column_attention_forward
+
+    class Rows(np.ndarray):
+        def new_empty(self, shape):
+            return np.empty(shape, dtype=self.dtype)
+
+    rows = np.arange(size * 3, dtype=np.float32).reshape(size, 3).view(Rows)
+    calls = []
+
+    def columns(part, attention_mask=None):
+        calls.append((len(part), attention_mask))
+        return (part - part.mean(axis=1, keepdims=True) + part[:, :1],)
+
+    original = columns(rows)[0]
+    calls.clear()
+    bounded = _column_attention_forward(columns)
+    (result,) = bounded(rows)
+    np.testing.assert_array_equal(result, original)
+    sizes = [count for count, _ in calls]
+    assert sum(sizes) == size
+    assert max(sizes) == (size if size <= 65_535 else 8192)
+    mask = object()
+    calls.clear()
+    bounded(rows, mask)
+    assert calls == [(size, mask)]
+
+
 def test_constructor_contracts_and_full_context(monkeypatch, tmp_path):
     from decisionlift.core.utils.serialization import file_sha256
     from decisionlift.evaluations.common import predictors as models
@@ -185,10 +214,17 @@ def test_constructor_contracts_and_full_context(monkeypatch, tmp_path):
     }
     calls = []
 
+    def attention(rows, mask=None):
+        return (rows,)
+
     class Constructor:
         def __init__(self, **kwargs):
             calls.append(kwargs)
             self.tokenizer = SimpleNamespace(random_seed=42)
+            self.model = SimpleNamespace(in_context_encoder=[
+                SimpleNamespace(cross_column_layer=SimpleNamespace(forward=attention),
+                                cross_row_layer=SimpleNamespace(forward=attention))
+            ])
 
         @classmethod
         def create_default_for_version(cls, version, **kwargs):
@@ -212,6 +248,9 @@ def test_constructor_contracts_and_full_context(monkeypatch, tmp_path):
     model = _backend("contexttab", "binary_classification", settings, encoder, 9000)
     assert calls[-1]["max_context_size"] == 9000 and calls[-1]["bagging"] == 1
     assert model.seed == model.tokenizer.random_seed == 123
+    block = model.model.in_context_encoder[0]
+    assert block.cross_row_layer.forward is attention
+    assert block.cross_column_layer.forward is not attention
     monkeypatch.setenv("DECISIONLIFT_LOCAL_STORAGE_ROOT", str(tmp_path))
     _backend("tabstar", "binary_classification", settings, encoder, 9000)
     output_one = calls[-1]["output_dir"]

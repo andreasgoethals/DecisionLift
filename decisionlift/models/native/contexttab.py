@@ -8,6 +8,20 @@ from pathlib import PurePosixPath
 from decisionlift.models.predictors._spec import PredictorPlugin, common
 
 
+def _column_attention_forward(forward):
+    """Keep the B200 cuDNN batch below its limit when each row attends to its own columns."""
+    def bounded(rows, attention_mask=None):
+        if rows.shape[0] <= 65_535 or attention_mask is not None:
+            return forward(rows, attention_mask)
+        output = rows.new_empty(rows.shape)
+        for start in range(0, rows.shape[0], 8192):
+            part = slice(start, start + 8192)
+            output[part] = forward(rows[part])[0]
+        return (output,)
+
+    return bounded
+
+
 def build(task, settings, encoder, n_train):
     classification, suffix, seed, device, params = common(task, settings)
     from decisionlift.evaluations.common.predictors import _verify_assets
@@ -28,6 +42,10 @@ def build(task, settings, encoder, n_train):
     )
     model.seed = seed
     model.tokenizer.random_seed = seed
+    if device.startswith("cuda"):
+        for block in model.model.in_context_encoder:
+            column = block.cross_column_layer
+            column.forward = _column_attention_forward(column.forward)
     return model
 
 
