@@ -774,10 +774,10 @@ def test_only_limix_gets_its_private_upstream_cache_mount(tmp_path, provider):
         'export APPTAINER_BINDPATH="/site:/site:ro"\n'
         'source "$1"\n'
         'if [[ "$DECISIONLIFT_CONTAINER_PROVIDER" == limix_2 ]]; then\n'
-        '  test -d "$XDG_CACHE_HOME/limix"\n'
-        '  test "$APPTAINER_BINDPATH" = "/site:/site:ro,$XDG_CACHE_HOME/limix:/mnt/public/lijiansheng0830cache:rw"\n'
+        '  test -d "$XDG_CACHE_HOME/limix-mnt/public/lijiansheng0830cache"\n'
+        '  test "$APPTAINER_BINDPATH" = "/site:/site:ro,$XDG_CACHE_HOME/limix-mnt:/mnt:ro"\n'
         'else\n'
-        '  test ! -e "$XDG_CACHE_HOME/limix" && test "$APPTAINER_BINDPATH" = "/site:/site:ro"\n'
+        '  test ! -e "$XDG_CACHE_HOME/limix-mnt" && test "$APPTAINER_BINDPATH" = "/site:/site:ro"\n'
         'fi\n'
     )
     subprocess.run(
