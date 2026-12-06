@@ -23,6 +23,7 @@ export OMP_MAX_ACTIVE_LEVELS=1
 # cross-mounted generic VSC_SCRATCH or persistent PROJECT fallback.
 XDG_CACHE_HOME="$(/usr/bin/python3 -I decisionlift/platform/vsc/runtime_cache.py create)"
 export XDG_CACHE_HOME
+source scripts/slurm/_limix_cache.sh
 decisionlift_cleanup_runtime_cache() {
     local result=$?
     trap - EXIT

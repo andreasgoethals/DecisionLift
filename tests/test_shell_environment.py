@@ -763,3 +763,24 @@ def test_benchmark_job_checkout_verifies_its_release_commit(tmp_path):
         assert (result.returncode == 0) == valid, result.stderr
         if valid:
             assert result.stdout.strip().endswith("/" + checkout.name)
+
+
+@pytest.mark.parametrize("provider", ["limix_2", "tabstar"])
+def test_only_limix_gets_its_private_upstream_cache_mount(tmp_path, provider):
+    # Use a Bash-created directory so the path uses the shell's native spelling on Windows too.
+    shell = (
+        'set -eu\n'
+        'export XDG_CACHE_HOME="$(mktemp -d ./private-cache-XXXXXX)"\n'
+        'export APPTAINER_BINDPATH="/site:/site:ro"\n'
+        'source "$1"\n'
+        'if [[ "$DECISIONLIFT_CONTAINER_PROVIDER" == limix_2 ]]; then\n'
+        '  test -d "$XDG_CACHE_HOME/limix"\n'
+        '  test "$APPTAINER_BINDPATH" = "/site:/site:ro,$XDG_CACHE_HOME/limix:/mnt/public/lijiansheng0830cache:rw"\n'
+        'else\n'
+        '  test ! -e "$XDG_CACHE_HOME/limix" && test "$APPTAINER_BINDPATH" = "/site:/site:ro"\n'
+        'fi\n'
+    )
+    subprocess.run(
+        [bash_executable(), "-c", shell, "test", (ROOT / "scripts/slurm/_limix_cache.sh").as_posix()],
+        cwd=tmp_path, env={**os.environ, "DECISIONLIFT_CONTAINER_PROVIDER": provider}, check=True, timeout=10,
+    )
