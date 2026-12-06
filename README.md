@@ -87,7 +87,9 @@ The release contains verified joint and per-column features for 16 decision mode
 
 A2 compares each intervention with an unchanged request executed in the same run. For three batch-sensitive models, companion requests and their order are held fixed. Strands 2B reproduced the archived probabilities exactly on 11 datasets. On seven datasets, some fresh probabilities differed by up to 0.0192. The exports retain those differences and the paired intervention effects.
 
-[Experiment 0](notebooks/general/0.ipynb) qualifies extraction, [A0](notebooks/A/A0.ipynb) qualifies the behavioral comparisons and [B0](notebooks/B/B0.ipynb) qualifies downstream fitting. The public release contains no Group B predictive scores yet. Full hosted Jev extraction is incomplete. See the [study-status figure](notebooks/general/4_synthesis.ipynb) for the evidence available at each stage.
+[Experiment 0](notebooks/general/0.ipynb) qualifies extraction, and [A0](notebooks/A/A0.ipynb) qualifies the behavioral comparisons. In [B0](notebooks/B/B0.ipynb), small fixtures test prediction, class order and recovery after an interruption. A separate set of 261 checks runs one outer fold on real data to test whether the same predictors can handle the intended inputs at their actual size. Wine Review is the only selected dataset above the pinned LimiX classifier’s ten-class limit. Its 30 varieties remain distinct for the predictors that support them. [LimiX class support](https://github.com/limix-ldm-ai/LimiX/blob/516bf396333feb3198cf7aff8a6c10421f218e24/inference/v2_0/predictor.py#L2260-L2279)
+
+The public release currently covers Group A. Group B benchmark scores and full hosted Jev extraction are pending. The [study-status notebook](notebooks/general/4_synthesis.ipynb) shows the evidence available at each stage.
 
 ## Local setup
 

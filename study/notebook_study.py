@@ -156,6 +156,28 @@ def contrast_summary(table):
     ).reset_index()
 
 
+def _latest_fixture(reports):
+    if not reports:
+        return None, {}
+    native = [(p, r) for p, r in reports if r.get("cluster") and str(r.get("job_id", "")).isdigit()]
+    if native and len({r["cluster"] for _, r in native}) == 1:
+        # A transfer can change filesystem timestamps. Slurm IDs order these same-cluster attempts.
+        return max(native, key=lambda item: (int(item[1]["job_id"]), item[0].name))
+    return max(reports, key=lambda item: (item[0].stat().st_mtime_ns, item[0].name))
+
+
+def _passing_profile_runtimes(folder, evaluation):
+    from decisionlift.core.utils.serialization import digest
+
+    evidence = set()
+    for path in folder.glob("profile_*.json"):
+        body = json.loads(path.read_text(encoding="utf-8"))
+        if (body.get("evaluation_identity") == evaluation and body.get("runtime_identity")
+                and body.get("status") == "full_fold_profile_passed"):
+            evidence.add((digest(body["arm"]), digest(body["runtime_identity"])))
+    return evidence
+
+
 def predictor_evidence(*, cohort="open_weight"):
     from decisionlift.core.utils.serialization import digest
     from decisionlift.evaluations.common.acceptance import evaluation_identity
@@ -165,11 +187,7 @@ def predictor_evidence(*, cohort="open_weight"):
     catalog = load_yaml("B1/models")["models"]
     folder = paths.phase_path("B0", "manifests")
     required = profile_plan(cohort=cohort)
-    profiles = {}
-    for path in folder.glob("profile_*.json"):
-        body = json.loads(path.read_text(encoding="utf-8"))
-        if body.get("evaluation_identity") == current and body.get("status") == "full_fold_profile_passed":
-            profiles[digest(body["arm"])] = body
+    profiles = _passing_profile_runtimes(folder, current)
     rows = []
     for model in (*load_yaml("B1")["candidate_models"],
                   *load_yaml("B4")["candidate_models"]):
@@ -178,20 +196,18 @@ def predictor_evidence(*, cohort="open_weight"):
             body = json.loads(filename.read_text(encoding="utf-8"))
             reports.append((filename, body))
         matching = [(p, b) for p, b in reports if b.get("evaluation_identity") == current]
-        chosen = max(matching or reports, key=lambda r: r[0].stat().st_mtime_ns) if reports else (None, {})
-        path, body = chosen
+        path, body = _latest_fixture(matching or reports)
+        contract_passed = bool(matching) and body.get("status") == "predictor_contracts_passed_requires_full_fold_profile"
         needed = {digest(arm) for arm in required if arm["model"] == model}
-        passed = sum(
-            key in profiles and profiles[key].get("runtime_identity") == body.get("runtime_identity")
-            for key in needed
-        )
+        runtime = digest(body.get("runtime_identity"))
+        passed = sum((key, runtime) in profiles for key in needed) if contract_passed else 0
         rows.append({
             "model": model,
             "decision_cohort": cohort,
             "configured_packages": json.dumps(catalog[model]["runtime"]["packages"]),
             "contract_status": body.get("status", "not found locally"),
             "current_evaluation_identity": body.get("evaluation_identity") == current if body else None,
-            "contract_passed": bool(matching) and body.get("status") == "predictor_contracts_passed_requires_full_fold_profile",
+            "contract_passed": contract_passed,
             "profiles_passed": passed,
             "profiles_required": len(needed),
             "full_fold_profile": bool(needed) and passed == len(needed),
@@ -215,17 +231,16 @@ def profile_evidence(predictors=None, profiles=None, plan=None, *, cohort="open_
     plan = profile_plan(cohort=cohort) if plan is None else plan
     predictors = predictor_evidence(cohort=cohort) if predictors is None else predictors
     if profiles is None:
-        current = evaluation_identity()
-        folder = paths.phase_path("B0", "manifests")
-        profiles = {}
-        for path in folder.glob("profile_*.json"):
-            body = json.loads(path.read_text(encoding="utf-8"))
-            if body.get("evaluation_identity") == current and body.get("status") == "full_fold_profile_passed":
-                profiles[digest(body["arm"])] = body
+        evidence = _passing_profile_runtimes(paths.phase_path("B0", "manifests"), evaluation_identity())
+    else:
+        evidence = {(key, digest(body["runtime_identity"])) for key, body in profiles.items()
+                    if body.get("runtime_identity")}
     runtimes = {}
     for row in predictors.itertuples():
         if row.source and row.contract_passed:
-            runtimes[row.model] = json.loads(Path(row.source).read_text(encoding="utf-8")).get("runtime_identity")
+            runtime = json.loads(Path(row.source).read_text(encoding="utf-8")).get("runtime_identity")
+            if runtime:
+                runtimes[row.model] = digest(runtime)
     override = kumo_override_arm(plan)
     override_key = digest(override) if override else None
     rows = []
@@ -236,10 +251,8 @@ def profile_evidence(predictors=None, profiles=None, plan=None, *, cohort="open_
             family = "training size"
         if key == override_key:
             family = "Kumo override"
-        found = profiles.get(key)
         rows.append({"model": arm["model"], "family": family, "dataset_id": arm["dataset_id"],
-                     "passed": bool(found) and arm["model"] in runtimes
-                     and found.get("runtime_identity") == runtimes[arm["model"]]})
+                     "passed": (key, runtimes.get(arm["model"])) in evidence})
     table = pd.DataFrame(rows)
     return table.groupby(["model", "family"], as_index=False).agg(
         required=("passed", "size"), passed=("passed", "sum"))

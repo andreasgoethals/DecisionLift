@@ -157,10 +157,12 @@ def declared_versions() -> dict[str, int]:
 
 def provenance() -> dict:
     commit, dirty = git_state()
+    submodules = _git("submodule", "status")
     return {
         "versions": declared_versions(),
         "git_head": commit,
         "git_dirty": dirty,
-        "tfm_library_pin": _git("submodule", "status"),
+        "tfm_library_pin": _git("rev-parse", "--verify", "HEAD:tfm-library"),
+        "submodule_status": submodules.splitlines() if submodules is not None else None,
         "environment": environment(),
     }

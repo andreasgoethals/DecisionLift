@@ -125,6 +125,8 @@ def qualification_figure(table, profiles=None):
     present = set(profiles.family) if len(profiles) else set()
     families = [f for f in order if f in present] + sorted(present.difference(order))
     models = list(table.model)
+    failed_contracts = {r.model for r in table.itertuples() if getattr(r, "current_evaluation_identity", False)
+                        and getattr(r, "contract_status", None) == "failed"}
     columns = ["Contract", *families, "All profiles"]
     counts = {}  # (model, column) -> (passed, required)
     for row in table.itertuples():
@@ -152,7 +154,9 @@ def qualification_figure(table, profiles=None):
                 continue
             passed, required = counts[model, column]
             share = passed / required if required else 0.0
-            ax.add_patch(plt.Rectangle((x0, y0), w, h, facecolor="white", edgecolor=style.GRID_COLOR,
+            failed = column == "Contract" and model in failed_contracts
+            edge = style.EVIDENCE_MARKS["failed"] if failed else style.GRID_COLOR
+            ax.add_patch(plt.Rectangle((x0, y0), w, h, facecolor="white", edgecolor=edge,
                                        linewidth=0.8 if total else 0.6))
             if share > 0:
                 ax.add_patch(plt.Rectangle((x0, y0), w * share, h, facecolor=done, alpha=0.85 if share == 1 else 0.45,
@@ -161,9 +165,12 @@ def qualification_figure(table, profiles=None):
                 text = "passed" if passed else "pending"
             else:
                 text = f"{passed}/{required}"
+            label_color = "white" if share == 1 else style.TEXT_COLOR
+            if failed:
+                text, label_color = "failed", style.EVIDENCE_MARKS["failed"]
             ax.text(j, i, text, ha="center", va="center", fontsize=7,
                     fontweight="semibold" if total else "normal",
-                    color="white" if share == 1 else style.TEXT_COLOR)
+                    color=label_color)
     ax.axvline(len(columns) - 1.5, color=style.MEDIAN_COLOR, lw=0.6)
     ax.axhline(len(rows) - 1.5, color=style.MEDIAN_COLOR, lw=0.6)
     if "contract_passed" in table and len(models) > 1:
@@ -182,12 +189,13 @@ def qualification_figure(table, profiles=None):
         spine.set_visible(False)
     legend = [Patch(facecolor=done, alpha=0.85, label="all required passed"),
               Patch(facecolor=done, alpha=0.45, label="fill = passed share"),
-              Patch(facecolor="white", edgecolor=style.GRID_COLOR, label="none passed locally"),
+              Patch(facecolor="white", edgecolor=style.GRID_COLOR, label="no passing receipt"),
               Patch(facecolor=style.EVIDENCE_MARKS["not_applicable"], label="not required")]
     fig.legend(handles=legend, loc="outside lower center", ncols=4, fontsize=7, frameon=False)
     return fig, "predictor_qualification", (
         "B0 evidence per predictor (rows; native-text systems below the rule), read from local records "
-        "for the current evaluation identity. First column: the synthetic task-contract fit on VSC. "
+        "for the current evaluation identity. The first column records the VSC fixture outcome. "
+        "A red cell marks a verified failure. "
         "Other columns: passed over required one-outer-fold profiles on real data per arm family, with "
         "the same runtime as the contract; the green fill is the passed share. The Kumo override column "
         "is the widest Kumo arm, whose 500-column default recipe is widened (owner-approved 23-11-2026). "

@@ -104,6 +104,7 @@ def test_native_predictor_constructor_uses_staged_asset(trees, monkeypatch, mode
         def __init__(self, **kwargs):
             calls.update(kwargs)
             self.tokenizer = SimpleNamespace()
+            self.model = SimpleNamespace(in_context_encoder=[])
 
     module = SimpleNamespace(TabSTARv1p1Classifier=FakePredictor, SAP_RPT_OSS_Classifier=FakePredictor)
     monkeypatch.setattr(models.importlib, "import_module", lambda _: module)

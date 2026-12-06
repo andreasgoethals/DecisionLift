@@ -377,6 +377,48 @@ def test_glance_coverage_counts_only_defined_headroom_without_losing_raw_gains()
     assert table[~table.scope.eq("pooled")].datasets.eq(9).all()
 
 
+def test_qualification_uses_native_attempt_order_and_the_matching_profile_runtime(tmp_path, monkeypatch):
+    import os
+
+    from decisionlift.evaluations.common import acceptance, qualification
+    from decisionlift.reporting.study import qualification_figure
+    from study import notebook_study
+
+    arm = {"model": "limix_2", "feature_set": "non_text", "dataset_id": "test_dataset"}
+    monkeypatch.setattr(notebook_study.paths, "phase_path", lambda *args: tmp_path)
+    monkeypatch.setattr(acceptance, "evaluation_identity", lambda: "current")
+    monkeypatch.setattr(qualification, "profile_plan", lambda **kwargs: [arm])
+    monkeypatch.setattr(qualification, "kumo_override_arm", lambda plan: None)
+
+    def receipt(name, status, runtime, **fields):
+        body = {"status": status, "runtime_identity": {"image": runtime}, "evaluation_identity": "current",
+                "model": "limix_2", "cluster": "mindwell", **fields}
+        path = tmp_path / (name + ".json")
+        path.write_text(json.dumps(body), encoding="utf-8")
+        return path
+
+    passed_status = "predictor_contracts_passed_requires_full_fold_profile"
+    old = receipt("predictor_limix_2_old", "failed", "old", job_id="10")
+    receipt("predictor_limix_2_passed", passed_status, "new", job_id="20")
+    os.utime(old, (2_000_000_000, 2_000_000_000))
+    for i, runtime in enumerate(["new", "old"]):
+        receipt(f"profile_{i}", "full_fold_profile_passed", runtime, arm=arm)
+
+    table = notebook_study.predictor_evidence()
+    model = table.set_index("model").loc["limix_2"]
+    assert model.contract_passed and model.profiles_passed == 1
+    assert notebook_study.profile_evidence(table, plan=[arm]).passed.sum() == 1
+
+    receipt("predictor_limix_2_latest", "failed", "new", job_id="30")
+    table = notebook_study.predictor_evidence()
+    model = table.set_index("model").loc["limix_2"]
+    assert model.contract_status == "failed" and model.profiles_passed == 0
+    fig, _, _ = qualification_figure(table)
+    labels = [text.get_text() for text in fig.axes[0].texts]
+    assert labels.count("failed") == 1 and "pending" in labels
+    plt.close(fig)
+
+
 def test_confirmatory_forest_and_qualification_matrix_draw():
     from decisionlift.reporting.overview import confirmatory_forest
     from decisionlift.reporting.study import qualification_figure
@@ -424,3 +466,6 @@ def test_overview_retains_passed_contracts_of_the_frozen_b0_revision():
     contracts["current_evaluation_identity"] = None
     contracts["contract_status"] = "not found locally"
     assert _b0_status(contracts, profiles)[0] == "waiting"
+    contracts["current_evaluation_identity"] = True
+    contracts["contract_status"] = "failed"
+    assert _b0_status(contracts, profiles) == ("partial", "Current 0/1 contracts, 0/4 profiles · 1 failed")

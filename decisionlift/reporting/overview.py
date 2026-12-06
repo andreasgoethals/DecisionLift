@@ -222,11 +222,15 @@ def _b0_status(predictors, profiles):
     earlier = int((predictors.current_evaluation_identity.eq(False) &
                    predictors.contract_status.eq("predictor_contracts_passed_requires_full_fold_profile")).sum())
     evidence = f"Current {contracts}/{len(predictors)} contracts, {passed}/{required} profiles"
+    current = predictors.current_evaluation_identity.eq(True)
+    failures = int((current & predictors.contract_status.eq("failed")).sum())
+    if failures:
+        evidence += f" · {failures} failed"
     if required and passed == required and contracts == len(predictors) and contracts:
         return "verified", evidence
     if earlier:
         return "partial", evidence + f" · {earlier} prior contract" + ("s" if earlier != 1 else "")
-    return ("partial" if passed or contracts else "waiting"), evidence
+    return ("partial" if passed or contracts or current.any() else "waiting"), evidence
 
 
 def study_status_figure(status):

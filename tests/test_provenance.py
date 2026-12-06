@@ -15,6 +15,19 @@ from decisionlift.core.utils.config import load_yaml
 GIT = shutil.which("git")
 
 
+def test_notebook_provenance_distinguishes_the_recorded_pin_from_all_checkouts(monkeypatch):
+    recorded = "a" * 40
+    status = ["b" * 40 + " dm-library", "+" + "c" * 40 + " tfm-library"]
+    monkeypatch.setattr(provenance, "_git", lambda *args: {
+        ("rev-parse", "--verify", "HEAD:tfm-library"): recorded,
+        ("submodule", "status"): "\n".join(status),
+    }[args])
+    monkeypatch.setattr(provenance, "git_state", lambda: ("123", False))
+    result = provenance.provenance()
+    assert result["tfm_library_pin"] == recorded
+    assert result["submodule_status"] == status
+
+
 def test_run_identity_holds_declared_versions_commit_and_dirty_flag():
     run = provenance.run_identity("B1", "B1/protocol", "B1/models", "A2/meaning_swap", "feature_creation")
     assert set(run) == {"versions", "commit", "dirty"}
