@@ -349,7 +349,9 @@ def test_all_monitored_jobs_separate_host_monitor_from_workload_interpreter():
                 "prepare_tar.slurm", "A0_robustness.slurm", "A2_robustness.slurm", "A2_meaning_swap.slurm",
             } else "-- ")
             assert call.lstrip()[len(prefix):].startswith(expected_flags)
-            assert '-- "${DECISIONLIFT_PYTHON:?}" -m ' in call
+            model_env = ('"${decisionlift_host_model_env[@]}" ' if script.name in
+                         {"B0_predictor.slurm", "benchmark_array.slurm"} else "")
+            assert '-- ' + model_env + '"${DECISIONLIFT_PYTHON:?}" -m ' in call
             monitored.append(script.name)
     assert len(set(monitored)) >= 9
 
@@ -776,7 +778,11 @@ def test_only_limix_gets_its_private_upstream_cache_mount(tmp_path, provider):
         'if [[ "$DECISIONLIFT_CONTAINER_PROVIDER" == limix_2 ]]; then\n'
         '  test -d "$XDG_CACHE_HOME/limix-mnt/public/lijiansheng0830cache"\n'
         '  test "$APPTAINER_BINDPATH" = "/site:/site:ro,$XDG_CACHE_HOME/limix-mnt:/mnt:ro"\n'
+        '  expected="$APPTAINER_BINDPATH"\n'
+        '  unset APPTAINER_BINDPATH\n'
+        '  "${decisionlift_host_model_env[@]}" "$BASH" -c \'test "$APPTAINER_BINDPATH" = "$1"\' test "$expected"\n'
         'else\n'
+        '  test "${#decisionlift_host_model_env[@]}" -eq 0\n'
         '  test ! -e "$XDG_CACHE_HOME/limix-mnt" && test "$APPTAINER_BINDPATH" = "/site:/site:ro"\n'
         'fi\n'
     )

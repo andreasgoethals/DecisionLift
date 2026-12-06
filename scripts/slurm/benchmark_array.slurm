@@ -19,4 +19,4 @@ source scripts/slurm/_activate_env.sh
 # Periodic and final publication cover only this array item's dataset.
 DECISIONLIFT_PUBLISH_DATASET="$("$DECISIONLIFT_PYTHON" -m decisionlift.platform.vsc.benchmark_jobs --dataset-for-index --run-manifest "$DECISIONLIFT_MANIFEST" --sha256 "$DECISIONLIFT_MANIFEST_HASH" --index "${SLURM_ARRAY_TASK_ID:?}")"
 export DECISIONLIFT_PUBLISH_DATASET
-decisionlift_run "${DECISIONLIFT_MONITOR_PYTHON:?}" -m decisionlift.platform.vsc.monitor --host-step -- "${DECISIONLIFT_PYTHON:?}" -m decisionlift.platform.vsc.benchmark_jobs --run-manifest "$DECISIONLIFT_MANIFEST" --sha256 "$DECISIONLIFT_MANIFEST_HASH" --index "${SLURM_ARRAY_TASK_ID:?}"
+decisionlift_run "${DECISIONLIFT_MONITOR_PYTHON:?}" -m decisionlift.platform.vsc.monitor --host-step -- "${decisionlift_host_model_env[@]}" "${DECISIONLIFT_PYTHON:?}" -m decisionlift.platform.vsc.benchmark_jobs --run-manifest "$DECISIONLIFT_MANIFEST" --sha256 "$DECISIONLIFT_MANIFEST_HASH" --index "${SLURM_ARRAY_TASK_ID:?}"
