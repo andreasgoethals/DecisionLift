@@ -1042,3 +1042,19 @@ def test_summarize_by_family_never_mixes_auc_and_r2_gains():
     assert table.loc["classification", "datasets"] == 2
     assert abs(table.loc["classification", "mean_raw_gain"] - 0.03) < 1e-12
     assert abs(table.loc["regression", "mean_raw_gain"] - 0.20) < 1e-12
+
+
+def test_cached_probe_columns_work_with_structured_features_in_sklearn(tmp_path):
+    import pandas as pd
+    from sklearn.linear_model import LinearRegression
+
+    from decisionlift.evaluations.common import label_probe
+
+    path = tmp_path / "probe.sqlite3"
+    probe = pd.DataFrame({"probe__text_000__p_00": [0.2, 0.8]}, index=["csv:0", "csv:1"])
+    label_probe.write(path, "partition", probe, {})
+    restored, _ = label_probe.read(path, "partition")
+    pd.testing.assert_frame_equal(restored, probe, check_exact=True)
+    predictors = pd.DataFrame({"age": [20, 40]}, index=probe.index).join(restored)
+    assert all(type(name) is str for name in predictors.columns)
+    assert len(LinearRegression().fit(predictors, [1.0, 3.0]).predict(predictors)) == 2

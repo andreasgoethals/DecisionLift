@@ -328,7 +328,7 @@ def read(path, key, *, part=False):
     if hashlib.sha256(row[0]).hexdigest() != row[1]:
         raise ValueError("Corrupt prepared probe features")
     with np.load(io.BytesIO(row[0]), allow_pickle=False) as saved:
-        table = pd.DataFrame(saved["values"], index=list(saved["rows"]), columns=list(saved["columns"]))
+        table = pd.DataFrame(saved["values"], index=saved["rows"].tolist(), columns=saved["columns"].tolist())
         return table, json.loads(str(saved["diagnostics"]))
 
 
