@@ -69,12 +69,14 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
     if gpus_per_node > 1 and (not gpu or route["cluster"] != "mindwell" or profile_fold):
         raise ValueError("Multi-GPU packing requires a scientific Mindwell GPU run")
     candidates = [a for a in benchmark_plan(cohort=cohort) if a["phase"] == phase and a["model"] == model]
-    arms = [a for a in candidates if a["width_status"] != "unsupported_width"]
+    from decisionlift.core.class_support import eligible_arm
+
+    arms = [a for a in candidates if eligible_arm(a)]
     if profile_fold:
         from decisionlift.evaluations.common.qualification import profile_plan
 
         arms = profile_plan(arms)
-    excluded = [a for a in candidates if a["width_status"] == "unsupported_width"]
+    excluded = [a for a in candidates if not eligible_arm(a)]
     if not arms:
         raise ValueError("No supported arms for this phase/model")
     if profile_summary is None and not profile_fold and paths.on_vsc():

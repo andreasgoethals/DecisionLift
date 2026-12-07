@@ -32,8 +32,10 @@ import argparse
 import hashlib
 import io
 import json
+import logging
 import os
 import sqlite3
+import time
 import warnings
 from contextlib import closing
 
@@ -108,6 +110,7 @@ class _Prior:
 def _fit(x, labels, n_outputs, c, seed, convergence=None):
     if len(np.unique(labels)) < 2:
         return _Prior(labels, n_outputs)
+    started = time.monotonic()
     with warnings.catch_warnings():
         warnings.simplefilter("error", ConvergenceWarning)
         try:
@@ -118,6 +121,8 @@ def _fit(x, labels, n_outputs, c, seed, convergence=None):
                 f"{x.shape[1]} features, limit {MAX_ITER}): {exc}"
             ) from exc
     iterations = int(np.max(model.named_steps["logisticregression"].n_iter_))
+    logging.getLogger(__name__).info("fit rows=%d columns=%d C=%g iterations=%d elapsed_s=%.2f",
+                                     len(labels), x.shape[1], c, iterations, time.monotonic() - started)
     if convergence is not None:
         convergence["fits"] += 1
         convergence["max_iterations"] = max(convergence["max_iterations"], iterations)
@@ -187,11 +192,14 @@ class SupervisedProbe:
             losses[c] = float(np.mean(scores))
         return min(self.c_grid, key=lambda c: (losses[c], c)), losses
 
-    def fit_transform(self, x, y):
+    def fit_transform(self, x, y, *, block_index=None):
         """Cross-fitted features for the training rows; keeps full-training models."""
-        self.models_, self.diagnostics_ = [], []
+        self.models_, self.diagnostics_, self.fitted_blocks_ = [], [], []
         out = {}
         for b, (name, columns) in enumerate(self._blocks()):
+            if block_index is not None and b != block_index:
+                continue
+            self.fitted_blocks_.append((name, columns))
             present = self._present(x, columns)
             matrix = x.loc[present, columns].to_numpy(dtype=float)
             targets = np.asarray(y, dtype=object)[present]
@@ -243,7 +251,7 @@ class SupervisedProbe:
         if set(x.index) & self.training_rows_:
             raise ValueError("Training rows receive cross-fitted probe features only")
         out = {}
-        for (name, columns), model in zip(self._blocks(), self.models_, strict=True):
+        for (name, columns), model in zip(self.fitted_blocks_, self.models_, strict=True):
             present = self._present(x, columns)
             values = np.full((len(x), self.n_outputs), np.nan)
             if model is not None and present.any():
@@ -280,7 +288,7 @@ def cache_path(dataset_id, encoder):
     return paths.results_dir("supervised_probe", phase="B3") / VERSION / encoder / f"{dataset_id}.sqlite3"
 
 
-def write(path, key, table, diagnostics):
+def write(path, key, table, diagnostics, *, part=False, completed_parts=()):
     payload = io.BytesIO()
     np.savez_compressed(payload, rows=np.array(table.index, dtype=str),
                         columns=np.array(table.columns, dtype=str), values=table.to_numpy(float),
@@ -289,22 +297,32 @@ def write(path, key, table, diagnostics):
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path, timeout=60)) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS features (key TEXT PRIMARY KEY, payload BLOB, sha256 TEXT)")
+        relation = "partial_blocks" if part else "features"
+        if part:
+            db.execute("CREATE TABLE IF NOT EXISTS partial_blocks (key TEXT PRIMARY KEY, payload BLOB, sha256 TEXT)")
+            if db.execute("SELECT 1 FROM features WHERE key=?", (key.rsplit(":", 1)[0],)).fetchone():
+                return
         checksum = hashlib.sha256(data).hexdigest()
-        inserted = db.execute("INSERT INTO features VALUES (?,?,?) ON CONFLICT(key) DO NOTHING",
+        inserted = db.execute(f"INSERT INTO {relation} VALUES (?,?,?) ON CONFLICT(key) DO NOTHING",
                               (key, data, checksum))
         if not inserted.rowcount:
             existing, recorded = db.execute(
-                "SELECT payload, sha256 FROM features WHERE key=?", (key,)
+                f"SELECT payload, sha256 FROM {relation} WHERE key=?", (key,)
             ).fetchone()
             if recorded != checksum or hashlib.sha256(existing).hexdigest() != recorded:
                 raise ValueError("Conflicting prepared probe features for the same partition")
+        if completed_parts:
+            db.executemany("DELETE FROM partial_blocks WHERE key=?", [(item,) for item in completed_parts])
 
 
-def read(path, key):
+def read(path, key, *, part=False):
     if not path.is_file():
         return None
-    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
-        row = db.execute("SELECT payload, sha256 FROM features WHERE key=?", (key,)).fetchone()
+    relation = "partial_blocks" if part else "features"
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=60)) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (relation,)).fetchone():
+            return None
+        row = db.execute(f"SELECT payload, sha256 FROM {relation} WHERE key=?", (key,)).fetchone()
     if row is None:
         return None
     if hashlib.sha256(row[0]).hexdigest() != row[1]:
@@ -345,10 +363,25 @@ class ProbeControl:
             if cached is None:
                 if not self.prepare:
                     raise ValueError("Missing CPU-prepared probe features; run decisionlift.evaluations.common.label_probe")
-                train = self.probe.fit_transform(x, y)
                 rest = all_rows.drop(index=x.index)
-                table = pd.concat([train, self.probe.transform(rest)])
-                write(self.prepared_cache, key, table, self.probe.diagnostics_)
+                tables, diagnostics, parts = [], [], []
+                for index, (name, _) in enumerate(self.probe._blocks()):
+                    block_key = f"{key}:{index}"
+                    saved = read(self.prepared_cache, block_key, part=True)
+                    if saved is None:
+                        logging.getLogger(__name__).info("starting probe block %s partition=%s", name, key)
+                        train = self.probe.fit_transform(x, y, block_index=index)
+                        block = pd.concat([train, self.probe.transform(rest)])
+                        saved = block, self.probe.diagnostics_
+                        write(self.prepared_cache, block_key, *saved, part=True)
+                    block, evidence = saved
+                    if (not block.index.equals(x.index.append(rest.index))
+                            or len(evidence) != 1 or evidence[0]["block"] != name):
+                        raise ValueError("Prepared probe block has different rows or field identity")
+                    tables.append(block)
+                    diagnostics.extend(evidence)
+                    parts.append(block_key)
+                write(self.prepared_cache, key, pd.concat(tables, axis=1), diagnostics, completed_parts=parts)
                 return self
             if self.prepare:  # Resumed CPU preparation: this partition is already stored.
                 return self
@@ -415,7 +448,7 @@ def run(dataset_id, encoder, *, outer_fold=None):
         print(f"{dataset_id}/{encoder}: outer fold {number} prepared", flush=True)
 
 
-def verify_prepared(dataset, encoder, artifact_id):
+def verify_prepared(dataset, encoder, artifact_id, *, fold_number=None, views=VIEWS):
     """Read both probe views for every exact outer fold and verify their rows and probabilities."""
     from decisionlift.core.utils.config import load_yaml
     from decisionlift.core.utils.serialization import text_value
@@ -433,9 +466,15 @@ def verify_prepared(dataset, encoder, artifact_id):
     width = output_width(task, dataset.metadata.classes)
     path = cache_path(dataset.metadata.dataset_id, encoder["encoder_id"])
     keys = []
-    for fold in split["folds"]:
+    if fold_number is not None and (type(fold_number) is not int or fold_number not in range(len(split["folds"]))):
+        raise ValueError("Invalid probe verification fold")
+    if not views or not set(views) <= set(VIEWS):
+        raise ValueError("Unknown probe verification view")
+    for number, fold in enumerate(split["folds"]):
+        if fold_number is not None and fold_number != number:
+            continue
         train = fold["train"]
-        for view in VIEWS:
+        for view in views:
             key = identity(rows[train], targets.iloc[train], groups, view, task, seed, [artifact_id],
                            classes=dataset.metadata.classes)
             cached = read(path, key)
@@ -481,7 +520,10 @@ def main():
     parser.add_argument("--dataset", required=True)
     parser.add_argument("--encoder", required=True)
     parser.add_argument("--fold", type=int, choices=range(5), help="Prepare one independent outer fold")
+    parser.add_argument("--progress", action="store_true", help="Log fit timings and convergence")
     args = parser.parse_args()
+    if args.progress:
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     run(args.dataset, args.encoder, outer_fold=args.fold)
 
 

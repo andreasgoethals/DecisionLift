@@ -110,7 +110,7 @@ def profile_plan(arms=None, *, cohort="all"):
     groups, later = {}, {}
     candidates = benchmark_plan(cohort=cohort) if arms is None else arms
     for arm in candidates:
-        if arm["width_status"] == "unsupported_width":
+        if arm["width_status"] == "unsupported_width" or arm.get("unsupported_reason"):
             continue
         if arm["phase"] in PROFILED_PHASES:
             key = (arm["phase"], arm["model"], arm.get("pca_scope"), arm.get("pca_components"))
@@ -767,6 +767,10 @@ def benchmark_evidence(filename, arm, *, verify_publication=False, required_coho
     if len(approved_contracts) != len(predictors) or set(predictors) != set(MAIN_MODELS + TEXT_MODELS):
         raise ValueError(f"B0 requires passing real predictor contracts for all {len(MAIN_MODELS + TEXT_MODELS)} models")
     for model, report in predictors.items():
+        from decisionlift.evaluations.common.predictor_contracts import rejected_class_counts
+
+        if report.get("unsupported_class_counts", []) != rejected_class_counts(model):
+            raise ValueError(f"B0 predictor class boundary checks are incomplete for {model}")
         cases = {(f["task_type"], f["classes"], f["feature_case"]) for f in report["fixtures"]}
         # Five outer test records, plus five inner-OOF records for the binary threshold.
         if any(

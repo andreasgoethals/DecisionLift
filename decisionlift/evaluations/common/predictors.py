@@ -365,6 +365,11 @@ class PredictorAdapter:
     def fit(self, x, y):
         if len(x) != len(y) or self.metadata.target in x:
             raise ValueError("Targets must be separate and rows aligned")
+        from decisionlift.core.class_support import unsupported_classes
+
+        reason = unsupported_classes(self.model_id, self.metadata.task_type, len(self.metadata.classes))
+        if reason:
+            raise ValueError(reason)
         if self.model_id in MAIN_MODELS and set(x.columns) & set(self.metadata.text_columns):
             raise ValueError("Original text cannot enter a numeric feature arm")
         self.encoder_ = FoldInput().fit(x)

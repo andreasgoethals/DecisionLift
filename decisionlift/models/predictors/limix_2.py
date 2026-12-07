@@ -43,4 +43,5 @@ PREDICTOR = PredictorPlugin(
     cpu_only=False,
     order=4,
     builder=build,
+    max_classes=10,
 )

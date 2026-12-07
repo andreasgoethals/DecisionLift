@@ -5,6 +5,7 @@ approval) wider Kumo arms widen that recipe limit to their full width instead of
 excluded (`KumoBackend`); B200 memory and time are a B0 full-fold profile check.
 """
 
+from decisionlift.core.class_support import unsupported_classes
 from decisionlift.core.registry import semantics_catalog
 from decisionlift.evaluations.common.features import (
     PER_COLUMN_WITHOUT_ONE,
@@ -74,6 +75,9 @@ def width_status(metadata, arm):
         "recipe_column_limit": None,
         "width_status": "within_known_width_limit",
     }
+    reason = unsupported_classes(arm["model"], metadata.task_type, len(metadata.classes))
+    if reason:
+        status["unsupported_reason"] = reason
     if arm["model"] == "kumo_tabular":
         status["recipe_column_limit"] = max(KUMO_RECIPE_COLUMNS, width)
         if width > KUMO_RECIPE_COLUMNS:

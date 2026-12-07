@@ -273,14 +273,18 @@ def prepare_pca(dataset, fold):
                          embedding_artifacts=[body["artifact_id"]], encoded_missing=True, standardize=True).fit(vectors, None)
 
 
-def validate_dataset(dataset):
+def validate_dataset(dataset, *, fold_number=None):
     """B0 requires all outer adapters, their real runtime evidence and both PCA recipes."""
     from decisionlift.evaluations.common.design import pca_grid
     from decisionlift.features.pca import pca_cache
 
     split = shared_splits(dataset, seed=load_yaml("B3")["random_seed"], folds=5)
     artifacts, keys = [], []
+    if fold_number is not None and (type(fold_number) is not int or fold_number not in range(5)):
+        raise ValueError("Invalid TAR verification fold")
     for fold in range(5):
+        if fold_number is not None and fold_number != fold:
+            continue
         body = read_bundle(dataset, split, fold)
         if not body.get("job_id") or not body.get("runtime", {}).get("container_id") or body.get("adapter_roundtrip_checked") is not True:
             raise ValueError("TAR requires sealed runtime and real training evidence")

@@ -49,6 +49,22 @@ def embedding_fixture_recipes():
     ]
 
 
+def fixture_vocabulary(model):
+    from decisionlift.core.class_support import class_limit
+
+    sizes = dict(FIXTURE_CLASSES)
+    if model is not None and (limit := class_limit(model)) is not None:
+        sizes["wide_multiclass"] = min(limit, sizes["wide_multiclass"])
+    return sizes
+
+
+def rejected_class_counts(model):
+    from decisionlift.core.class_support import class_limit
+
+    limit = class_limit(model)
+    return sorted({n for n in (limit + 1, 30) if n > limit}) if limit is not None else []
+
+
 def required_fixture_cases(model):
     cases = (
         ("original_text",)
@@ -66,7 +82,7 @@ def required_fixture_cases(model):
         for task, classes in (
             ("binary_classification", 2),
             ("multiclass_classification", 3),
-            ("multiclass_classification", 30),
+            ("multiclass_classification", fixture_vocabulary(model)["wide_multiclass"]),
             ("regression", 0),
         )
         for case in (cases + (("decision_per_column_probabilities",)
@@ -75,13 +91,15 @@ def required_fixture_cases(model):
 
 
 def fixtures(model=None):
-    for kind, classes in FIXTURE_CLASSES.items():
+    for kind, classes in fixture_vocabulary(model).items():
         # Binary inner training must have more than 64 rows after missing blocks.
         # TabSTAR reserves 10% of each outer training fold for stratified validation.
         # Give its 30-class case a separate split identity and enough rows for every class.
         wide_tabstar = model == "tabstar" and classes == 30
         count = 15 * classes if wide_tabstar else max(180, 6 * classes)
         fixture_id = f"{kind}_tabstar" if wide_tabstar else kind
+        if classes != FIXTURE_CLASSES[kind]:
+            fixture_id = f"{kind}_{classes}"
         values = np.arange(count)
         frame = pd.DataFrame(
             {
@@ -249,6 +267,25 @@ def run(model, *, execute=False):
     report["evaluation_identity"] = evaluation_identity()
     write_json(manifest, report)
     try:
+        from types import SimpleNamespace
+
+        from decisionlift.evaluations.common.predictors import PredictorAdapter
+
+        report["unsupported_class_counts"] = []
+        for count in rejected_class_counts(model):
+            meta = SimpleNamespace(classes=list(range(count)), task_type="multiclass_classification",
+                                   target="target", text_columns=[])
+            try:
+                PredictorAdapter(model, meta, settings).fit(pd.DataFrame({"n": range(count)}),
+                                                            pd.Series(range(count)))
+            except ValueError as exc:
+                from decisionlift.core.class_support import unsupported_classes
+
+                if str(exc) != unsupported_classes(model, meta.task_type, count):
+                    raise
+            else:
+                raise AssertionError(f"{model} accepted {count} classes above its declared limit")
+            report["unsupported_class_counts"].append(count)
         for dataset, (case, features, components) in (
             (item, case) for item in fixtures(model) for case in feature_cases(item, model)
         ):

@@ -18,7 +18,7 @@ correction: holm_across_all_predeclared_contrasts
 # PCA32; the decision + embedding arm and the B synthesis main arms use the same). Additional
 # views, encoders and the label-trained classifier are descriptive for the primary analysis.
 # The application tables retain their prespecified comparisons within each predictor.
-# The 18 benchmark datasets (selection order); every pooled contrast uses all of them.
+# Each predictor uses its declared eligible dataset panel, identical for both sides.
 confirmatory_datasets: &all_18_datasets
 - BIN_TEXT_FAKE_JOB_POSTING
 - BIN_TEXT_JIGSAW_TOXICITY
@@ -38,6 +38,26 @@ confirmatory_datasets: &all_18_datasets
 - REG_TEXT_SCIMAGOJR_IMPACT
 - REG_TEXT_VANCOUVER_SALARIES
 - REG_TEXT_VIDEO_GAMES_SALES
+# Protocol amendment approved on 7 December 2026 before Group B outcomes.
+# The original all-18 LimiX comparison is non-estimable on its native classifier.
+limix_supported_datasets: &limix_17
+- BIN_TEXT_FAKE_JOB_POSTING
+- BIN_TEXT_JIGSAW_TOXICITY
+- BIN_TEXT_KICKSTARTER_FUNDING
+- MUL_TEXT_DATA_SCIENTIST_SALARY
+- MUL_TEXT_MICHELIN_RESTAURANTS
+- MUL_TEXT_PRODUCT_SENTIMENT
+- MUL_TEXT_US_ACCIDENTS
+- MUL_TEXT_WOMEN_CLOTHING_REVIEW
+- REG_TEXT_BABIES_PRICES
+- REG_TEXT_BOOK_PRICE
+- REG_TEXT_BOOK_READABILITY
+- REG_TEXT_MERCARI_MARKETPLACE
+- REG_TEXT_MONTGOMERY_SALARIES
+- REG_TEXT_ROTTEN_TOMATOES
+- REG_TEXT_SCIMAGOJR_IMPACT
+- REG_TEXT_VANCOUVER_SALARIES
+- REG_TEXT_VIDEO_GAMES_SALES
 contrasts:
 # decision_features_vs_non_text: decision/both/median vs baseline, per predictor
 - {type: pooled_normalised_gain, application: B1_decision_features, group: catboost, learner: decision/both/median, versus: baseline, direction: 1,
@@ -47,7 +67,7 @@ contrasts:
 - {type: pooled_normalised_gain, application: B1_decision_features, group: tabicl_v2, learner: decision/both/median, versus: baseline, direction: 1,
    datasets: *all_18_datasets}
 - {type: pooled_normalised_gain, application: B1_decision_features, group: limix_2, learner: decision/both/median, versus: baseline, direction: 1,
-   datasets: *all_18_datasets}
+   datasets: *limix_17}
 - {type: pooled_normalised_gain, application: B1_decision_features, group: kumo_tabular, learner: decision/both/median, versus: baseline, direction: 1,
    datasets: *all_18_datasets}
 - {type: pooled_normalised_gain, application: B1_decision_features, group: linear, learner: decision/both/median, versus: baseline, direction: 1,
@@ -62,7 +82,7 @@ contrasts:
 - {type: pooled_normalised_gain, application: B2_frozen_embeddings, group: tabicl_v2, learner: decision/both/median, versus: frozen/e5_small_v2/per_column32, direction: 1,
    datasets: *all_18_datasets}
 - {type: pooled_normalised_gain, application: B2_frozen_embeddings, group: limix_2, learner: decision/both/median, versus: frozen/e5_small_v2/per_column32, direction: 1,
-   datasets: *all_18_datasets}
+   datasets: *limix_17}
 - {type: pooled_normalised_gain, application: B2_frozen_embeddings, group: kumo_tabular, learner: decision/both/median, versus: frozen/e5_small_v2/per_column32, direction: 1,
    datasets: *all_18_datasets}
 - {type: pooled_normalised_gain, application: B2_frozen_embeddings, group: linear, learner: decision/both/median, versus: frozen/e5_small_v2/per_column32, direction: 1,
@@ -77,7 +97,7 @@ contrasts:
 - {type: pooled_normalised_gain, application: B3_label_trained, group: tabicl_v2, learner: decision/both/median, versus: tar/e5_small_v2_tar/per_column32, direction: 1,
    datasets: *all_18_datasets}
 - {type: pooled_normalised_gain, application: B3_label_trained, group: limix_2, learner: decision/both/median, versus: tar/e5_small_v2_tar/per_column32, direction: 1,
-   datasets: *all_18_datasets}
+   datasets: *limix_17}
 - {type: pooled_normalised_gain, application: B3_label_trained, group: kumo_tabular, learner: decision/both/median, versus: tar/e5_small_v2_tar/per_column32, direction: 1,
    datasets: *all_18_datasets}
 - {type: pooled_normalised_gain, application: B3_label_trained, group: linear, learner: decision/both/median, versus: tar/e5_small_v2_tar/per_column32, direction: 1,

@@ -312,6 +312,40 @@ def test_probe_control_uses_prepared_features_and_never_fits_test_rows(tmp_path)
         label_probe.ProbeControl(Estimator(), groups, **{**kwargs, "seed": 5}).fit(x.iloc[:100], y.iloc[:100])
 
 
+def test_probe_resumes_fields_and_keeps_original_field_seeds(tmp_path, monkeypatch):
+    import sqlite3
+    from contextlib import closing
+
+    x, y, classes = _probe_data(n=36)
+    groups = [["e0", "e1", "e2"], ["e3", "e4", "e5"]]
+    tr, target = x.iloc[:30], y.iloc[:30]
+    options = dict(view="per_column", task_type="binary_classification", classes=classes, seed=4)
+    plain = label_probe.SupervisedProbe(groups, **options)
+    expected = pd.concat([plain.fit_transform(tr, target), plain.transform(x.iloc[30:])])
+    cache = tmp_path / "probe.sqlite3"
+    kwargs = dict(prepared_cache=cache, embedding_artifacts=["pinned"], prepare=True, **options)
+    initial = label_probe.SupervisedProbe.fit_transform
+    seen = []
+
+    def interrupt(self, *args, block_index=None):
+        seen.append(block_index)
+        if seen == [0, 1]:
+            raise RuntimeError("interrupted")
+        return initial(self, *args, block_index=block_index)
+
+    monkeypatch.setattr(label_probe.SupervisedProbe, "fit_transform", interrupt)
+    with pytest.raises(RuntimeError, match="interrupted"):
+        label_probe.ProbeControl(None, groups, **kwargs).fit(tr, target, all_rows=x)
+    label_probe.ProbeControl(None, groups, **kwargs).fit(tr, target, all_rows=x)
+    assert seen == [0, 1, 1]
+    with closing(sqlite3.connect(cache)) as con:
+        assert con.execute("SELECT COUNT(*) FROM partial_blocks").fetchone() == (0,)
+        key, = con.execute("SELECT key FROM features").fetchone()
+    actual, evidence = label_probe.read(cache, key)
+    pd.testing.assert_frame_equal(actual, expected)
+    assert [row["selected_C"] for row in evidence] == [row["selected_C"] for row in plain.diagnostics_]
+
+
 def test_probe_cache_binds_class_meaning_and_rejects_conflicting_writes(tmp_path):
     args = (["csv:0"], ["positive"], [["e0"]], "joint", "binary_classification", 4, ["asset"])
     key = label_probe.identity(*args, classes=["negative", "positive"])

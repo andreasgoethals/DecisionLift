@@ -268,13 +268,18 @@ def _per_predictor(design, gains, learners, control, *, groups_of=None, datasets
     out = []
     datasets = datasets or design.datasets
     for model in _main_models(design):
+        panel = datasets
+        if "unsupported_reason" in design.plan:
+            model_plan = design.plan[design.plan.model_id.eq(model)]
+            unsupported = model_plan.unsupported_reason.notna().groupby(model_plan.dataset_id).all()
+            panel = {key: value for key, value in datasets.items() if not unsupported.get(key, False)}
         excluded = _excluded(design, model, learners, design.roster, **(match or {}))
         kept = [learner for learner in learners if learner not in excluded]
         frame = gains[gains.model_id.eq(model)]
         name = model if groups_of is None else f"{model}/{groups_of}"
         folds = (None if fold_scores is None else
-                 _fold_grid(fold_scores[fold_scores.model_id.eq(model)], name, kept, datasets))
-        out.append(Group(name, kept, control, _grid(frame, name, kept, datasets), excluded, folds=folds))
+                 _fold_grid(fold_scores[fold_scores.model_id.eq(model)], name, kept, panel))
+        out.append(Group(name, kept, control, _grid(frame, name, kept, panel), excluded, folds=folds))
     return out
 
 

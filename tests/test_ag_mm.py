@@ -8,6 +8,27 @@ import pytest
 
 from decisionlift.core.utils.serialization import file_sha256
 from decisionlift.evaluations.common.predictors import FoldInput, _backend
+from decisionlift.models.native.ag_mm_backend import AutoMMBackend
+
+
+@pytest.mark.parametrize("order", [[False, True], [True, False]])
+def test_jigsaw_boolean_probability_columns_match_source_rows(order):
+    x = pd.DataFrame({"text": ["a", "b"]}, index=["csv:34", "csv:17"])
+    expected = pd.DataFrame([[.83, .17], [.21, .79]], index=x.index, columns=[False, True])
+    table = expected.reindex(columns=order)
+    backend = object.__new__(AutoMMBackend)
+    backend.classes_ = [False, True]
+    backend._frame = lambda frame: frame
+    backend.model = SimpleNamespace(predict_proba=lambda *a, **k: table)
+    np.testing.assert_array_equal(backend.predict_proba(x), expected)
+    for columns in ([0, 1], [True, True], [True]):
+        table = expected.iloc[:, :len(columns)].copy()
+        table.columns = columns
+        with pytest.raises(ValueError, match="vocabulary"):
+            backend.predict_proba(x)
+    table = expected.iloc[::-1]
+    with pytest.raises(ValueError, match="rows"):
+        backend.predict_proba(x)
 
 
 @pytest.mark.parametrize(
@@ -32,7 +53,7 @@ def test_agmm_fixed_recipe_official_text_and_class_alignment(
         def predict_proba(self, x, **kwargs):
             calls["test"] = x.copy()
             assert kwargs == {"as_pandas": True, "as_multiclass": True}
-            return pd.DataFrame({"a": [0.2] * len(x), "z": [0.8] * len(x)})
+            return pd.DataFrame({"a": [0.2] * len(x), "z": [0.8] * len(x)}, index=x.index)
 
         def predict(self, x, **kwargs):
             return np.zeros(len(x))

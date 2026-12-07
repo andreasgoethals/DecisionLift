@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from decisionlift.core.utils.serialization import canonical_json, scalar
 from decisionlift.models.predictors.checkpoint_paths import checkpoint_path
 
 
@@ -102,14 +103,24 @@ class AutoMMBackend:
             clean_ckpts=True,
         )
         if self.task != "regression":
-            self.classes_ = np.asarray(self.model.class_labels)
+            self.classes_ = np.asarray(self.model.class_labels, dtype=object)
         return self
 
     def predict_proba(self, x):
         values = self.model.predict_proba(self._frame(x), as_pandas=True, as_multiclass=True)
-        if set(values.columns) != set(self.classes_):
+        labels = [canonical_json(scalar(label)) for label in values.columns]
+        wanted = [canonical_json(scalar(label)) for label in self.classes_]
+        if (len(labels) != len(set(labels)) or len(wanted) != len(set(wanted))
+                or set(labels) != set(wanted)):
             raise ValueError("AG-MM probability class vocabulary changed")
-        return values.loc[:, list(self.classes_)].to_numpy()
+        if not values.index.equals(x.index):
+            raise ValueError("AG-MM probability rows differ from the requested observations")
+        # Boolean class labels are a mask to .loc. Align typed labels by integer position.
+        probabilities = values.iloc[:, [labels.index(label) for label in wanted]].to_numpy(dtype=float)
+        if (not np.isfinite(probabilities).all() or np.any((probabilities < 0) | (probabilities > 1))
+                or not np.allclose(probabilities.sum(axis=1), 1.0, rtol=0, atol=1e-5)):
+            raise ValueError("AG-MM returned invalid class probabilities")
+        return probabilities
 
     def predict(self, x):
         return np.asarray(self.model.predict(self._frame(x), as_pandas=False))

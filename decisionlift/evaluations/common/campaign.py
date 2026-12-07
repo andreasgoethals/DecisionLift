@@ -317,6 +317,8 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None):
     from decisionlift.evaluations.common.widths import width_status
 
     status = width_status(dataset.metadata, arm)
+    if status.get("unsupported_reason"):
+        raise ValueError(status["unsupported_reason"])
     if status["width_status"] == "unsupported_width":
         raise ValueError(f"Unsupported width: {status}; no columns are silently discarded")
     decision_set = decision_feature_set(arm["feature_set"])

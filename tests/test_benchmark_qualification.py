@@ -6,14 +6,36 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
+from decisionlift.core.class_support import eligible_arm
 from decisionlift.core.utils.serialization import file_sha256, write_json
 from decisionlift.evaluations.common import qualification as q
 from decisionlift.evaluations.common.features import assemble_feature_set, missing_column
 from decisionlift.evaluations.common.predictor_contracts import (
     CONTRACT_VERSION,
+    rejected_class_counts,
     required_fixture_cases,
 )
 from decisionlift.evaluations.common.predictors import MAIN_MODELS, TEXT_MODELS
+
+
+def test_native_class_limits_and_inference_panels():
+    from decisionlift.core.class_support import unsupported_classes
+    from decisionlift.core.registry import datasets
+    from decisionlift.core.utils.config import load_yaml
+    from decisionlift.evaluations.common.predictor_contracts import fixtures
+
+    registry = datasets(selected=True)
+    wine = "MUL_TEXT_WINE_REVIEW"
+    assert {key for key, ds in registry.items() if unsupported_classes(
+        "limix_2", ds.meta.task_type, len(ds.meta.classes)
+    )} == {wine}
+    assert len(registry[wine].meta.classes) == 30
+    assert rejected_class_counts("limix_2") == [11, 30]
+    assert [len(ds.metadata.classes) for ds in fixtures("limix_2")] == [2, 3, 10, 0]
+    plan = load_yaml("synthesis/analysis")
+    for contrast in plan["contrasts"]:
+        panel = set(registry) - ({wine} if contrast["group"] == "limix_2" else set())
+        assert set(contrast["datasets"]) == panel
 
 
 @pytest.fixture
@@ -88,6 +110,7 @@ def reports(monkeypatch):
             "model": m,
             "status": "predictor_contracts_passed_requires_full_fold_profile",
             "contract_version": CONTRACT_VERSION,
+            "unsupported_class_counts": rejected_class_counts(m),
             "runtime_identity": runtime,
             "fixtures": [
                 {
@@ -155,7 +178,7 @@ def test_real_profile_plan_covers_inner_oof_for_each_applicable_recipe():
 
     # B3 refits and B5 samples are covered by the profiles of the full-size pipelines.
     arms = [a for a in benchmark_plan() if a["phase"] in q.PROFILED_PHASES]
-    expected = {group(a) for a in arms if needs_inner_oof(a) and a["width_status"] != "unsupported_width"}
+    expected = {group(a) for a in arms if needs_inner_oof(a) and eligible_arm(a)}
     actual = {group(a) for a in q.profile_plan(arms) if needs_inner_oof(a)}
     assert actual == expected
 
@@ -165,7 +188,7 @@ def test_full_fold_profiles_cover_every_task_and_largest_class_vocabulary():
 
     semantics = q.semantics_catalog()["datasets"]
     arms = [a for a in benchmark_plan()
-            if a["width_status"] != "unsupported_width" and a["phase"] in q.PROFILED_PHASES]
+            if eligible_arm(a) and a["phase"] in q.PROFILED_PHASES]
 
     def group(a):
         return a["phase"], a["model"], a.get("pca_scope"), a.get("pca_components")

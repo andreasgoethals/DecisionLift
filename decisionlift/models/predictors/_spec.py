@@ -22,6 +22,7 @@ class PredictorPlugin:
     cpu_only: bool
     order: int
     builder: Callable[..., Any]
+    max_classes: int | None = None
     #: Capability flags (`decisionlift.core.capabilities`): every predictor and native system
     #: runs locally and is fitted on the training labels of each fold (through `build`).
     access: ClassVar[str] = "open_weight"

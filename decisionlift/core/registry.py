@@ -260,15 +260,21 @@ def native_systems() -> dict:
 
 def predictors(family: str | None = None) -> dict:
     """Structured predictors and raw-text systems (`family` main | text), in declared order."""
-    found = _ordered({**discover("predictors"), **discover("native")})
+    structured, native = discover("predictors"), discover("native")
+    if overlap := structured.keys() & native.keys():
+        raise ValueError(f"Predictor and native system names overlap: {sorted(overlap)}")
+    found = _ordered({**structured, **native})
     return {n: p for n, p in found.items() if family is None or p.family == family}
 
 
 def predictor(name: str):
-    found = predictors()
-    if name not in found:
+    structured, native = discover("predictors"), discover("native")
+    if name in structured and name in native:
+        raise ValueError(f"Predictor and native system names overlap: {name}")
+    found = structured.get(name) or native.get(name)
+    if found is None:
         raise ValueError(f"Unknown predictor: {name}")
-    return found[name]
+    return found
 
 
 # -- evaluations and suites ------------------------------------------------------------------
