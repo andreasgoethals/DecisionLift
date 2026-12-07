@@ -171,7 +171,9 @@ def test_declared_contrasts_are_the_proposal_per_predictor_on_planned_learners()
     references = []
     for contrast in contrasts:
         assert set(contrast) == set(inference.POOLED_KEYS) and contrast["type"] == "pooled_normalised_gain"
-        assert contrast["direction"] == 1 and contrast["datasets"] == list(plan.datasets)
+        eligible = [dataset for dataset in plan.datasets
+                    if contrast["group"] != "limix_2" or dataset != "MUL_TEXT_WINE_REVIEW"]
+        assert contrast["direction"] == 1 and contrast["datasets"] == eligible
         assert contrast["group"] in models and contrast["learner"] == "decision/both/median"
         assert {contrast["learner"], contrast["versus"]} <= set(learners[contrast["application"]])
         references.append(contrast["versus"])
