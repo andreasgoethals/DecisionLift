@@ -3,7 +3,7 @@
 from decisionlift.core.spec import EvaluationSpec as EvaluationSpec
 from decisionlift.core.spec import Selection as Selection
 
-DATASETS = Selection("datasets", ("datasets",))
+DATASETS = Selection("datasets", ("datasets",), (("selected", True),))
 DECISION = Selection("decision", ("decision",))
 ZERO_SHOT_DECISION = Selection("decision", ("decision",), (("training", "zero_shot"),))
 EMBEDDERS = Selection("embedders", ("embedders",))

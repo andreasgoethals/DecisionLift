@@ -153,6 +153,12 @@ def _probabilities(model, features, classes):
     return predicted
 
 
+def _close_estimator(model):
+    close = getattr(model, "close", None)
+    if callable(close):
+        close()
+
+
 def evaluate_cv(
     dataset,
     features: pd.DataFrame,
@@ -358,6 +364,7 @@ def evaluate_cv(
                         finally:
                             # Release this checkpoint before constructing the next estimator.
                             # Adapters must not retain it in global caches or factory closures.
+                            _close_estimator(model)
                             del model
                     with timer.measure("threshold_selection"):
                         threshold = select_f1_threshold(
@@ -412,6 +419,7 @@ def evaluate_cv(
                             synchronize=synchronize,
                         )
                 finally:
+                    _close_estimator(model)
                     del model
                 base = {
                     "dataset_id": metadata.dataset_id,

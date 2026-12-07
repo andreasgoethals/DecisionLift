@@ -107,6 +107,7 @@ class ToyAdaptedDecisionModel:
     """A label-trained encoder built on a decision model (the future adapted-decision slot)."""
 
     name = "toy_adapted_decider"
+    revision = "test-adapter-v1"
     source = "decision_model"
     base = "toy_decider"
 
@@ -167,6 +168,17 @@ def test_every_registered_plugin_satisfies_its_interface_and_names_are_unique():
         found = registry.discover(kind)
         assert found, kind
         assert len(found) == len(set(found)), kind
+
+
+def test_predictor_qualification_accepts_a_legacy_version_and_rejects_an_empty_pin():
+    from types import SimpleNamespace
+
+    linear = registry.component("linear", "predictors")
+    fields = {key: getattr(linear, key) for key in ("name", "family", "categories", "cpu_only",
+                                                     "access", "training", "build")}
+    assert not checks.conformance("predictors", [SimpleNamespace(**fields, version="v1")])
+    problems = checks.conformance("predictors", [SimpleNamespace(**fields, revision="")])
+    assert len(problems) == 1 and "non-empty component revision" in problems[0]
 
 
 def test_the_release_registries():

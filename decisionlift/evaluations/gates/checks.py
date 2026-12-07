@@ -36,9 +36,18 @@ def conformance(kind: str, plugins=None) -> list[str]:
     interface = INTERFACES[kind]
     problems = []
     for plugin in _plugins(kind, plugins):
+        release_component = kind in {"predictors", "native", "encoders"}
         if not isinstance(plugin, interface):
             missing = [a for a in _members(interface) if not hasattr(plugin, a)]
-            problems.append(f"{kind}: {registry.plugin_name(plugin)} lacks {missing}")
+            if release_component and "revision" in missing:
+                missing.remove("revision")  # Older plug-ins publish the same identity as 'version'.
+            if missing:
+                problems.append(f"{kind}: {registry.plugin_name(plugin)} lacks {missing}")
+        if release_component:
+            try:
+                registry.component_revision(plugin, required=True)
+            except ValueError as exc:
+                problems.append(f"{kind}: {exc}")
     allowed = {"decision": ("kind", interfaces.KINDS),
                "encoders": ("source", interfaces.ENCODER_SOURCES),
                "predictors": ("family", interfaces.PREDICTOR_FAMILIES),

@@ -75,7 +75,10 @@ def paired_gains(scores: pd.DataFrame, config: dict) -> pd.DataFrame:
         return pd.DataFrame(columns=columns)
     if baseline.duplicated(["predictor", "dataset"]).any():
         raise ValueError("Several baseline scores for one predictor and dataset")
-    merged = decision.merge(baseline.rename(columns={"score": "baseline"}), on=["predictor", "dataset"])
+    if decision.duplicated(["component", "predictor", "dataset"]).any():
+        raise ValueError("Several decision scores for one component, predictor and dataset")
+    merged = decision.merge(baseline.rename(columns={"score": "baseline"}), on=["predictor", "dataset"],
+                            validate="many_to_one")
     merged["raw_gain"] = merged.score - merged.baseline
     merged["gain"] = headroom_share(merged.score.to_numpy(), merged.baseline.to_numpy())
     return merged[columns].reset_index(drop=True)
@@ -182,7 +185,7 @@ def reference_gain(scores: pd.DataFrame, gains: pd.DataFrame, strong: list[str],
     part = gains[gains.predictor.isin(strong)]
     if ref.empty or part.empty:
         return pd.Series(dtype=float)
-    merged = part.merge(ref.rename(columns={"score": "reference"}), on=["predictor", "dataset"])
+    merged = part.merge(ref.rename(columns={"score": "reference"}), on=["predictor", "dataset"], validate="many_to_one")
     merged["over"] = headroom_share(merged.score.to_numpy(), merged.reference.to_numpy())
     result = {}
     for component, group in merged.groupby("component"):
@@ -203,7 +206,7 @@ def tar_share(scores: pd.DataFrame, gains: pd.DataFrame, strong: list[str], refe
     part = gains[gains.predictor.isin(strong)]
     if tar.empty or baseline.empty or part.empty:
         return pd.Series(dtype=float)
-    tar = tar.merge(baseline.rename(columns={"score": "baseline"}), on=["predictor", "dataset"])
+    tar = tar.merge(baseline.rename(columns={"score": "baseline"}), on=["predictor", "dataset"], validate="one_to_one")
     tar["tar_gain"] = tar.score - tar.baseline
     merged = part.merge(tar[["predictor", "dataset", "tar_gain"]], on=["predictor", "dataset"])
     out = {}
@@ -228,23 +231,8 @@ def elo(scores: pd.DataFrame, config: dict):
     return getattr(importlib.import_module(module), name)(scores)
 
 
-def leaderboard(scores: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, dict]:
-    """Primary utility with interval, robustness and secondary views per decision model."""
-    if not config.keys() - {"expected_datasets"}:
-        gains = pd.DataFrame(columns=["component", "predictor", "dataset", "score", "baseline", "raw_gain", "gain"])
-        matrix = predictor_matrix(gains)
-        return primary_utility(gains, [], {}), {
-            "status": "not_configured", "strong_predictors": [], "strong_predictor_rule": None,
-            "mean_kendall_tau": None, "gains": gains, "matrix": matrix, "rank_agreement": rank_agreement(matrix),
-        }
-    if expected := config.get("expected_datasets"):
-        if len(set(expected)) != len(expected):
-            raise ValueError("Duplicate dataset in the expected comparison panel")
-        scores = scores[scores.dataset.isin(expected)]
-    strong, chosen = strong_predictors(scores, config)
-    if chosen == "fixed":
-        scores = scores[scores.predictor.isin(strong)]
-    gains = paired_gains(scores, config)
+def utility_panel(scores, gains, strong, config):
+    """Publish a utility only on the complete panel defined by structured controls."""
     table = primary_utility(gains, strong, config.get("interval", {}))
     expected = config.get("expected_datasets")
     if expected:
@@ -261,6 +249,25 @@ def leaderboard(scores: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, dict]
         table["coverage_status"] = np.where(complete, "complete", "partial")
         table.loc[~complete, ["utility", "ci_low", "ci_high"]] = np.nan
         table.loc[~complete, "strong_predictors_used"] = ""
+    return table
+
+
+def leaderboard(scores: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, dict]:
+    """Primary utility with interval, robustness and secondary views per decision model."""
+    if not config.keys() - {"expected_datasets"}:
+        gains = pd.DataFrame(columns=["component", "predictor", "dataset", "score", "baseline", "raw_gain", "gain"])
+        matrix = predictor_matrix(gains)
+        return primary_utility(gains, [], {}), {
+            "status": "not_configured", "strong_predictors": [], "strong_predictor_rule": None,
+            "mean_kendall_tau": None, "gains": gains, "matrix": matrix, "rank_agreement": rank_agreement(matrix),
+        }
+    if expected := config.get("expected_datasets"):
+        if len(set(expected)) != len(expected):
+            raise ValueError("Duplicate dataset in the expected comparison panel")
+        scores = scores[scores.dataset.isin(expected)]
+    strong, chosen = strong_predictors(scores, config)
+    gains = paired_gains(scores, config)
+    table = utility_panel(scores, gains, strong, config)
     matrix = predictor_matrix(gains)
     agreement = rank_agreement(matrix)
     extra = {
@@ -275,7 +282,15 @@ def leaderboard(scores: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, dict]
         table[name] = table.component.map(series) if not table.empty else pd.Series(dtype=float)
     if "coverage_status" in table:
         table.loc[table.coverage_status != "complete", list(extra)] = np.nan
+    tau = agreement.kendall_tau.dropna()
     context = {"status": config.get("status", PROPOSED), "strong_predictors": strong,
-               "strong_predictor_rule": chosen, "mean_kendall_tau": float(agreement.kendall_tau.mean())
-               if not agreement.empty else None, "elo": elo(scores, config)}
+               "strong_predictor_rule": chosen, "mean_kendall_tau": float(tau.mean()) if not tau.empty else None,
+               "elo": elo(scores, config) if not table.empty else None}
+    if context["elo"] is not None:
+        ratings = pd.Series(context["elo"], dtype=float)
+        if not ratings.index.is_unique or not set(ratings.index) <= set(table.component) or not np.isfinite(ratings).all():
+            raise ValueError("Elo ratings must map measured decision components to finite scores")
+        table["elo"] = table.component.map(ratings)
+        if "coverage_status" in table:
+            table.loc[table.coverage_status.ne("complete"), "elo"] = np.nan
     return table, {"gains": gains, "matrix": matrix, "rank_agreement": agreement, **context}

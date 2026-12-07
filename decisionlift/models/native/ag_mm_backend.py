@@ -73,6 +73,9 @@ class AutoMMBackend:
             },
         )
 
+    def close(self):
+        self.workspace.cleanup()
+
     def _frame(self, x):
         if list(x.columns) != self.encoder.columns_:
             raise ValueError("AG-MM input schema changed")

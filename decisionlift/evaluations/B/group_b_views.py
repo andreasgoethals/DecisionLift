@@ -363,9 +363,11 @@ DIAGNOSTICS = ("standalone_classification_auc", "standalone_regression_spearman"
 
 def model_usefulness_relations(gains: pd.DataFrame, diagnostics: pd.DataFrame, *, roster, mode="both",
                                outcome="headroom_share", n_permutations=5000, seed=SEED):
-    """Per decision model: equal-dataset mean headroom share (all 18 datasets; mean over
-    predictors) beside each Group A diagnostic, with Spearman rho, permutation p and one BH
-    adjustment over the diagnostics shown (n = models). Returns (table, relations)."""
+    """Relate each provider's mean gain to its Group A diagnostics using Spearman correlations.
+
+    Average over the same datasets and paper predictors for each provider. Relative gains
+    use the intersection of datasets with measurable headroom across predictors.
+    """
     data = decision_rows(gains)
     data = data[data["mode"].eq(mode) & data.provider.isin(roster)]
     if data.empty or diagnostics is None or diagnostics.empty:
@@ -377,6 +379,9 @@ def model_usefulness_relations(gains: pd.DataFrame, diagnostics: pd.DataFrame, *
     data = data[data.dataset_id.isin(datasets) & data.model_id.isin(paper_models)]
     if data.duplicated(["provider", "model_id", "dataset_id"]).any():
         raise ValueError("Several usefulness scores for one decision model, predictor and dataset")
+    if outcome == "headroom_share":
+        datasets -= set(group_b.near_ceiling_controls(data).dataset_id)
+        data = data[data.dataset_id.isin(datasets)]
     per_predictor = data.groupby(["provider", "model_id"], as_index=False).agg(
         **{outcome: (outcome, "mean")}, datasets=(outcome, "count"))
     per_predictor = per_predictor[per_predictor.datasets.eq(len(datasets))]
@@ -384,6 +389,7 @@ def model_usefulness_relations(gains: pd.DataFrame, diagnostics: pd.DataFrame, *
     per_predictor = per_predictor[complete]
     usefulness = per_predictor.groupby("provider", as_index=False).agg(
         usefulness=(outcome, "mean"), low=(outcome, "min"), high=(outcome, "max"))
+    usefulness["eligible_datasets"] = len(datasets)
     keep = ["provider", *[c for c in DIAGNOSTICS if c in diagnostics]]
     table = usefulness.merge(diagnostics[keep], on="provider", how="left")
     relations = group_b.associations(
@@ -570,12 +576,11 @@ def native_scores(head: pd.DataFrame, *, roster) -> pd.DataFrame:
     no-text baseline and each predictor's median decision model (both view, absolute score)."""
     if head.empty:
         return pd.DataFrame()
+    group_b.validate_fold_identities(head)
     fold = pd.concat([head, median_fold_scores(head, roster=roster, modes=("both",))], ignore_index=True)
     keep = fold[fold.representation.str.startswith("native/")
                 | fold.representation.isin(["baseline", "decision/both/median"])]
-    out = keep.groupby(["dataset_id", "task_type", "model_id", "representation"], as_index=False).agg(
-        value=("value", "mean"), folds=("outer_fold", "nunique"))
-    return with_family(out[out.folds.eq(5)])
+    return with_family(_complete_headline_means(keep))
 
 
 # --------------------------------------------------------------------- B synthesis
@@ -595,18 +600,22 @@ LADDER = (
 )
 
 
+def _complete_headline_means(head: pd.DataFrame) -> pd.DataFrame:
+    keys = ["dataset_id", "task_type", "model_id", "representation"]
+    if head.duplicated([*keys, "outer_fold"]).any():
+        raise ValueError("Duplicate headline fold for a native system or its baseline")
+    per = head.assign(value=head.value.where(np.isfinite(head.value))).groupby(keys, as_index=False).agg(
+        value=("value", "mean"), folds=("value", "count"))
+    return per[per.folds.eq(5)]
+
+
 def native_gains(head: pd.DataFrame) -> pd.DataFrame:
     """Native system minus the median no-text baseline over the paper predictors, per dataset
     (native systems share no predictor; ``model_id = "native"``)."""
     paper_models = _paper_predictors()
 
     group_b.validate_fold_identities(head)
-    keys = ["dataset_id", "task_type", "model_id", "representation"]
-    if head.duplicated([*keys, "outer_fold"]).any():
-        raise ValueError("Duplicate headline fold for a native system or its baseline")
-    per = head.assign(value=head.value.where(np.isfinite(head.value))).groupby(keys, as_index=False).agg(
-        value=("value", "mean"), folds=("value", "count"))
-    per = per[per.folds.eq(5)]
+    per = _complete_headline_means(head)
     candidates = per[per.representation.eq("baseline") & per.model_id.isin(paper_models)]
     base = candidates.groupby("dataset_id").value.agg(["median", "count"])
     base = base.loc[base["count"].eq(len(paper_models)), "median"].rename("baseline")
@@ -667,13 +676,19 @@ def ladder_gains(b1: dict, b2: dict, b4: dict) -> pd.DataFrame:
     return gains.reset_index(drop=True)
 
 
+def _ladder_arms(representations, published_order):
+    extra = {name for name in representations if isinstance(name, str)
+             and name.startswith(("frozen/", "probe/", "tar/", "native/"))}
+    return [*published_order, *sorted(extra.difference(published_order))]
+
+
 def ladder(b1: dict, b2: dict, b4: dict, *, n_boot=N_BOOT) -> pd.DataFrame:
     """Every main arm's per-family raw gain and pooled headroom share (`family_summaries`),
     from the B1, the combined B2/B3 (`representations`) and B4 exports that exist."""
     gains = ladder_gains(b1, b2, b4)
     if gains.empty:
         return pd.DataFrame()
-    arms = [*LADDER, *sorted(r for r in set(gains.representation) if r.startswith("native/"))]
+    arms = _ladder_arms(gains.representation, LADDER)
     return family_summaries(gains, arms, n_boot=n_boot)
 
 
@@ -898,5 +913,4 @@ def normalized_ladder(b1: dict, b2: dict, b4: dict, *, roster, n_boot=N_BOOT):
     normalised score, from the B1, combined B2/B3 and B4 fold tables that exist (B1 arms first;
     `merged_heads`). Returns ``(per_dataset, summary)``; relative to this set."""
     head = merged_heads(*((f or {}).get("folds") for f in (b1, b2, b4)))
-    natives = sorted(r for r in set(head.representation) if str(r).startswith("native/"))
-    return normalized_view(head, [*NORMALIZED_LADDER, *natives], roster=roster, n_boot=n_boot)
+    return normalized_view(head, _ladder_arms(head.representation, NORMALIZED_LADDER), roster=roster, n_boot=n_boot)

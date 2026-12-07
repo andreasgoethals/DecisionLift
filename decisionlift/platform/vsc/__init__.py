@@ -24,6 +24,9 @@ def supports_publication_root(root: Path | None) -> bool:
     return root is not None and root.as_posix().startswith("/gpfs") and "/project/" in root.as_posix()
 
 
+supports_native_gpfs_project = supports_publication_root
+
+
 def on_cluster() -> bool:
     """True on a VSC node. `$VSC_DATA` is set by the site and by nothing else."""
     return bool(os.environ.get("VSC_DATA"))

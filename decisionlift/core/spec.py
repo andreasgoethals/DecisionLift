@@ -27,7 +27,7 @@ class Selection:
 
     def names(self) -> list[str]:
         if self.kinds == ("datasets",):
-            return list(registry.datasets(selected=True))
+            return list(registry.datasets(**dict(self.flags)))
         return list(registry.select(*self.kinds, **dict(self.flags)))
 
 

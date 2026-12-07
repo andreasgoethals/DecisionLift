@@ -13,6 +13,7 @@ import json
 import math
 import shutil
 import sys
+import threading
 import types
 import urllib.request
 
@@ -31,6 +32,11 @@ from decisionlift.models.decision.runtimes.registry import pure_functions, sourc
 #: the SHA-256 (LF) of this runtime as src/jev/frontier_decisions.py at 60825a1. Moving or editing the
 #: file leaves identities unchanged; change this value only with a reviewed runtime change.
 IMPLEMENTATION_SHA256 = "4381c5e95a4880647e79df569f07dad3266d6abd688b2d4efaa42fad40a66e6c"
+# Token renderers retain their original identity. New Drex runs measure the native forward directly.
+INFERENCE_IDENTITIES = {
+    "mammoth": IMPLEMENTATION_SHA256,
+    "drex_max": digest({"native_runtime": IMPLEMENTATION_SHA256, "token_usage": "native_forward_mask_v1"}),
+}
 
 MODELS = {
     "mammoth": ("baselabs/mammoth-1", "61cec44c281c693992e3d6ebeb44dd3402dfa186"),
@@ -210,9 +216,22 @@ class Runtime:
             return raw
         key, question = next(iter(request["questions"].items()))
         rows = [dict(state=request["state"], question=question)]
-        batch = self.model.prepare(rows, max_length=LIMIT)
-        count = int(batch.inputs["attention_mask"].sum().item())
-        probabilities = self.model.predict(rows, batch_size=1, max_length=LIMIT)[0]
+        # Count the actual native forward's mask; the publisher's predict() prepares its own batch.
+        owner = threading.get_ident()
+        masks = []
+
+        def observe_batch(_module, args):
+            if threading.get_ident() == owner:
+                masks.append(args[0].inputs["attention_mask"])
+
+        hook = self.model.register_forward_pre_hook(observe_batch)
+        try:
+            probabilities = self.model.predict(rows, batch_size=1, max_length=LIMIT)[0]
+        finally:
+            hook.remove()
+        if len(masks) != 1:
+            raise ValueError("Expected one native Drex forward for the audited request")
+        count = int(masks[0].sum().item())
         return {"answers": {key: self.decode(question, probabilities)},
                 "usage": {"input_tokens": count, "output_tokens": 0},
                 "raw_probabilities": probabilities}

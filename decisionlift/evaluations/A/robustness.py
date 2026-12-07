@@ -415,11 +415,9 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
                         if variant == "field_order" and native == reference_input:
                             result = dict(status="canonicalized_by_runtime", native=native)
                         else:
-                            if (
-                                variant
-                                in {"option_order", "paraphrase_1", "paraphrase_2", "paraphrase_3"}
-                                and native == reference_input
-                            ):
+                            changed_input = variant == "option_order" or variant in A2_FACTORS["wording"] or bool(
+                                _PRESENTATION_STUDIES.get(variant, {}).get("handler"))
+                            if changed_input and native == reference_input:
                                 raise ValueError(
                                     "Intended intervention did not reach the tokenizer"
                                 )

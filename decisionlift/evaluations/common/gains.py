@@ -603,6 +603,21 @@ def model_level_properties(properties, redundancy, dataset_diagnostics, *, roste
     return out
 
 
+def near_ceiling_controls(data: pd.DataFrame) -> pd.DataFrame:
+    """Identify ineligible controls without interpreting a missing outcome as a ceiling."""
+    from decisionlift.results.metrics import MINIMUM_HEADROOM
+
+    keys = ["model_id", "dataset_id"]
+    if "baseline" not in data:
+        return pd.DataFrame(columns=keys)
+    controls = data.loc[np.isfinite(data.baseline), keys + ["baseline"]].copy()
+    controls["near_ceiling"] = controls.baseline.gt(1 - MINIMUM_HEADROOM)
+    flags = controls.groupby(keys).near_ceiling
+    if flags.nunique().gt(1).any():
+        raise ValueError("The structured control disagrees about headroom eligibility within a predictor and dataset")
+    return controls.loc[controls.near_ceiling, keys].drop_duplicates()
+
+
 def per_model_usefulness(gains: pd.DataFrame, *, datasets=None) -> pd.DataFrame:
     """Equal-dataset mean gain on the declared dataset roster, per provider, predictor and mode.
 
@@ -617,7 +632,10 @@ def per_model_usefulness(gains: pd.DataFrame, *, datasets=None) -> pd.DataFrame:
     keys = ["model_id", "mode", "provider"]
     if data.duplicated([*keys, "dataset_id"]).any():
         raise ValueError("Several usefulness scores for one decision model, predictor, mode and dataset")
-    values = ["raw_gain", "headroom_share"]
+    ceiling = near_ceiling_controls(data)
+    excluded_pairs = pd.MultiIndex.from_frame(ceiling)
+    ineligible = pd.MultiIndex.from_frame(data[["model_id", "dataset_id"]]).isin(excluded_pairs)
+    data.loc[ineligible, "headroom_share"] = np.nan
     scoped = pd.concat([data, data.assign(task_family="all", raw_gain=np.nan)], ignore_index=True)
     out = scoped.groupby([*keys, "task_family"], as_index=False).agg(
         raw_gain=("raw_gain", "mean"), headroom_share=("headroom_share", "mean"),
@@ -625,8 +643,13 @@ def per_model_usefulness(gains: pd.DataFrame, *, datasets=None) -> pd.DataFrame:
         headroom_share_datasets=("headroom_share", "count"))
     expected = tasks.map(task_family).value_counts().to_dict() | {"all": len(tasks)}
     out["expected_datasets"] = out.task_family.map(expected)
-    for value in values:
-        out[value] = out[value].where(out[f"{value}_datasets"].eq(out.expected_datasets))
+    excluded = ceiling.assign(task_family=ceiling.dataset_id.map(tasks).map(task_family))
+    excluded = pd.concat([excluded, excluded.assign(task_family="all")]).groupby(["model_id", "task_family"]).size()
+    counts = excluded.reindex(pd.MultiIndex.from_frame(out[["model_id", "task_family"]]), fill_value=0)
+    out["eligible_headroom_datasets"] = out.expected_datasets - counts.to_numpy()
+    out["raw_gain"] = out.raw_gain.where(out.raw_gain_datasets.eq(out.expected_datasets))
+    out["headroom_share"] = out.headroom_share.where(out.headroom_share_datasets.eq(out.eligible_headroom_datasets)
+                                                     & out.eligible_headroom_datasets.gt(0))
     return out
 
 
@@ -960,7 +983,7 @@ def lodo_evaluation(predictions: pd.DataFrame, *, threshold=0.0, n_shuffles=2000
             shuffled = blocks[rng.permutation(n_units)].ravel()
             table = _lodo_fit(x, shuffled, units, alpha)
             keep = np.isfinite(table)
-            if len(np.unique(units[keep])) >= 3:
+            if len(np.unique(units[keep])) >= 4:
                 r, a, _ = _lodo_score(table[keep], shuffled[keep], threshold)
                 null_rho.append(r)
                 null_acc.append(a)

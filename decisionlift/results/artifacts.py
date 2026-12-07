@@ -387,7 +387,7 @@ def export_responses(store: Path, out_dir: Path, *, components=None, limit: int 
     `features.parquet`, `requests.parquet` (the stored Parquet payloads, byte for byte),
     `identity.json` (the stored manifest) and `MANIFEST.json`. Returns one row per export.
     """
-    wanted = set(components) if components else None
+    wanted = set(components) if components is not None else None
     exported = []
     if limit is not None and limit < 0:
         raise ValueError("The export limit must be nonnegative")

@@ -47,7 +47,6 @@ from decisionlift.core.utils.paths import fold_predictions_dir as _default_artif
 from decisionlift.results.verification import checksum_problems as _checksum_problems
 
 LIST_KINDS = ("datasets", *registry.MODEL_KINDS, "hosted", "interventions", "evaluations", "suites")
-REEXECUTE_SEED = 20261204
 REEXECUTE_SHARE = 0.01
 
 
@@ -135,10 +134,10 @@ def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | No
         datasets = (store.ALL_DATASETS,) if spec.group == "gates" else suite.datasets
         for dataset in datasets:
             paths = [Path(root) / suite_name / name / owner / f"{dataset}.json" for owner in owners]
-            states = set()
+            states = {}
             for owner, path in zip(owners, paths, strict=True):
                 if not path.is_file():
-                    states.add("missing")
+                    states[path] = "missing"
                     continue
                 record = ScoreRecord.read(path)
                 if (record.suite, record.evaluation, record.component.name, record.dataset.name) != (
@@ -148,14 +147,15 @@ def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | No
                 if (record.evaluation_version != version or record.component.kind != kinds[owner]
                         or record.component.revision != revisions[owner] or
                         (dataset != store.ALL_DATASETS and record.dataset.revision != registered_data[dataset].meta.revision)):
-                    states.add("stale")
+                    states[path] = "stale"
                 elif not record.configurations or any(c.status == "error" for c in record.configurations):
-                    states.add("incomplete")
+                    states[path] = "incomplete"
                 else:
-                    states.add("recorded")
-            state = next(s for s in ("stale", "incomplete", "missing", "recorded") if s in states)
+                    states[path] = "recorded"
+            state = next(s for s in ("stale", "incomplete", "missing", "recorded") if s in states.values())
+            conflicts = [str(p) for p, status in states.items() if status in {"stale", "incomplete"}]
             cells.append({"evaluation": name, "component": component, "dataset": dataset,
-                          "record": str(paths[0]), "records": [str(p) for p in paths],
+                          "record": str(paths[0]), "records": [str(p) for p in paths], "conflicts": conflicts,
                           "present": state == "recorded", "state": state,
                           "local_runner": any(callable(getattr(spec, attr, None)) for attr in ("cell", "score_export", "test_folds"))})
     return cells
@@ -198,7 +198,7 @@ def _run_cells(args) -> int:
                       "present": len(cells) - len(missing), "missing": planned}, indent=1))
     if not args.submit:
         return 0
-    conflicting = [c["record"] for c in planned if c["state"] in {"stale", "incomplete"}]
+    conflicting = [p for cell in planned for p in cell["conflicts"]]
     if conflicting:
         raise SystemExit("Existing cells need review before replacement: " + ", ".join(conflicting))
     suite = suites.load(suite_name)
@@ -253,7 +253,7 @@ def _run(args) -> int:
         options = {}
         if benchmark:
             scope = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-            scope.add_argument("--cohort", default="open_weight" if suite and suite.name == suites.DEFAULT else "registered")
+            scope.add_argument("--cohort", default=getattr(suite, "campaign_cohort", "registered"))
             options["cohort"] = scope.parse_known_args(args.rest)[0].cohort
         plan = dict(evaluation.plan(**options))
         if suite:
@@ -272,7 +272,7 @@ def _run(args) -> int:
         raise SystemExit("Use --component for a suite-scoped execution of this entry point")
     if benchmark and not any(
             x == "--cohort" or x.startswith("--cohort=") for x in extra):
-        extra.extend(("--cohort", "open_weight" if suite and suite.name == suites.DEFAULT else "registered"))
+        extra.extend(("--cohort", getattr(suite, "campaign_cohort", "registered")))
     command = [sys.executable, "-m", matches[0], *getattr(evaluation, "entry_args", ()), *extra]
     options = {}
     if roots := registry.include_paths():
@@ -371,8 +371,8 @@ def _score(args) -> int:
     from decisionlift.results import scoring, store
 
     suite = suites.load(args.suite)
-    if args.evaluation not in suite.evaluations:
-        raise SystemExit(f"{args.evaluation} is not an evaluation of {suite.name}")
+    if args.evaluation not in (*suite.gates, *suite.evaluations):
+        raise SystemExit(f"{args.evaluation} is not a gate or evaluation of {suite.name}")
     evaluation = registry.evaluation(args.evaluation)
     export = getattr(evaluation, "score_export", None)
     if export is not None:
@@ -424,12 +424,18 @@ def verify_records(root: Path, suite_name: str | None, component: str | None, ar
 
 
 def reexecution_plan(root: Path, suite_name: str, component: str | None, artifacts_root: Path | None,
-                     seed: int = REEXECUTE_SEED, share: float = REEXECUTE_SHARE) -> dict:
+                     seed: int | None = None, share: float = REEXECUTE_SHARE) -> dict:
     """The deterministic spot re-execution sample: one dataset x fold x predictor, ~1% of rows."""
     import numpy as np
 
     from decisionlift.results import artifacts, store
 
+    if seed is None:
+        from secrets import randbits
+
+        seed = randbits(63)
+    if not 0 < share <= 1:
+        raise ValueError("The sampled row share must be in (0, 1]")
     candidates = []
     for _, record in store.iter_records(suite_name, root, component=component):
         for c in record.configurations:
@@ -544,7 +550,11 @@ def _export(args) -> int:
     if args.what != "responses":
         raise SystemExit("Only `export responses` exists")
     out = Path(args.out).resolve()
-    if any(out.is_relative_to(p.resolve()) for p in paths.data_search_paths()):
+    protected = set(paths.data_search_paths())
+    for tier in (paths.staging_override(), paths.durable_project_override()):
+        if tier is not None:
+            protected.add(paths._under(tier, "data"))
+    if any(out.is_relative_to(p.resolve()) for p in protected):
         raise SystemExit("Exports are additional files; never write them into the protected data/ tree")
     if args.suite:
         if args.store or args.limit is not None:

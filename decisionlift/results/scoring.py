@@ -126,7 +126,9 @@ def _check_revisions(meta, component_revision, dataset_revision, evaluation_vers
 
 def _complete(folds, ids, labels, expected):
     numbers = [f["fold"] for f in folds]
-    required = set(expected) if expected is not None else set(range(5))
+    if expected is None:
+        raise ValueError("Prediction scoring needs the evaluation's independently defined outer test folds")
+    required = set(expected)
     if len(numbers) != len(required) or set(numbers) != required:
         raise ValueError("A published configuration needs every prescribed outer fold exactly once")
     if len(ids) != len(set(ids)) or set(ids) != set(labels.index):
@@ -208,8 +210,11 @@ def has_predictions(record: ScoreRecord) -> bool:
 def recompute(record: ScoreRecord, root: Path, *, labels=dataset_labels, test_folds=None) -> list[str]:
     """Independently verify lineage, test-row membership and the recomputed fold and mean scores."""
     problems = []
-    y = labels(record.dataset.name)
-    expected = test_folds(record.dataset.name) if test_folds else None
+    try:
+        y = labels(record.dataset.name)
+        expected = test_folds(record.dataset.name) if test_folds else None
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        return [f"{record.component.name}/{record.dataset.name}: cannot load labels or test folds: {exc}"]
     for configuration in record.configurations:
         if configuration.status != "ok":
             continue

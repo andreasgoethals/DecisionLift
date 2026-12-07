@@ -34,6 +34,8 @@ def probability_answer(question, probabilities):
     kind = question["type"]
     if kind == "noul":
         return {"type": kind, "noul": probabilities["true"]}
+    if kind not in {"choice", "score"}:
+        raise ValueError(f"Unknown decision question type: {kind!r}")
     best = max(probabilities, key=probabilities.get)
     result = {"type": kind, "probabilities": probabilities, "confidence": probabilities[best]}
     if kind == "choice":

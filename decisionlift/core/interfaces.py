@@ -60,6 +60,7 @@ class HostedBackend:
     # Optional translation of a versioned provider response to the common answer schema.
     decode_response: Callable[[Any, dict], dict] | None = None
     api_mapping_version: str | None = None
+    preview: Callable[[Any], dict] | None = None  # Offline call shape and qualification status.
 
 
 @dataclass
@@ -158,6 +159,7 @@ class LabelTrainedEncoder(Protocol):
     """
 
     name: str  # Encoder ID of the representation stores.
+    revision: str  # Immutable recipe or checkpoint identity for published records.
     source: str  # embedder | decision_model
     base: str
     order: int
@@ -185,6 +187,7 @@ class NativeTextSystem(Protocol):
     """A whole-system reference that reads raw text and structured inputs end to end (B4)."""
 
     name: str  # model_id of prediction stores.
+    revision: str  # Immutable recipe or checkpoint identity for published records.
     family: str  # always "text"
     categories: str | None
     cpu_only: bool
@@ -198,6 +201,7 @@ class NativeTextSystem(Protocol):
 @runtime_checkable
 class Predictor(Protocol):
     name: str  # model_id of prediction stores.
+    revision: str  # Immutable recipe or checkpoint identity for published records.
     family: str  # main (structured inputs) | text (raw text end-to-end)
     categories: str | None  # dtype | strings | None: how categorical columns reach it.
     cpu_only: bool
@@ -277,7 +281,7 @@ class Evaluation(Protocol):
 
     def components(self) -> dict[str, list[str]]: ...
 
-    def plan(self) -> dict: ...
+    def plan(self, **options) -> dict: ...
 
 
 @runtime_checkable

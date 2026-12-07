@@ -28,12 +28,37 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install '.[control]'
-      - run: python -m decisionlift verify --suite decisionlift-v1 --records-only
-      - name: Verify the published CSV and Parquet inventory
-        run: python -c "from decisionlift.results import summaries; summaries.load('decisionlift-v1')"
-      - run: python -m decisionlift collect --suite decisionlift-v1
-      - run: python -m decisionlift report --suite decisionlift-v1 --site "${{ runner.temp }}/decisionlift-site"
-      - name: Check published tables against the score records
+      - name: Verify and reproduce every published suite
         run: |
-          git diff --exit-code -- 'results/*/summaries/'
-          test -z "$(git ls-files --others --exclude-standard -- 'results/*/summaries/')"
+          python - <<'PY'
+          import os, subprocess, sys
+          from io import StringIO
+          from pathlib import Path
+          import pandas as pd
+          from decisionlift import suites
+          from decisionlift.results import store, summaries
+
+          published = sorted(path for path in Path("results").iterdir() if path.is_dir()
+                             and ((path / "summaries").is_dir() or store.record_files(path.name)))
+          if not published:
+              raise SystemExit("No published result suites found")
+          for folder in published:
+              suite = suites.load(folder.name)
+              subprocess.run([sys.executable, "-m", "decisionlift", "verify", "--suite", suite.name, "--records-only"], check=True)
+              released = summaries.load(suite.name)
+              rebuilt = summaries.build(suite)
+              if released["_sources"] != rebuilt["_sources"]:
+                  raise ValueError(f"{suite.name}: source inventories differ")
+              for name in summaries.TABLES:
+                  left, right = released[name], rebuilt[name]
+                  # Arrow and pandas can represent the same missing table cell differently.
+                  pd.testing.assert_frame_equal(left.astype(object).where(left.notna(), None),
+                                                right.astype(object).where(right.notna(), None),
+                                                check_dtype=False, check_exact=False, rtol=1e-12, atol=1e-14)
+                  expected = rebuilt[name].to_csv(index=False, lineterminator="\n")
+                  saved = pd.read_csv(folder / "summaries" / (name + ".csv"))
+                  pd.testing.assert_frame_equal(saved, pd.read_csv(StringIO(expected)), check_dtype=False,
+                                                rtol=1e-12, atol=1e-14)
+              subprocess.run([sys.executable, "-m", "decisionlift", "report", "--suite", suite.name,
+                              "--site", str(Path(os.environ["RUNNER_TEMP"]) / suite.name)], check=True)
+          PY

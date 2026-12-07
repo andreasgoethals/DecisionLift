@@ -29,7 +29,12 @@ def preview(request, provider):
     state = json.loads(request.payload_json)["state"]
     question = semantic_question(json.loads(request.payload_json)["question"])
     questions = {QUESTION_ID: question}
+    from decisionlift.core.registry import discover
     from decisionlift.features.catalog import ADDED
+
+    backend = discover("hosted").get(provider)
+    if callable(offline := getattr(backend, "preview", None)):
+        return offline(request)
 
     if provider in {"mammoth", "drex_max", "knowline", "sieve"}:
         return {"transport": "self_hosted_publisher_forward",

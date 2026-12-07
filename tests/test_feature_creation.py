@@ -277,6 +277,12 @@ def test_dataset_sqlite_roundtrip_idempotence_and_corruption(dataset, cfg, tmp_p
     populate(dataset, cfg, cache)
     block = materialize_cached_block(dataset, cfg, cache)
     folder = save_block(block)
+    assert cache.path.resolve() != folder.resolve()
+    # Publication must also copy the request evidence between two real SQLite stores.
+    copied = ResponseCache(folder)
+    for i in range(len(dataset.frame)):
+        request = build_requests(dataset.features, dataset.metadata, i, cfg, source=dataset.source)[0]
+        assert copied.get(request, kind="verified_response") == cache.get(request, kind="verified_response")
     assert folder == paths.dataset_cache_path("fixture")
     assert folder.is_relative_to(tmp_path / "staging")
     index = (

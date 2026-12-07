@@ -30,6 +30,12 @@ class BuildWithSuiteConfig(build_py):
 
         root = Path(__file__).parent
         package = Path(self.build_lib) / "decisionlift"
+        # Store reference scripts as inert data, including their upstream revision directory.
+        references = root / "decisionlift" / "datasets" / "upstream"
+        for path in references.glob("*/*.py"):
+            destination = package / "datasets" / "upstream" / path.relative_to(references)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            copy2(path, destination)
         for name in ("tokenization.py", "decision_tokenization.py"):
             destination = package / "_frozen" / "src" / "jev" / name
             destination.parent.mkdir(parents=True, exist_ok=True)

@@ -1058,3 +1058,18 @@ def test_cached_probe_columns_work_with_structured_features_in_sklearn(tmp_path)
     predictors = pd.DataFrame({"age": [20, 40]}, index=probe.index).join(restored)
     assert all(type(name) is str for name in predictors.columns)
     assert len(LinearRegression().fit(predictors, [1.0, 3.0]).predict(predictors)) == 2
+
+
+def test_ceiling_control_only_excludes_its_dataset_from_normalised_gain():
+    datasets = pd.DataFrame({"dataset_id": ["ceiling", "eligible", "missing"], "task_type": ["regression"] * 3})
+    samples = [{"dataset_id": name, "model_id": "linear", "family": "decision", "task_type": "regression",
+                "representation": f"decision/both/{provider}", "baseline": control, "raw_gain": raw, "headroom_share": share}
+               for provider in ("full", "partial")
+               for name, control, raw, share in [("ceiling", .99, .001, .1), ("eligible", .98, .01, .5),
+                                                  ("missing", .20, .08, .1)] if (provider, name) != ("partial", "missing")]
+    table = group_b.per_model_usefulness(pd.DataFrame(samples), datasets=datasets)
+    table = table[table.task_family.eq("regression")].set_index("provider")
+    assert table.loc["full", "eligible_headroom_datasets"] == 2
+    assert table.loc["full", "headroom_share"] == pytest.approx(.3)
+    assert table.loc["full", "raw_gain"] == pytest.approx((.001 + .01 + .08) / 3)
+    assert pd.isna(table.loc["partial", "headroom_share"])

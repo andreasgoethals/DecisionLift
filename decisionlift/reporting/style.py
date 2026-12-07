@@ -7,6 +7,8 @@ settings from this module.
 
 from __future__ import annotations
 
+from functools import cache
+
 import matplotlib as mpl
 
 from decisionlift.core.utils.config import load_yaml
@@ -169,7 +171,6 @@ EVIDENCE_COLORS = {
     "not_applicable": "white",
 }
 METHOD_COLORS = ("#5A6E8C", "#987448", "#4F8075")
-MAIN_PREDICTORS = tuple(load_yaml("B1")["candidate_models"])
 PREDICTOR_LABELS = {"causilo_1_5": "Causilo 1.5", "catboost": "CatBoost", "tabpfn_3_5": "TabPFN-3.5", "tabicl_v2": "TabICL v2",
                     "limix_2": "LimiX-2", "kumo_tabular": "Kumo", "linear": "Linear/logistic", "lightgbm": "LightGBM",
                     "tabstar": "TabSTAR v1.1", "contexttab": "ConTextTab", "ag_mm": "AG-MM"}
@@ -182,7 +183,6 @@ EMBEDDING_COLORS = {"e5_small_v2_tar": "#9467BD", "e5_small_v2": "#A64B72", "e5_
 EFFECT_CMAP = "BrBG"  # Positive effect means improvement in the explicitly named contrast.
 # Predictors are distinguished by MARKER SHAPE in one ink; colour is reserved for the
 # representation (decision view, encoder, label-trained route, native system).
-PREDICTOR_MARKERS = dict(zip(MAIN_PREDICTORS, ("o", "s", "D", "^", "v", "P", "X")))
 PREDICTOR_INK = "#3D4248"
 PROBE_COLOR = "#D6604D"  # The label-trained classifier on E5-small (B3, B5).
 TAR_COLOR = EMBEDDING_COLORS["e5_small_v2_tar"]
@@ -394,6 +394,17 @@ SYNTH_DATASET_SIZE = (WIDTH_FULL, MAX_HEIGHT)
 # === end A_synthesis additions ===
 # === B additions ===
 # === end B additions ===
+
+
+@cache
+def __getattr__(name: str):
+    """Load paper-only style settings when a study notebook requests them."""
+    if name not in ("MAIN_PREDICTORS", "PREDICTOR_MARKERS"):
+        raise AttributeError(name)
+    predictors = tuple(load_yaml("B1")["candidate_models"])
+    if name == "MAIN_PREDICTORS":
+        return predictors
+    return dict(zip(predictors, ("o", "s", "D", "^", "v", "P", "X")))
 
 
 def apply() -> None:

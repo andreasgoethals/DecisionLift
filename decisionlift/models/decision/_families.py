@@ -9,7 +9,6 @@ counter IDs, settings and response identities are unchanged.
 from __future__ import annotations
 
 import inspect
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
@@ -18,6 +17,7 @@ from decisionlift.core.interfaces import Loaded, Resources
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import canonical_json, file_sha256
 from decisionlift.features.questions.provider import QUESTION_ID, semantic_question
+from decisionlift.models._publisher import load_package
 
 
 @dataclass(frozen=True)
@@ -138,7 +138,7 @@ class Frontier(DecisionPlugin):
         from decisionlift.models.decision.runtimes import frontier
 
         return Loaded(frontier.Runtime(self.name, folder, counter),
-                      {"additional_runtime_sha256": frontier.IMPLEMENTATION_SHA256})
+                      {"additional_runtime_sha256": frontier.INFERENCE_IDENTITIES[self.name]})
 
     def predict(self, client, payload, question):
         return client.model.predict(_questions(payload, question))
@@ -258,7 +258,7 @@ class Perplexity(_RegistryAssets):
 
     def load(self, folder, counter, candidate, torch):
         source = folder / "source" / "src"
-        sys.path.insert(0, str(source))
+        load_package("autojev", source / "autojev")
         from autojev.model import DecisionModel, answer
 
         if Path(inspect.getfile(DecisionModel)).resolve() != (source / "autojev" / "model.py").resolve():

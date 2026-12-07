@@ -38,15 +38,26 @@ def _label(name, names):
     return names.get(name, name)
 
 
+def cost_metric(summaries: dict) -> str | None:
+    """Read the declared unit, including releases made before it was recorded in sources."""
+    return summaries.get("_sources", {}).get("cost_metric", "gpu_seconds_per_1000_requests")
+
+
+def cost_label(metric: str) -> str:
+    return ("GPU-seconds per 1,000 requests" if metric == "gpu_seconds_per_1000_requests"
+            else metric.replace("_", " "))
+
+
 def measured(summaries: dict) -> dict:
     """Which views have data (the rest are reported as not yet measured)."""
     board, behaviour = summaries["leaderboard"], summaries["behaviour"]
     utility = "utility" in board and board.utility.notna().any()
     axes = [a for a in behaviour.axis.drop_duplicates() if ((behaviour.axis == a) & (behaviour.status == "measured")).any()]
     cost = summaries["cost"]
-    has_cost = not cost.empty and cost.filter(like="per_1000").notna().any().any()
+    metric = cost_metric(summaries)
+    has_cost = metric in cost and np.isfinite(cost[metric]).any()
     return {"utility": bool(utility), "axes": axes, "cost": bool(has_cost),
-            "matrix": not summaries["predictor_matrix"].empty}
+            "matrix": not summaries["predictor_matrix"].empty and np.isfinite(summaries["predictor_matrix"].gain).any()}
 
 
 # -- figures ---------------------------------------------------------------------------------
@@ -115,12 +126,13 @@ def cost_figure(cost: pd.DataFrame, names: dict, metric: str):
     fig, ax = plt.subplots(figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 0.9 + 0.2 * len(part))))
     ax.barh(np.arange(len(part)), part[metric], color=[style.decision_color(c) for c in part.component])
     ax.set_yticks(np.arange(len(part)), [_label(c, names) for c in part.component])
-    ax.set_xscale("log")
+    log_scale = part[metric].gt(0).all() and not part.empty
+    if log_scale:
+        ax.set_xscale("log")
     hardware = ", ".join(sorted({str(h).upper() for h in part.hardware.dropna()})) or "unrecorded hardware"
-    ax.set_xlabel(f"GPU-seconds per 1,000 requests ({hardware}, log scale)")
+    ax.set_xlabel(f"{cost_label(metric)} ({hardware}" + (", log scale)" if log_scale else ")"))
     ax.grid(axis="x", color=style.GRID_COLOR, lw=0.5)
-    caption = ("Measured extraction cost per decision model: successful GPU time per 1,000 distinct requests on the "
-               "recorded hardware. Cost is a separate axis, never combined with utility.")
+    caption = f"Each bar shows measured extraction cost in {cost_label(metric)} on the recorded hardware."
     return fig, "cost", caption
 
 
@@ -129,10 +141,13 @@ def matrix_figure(matrix: pd.DataFrame, names: dict, strong: list[str]):
 
     table = matrix.pivot_table(index="component", columns="predictor", values="gain")
     table = table.loc[table.mean(axis=1).sort_values(ascending=False).index]
-    columns = [p for p in style.MAIN_PREDICTORS if p in table.columns] + [p for p in table.columns
-                                                                         if p not in style.MAIN_PREDICTORS]
+    columns = [p for p in strong if p in table.columns] + [p for p in table.columns if p not in strong]
     table = table[columns]
     fig, ax = plt.subplots(figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.2 + 0.22 * len(table))))
+    if table.empty:
+        ax.set_axis_off()
+        ax.text(0.5, 0.5, "No finite paired gains", ha="center", va="center", transform=ax.transAxes)
+        return fig, "predictor_matrix", "The available controls yield no measurable paired gain."
     bound = float(np.nanmax(np.abs(table.to_numpy()))) or 1.0
     image = ax.imshow(table.to_numpy(), cmap=style.EFFECT_CMAP, vmin=-bound, vmax=bound, aspect="auto")
     ax.set_yticks(range(len(table)), [_label(c, names) for c in table.index])
@@ -153,21 +168,23 @@ def pareto(points: pd.DataFrame, x: str, y: str) -> pd.Series:
     return pd.Series(keep, index=points.index)
 
 
-def utility_cost_figure(board: pd.DataFrame, names: dict):
+def utility_cost_figure(board: pd.DataFrame, names: dict, metric: str = "gpu_seconds_per_1000_requests"):
     import matplotlib.pyplot as plt
 
-    part = board.dropna(subset=["utility", "gpu_seconds_per_1000_requests"]).copy()
-    part["front"] = pareto(part, "gpu_seconds_per_1000_requests", "utility")
+    part = board.dropna(subset=["utility", metric]).copy()
+    part["front"] = pareto(part, metric, "utility")
     fig, ax = plt.subplots(figsize=style.figsize(style.WIDTH_FULL))
-    ax.scatter(part.gpu_seconds_per_1000_requests, part.utility, c=[style.decision_color(c) for c in part.component],
+    ax.scatter(part[metric], part.utility, c=[style.decision_color(c) for c in part.component],
                s=24, zorder=3)
-    front = part[part.front].sort_values("gpu_seconds_per_1000_requests")
-    ax.step(front.gpu_seconds_per_1000_requests, front.utility, where="post", color=style.MEDIAN_COLOR, lw=0.8)
+    front = part[part.front].sort_values(metric)
+    ax.step(front[metric], front.utility, where="post", color=style.MEDIAN_COLOR, lw=0.8)
     for _, row in part.iterrows():
-        ax.annotate(_label(row.component, names), (row.gpu_seconds_per_1000_requests, row.utility), fontsize=6,
+        ax.annotate(_label(row.component, names), (row[metric], row.utility), fontsize=6,
                     xytext=(3, 2), textcoords="offset points")
-    ax.set_xscale("log")
-    ax.set_xlabel("GPU-seconds per 1,000 requests (log scale)")
+    log_scale = part[metric].gt(0).all() and not part.empty
+    if log_scale:
+        ax.set_xscale("log")
+    ax.set_xlabel(cost_label(metric) + (" (log scale)" if log_scale else ""))
     ax.set_ylabel("Primary utility")
     ax.grid(color=style.GRID_COLOR, lw=0.5)
     return fig, "utility_vs_cost", "Primary utility against measured cost; the step line joins the Pareto front."
@@ -199,12 +216,12 @@ def figures(summaries: dict):
     if have["axes"]:
         yield behaviour_figure(behaviour, names, have["axes"])
     if have["cost"]:
-        metric = [c for c in summaries["cost"].columns if "per_1000" in c][0]
+        metric = cost_metric(summaries)
         yield cost_figure(summaries["cost"], names, metric)
     if have["matrix"]:
         yield matrix_figure(summaries["predictor_matrix"], names, summaries["_sources"]["headline"]["strong_predictors"])
-    if have["utility"] and have["cost"] and (board.utility.notna() & board.gpu_seconds_per_1000_requests.gt(0)).any():
-        yield utility_cost_figure(board[board.gpu_seconds_per_1000_requests.gt(0)], names)
+    if have["utility"] and have["cost"] and (board.utility.notna() & board[metric].notna()).any():
+        yield utility_cost_figure(board, names, metric)
     common_axes = [axis for axis in have["axes"] if have["utility"] and board[[axis, "utility"]].notna().all(axis=1).any()]
     if common_axes:
         yield behaviour_utility_figure(board, behaviour, names, common_axes)
@@ -242,7 +259,7 @@ def text_summary(summaries: dict) -> str:
                      f"best {_label(best.component, names)} {best.value:.4f}, median {part.value.median():.4f}.")
     cost = summaries["cost"]
     if have["cost"]:
-        metric = [c for c in cost.columns if "per_1000" in c][0]
+        metric = cost_metric(summaries)
         part = cost[cost[metric].notna()]
         lines.append(f"Cost ({metric}): {len(part)} models, median {part[metric].median():.1f}, range "
                      f"{part[metric].min():.1f}-{part[metric].max():.1f} on "

@@ -21,9 +21,8 @@ _NOTEBOOK_SCRATCH = None
 #: The per-project folder name on BOTH shared tiers.
 PROJECT_NAME = structure.PROJECT_NAME
 
-#: `parents[3]` because this file is `<root>/decisionlift/core/utils/paths.py`. From __file__, not the working
-#: directory, so a script, a test and a notebook agree wherever they were launched from.
-REPO_ROOT = (Path.cwd() if structure.REGISTRY.parent.name == "_config" else Path(__file__).resolve().parents[3])
+#: The checkout, or the chosen working directory when running an installed package.
+REPO_ROOT = structure.REPO_ROOT
 
 #: Explicit native working sets take precedence over the durable PROJECT aliases.
 #: The selected deployment may also recognize site-specific aliases.
@@ -75,7 +74,8 @@ def durable_project_override() -> Path | None:
 
 def native_gpfs_project(root: Path | None) -> bool:
     """Whether the durable allocation can serve native Mindwell readers."""
-    return import_module("decisionlift.platform.vsc").supports_publication_root(root)
+    check = getattr(platform_module(), "supports_native_gpfs_project", None)
+    return bool(check and check(root))
 
 
 def _use_staging() -> bool:

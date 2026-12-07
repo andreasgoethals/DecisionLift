@@ -13,8 +13,6 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import yaml
-
 from decisionlift.core import registry
 
 SUITES_DIR = Path(__file__).parent
@@ -35,39 +33,30 @@ class Suite:
     behaviour: dict = field(default_factory=dict, compare=False)
     cost: dict = field(default_factory=dict, compare=False)
     attestations: dict = field(default_factory=dict, compare=False)
+    campaign_cohort: str = "registered"
 
 
-def _documents() -> dict[str, dict]:
-    """Built-in suite files, then external `SUITE` plug-ins; a duplicate name fails loudly."""
-    found = {}
-    for path in sorted(SUITES_DIR.glob("*.yaml")):
-        found[path.stem] = yaml.safe_load(path.read_text(encoding="utf-8"))
-        if found[path.stem].get("name") != path.stem:
-            raise ValueError(f"Suite file {path.name} declares the name {found[path.stem].get('name')!r}")
-    for name, document in registry.external_suites().items():
-        if name in found:
-            raise ValueError(f"External suite {name!r} collides with a built-in suite")
-        found[name] = document
-    return found
+def documents() -> dict[str, dict]:
+    return registry.suite_documents(SUITES_DIR)
 
 
 def available() -> list[str]:
-    return sorted(_documents())
+    return sorted(documents())
 
 
 def load(name: str = DEFAULT) -> Suite:
     if not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", name) or ".." in name:
         raise ValueError(f"Invalid suite name {name!r}")
-    documents = _documents()
-    if name not in documents:
-        raise ValueError(f"Unknown suite {name!r}; available: {sorted(documents)}")
-    raw = documents[name]
+    entries = documents()
+    if name not in entries:
+        raise ValueError(f"Unknown suite {name!r}; available: {sorted(entries)}")
+    raw = entries[name]
     if raw.get("components", "registered") != "registered":
         raise ValueError("A suite takes every registered component; it never lists models")
     # The installed suite owner controls attestations. A submission cannot supply its own.
     approval = SUITES_DIR / "attestations" / (name + ".json")
     attestations = json.loads(approval.read_text(encoding="utf-8")) if approval.is_file() else {}
-    suite = Suite(attestations=attestations, name=raw["name"], version=int(raw["version"]), schema=raw["schema"],
+    suite = Suite(campaign_cohort=raw.get("campaign_cohort", "registered"), attestations=attestations, name=raw["name"], version=int(raw["version"]), schema=raw["schema"],
                   gates=tuple(str(g) for g in raw.get("gates", ())),
                   evaluations=tuple(str(e) for e in raw["evaluations"]),
                   datasets=tuple(raw["datasets"]), headline=dict(raw.get("headline") or {}),

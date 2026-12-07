@@ -13,7 +13,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from decisionlift.core.metadata import TaskMetadata
+from decisionlift.core.metadata import LoadedDataset, TaskMetadata
+from decisionlift.core.registry import load_catalog, load_dataset
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.files import atomic_replace, atomic_text
 from decisionlift.core.utils.serialization import (
@@ -23,7 +24,6 @@ from decisionlift.core.utils.serialization import (
     text_value,
     write_json,
 )
-from decisionlift.datasets.multabench import LoadedDataset, load_catalog, load_dataset
 from decisionlift.datasets.support.official_types import is_date
 from decisionlift.datasets.support.text_reuse import text_reuse_profile
 

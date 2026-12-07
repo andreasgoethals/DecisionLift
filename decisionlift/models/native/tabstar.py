@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import os
 import tempfile
 import weakref
 
@@ -23,7 +24,8 @@ def build(task, settings, encoder, n_train):
     if not settings.get("pretrain_dataset_or_path"):
         raise ValueError("TabSTAR needs its reviewed staged checkpoint identity")
     # Training files belong to this estimator and may be discarded after its final prediction.
-    work = tempfile.TemporaryDirectory(prefix="decisionlift-tabstar-")
+    scratch = os.environ.get("SLURM_TMPDIR") or os.environ.get("TMPDIR")
+    work = tempfile.TemporaryDirectory(prefix="decisionlift-tabstar-", dir=scratch)
     try:
         model = cls(
             device=device,
@@ -37,7 +39,7 @@ def build(task, settings, encoder, n_train):
     except BaseException:
         work.cleanup()
         raise
-    weakref.finalize(model, work.cleanup)
+    model._decisionlift_close_workspace = weakref.finalize(model, work.cleanup)
     return model
 
 

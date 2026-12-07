@@ -143,9 +143,9 @@ def cost_table(records, config: dict) -> pd.DataFrame:
         rows.append({"component": record.component.name, "kind": record.component.kind,
                      "gpu_seconds": record.cost.gpu_seconds, "requests": record.cost.requests,
                      "tokens": record.cost.tokens, "hardware": record.cost.hardware,
-                     **{m: metrics.get(m) for m in config.get("metrics", ())}})
+                     **{m: metrics[m] for m in config.get("metrics", ()) if m in metrics}})
     columns = ["component", "kind", "gpu_seconds", "requests", "tokens", "hardware", *config.get("metrics", ())]
-    return pd.DataFrame(rows, columns=columns)
+    return pd.DataFrame(rows, columns=list(dict.fromkeys(columns)))
 
 
 def gate_digest(record) -> str:
@@ -235,43 +235,51 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
     per_dataset = per_dataset_table(records, task_types)
     config = {**suite.headline, "expected_datasets": list(suite.datasets)}
     scores = headline.headline_scores(records, task_types)
-    table, context = headline.leaderboard(scores, config)
     decision_components = sorted({r.component.name for r in records if r.component.kind == "decision"})
     behaviour = behaviour_table(per_dataset, suite.behaviour, decision_components,
                                 dataset_types={d: task_types.get(d) for d in suite.datasets})
     cost = cost_table(records, suite.cost)
-    leaderboard = pd.DataFrame({"component": pd.Series(decision_components, dtype=object)}).merge(table, on="component", how="left")
     models = models_table(records, suite.gates, attestations=getattr(suite, "attestations", {}))
     component_gates = [f"gate_{gate}" for gate in suite.gates
                        if getattr(registry_evaluations()[gate], "gate_scope", "component") != "campaign"]
     if component_gates:
         qualified = models[models.kind.eq("decision")].set_index("component")[component_gates].eq("accepted").all(axis=1)
-        leaderboard["qualification"] = leaderboard.component.map(qualified).fillna(False).map(
-            {True: "verified", False: "awaiting_review"})
+    if component_gates and suite.headline:
+        def panel_values(frame):
+            frame = frame[frame.dataset.isin(suite.datasets)]
+            strong, _ = headline.strong_predictors(frame, config)
+            return headline.utility_panel(frame, headline.paired_gains(frame, config), strong, config).set_index("component")
+
+        observed = panel_values(scores).observed_utility
+        reviews = getattr(suite, "attestations", {})
+        relevant = {config["evaluation"], *(r["evaluation"] for r in config.get("secondary", {}).values())}
+        checked = [r for r in records if r.evaluation in relevant and _independently_reviewed(r, reviews)]
+        scores = headline.headline_scores(checked, task_types)
+        reviewed = panel_values(scores).utility
+        scores = scores[scores.kind.ne("decision") | scores.component.isin(qualified[qualified].index)]
+
+    table, context = headline.leaderboard(scores, config)
+    leaderboard = pd.DataFrame({"component": pd.Series(decision_components, dtype=object)}).merge(
+        table, on="component", how="left")
+    if component_gates:
+        leaderboard["qualification"] = np.where(leaderboard.component.map(qualified).eq(True), "verified", "awaiting_review")
         if suite.headline:
-            # A gate qualifies a method. Separate attestations bind each decision, control and
-            # reference score to its reviewed evidence before it affects the public ranking.
-            reviews = getattr(suite, "attestations", {})
-            relevant = {suite.headline["evaluation"], *(r["evaluation"] for r in suite.headline.get("secondary", {}).values())}
-            checked = [r for r in records if r.evaluation in relevant and _independently_reviewed(r, reviews)]
-            verified_frame, _ = headline.leaderboard(headline.headline_scores(checked, task_types), config)
-            verified_frame = verified_frame.set_index("component")
-            for key in ("utility", "ci_low", "ci_high", "beats_best_structured_rate",
-                        "gain_over_frozen_embeddings", "tar_gain_share"):
-                leaderboard[key] = leaderboard.component.map(verified_frame[key]).where(
-                    leaderboard.qualification.eq("verified"))
-            leaderboard["score_review"] = np.where(leaderboard.utility.notna(), "verified",
+            leaderboard["observed_utility"] = leaderboard.component.map(observed)
+            leaderboard["score_review"] = np.where(leaderboard.component.map(reviewed).notna(), "verified",
                 np.where(leaderboard.observed_utility.notna(), "awaiting_review", "not_measured"))
+            partial = leaderboard.utility.isna() & leaderboard.observed_utility.notna()
+            leaderboard.loc[partial, "coverage_status"] = "partial"
+            leaderboard.loc[partial, "strong_predictors_used"] = ""
     axes = tuple((suite.behaviour.get("axes") or {}).keys())
     for axis in axes:
         values = behaviour[behaviour.axis == axis].set_index("component").value
         leaderboard[axis] = leaderboard.component.map(values)
-    per_1000 = (suite.cost.get("metrics") or [None])[0]
-    if per_1000 and not cost.empty:
-        leaderboard["gpu_seconds_per_1000_requests"] = leaderboard.component.map(cost.set_index("component")[per_1000])
+    cost_metric = (suite.cost.get("metrics") or [None])[0]
+    if cost_metric and not cost.empty:
+        leaderboard[cost_metric] = leaderboard.component.map(cost.set_index("component")[cost_metric])
         leaderboard["hardware"] = leaderboard.component.map(cost.set_index("component").hardware)
     leaderboard["status"] = context["status"]
-    shown_axes = [column for column in ("utility", "observed_utility", *axes, "gpu_seconds_per_1000_requests")
+    shown_axes = [column for column in ("utility", "observed_utility", *axes, cost_metric)
                   if column in leaderboard]
     partial = set(behaviour.loc[behaviour.status == "partial", "component"])
     leaderboard = leaderboard[leaderboard[shown_axes].notna().any(axis=1) | leaderboard.component.isin(partial)]
@@ -282,7 +290,7 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
                                  artifacts.sha256_file(p) for p, _ in items},
                "headline": {k: context[k] for k in ("status", "strong_predictors", "strong_predictor_rule",
                                                      "mean_kendall_tau")},
-               "metrics": HEADLINE_METRICS}
+               "cost_metric": cost_metric, "metrics": HEADLINE_METRICS}
     return {"records": record_table(items), "per_dataset": per_dataset, "leaderboard": leaderboard,
             "paired_gains": context["gains"], "metric_intervals": interval_table(records),
             "predictor_matrix": context["matrix"], "rank_agreement": context["rank_agreement"],

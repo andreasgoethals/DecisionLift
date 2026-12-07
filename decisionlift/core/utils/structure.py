@@ -33,8 +33,8 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
 _PACKAGED_CONFIG = Path(__file__).resolve().parents[2] / "suites" / "_config"
+REPO_ROOT = Path.cwd() if (_PACKAGED_CONFIG / "structure.yaml").is_file() else Path(__file__).resolve().parents[3]
 
 
 def config_directory(checkout: Path) -> Path:

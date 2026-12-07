@@ -44,7 +44,7 @@ def payload(summaries: dict, labels: dict) -> dict:
         defaults = models[models.kind.eq("decision")].set_index("component").display_name.dropna().to_dict()
         labels = {**defaults, **labels}
     return {"suite": sources["suite"], "suite_version": sources["suite_version"], "records": sources["records"],
-            "headline": sources["headline"],
+            "headline": sources["headline"], "cost_metric": sources.get("cost_metric", "gpu_seconds_per_1000_requests"),
             "labels": {c: labels.get(c, c) for c in components},
             "colors": {c: style.decision_color(c) for c in components},
             "predictor_labels": dict(style.PREDICTOR_LABELS),
@@ -64,8 +64,8 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None) -> Path:
         "Compare decision-model behaviour, predictive utility and measured feature-extraction cost. "
         "The downloadable tables identify the evaluation suite and measured coverage.\n\n"
         "Software is available under the [MIT licence](https://github.com/andreasgoethals/DecisionLift/blob/main/LICENSE). "
-        "The study uses the MulTaBench collection. Consult the [DecisionLift dataset catalogue]"
-        "(https://github.com/andreasgoethals/DecisionLift/tree/main/decisionlift/datasets) for each source and revision. "
+        "The dataset table below identifies the sources used by this suite. The [DecisionLift catalogue]"
+        "(https://github.com/andreasgoethals/DecisionLift/tree/main/decisionlift/datasets) documents the bundled datasets. "
         "Source datasets and model weights retain their publishers' licences.\n", encoding="utf-8", newline="\n")
     if labels is None:
         models = summaries["models"]
@@ -191,8 +191,8 @@ function extent(values, pad = 0.05) {
 // -- measures: one value per model for every axis ----------------------------------------
 const MEASURES = {};
 function addMeasure(key, name, better, values, log) {
-  const has = Object.values(values).some(v => v !== null && v !== undefined);
-  MEASURES[key] = { key, name, better, values, log: !!log, has };
+  const finite = Object.values(values).filter(Number.isFinite);
+  MEASURES[key] = { key, name, better, values, log: !!log && finite.every(v => v > 0), has: finite.length > 0 };
 }
 (function () {
   const u = {}; D.leaderboard.forEach(r => { u[r.component] = r.utility; });
@@ -200,9 +200,9 @@ function addMeasure(key, name, better, values, log) {
   const axes = {};
   D.behaviour.forEach(r => { (axes[r.axis] = axes[r.axis] || { name: r.label, better: r.better, values: {} }).values[r.component] = r.value; });
   for (const a in axes) addMeasure(a, axes[a].name, axes[a].better, axes[a].values);
-  const metric = Object.keys(D.cost[0] || {}).find(k => k.includes("per_1000"));
+  const metric = D.cost_metric;
   const c = {}; D.cost.forEach(r => { c[r.component] = metric ? r[metric] : null; });
-  addMeasure("cost", "GPU-seconds per 1,000 requests", "lower", c, true);
+  addMeasure("cost", metric === "gpu_seconds_per_1000_requests" ? "GPU-seconds per 1,000 requests" : (metric || "Cost").replaceAll("_", " "), "lower", c, true);
 })();
 const COMPONENTS = Object.keys(D.labels).sort((a, b) => label(a).localeCompare(label(b)));
 
@@ -254,7 +254,7 @@ function drawLeaderboard() {
   }
   if (!rows.length) {
     note(body, partial.length || review.length ? "No verified complete comparison is available yet." :
-      "Not yet measured. Primary utility uses B1 scores from held-out predictions.");
+      "Primary utility awaits reviewed scores from held-out predictions.");
     showPartial();
     return;
   }
@@ -278,7 +278,7 @@ function drawLeaderboard() {
     {name: "95% interval", value: r => r.ci_low, hint: "Sort by lower confidence bound",
      display: r => `[${fmt(r.ci_low, 4)}, ${fmt(r.ci_high, 4)}]`},
     {name: "Datasets", value: r => r.datasets}, measure("Beats best structured", "beats_best_structured_rate", 2),
-    measure("Over frozen E5", "gain_over_frozen_embeddings", 4), measure("Share of TAR gain", "tar_gain_share", 2)
+    measure("Over frozen encoder", "gain_over_frozen_embeddings", 4), measure("Share of TAR gain", "tar_gain_share", 2)
   ], 1, false);
   showPartial();
 }
@@ -351,8 +351,9 @@ function drawDatasets() {
 function scatter(bodyId, xKey, yKey, front) {
   const body = document.getElementById(bodyId); body.innerHTML = "";
   const X = MEASURES[xKey], Y = MEASURES[yKey];
-  if (!X || !Y || !X.has || !Y.has) {
-    note(body, "Not yet measured: " + [X, Y].filter(m => !m || !m.has).map(m => m ? m.name : "?").join(" and ") + ". Choose measured axes above.");
+  if (!X || !Y) { note(body, "This suite has no measures configured for this comparison."); return; }
+  if (!X.has || !Y.has) {
+    note(body, "Not yet measured: " + [X, Y].filter(m => !m.has).map(m => m.name).join(" and ") + ". Choose measured axes above.");
     return;
   }
   const pts = COMPONENTS.map(c => ({ c, x: X.values[c], y: Y.values[c] })).filter(p => Number.isFinite(p.x) && Number.isFinite(p.y) && (!X.log || p.x > 0) && (!Y.log || p.y > 0));
@@ -362,7 +363,17 @@ function scatter(bodyId, xKey, yKey, front) {
   const [x0, x1] = X.log ? [Math.min(...pts.map(p => p.x)) / 1.3, Math.max(...pts.map(p => p.x)) * 1.3] : extent(pts.map(p => p.x));
   const [y0, y1] = Y.log ? [Math.min(...pts.map(p => p.y)) / 1.3, Math.max(...pts.map(p => p.y)) * 1.3] : extent(pts.map(p => p.y), 0.08);
   const x = scale(x0, x1, l, W - r, X.log), y = scale(y0, y1, H - b, t, Y.log);
-  const axisTicks = (lo, hi, log) => log ? Array.from({length: Math.max(0, Math.floor(Math.log10(hi)) - Math.ceil(Math.log10(lo)) + 1)}, (_, i) => 10 ** (Math.ceil(Math.log10(lo)) + i)) : ticks(lo, hi);
+  const axisTicks = (lo, hi, log) => {
+    if (!log) return ticks(lo, hi);
+    const values = [];
+    for (let power = Math.floor(Math.log10(lo)); power <= Math.ceil(Math.log10(hi)); power++) {
+      for (const factor of [1, 2, 5]) {
+        const value = factor * 10 ** power;
+        if (value >= lo && value <= hi) values.push(value);
+      }
+    }
+    return values.length ? values : [Number(Math.sqrt(lo * hi).toPrecision(3))];
+  };
   const xt = axisTicks(x0, x1, X.log);
   xt.forEach(v => { el("line", { x1: x(v), x2: x(v), y1: t, y2: H - b, class: "grid" }, svg); el("text", { x: x(v), y: H - b + 16, "text-anchor": "middle", class: "tick" }, svg, v); });
   axisTicks(y0, y1, Y.log).forEach(v => { el("line", { x1: l, x2: W - r, y1: y(v), y2: y(v), class: "grid" }, svg); el("text", { x: l - 6, y: y(v) + 4, "text-anchor": "end", class: "tick" }, svg, v); });

@@ -152,6 +152,19 @@ def _wide(columns, *, categories):
     return values
 
 
+def test_kumo_string_labels_regression_classifier_contract_and_empty_queries():
+    x = pd.DataFrame({"category": ["low", "high"]})
+    model = _kumo([], values=np.array([[.7, .3], [.2, .8]]), column_names=["z", "a"])
+    model.task = "binary_classification"
+    model.fit(x, ["a", "z"])
+    assert model.predict(x).tolist() == ["z", "a"]
+    assert model.predict_proba(x.iloc[:0]).shape == (0, 2)
+    reg = _kumo([]).fit(x, [1., 2.])
+    assert not hasattr(reg, "classes_") and reg.predict(x.iloc[:0]).shape == (0,)
+    with pytest.raises(AttributeError):
+        reg.predict_proba(x)
+
+
 def test_kumo_class_predictions_follow_reordered_probabilities_and_regression_averages_quantiles():
     x = pd.DataFrame({"category": ["a", "b", "c"]})
     # The publisher can return the class columns in a different order from np.unique(y).

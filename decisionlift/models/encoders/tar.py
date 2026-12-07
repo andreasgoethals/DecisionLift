@@ -7,7 +7,6 @@ DecisionLift rows, offline checkpoint and artifact/publication boundaries.
 import argparse
 import json
 import os
-import sys
 import time
 from dataclasses import dataclass
 from functools import cached_property
@@ -22,6 +21,7 @@ from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, scalar, write_json
 from decisionlift.features.extraction.text_embeddings import checkpoint_dir, encoder_config
+from decisionlift.models._publisher import load_package
 
 ENCODER_ID = "e5_small_v2_tar"  # Label-trained (TAR), not a frozen-encoder plug-in.
 PCA_SEED = 42  # Pinned multabench.constants.SEED; outer partitions keep the project seed.
@@ -39,12 +39,7 @@ def upstream():
     for name, checksum in receipt["files"].items():
         if file_sha256(VENDOR / name) != checksum:
             raise ValueError(f"Modified MulTaBench source: {name}")
-    if "multabench" in sys.modules:
-        package = sys.modules["multabench"]
-        if list(package.__path__) != [str(VENDOR / "multabench")]:
-            raise RuntimeError("Another MulTaBench installation is already imported")
-    elif str(VENDOR) not in sys.path:
-        sys.path.insert(0, str(VENDOR))
+    load_package("multabench", VENDOR / "multabench")
     return receipt
 
 

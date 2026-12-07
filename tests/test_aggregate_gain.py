@@ -129,3 +129,9 @@ def test_empty_input_gives_empty_frames_and_no_figure():
     assert table.empty and list(table.columns) == aggregate.SUMMARY_COLUMNS
     pairs, mean_tau = aggregate.ranking_stability(empty, text_columns=TEXT)
     assert pairs.empty and np.isnan(mean_tau)
+
+
+def test_all_ceiling_controls_report_undefined_gain_without_failing():
+    out = summary_of(frame(arm("BIN_A", baseline=.995, augmented=.996)))
+    row = pick(out, "decision/joint/jev")
+    assert row.n_datasets == 0 and np.isnan(row.mean_gain)

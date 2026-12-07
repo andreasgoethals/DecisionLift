@@ -166,7 +166,7 @@ def _load_file(path: Path, root: Path):
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
     try:
-        spec.loader.exec_module(module)
+        exec(compile(path.read_bytes(), str(path), "exec"), module.__dict__)
     except BaseException:
         sys.modules.pop(name, None)
         raise
@@ -185,7 +185,10 @@ def external_modules() -> list[tuple[str, object]]:
                 if symbol not in ATTRIBUTES:
                     raise ValueError(f"{origin}: use a module or one of its declared plug-in exports")
                 module = ModuleType(entry.module + "." + symbol)
-                setattr(module, symbol, entry.load())
+                target = entry.load()
+                source = sys.modules.get(entry.module)
+                module.__file__ = getattr(source, "__file__", None)
+                setattr(module, symbol, target)
                 found.append((origin, module))
             else:
                 found += [(origin, m) for m in _with_submodules(_module(entry.module))]
@@ -193,7 +196,7 @@ def external_modules() -> list[tuple[str, object]]:
             for path in _plugin_files(root):
                 found.append((f"include path {root}", _load_file(path, root)))
         _EXTERNAL = found
-    return _EXTERNAL
+    return list(_EXTERNAL)
 
 
 # -- discovery -------------------------------------------------------------------------------
@@ -225,9 +228,11 @@ def _add(found: dict, kind: str, plugin, origin: str) -> None:
 
 def discover(kind: str, *, refresh: bool = False) -> dict:
     """`{name: plug-in}` of one kind from every source, in declared order; names are unique."""
+    if refresh:
+        _clear_discovery()
     if kind == "suites":
-        return external_suites()
-    if refresh or kind not in _CACHE:
+        return suite_documents()
+    if kind not in _CACHE:
         found: dict = {}
         if kind in PACKAGES:
             packages, attribute = PACKAGES[kind]
@@ -251,20 +256,32 @@ def discover(kind: str, *, refresh: bool = False) -> dict:
                 if plugin is not None:
                     _add(found, kind, plugin, f"{origin}: {module.__name__}")
         _CACHE[kind] = _ordered(found)
-    return _CACHE[kind]
+    return dict(_CACHE[kind])
 
 
 def origin(kind: str, name: str) -> str:
     """Where a discovered plug-in came from (built in, entry point or include path)."""
-    discover(kind)
+    plugins = discover(kind)
+    if kind == "suites" and name in plugins:
+        return _ORIGINS.get((kind, name), "built in (decisionlift.suites)")
     return _ORIGINS[(kind, name)]
 
 
 def refresh() -> None:
+    """Reload plug-in declarations on the configured include paths."""
+    _clear_discovery()
+
+
+def _clear_discovery() -> None:
     global _EXTERNAL
     _CACHE.clear()
     _ORIGINS.clear()
     _EXTERNAL = None
+    _export_names.cache_clear()
+    importlib.invalidate_caches()
+    for name in tuple(sys.modules):
+        if name.split(".", 1)[0].startswith("decisionlift_include_"):
+            sys.modules.pop(name)
 
 
 def _one(kind: str, name: str, label: str):
@@ -375,6 +392,23 @@ def evaluation(name: str):
     return _one("evaluations", name, "evaluation")
 
 
+def suite_documents(directory: Path | None = None) -> dict[str, dict]:
+    """Built-in suite files, then external `SUITE` plug-ins; a duplicate name fails loudly."""
+    import yaml
+
+    directory = directory if directory is not None else Path(__file__).resolve().parents[1] / "suites"
+    found = {}
+    for path in sorted(directory.glob("*.yaml")):
+        found[path.stem] = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if found[path.stem].get("name") != path.stem:
+            raise ValueError(f"Suite file {path.name} declares the name {found[path.stem].get('name')!r}")
+    for name, document in external_suites().items():
+        if name in found:
+            raise ValueError(f"External suite {name!r} collides with a built-in suite")
+        found[name] = document
+    return found
+
+
 def external_suites() -> dict:
     """`{name: SUITE}` from external plug-ins (a YAML path or a mapping with a `name`)."""
     import yaml
@@ -387,11 +421,14 @@ def external_suites() -> dict:
         if not isinstance(value, dict):
             path = Path(value)
             if not path.is_absolute():
+                if not getattr(module, "__file__", None):
+                    raise ValueError(f"{origin_}: relative suite paths need a file-backed module")
                 path = Path(module.__file__).parent / path
             value = yaml.safe_load(path.read_text(encoding="utf-8"))
         if value["name"] in found:
             raise ValueError(f"Two external suites share the name {value['name']!r} ({origin_})")
         found[value["name"]] = value
+        _ORIGINS[("suites", value["name"])] = origin_
     return found
 
 
@@ -514,5 +551,7 @@ def component_revisions() -> dict[str, str]:
     found = {}
     for kind in MODEL_KINDS:
         for name, plugin in discover(kind).items():
+            if name in found:
+                raise ValueError(f"Ambiguous component name {name!r} in multiple component kinds")
             found[name] = component_revision(plugin)
     return found

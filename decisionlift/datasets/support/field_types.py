@@ -51,7 +51,7 @@ def classify_text_column(values: pd.Series) -> dict:
 def dataset_field_types(dataset) -> pd.DataFrame:
     """One row per text column of a loaded dataset; the target is never read."""
     frame = dataset.features
-    rows = [{"dataset_id": dataset.metadata.name if hasattr(dataset.metadata, "name") else None,
+    rows = [{"dataset_id": dataset.metadata.dataset_id,
              "field": str(column), **classify_text_column(frame[column])}
             for column in dataset.metadata.text_columns]
     return pd.DataFrame(rows)
@@ -59,11 +59,11 @@ def dataset_field_types(dataset) -> pd.DataFrame:
 
 def field_type_table(entries=None) -> pd.DataFrame:
     """Taxonomy for the selected benchmark datasets (default: Experiment 1 selection)."""
-    from decisionlift.core.registry import selected_entries
+    from decisionlift.core.registry import load_catalog, load_dataset, selected_entries
     from decisionlift.core.utils.config import load_yaml
-    from decisionlift.datasets.multabench import load_catalog, load_dataset
 
-    entries = entries or selected_entries(load_catalog(), load_yaml("B1"))
+    if entries is None:
+        entries = selected_entries(load_catalog(), load_yaml("B1"))
     tables = []
     for entry in entries:
         table = dataset_field_types(load_dataset(entry, allow_download=False))

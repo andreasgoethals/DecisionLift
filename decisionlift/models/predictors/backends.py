@@ -160,10 +160,12 @@ class KumoBackend:
                 UserWarning,
                 stacklevel=2,
             )
-        self.classes_ = np.unique(y) if self.task != "regression" else None
+        targets = np.asarray(y)
+        if self.task != "regression":
+            self.classes_ = np.unique(targets)
         self.x_, self.y_ = (
             self._table(x),
-            self._table(pd.DataFrame({"__target__": np.asarray(y)}), target=True),
+            self._table(pd.DataFrame({"__target__": targets}), target=True),
         )
         return self
 
@@ -172,6 +174,8 @@ class KumoBackend:
         # Batching queries leaves the complete training context intact.
         pieces = []
         batch = self.settings.get("prediction_batch_size", 256)
+        if batch < 1:
+            raise ValueError("Kumo prediction_batch_size must be positive")
         for start in range(0, len(x), batch):
             generator = torch.Generator(device=self.settings["device"]).manual_seed(
                 self.settings["seed"]
@@ -196,14 +200,21 @@ class KumoBackend:
             values = out.numerical.float().cpu().numpy()
             if self.task != "regression":
                 names = list(out.columns[self.sdm.Stype.numerical])
-                values = values[:, [names.index(str(int(c))) for c in self.classes_]]
+                expected = [str(label) for label in self.classes_]
+                if len(names) != len(expected) or set(names) != set(expected):
+                    raise ValueError("Kumo returned a different class vocabulary from its training table")
+                values = values[:, [names.index(label) for label in expected]]
             pieces.append(values)
         return np.concatenate(pieces)
 
     def predict_proba(self, x):
-        return self._predict(x)
+        if self.task == "regression":
+            raise AttributeError("Kumo regression has no class probabilities")
+        return self._predict(x) if len(x) else np.empty((0, len(self.classes_)))
 
     def predict(self, x):
+        if not len(x):
+            return np.empty(0, dtype=float if self.task == "regression" else self.classes_.dtype)
         values = self._predict(x)
         if self.task == "regression":
             return values.mean(axis=1)

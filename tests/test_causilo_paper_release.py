@@ -87,6 +87,16 @@ def test_headline_needs_reviewed_controls_and_scores_even_after_method_qualified
     assert provisional.observed_utility == pytest.approx(.2)
     assert pd.isna(provisional.utility) and provisional.score_review == "awaiting_review"
     digests[summaries.gate_digest(baseline)] = review
+    unqualified = {digest: evidence for digest, evidence in digests.items() if digest != summaries.gate_digest(gate)}
+    tables = summaries.build(replace(suite, attestations=unqualified), tmp_path)
+    pending = row(unqualified)
+    assert pending.score_review == "verified" and pending.qualification == "awaiting_review"
+    assert pending.coverage_status == "partial" and pd.isna(pending.utility)
+    assert pending.strong_predictors_used == ""
+    for key in ["paired_gains", "predictor_matrix", "rank_agreement"]:
+        assert tables[key].empty
+    assert "utility" not in set(tables["site_per_dataset"].measure)
+    assert tables["_sources"]["headline"]["mean_kendall_tau"] is None
     assert row(digests).utility == pytest.approx(.2)
     changed = replace(scored, configurations=(replace(scored.configurations[0], metrics={"roc_auc": .99}),))
     changed.write(tmp_path)

@@ -180,6 +180,7 @@ def normalized_gain_summary(paired, *, n_boot=2000, seed=0, eps=None, text_colum
     records = []
     for key, group in table.groupby(["model_id", "checkpoint_id", "dataset_scope", *_KEYS],
                                     dropna=False, sort=False):
+        is_decision = group.family.iloc[0] == "decision"
         group = group[np.isfinite(group.gain)]
         values = group.gain.to_numpy(dtype=float)
         low, high = _bootstrap(values, n_boot, seed)
@@ -187,7 +188,7 @@ def normalized_gain_summary(paired, *, n_boot=2000, seed=0, eps=None, text_colum
         records.append(dict(zip(names, key)) | {
             "n_datasets": len(values), "mean_gain": float(values.mean()) if len(values) else np.nan, "ci_low": low,
             "ci_high": high, "n_boot": n_boot, "seed": seed,
-            "decision_models": group.decision_models.min() if group.family.iloc[0] == "decision" else np.nan,
+            "decision_models": group.decision_models.min() if is_decision else np.nan,
             "dataset_ids": ", ".join(sorted(group.dataset_id)),
         })
     result = pd.DataFrame(records, columns=SUMMARY_COLUMNS)

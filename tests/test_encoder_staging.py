@@ -63,3 +63,14 @@ def test_cpu_and_login_allowed_but_frozen_campaign_refuses_staging(cpu_job, monk
     monkeypatch.setattr(freeze, "check_if_present", lambda: {"frozen": True})
     with pytest.raises(RuntimeError, match="freezing"):
         embeddings.stage(embeddings.encoder_config())
+
+
+def test_external_transformer_recipe_uses_its_own_checkpoint_width_and_context():
+    cfg = embeddings.encoder_config() | {"model": "example/frozen", "dimensions": 768, "max_tokens": 700}
+    checkpoint = {"hidden_size": 768, "max_position_embeddings": 1024}
+    embeddings._validate_encoder_recipe(cfg, checkpoint)
+    for override in ({"dimensions": 384}, {"max_tokens": 1025}, {"pooling": "invented"}):
+        with pytest.raises(ValueError):
+            embeddings._validate_encoder_recipe(cfg | override, checkpoint)
+    with pytest.raises(ValueError, match="publisher recipe"):
+        embeddings._validate_encoder_recipe(cfg | {"model": "intfloat/e5-small-v2"}, checkpoint)

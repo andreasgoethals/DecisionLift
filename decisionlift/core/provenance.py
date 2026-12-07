@@ -168,10 +168,13 @@ FROZEN_TREES = {
 
 def frozen_sources() -> dict[str, str]:
     """Content checksums of frozen third-party code (vendored TAR, data-source snapshots)."""
-    root = paths.REPO_ROOT
+    root = (Path(__file__).resolve().parents[2] if paths.structure.REGISTRY.parent.name == "_config"
+            else paths.REPO_ROOT)
     found = {}
     for name, location in FROZEN_TREES.items():
         tree = root / location
+        if not tree.is_dir():
+            raise FileNotFoundError(f"Missing packaged reference sources: {location}")
         files = [*tree.rglob("*.py"), *([tree / "SOURCE.json"] if name.endswith("vendor") else [])]
         for p in sorted(files):
             if p.is_file():

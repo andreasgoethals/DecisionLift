@@ -49,24 +49,22 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
     from decisionlift.results import SchemaError, ScoreRecord, artifacts, scoring, store
 
     labels = labels or scoring.dataset_labels
+    evaluations = registry.evaluations()
+    names = (*suite.gates, *suite.evaluations) if suite else evaluations.keys()
     owners = {}
-    if suite is not None:
-        if component:
-            for name in (*suite.gates, *suite.evaluations):
-                hook = getattr(registry.evaluation(name), "record_owners", None)
-                owners[name] = hook(component) if hook else (component,)
-        files = [p for p in store.record_files(suite.name, root) if not component or
-                 p.parent.name in owners.get(p.parent.parent.name, (component,))]
-    else:
-        files = [p for folder in sorted(root.iterdir()) if folder.is_dir()
-                 for p in store.record_files(folder.name, root)] if root.is_dir() else []
-        if component:
-            files = [p for p in files if p.parent.name == component]
-    versions = {n: e.version() for n, e in registry.evaluations().items()}
+    if component:
+        for name in names:
+            hook = getattr(evaluations.get(name), "record_owners", None)
+            owners[name] = hook(component) if hook else (component,)
+    folders = [suite.name] if suite else ([p.name for p in sorted(root.iterdir()) if p.is_dir()] if root.is_dir() else [])
+    files = [p for name in folders for p in store.record_files(name, root)
+             if not component or p.parent.name in owners.get(p.parent.parent.name, (component,))]
+    versions = {n: e.version() for n, e in evaluations.items()}
     revisions = registry.component_revisions()
     datasets = {n: d.meta.revision for n, d in registry.datasets().items()}
     references, export_count = {}, 0
     failures, messages, cache, checked, recomputed = 0, [], {}, 0, 0
+    invalid = set()
     for path in files:
         problems = []
         try:
@@ -74,6 +72,7 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
             if record.path(root).resolve() != path.resolve():
                 raise SchemaError(f"stored at {path}, expected {record.path(root)}")
         except (OSError, SchemaError, ValueError, KeyError, TypeError) as exc:
+            invalid.add(path)
             failures += 1
             messages.append(f"FAIL {path}: {exc}")
             continue
@@ -98,6 +97,7 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
                 problems.append("a measured result requires checksummed evidence")
         if records_only:
             if problems:
+                invalid.add(path)
                 failures += 1
                 messages.extend(f"FAIL {path}: {p}" for p in problems)
             continue
@@ -108,9 +108,9 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
             evidence=root / record.suite / "artifacts" / "evidence" / "sha256")
         problems += found
         checked += count
-        spec = registry.evaluation(record.evaluation) if suite and record.evaluation in versions else None
+        spec = registry.evaluation(record.evaluation) if record.evaluation in evaluations else None
         export = getattr(spec, "score_export", None)
-        if export is not None and not problems:
+        if suite is not None and export is not None and not problems:
             if record.evaluation not in references:
                 try:
                     generated = export(suite)
@@ -128,14 +128,14 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
             else:
                 export_count += 1
         partition = getattr(spec, "test_folds", None)
-        if scoring.has_predictions(record) or (partition and any(c.status == "ok" for c in record.configurations)):
+        if scoring.has_predictions(record) or (suite is not None and partition and any(c.status == "ok" for c in record.configurations)):
             where = artifacts_root or fold_predictions_dir(record.evaluation)
             problems += scoring.recompute(record, where, labels=labels, test_folds=partition)
             recomputed += 1
         if problems:
+            invalid.add(path)
             failures += 1
             messages += [f"FAIL {path}: {p}" for p in problems]
-    valid = len(files) - failures
     if suite is not None:
         base = store.suite_root(suite.name, root)
         present = {p.relative_to(base).as_posix() for p in files}
@@ -162,6 +162,7 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
                         continue
                     expected_paths.add(name)
                     if name in present and artifacts.sha256_file(path) != checksum:
+                        invalid.add(base / name)
                         failures += 1
                         messages.append(f"FAIL {path}: score record differs from the collected release")
             except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -170,6 +171,7 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
         missing = sorted(expected_paths - present)
         failures += len(missing)
         messages.extend(f"FAIL {base / name}: missing published score record" for name in missing)
+    valid = len(set(files) - invalid)
     if records_only:
         messages.append(f"{valid} schema-valid records, {failures} verification failures under {root}; "
                         "checked registered suite identities and available release inventories; source replay omitted")

@@ -261,3 +261,11 @@ def test_cost_records_refuse_impossible_costs(key, value):
     body["cost"][key] = value
     with pytest.raises(s.SchemaError, match="finite and nonnegative"):
         s.validate(body)
+
+
+def test_identical_configuration_cost_merge_preserves_both_measurements_or_rejects_conflict():
+    left = record(cost=s.Cost(gpu_seconds=3))
+    right = dataclasses.replace(left, cost=s.Cost(requests=4))
+    assert left.merge(right).cost == right.merge(left).cost == s.Cost(gpu_seconds=3, requests=4)
+    with pytest.raises(s.MergeError):
+        left.merge(dataclasses.replace(left, cost=s.Cost(gpu_seconds=4)))

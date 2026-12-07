@@ -91,9 +91,11 @@ def cache_path(dataset_id, cfg=None):
 
 
 def checkpoint_dir(cfg=None):
-    return paths.checkpoints_dir(
-        "text_embeddings", (cfg or {"model": "intfloat/e5-small-v2"})["model"].split("/")[-1]
-    )
+    model = (cfg or {"model": "intfloat/e5-small-v2"})["model"]
+    existing = {"intfloat/e5-small-v2", "intfloat/e5-large-v2", "Qwen/Qwen3-Embedding-0.6B"}
+    if model in existing:
+        return paths.checkpoints_dir("text_embeddings", model.split("/")[-1])
+    return paths.checkpoints_dir("text_embeddings", "registered", digest({"model": model, "revision": cfg["revision"]}))
 
 
 def _files(folder):
@@ -138,6 +140,8 @@ def stage(cfg):
         allow_patterns=[
             "config.json",
             "model.safetensors",
+            "model.safetensors.index.json",
+            "model-*-of-*.safetensors",
             "tokenizer*",
             "vocab.txt",
             "merges.txt",
@@ -147,7 +151,13 @@ def stage(cfg):
     )
     manifest = {"model": cfg["model"], "revision": cfg["revision"], "files": _files(folder)}
     if not (folder / "model.safetensors").is_file():
-        raise ValueError("Embedding checkpoint weights were not downloaded")
+        index = folder / "model.safetensors.index.json"
+        if not index.is_file():
+            raise ValueError("Embedding checkpoint weights were not downloaded")
+        shards = set(json.loads(index.read_text(encoding="utf-8"))["weight_map"].values())
+        if not shards or any(Path(name).name != name or not name.endswith(".safetensors")
+                             or not (folder / name).is_file() for name in shards):
+            raise ValueError("The embedding checkpoint index names an invalid or missing weight shard")
     write_json(folder / "_JEVPFN_EMBEDDING.json", manifest)
     return manifest
 
@@ -207,38 +217,36 @@ def tokenizer_contract(tokenizer, *, prefix, max_tokens):
     }
 
 
+def _validate_encoder_recipe(cfg, checkpoint):
+    """Check the declared pooling and width against the pinned Transformer checkpoint."""
+    published = {
+        "intfloat/e5-small-v2": (384, "attention_mask_mean", "query: "),
+        "intfloat/e5-large-v2": (1024, "attention_mask_mean", "query: "),
+        "Qwen/Qwen3-Embedding-0.6B": (1024, "last_nonpadding_token", ""),
+    }
+    recipe = (cfg.get("dimensions"), cfg.get("pooling"), cfg.get("prefix"))
+    if cfg["model"] in published and recipe != published[cfg["model"]]:
+        raise ValueError("Encoder dimensions, pooling and prefix must match its publisher recipe")
+    if (type(cfg["dimensions"]) is not int or cfg["dimensions"] < 1
+            or checkpoint.get("hidden_size") != cfg["dimensions"]
+            or type(checkpoint.get("max_position_embeddings")) is not int
+            or type(cfg["max_tokens"]) is not int or not 4 <= cfg["max_tokens"] <= checkpoint["max_position_embeddings"]
+            or type(cfg["batch_size"]) is not int or cfg["batch_size"] < 1
+            or not isinstance(cfg.get("prefix"), str)
+            or cfg["pooling"] not in ("attention_mask_mean", "last_nonpadding_token")
+            or cfg["long_text"] != "nonoverlapping_token_chunks_weighted_by_content_tokens"
+            or cfg["normalization"] != "l2_per_chunk_then_l2_weighted_mean"):
+        raise ValueError("Unsupported frozen encoder recipe or mismatch with its checkpoint")
+
+
 class E5Encoder:
-    """Publisher-specific E5 mean/Qwen last-token pooling; all text covered in chunks."""
+    """Transformer encoding with mask-aware mean or last-token pooling over all text chunks."""
 
     def __init__(self, cfg):
         from decisionlift.core.platform import check_if_present, validate_accelerator
 
         validate_accelerator()
         check_if_present()
-        expected = {
-            "intfloat/e5-small-v2": (384, "attention_mask_mean", "query: "),
-            "intfloat/e5-large-v2": (1024, "attention_mask_mean", "query: "),
-            "Qwen/Qwen3-Embedding-0.6B": (1024, "last_nonpadding_token", ""),
-        }
-        if (cfg.get("dimensions"), cfg.get("pooling"), cfg.get("prefix")) != expected.get(
-            cfg.get("model")
-        ):
-            raise ValueError(
-                "Encoder dimensions, pooling and prefix must match its publisher recipe"
-            )
-        if (
-            cfg["dimensions"] not in (384, 1024)
-            or not 4
-            <= cfg["max_tokens"]
-            <= (32768 if cfg["pooling"] == "last_nonpadding_token" else 512)
-            or cfg["batch_size"] < 1
-            or cfg["pooling"] not in ("attention_mask_mean", "last_nonpadding_token")
-            or cfg["long_text"] != "nonoverlapping_token_chunks_weighted_by_content_tokens"
-            or cfg["normalization"] != "l2_per_chunk_then_l2_weighted_mean"
-        ):
-            raise ValueError(
-                "Unsupported frozen encoding recipe; configuration must match implemented behavior"
-            )
         import torch
         from transformers import AutoModel, AutoTokenizer
 
@@ -252,8 +260,11 @@ class E5Encoder:
             raise ValueError("Embedding checkpoint differs from its pinned manifest")
         if paths.on_vsc() and not os.environ.get("SLURM_JOB_ID"):
             raise RuntimeError("Embedding inference on VSC requires a compute allocation")
+        _validate_encoder_recipe(cfg, json.loads((folder / "config.json").read_text(encoding="utf-8")))
         self.cfg, self.torch = cfg, torch
         self.tokenizer = AutoTokenizer.from_pretrained(folder, local_files_only=True)
+        if cfg["max_tokens"] > self.tokenizer.model_max_length:
+            raise ValueError("Encoder token budget exceeds its tokenizer's published limit")
         if cfg["pooling"] == "last_nonpadding_token":
             self.tokenizer.padding_side = "left"
         self.tokenizer_contract = tokenizer_contract(

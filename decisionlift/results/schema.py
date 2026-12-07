@@ -189,7 +189,15 @@ class ScoreRecord:
         if overlap:
             mine = {c.key for c in self.configurations}
             theirs = {c.key for c in other.configurations}
-            if theirs <= mine:
+            if theirs == mine:
+                combined = {}
+                for name in vars(self.cost):
+                    left, right = getattr(self.cost, name), getattr(other.cost, name)
+                    if left is not None and right is not None and left != right:
+                        raise MergeError(f"Conflicting {name} for the same configurations")
+                    combined[name] = left if left is not None else right
+                cost = Cost(**combined)
+            elif theirs <= mine:
                 cost = self.cost
             elif mine <= theirs:
                 cost = other.cost

@@ -61,10 +61,12 @@ def screen_prepared(folder=None, *, progress=print):
     from decisionlift.core.registry import load_catalog, selected_entries
 
     entries = selected_entries(load_catalog(), load_yaml("feature_creation"))
+    limits = {p: n for p, n in CONTEXT_LIMITS.items() if n is not None}
+    unknown = sorted(set(CONTEXT_LIMITS) - set(limits))
     datasets = []
     for entry in entries:
         path = folder / f"{entry['id']}.sqlite3"
-        counts = {str(r): {p: 0 for p in CONTEXT_LIMITS} for r in (3, 4, 5)}
+        counts = {str(r): {p: 0 for p in limits} for r in (3, 4, 5)}
         longest, total_chars, n = 0, 0, 0
         examples = []
         input_set_id = None
@@ -76,9 +78,9 @@ def screen_prepared(folder=None, *, progress=print):
             longest = max(longest, length)
             for ratio in (3, 4, 5):
                 proxy = math.ceil(length / ratio)
-                for provider, limit in CONTEXT_LIMITS.items():
+                for provider, limit in limits.items():
                     counts[str(ratio)][provider] += int(proxy > limit)
-            if math.ceil(length / 3) > min(CONTEXT_LIMITS.values()):
+            if limits and math.ceil(length / 3) > min(limits.values()):
                 examples.append(
                     {
                         "input_no": record["input_no"],
@@ -108,12 +110,13 @@ def screen_prepared(folder=None, *, progress=print):
         "exact_token_counts": False,
         "not_a_safe_upper_bound": True,
         "provider_wrapper_overhead_included": False,
-        "context_limits_reference": CONTEXT_LIMITS,
+        "context_limits_reference": limits,
+        "providers_without_reference_limit": unknown,
         "unique_inputs": sum(d["unique_inputs"] for d in datasets),
         "overflow_proxy_counts": {
             str(r): {
                 p: sum(d["overflow_proxy_counts"][str(r)][p] for d in datasets)
-                for p in CONTEXT_LIMITS
+                for p in limits
             }
             for r in (3, 4, 5)
         },

@@ -7,10 +7,10 @@ never generated. CPU-prepared token IDs are reused from the exact-token audit.
 import ast
 import importlib
 import math
-import sys
 from pathlib import Path
 
 from decisionlift.features.questions.provider import QUESTION_ID
+from decisionlift.models._publisher import load_package
 from decisionlift.models.decision.runtimes.open import probability_answer
 from decisionlift.models.decision.runtimes.registry import pure_functions, source_module
 
@@ -75,6 +75,8 @@ def bidirectional_hidden(model, ids, torch):
 
 class ExtendedRuntime:
     def __init__(self, provider, folder, counter):
+        if provider not in {"sii", "kev", "decision3", "h2o", "nimble"}:
+            raise ValueError(f"Unknown extended decision provider: {provider}")
         self.sii_label_ids = sii_label_ids(counter) if provider == "sii" else ()
         import torch
         from transformers import AutoConfig, AutoModel, AutoModelForCausalLM
@@ -105,7 +107,7 @@ class ExtendedRuntime:
             )
         elif provider == "kev":
             root = folder / "source"
-            sys.path.insert(0, str(root))
+            load_package("kev", root / "kev")
             module = importlib.import_module("kev.checkpoint")
             if not Path(module.__file__).resolve().is_relative_to(root.resolve()):
                 raise ValueError("A different Kev package is already imported")
@@ -167,7 +169,6 @@ class ExtendedRuntime:
 
     def _scores(self, prepared):
         t = self.torch
-        ids = t.tensor([prepared["ids"]], device="cuda", dtype=t.long)
         n = len(prepared["keys"])
         if self.provider == "sii" and not 0 < n <= len(self.sii_label_ids):
             raise ValueError("SII request exceeds the verified label vocabulary")
@@ -176,6 +177,7 @@ class ExtendedRuntime:
             return runtime.probabilities([prepared["ids"]], [n], [prepared["state_tokens"]])[0]
         if self.provider == "kev":
             return self.model.forward(prepared["encoded"])[0].float().softmax(-1).cpu().tolist()
+        ids = t.tensor([prepared["ids"]], device="cuda", dtype=t.long)
         if self.provider == "h2o":
             hidden = bidirectional_hidden(self.language, ids, t)[0].float().cpu().tolist()
             groups = [self.rows.group_for(label) for label in prepared["labels"]]

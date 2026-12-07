@@ -261,6 +261,12 @@ class PredictorAdapter:
             )
         )
 
+    def close(self):
+        backend = getattr(self, "model_", None)
+        cleanup = getattr(backend, "_decisionlift_close_workspace", None) or getattr(backend, "close", None)
+        if callable(cleanup):
+            cleanup()
+
     def predict(self, x):
         if self.model_id != "limix_2":
             return self.model_.predict(self._input(x))

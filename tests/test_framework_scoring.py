@@ -67,6 +67,14 @@ def test_concurrent_publication_resume_and_fail_closed_scoring(tmp_path):
     assert not problems
     with ThreadPoolExecutor(2) as pool:
         assert sorted(pool.map(lambda _: store.write_record(row, records)[1], range(2))) == ["unchanged", "written"]
+    from decisionlift import cli
+
+    plan = cli.reexecution_plan(records, "toy", "toy", root)
+    assert type(plan["seed"]) is int and plan["request_ids"]
+    assert cli.reexecution_plan(records, "toy", "toy", root, seed=plan["seed"]) == plan
+    def missing_raw(dataset):
+        raise FileNotFoundError(dataset)
+    assert "cannot load labels" in scoring.recompute(row, root, labels=missing_raw)[0]
     cfg = row.configurations[0]
     bad = replace(row, configurations=(replace(cfg, metrics={**cfg.metrics, "r2": 0.1}),))
     assert scoring.recompute(bad, root, labels=lambda _: labels, test_folds=lambda _: partitions)

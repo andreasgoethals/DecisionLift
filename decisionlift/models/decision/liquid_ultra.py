@@ -16,4 +16,15 @@ def _campaign(argv):
     return main(argv)
 
 
-HOSTED_BACKEND = HostedBackend("liquid_ultra", _client, _campaign)
+def _preview(request):
+    from decisionlift.models.decision.runtimes import liquid_hosted
+
+    candidate = liquid_hosted.candidate()
+    result = {"transport": "hosted_api", "endpoint": candidate["endpoint"], "model": candidate["model"],
+              "version": candidate.get("version"), "live_verified": False}
+    if not liquid_hosted.pinned_version_ok(candidate["model"], candidate.get("version")):
+        return {**result, "status": "needs_release_pin"}
+    return {**result, "body": liquid_hosted.api_preview(liquid_hosted.bind(request, candidate))}
+
+
+HOSTED_BACKEND = HostedBackend("liquid_ultra", _client, _campaign, preview=_preview)

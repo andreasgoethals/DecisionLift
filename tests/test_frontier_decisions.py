@@ -98,18 +98,34 @@ def test_runtime_rejects_multiple_questions_and_images_before_model_call(provide
             runtime.predict(request)
 
 
+def test_only_drex_inference_carries_the_new_token_measurement_identity():
+    assert native.INFERENCE_IDENTITIES["mammoth"] == native.IMPLEMENTATION_SHA256
+    assert native.INFERENCE_IDENTITIES["drex_max"] != native.IMPLEMENTATION_SHA256
+
+
 def test_drex_native_preparation_is_rechecked_and_never_truncated():
     r = native.Runtime.__new__(native.Runtime)
     r.provider = "drex_max"
-    calls = []
-    r.model = types.SimpleNamespace(
-        prepare=lambda rows, **kwargs: calls.append((rows, kwargs)) or types.SimpleNamespace(
-            inputs={"attention_mask": types.SimpleNamespace(sum=lambda: types.SimpleNamespace(item=lambda: 123))}),
-        predict=lambda rows, **kwargs: calls.append((rows, kwargs)) or [[0.2, 0.8]],
-    )
+    calls, hooks = [], []
+
+    def register(hook):
+        hooks.append(hook)
+        return types.SimpleNamespace(remove=lambda: hooks.remove(hook))
+
+    def predict(rows, **kwargs):
+        calls.append((rows, kwargs))
+        mask = types.SimpleNamespace(sum=lambda: types.SimpleNamespace(item=lambda: 123))
+        hooks[0](r.model, (types.SimpleNamespace(inputs={"attention_mask": mask}),))
+        return [[0.2, 0.8]]
+
+    r.model = types.SimpleNamespace(register_forward_pre_hook=register, predict=predict)
     r.decode = lambda q, p: {"type": "noul", "noul": p[1]}
     raw = r.predict({"state": {"body": "abc"}, "questions": {"semantic": {"type": "noul"}}})
     assert raw["answers"]["semantic"]["noul"] == 0.8
     assert raw["usage"]["input_tokens"] == 123
-    assert all(k["max_length"] == 16384 for _, k in calls)
-    assert calls[1][1]["batch_size"] == 1
+    assert len(calls) == 1 and calls[0][1] == {"max_length": 16384, "batch_size": 1}
+    assert not hooks
+    r.model.predict = lambda *args, **kwargs: [[0.2, 0.8]]
+    with pytest.raises(ValueError, match="one native Drex forward"):
+        r.predict({"state": {"body": "abc"}, "questions": {"semantic": {"type": "noul"}}})
+    assert not hooks

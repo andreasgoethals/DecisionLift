@@ -50,6 +50,9 @@ MAY_IMPORT = {
 }
 #: Reviewed exceptions: (importing module or package, imported module or package).
 ALLOWED = {
+    # The platform interface resolves the configured deployment. Only that interface and its
+    # storage delegates may import the platform namespace from core.
+    ("decisionlift.core.utils.paths", "decisionlift.platform"),
     # Decision-model runtimes build the frozen decision requests and stores they answer.
     ("decisionlift.models", "decisionlift.features"),
     # Dataset preparation helpers feed question construction and store recipes.
@@ -89,11 +92,22 @@ def _module_name(path) -> str:
 def _imports(path):
     tree = ast.parse(path.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-            yield node.module
-            yield from (f"{node.module}.{alias.name}" for alias in node.names)
+        if isinstance(node, ast.ImportFrom):
+            package = _module_name(path if path.name == "__init__.py" else path.parent / "__init__.py")
+            module = (importlib.util.resolve_name("." * node.level + (node.module or ""), package)
+                      if node.level else node.module)
+            if module:
+                yield module
+                yield from (f"{module}.{alias.name}" for alias in node.names)
         elif isinstance(node, ast.Import):
             yield from (alias.name for alias in node.names)
+        elif isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
+            fn = node.func
+            if (isinstance(fn, ast.Name) and fn.id in {"import_module", "__import__"}
+                    or isinstance(fn, ast.Attribute) and fn.attr == "import_module"):
+                target = node.args[0].value
+                if isinstance(target, str) and not target.startswith("."):
+                    yield target
 
 
 def _group(module: str) -> str | None:
@@ -152,9 +166,10 @@ def test_group_a_and_group_b_never_import_each_other():
     assert not crossing, "\n".join(sorted(crossing))
 
 
-def test_core_imports_nothing_else_in_the_framework():
+def test_core_only_resolves_the_selected_platform_outside_core():
     bad = [f"{_module_name(p)} -> {m}" for r, p in _modules() if r.startswith("core/")
-           for m in set(_imports(p)) if _group(m) not in {None, "core"}]
+           for m in set(_imports(p)) if _group(m) not in {None, "core"}
+           and (r, m) != ("core/utils/paths.py", "decisionlift.platform")]
     assert not bad, "\n".join(sorted(bad))
 
 

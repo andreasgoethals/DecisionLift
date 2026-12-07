@@ -23,23 +23,27 @@ class SlurmExecutor:
             if not script.is_file():
                 raise FileNotFoundError("The VSC cell runner is missing from this installation")
         log = paths.outputs_dir() / paths.layout().entry("framework_results").path / "logs" / "%x_%j.log"
-        resources = {"job_name": name, "output": str(log), "error": str(log)}
+        resources = {"clusters": "mindwell", "job_name": name, "output": str(log), "error": str(log)}
         if account := os.environ.get("DECISIONLIFT_SLURM_ACCOUNT"):
             resources["account"] = account
         return [str(script), *command[3:]], resources
 
     def command(self, command, *, resources=None, dependencies=None):
-        flags = ["sbatch", "--parsable"]
-        for key, value in sorted((resources or {}).items()):
-            flags.append(f"--{key.replace('_', '-')}" + ("" if value is True else f"={value}"))
+        resources = dict(resources or {})
+        ids = []
         if dependencies:
-            cluster = (resources or {}).get("clusters")
-            ids = []
+            cluster = resources.get("clusters")
             for receipt in dependencies:
                 job, _, origin = str(receipt).partition(";")
+                if origin and cluster is None and re.fullmatch(r"[A-Za-z0-9_-]+", origin):
+                    cluster = resources["clusters"] = origin
                 if not re.fullmatch(r"[0-9]+(?:_[0-9]+)?", job) or (origin and origin != cluster):
                     raise ValueError(f"Expected a Slurm dependency on the selected cluster: {receipt}")
                 ids.append(job)
+        flags = ["sbatch", "--parsable"]
+        for key, value in sorted(resources.items()):
+            flags.append(f"--{key.replace('_', '-')}" + ("" if value is True else f"={value}"))
+        if ids:
             flags.append("--dependency=afterok:" + ":".join(ids))
         return [*flags, *command]
 

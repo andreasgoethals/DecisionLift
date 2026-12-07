@@ -278,3 +278,70 @@ def test_publisher_sources_match_the_reviewed_git_snapshot(directory, expected):
         result.update(file.relative_to(root).as_posix().encode() + b"\0")
         result.update(hashlib.sha256(file.read_bytes().replace(b"\r\n", b"\n")).digest())
     assert result.hexdigest() == expected
+
+
+def test_default_reexecution_records_the_seed_and_slurm_receipts_can_be_chained(tmp_path):
+    from decisionlift.platform.vsc.executor import SlurmExecutor
+
+    plan = cli.reexecution_plan(tmp_path, "empty", None, None)
+    assert type(plan["seed"]) is int
+    assert cli.reexecution_plan(tmp_path, "empty", None, None, seed=plan["seed"]) == plan
+    executor = SlurmExecutor()
+    command = executor.command(["worker"], dependencies=["83;mindwell", "84;mindwell"])
+    assert "--clusters=mindwell" in command and "--dependency=afterok:83:84" in command
+    with pytest.raises(ValueError):
+        executor.command(["worker"], dependencies=["83;mindwell", "84;wice"])
+
+
+def test_discovery_return_is_isolated_and_includes_builtin_suites():
+    assert "decisionlift-v1" in registry.discover("suites")
+    assert registry.origin("suites", "decisionlift-v1").startswith("built in")
+    registry.discover("predictors").clear()
+    assert "catboost" in registry.predictors()
+
+
+def test_zero_cost_and_unavailable_matrix_render_with_the_correct_measure():
+    from matplotlib import pyplot as plt
+    frame = pd.DataFrame([{"component": "example", "usd_per_row": 0.0, "hardware": None}])
+    fig, _, _ = benchmark.cost_figure(frame, {}, "usd_per_row")
+    try:
+        assert fig.axes[0].get_xscale() == "linear"
+        assert "usd per row" in fig.axes[0].get_xlabel()
+        fig.canvas.draw()
+    finally:
+        plt.close(fig)
+    fig, _, _ = benchmark.matrix_figure(pd.DataFrame([{"component": "example", "predictor": "linear",
+                                                      "gain": np.nan}]), {}, ["linear"])
+    try:
+        assert any("No finite" in t.get_text() for t in fig.axes[0].texts)
+        fig.canvas.draw()
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize("with_init", [True, False])
+def test_publisher_modules_can_import_siblings_without_changing_sys_path(tmp_path, monkeypatch, with_init):
+    import importlib
+    import sys
+
+    from decisionlift.models._publisher import load_package
+
+    name = "decisionlift_fixture_publisher"
+    folder = tmp_path / name
+    folder.mkdir()
+    (folder / "helper.py").write_text("value = 7")
+    if with_init:
+        (folder / "__init__.py").write_text("from .helper import value")
+    before = list(sys.path)
+    # The fixture package is deliberately outside the interpreter's search path.
+    for mod in (name, f"{name}.helper"):
+        monkeypatch.setitem(sys.modules, mod, None)
+        del sys.modules[mod]
+    load_package(name, folder)
+    assert importlib.import_module(f"{name}.helper").value == 7
+    if with_init:
+        assert sys.modules[name].value == 7
+    load_package(name, folder)
+    with pytest.raises(ValueError, match="different"):
+        load_package(name, tmp_path)
+    assert sys.path == before
