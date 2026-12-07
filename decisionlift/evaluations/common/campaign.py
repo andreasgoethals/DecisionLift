@@ -331,7 +331,7 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
     if digest(arm) not in planned:
         raise ValueError("Arm is outside the selected datasets/models/feature combinations")
     _retain_representation(arm.get("provider"), arm.get("encoder"))
-    settings = predictor_runtime_settings(arm["model"])
+    settings = predictor_runtime_settings(arm["model"], load_yaml("B1/models")["models"])
     settings["threads"] = min(
         settings["threads"], int(os.environ.get("SLURM_CPUS_PER_TASK", settings["threads"]))
     )

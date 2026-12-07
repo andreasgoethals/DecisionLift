@@ -51,11 +51,13 @@ TEXT_MODELS = tuple(n for n, p in _PLUGINS.items() if p.family == "text")
 CPU_ONLY_MODELS = tuple(n for n, p in _PLUGINS.items() if p.cpu_only)
 
 
-def predictor_runtime_settings(model: str) -> dict:
-    """Independent copy of the qualification and fitting recipe for the selected predictor."""
-    from decisionlift.core.utils.config import load_yaml
+def predictor_runtime_settings(model: str, catalog: dict | None = None) -> dict:
+    """Copy the caller’s configured recipe, or the plug-in recipe for an external predictor."""
+    if catalog is None:
+        from decisionlift.core.utils.config import load_yaml
 
-    declared = load_yaml("B1/models")["models"].get(model)
+        catalog = load_yaml("B1/models")["models"]
+    declared = catalog.get(model)
     if declared is None:
         runtime = getattr(registry.predictor(model), "runtime_settings", None)
     else:

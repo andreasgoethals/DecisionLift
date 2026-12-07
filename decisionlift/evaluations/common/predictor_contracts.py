@@ -234,7 +234,7 @@ def run(model, *, execute=False):
         raise RuntimeError("Enable bounded predictor tests explicitly before execution")
     if paths.on_vsc() and not os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Predictor tests belong in a compute allocation")
-    settings = predictor_runtime_settings(model)
+    settings = predictor_runtime_settings(model, load_yaml("B1/models")["models"])
     settings["threads"] = min(
         settings["threads"], int(os.environ.get("SLURM_CPUS_PER_TASK", settings["threads"]))
     )
