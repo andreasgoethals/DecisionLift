@@ -108,6 +108,27 @@ def test_no_empty_coverage_figures_before_results_exist():
     assert list(coverage_figures(table, "Pending")) == []
 
 
+@pytest.mark.notebook
+def test_notebook_imports_resolve_against_installed_project_code():
+    from decisionlift.core.utils import structure
+
+    checked = set()
+    for notebook in structure.registry().notebooks:
+        path = paths.REPO_ROOT / "notebooks" / f"{notebook.id}.ipynb"
+        for cell in json.loads(path.read_bytes())["cells"]:
+            if cell["cell_type"] != "code":
+                continue
+            for node in ast.walk(ast.parse("".join(cell["source"]))):
+                if not isinstance(node, ast.ImportFrom) or (node.module or "").split(".")[0] not in {"decisionlift", "study"}:
+                    continue
+                names = [entry.name for entry in node.names if entry.name != "*" and (node.module, entry.name) not in checked]
+                if names:
+                    module = __import__(node.module, fromlist=names)
+                    for name in names:
+                        assert hasattr(module, name), f"{notebook.id} imports missing {node.module}.{name}"
+                        checked.add((node.module, name))
+
+
 def test_every_experiment_has_thin_notebook_and_complete_printed_report():
     from decisionlift.core.utils import structure
 
