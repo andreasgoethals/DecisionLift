@@ -15,13 +15,40 @@ from __future__ import annotations
 import functools
 import hashlib
 import importlib.metadata
+import json
+import os
 import platform
 import subprocess
 import tomllib
+from pathlib import Path
 
 import yaml
 
 from decisionlift.core.utils import paths
+
+
+def execution_runtime() -> dict:
+    """Fingerprint the effective image and installed environment used for a measurement."""
+    from decisionlift.core.platform import active_identity
+    from decisionlift.core.utils.serialization import digest
+
+    image = active_identity() or {}
+    if not image and os.environ.get("DECISIONLIFT_CONTROL_IMAGE"):
+        from decisionlift.core.platform import control_runtime_marker
+
+        image = json.loads(
+            (Path(os.environ["DECISIONLIFT_CONTROL_IMAGE"]) / control_runtime_marker()).read_text(encoding="utf-8")
+        )
+    packages = {
+        d.metadata["Name"].lower().replace("_", "-"): d.version
+        for d in importlib.metadata.distributions()
+    }
+    return {
+        "python": platform.python_version(),
+        "platform": platform.system(),
+        "container_id": image.get("container_id"),
+        "packages_sha256": digest(packages),
+    }
 
 
 def environment_identity(file) -> str:

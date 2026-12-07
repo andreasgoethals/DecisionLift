@@ -106,7 +106,10 @@ def _check_fold(root, path, frame, meta, evaluation, component, dataset, expecte
     if (meta["evaluation"], meta["component"], meta["dataset"]) != (evaluation, component, dataset):
         raise ValueError(f"{path}: artifact identity differs from its record")
     keys = {k: meta[k] for k in ("evaluation", "component", "dataset", "arm", "predictor", "variant", "fold")}
-    if artifacts.prediction_path(root, **keys).resolve() != path.resolve():
+    location = artifacts.prediction_path(root, **keys)
+    if meta["schema"] == artifacts.LEGACY_PREDICTION_SCHEMA:
+        location = location.parents[2] / artifacts.arm_folder(meta["arm"], meta["variant"], legacy=True) / location.parent.name / location.name
+    if location.resolve() != path.resolve():
         raise ValueError(f"{path}: artifact identity differs from its location")
     if expected is not None:
         test = expected.get(meta["fold"])
@@ -132,7 +135,7 @@ def _complete(folds, ids, labels, expected):
 
 def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_version: int, revisions: dict,
                     dataset_revisions: dict, labels=dataset_labels, commit: str = "unknown",
-                    created: str = "", test_folds=None, selection=None) -> list[ScoreRecord]:
+                    created: str = "", test_folds=None, selection=None, dirty: bool | None = None) -> list[ScoreRecord]:
     """Score records of every prediction artifact below `root` for one evaluation.
 
     `revisions` maps component name -> revision and `dataset_revisions` dataset -> revision
@@ -193,7 +196,7 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
             component=Component(kind=kinds.pop(), name=component, revision=str(revisions.get(component, "unknown"))),
             dataset=DatasetRef(name=dataset, revision=str(dataset_revisions.get(dataset, "unknown"))),
             configurations=tuple(built), cost=Cost(hardware=", ".join(devices) or None, **times),
-            provenance=Provenance(commit=commit, versions=record_versions, created=created,
+            provenance=Provenance(commit=commit, versions=record_versions, created=created, dirty=dirty,
                                   job_ids=jobs, artifact_checksums=checksums)))
     return records
 

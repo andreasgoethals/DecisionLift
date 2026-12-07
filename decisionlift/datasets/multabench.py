@@ -91,7 +91,7 @@ class Collection:
         return load_dataset(entry, allow_download=allow_download)
 
     def load_catalog(self) -> dict:
-        return load_catalog()
+        return load_catalog() if self is MULTABENCH else self.catalog()
 
 
 MULTABENCH = Collection(CATALOG_FIELDS["collection"], CATALOG_FIELDS, SEMANTICS_FIELDS)
@@ -108,7 +108,8 @@ class MulTaBenchDataset:
     semantics: dict | None = field(repr=False, hash=False, compare=False)
 
     @classmethod
-    def create(cls, *, collection, order, catalog_entry, semantics, task_type, target):
+    def create(cls, *, collection, order, catalog_entry, semantics, task_type, target,
+               licence=None, licence_source=None):
         classes = tuple(ClassMeaning(c["value"], c["description"]) for c in (semantics or {}).get("classes", ()))
         meta = DatasetMeta(
             name=catalog_entry["id"],
@@ -120,7 +121,8 @@ class MulTaBenchDataset:
             target=target,
             text_columns=tuple(catalog_entry["text_columns"]),
             classes=classes,
-            licence=None,  # Not recorded at the pinned source; verify before redistribution.
+            licence=licence,
+            licence_source=licence_source,
             split_protocol="shared_outer_folds (config/B/B1.yaml protocol: 5 outer folds)",
             selected=semantics is not None,
         )

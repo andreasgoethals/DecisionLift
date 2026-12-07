@@ -206,6 +206,13 @@ def elo(scores: pd.DataFrame, config: dict):
 
 def leaderboard(scores: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, dict]:
     """Primary utility with interval, robustness and secondary views per decision model."""
+    if not config.keys() - {"expected_datasets"}:
+        gains = pd.DataFrame(columns=["component", "predictor", "dataset", "score", "baseline", "raw_gain", "gain"])
+        matrix = predictor_matrix(gains)
+        return primary_utility(gains, [], {}), {
+            "status": "not_configured", "strong_predictors": [], "strong_predictor_rule": None,
+            "mean_kendall_tau": None, "gains": gains, "matrix": matrix, "rank_agreement": rank_agreement(matrix),
+        }
     if expected := config.get("expected_datasets"):
         if len(set(expected)) != len(expected):
             raise ValueError("Duplicate dataset in the expected comparison panel")

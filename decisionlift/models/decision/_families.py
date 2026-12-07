@@ -22,14 +22,11 @@ from decisionlift.features.questions.provider import QUESTION_ID
 
 @dataclass(frozen=True)
 class DecisionResources(Resources):
-    """Reviewed accelerator and base runtime for the built-in open checkpoints."""
+    """Accelerator capability and tested PyTorch release of a built-in open runtime."""
 
-    gpu: str | None = "b200"
+    gpu: str | None = "cuda"
     torch: str | None = "2.12.1"
 
-
-#: Large checkpoints: 14 CPU cores per GPU job (formerly the `LARGE` provider sets).
-LARGE = DecisionResources(cpus=14)
 #: The newer PyTorch release of the Blackwell-era runtimes (formerly in runtime_profiles).
 NEW_TORCH = "2.14.0"
 
@@ -185,8 +182,9 @@ class Glide(DecisionPlugin):
 
 @dataclass(frozen=True)
 class Extended(_RegistryAssets):
+    """Staged publisher code behind `ExtendedRuntime`."""
+
     audit_runtime_assets: ClassVar[bool] = True
-    """h2o, sii, kev, decision3, nimble: staged publisher code behind `ExtendedRuntime`."""
 
     family: str = "extended"
 
@@ -223,8 +221,9 @@ class Liquid(_RegistryAssets):
 
 @dataclass(frozen=True)
 class LiquidMean(Liquid):
-    audit_runtime_assets: ClassVar[bool] = True
     """Liquid's native runner with the expected-direction `mean` score readout."""
+
+    audit_runtime_assets: ClassVar[bool] = True
 
     def counter(self):
         from decisionlift.models.decision.runtimes import liquid_lfm3

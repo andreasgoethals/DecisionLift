@@ -135,9 +135,10 @@ def run(cfg, *, execute=False, full=False, dataset_ids=None, transport_factory=N
     ):
         raise ValueError("Full Jev extraction requires accepted pilot evidence and its own switch")
     if transport_factory is None:
-        from decisionlift.core.registry import discover
+        # Direct callers of this Jev-specific ledger use the same guarded transport as its plug-in.
+        from decisionlift.features.extraction.extraction import TypeSafeTransport
 
-        transport_factory = discover("hosted")["jev"].open_client
+        transport_factory = TypeSafeTransport
     validator = ReviewedContextEnvelope(cfg)
     limits = campaign_limits(cfg)
     gate = rate_gate(review, next(iter(limits.values())))
@@ -316,7 +317,7 @@ def budgeted_requests(requests, cache, other_usage, ceiling, limits, stopped):
         yield request
 
 
-def main(argv=None):
+def main(argv=None, *, transport_factory=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--full", action="store_true")
@@ -328,7 +329,8 @@ def main(argv=None):
             "Jev is disabled. Configure live_extraction account rates, budgets and verified context envelope; then --execute runs a bounded pilot. --full additionally requires pilot acceptance."
         )
         return 0
-    result = run(load_yaml(args.config), execute=True, full=args.full, dataset_ids=args.dataset)
+    result = run(load_yaml(args.config), execute=True, full=args.full, dataset_ids=args.dataset,
+                 transport_factory=transport_factory)
     return int(result["status"] != "completed_requires_review")
 
 

@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import os
 import re
-import sys
 import tempfile
+from importlib import import_module
 from pathlib import Path
 
 from decisionlift.core.utils import structure
@@ -26,9 +26,8 @@ PROJECT_NAME = structure.PROJECT_NAME
 REPO_ROOT = (Path.cwd() if structure.REGISTRY.parent.name == "_config" else Path(__file__).resolve().parents[3])
 
 #: Explicit native working sets take precedence over the durable PROJECT aliases.
-#: B200 publication/staging temporarily sets STAGING_ROOT; inheriting PROJECT_ROOT must
-#: never redirect its bulk I/O back to cross-mounted Lustre. Every value is a shared root.
-STAGING_ENV_VARS = ("DECISIONLIFT_STAGING_ROOT", "DECISIONLIFT_PROJECT_ROOT", "VSC_PROJECT_ROOT", "VSC_STAGING_ROOT")
+#: The selected deployment may also recognize site-specific aliases.
+STAGING_ENV_VARS = ("DECISIONLIFT_STAGING_ROOT", "DECISIONLIFT_PROJECT_ROOT")
 
 
 def _env_path(name: str) -> Path | None:
@@ -40,27 +39,9 @@ def _env_path(name: str) -> Path | None:
 # Which world are we in? The hardware platform answers (selected by the environment).
 # ---------------------------------------------------------------------------
 
-#: Environment variable naming the hardware platform package (`decisionlift.core.platform` hooks).
-PLATFORM_ENV = "DECISIONLIFT_PLATFORM"
-DEFAULT_PLATFORM = "decisionlift.platform.local"
-AUTODETECT_PLATFORMS = ("decisionlift.platform.vsc",)
-
-
-def _load_platform(name: str):
-    if name not in sys.modules:
-        __import__(name)
-    return sys.modules[name]
-
-
 def platform_module():
-    """Explicit deployment settings win. Each auto-detected platform recognizes its own allocation."""
-    if selected := os.environ.get(PLATFORM_ENV):
-        return _load_platform(selected)
-    for name in AUTODETECT_PLATFORMS:
-        candidate = _load_platform(name)
-        if candidate.matches_environment(os.environ):
-            return candidate
-    return _load_platform(DEFAULT_PLATFORM)
+    """Resolve the hardware adapter at use time, including external deployment modules."""
+    return import_module("decisionlift.platform").selected()
 
 
 def on_vsc() -> bool:
@@ -80,7 +61,7 @@ def staging_override() -> Path | None:
         return p
     if (on_vsc() or os.environ.get("DECISIONLIFT_DURABLE_ROOT")) and (p := durable_project_override()):
         return p
-    for var in STAGING_ENV_VARS[1:]:
+    for var in (*STAGING_ENV_VARS[1:], *getattr(platform_module(), "STAGING_ALIASES", ())):
         p = _env_path(var)
         if p:
             return p
@@ -94,7 +75,7 @@ def durable_project_override() -> Path | None:
 
 def native_gpfs_project(root: Path | None) -> bool:
     """Whether the durable allocation can serve native Mindwell readers."""
-    return _load_platform("decisionlift.platform.vsc").supports_publication_root(root)
+    return import_module("decisionlift.platform.vsc").supports_publication_root(root)
 
 
 def _use_staging() -> bool:

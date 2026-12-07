@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from decisionlift.core.utils import paths
-from decisionlift.evaluations.common import acceptance, qualification
+from decisionlift.evaluations.common import acceptance, components, qualification
 from decisionlift.platform.vsc import preflight
 
 
@@ -17,6 +17,11 @@ from decisionlift.platform.vsc import preflight
 def local_preflight(tmp_path, monkeypatch):
     cfg = deepcopy(preflight.load_yaml("0/debug"))
     control = preflight.load_yaml("0/control_runtime")
+    encoders = tuple(preflight.load_yaml(phase)["encoders"] for phase in ("B2", "B3"))
+    # The fixture has its own catalogue and no installed campaign configuration on disk.
+    monkeypatch.setattr(components, "representation_scope", lambda cohort: encoders)
+    monkeypatch.setattr(components, "dataset_scope",
+                        lambda cohort: tuple(entry["id"] for entry in preflight.load_catalog()["datasets"]))
     cfg["dataset_selection"]["exclude"] = []
     cfg["candidate_extractors"] = []
     monkeypatch.setenv("DECISIONLIFT_PHASE", "0")

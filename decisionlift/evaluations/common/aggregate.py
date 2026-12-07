@@ -63,7 +63,9 @@ def _headroom(baseline, eps):
     room = 1.0 - baseline
     from decisionlift.results.metrics import MINIMUM_HEADROOM
 
-    return room.where(baseline <= 1.0 - MINIMUM_HEADROOM) if eps is None else room.clip(lower=eps)
+    if eps is not None:
+        raise ValueError("The released headroom rule excludes near-ceiling baselines; clipping is unsupported")
+    return room.where(baseline <= 1.0 - MINIMUM_HEADROOM)
 
 
 def dataset_gains(paired, *, eps=None, roster=None):

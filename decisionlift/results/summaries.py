@@ -35,8 +35,7 @@ from decisionlift.results import artifacts, headline, store
 from decisionlift.results.scoring import HEADLINE_METRICS
 
 TABLES = ("records", "per_dataset", "leaderboard", "predictor_matrix", "rank_agreement", "behaviour",
-          "cost", "models", "site_per_dataset", "paired_gains")
-AXES = ("validity", "stability", "calibration")
+          "cost", "models", "site_per_dataset", "paired_gains", "metric_intervals")
 
 
 def is_source_copy(configuration) -> bool:
@@ -57,7 +56,8 @@ def record_table(items) -> pd.DataFrame:
                      "revision": record.component.revision, "dataset": record.dataset.name,
                      "dataset_revision": record.dataset.revision, "configurations": len(record.configurations),
                      "created": record.provenance.created, "sha256": artifacts.sha256_file(path)})
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=["evaluation", "evaluation_version", "kind", "component", "revision", "dataset",
+                                       "dataset_revision", "configurations", "created", "sha256"])
 
 
 def per_dataset_table(records, task_types: dict) -> pd.DataFrame:
@@ -74,6 +74,23 @@ def per_dataset_table(records, task_types: dict) -> pd.DataFrame:
                              "metric": metric, "value": np.nan if value is None else float(value)})
     columns = ["evaluation", "kind", "component", "dataset", "task_type", "arm", "predictor", "variant",
                "status", "metric", "value"]
+    return pd.DataFrame(rows, columns=columns)
+
+
+def interval_table(records) -> pd.DataFrame:
+    """Preserve the measured interval, estimand and sampling unit, including archived A2 request counts."""
+    columns = ["evaluation", "component", "dataset", "arm", "predictor", "variant", "metric",
+               "estimate", "lower", "upper", "level", "method", "unit", "source_row"]
+    rows = []
+    for record in records:
+        for config in record.configurations:
+            for metric, interval in config.ci.items():
+                if not isinstance(interval, dict) or not {"lower", "upper"} <= interval.keys():
+                    continue
+                rows.append([record.evaluation, record.component.name, record.dataset.name, config.arm,
+                             config.predictor, config.feature_set, metric, config.metrics.get(metric),
+                             interval["lower"], interval["upper"], interval.get("level"), interval.get("method"),
+                             interval.get("unit"), (config.source or {}).get("row")])
     return pd.DataFrame(rows, columns=columns)
 
 
@@ -131,19 +148,33 @@ def cost_table(records, config: dict) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=columns)
 
 
-def models_table(records, gates) -> pd.DataFrame:
+def gate_digest(record) -> str:
+    """Bind the suite owner's independent review to the entire submitted record."""
+    import hashlib
+
+    content = json.dumps(record.to_dict(), sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    return hashlib.sha256(content).hexdigest()
+
+
+def models_table(records, gates, *, attestations=None) -> pd.DataFrame:
     from decisionlift.core import registry
 
     seen = {}
     for record in records:
         seen.setdefault((record.component.kind, record.component.name), record.component.revision)
     gate_status = {}
+    attestations = attestations or {}
     for record in records:
         if record.evaluation in gates:
             accepted = (record.dataset.name == store.ALL_DATASETS and bool(record.configurations)
                         and all(c.status == "ok" and c.metrics.get("accepted") == 1 for c in record.configurations))
             key = record.component.name, record.evaluation
-            gate_status[key] = gate_status.get(key, True) and accepted
+            review = attestations.get(gate_digest(record), {}) if accepted else {}
+            verified = review.get("status") == "verified" and all(review.get(k) for k in ("method", "verifier", "date"))
+            status = "accepted" if verified else "self_reported" if accepted else "not_accepted"
+            if key in gate_status and gate_status[key] != status:
+                status = "not_accepted"
+            gate_status[key] = status
     rows = []
     for (kind, name), revision in sorted(seen.items()):
         try:
@@ -160,7 +191,7 @@ def models_table(records, gates) -> pd.DataFrame:
                 row[f"gate_{gate}"] = "campaign_gate"
                 continue
             accepted = gate_status.get((name, gate))
-            row[f"gate_{gate}"] = "no_record" if accepted is None else ("accepted" if accepted else "not_accepted")
+            row[f"gate_{gate}"] = accepted or "no_record"
         rows.append(row)
     columns = ["kind", "component", "revision", "display_name", "model", "provider", "family", "access", "training",
                *(f"gate_{gate}" for gate in gates)]
@@ -189,7 +220,13 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
     for record in records:
         if record.suite != suite_name:
             raise ValueError(f"A {record.suite} record is stored under suite {suite_name}")
-    task_types = _task_types()
+    from decisionlift.core.registry import datasets
+    catalogue = datasets()
+    task_types = {name: d.meta.task_type for name, d in catalogue.items()}
+    attributions = [{"id": name, "name": catalogue[name].meta.display_name, "source": catalogue[name].meta.source,
+                     "revision": catalogue[name].meta.revision, "licence": catalogue[name].meta.licence,
+                     "licence_source": getattr(catalogue[name].meta, "licence_source", None)}
+                    for name in suite.datasets]
     per_dataset = per_dataset_table(records, task_types)
     config = {**suite.headline, "expected_datasets": list(suite.datasets)}
     scores = headline.headline_scores(records, task_types)
@@ -199,29 +236,31 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
                                 dataset_types={d: task_types.get(d) for d in suite.datasets})
     cost = cost_table(records, suite.cost)
     leaderboard = pd.DataFrame({"component": pd.Series(decision_components, dtype=object)}).merge(table, on="component", how="left")
-    for axis in AXES:
+    axes = tuple((suite.behaviour.get("axes") or {}).keys())
+    for axis in axes:
         values = behaviour[behaviour.axis == axis].set_index("component").value
         leaderboard[axis] = leaderboard.component.map(values)
     per_1000 = (suite.cost.get("metrics") or [None])[0]
     if per_1000 and not cost.empty:
         leaderboard["gpu_seconds_per_1000_requests"] = leaderboard.component.map(cost.set_index("component")[per_1000])
         leaderboard["hardware"] = leaderboard.component.map(cost.set_index("component").hardware)
-    leaderboard["status"] = config.get("status", headline.PROPOSED)
-    shown_axes = [column for column in ("utility", *AXES, "gpu_seconds_per_1000_requests")
+    leaderboard["status"] = context["status"]
+    shown_axes = [column for column in ("utility", "observed_utility", *axes, "gpu_seconds_per_1000_requests")
                   if column in leaderboard]
-    leaderboard = leaderboard.dropna(how="all", subset=shown_axes)
+    partial = set(behaviour.loc[behaviour.status == "partial", "component"])
+    leaderboard = leaderboard[leaderboard[shown_axes].notna().any(axis=1) | leaderboard.component.isin(partial)]
     leaderboard = leaderboard.sort_values(["utility", "component"], ascending=[False, True],
                                           na_position="last", kind="mergesort").reset_index(drop=True)
-    sources = {"suite": suite_name, "suite_version": suite.version, "records": len(items),
+    sources = {"suite": suite_name, "suite_version": suite.version, "records": len(items), "datasets": attributions,
                "record_sha256": {str(p.relative_to(store.suite_root(suite_name, root)).as_posix()):
                                  artifacts.sha256_file(p) for p, _ in items},
                "headline": {k: context[k] for k in ("status", "strong_predictors", "strong_predictor_rule",
                                                      "mean_kendall_tau")},
                "metrics": HEADLINE_METRICS}
     return {"records": record_table(items), "per_dataset": per_dataset, "leaderboard": leaderboard,
-            "paired_gains": context["gains"],
+            "paired_gains": context["gains"], "metric_intervals": interval_table(records),
             "predictor_matrix": context["matrix"], "rank_agreement": context["rank_agreement"],
-            "behaviour": behaviour, "cost": cost, "models": models_table(records, suite.gates),
+            "behaviour": behaviour, "cost": cost, "models": models_table(records, suite.gates, attestations=getattr(suite, "attestations", {})),
             "site_per_dataset": site_per_dataset(per_dataset, context["gains"], context["strong_predictors"],
                                                  suite.behaviour),
             "_sources": sources}

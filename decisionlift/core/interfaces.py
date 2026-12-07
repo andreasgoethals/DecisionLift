@@ -239,6 +239,9 @@ class DatasetMeta:
     licence: str | None = None
     split_protocol: str = "shared_outer_folds"
     selected: bool = True
+    non_text_columns: tuple[str, ...] | None = None
+    rows: int | None = None
+    licence_source: str | None = None
 
 
 @runtime_checkable

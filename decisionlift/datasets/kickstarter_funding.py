@@ -35,6 +35,7 @@ DATASET = MulTaBenchDataset.create(
     collection=MULTABENCH,
     order=3,
     catalog_entry=CATALOG_ENTRY,
+    licence_source="https://www.kaggle.com/datasets/codename007/funding-successful-projects",
     semantics=SEMANTICS,
     task_type='binary_classification',
     target='Funding Status',

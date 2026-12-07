@@ -366,7 +366,8 @@ def embedding_checks(cfg: dict, *, bind_artifact_ids=False) -> list[dict]:
             load_error = None
         except Exception as exc:
             dataset, load_error = None, type(exc).__name__
-        for encoder_id in load_yaml("feature_creation/embedding_models")["models"]:
+        for encoder_id in (cfg["b0_frozen_encoders"] if "b0_frozen_encoders" in cfg
+                           else load_yaml("feature_creation/embedding_models")["models"]):
             encoder = encoder_config(encoder_id)
             item = {
                 "dataset_id": entry["id"],
@@ -417,7 +418,8 @@ def _feature_inputs(cfg):
     result = {"decision_artifacts": decision_feature_checks(cfg),
               "embedding_artifacts": embedding_checks(cfg, bind_artifact_ids=True),
               "tar_artifacts": [], "failures": []}
-    encoders = [components.label_trained_encoder(n) for n in components.label_trained_encoders()]
+    names = cfg["b0_trained_encoders"] if "b0_trained_encoders" in cfg else components.label_trained_encoders()
+    encoders = [components.label_trained_encoder(n) for n in names]
     for entry in selected_entries(load_catalog(), cfg):
         try:
             dataset = load_dataset(entry, allow_download=False)
@@ -581,7 +583,12 @@ def run_preflight(
         report["qualified_decision_providers"] = providers
         report["decision_model_versions"] = decision_versions(providers) if providers else []
         report["decision_input_identity"] = decision_input_identity(providers)
-        benchmark_cfg = {**benchmark_cfg, "candidate_extractors": providers}
+        from decisionlift.evaluations.common import components
+
+        frozen, trained = components.representation_scope(cohort)
+        selection = {**benchmark_cfg.get("dataset_selection", {}), "include": components.dataset_scope(cohort)}
+        benchmark_cfg = {**benchmark_cfg, "candidate_extractors": providers, "dataset_selection": selection,
+                         "b0_frozen_encoders": frozen, "b0_trained_encoders": trained}
     if verify_data or stage == "B0":
         report["datasets"] = dataset_checks(
             benchmark_cfg, review_overlap=stage == "B0"

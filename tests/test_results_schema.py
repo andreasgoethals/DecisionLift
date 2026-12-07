@@ -175,7 +175,11 @@ def test_gate_acceptance_requires_explicit_component_wide_approval():
     def status(row):
         return summaries.models_table([row], ["0"]).iloc[0].gate_0
 
-    assert status(dataclasses.replace(base, configurations=(cfg,))) == "accepted"
+    submitted = dataclasses.replace(base, configurations=(cfg,))
+    assert status(submitted) == "self_reported"
+    reviews = {summaries.gate_digest(submitted): {"status": "verified", "method": "independent replay",
+                                                   "verifier": "suite maintainer", "date": "2026-12-07"}}
+    assert summaries.models_table([submitted], ["0"], attestations=reviews).iloc[0].gate_0 == "accepted"
     assert status(dataclasses.replace(base, configurations=(dataclasses.replace(cfg, metrics={"pilot_accepted": 1}),))) == "not_accepted"
     assert status(dataclasses.replace(base, configurations=())) == "not_accepted"
     assert status(dataclasses.replace(record(evaluation="0"), configurations=(cfg,))) == "not_accepted"

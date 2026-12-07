@@ -38,17 +38,20 @@ from decisionlift.models.predictors.backends import (
     _verify_assets as _verify_assets,
 )
 
-# Derived from the predictor plug-ins (decisionlift/models/predictors/), in their declared order.
-_PLUGINS = registry.predictors()
-MAIN_MODELS = tuple(n for n, p in _PLUGINS.items() if p.family == "main")
-#: Predictors that receive categorical columns as pandas `category` dtype (training-fold
-#: vocabulary; unseen and missing values are NaN), as their publishers document.
-CATEGORY_DTYPE_MODELS = tuple(n for n, p in _PLUGINS.items() if p.categories == "dtype")
-#: Predictors that receive categories as typed-JSON strings (missing = the string "null").
-STRING_CATEGORY_MODELS = tuple(n for n, p in _PLUGINS.items() if p.categories == "strings")
-TEXT_MODELS = tuple(n for n, p in _PLUGINS.items() if p.family == "text")
-#: Predictors that never request a GPU.
-CPU_ONLY_MODELS = tuple(n for n, p in _PLUGINS.items() if p.cpu_only)
+# These historical attributes remain available to callers that import a tuple.
+# Resolve them after registry discovery, including plug-ins installed at runtime.
+_PREDICTOR_GROUPS = {
+    "MAIN_MODELS": ("family", "main"), "TEXT_MODELS": ("family", "text"),
+    "CATEGORY_DTYPE_MODELS": ("categories", "dtype"), "STRING_CATEGORY_MODELS": ("categories", "strings"),
+    "CPU_ONLY_MODELS": ("cpu_only", True),
+}
+
+
+def __getattr__(name: str) -> tuple[str, ...]:
+    if name not in _PREDICTOR_GROUPS:
+        raise AttributeError(name)
+    field, value = _PREDICTOR_GROUPS[name]
+    return tuple(key for key, plugin in registry.predictors().items() if getattr(plugin, field, None) == value)
 
 
 def predictor_runtime_settings(model: str, catalog: dict | None = None) -> dict:

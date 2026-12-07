@@ -1,0 +1,272 @@
+"""Reproduce the external-submission, cross-platform and archival release contracts."""
+
+import hashlib
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from decisionlift import api, cli, suites
+from decisionlift.core import registry
+from decisionlift.evaluations.A import robustness
+from decisionlift.platform.vsc.probe_recovery import accounting_rows, fold_task
+from decisionlift.reporting import benchmark, site
+from decisionlift.results import artifacts, summaries
+
+
+def test_plan_and_dispatch_respect_the_explicit_suite(monkeypatch, capsys):
+    import sys
+
+    from decisionlift.evaluations.common import campaign
+
+    suite = SimpleNamespace(name="small", datasets=("one",), evaluations=("B1",), gates=())
+    monkeypatch.setattr(suites, "load", lambda name: suite)
+    arms = [{"phase": "B1", "dataset_id": name, "model": "linear", "feature_set": "structured_only",
+             "width_status": "supported"} for name in ("one", "two")]
+    evaluation = SimpleNamespace(entry_points=("decisionlift.evaluations.common.campaign",),
+                                 plan=lambda **kw: {"datasets": ["one", "two"], "arms": arms, **kw})
+    monkeypatch.setattr(registry, "evaluation", lambda name: evaluation)
+    assert cli.main(["run", "B1", "--suite", "small", "--plan", "--", "--cohort", "open_weight"]) == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert plan["datasets"] == ["one"] and plan["arms"] == arms[:1] and plan["cohort"] == "open_weight"
+    with pytest.raises(SystemExit, match="outside suite"):
+        cli.main(["run", "B2", "--suite", "small", "--plan"])
+    monkeypatch.setattr(campaign, "benchmark_plan", lambda **kw: arms)
+    executed = []
+    monkeypatch.setattr(campaign, "run_arm", lambda arm, **kwargs: executed.append(arm))
+    monkeypatch.setattr(sys, "argv", ["campaign", "--suite", "small", "--phase", "B1", "--execute"])
+    campaign.main()
+    assert executed == arms[:1]
+
+
+@pytest.mark.parametrize(("phase", "component", "kind"), [("B1", "linear", "predictor"), ("B3", "e5_small_v2_tar", "encoder")])
+def test_estimator_and_tar_folds_can_be_published_and_scored(phase, component, kind, tmp_path, monkeypatch):
+    from decisionlift.core.utils import paths
+    from decisionlift.evaluations.common import protocol
+    from decisionlift.results import scoring
+
+    revisions = cli._revisions()
+    assert all(revisions[name] for name in registry.predictors())
+    revision = registry.component_revision(registry.component(component), required=True)
+    with pytest.raises(ValueError, match="non-empty component revision"):
+        registry.component_revision(SimpleNamespace(name="unversioned"), required=True)
+    dataset = "REG_TEXT_BOOK_READABILITY"
+    meta = SimpleNamespace(dataset_id=dataset, task_type="regression", classes=[])
+    rows = [f"csv:{n}" for n in range(10)]
+    labels = pd.Series(np.arange(10, dtype=float), index=rows)
+    folds = {i: set(rows[i * 2:i * 2 + 2]) for i in range(5)}
+    source = tmp_path / "outer.json"
+    source.write_text(json.dumps({"timing": {}, "run": {"commit": "a" * 40, "dirty": False}}))
+    root = tmp_path / "predictions"
+    monkeypatch.setattr(paths, "fold_predictions_dir", lambda _phase: root)
+    spec = {"component": component, "component_kind": kind, "arm": "baseline" if phase == "B1" else "tar"}
+    for fold in folds:
+        held_out = sorted(folds[fold])
+        frame = pd.DataFrame({"row_id": held_out, "prediction": labels.loc[held_out].tolist()})
+        monkeypatch.setattr(protocol, "read_predictions", lambda _, saved=frame: saved)
+        protocol._write_prediction_artifact(spec, source, meta, phase, "linear", fold, None,
+                                           {"split_id": "outer", "checkpoint_id": "predictor",
+                                            "feature_artifact_ids": [f"bundle-{fold}"]})
+    kwargs = dict(suite="fixture", evaluation=phase, evaluation_version=registry.evaluation(phase).version(),
+                  revisions=revisions, dataset_revisions={dataset: registry.dataset(dataset).meta.revision},
+                  labels=lambda _: labels, test_folds=lambda _: folds)
+    record, = scoring.score_artifacts(root, **kwargs)
+    assert record.component.revision == revision and record.configurations[0].metrics["r2"] == 1
+    assert scoring.recompute(record, root, labels=lambda _: labels, test_folds=lambda _: folds) == []
+    with pytest.raises(ValueError, match="component_revision"):
+        scoring.score_artifacts(root, **{**kwargs, "revisions": {component: "different"}})
+
+
+def test_response_release_extends_one_model_without_rewriting_the_first(tmp_path, monkeypatch):
+    import sqlite3
+
+    from decisionlift.results import response_release, store
+
+    suite = SimpleNamespace(name="toy", version=1, datasets=["dataset"])
+    database = tmp_path / "dataset.sqlite3"
+    out = tmp_path / "release"
+    features = pd.DataFrame({"row_id": ["r"], "p": [.35]}).to_parquet(index=False)
+    links = pd.DataFrame({"row_id": ["r"], "group": ["text"], "request_key": ["k"],
+                          "status": ["ok"]}).to_parquet(index=False)
+    hashes = {"features.parquet": artifacts.sha256_bytes(features), "requests.parquet": artifacts.sha256_bytes(links)}
+    with sqlite3.connect(database) as db:
+        db.execute("CREATE TABLE feature_artifacts (artifact_id TEXT, manifest_json TEXT, features_parquet BLOB, requests_parquet BLOB)")
+        for model in ["first", "extra"]:
+            for view in ["joint", "per_column"]:
+                identity = {"provider": model, "model": model, "version": "v1", "data_identity": "d",
+                            "dataset_id": "dataset", "representation": view, "settings_sha256": "a" * 64,
+                            "include_non_text_features": False}
+                key = artifacts.sha256_bytes((model + view).encode())
+                manifest = {"status": "complete", "identity": identity, "artifact_id": key,
+                            "row_count": 1, "feature_columns": ["p"], "sha256": hashes}
+                db.execute("INSERT INTO feature_artifacts VALUES (?,?,?,?)", (key, json.dumps(manifest), features, links))
+    records = [(None, SimpleNamespace(component=SimpleNamespace(kind="decision", name=name, revision="v1"),
+                                      dataset=SimpleNamespace(name="dataset"))) for name in ("first", "extra")]
+    monkeypatch.setattr(store, "iter_records", lambda *a, **k: iter(records))
+    response_release.export_suite(suite, tmp_path, out, tmp_path, components=["first"])
+    before = {p: p.stat().st_mtime_ns for p in (out / "first").rglob("*.parquet")}
+    document = response_release.export_suite(suite, tmp_path, out, tmp_path, components=["extra"])
+    assert document["models"] == 2 and len(document["artifacts"]) == 4
+    assert before and all(p.stat().st_mtime_ns == t for p, t in before.items())
+    assert response_release.verify_response_release(out / "response-index.json", out) == 4
+    with sqlite3.connect(database) as db:
+        db.execute("DELETE FROM feature_artifacts WHERE artifact_id=?", (artifacts.sha256_bytes(b"firstjoint"),))
+    with pytest.raises(ValueError, match="source differs"):
+        response_release.export_suite(suite, tmp_path, out, tmp_path, components=["first"])
+
+
+def test_one_hosted_provider_never_uses_another_providers_client(monkeypatch):
+    received = []
+    backend = api.HostedBackend("toy", lambda *_a, **_kw: None, received.append)
+    monkeypatch.setattr(registry, "discover", lambda kind: {"toy": backend})
+    assert cli.main(["hosted", "toy", "--dataset", "bounded"]) == 0
+    assert received == [["--dataset", "bounded"]]
+
+
+def test_cell_checks_owner_kind_revision_and_dataset_before_publication(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from decisionlift.results.schema import Component, DatasetRef
+    from tests.test_results_schema import record
+
+    suite = suites.load()
+    name = "liquid"
+    dataset = suite.datasets[0]
+    revision = registry.decision_model(name).version
+    dataset_revision = registry.dataset(dataset).meta.revision
+    item = replace(record(), evaluation_version=1, component=Component("decision", name, revision),
+                   dataset=DatasetRef(dataset, dataset_revision))
+    current = [item]
+    evaluation = SimpleNamespace(name="B1", group="B", version=lambda: 1,
+                                 components=lambda: {"decision": [name]}, cell=lambda **kw: current[0])
+    monkeypatch.setattr(registry, "evaluation", lambda _name: evaluation)
+    args = SimpleNamespace(root=tmp_path, suite=suite.name, evaluation="B1", component=name, dataset=dataset)
+    for bad in (replace(item, component=Component("predictor", name, revision)),
+                replace(item, component=Component("decision", name, "wrong")),
+                replace(item, dataset=DatasetRef(dataset, "wrong"))):
+        current[0] = bad
+        with pytest.raises(ValueError, match="kind or revision|dataset revision"):
+            cli._cell(args)
+    assert not list(tmp_path.rglob("*.json"))
+    current[0] = item
+    assert cli._cell(args) == 0
+
+
+def test_standalone_and_sparse_retries_preserve_original_index(tmp_path):
+    rows = "77|COMPLETED|0:0\n77_2|TIMEOUT|0:0\n77_2.batch|FAILED|1:0\n777_2|COMPLETED|0:0"
+    assert accounting_rows(rows, "77_2", 102) == {102: ("TIMEOUT", "0:0")}
+    assert accounting_rows(rows, "77", 2) == {2: ("TIMEOUT", "0:0")}
+    assert accounting_rows(rows, "77", 3) == {}
+    assert accounting_rows("77|COMPLETED|0:0","77",102) == {102: ("COMPLETED", "0:0")}
+    scope = tmp_path / "scope.json"
+    scope.write_text(json.dumps({"datasets": ["a", "b"], "encoders": ["small", "large"]}))
+    checksum = artifacts.sha256_file(scope)
+    assert fold_task(scope, checksum, 4, dataset="b", encoder="large") == ("b", "large", 4)
+    with pytest.raises(ValueError, match="per-pair"):
+        fold_task(scope, checksum, 5, dataset="b", encoder="large")
+
+
+def test_profile_ranks_measure_models_only_and_preserve_ties():
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Rendering this static site's profile requires JavaScript")
+    # Execute the shipped renderer with a small DOM stand-in. Both interval endpoints extend
+    # the drawing range, while only the three model values contribute to ranks.
+    renderer = site.PAGE[site.PAGE.index("function drawProfile()"):].split("// --", 1)[0]
+    fixture = r"""
+const output = [], values = {a: 2, b: 2, c: 1, missing: null};
+const MEASURES = Object.fromEntries(["higher", "lower"].map(better =>
+  [better, {key: better, name: better, has: true, log: false, better, values}]));
+const D = {models: [], behaviour: Object.keys(MEASURES).flatMap(axis => [
+  {component:"a", axis, value:2, ci_low:0.5, ci_high:3},
+  {component:"b", axis, value:2, ci_low:1, ci_high:4}])};
+const document = {getElementById: () => ({value:"a"})};
+const fmt = String, label = String, color = () => "", extent = a => [Math.min(...a), Math.max(...a)];
+const scale = () => x => x, html = () => {};
+const el = (tag, attrs, parent, text) => {if (text) output.push(text); return {};};
+"""
+    result = subprocess.run([node, "-"], input=fixture + renderer + "\ndrawProfile(); console.log(JSON.stringify(output));",
+                            encoding="utf-8", capture_output=True, check=True, timeout=15)
+    rendered = json.loads(result.stdout)
+    assert [s for s in rendered if "(rank" in s] == ["2 (rank 1/3)", "2 (rank 2/3)"]
+    assert sum("Dataset bootstrap interval" in s for s in rendered) == 2
+
+
+def test_external_suite_without_headline_collects_and_renders(tmp_path):
+    suite = suites.Suite("toy", 1, "decisionlift.score/1", (), (), ())
+    summaries.collect(suite, tmp_path)
+    tables = summaries.load("toy", tmp_path)
+    assert tables["_sources"]["headline"]["status"] == "not_configured"
+    assert not tables["leaderboard"].shape[0]
+    assert "toy" in benchmark.text_summary(tables)
+    page = site.build(tables, tmp_path / "site")
+    outputs = [page, page.parent / "README.md", *page.parent.glob("data/*.csv")]
+    assert outputs and all(b"\r" not in p.read_bytes() for p in outputs)
+    assert api.EvaluationSpec and api.Selection
+
+
+def test_portable_evidence_verifies_after_moving_only_the_bundle(tmp_path, monkeypatch):
+    from decisionlift.core.utils import paths
+
+    source = tmp_path / "measurement.json"
+    source.write_bytes(b'{"metric":0.84}')
+    root = tmp_path / "published"
+    mapping = api.publish_evidence(source, root=root, suite="toy", name="measure/receipt.json")
+    source.unlink()
+    destination = tmp_path / "mirror"
+    root.rename(destination)
+    monkeypatch.setattr(paths, "REPO_ROOT", tmp_path / "empty")
+    record = SimpleNamespace(provenance=SimpleNamespace(artifact_checksums=mapping))
+    evidence = destination / "toy/artifacts/evidence/sha256"
+    assert cli._checksum_problems(record, {}, required=True, evidence=evidence) == ([], 1)
+
+
+def test_variant_names_never_overwrite_another_recipe(tmp_path):
+    frame = pd.DataFrame({"row_id": ["r"], "prediction": [.3]})
+    common = dict(evaluation="B1", component="d", component_kind="decision", dataset="set",
+                  predictor="p", fold=0, task_type="regression")
+    keys = [("joint", "per_column/32"), ("joint", "per_column-32"), ("joint__x", None), ("joint", "x"), ("Joint", None), ("joint", None)]
+    files = [artifacts.write_predictions(tmp_path, frame, arm=a, variant=v, **common) for a, v in keys]
+    assert len({str(p).casefold() for p in files}) == len(keys)
+    for (arm, variant), path in zip(keys, files, strict=True):
+        stored, meta = artifacts.read_predictions(path)
+        assert meta["schema"] == artifacts.PREDICTION_SCHEMA
+        assert (meta["arm"], meta["variant"]) == (arm, variant)
+        np.testing.assert_equal(stored.prediction.to_numpy(), frame.prediction.to_numpy())
+
+
+def test_an_external_a2_intervention_changes_only_its_declared_field(monkeypatch):
+    handler = SimpleNamespace(eligible=lambda q, fields: bool(fields), align=lambda values: values[::-1],
+                              transform=lambda p: {**p, "state": {**p["state"], "field": "changed"}})
+    monkeypatch.setattr(registry, "discover", lambda kind: {"example": handler})
+    studies = {"perturb": {"handler": "example", "transformation": "example"}}
+    monkeypatch.setattr(robustness, "_PRESENTATION_STUDIES", studies)
+    original = {"question": {"text": "score?"}, "state": {"field": "original"}}
+    assert robustness.intervene(original, "perturb", {"original": "score?"})["state"]["field"] == "changed"
+    assert original["state"]["field"] == "original"
+    monkeypatch.setattr(robustness, "response_features", lambda req, res: {"p_1": .1, "p_2": .9})
+    assert robustness.readout({}, {}, "perturb") == [.9, .1]
+    with pytest.raises(ValueError, match="transformation"):
+        robustness.extension_handlers({"bad": {"handler": "missing", "transformation": "missing"}})
+
+
+@pytest.mark.parametrize(("directory", "expected"), [
+    ("datasets/upstream", "6470b729871398607619f11c978e5af5381bd5f2279e2a4f1c00935d7eb0b84b"),
+    ("models/decision/runtimes/upstream", "560bf2d75880516e9ffbb65192b562fa42c37b880179fafa9f689888fc1967e5"),
+    ("models/encoders/vendor", "b4d35d8ca5d175b5e41e274f7a499f109c2df7b0e8251327b47a73995450f45f"),
+])
+def test_publisher_sources_match_the_reviewed_git_snapshot(directory, expected):
+    # These trees are text. Git records LF even in Windows checkouts with locally translated documentation.
+    root = Path(__file__).resolve().parents[1] / "decisionlift" / directory
+    result = hashlib.sha256()
+    for file in sorted((p for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts),
+                       key=lambda p: p.relative_to(root).as_posix()):
+        result.update(file.relative_to(root).as_posix().encode() + b"\0")
+        result.update(hashlib.sha256(file.read_bytes().replace(b"\r\n", b"\n")).digest())
+    assert result.hexdigest() == expected

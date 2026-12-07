@@ -61,6 +61,7 @@ DATASET = MulTaBenchDataset.create(
     collection=MULTABENCH,
     order=4,
     catalog_entry=CATALOG_ENTRY,
+    licence_source="https://www.openml.org/d/46664",
     semantics=SEMANTICS,
     task_type='multiclass_classification',
     target='salary',

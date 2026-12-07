@@ -15,9 +15,10 @@ from uuid import uuid4
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import KFold, StratifiedKFold
+from sklearn.model_selection import StratifiedKFold
 
 from decisionlift.core.provenance import run_identity, versions
+from decisionlift.core.splits import shared_splits as shared_splits
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import canonical_json, digest, scalar, write_json
@@ -62,39 +63,6 @@ def feature_input_identity(features: pd.DataFrame) -> dict:
         "row_ids_sha256": digest(features.index.tolist()),
         "values_sha256": hashlib.sha256(hashed.tobytes()).hexdigest(),
     }
-
-
-def shared_splits(dataset, *, seed: int = 20260929, folds: int = 5) -> dict:
-    """One positional partition specification shared by all feature/model comparisons."""
-    y = dataset.frame[dataset.metadata.target]
-    if y.isna().any() or len(y) < folds or folds < 2:
-        raise ValueError("Missing targets or insufficient rows for CV")
-    classification = dataset.metadata.task_type != "regression"
-    if not classification and not np.isfinite(pd.to_numeric(y).to_numpy(dtype=float)).all():
-        raise ValueError("Regression targets must be finite before constructing CV folds")
-    encoded = np.array([canonical_json(scalar(v)) for v in y]) if classification else None
-    if classification and set(encoded) != {canonical_json(c) for c in dataset.metadata.classes}:
-        raise ValueError("Every class in the declared vocabulary must be observed")
-    if classification and pd.Series(encoded).value_counts().min() < folds:
-        raise ValueError("Every class requires at least one observation per outer fold")
-    splitter = (
-        StratifiedKFold(folds, shuffle=True, random_state=seed)
-        if classification
-        else KFold(folds, shuffle=True, random_state=seed)
-    )
-    specification = {
-        "dataset_id": dataset.metadata.dataset_id,
-        "data_identity": dataset.source["data_identity"],
-        "task_schema_sha256": dataset.metadata.fingerprint,
-        "rows": len(y),
-        "seed": seed,
-        "strategy": "stratified_kfold" if classification else "kfold",
-        "folds": [
-            {"train": train.tolist(), "test": test.tolist()}
-            for train, test in splitter.split(np.zeros(len(y)), encoded)
-        ],
-    }
-    return {**specification, "split_id": digest(specification)}
 
 
 @lru_cache(maxsize=3)
@@ -580,7 +548,7 @@ def _write_prediction_artifact(spec, outer, metadata, phase, model_id, fold, pos
     root = paths.fold_predictions_dir(phase)
     component = registry.component(spec["component"])
     provenance = {
-        "component_revision": str(getattr(component, "version", None) or getattr(component, "revision", "")),
+        "component_revision": registry.component_revision(component, required=True),
         "dataset_revision": registry.dataset(metadata.dataset_id).meta.revision,
         "evaluation_version": registry.evaluation(phase).version(),
         "execution": {"producer_commit": (saved.get("run") or {}).get("commit"),

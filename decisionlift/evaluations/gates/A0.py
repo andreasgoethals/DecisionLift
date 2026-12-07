@@ -15,6 +15,7 @@ def checks_plan() -> dict:
 EVALUATION = EvaluationSpec(
     name="A0",
     group="gates",
+    gate_scope="campaign",
     title="A0: Group A qualification (replay, presentation and geometry pilots)",
     selects=(spec.DATASETS, spec.DECISION, spec.EMBEDDERS),
     entry_points=("decisionlift.evaluations.A.geometry_study", "decisionlift.evaluations.A.robustness",

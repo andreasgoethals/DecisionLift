@@ -35,7 +35,8 @@ from decisionlift.core.utils.locking import file_lock
 
 MANIFEST = "MANIFEST.json"
 MANIFEST_SCHEMA = "decisionlift.artifact-manifest/1"
-PREDICTION_SCHEMA = "decisionlift.predictions/1"
+LEGACY_PREDICTION_SCHEMA = "decisionlift.predictions/1"
+PREDICTION_SCHEMA = "decisionlift.predictions/2"
 METADATA_KEY = b"decisionlift"
 #: Column names a prediction artifact may never contain (labels are joined at scoring only).
 LABEL_COLUMNS = frozenset({"y_true", "target", "label", "labels", "y"})
@@ -87,6 +88,33 @@ def verify_manifest(folder: Path) -> list[str]:
     return problems
 
 
+def publish_evidence(source: Path, *, root: Path, suite: str, name: str) -> dict[str, str]:
+    """Store an immutable evidence file and return the mapping for Provenance.artifact_checksums."""
+    import shutil
+
+    name_path = relative_member(Path(root), name)
+    if name_path == Path(root).resolve():
+        raise ValueError("Evidence requires a relative filename")
+    folder = Path(root) / _part(suite, "suite") / "artifacts" / "evidence" / "sha256"
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=folder, suffix=".pending", delete=False) as handle:
+        temp = Path(handle.name)
+    try:
+        with Path(source).open("rb") as incoming, temp.open("wb") as target:
+            shutil.copyfileobj(incoming, target)
+        checksum = sha256_file(temp)
+        final = folder / checksum
+        with file_lock(folder.parent / ".locks" / (checksum + ".lock")):
+            if final.exists():
+                if sha256_file(final) != checksum:
+                    raise ValueError("Existing evidence is corrupt")
+            else:
+                atomic_replace(temp, final)
+    finally:
+        temp.unlink(missing_ok=True)
+    return {name: checksum}
+
+
 def manifest_folders(root: Path) -> list[Path]:
     return sorted(p.parent for p in Path(root).rglob(MANIFEST))
 
@@ -94,13 +122,26 @@ def manifest_folders(root: Path) -> list[Path]:
 # -- out-of-fold predictions -----------------------------------------------------------------
 def _part(value: str, label: str) -> str:
     value = str(value)
-    if not _SAFE.match(value) or ".." in value:
+    if not _SAFE.fullmatch(value) or ".." in value:
         raise ValueError(f"Unsafe {label} for an artifact path: {value!r}")
     return value
 
 
-def arm_folder(arm: str, variant: str | None = None) -> str:
-    return _part(arm, "arm") + (f"__{_part(variant.replace('/', '-'), 'variant')}" if variant else "")
+def arm_folder(arm: str, variant: str | None = None, *, legacy=False) -> str:
+    from base64 import b32encode
+
+    base = _part(arm, "arm")
+    if legacy:
+        return base + (f"__{_part(variant.replace('/', '-'), 'variant')}" if variant else "")
+    if variant == "":
+        raise ValueError("An empty prediction variant is ambiguous; use None")
+    if base == base.lower() and "__" not in base and (variant is None or (
+        _SAFE.fullmatch(variant) and variant.lower() == variant and "__" not in variant and ".." not in variant and "-" not in variant
+    )):
+        return base if variant is None else base + "__" + variant
+    # Tilde is outside the plain-name alphabet. Base32 stays portable on case-insensitive disks.
+    packed = json.dumps([arm, variant], ensure_ascii=False, separators=(",", ":")).encode()
+    return "~" + b32encode(packed).decode().lower().rstrip("=")
 
 
 def prediction_cell(root: Path, evaluation: str, component: str, dataset: str) -> Path:
@@ -198,7 +239,20 @@ def write_predictions(root: Path, frame: pd.DataFrame, *, evaluation: str, compo
     keys = dict(evaluation=evaluation, component=component, dataset=dataset, arm=arm,
                 predictor=predictor, variant=variant)
     path = prediction_path(root, fold=fold, **keys)
-    metadata = {"schema": PREDICTION_SCHEMA, **keys, "component_kind": component_kind, "fold": fold,
+    schema = PREDICTION_SCHEMA
+    try:
+        legacy_dir = arm_folder(arm, variant, legacy=True)
+    except ValueError:
+        legacy_dir = None
+    if legacy_dir:
+        prior = path.parents[2] / legacy_dir / path.parent.name / path.name
+        if prior.is_file():
+            previous = read_predictions(prior)[1]
+            if previous.get("schema") == LEGACY_PREDICTION_SCHEMA and all(previous.get(k) == v for k, v in keys.items()):
+                path, schema = prior, LEGACY_PREDICTION_SCHEMA
+            elif prior == path and (previous.get("arm"), previous.get("variant")) != (arm, variant):
+                raise FileExistsError(f"A different legacy prediction occupies {prior}")
+    metadata = {"schema": schema, **keys, "component_kind": component_kind, "fold": fold,
                 "task_type": task_type, "class_order": [_jsonable(c) for c in class_order],
                 "positive_class": _jsonable(positive_class), "rows": int(len(frame))}
     if set(extra or {}) & metadata.keys():
@@ -237,7 +291,7 @@ def read_predictions(path: Path) -> tuple[pd.DataFrame, dict]:
     if raw is None:
         raise ValueError(f"{path} is not a DecisionLift prediction artifact")
     metadata = json.loads(raw)
-    if metadata.get("schema") != PREDICTION_SCHEMA:
+    if metadata.get("schema") not in {PREDICTION_SCHEMA, LEGACY_PREDICTION_SCHEMA}:
         raise ValueError(f"{path}: unknown prediction schema {metadata.get('schema')!r}")
     frame = table.to_pandas()
     validate_frame(frame, metadata["task_type"], metadata["class_order"])

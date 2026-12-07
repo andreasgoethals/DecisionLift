@@ -39,6 +39,7 @@ DATASET = MulTaBenchDataset.create(
     collection=MULTABENCH,
     order=11,
     catalog_entry=CATALOG_ENTRY,
+    licence_source="https://pages.cs.wisc.edu/~anhai/data/784_data/baby_products/",
     semantics=SEMANTICS,
     task_type='regression',
     target='price',

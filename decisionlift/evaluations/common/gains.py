@@ -208,12 +208,9 @@ def roster_gaps(gains: pd.DataFrame, *, roster) -> pd.DataFrame:
 
 
 def _bootstrap_mean(values, rng, n_boot, statistic=np.mean):
-    values = np.asarray(values, float)
-    if len(values) < 2:
-        return np.nan, np.nan
-    draws = rng.integers(0, len(values), (n_boot, len(values)))
-    means = statistic(values[draws], axis=1)
-    return float(np.quantile(means, 0.025)), float(np.quantile(means, 0.975))
+    from decisionlift.results.metrics import dataset_bootstrap
+
+    return dataset_bootstrap(values, resamples=n_boot, seed=rng, statistic=statistic)
 
 
 def summarize(gains: pd.DataFrame, *, keys=("model_id", "representation"), n_boot=N_BOOT,

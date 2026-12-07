@@ -52,6 +52,7 @@ DATASET = MulTaBenchDataset.create(
     collection=MULTABENCH,
     order=17,
     catalog_entry=CATALOG_ENTRY,
+    licence_source="https://www.scimagojr.com/journalrank.php",
     semantics=SEMANTICS,
     task_type='regression',
     target='H index',

@@ -35,7 +35,7 @@ def test_every_decision_model_implements_the_interface_and_matches_its_candidate
         if model.kind == "api":
             assert model.resources.gpu is None
         else:
-            assert candidates[name]["delivery"] == "self_hosted" and model.resources.gpu == "b200"
+            assert candidates[name]["delivery"] == "self_hosted" and model.resources.gpu == "cuda"
             assert 1 <= model.resources.max_batch <= 8
 
 

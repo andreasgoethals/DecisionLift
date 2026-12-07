@@ -39,10 +39,16 @@ def evaluation_identity():
         "views",
         "dataset_selection",
     )
+    # Installing another collection must not invalidate native evidence for the frozen suite.
+    # Preserve the two explicitly excluded release entries in the historical catalogue digest.
+    from decisionlift.evaluations.common.components import dataset_scope
+
+    release_datasets = set(dataset_scope("open_weight")) | set(main["dataset_selection"]["exclude"])
     body = {
         "schema": "jevpfn.evaluation_contract.v3",
-        "dataset_catalog": load_catalog()["datasets"],
-        "dataset_semantics": semantics_catalog()["datasets"],
+        "dataset_catalog": [entry for entry in load_catalog()["datasets"] if entry["id"] in release_datasets],
+        "dataset_semantics": {key: value for key, value in semantics_catalog()["datasets"].items()
+                              if key in release_datasets},
         "environment": environment_identity(paths.REPO_ROOT / "pyproject.toml"),
         "versions": versions(*PIPELINE_VERSIONS),
         "frozen_sources": frozen_sources(),

@@ -37,6 +37,7 @@ DATASET = MulTaBenchDataset.create(
     collection=MULTABENCH,
     order=19,
     catalog_entry=CATALOG_ENTRY,
+    licence_source="https://www.kaggle.com/datasets/gregorut/videogamesales",
     semantics=SEMANTICS,
     task_type='regression',
     target='Global_Sales',

@@ -46,6 +46,7 @@ DATASET = MulTaBenchDataset.create(
     collection=MULTABENCH,
     order=14,
     catalog_entry=CATALOG_ENTRY,
+    licence_source="https://www.kaggle.com/competitions/mercari-price-suggestion-challenge/rules",
     semantics=SEMANTICS,
     task_type='regression',
     target='log_price',

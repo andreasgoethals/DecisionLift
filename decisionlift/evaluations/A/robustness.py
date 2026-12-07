@@ -22,15 +22,36 @@ from decisionlift.features.questions.requests import IntendedRequest
 from decisionlift.features.stores.inputs import _read_set, iter_prepared_inputs
 
 
+def extension_handlers(studies):
+    """External interventions participate only when explicitly selected in the study protocol."""
+    from decisionlift.core.registry import discover
+
+    available = discover("interventions")
+    selected = {}
+    for name, cfg in studies.items():
+        handler_id = cfg.get("handler")
+        if handler_id is None:
+            continue
+        if handler_id not in available or cfg.get("transformation") != handler_id or cfg.get("reviewed_alternatives"):
+            raise ValueError(f"{name}: select one installed presentation transformation")
+        if name == "original" or name.startswith(("paraphrase_", "repeat_")):
+            raise ValueError(f"Reserved A2 variant {name!r}")
+        selected[name] = available[handler_id]
+    return selected
+
+
 def a2_studies() -> dict:
     """The A2 study registry (config/A/A2.yaml `studies`), in declared order."""
     studies = load_yaml("A2")["studies"]
     supported = {"replay": None, "wording": None, "option_order": "reverse_options_only",
                  "field_order": "reverse_fields_only"}
+    extensions = extension_handlers(studies)
     for name, settings in studies.items():
-        if name not in supported or settings.get("transformation") != supported[name]:
+        if name in extensions and name not in supported:
+            continue
+        if name in extensions or name not in supported or settings.get("transformation") != supported[name]:
             raise ValueError(f"A2 has no reviewed execution handler for {name!r} with {settings.get('transformation')!r}")
-    if set(studies) != set(supported):
+    if not set(supported) <= set(studies):
         raise ValueError("A2 requires its four reviewed presentation studies")
     return studies
 
@@ -76,13 +97,19 @@ def sample(path, dataset, limit):
             != 1 + len(A2_FACTORS["wording"])
         ):
             raise ValueError("Reviewed sentences differ from the frozen bank or each other")
+        handlers = extension_handlers(cfg["studies"])
+        candidates = {name: [] for name in handlers}
         all_ids, field = {}, []
         for n, key, text in db.execute(
             "SELECT input_no,payload_sha256,text_json FROM unique_inputs WHERE input_set_id=?",
             (identity,),
         ):
             all_ids[key] = n
-            if len(json.loads(text)) >= 2:
+            fields = json.loads(text)
+            for name, handler in handlers.items():
+                if handler.eligible(question, fields):
+                    candidates[name].append(key)
+            if len(fields) >= 2:
                 field.append(key)
 
     def draw(keys, stream):
@@ -99,7 +126,8 @@ def sample(path, dataset, limit):
     words, fields = draw(all_ids, "wording"), draw(field, "field_order")
     replay = draw(words | fields, "replay")
     trials = {}
-    for key in sorted(words | fields):
+    extra = {name: draw(keys, name) for name, keys in candidates.items()}
+    for key in sorted(set.union(words, fields, *extra.values())):
         variants = ["original"]
         if key in replay:
             variants += [f"repeat_{n + 1}" for n in range(cfg["studies"]["replay"]["additional_repeats_after_reference"])]
@@ -109,6 +137,7 @@ def sample(path, dataset, limit):
                 variants += list(A2_FACTORS["option_order"])
         if key in fields:
             variants += list(A2_FACTORS["field_order"])
+        variants.extend(name for name, chosen in extra.items() if key in chosen)
         trials[all_ids[key]] = {"key": key, "variants": variants}
     return identity, wording, trials
 
@@ -132,7 +161,10 @@ def intervene(original, variant, wording):
         if "answer_descriptions" in q:
             q["answer_descriptions"].reverse()
     elif variant != "original" and variant not in _REPEATS:
-        raise ValueError("Unknown intervention")
+        handler = extension_handlers(_PRESENTATION_STUDIES).get(variant)
+        if handler is None:
+            raise ValueError("Unknown intervention")
+        payload = handler.transform(payload)
     return payload
 
 
@@ -202,9 +234,10 @@ def model_input(counter, payload):
 
 def readout(request, response, variant):
     values = response_features(request, response)
-    if "p_positive" in values:
-        return [1 - values["p_positive"], values["p_positive"]]
-    probabilities = [v for k, v in sorted(values.items()) if k.startswith("p_")]
+    probabilities = ([1 - values["p_positive"], values["p_positive"]] if "p_positive" in values else
+                     [v for k, v in sorted(values.items()) if k.startswith("p_")])
+    if variant in _PRESENTATION_STUDIES and _PRESENTATION_STUDIES[variant].get("handler"):
+        return extension_handlers(_PRESENTATION_STUDIES)[variant].align(probabilities)
     if variant == "option_order":
         probabilities.reverse()
     return probabilities

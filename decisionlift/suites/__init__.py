@@ -8,6 +8,7 @@ unregistered dataset or evaluation fails before anything runs.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,6 +33,7 @@ class Suite:
     headline: dict = field(default_factory=dict, compare=False)
     behaviour: dict = field(default_factory=dict, compare=False)
     cost: dict = field(default_factory=dict, compare=False)
+    attestations: dict = field(default_factory=dict, compare=False)
 
 
 def _documents() -> dict[str, dict]:
@@ -59,7 +61,10 @@ def load(name: str = DEFAULT) -> Suite:
     raw = documents[name]
     if raw.get("components", "registered") != "registered":
         raise ValueError("A suite takes every registered component; it never lists models")
-    suite = Suite(name=raw["name"], version=int(raw["version"]), schema=raw["schema"],
+    # The installed suite owner controls attestations. A submission cannot supply its own.
+    approval = SUITES_DIR / "attestations" / (name + ".json")
+    attestations = json.loads(approval.read_text(encoding="utf-8")) if approval.is_file() else {}
+    suite = Suite(attestations=attestations, name=raw["name"], version=int(raw["version"]), schema=raw["schema"],
                   gates=tuple(str(g) for g in raw.get("gates", ())),
                   evaluations=tuple(str(e) for e in raw["evaluations"]),
                   datasets=tuple(raw["datasets"]), headline=dict(raw.get("headline") or {}),

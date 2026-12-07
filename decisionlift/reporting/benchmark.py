@@ -24,7 +24,6 @@ import pandas as pd
 from decisionlift.reporting import style
 
 NOTEBOOK = "general/5_framework_results"
-AXES = ("validity", "stability", "calibration")
 
 
 def labels(summaries: dict) -> dict:
@@ -42,7 +41,7 @@ def measured(summaries: dict) -> dict:
     """Which views have data (the rest are reported as not yet measured)."""
     board, behaviour = summaries["leaderboard"], summaries["behaviour"]
     utility = "utility" in board and board.utility.notna().any()
-    axes = [a for a in AXES if ((behaviour.axis == a) & (behaviour.status == "measured")).any()]
+    axes = [a for a in behaviour.axis.drop_duplicates() if ((behaviour.axis == a) & (behaviour.status == "measured")).any()]
     cost = summaries["cost"]
     has_cost = not cost.empty and cost.filter(like="per_1000").notna().any().any()
     return {"utility": bool(utility), "axes": axes, "cost": bool(has_cost),
@@ -203,19 +202,22 @@ def text_summary(summaries: dict) -> str:
     names = labels(summaries)
     head = sources["headline"]
     lines = [f"DecisionLift results: suite {sources['suite']} (version {sources['suite_version']}), "
-             f"{sources['records']} score records.",
-             f"Headline aggregate: {head['status']}; strong predictors {', '.join(head['strong_predictors'])} "
-             f"({head['strong_predictor_rule']})."]
+             f"{sources['records']} score records."]
+    if head["status"] == "not_configured":
+        lines.append("This suite does not define a headline ranking.")
+    else:
+        lines.append(f"Headline aggregate {head['status']} with predictors {', '.join(head['strong_predictors'])} "
+                     f"({head['strong_predictor_rule']}).")
     board = summaries["leaderboard"]
     if have["utility"]:
         lines.append("Primary utility (95% dataset-bootstrap interval):")
         for row in board[board.utility.notna()].itertuples():
             lines.append(f"  {_label(row.component, names):<22} {row.utility:+.4f} [{row.ci_low:+.4f}, {row.ci_high:+.4f}] "
                          f"over {int(row.datasets)} datasets")
-    else:
-        lines.append("Primary utility: not yet measured (no B1 score records with out-of-fold predictions).")
+    elif head["status"] != "not_configured":
+        lines.append("Primary utility is awaiting eligible out-of-fold predictions.")
     behaviour = summaries["behaviour"]
-    for axis in AXES:
+    for axis in summaries["behaviour"].axis.drop_duplicates():
         part = behaviour[(behaviour.axis == axis) & (behaviour.status == "measured")]
         if part.empty:
             source = behaviour[behaviour.axis == axis].source.iloc[0] if (behaviour.axis == axis).any() else "-"

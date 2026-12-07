@@ -80,6 +80,7 @@ class Provenance:
     created: str
     job_ids: list = field(default_factory=list)
     artifact_checksums: dict = field(default_factory=dict)
+    dirty: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -97,6 +98,8 @@ class ScoreRecord:
     # -- serialisation -------------------------------------------------------------------
     def to_dict(self) -> dict:
         data = asdict(self)
+        if data["provenance"]["dirty"] is None:
+            del data["provenance"]["dirty"]
         for name in ("wall_seconds", "cpu_seconds"):
             if data["cost"][name] is None:
                 del data["cost"][name]
@@ -169,7 +172,10 @@ class ScoreRecord:
         for key, value in other.provenance.versions.items():
             if versions.setdefault(key, value) != value:
                 raise MergeError(f"Conflicting scientific provenance for {key!r}")
-        provenance = Provenance(commit=self.provenance.commit, versions=versions,
+        if self.provenance.dirty is not None and other.provenance.dirty is not None and self.provenance.dirty != other.provenance.dirty:
+            raise MergeError("Conflicting working-tree provenance")
+        dirty = self.provenance.dirty if self.provenance.dirty == other.provenance.dirty else None
+        provenance = Provenance(commit=self.provenance.commit, versions=versions, dirty=dirty,
                                 created=max(self.provenance.created, other.provenance.created),
                                 job_ids=jobs, artifact_checksums=checksums)
         cost = Cost(**{k: _add(getattr(self.cost, k), getattr(other.cost, k))
@@ -230,7 +236,10 @@ def validate(data: dict) -> None:
     _object(data["cost"], "cost", {"gpu_seconds": NUMBER, "requests": (int, type(None)),
                                    "tokens": (int, type(None)), "hardware": (str, type(None)),
                                    **{k: NUMBER for k in ("wall_seconds", "cpu_seconds") if k in data["cost"]}})
-    _object(data["provenance"], "provenance", {"commit": str, "versions": dict, "created": str,
+    provenance = dict(data["provenance"])
+    if "dirty" in provenance:
+        _expect(type(provenance.pop("dirty")) is bool, "provenance.dirty must be a boolean")
+    _object(provenance, "provenance", {"commit": str, "versions": dict, "created": str,
                                                "job_ids": list, "artifact_checksums": dict})
     for key in ("gpu_seconds", "requests", "tokens", "wall_seconds", "cpu_seconds"):
         value = data["cost"].get(key)

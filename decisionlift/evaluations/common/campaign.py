@@ -10,7 +10,7 @@ import argparse
 import copy
 import json
 import os
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from datetime import UTC, datetime
 
 from decisionlift.core.provenance import versions
@@ -49,8 +49,6 @@ from decisionlift.evaluations.common.features import (
     without_text_column_block,
 )
 from decisionlift.evaluations.common.predictors import (
-    MAIN_MODELS,
-    TEXT_MODELS,
     estimator_factory,
     predictor_runtime_settings,
     predictor_settings_identity,
@@ -67,7 +65,7 @@ PROBE_VIEWS = ("per_column", "joint")
 B2_DECISION_EMBEDDING = {"encoder": "e5_small_v2", "pca_scope": "per_column", "pca_components": 32}
 
 
-def benchmark_plan(main=None, text=None, *, cohort="all"):
+def benchmark_plan(main=None, text=None, *, cohort="registered"):
     from decisionlift.evaluations.common.design import (
         decision_providers,
         incremental_cohort,
@@ -110,19 +108,11 @@ def benchmark_plan(main=None, text=None, *, cohort="all"):
             or tuple(tar["candidate_combinations"]) != TAR_FEATURE_SETS
             or tar["binary_threshold_policy"] != "fixed_0_5" or tar["inner_encoder_refits"] != 0):
         raise ValueError("TAR must use the reviewed encoder, matched PCA grid and fixed threshold")
-    frozen = components.embedders()
-    trained = components.label_trained_encoders()
-    if cohort != "registered":
-        from decisionlift import suites
-
-        dataset_ids = set(suites.load().datasets)
-        selected = [entry for entry in selected if entry["id"] in dataset_ids]
-        if {entry["id"] for entry in selected} != dataset_ids:
-            raise ValueError("The installed catalogue is missing a dataset of the release")
-        if not set(embedding["encoders"]) <= set(frozen):
-            raise ValueError("The release requires an unregistered frozen embedder")
-        frozen = list(embedding["encoders"])
-        trained = list(tar["encoders"])
+    frozen, trained = components.representation_scope(cohort)
+    dataset_ids = set(components.dataset_scope(cohort))
+    selected = [entry for entry in selected if entry["id"] in dataset_ids]
+    if cohort != "registered" and {entry["id"] for entry in selected} != dataset_ids:
+        raise ValueError("The installed catalogue is missing a dataset of the release")
     semantics = semantics_catalog()["datasets"]
     rows = []
     grid = pca_grid()  # read once: the reviewed per-column PCA32 / joint PCA64 recipes
@@ -190,7 +180,7 @@ def benchmark_plan(main=None, text=None, *, cohort="all"):
     # B5: training-size curves (explicit, recorded subsamples; see data_efficiency).
     from decisionlift.evaluations.common.data_efficiency import data_efficiency_arms
 
-    rows.extend(data_efficiency_arms(selected, main_models, providers))
+    rows.extend(data_efficiency_arms(selected, main_models, providers, registered=cohort == "registered"))
     if incremental_cohort(cohort):
         rows = [row for row in rows if row["phase"] in GROUP_B_PHASES and row.get("provider") in providers]
     for arm in rows:
@@ -206,6 +196,14 @@ def benchmark_plan(main=None, text=None, *, cohort="all"):
     for row in rows:
         entry = entries[row["dataset_id"]]
         stats, task = entry["paper_summary"], semantics[row["dataset_id"]]
+        if stats["non_text_columns"] is None:
+            from decisionlift.core.class_support import unsupported_classes
+
+            row.update(predictor_columns=None, recipe_column_limit=None, width_status="deferred_until_load")
+            reason = unsupported_classes(row["model"], task["task_type"], len(task.get("classes", [])))
+            if reason:
+                row["unsupported_reason"] = reason
+            continue
         metadata = SimpleNamespace(
             text_columns=range(stats["text_columns"]),
             non_text_columns=range(stats["non_text_columns"]),
@@ -243,12 +241,9 @@ def _retain_representation(provider, encoder):
 
 
 def _representation_storage():
-    from decisionlift.core.platform import staging_environment
+    from decisionlift.core.platform import representation_inputs
 
-    root = paths.durable_project_override()
-    if os.environ.get("SLURM_CLUSTER_NAME") == "mindwell" and paths.native_gpfs_project(root):
-        return staging_environment(root / paths.PROJECT_NAME)
-    return nullcontext()
+    return representation_inputs()
 
 
 @contextmanager
@@ -325,7 +320,7 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
             lambda: benchmark_evidence(acceptance, arm),
             copy_result=False,
         )
-    scope = cohort or os.environ.get("DECISIONLIFT_DECISION_COHORT") or "all"
+    scope = cohort or os.environ.get("DECISIONLIFT_DECISION_COHORT") or "registered"
     planned = _cached(("plan_keys", scope), lambda: {digest(a) for a in benchmark_plan(cohort=scope)},
                       copy_result=False)
     if digest(arm) not in planned:
@@ -602,7 +597,7 @@ def reexecute_prediction(*, plan: dict):
     config = load_yaml(ARM_CONFIGS.get(phase, phase))
     if not config.get("enabled") or not check_if_present().get("frozen"):
         raise ReexecutionUnavailable("Fresh benchmark verification requires an enabled experiment and its frozen runtime")
-    scope = os.environ.get("DECISIONLIFT_DECISION_COHORT") or "all"
+    scope = os.environ.get("DECISIONLIFT_DECISION_COHORT") or "registered"
     matching = []
     for arm in benchmark_plan(cohort=scope):
         if (arm["phase"], arm["dataset_id"], arm["model"], arm["feature_set"]) != (
@@ -624,6 +619,7 @@ def reexecute_prediction(*, plan: dict):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset")
+    parser.add_argument("--suite", help="Limit planned and executable arms to a registered suite")
     parser.add_argument("--cohort", metavar="COHORT", default="open_weight",
                       help="Plan a registered full release, or use its <name>_added scope for new fits only.")
     parser.add_argument("--phase", choices=tuple(GROUP_B_PHASES))
@@ -650,6 +646,13 @@ def main():
     )
     args = parser.parse_args()
     plan = benchmark_plan(cohort=args.cohort)
+    if args.suite:
+        from decisionlift import suites
+
+        suite = suites.load(args.suite)
+        if args.phase and args.phase not in suite.evaluations:
+            parser.error(f"{args.phase} is outside suite {suite.name}")
+        plan = [a for a in plan if a["phase"] in suite.evaluations and a["dataset_id"] in suite.datasets]
     selected = [
         a
         for a in plan
@@ -680,8 +683,8 @@ def main():
             json.dumps(
                 {
                     "execution_enabled": False,
-                    "datasets": 18,
-                    "main_models": MAIN_MODELS,
+                    "datasets": len({arm["dataset_id"] for arm in plan}),
+                    "main_models": sorted({a["model"] for a in plan if a["phase"] == "B1"}),
                     "group_b_study_by_phase": GROUP_B_PHASES,
                     "feature_sets_by_experiment": {
                         "B1": B1_FEATURE_SETS,
@@ -696,7 +699,7 @@ def main():
                         phase: sum(a["phase"] == phase for a in selected)
                         for phase in sorted({a["phase"] for a in selected})
                     },
-                    "original_text_models": TEXT_MODELS,
+                    "original_text_models": sorted({a["model"] for a in plan if a["phase"] == "B4"}),
                     "outer_folds": 5,
                     "inner_binary_threshold_folds_by_phase": {
                         "B1": 3, "B2": 3, "B3": 0,

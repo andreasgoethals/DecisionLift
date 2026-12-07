@@ -52,8 +52,6 @@ MAY_IMPORT = {
 ALLOWED = {
     # Decision-model runtimes build the frozen decision requests and stores they answer.
     ("decisionlift.models", "decisionlift.features"),
-    # Model adapters reuse the shared protocol (folds, metrics, PCA settings, predictions).
-    ("decisionlift.models", "decisionlift.evaluations.common"),
     # Dataset preparation helpers feed question construction and store recipes.
     ("decisionlift.features", "decisionlift.datasets.support"),
     # Extraction drives decision-model and embedder runtimes it was written for.
@@ -65,6 +63,7 @@ ALLOWED = {
     ("decisionlift.evaluations.common.gains", "decisionlift.evaluations.A"),
     ("decisionlift.evaluations.common.moderators", "decisionlift.evaluations.A"),
     # The named B cohort follows the public suite's pinned dataset list.
+    ("decisionlift.evaluations.common.components", "decisionlift.suites"),
     ("decisionlift.evaluations.common.campaign", "decisionlift.suites"),
     # Evaluations read dataset preparation facts (field types, text reuse, dimensions).
     ("decisionlift.evaluations", "decisionlift.datasets.support"),

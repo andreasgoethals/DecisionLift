@@ -1,15 +1,13 @@
 """Require complete, current B0 evidence before a benchmark arm can fit."""
 
-import importlib.metadata
 import json
 import math
-import os
-import platform
 from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 from uuid import uuid4
 
+from decisionlift.core.provenance import execution_runtime as execution_runtime
 from decisionlift.core.registry import load_catalog, selected_entries, semantics_catalog
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.acceptance import evidence_path, reviewed_acceptance
@@ -77,28 +75,6 @@ def decision_artifact_pins(config, dataset_id, provider):
     return config.get("dataset_feature_artifacts", {}).get(dataset_id, {}).get(provider)
 
 
-def execution_runtime():
-    from decisionlift.core.platform import active_identity
-
-    image = active_identity() or {}
-    if not image and os.environ.get("DECISIONLIFT_CONTROL_IMAGE"):
-        from decisionlift.core.platform import control_runtime_marker
-
-        image = json.loads(
-            (Path(os.environ["DECISIONLIFT_CONTROL_IMAGE"]) / control_runtime_marker()).read_text(encoding="utf-8")
-        )
-    packages = {
-        d.metadata["Name"].lower().replace("_", "-"): d.version
-        for d in importlib.metadata.distributions()
-    }
-    return {
-        "python": platform.python_version(),
-        "platform": platform.system(),
-        "container_id": image.get("container_id"),
-        "packages_sha256": digest(packages),
-    }
-
-
 def profile_plan(arms=None, *, cohort="all"):
     """B0 profiles every Group B workload."""
     from decisionlift.evaluations.common.campaign import benchmark_plan
@@ -113,6 +89,8 @@ def profile_plan(arms=None, *, cohort="all"):
     for arm in candidates:
         if arm["width_status"] == "unsupported_width" or arm.get("unsupported_reason"):
             continue
+        if rows.get(arm["dataset_id"]) is None or arm.get("predictor_columns") is None:
+            raise ValueError(f"{arm['dataset_id']}: declare dataset rows and input widths before B0 resource profiling")
         if arm["phase"] in PROFILED_PHASES:
             key = (arm["phase"], arm["model"], arm.get("pca_scope"), arm.get("pca_components"))
             groups.setdefault(key, []).append(arm)
@@ -540,7 +518,8 @@ def feature_evidence(report):
     """Check coverage against the current selected grid, including all three encoders."""
     main = load_yaml("B1")
     providers = report.get("qualified_decision_providers", main["candidate_extractors"])
-    provider_scope(providers, main, declared=report.get("decision_cohort"))
+    cohort = provider_scope(providers, main, declared=report.get("decision_cohort"))
+    frozen, trained = components.representation_scope(cohort)
     versions = {}
     artifacts = report.get("decision_artifacts", [])
     if ("decision_cohort" in report or "decision_model_versions" in report
@@ -552,7 +531,8 @@ def feature_evidence(report):
         if report.get("decision_model_versions") != current:
             raise ValueError("B0 must record the exact registered model versions for this decision cohort")
         versions = {entry["provider"]: entry for entry in current}
-    entries = selected_entries(load_catalog(), main)
+    selection = {**main.get("dataset_selection", {}), "include": components.dataset_scope(cohort)}
+    entries = selected_entries(load_catalog(), {**main, "dataset_selection": selection})
     datasets = {entry["id"] for entry in entries}
     if not datasets:
         raise ValueError("B0 requires selected datasets")
@@ -580,9 +560,7 @@ def feature_evidence(report):
     embeddings = _complete(
         report.get("embedding_artifacts", []),
         ("dataset_id", "encoder_id"),
-        # B0 binds frozen-embedding evidence to the reviewed B2 list (equal to the registered
-        # zero-shot embedders in the release; a new embedder needs its own reviewed evidence).
-        {(d, e) for d in datasets for e in load_yaml("B2")["encoders"]},
+        {(d, e) for d in datasets for e in frozen},
         "encoder feature",
     )
     def valid_ids(values, count):
@@ -617,7 +595,7 @@ def feature_evidence(report):
         if not valid_ids(item.get("prepared_probe_keys"), 10):
             raise ValueError("B0 requires both supervised probe views for all five outer folds")
     tar = _complete(report.get("tar_artifacts", []), ("dataset_id", "encoder_id"),
-                    {(d, e) for d in datasets for e in components.label_trained_encoders()},
+                    {(d, e) for d in datasets for e in trained},
                     "TAR fold feature")
     for key, item in tar.items():
         if (not valid_ids(item.get("artifact_ids"), 5)
@@ -701,7 +679,6 @@ def benchmark_evidence(filename, arm, *, verify_publication=False, required_coho
         CONTRACT_VERSION,
         required_fixture_cases,
     )
-    from decisionlift.evaluations.common.predictors import MAIN_MODELS, TEXT_MODELS
 
     current = evaluation_identity()
     approval = reviewed_acceptance(
@@ -764,9 +741,15 @@ def benchmark_evidence(filename, arm, *, verify_publication=False, required_coho
             and all(f.get("resume_without_refitting") for f in r["fixtures"])
         )
     }
+    if cohort == "registered":
+        from decisionlift.core.registry import predictors as registered_predictors
+
+        reviewed_models = set(registered_predictors())
+    else:
+        reviewed_models = set(main["candidate_models"]) | set(load_yaml("B4")["candidate_models"])
     approved_contracts = [r for r in live if r.get("status") == "predictor_contracts_passed_requires_full_fold_profile"]
-    if len(approved_contracts) != len(predictors) or set(predictors) != set(MAIN_MODELS + TEXT_MODELS):
-        raise ValueError(f"B0 requires passing real predictor contracts for all {len(MAIN_MODELS + TEXT_MODELS)} models")
+    if len(approved_contracts) != len(predictors) or set(predictors) != reviewed_models:
+        raise ValueError(f"B0 requires passing real predictor contracts for all {len(reviewed_models)} models")
     for model, report in predictors.items():
         from decisionlift.evaluations.common.predictor_contracts import rejected_class_counts
 

@@ -10,7 +10,20 @@ from decisionlift.evaluations.gates import checks
 
 def checks_plan() -> dict:
     kinds = ("datasets", "decision", "embedders", "encoders", "predictors", "native")
-    return {"problems": checks.run(kinds)}
+    from decisionlift.core.class_support import unsupported_classes
+    from decisionlift.core.registry import dataset
+    from decisionlift.core.utils.config import load_yaml
+
+    problems = checks.run(kinds)
+    analysis = load_yaml("synthesis/analysis")
+    eligible = []
+    for name in analysis["confirmatory_datasets"]:
+        meta = dataset(name).meta
+        if not unsupported_classes("limix_2", meta.task_type, len(meta.classes)):
+            eligible.append(name)
+    if eligible != analysis["limix_supported_datasets"]:
+        problems.append("The preregistered LimiX panel differs from the classifier's class limit")
+    return {"problems": problems}
 
 
 EVALUATION = EvaluationSpec(

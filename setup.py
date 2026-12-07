@@ -11,8 +11,9 @@ class BuildWithSuiteConfig(build_py):
         super().run()
         source = Path(__file__).parent / "config"
         target = Path(self.build_lib) / "decisionlift" / "suites" / "_config"
+        checkout_only = {"debug.yaml", "scheduling.yaml", "jev_prefix_pilot.yaml", "jev_smoke.yaml", "decision_pilot.yaml"}
         public = {p.relative_to(source): p for p in source.rglob("*")
-                  if p.is_file() and not p.is_symlink() and p.suffix in {".yaml", ".csv"}
+                  if p.is_file() and p.name not in checkout_only and not p.is_symlink() and p.suffix in {".yaml", ".csv"}
                   and ".local." not in p.name and not any(part.startswith(".") for part in p.relative_to(source).parts)}
         if target.is_symlink():
             raise ValueError("The generated suite configuration directory must be inside the build tree")

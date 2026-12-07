@@ -44,6 +44,7 @@ DATASET = MulTaBenchDataset.create(
     collection=MULTABENCH,
     order=12,
     catalog_entry=CATALOG_ENTRY,
+    licence_source="https://www.openml.org/d/46663",
     semantics=SEMANTICS,
     task_type='regression',
     target='Price in USD',

@@ -7,7 +7,7 @@ from decisionlift.evaluations.common import spec
 from decisionlift.evaluations.common.spec import EvaluationSpec
 
 
-def plan(cohort: str = "all") -> dict:
+def plan(cohort: str = "registered") -> dict:
     """Registered components plus the B1 arms of the campaign plan (configs only)."""
     from decisionlift.evaluations.common.campaign import benchmark_plan
 
@@ -31,5 +31,5 @@ EVALUATION = EvaluationSpec(
     entry_points=("decisionlift.evaluations.common.campaign",),
     entry_args=("--phase", "B1"),
     order=21,
-    planner=lambda: plan(),
+    planner=plan,
 )

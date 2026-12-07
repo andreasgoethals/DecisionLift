@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -100,11 +101,13 @@ def _list(args) -> int:
 
 # -- run: evaluation entry points and per-component cells ------------------------------------
 def _component_kind(name: str) -> str:
-    for kind, schema_kind in (("decision", "decision"), ("embedders", "embedder"), ("encoders", "encoder"),
-                              ("native", "native"), ("predictors", "predictor")):
-        if name in registry.discover(kind):
-            return schema_kind
-    raise ValueError(f"Unknown component: {name}")
+    kinds = [schema_kind for role, schema_kind in registry.CAPABILITY_KIND.items()
+             if name in registry.discover(role)]
+    if not kinds:
+        raise ValueError(f"Unknown component: {name}")
+    if len(kinds) > 1:
+        raise ValueError(f"Ambiguous component name {name!r} in {kinds}")
+    return kinds[0]
 
 
 def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | None = None) -> list[dict]:
@@ -242,11 +245,43 @@ def _run(args) -> int:
         raise SystemExit("run needs an EVALUATION, or --component to plan one component's cells")
     evaluation = registry.evaluation(args.evaluation)
     entries = getattr(evaluation, "entry_points", ())
+    entry = getattr(args, "entry", None)
+    matches = [module for module in entries if module == entry or module.rsplit(".", 1)[-1] == entry] if entry else entries[:1]
+    if entry and len(matches) != 1:
+        raise SystemExit(f"Select an entry from {list(entries)}")
+    suite = suites.load(args.suite) if args.suite else None
+    if suite and args.evaluation not in (*suite.evaluations, *suite.gates):
+        raise SystemExit(f"{args.evaluation} is outside suite {suite.name}")
+    benchmark = bool(matches) and matches[0] == "decisionlift.evaluations.common.campaign"
     if args.plan or not entries:
-        print(json.dumps(evaluation.plan(), indent=1, default=str))
+        options = {}
+        if benchmark:
+            scope = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+            scope.add_argument("--cohort", default="registered")
+            options["cohort"] = scope.parse_known_args(args.rest)[0].cohort
+        plan = dict(evaluation.plan(**options))
+        if suite:
+            datasets = set(suite.datasets)
+            if "datasets" in plan:
+                plan["datasets"] = [name for name in plan["datasets"] if name in datasets]
+            if benchmark:
+                plan["arms"] = [a for a in plan["arms"] if a["dataset_id"] in datasets]
+            plan["suite"] = suite.name
+        print(json.dumps({**plan, "entry_points": list(entries)}, indent=1, default=str))
         return 0
-    command = [sys.executable, "-m", entries[0], *getattr(evaluation, "entry_args", ()), *args.rest]
-    return subprocess.run(command, check=False).returncode
+    extra = list(args.rest)
+    if suite and benchmark:
+        extra.extend(("--suite", suite.name))
+    elif suite and suite.name != suites.DEFAULT:
+        raise SystemExit("Use --component for a suite-scoped execution of this entry point")
+    if benchmark and not any(
+            x == "--cohort" or x.startswith("--cohort=") for x in extra):
+        extra.extend(("--cohort", "registered"))
+    command = [sys.executable, "-m", matches[0], *getattr(evaluation, "entry_args", ()), *extra]
+    options = {}
+    if roots := registry.include_paths():
+        options["env"] = {**os.environ, registry.INCLUDE_ENV: os.pathsep.join(map(str, roots))}
+    return subprocess.run(command, check=False, **options).returncode
 
 
 def _cell(args) -> int:
@@ -256,9 +291,18 @@ def _cell(args) -> int:
     suite = suites.load(args.suite)
     if args.evaluation not in (*suite.evaluations, *suite.gates):
         raise SystemExit("The evaluation is outside the requested suite")
+    roles = evaluation.components()
+    if not any(args.component in members for role, members in roles.items() if role != "datasets"):
+        raise ValueError("The component is outside the evaluation selection")
+    if evaluation.group == "gates":
+        if args.dataset != store.ALL_DATASETS or getattr(evaluation, "gate_scope", "component") == "campaign":
+            raise ValueError("Invalid dataset for a component gate")
+    elif args.dataset not in suite.datasets:
+        raise ValueError("The plug-in returned a dataset outside the suite")
     owners = getattr(evaluation, "record_owners", None)
     names = owners(args.component) if owners else (args.component,)
     if callable(getattr(evaluation, "cell", None)):
+        revision = registry.component_revision(registry.component(args.component), required=True)
         record = evaluation.cell(component=args.component, dataset=args.dataset, suite=args.suite)
     else:
         records = _score_cells(evaluation, suite, names, args.dataset)
@@ -270,6 +314,10 @@ def _cell(args) -> int:
         args.suite, args.evaluation, args.component, args.dataset
     ) or record.evaluation_version != evaluation.version():
         raise ValueError("The plug-in returned a result for a different planned cell or evaluation version")
+    if record.component.kind != _component_kind(args.component) or record.component.revision != revision:
+        raise ValueError("The plug-in returned the wrong component kind or revision")
+    if evaluation.group != "gates" and record.dataset.revision != registry.dataset(args.dataset).meta.revision:
+        raise ValueError("The plug-in returned the wrong dataset revision")
     path, status = store.write_record(record, Path(args.root))
     print(f"{status} {path}")
     return 0
@@ -300,19 +348,20 @@ def _score_cells(evaluation, suite, owners, dataset):
         return [r for r in export(suite) if r.component.name in owners and r.dataset.name == dataset]
     if not callable(getattr(evaluation, "test_folds", None)):
         return []
+    commit, dirty = git_state()
     return scoring.score_artifacts(
         _default_artifacts(evaluation.name), suite=suite.name, evaluation=evaluation.name,
         evaluation_version=evaluation.version(), revisions=_revisions(),
         dataset_revisions={dataset: registry.dataset(dataset).meta.revision},
         selection={(owner, dataset) for owner in owners}, test_folds=evaluation.test_folds,
-        commit=git_state()[0] or "unknown", created=store.now_utc())
+        commit=commit or "unknown", dirty=dirty, created=store.now_utc())
 
 
 def _revisions() -> dict:
     found = {}
     for kind in registry.MODEL_KINDS:
         for name, plugin in registry.discover(kind).items():
-            found[name] = getattr(plugin, "version", None) or getattr(plugin, "revision", None) or ""
+            found[name] = registry.component_revision(plugin)
     return found
 
 
@@ -324,6 +373,8 @@ def _default_artifacts(evaluation: str) -> Path:
 
 def _score(args) -> int:
     from decisionlift.core.provenance import git_state
+
+    checkout, dirty = git_state()
     from decisionlift.results import scoring, store
 
     suite = suites.load(args.suite)
@@ -342,7 +393,7 @@ def _score(args) -> int:
             root, suite=suite.name, evaluation=args.evaluation,
             evaluation_version=evaluation.version(), revisions=_revisions(),
             dataset_revisions={n: d.meta.revision for n, d in registry.datasets().items()},
-            commit=git_state()[0] or "unknown", created=store.now_utc(),
+            commit=checkout or "unknown", dirty=dirty, created=store.now_utc(),
             test_folds=getattr(evaluation, "test_folds", None))
         source = f"prediction artifacts under {root}"
     if not records:
@@ -661,10 +712,11 @@ def _export(args) -> int:
     if out.is_relative_to((paths.REPO_ROOT / "data").resolve()):
         raise SystemExit("Exports are additional files; never write them into the protected data/ tree")
     if args.suite:
-        if args.component or args.store or args.limit is not None:
-            raise SystemExit("A suite response release includes its complete scored dataset and model roster")
+        if args.store or args.limit is not None:
+            raise SystemExit("A suite response release requires every selected dataset and its complete response blocks")
         from decisionlift.results.response_release import export_suite
-        index = export_suite(suites.load(args.suite), Path(args.root), out, paths.jev_cache_path("decision_features"))
+        index = export_suite(suites.load(args.suite), Path(args.root), out, paths.jev_cache_path("decision_features"),
+                             components=args.component or None)
         print(f"Verified and exported {len(index['artifacts'])} response blocks to {out}")
         return 0
     stores = [Path(args.store)] if args.store else [
@@ -709,6 +761,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--plan", action="store_true", help="print the registry plan; run nothing")
     p.add_argument("--suite", default=None)
     p.add_argument("--component", default=None, help="plan the missing cells of this component")
+    p.add_argument("--entry", help="choose the runner by module or short name")
     p.add_argument("--evaluation", dest="evaluation_filter", default=None, help=argparse.SUPPRESS)
     p.add_argument("--submit", action="store_true", help="hand the planned cells to the platform executor")
     p.set_defaults(handler=_run)

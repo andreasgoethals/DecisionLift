@@ -67,6 +67,14 @@ def staging_environment(root):
     return platform_module().staging_environment(root)
 
 
+def representation_inputs():
+    """Context for reading shared feature inputs. Existing platforms use their normal root."""
+    from contextlib import nullcontext
+
+    factory = getattr(platform_module(), "representation_inputs", None)
+    return factory() if factory else nullcontext()
+
+
 def control_runtime_marker() -> str:
     """File name that marks a sealed CPU control runtime."""
     return platform_module().control_runtime_marker()

@@ -12,7 +12,7 @@ OUTER_FOLDS = 5
 RECOVERABLE = frozenset({"TIMEOUT", "NODE_FAIL", "PREEMPTED", "BOOT_FAIL"})
 
 
-def fold_task(scope: Path, checksum: str, index: int) -> tuple[str, str, int]:
+def fold_task(scope: Path, checksum: str, index: int, *, dataset: str | None = None, encoder: str | None = None) -> tuple[str, str, int]:
     """Resolve the original dataset-major, encoder-major, outer-fold array index."""
     data = scope.read_bytes()
     if hashlib.sha256(data).hexdigest() != checksum:
@@ -23,6 +23,10 @@ def fold_task(scope: Path, checksum: str, index: int) -> tuple[str, str, int]:
         if (not isinstance(entries, list) or not entries or len(entries) != len(set(entries))
                 or any(not isinstance(item, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", item) for item in entries)):
             raise ValueError("Invalid dataset or encoder list in original probe scope")
+    if dataset is not None or encoder is not None:
+        if dataset not in datasets or encoder not in encoders or not 0 <= index < OUTER_FOLDS:
+            raise ValueError("Invalid dataset, encoder or fold for a per-pair probe array")
+        return dataset, encoder, index
     if not 0 <= index < OUTER_FOLDS * len(datasets) * len(encoders):
         raise ValueError(f"Probe index outside original array: {index}")
     pair, fold = divmod(index, OUTER_FOLDS)
@@ -32,11 +36,24 @@ def fold_task(scope: Path, checksum: str, index: int) -> tuple[str, str, int]:
 
 def accounting_rows(text: str, job_id: str, single_index: int | None = None) -> dict[int, tuple[str, str]]:
     """Read only allocation rows for the exact array or standalone replacement."""
-    if not job_id.isdecimal():
-        raise ValueError("Expected a numeric Slurm job ID")
-    expression = re.compile(re.escape(job_id) if single_index is not None else re.escape(job_id) + r"_(\d+)")
+    job = re.fullmatch(r"(\d+)(?:_(\d+))?", job_id)
+    if not job:
+        raise ValueError("Expected a numeric Slurm job ID or exact array element")
+    lines = text.splitlines()
+    child = job.group(2)
+    if child is not None:
+        # A retry may be a 0..4 array whose element belongs to a different global index.
+        if single_index is None:
+            single_index = int(child)
+        expression = re.compile(re.escape(job_id))
+    elif single_index is None:
+        expression = re.compile(re.escape(job_id) + r"_(\d+)")
+    elif any(re.match(rf"^{job_id}_\d+\|", line.strip()) for line in lines):
+        expression = re.compile(rf"{job_id}_{single_index}")
+    else:
+        expression = re.compile(re.escape(job_id))
     rows = {}
-    for line in text.splitlines():
+    for line in lines:
         parts = line.strip().split("|")
         match = expression.fullmatch(parts[0].strip())
         if match:
@@ -87,8 +104,10 @@ def main() -> None:
     parser.add_argument("scope", type=Path)
     parser.add_argument("sha256")
     parser.add_argument("index", type=int)
+    parser.add_argument("--dataset")
+    parser.add_argument("--encoder")
     args = parser.parse_args()
-    print(*fold_task(args.scope, args.sha256, args.index), sep="|")
+    print(*fold_task(args.scope, args.sha256, args.index, dataset=args.dataset, encoder=args.encoder), sep="|")
 
 
 if __name__ == "__main__":

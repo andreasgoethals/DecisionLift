@@ -274,7 +274,7 @@ def convert_a1(suite, checks: list) -> list[ScoreRecord]:
     builder.add_codec("decision", inventory_codec, inventory)
     profile_all = profile.assign(dataset_id=store.ALL_DATASETS)
     builder.add_codec("decision", Codec("model_profile", "provider", "dataset_id", lambda r: "model_profile"), profile_all)
-    cost, models = {}, registry.decision_models()
+    cost = {}
     for row in profile.to_dict("records"):
         hours = _num(row.get("successful_gpu_hours"))
         per_1000 = _num(row.get("gpu_hours_per_1000_requests"))
@@ -287,7 +287,9 @@ def convert_a1(suite, checks: list) -> list[ScoreRecord]:
         cost[row["provider"]] = {"gpu_seconds": None if hours is None else hours * 3600.0,
                                  "requests": None if _num(row.get("distinct_requests")) is None
                                  else int(row["distinct_requests"]),
-                                 "tokens": None, "hardware": models[row["provider"]].resources.gpu}
+                                 # The archived A1 cost table measured the Mindwell B200 campaign.
+                                 # Later exports can record hardware in the measurement itself.
+                                 "tokens": None, "hardware": row.get("hardware", "b200")}
     records = builder.records(cost)
 
     # -- recompute every A1 headline number from the records -------------------------------

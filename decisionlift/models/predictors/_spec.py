@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any, ClassVar
 
 
@@ -23,10 +24,29 @@ class PredictorPlugin:
     order: int
     builder: Callable[..., Any]
     max_classes: int | None = None
+    release_revision: str | None = None
     #: Capability flags (`decisionlift.core.capabilities`): every predictor and native system
     #: runs locally and is fitted on the training labels of each fold (through `build`).
     access: ClassVar[str] = "open_weight"
     training: ClassVar[str] = "label_trained"
+
+    @cached_property
+    def revision(self) -> str:
+        """Identify the estimator and its pinned runtime recipe independently of its folds."""
+        if self.release_revision:
+            return self.release_revision
+        from decisionlift.core.provenance import config_version
+        from decisionlift.core.utils.config import load_yaml
+        from decisionlift.core.utils.serialization import digest
+
+        entry = load_yaml("B1/models")["models"].get(self.name, {})
+        runtime = entry.get("runtime")
+        if not runtime:
+            return ""
+        return digest({"contract": "decisionlift.predictor.v1", "model": self.name,
+                       "recipe_version": config_version("B1/models"), "family": self.family, "categories": self.categories,
+                       "max_classes": self.max_classes, "runtime": runtime,
+                       "sources": entry.get("asset_sources", [])})
 
     def build(self, task, settings, encoder, n_train):
         return self.builder(task, settings, encoder, n_train)

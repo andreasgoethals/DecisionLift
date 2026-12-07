@@ -47,6 +47,8 @@ def reports(monkeypatch):
     for provider in ("provider", "new_model"):
         catalog["candidates"][provider] = {"delivery": "hosted", "model": provider, "version": "v1"}
     monkeypatch.setattr(design, "load_yaml", lambda name: catalog if name == "extractors" else load(name))
+    monkeypatch.setattr(q.components, "dataset_scope", lambda cohort: ("data",))
+    monkeypatch.setattr(q.components, "representation_scope", lambda cohort: (["encoder"], ["e5_small_v2_tar"]))
     model = MAIN_MODELS[0]
     arm = {
         "model": model,
@@ -62,7 +64,8 @@ def reports(monkeypatch):
     monkeypatch.setattr(
         q,
         "load_yaml",
-        lambda name: {"candidate_extractors": ["provider"], "encoders": ["encoder"]},
+        lambda name: {"candidate_extractors": ["provider"], "encoders": ["encoder"],
+                      "candidate_models": list(TEXT_MODELS if name == "B4" else MAIN_MODELS)},
     )
     preflight = {
         "phase": "preflight",
@@ -464,7 +467,8 @@ def test_signed_open_provider_scope_excludes_paid_arms_and_binds_selectors(repor
     bodies[0]["decision_artifacts"][0]["provider"] = "strands"
     scope = {"qualified_decision_providers": ["strands"]}
     bodies[0].update(**scope, decision_input_identity="open-settings")
-    monkeypatch.setattr(q, "load_yaml", lambda name: {"candidate_extractors": ["jev", "strands"], "encoders": ["encoder"]})
+    monkeypatch.setattr(q, "load_yaml", lambda name: {"candidate_extractors": ["jev", "strands"], "encoders": ["encoder"],
+                                                      "candidate_models": list(TEXT_MODELS if name == "B4" else MAIN_MODELS)})
     monkeypatch.setattr(acceptance, "decision_input_identity", lambda providers: "open-settings")
     signed = write_approval(tmp_path, bodies, **scope)
     q.benchmark_evidence(signed, arm)
@@ -487,7 +491,7 @@ def _versioned_release(reports, monkeypatch, cohort, provider):
         "decision_extensions": {"with_jev": {"parent": "open_weight", "add": ["jev"]}},
         "encoders": ["encoder"],
     }
-    monkeypatch.setattr(q, "load_yaml", lambda name: main)
+    monkeypatch.setattr(q, "load_yaml", lambda name: {**main, "candidate_models": list(TEXT_MODELS if name == "B4" else MAIN_MODELS)})
     monkeypatch.setattr(acceptance, "decision_input_identity", lambda providers: "/".join(providers))
     members = list(design.decision_providers(cohort, main=main))
     versions = design.decision_versions(members)

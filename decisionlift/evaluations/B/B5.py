@@ -7,12 +7,16 @@ from decisionlift.evaluations.common import spec
 from decisionlift.evaluations.common.spec import EvaluationSpec
 
 
-def plan(cohort: str = "all") -> dict:
+def plan(cohort: str = "registered") -> dict:
     """Registered components plus the B5 arms of the campaign plan (configs only)."""
     from decisionlift.evaluations.common.campaign import benchmark_plan
 
     arms = [arm for arm in benchmark_plan(cohort=cohort) if arm["phase"] == "B5"]
-    return {**EVALUATION.components(), "arms": arms}
+    components = EVALUATION.components()
+    eligible = {arm["dataset_id"] for arm in arms}
+    unavailable = {name: "Row count is unknown or no configured training budget fits the dataset"
+                   for name in components["datasets"] if name not in eligible}
+    return {**components, "arms": arms, "unavailable_datasets": unavailable}
 
 
 EVALUATION = EvaluationSpec(
@@ -25,5 +29,5 @@ EVALUATION = EvaluationSpec(
     entry_points=("decisionlift.evaluations.common.campaign",),
     entry_args=("--phase", "B5"),
     order=25,
-    planner=lambda: plan(),
+    planner=plan,
 )

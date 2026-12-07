@@ -50,7 +50,7 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None) -> Path:
     """Write `<out>/index.html` and `<out>/data/*.csv`; returns the index path."""
     out = Path(out)
     (out / "data").mkdir(parents=True, exist_ok=True)
-    for name in TABLES:
+    for name in (*TABLES, "metric_intervals"):
         summaries[name].to_csv(out / "data" / f"{name}.csv", index=False, lineterminator="\n")
     card = out / "README.md"
     card.write_text(
@@ -61,14 +61,24 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None) -> Path:
         "Software is available under the [MIT licence](https://github.com/andreasgoethals/DecisionLift/blob/main/LICENSE). "
         "The study uses the MulTaBench collection. Consult the [DecisionLift dataset catalogue]"
         "(https://github.com/andreasgoethals/DecisionLift/tree/main/decisionlift/datasets) for each source and revision. "
-        "Source datasets and model weights retain their publishers' licences.\n", encoding="utf-8")
+        "Source datasets and model weights retain their publishers' licences.\n", encoding="utf-8", newline="\n")
     if labels is None:
         models = summaries["models"]
         field = "display_name" if "display_name" in models else "model"
         labels = dict(zip(models.component, models[field].fillna(models.component))) if field in models else {}
+    attribution = ["", "## Dataset sources", "", "| Dataset | Pinned version | Terms listed by the upstream source |",
+                   "| --- | --- | --- |"]
+    for meta in summaries["_sources"].get("datasets", []):
+        terms = meta.get("licence") or "Licence unverified"
+        if meta.get("licence_source"):
+            terms = f"[{terms}]({meta['licence_source']})"
+        attribution.append(f"| [{meta['name']}]({meta['source']}) | {meta['revision']} | {terms} |")
+    attribution.extend(["", "[Per-metric uncertainty with its sampling unit](data/metric_intervals.csv)"])
+    with card.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write("\n".join(attribution) + "\n")
     data = json.dumps(payload(summaries, labels or {}), sort_keys=True, allow_nan=False).replace("</", "<\\/")
     index = out / "index.html"
-    index.write_text(PAGE.replace("__DATA__", data), encoding="utf-8")
+    index.write_text(PAGE.replace("__DATA__", data), encoding="utf-8", newline="\n")
     return index
 
 
@@ -191,9 +201,17 @@ const COMPONENTS = Object.keys(D.labels).sort((a, b) => label(a).localeCompare(l
 function drawLeaderboard() {
   const body = document.getElementById("leaderboard-body");
   const rows = D.leaderboard.filter(r => r.utility !== null).sort((a, b) => b.utility - a.utility);
+  const partial = D.leaderboard.filter(r => r.coverage_status === "partial");
+  function showPartial() {
+    if (!partial.length) return;
+    html("h3", "Partial coverage (unranked)", body);
+    partial.forEach(r => html("p", label(r.component) + ": " + r.datasets + " of " +
+      (r.eligible_datasets ?? "unknown") + " eligible datasets, observed utility " + fmt(r.observed_utility, 4), body));
+  }
   if (!rows.length) {
     note(body, "Not yet measured: the primary utility needs B1 score records written from out-of-fold predictions. " +
       "Status of the aggregate: " + D.headline.status + ". Behaviour and cost are shown in the other views.");
+    showPartial();
     return;
   }
   body.innerHTML = "";
@@ -219,31 +237,47 @@ function drawLeaderboard() {
     [label(r.component), fmt(r.utility, 4), `[${fmt(r.ci_low, 4)}, ${fmt(r.ci_high, 4)}]`, r.datasets,
      fmt(r.beats_best_structured_rate, 2), fmt(r.gain_over_frozen_embeddings, 4), fmt(r.tar_gain_share, 2)].forEach(v => html("td", v, tr));
   });
+  showPartial();
 }
 
 // -- model profiles ----------------------------------------------------------------------
 function drawProfile() {
   const body = document.getElementById("profile-body"); body.innerHTML = "";
   const model = document.getElementById("profile-model").value;
+  const record = D.models.find(r => r.component === model);
+  if (record) {
+    Object.entries(record).filter(([k, v]) => k.startsWith("gate_") && v !== "campaign_gate" && v !== "no_record")
+      .forEach(([k, v]) => html("p", "Gate " + k.slice(5) + " · " +
+        ({accepted: "independently verified", self_reported: "self-reported", not_accepted: "not accepted"}[v] || v), body));
+  }
   const measures = Object.values(MEASURES).filter(m => m.has);
   const W = 900, row = 58, left = 230, right = 40, H = measures.length * row + 10;
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Model profile" }, body);
   measures.forEach((m, i) => {
     const y = 10 + i * row + 22;
-    const vals = Object.entries(m.values).filter(([, v]) => v !== null && v !== undefined);
-    const nums = vals.map(([, v]) => v);
-    const [lo, hi] = m.log ? [Math.min(...nums) / 1.3, Math.max(...nums) * 1.3] : extent(nums);
+    const vals = Object.entries(m.values).filter(([, value]) => Number.isFinite(value));
+    const measured = vals.map(([, value]) => value);
+    const bounds = Object.fromEntries(D.behaviour.filter(r => r.axis === m.key && r.value !== null)
+      .map(r => [r.component, [r.ci_low, r.ci_high]]));
+    const domain = [...measured, ...Object.values(bounds).flat().filter(Number.isFinite)];
+    const [lo, hi] = m.log ? [Math.min(...domain) / 1.3, Math.max(...domain) * 1.3] : extent(domain);
     const x = scale(lo, hi, left, W - right, m.log);
+    const ci = bounds[model];
+    if (ci && ci.every(Number.isFinite)) {
+      const interval = el("line", { x1: x(ci[0]), x2: x(ci[1]), y1: y, y2: y,
+        stroke: color(model), "stroke-width": 3 }, svg);
+      el("title", {}, interval, "Dataset bootstrap interval: " + fmt(ci[0], 4) + " to " + fmt(ci[1], 4));
+    }
     const arrow = m.better === "higher" ? "→ better" : "← better";
     el("text", { x: 0, y: y - 4 }, svg, m.name);
     el("text", { x: 0, y: y + 12, class: "tick" }, svg, arrow + (m.log ? " (log)" : ""));
     el("line", { x1: left, x2: W - right, y1: y, y2: y, class: "grid" }, svg);
     vals.forEach(([c, v]) => { if (c !== model) el("title", {}, el("circle", { cx: x(v), cy: y, r: 4, fill: "var(--muted)", opacity: 0.45 }, svg), `${label(c)}: ${fmt(v, 4)}`); });
     const mine = m.values[model];
-    if (mine !== null && mine !== undefined) {
+    if (Number.isFinite(mine)) {
       el("circle", { cx: x(mine), cy: y, r: 7, fill: color(model), stroke: "var(--bg)", "stroke-width": 1.5 }, svg);
-      const sorted = nums.slice().sort((a, b) => m.better === "higher" ? b - a : a - b);
-      el("text", { x: x(mine), y: y - 12, "text-anchor": "middle" }, svg, `${fmt(mine, m.log ? 0 : 3)} (rank ${sorted.indexOf(mine) + 1}/${nums.length})`);
+      const rank = 1 + measured.filter(v => m.better === "higher" ? v > mine : v < mine).length;
+      el("text", { x: x(mine), y: y - 12, "text-anchor": "middle" }, svg, `${fmt(mine, m.log ? 0 : 3)} (rank ${rank}/${measured.length})`);
     } else {
       el("text", { x: W - right, y: y - 8, "text-anchor": "end", class: "tick" }, svg, "not measured for this model");
     }

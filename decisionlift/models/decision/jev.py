@@ -13,7 +13,7 @@ def _client(settings, *, allow_network=False):
 def _campaign(argv):
     from decisionlift.features.extraction.hosted import main
 
-    return main(argv)
+    return main(argv, transport_factory=_client)
 
 
 HOSTED_BACKEND = HostedBackend("jev", _client, _campaign)

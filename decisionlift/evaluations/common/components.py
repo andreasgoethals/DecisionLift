@@ -20,6 +20,28 @@ COMBINATION = {"pca_scope": "per_column", "pca_components": 32}
 LABEL_TRAINED_KINDS = ("encoders", "embedders", "decision")
 
 
+def dataset_scope(cohort: str) -> tuple[str, ...]:
+    """Resolve the dataset membership of either a registered campaign or the pinned release."""
+    if cohort == "registered":
+        return tuple(registry.datasets(selected=True))
+    from decisionlift import suites
+
+    return tuple(suites.load().datasets)
+
+
+def representation_scope(cohort: str) -> tuple[list[str], list[str]]:
+    """Match the two lists consumed by a campaign, its preflight and its acceptance check."""
+    frozen, trained = embedders(), label_trained_encoders()
+    if cohort == "registered":
+        return frozen, trained
+    from decisionlift.core.utils.config import load_yaml
+
+    release_frozen, release_trained = (list(load_yaml(phase)["encoders"]) for phase in ("B2", "B3"))
+    if not set(release_frozen) <= set(frozen) or not set(release_trained) <= set(trained):
+        raise ValueError("The release requires an unregistered encoder")
+    return release_frozen, release_trained
+
+
 def embedders() -> list[str]:
     """Every zero-shot embedder, in declared order (B2, B3 probes, B0 contracts)."""
     return list(registry.select("embedders", training="zero_shot"))

@@ -45,8 +45,8 @@ def test_normalisation_closes_share_of_headroom_for_auc_and_r2():
     assert gains.loc[("decision/joint/jev", "BIN_A"), "gain"] == pytest.approx(0.5)
     # R² below zero has more than one unit of headroom; the ceiling is still 1.
     assert gains.loc[("decision/joint/jev", "REG_A"), "gain"] == pytest.approx(0.5)
-    perfect = aggregate.dataset_gains(frame(arm("BIN_A", baseline=1.0, augmented=0.99)), eps=0.1)
-    assert perfect.gain.iloc[0] == pytest.approx(-0.1)
+    with pytest.raises(ValueError, match="clipping is unsupported"):
+        aggregate.dataset_gains(frame(arm("BIN_A", baseline=1.0, augmented=0.99)), eps=0.1)
 
 
 def test_datasets_have_equal_weight_regardless_of_fold_rows():

@@ -11,8 +11,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-
 # -- storage roots (stdlib only; paths.py calls these while importing) ---------------------
+STAGING_ALIASES = ("VSC_PROJECT_ROOT", "VSC_STAGING_ROOT")
+
+
 def matches_environment(environ) -> bool:
     keys = ("VSC_DATA", "VSC_SCRATCH_GPFS1", "VSC_PROJECT_ROOT", "VSC_STAGING_ROOT")
     return any(environ.get(k) for k in keys) or environ.get("SLURM_CLUSTER_NAME") in {"mindwell", "wice"}
@@ -133,6 +135,18 @@ def staging_environment(root):
     from decisionlift.platform.vsc import scratch_stage
 
     return scratch_stage.staging_environment(root)
+
+
+def representation_inputs():
+    """Mindwell reads immutable representations directly from its native PROJECT allocation."""
+    from contextlib import nullcontext
+
+    from decisionlift.core.utils import paths
+
+    root = paths.durable_project_override()
+    if os.environ.get("SLURM_CLUSTER_NAME") == "mindwell" and supports_publication_root(root):
+        return staging_environment(root / paths.PROJECT_NAME)
+    return nullcontext()
 
 
 def control_runtime_marker() -> str:

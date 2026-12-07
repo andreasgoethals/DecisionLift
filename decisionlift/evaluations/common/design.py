@@ -5,6 +5,7 @@ import re
 
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import digest
+from decisionlift.features.pca import pca_grid as pca_grid
 
 
 def decision_scopes(main=None):
@@ -138,11 +139,3 @@ def cohort_record(cohort=None, *, main=None):
     versions = decision_versions(members)
     return {"decision_cohort": name, "decision_roster": members, "decision_models": len(members),
             "decision_model_versions": versions, "roster_sha256": digest(versions)}
-
-
-def pca_grid():
-    grid = load_yaml("B2")["pca_grid"]
-    expected = {"per_column": [32], "joint": [64]}
-    if grid != expected:
-        raise ValueError("PCA grid differs from the reviewed per-column PCA32 and joint PCA64 design")
-    return [(scope, k) for scope, dimensions in grid.items() for k in dimensions]

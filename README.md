@@ -57,14 +57,16 @@ The results have three layers. Bulk evidence stays on project storage. The small
 
 ## Adding a component
 
+The [submission guide](CONTRIBUTING.md) covers registering a plug-in, recording portable evidence and adding a participant to the results without rerunning existing models.
+
 Import the public component interfaces and score types from `decisionlift.api`. Define a component in the matching package or an external plug-in. `python -m decisionlift list` shows its origin. Gate 0 checks the interface, capabilities and release pins. Execution also needs the component’s implementation, its inputs and any platform qualification required by the study.
 
 Every model component declares uniform capability flags ([`capabilities.py`](decisionlift/core/capabilities.py)): `access` (`open_weight` or `api`), `training` (`zero_shot` or `label_trained`) and optional extras such as `hidden_states`. A label-trained representation exposes `fit(dataset, fold)` and is fitted inside each outer training partition. B0 reads its vector width before PCA from `dimension` or `output_dimension(dataset_id)`. B1 selects zero-shot decision models, B2 selects frozen embedders, and B3 selects label-trained representations. Each published cohort pins the members used for its comparisons. An external decision model can publish a `feature_selector` with the exact provider, model, version, question bank, question variant and settings digest of its saved features. The same recipe is used for fitting, scoring and B0 review. An explicit suite selector takes precedence.
 
 - **Dataset**: `decisionlift/datasets/<name>.py` with `DATASET`, whose `meta` is a `DatasetMeta` (source and revision, task, target, text columns, original classes with sourced meanings, licence, split protocol) and whose `load()` returns the rows.
 - **Decision model**: `decisionlift/models/decision/<name>.py` with `MODEL`, usually an instance of a shared runtime family in `_families.py`. The optional `hidden_states` capability (`decisionlift/core/capabilities.py`) declares exposed internal states; no release model declares it.
-- **Embedder**: `decisionlift/models/embedders/<name>.py` with `EMBEDDER`. Implement `open_encoder(settings)` to return a runner with `embed(texts)`. The exploratory B2 plan picks it up, and B3 can train a classifier on its cached vectors.
-- **Label-trained encoder**: `decisionlift/models/encoders/<name>.py` with `ENCODER` (`source` embedder or decision_model). The exploratory B3 plan includes registered label-trained encoders and fits each through its `fit` interface inside the outer training partition. TAR is the release encoder.
+- **Embedder**: `decisionlift/models/embedders/<name>.py` with `EMBEDDER`. Implement `open_encoder(settings)` to return a runner with `embed(texts)`. The default B2 plan includes it, and B3 can train a classifier on its cached vectors.
+- **Label-trained encoder**: `decisionlift/models/encoders/<name>.py` with `ENCODER` (`source` embedder or decision_model). The default B3 plan includes registered label-trained encoders and fits each through its `fit` interface inside the outer training partition. TAR is the release encoder.
 - **Predictor**: `decisionlift/models/predictors/<name>.py` with `PREDICTOR`, or `decisionlift/models/native/<name>.py` with `SYSTEM` for raw-text systems.
 
 **Without forking.** Another project adds any of these, as well as evaluations (`EVALUATION`) and suites (`SUITE`), in its own repository. It can declare an entry point in the `decisionlift.plugins` group of its package; each entry point identifies a plug-in module or package. Or it can point `--include <dir>` / `DECISIONLIFT_PLUGINS` at a directory of plug-in files. Name collisions fail loudly, and `list` shows each external component's origin.

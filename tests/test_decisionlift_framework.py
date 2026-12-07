@@ -225,6 +225,23 @@ def test_a_toy_dataset_and_decision_model_are_discovered_and_pass_the_gates(plug
     assert "toy_decider" in registry.evaluation("A1").components()["decision"]
 
 
+def test_external_standalone_dataset_and_model_get_b1_arms_without_mutating_the_signed_contract(plugin_folder):
+    from decisionlift.evaluations.B.B1 import plan
+    from decisionlift.evaluations.common.acceptance import evaluation_identity
+
+    frozen_identity = evaluation_identity()
+    plugin_folder("datasets", "toy_reviews", TOY_DATASET.replace("selected=False", "selected=True"))
+    plugin_folder("decision", "toy_decider", TOY_DECISION_MODEL)
+    assert frozen_identity == evaluation_identity()
+    from decisionlift.evaluations.common import components
+
+    assert "BIN_TEXT_TOY_REVIEWS" not in components.dataset_scope("open_weight")
+    assert "BIN_TEXT_TOY_REVIEWS" in components.dataset_scope("registered")
+    selected = [a for a in plan()["arms"] if a.get("provider") == "toy_decider" and a["dataset_id"] == "BIN_TEXT_TOY_REVIEWS"]
+    assert selected and all(a["width_status"] == "deferred_until_load" for a in selected)
+    assert all(a["dataset_id"] != "BIN_TEXT_TOY_REVIEWS" for a in plan("open_weight")["arms"])
+
+
 def test_a_broken_toy_decision_model_fails_the_gates(plugin_folder):
     plugin_folder("decision", "toy_broken", "class Broken:\n    name = 'toy_broken'\n\n\nMODEL = Broken()\n")
     problems = registry.evaluation("0").plan()["problems"]
@@ -245,8 +262,8 @@ def test_a_toy_embedder_and_label_trained_encoder_enter_b2_and_b3_without_dispat
     from decisionlift.evaluations.B import B2, B3
     from decisionlift.evaluations.common import features
 
-    assert "toy_embedder" not in {a.get("encoder") for a in B2.plan()["arms"]}
-    b2 = B2.plan("registered")
+    assert "toy_embedder" not in {a.get("encoder") for a in B2.plan("all")["arms"]}
+    b2 = B2.plan()
     b3 = B3.plan("registered")
     assert "toy_embedder" in b2["embedders"] and "toy_adapted_decider" in b3["label_trained"]
     b2_embedders = {a.get("encoder") for a in b2["arms"] if a["feature_set"] in features.EMBEDDING_FEATURE_SETS}
@@ -260,6 +277,10 @@ def test_a_toy_embedder_and_label_trained_encoder_enter_b2_and_b3_without_dispat
 
     from decisionlift.evaluations.common import components, predictor_contracts, qualification
 
+    release_frozen, release_trained = components.representation_scope("open_weight")
+    assert "toy_embedder" not in release_frozen and "toy_adapted_decider" not in release_trained
+    extended_frozen, extended_trained = components.representation_scope("registered")
+    assert "toy_embedder" in extended_frozen and "toy_adapted_decider" in extended_trained
     dataset_id = "BIN_TEXT_FAKE_JOB_POSTING"
     arms = [arm for arm in b2["arms"] + b3["arms"] if arm["model"] == "linear" and arm["dataset_id"] == dataset_id]
     profiles = qualification.profile_plan(arms, cohort="registered")
@@ -550,7 +571,10 @@ def test_cli_run_passes_arguments_after_the_separator(monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", lambda command, check: seen.setdefault("c", command) and Done())
     assert cli.main(["run", "A2", "--", "--pilot", "--plan"]) == 0
-    assert seen["c"][1:] == ["-m", "decisionlift.evaluations.A.hosted_robustness", "--pilot", "--plan"]
+    assert seen["c"][1:] == ["-m", "decisionlift.evaluations.A.robustness", "--pilot", "--plan"]
+    seen.clear()
+    assert cli.main(["run", "A2", "--entry", "hosted_robustness", "--", "--pilot"]) == 0
+    assert seen["c"][2] == "decisionlift.evaluations.A.hosted_robustness"
 
 
 def test_cli_collect_on_fresh_results_root(tmp_path):

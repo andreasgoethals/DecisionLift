@@ -51,7 +51,7 @@ PACKAGES = {
                      "decisionlift.evaluations.B"), "EVALUATION"),
 }
 #: Attribute of an external module -> kind (the built-in attributes plus suites).
-ATTRIBUTES = {attribute: kind for kind, (_, attribute) in PACKAGES.items()} | {"SUITE": "suites"}
+ATTRIBUTES = {attribute: kind for kind, (_, attribute) in PACKAGES.items()} | {"SUITE": "suites", "INTERVENTION": "interventions"}
 #: Kinds whose plug-ins are models (listed by `python -m decisionlift list`).
 MODEL_KINDS = ("decision", "embedders", "encoders", "predictors", "native")
 #: Capability kind name of each registry kind (`decisionlift.core.capabilities`).
@@ -199,6 +199,8 @@ def external_modules() -> list[tuple[str, object]]:
 # -- discovery -------------------------------------------------------------------------------
 def _add(found: dict, kind: str, plugin, origin: str) -> None:
     name = plugin_name(plugin)
+    if name in found and found[name] is plugin:
+        return
     if name in found:
         raise ValueError(f"Two {kind} plug-ins share the name {name!r}: "
                          f"{_ORIGINS.get((kind, name), 'built in')} and {origin}")
@@ -208,6 +210,15 @@ def _add(found: dict, kind: str, plugin, origin: str) -> None:
         problems = validate(plugin, CAPABILITY_KIND[kind])
         if problems:
             raise ValueError(f"{origin}: " + "; ".join(problems))
+    required = {
+        "datasets": ("load",), "hosted": ("open_client", "campaign"),
+        "interventions": ("eligible", "transform", "align"),
+        "evaluations": ("version", "components", "plan"), "predictors": ("build",), "native": ("build",),
+        "decision": ("predict",), "embedders": ("open_encoder",) if getattr(plugin, "training", None) != "label_trained" else (),
+    }
+    missing = [method for method in required.get(kind, ()) if not callable(getattr(plugin, method, None))]
+    if missing:
+        raise ValueError(f"{origin}: {name} is missing {', '.join(missing)}")
     found[name] = plugin
     _ORIGINS[(kind, name)] = origin
 
@@ -275,6 +286,16 @@ def select(*kinds: str, **flags) -> dict:
                     raise ValueError(f"Component name {name!r} is used by two selected kinds")
                 selected[name] = plugin
     return selected
+
+
+def component_revision(plugin, *, required: bool = False) -> str:
+    """The release identity used by both the prediction producer and the scorer."""
+    revision = getattr(plugin, "version", None) or getattr(plugin, "revision", None)
+    if revision is None:
+        revision = ""
+    if not isinstance(revision, str) or (required and not revision.strip()):
+        raise ValueError(f"{plugin.name} must declare a non-empty component revision to publish measurements")
+    return revision
 
 
 def component(name: str, *kinds: str):
@@ -387,7 +408,8 @@ def _collections() -> dict:
 def _catalogues(method: str) -> dict:
     collections = _collections()
     docs = [getattr(c, method)() for c in collections.values()]
-    if len(docs) == 1:
+    standalone = [d for d in datasets().values() if getattr(d, "collection", None) is None]
+    if len(docs) == 1 and not standalone:
         return docs[0]
     semantics = method == "semantics"
     entries = {} if semantics else []
@@ -404,7 +426,28 @@ def _catalogues(method: str) -> dict:
         if semantics:
             entries.update(doc["datasets"])
         else:
-            entries.extend(doc["datasets"])
+            for entry in doc["datasets"]:
+                if "paper_summary" not in entry:
+                    meta = datasets()[entry["id"]].meta
+                    width = len(meta.non_text_columns) if meta.non_text_columns is not None else None
+                    entry = {**entry, "paper_summary": {"rows": meta.rows, "text_columns": len(meta.text_columns),
+                                                        "non_text_columns": width}}
+                entries.append(entry)
+    for dataset in standalone:
+        meta = dataset.meta
+        if meta.name in seen:
+            raise ValueError(f"Dataset {meta.name} already belongs to a collection")
+        seen.add(meta.name)
+        if semantics:
+            entries[meta.name] = {"task_type": meta.task_type, "target": meta.target,
+                                  "dataset_display_name": meta.display_name,
+                                  "classes": [vars(value).copy() for value in meta.classes]}
+        else:
+            width = len(meta.non_text_columns) if meta.non_text_columns is not None else None
+            entries.append({"id": meta.name, "name": meta.display_name, "collection": meta.collection,
+                            "revision": meta.revision, "source": meta.source, "text_columns": list(meta.text_columns),
+                            "paper_summary": {"text_columns": len(meta.text_columns),
+                                              "non_text_columns": width, "rows": meta.rows}})
     return {"collections": sources, "datasets": entries}
 
 
@@ -442,4 +485,8 @@ def selected_entries(catalog: dict, cfg: dict) -> list[dict]:
     known = {entry["id"] for entry in catalog["datasets"]}
     if excluded - known:
         raise ValueError(f"Unknown excluded datasets: {sorted(excluded - known)}")
-    return [entry for entry in catalog["datasets"] if entry["id"] not in excluded]
+    included = set(cfg.get("dataset_selection", {}).get("include", known))
+    if included - known:
+        raise ValueError(f"Unknown included datasets: {sorted(included - known)}")
+    selected = included - excluded
+    return [entry for entry in catalog["datasets"] if entry["id"] in selected]

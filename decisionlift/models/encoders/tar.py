@@ -10,6 +10,7 @@ import os
 import sys
 import time
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from uuid import uuid4
 
@@ -71,7 +72,7 @@ def rekey_manifest(folder, old_adapter_source, *, apply=False):
     """Re-key one TAR bundle whose recipe holds an earlier `adapter_source` (layout v4).
 
     Only `recipe.adapter_source` and the manifest checksum change; the vectors, adapter and
-    file hashes are unchanged. The current value is this file's SHA-256 on this machine.
+    file hashes are unchanged. The current value is the declared adapter source for the fitted bundles.
     """
     path = Path(folder) / "manifest.json"
     body = json.loads(path.read_text())
@@ -154,7 +155,7 @@ def prepare(dataset, fold, *, execute=False):
     if not execute or cfg["prepare_enabled"] is not True:
         raise RuntimeError("Explicit TAR preparation authorization/configuration is required")
     from decisionlift.core.platform import check_if_present
-    from decisionlift.evaluations.common.qualification import execution_runtime
+    from decisionlift.core.provenance import execution_runtime
 
     check_if_present()
     runtime = execution_runtime()
@@ -162,7 +163,7 @@ def prepare(dataset, fold, *, execute=False):
             or not os.environ.get("SLURM_JOB_ID") or os.environ.get("SLURM_CLUSTER_NAME") != "mindwell"):
         raise RuntimeError("TAR training requires the reviewed Mindwell allocation")
     runtime["provider"] = "e5_tar"
-    from decisionlift.evaluations.common.protocol import shared_splits
+    from decisionlift.core.splits import shared_splits
 
     split = shared_splits(dataset, seed=cfg["random_seed"], folds=5)
     folder = paths.require_project_output(directory(dataset.metadata.dataset_id, fold))
@@ -263,8 +264,8 @@ def pca_path(dataset_id):
 
 
 def prepare_pca(dataset, fold):
-    from decisionlift.evaluations.common.design import pca_grid
-    from decisionlift.evaluations.common.protocol import shared_splits
+    from decisionlift.core.splits import shared_splits
+    from decisionlift.features.pca import pca_grid
 
     split = shared_splits(dataset, seed=load_yaml("B3")["random_seed"], folds=5)
     body = read_bundle(dataset, split, fold)
@@ -279,9 +280,8 @@ def prepare_pca(dataset, fold):
 
 def validate_dataset(dataset, *, fold_number=None):
     """B0 requires all outer adapters, their real runtime evidence and both PCA recipes."""
-    from decisionlift.evaluations.common.design import pca_grid
-    from decisionlift.evaluations.common.protocol import shared_splits
-    from decisionlift.features.pca import pca_cache
+    from decisionlift.core.splits import shared_splits
+    from decisionlift.features.pca import pca_cache, pca_grid
 
     split = shared_splits(dataset, seed=load_yaml("B3")["random_seed"], folds=5)
     artifacts, keys = [], []
@@ -392,6 +392,19 @@ class TarEncoder:
     order: int = 1
     access: str = "open_weight"
     training: str = "label_trained"
+
+    @cached_property
+    def revision(self) -> str:
+        """Identify the adaptation recipe shared by folds; each bundle also pins its fitted weights."""
+        from decisionlift.core.provenance import config_version
+
+        cfg = load_yaml("B3")
+        keys = ("base_encoder", "upstream_commit", "training_row_cap", "validation", "text_input",
+                "text_length_policy", "missing_text", "coordinate_standardization", "random_seed",
+                "binary_threshold_policy", "inner_encoder_refits")
+        return digest({"contract": "decisionlift.tar.v1", "adapter": ADAPTER_SOURCE,
+                       "checkpoint": encoder_config(cfg["base_encoder"])["revision"],
+                       "recipe_version": config_version("B3"), "training": {key: cfg[key] for key in keys}})
 
     def output_dimension(self, dataset_id: str) -> int:
         from decisionlift.core.registry import embedder

@@ -1,0 +1,28 @@
+name: Verify public benchmark results
+on:
+  pull_request:
+    paths:
+      - 'decisionlift/**'
+      - 'results/**'
+      - 'config/**'
+      - 'pyproject.toml'
+      - 'setup.py'
+      - '.github/workflows/results.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install '.[control]'
+      - run: python -m decisionlift verify --suite decisionlift-v1 --records-only
+      - run: python -m decisionlift collect --suite decisionlift-v1
+      - run: python -m decisionlift report --suite decisionlift-v1 --site "${{ runner.temp }}/decisionlift-site"
+      - name: Check published tables against the score records
+        run: git diff --exit-code -- 'results/*/summaries/*.csv' 'results/*/summaries/sources.json'

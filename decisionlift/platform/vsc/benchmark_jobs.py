@@ -20,15 +20,24 @@ import subprocess
 import sys
 from pathlib import Path
 
+from decisionlift.core.registry import predictor as registered_predictor
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import digest, write_json
 from decisionlift.evaluations.common import benchmark_sizing as sizing
 from decisionlift.evaluations.common.campaign import benchmark_plan, run_arm, task_cache
-from decisionlift.evaluations.common.predictors import CPU_ONLY_MODELS
+from decisionlift.evaluations.common.predictors import predictor_runtime_settings
 
 THREAD_VARIABLES = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
                     "NUMEXPR_NUM_THREADS", "BLIS_NUM_THREADS")
+
+
+def __getattr__(name):
+    if name == "CPU_ONLY_MODELS":
+        from decisionlift.evaluations.common import predictors
+
+        return predictors.CPU_ONLY_MODELS
+    raise AttributeError(name)
 
 
 def _dataset_rows():
@@ -53,9 +62,9 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
         model != "linear" or not profile_fold or profile_runtime not in {"DecisionLift", "linear"}
     ):
         raise ValueError("Only linear fold profiling can select the controller or linear predictor image")
-    runtime = load_yaml("B1/models")["models"][model]["runtime"]
+    runtime = predictor_runtime_settings(model)
     gpu = runtime["device"].startswith("cuda")
-    if model in CPU_ONLY_MODELS and gpu:
+    if registered_predictor(model).cpu_only and gpu:
         raise ValueError(f"{model} is a CPU-node predictor; its runtime must not request CUDA")
     threads = int(runtime.get("threads", 8))
     route = gpu_profile(profile, runtime=model)
@@ -75,7 +84,7 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
     if profile_fold:
         from decisionlift.evaluations.common.qualification import profile_plan
 
-        arms = profile_plan(arms)
+        arms = profile_plan(arms, cohort=cohort)
     excluded = [a for a in candidates if not eligible_arm(a)]
     if not arms:
         raise ValueError("No supported arms for this phase/model")
@@ -370,10 +379,14 @@ def run_arms(body, task, worker=0):
         for arm in mine:
             try:
                 scope = {"outer_fold": task["outer_fold"]} if "outer_fold" in task else {}
-                run_arm(arm, allow_model_runs=True, profile=body["profile_fold"], **scope)
+                run_arm(arm, allow_model_runs=True, profile=body["profile_fold"],
+                        **({"cohort": body["cohort"]} if "cohort" in body else {}), **scope)
             except Exception as exc:  # run_arm already wrote the failure manifest.
+                import traceback
+
+                frames = [(Path(f.filename).name, f.name, f.lineno) for f in traceback.extract_tb(exc.__traceback__)]
                 failures.append({"arm": arm, "error_type": type(exc).__name__})
-                print(json.dumps({"event": "arm_failed", "error_type": type(exc).__name__,
+                print(json.dumps({"event": "arm_failed", "error_type": type(exc).__name__, "stack": frames,
                                   "dataset_id": arm.get("dataset_id"),
                                   "feature_set": arm.get("feature_set"),
                                   "provider": arm.get("provider")}), flush=True)

@@ -5,7 +5,7 @@ import numpy as np
 MINIMUM_HEADROOM = 0.02
 
 
-def dataset_bootstrap(values, *, resamples: int, seed: int, statistic=np.mean, level: float = .95):
+def dataset_bootstrap(values, *, resamples: int, seed: int | np.random.Generator, statistic=np.mean, level: float = .95):
     """Percentile interval resampling finite, equally weighted dataset measurements."""
     if resamples < 1 or not 0 < level < 1:
         raise ValueError("A bootstrap requires positive draws and a confidence level between zero and one")

@@ -143,10 +143,23 @@ def subsample_specification(parent, labels, size, draw, *, seed, classes=None):
     return {**body, "split_id": digest(body)}
 
 
-def data_efficiency_arms(entries, models, providers, cfg=None):
+def data_efficiency_arms(entries, models, providers, cfg=None, *, registered=False):
     """Plan rows of the B5 grid (one row = dataset x predictor x arm x size x draw)."""
     cfg = cfg or config()
-    membership = curve_membership(entries, cfg)
+    if registered:
+        # External datasets may have different sizes. Include only feasible training budgets.
+        membership = {}
+        for entry in entries:
+            count = entry["paper_summary"]["rows"]
+            if count is None:
+                membership[entry["id"]] = []
+                continue
+            available = min_training_rows(count)
+            extended = cfg["curves"]["extended"]
+            sizes = extended["sizes"] if available >= extended["min_training_rows"] else cfg["curves"]["main"]["sizes"]
+            membership[entry["id"]] = [size for size in sizes if size <= available]
+    else:
+        membership = curve_membership(entries, cfg)
     arms_cfg = cfg["arms"]
     rows = []
     for entry in entries:
