@@ -83,16 +83,15 @@ def evaluation_identity():
 
 def decision_input_identity(providers):
     """Bind the scoped selectors and artifact pins, including inherited per-phase overrides."""
-    from decisionlift.evaluations.common.design import decision_versions
+    from decisionlift.evaluations.common.design import decision_versions, feature_selector_recipe
 
     scoped = {}
     for phase in ("B1", "B2", "B3",
                   "B4", *GROUP_B_CONFIGS):
         config = load_yaml(phase)
-        selectors = config.get("feature_selectors", {})
         pins = config.get("dataset_feature_artifacts", {})
         scoped[phase] = {
-            "selectors": {p: selectors.get(p) for p in providers},
+            "selectors": {p: feature_selector_recipe(config, p) for p in providers},
             "pins": {dataset: {p: items[p] for p in providers if p in items}
                      for dataset, items in pins.items() if any(p in items for p in providers)},
         }

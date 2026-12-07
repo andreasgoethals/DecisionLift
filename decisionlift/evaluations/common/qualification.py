@@ -6,6 +6,7 @@ import math
 import os
 import platform
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 from uuid import uuid4
 
@@ -52,9 +53,9 @@ def kumo_override_arm(arms):
 
 
 def decision_selector(config, provider, dataset_id=None):
-    from decisionlift.evaluations.common.design import decision_versions
+    from decisionlift.evaluations.common.design import decision_versions, feature_selector_recipe
 
-    recorded = config["feature_selectors"].get(provider)
+    recorded = feature_selector_recipe(config, provider)
     selector = dict(recorded or {})
     settings_by_dataset = selector.pop("settings_sha256_by_dataset", {})
     if dataset_id in settings_by_dataset:
@@ -106,7 +107,7 @@ def profile_plan(arms=None, *, cohort="all"):
     rows = {e["id"]: e["paper_summary"]["rows"] for e in load_catalog()["datasets"]}
     paid_providers = set(decision_providers("paid"))
     semantics = semantics_catalog()["datasets"]
-    encoders = load_yaml("feature_creation/embedding_models")["models"]
+    representation_width = cache(components.representation_width)
     groups, later = {}, {}
     candidates = benchmark_plan(cohort=cohort) if arms is None else arms
     for arm in candidates:
@@ -128,7 +129,7 @@ def profile_plan(arms=None, *, cohort="all"):
             return arm["predictor_columns"]
 
         def encoder_width(arm):
-            return encoders[arm["encoder"].removesuffix("_tar")]["dimensions"] if arm.get("encoder") else 0
+            return representation_width(arm["encoder"], arm["dataset_id"]) if arm.get("encoder") else 0
 
         def tall(arm):
             return height(arm), width(arm), encoder_width(arm)
@@ -169,7 +170,7 @@ def profile_plan(arms=None, *, cohort="all"):
             elif arm["phase"] == "B3" and arm.get("probe_view"):
                 family = (arm["encoder"], arm["probe_view"])
             elif arm["phase"] == "B3":  # TAR alone per recipe, and TAR + decision "both"
-                family = (arm["feature_set"], arm["pca_scope"])
+                family = (arm["feature_set"], arm["encoder"], arm["pca_scope"])
             else:
                 continue
             key = (rows[arm["dataset_id"]], arm["dataset_id"], arm.get("provider") or "")

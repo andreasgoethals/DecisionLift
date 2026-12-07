@@ -92,7 +92,7 @@ def relation(left, right, seed, permutations=19):
 
 
 def geometry_protocol(dataset_id, source, cfg, main, members):
-    from decisionlift.evaluations.common.design import decision_versions
+    from decisionlift.evaluations.common.design import decision_versions, feature_selector_recipe
     from decisionlift.evaluations.common.qualification import (
         decision_artifact_pins,
         decision_selector,
@@ -101,7 +101,7 @@ def geometry_protocol(dataset_id, source, cfg, main, members):
     return {
         "source": source, "config": digest(cfg), "decision_model_versions": decision_versions(members),
         "implementation": versions("A3"),
-        "providers": {p: [decision_selector(main, p, dataset_id) if main["feature_selectors"].get(p) else None,
+        "providers": {p: [decision_selector(main, p, dataset_id) if feature_selector_recipe(main, p) else None,
                           decision_artifact_pins(main, dataset_id, p)] for p in members},
         "decision_roster": members,
     }

@@ -94,7 +94,13 @@ def validate(plugin, kind: str) -> list[str]:
             problems.append(f"{name}: access must be one of {ACCESS}")
         if getattr(plugin, "training", None) not in TRAINING:
             problems.append(f"{name}: training must be one of {TRAINING}")
-        if kind in REPRESENTATION_KINDS and getattr(plugin, "training", None) == "label_trained":
+        trained_representation = kind in REPRESENTATION_KINDS and getattr(plugin, "training", None) == "label_trained"
+        if kind == "embedder" or trained_representation:
+            width = getattr(plugin, "dimension", None)
+            variable_width = trained_representation and callable(getattr(plugin, "output_dimension", None))
+            if (type(width) is not int or width < 1) and not variable_width:
+                problems.append(f"{name}: declare a positive vector dimension or a label-trained output_dimension(dataset_id)")
+        if trained_representation:
             for method in ("fit", "read_bundle", "control", "representation", "validate_dataset"):
                 if not callable(getattr(plugin, method, None)):
                     problems.append(f"{name}: a label-trained component needs {method}()")

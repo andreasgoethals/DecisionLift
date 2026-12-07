@@ -5,7 +5,6 @@ Run each model in its separately prepared environment and allocated compute job.
 """
 
 import argparse
-import copy
 import json
 import os
 from uuid import uuid4
@@ -13,20 +12,20 @@ from uuid import uuid4
 import numpy as np
 import pandas as pd
 
+from decisionlift.core import registry
 from decisionlift.core.metadata import LoadedDataset, extract_metadata
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import digest, text_value, write_json
-from decisionlift.evaluations.common.design import pca_grid
+from decisionlift.evaluations.common.design import cohort_name, pca_grid
 from decisionlift.evaluations.common.features import (
     add_embeddings,
     add_text_presence,
     original_features,
 )
 from decisionlift.evaluations.common.predictors import (
-    MAIN_MODELS,
-    TEXT_MODELS,
     estimator_factory,
+    predictor_runtime_settings,
     predictor_settings_identity,
 )
 from decisionlift.evaluations.common.protocol import evaluate_cv, shared_splits
@@ -36,12 +35,11 @@ FIXTURE_CLASSES = {"binary": 2, "multiclass": 3, "wide_multiclass": 30, "regress
 CONTRACT_VERSION = 8
 
 
-def embedding_fixture_recipes():
-    from decisionlift.evaluations.common.components import embedders
+def embedding_fixture_recipes(cohort=None):
+    from decisionlift.evaluations.common.components import embedders, representation_width
 
-    encoders = embedders()
-    configs = load_yaml("feature_creation/embedding_models")["models"]
-    dimensions = sorted({configs[encoder]["dimensions"] for encoder in encoders})
+    encoders = embedders() if cohort_name(cohort) == "registered" else load_yaml("B2")["encoders"]
+    dimensions = sorted({representation_width(encoder) for encoder in encoders})
     return [
         (f"embedding_{width}_{scope}_pca_{count}", width, scope, count)
         for width in dimensions
@@ -66,9 +64,10 @@ def rejected_class_counts(model):
 
 
 def required_fixture_cases(model):
+    native = registry.predictor(model).family == "text"
     cases = (
         ("original_text",)
-        if model in TEXT_MODELS
+        if native
         else (
             "non_text",
             "decision_per_column",
@@ -86,7 +85,7 @@ def required_fixture_cases(model):
             ("regression", 0),
         )
         for case in (cases + (("decision_per_column_probabilities",)
-                              if task == "regression" and model not in TEXT_MODELS else ()))
+                              if task == "regression" and not native else ()))
     }
 
 
@@ -134,7 +133,7 @@ def fixtures(model=None):
 def feature_cases(dataset, model):
     """Real adapter tests with explicitly synthetic vectors; no encoder/API execution."""
     original = original_features(dataset)
-    if model in TEXT_MODELS:
+    if registry.predictor(model).family == "text":
         yield "original_text", original, None
         return
     base = add_text_presence(original.drop(columns=list(dataset.metadata.text_columns)), dataset)
@@ -235,7 +234,7 @@ def run(model, *, execute=False):
         raise RuntimeError("Enable bounded predictor tests explicitly before execution")
     if paths.on_vsc() and not os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Predictor tests belong in a compute allocation")
-    settings = copy.deepcopy(load_yaml("B1/models")["models"][model]["runtime"])
+    settings = predictor_runtime_settings(model)
     settings["threads"] = min(
         settings["threads"], int(os.environ.get("SLURM_CPUS_PER_TASK", settings["threads"]))
     )
@@ -454,7 +453,7 @@ def verify_published_fixtures(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", required=True, choices=MAIN_MODELS + TEXT_MODELS)
+    parser.add_argument("--model", required=True, choices=tuple(registry.predictors()))
     parser.add_argument("--execute", action="store_true")
     args = parser.parse_args()
     if args.execute:

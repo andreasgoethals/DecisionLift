@@ -88,7 +88,7 @@ def export_path(cohort=None) -> Path:
 
 def _release_selectors(roster=None):
     from decisionlift.evaluations.common.cohorts import cohort_record
-    from decisionlift.evaluations.common.design import decision_versions
+    from decisionlift.evaluations.common.design import decision_versions, feature_selector_recipe
     from decisionlift.evaluations.common.qualification import decision_selector
 
     members = cohort_record()["decision_roster"] if roster is None else roster
@@ -96,8 +96,8 @@ def _release_selectors(roster=None):
     out = {}
     for release in decision_versions(members):
         provider = release["provider"]
-        selector = decision_selector(main, provider) if main["feature_selectors"].get(provider) else {}
-        recorded = main["feature_selectors"].get(provider) or {}
+        recorded = feature_selector_recipe(main, provider) or {}
+        selector = decision_selector(main, provider) if recorded else {}
         out[provider] = {**release, "settings_sha256": selector.get("settings_sha256"),
                          "settings_sha256_by_dataset": recorded.get("settings_sha256_by_dataset", {})}
     return out

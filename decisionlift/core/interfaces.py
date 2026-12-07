@@ -149,7 +149,8 @@ class LabelTrainedEncoder(Protocol):
 
     `source` names what is adapted: an `embedder` (TAR adapts E5-small-v2) or, once
     implemented, a `decision_model` (an adapted decision model; no implementation yet).
-    `base` is the registered name of that embedder or decision model.
+    `base` is the registered name of that embedder or decision model. Declare the vector
+    width before PCA as a positive integer `dimension` or implement `output_dimension(dataset_id)`.
     """
 
     name: str  # Encoder ID of the representation stores.

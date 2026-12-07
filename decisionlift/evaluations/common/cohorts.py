@@ -50,13 +50,14 @@ def arm_recipe_id(recipe: dict) -> str:
 
 def cohort_recipes(recipes, scope, main):
     """Select shared controls and decisions produced by this release's registered versions."""
+    from decisionlift.evaluations.common.design import feature_selector_recipe
     from decisionlift.evaluations.common.features import decision_feature_set
 
     selectors = {}
     for version in scope["decision_model_versions"]:
         provider = version["provider"]
         registered = {k: version[k] for k in ("provider", "model", "version")}
-        explicit = main.get("feature_selectors", {}).get(provider) or {}
+        explicit = feature_selector_recipe(main, provider) or {}
         if any(k in explicit and explicit[k] != v for k, v in registered.items()):
             raise ValueError(f"The {provider} feature selector differs from the registered model or version")
         selectors[provider] = {**registered, **explicit}

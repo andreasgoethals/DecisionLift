@@ -78,6 +78,19 @@ def decision_providers(cohort="all", main=None):
     return tuple(provider for provider in scopes[cohort] if provider not in adapted)
 
 
+def feature_selector_recipe(config: dict, provider: str) -> dict | None:
+    """Explicit study pins take precedence over a decision plug-in’s published feature recipe."""
+    selectors = config.get("feature_selectors", {})
+    if provider in selectors:
+        return selectors[provider]
+    from decisionlift.core.registry import decision_models
+
+    recipe = getattr(decision_models().get(provider), "feature_selector", None)
+    if recipe is not None and not isinstance(recipe, dict):
+        raise ValueError(f"{provider} must declare its feature_selector as a mapping")
+    return recipe
+
+
 def decision_versions(providers):
     """Pinned producer identities for a release, including adapter/base checkpoints."""
     from decisionlift.core.registry import decision_model

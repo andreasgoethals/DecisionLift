@@ -393,6 +393,11 @@ class TarEncoder:
     access: str = "open_weight"
     training: str = "label_trained"
 
+    def output_dimension(self, dataset_id: str) -> int:
+        from decisionlift.core.registry import embedder
+
+        return embedder(self.base).dimension
+
     def fit(self, dataset, fold, *, execute=False):
         return prepare(dataset, fold, execute=execute)
 

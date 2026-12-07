@@ -17,6 +17,7 @@ from decisionlift.core.provenance import versions
 from decisionlift.core.registry import (
     load_catalog,
     load_dataset,
+    predictor,
     selected_entries,
     semantics_catalog,
 )
@@ -51,6 +52,7 @@ from decisionlift.evaluations.common.predictors import (
     MAIN_MODELS,
     TEXT_MODELS,
     estimator_factory,
+    predictor_runtime_settings,
     predictor_settings_identity,
 )
 from decisionlift.evaluations.common.protocol import evaluate_cv, shared_splits
@@ -270,7 +272,7 @@ def prediction_artifact_spec(arm):
     itself (structured arms). The variant names the PCA scope and size, probe view, dropped
     text column or training-size draw, so every planned arm has its own artifact folder.
     """
-    from decisionlift.core.registry import discover, predictor
+    from decisionlift.core.registry import discover
 
     feature_set = arm["feature_set"]
     if arm.get("provider"):
@@ -329,14 +331,7 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
     if digest(arm) not in planned:
         raise ValueError("Arm is outside the selected datasets/models/feature combinations")
     _retain_representation(arm.get("provider"), arm.get("encoder"))
-    catalog = load_yaml("B1/models")
-    from decisionlift.core.registry import predictor
-
-    declared = catalog["models"].get(arm["model"])
-    runtime = declared["runtime"] if declared is not None else getattr(predictor(arm["model"]), "runtime_settings", None)
-    if not isinstance(runtime, dict) or not runtime.get("packages"):
-        raise ValueError(f"{arm['model']} must declare pinned runtime_settings for a benchmark fit")
-    settings = copy.deepcopy(runtime)
+    settings = predictor_runtime_settings(arm["model"])
     settings["threads"] = min(
         settings["threads"], int(os.environ.get("SLURM_CPUS_PER_TASK", settings["threads"]))
     )

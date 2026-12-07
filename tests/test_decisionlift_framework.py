@@ -109,6 +109,10 @@ class ToyAdaptedDecisionModel:
     name = "toy_adapted_decider"
     source = "decision_model"
     base = "toy_decider"
+
+    def output_dimension(self, dataset_id):
+        return 2 if dataset_id.startswith("BIN_") else 9
+
     order = 999
     access = "open_weight"
     training = "label_trained"
@@ -254,6 +258,61 @@ def test_a_toy_embedder_and_label_trained_encoder_enter_b2_and_b3_without_dispat
     probes = {a.get("encoder") for a in b3["arms"] if a["feature_set"] == features.SUPERVISED_PROBE}
     assert "toy_embedder" in probes
 
+    from decisionlift.evaluations.common import components, predictor_contracts, qualification
+
+    dataset_id = "BIN_TEXT_FAKE_JOB_POSTING"
+    arms = [arm for arm in b2["arms"] + b3["arms"] if arm["model"] == "linear" and arm["dataset_id"] == dataset_id]
+    profiles = qualification.profile_plan(arms, cohort="registered")
+    assert {arm["encoder"] for arm in profiles if arm["feature_set"] == features.TAR} == b3_trained
+    assert any(arm["encoder"] == "toy_embedder" for arm in profiles)
+    assert components.representation_width("toy_adapted_decider", dataset_id) == 2
+    assert components.representation_width("toy_adapted_decider", "MUL_TEXT_WINE_REVIEW") == 9
+    assert 8 in {width for _, width, _, _ in predictor_contracts.embedding_fixture_recipes("registered")}
+    assert 8 not in {width for _, width, _, _ in predictor_contracts.embedding_fixture_recipes("open_weight")}
+
+
+def test_an_external_decision_recipe_binds_saved_features_and_scientific_review(plugin_folder):
+    from decisionlift.evaluations.common.acceptance import decision_input_identity
+    from decisionlift.evaluations.common.qualification import decision_selector
+
+    plugin_folder("decision", "toy_decider", TOY_DECISION_MODEL)
+    component = registry.decision_model("toy_decider")
+    recipe = {"provider": component.name, "model": component.model, "version": component.version,
+              "question_bank_id": "bank", "question_variant": "original", "settings_sha256": "a" * 64,
+              "settings_sha256_by_dataset": {"an_example": "b" * 64}}
+    component.feature_selector = recipe
+    assert decision_selector({}, component.name, "an_example")["settings_sha256"] == "b" * 64
+    assert decision_selector({}, component.name, "another")["settings_sha256"] == "a" * 64
+    before = decision_input_identity((component.name,))
+    component.feature_selector = {**recipe, "settings_sha256": "c" * 64}
+    assert decision_input_identity((component.name,)) != before
+    pinned = {"feature_selectors": {component.name: recipe}}
+    assert decision_selector(pinned, component.name)["settings_sha256"] == "a" * 64
+    component.feature_selector = {**recipe, "version": "f" * 40}
+    with pytest.raises(ValueError, match="registered model or version"):
+        decision_selector({}, component.name)
+
+
+def test_b0_rejects_an_invalid_vector_width_before_execution(plugin_folder):
+    plugin_folder("embedders", "toy_embedder", TOY_EMBEDDER.replace("dimension = 8", "dimension = True"))
+    assert any("positive vector dimension" in problem for problem in checks.run(("embedders",)))
+
+
+def test_b0_uses_an_external_native_predictors_own_runtime_and_raw_text_contract(plugin_folder):
+    from decisionlift.evaluations.common import predictor_contracts, predictors
+
+    plugin_folder("native", "new_native", """
+from types import SimpleNamespace
+SYSTEM = SimpleNamespace(name="new_native", family="text", categories=None, cpu_only=True,
+                         order=201, access="open_weight", training="label_trained",
+                         runtime_settings={"threads": 2, "packages": {"example": "1.0"}},
+                         build=lambda task, settings, encoder, n_train: None)
+""")
+    settings = predictors.predictor_runtime_settings("new_native")
+    settings["packages"].clear()
+    assert predictors.predictor_runtime_settings("new_native")["packages"] == {"example": "1.0"}
+    assert {case for _, _, case in predictor_contracts.required_fixture_cases("new_native")} == {"original_text"}
+
 
 def test_the_release_b2_and_b3_plans_use_exactly_the_reviewed_components():
     b2 = registry.evaluation("B2").plan()
@@ -327,7 +386,7 @@ def test_a_suite_refuses_unregistered_datasets(tmp_path, monkeypatch):
 # -- uniform capabilities ------------------------------------------------------------------
 FOLD_METHODS = TOY_ENCODER[TOY_ENCODER.index("    def fit("):TOY_ENCODER.index("ENCODER =")]
 ADAPTED_DECISION_MODEL = TOY_DECISION_MODEL.replace('name = "toy_decider"', 'name = "toy_lora_decider"').replace(
-    'training = "zero_shot"', 'training = "label_trained"').replace(
+    'training = "zero_shot"', 'training = "label_trained"\n    dimension = 8').replace(
     "    def counter(self):", FOLD_METHODS + "    def counter(self):")
 
 

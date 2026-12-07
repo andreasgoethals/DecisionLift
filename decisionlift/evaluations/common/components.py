@@ -25,6 +25,19 @@ def embedders() -> list[str]:
     return list(registry.select("embedders", training="zero_shot"))
 
 
+def representation_width(name: str, dataset_id: str | None = None) -> int:
+    """Number of output coordinates per text field before fold-fitted PCA."""
+    plugin = registry.component(name, *LABEL_TRAINED_KINDS)
+    width_for = getattr(plugin, "output_dimension", None)
+    if dataset_id is not None and callable(width_for):
+        width = width_for(dataset_id)
+    else:
+        width = getattr(plugin, "dimension", None)
+    if type(width) is not int or width < 1:
+        raise ValueError(f"{name} must return a positive integer vector dimension for {dataset_id!r}")
+    return width
+
+
 def label_trained_encoders() -> list[str]:
     """Every label-trained representation component, in declared order (B3)."""
     return list(registry.select(*LABEL_TRAINED_KINDS, training="label_trained"))

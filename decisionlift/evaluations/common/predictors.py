@@ -17,7 +17,6 @@ import numpy as np
 import pandas as pd
 
 from decisionlift.core import registry
-from decisionlift.core import registry as _registry
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import canonical_json, digest, scalar
 from decisionlift.models.predictors.backends import (
@@ -40,7 +39,7 @@ from decisionlift.models.predictors.backends import (
 )
 
 # Derived from the predictor plug-ins (decisionlift/models/predictors/), in their declared order.
-_PLUGINS = _registry.predictors()
+_PLUGINS = registry.predictors()
 MAIN_MODELS = tuple(n for n, p in _PLUGINS.items() if p.family == "main")
 #: Predictors that receive categorical columns as pandas `category` dtype (training-fold
 #: vocabulary; unseen and missing values are NaN), as their publishers document.
@@ -50,6 +49,22 @@ STRING_CATEGORY_MODELS = tuple(n for n, p in _PLUGINS.items() if p.categories ==
 TEXT_MODELS = tuple(n for n, p in _PLUGINS.items() if p.family == "text")
 #: Predictors that never request a GPU.
 CPU_ONLY_MODELS = tuple(n for n, p in _PLUGINS.items() if p.cpu_only)
+
+
+def predictor_runtime_settings(model: str) -> dict:
+    """Independent copy of the qualification and fitting recipe for the selected predictor."""
+    from decisionlift.core.utils.config import load_yaml
+
+    declared = load_yaml("B1/models")["models"].get(model)
+    if declared is None:
+        runtime = getattr(registry.predictor(model), "runtime_settings", None)
+    else:
+        runtime = declared["runtime"]
+    if not isinstance(runtime, dict) or not runtime.get("packages"):
+        raise ValueError(f"{model} must declare pinned runtime_settings for a benchmark fit")
+    if type(runtime.get("threads")) is not int or runtime["threads"] < 1:
+        raise ValueError(f"{model} must declare a positive runtime thread count")
+    return copy.deepcopy(runtime)
 
 
 def predictor_settings_identity(settings):
