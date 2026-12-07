@@ -1,6 +1,6 @@
 """General notebooks (data, feature creation, qualification, study audit, synthesis): readers and
 figures on deterministic fixtures with the study's real shapes (18 datasets = 3 binary +
-6 multiclass + 9 regression, 17 decision models, 7 predictors, 5 folds)."""
+6 multiclass + 9 regression, 17 decision models, 5 paper predictors, 5 folds)."""
 
 from __future__ import annotations
 
@@ -23,6 +23,40 @@ from decisionlift.reporting import style  # noqa: E402
 from study import study_audit  # noqa: E402
 
 PREDICTORS = list(style.MAIN_PREDICTORS)
+
+
+def test_behaviour_panel_labels_fit_at_print_size():
+    from decisionlift.reporting.benchmark import behaviour_figure, behaviour_utility_figure
+
+    measures = {
+        "validity": ("Meaning-following (single and joint requests)", "higher"),
+        "stability": ("Wording excess change over replay (A2)", "lower"),
+        "calibration": ("Expected calibration error (A1)", "lower"),
+    }
+    names = {"example": "Long decision model name"}
+    behaviour = pd.DataFrame([
+        dict(axis=axis, label=label, better=better, status="measured", component="example",
+             value=0.5, ci_low=0.4, ci_high=0.6)
+        for axis, (label, better) in measures.items()
+    ])
+    board = pd.DataFrame([dict(component="example", utility=0.2, **dict.fromkeys(measures, 0.5))])
+    with matplotlib.rc_context():
+        style.apply()
+        for fig, _, _ in (behaviour_figure(behaviour, names, list(measures)),
+                          behaviour_utility_figure(board, behaviour, names, list(measures))):
+            try:
+                fig.canvas.draw()
+                boxes = [ax.xaxis.label.get_window_extent(fig.canvas.get_renderer()) for ax in fig.axes]
+                assert all(left.x1 + 1 < right.x0 for left, right in zip(boxes, boxes[1:]))
+            finally:
+                plt.close(fig)
+        # One eligible dataset has a measured value but no dataset-bootstrap interval.
+        behaviour[["ci_low", "ci_high"]] = np.nan
+        fig, _, _ = behaviour_figure(behaviour, names, list(measures))
+        try:
+            assert all(ax.collections and not ax.containers for ax in fig.axes)
+        finally:
+            plt.close(fig)
 
 
 def test_verified_a2_export_can_still_be_incomplete():
@@ -404,9 +438,13 @@ def test_qualification_uses_native_attempt_order_and_the_matching_profile_runtim
     for i, runtime in enumerate(["new", "old"]):
         receipt(f"profile_{i}", "full_fold_profile_passed", runtime, arm=arm)
 
+    for i in range(2):
+        receipt(f"profile_earlier_{i}", "full_fold_profile_passed", "old", arm=arm, evaluation_identity="previous")
+    receipt("profile_no_identity", "full_fold_profile_passed", "old", arm=arm, evaluation_identity=None)
     table = notebook_study.predictor_evidence()
     model = table.set_index("model").loc["causilo_1_5"]
     assert model.contract_passed and model.profiles_passed == 1
+    assert model.matching_profiles_from_earlier_versions == 1
     assert notebook_study.profile_evidence(table, plan=[arm]).passed.sum() == 1
 
     receipt("predictor_causilo_1_5_latest", "failed", "new", job_id="30")

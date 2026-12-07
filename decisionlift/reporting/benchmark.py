@@ -17,6 +17,7 @@ never drawn as an empty panel. There is no composite score.
 from __future__ import annotations
 
 from pathlib import Path
+from textwrap import fill
 
 import numpy as np
 import pandas as pd
@@ -66,10 +67,17 @@ def leaderboard_figure(board: pd.DataFrame, names: dict, status: str):
     ax.set_yticks(y, [_label(c, names) for c in part.component])
     ax.set_xlabel("Headroom-normalised gain over the same predictor without decision features")
     ax.grid(axis="x", color=style.GRID_COLOR, lw=0.5)
-    caption = ("Primary utility per decision model: paired gain averaged over the strong predictors, then over "
-               "datasets with equal weight; bars are 95% percentile bootstrap intervals over datasets. "
+    caption = ("Paired gain is averaged first over the predictors selected for the headline score, then equally "
+               "over datasets. Bars show 95% percentile bootstrap intervals over datasets. "
                f"Aggregate status: {status}.")
     return fig, "leaderboard", caption
+
+
+def _axis_label(label: str, better: str, panels: int) -> str:
+    """Wrap metric names to fit the available panel width at print size."""
+    width = max(13, min(30, 50 // panels))
+    metric = fill(label, width=width, break_long_words=False, break_on_hyphens=False)
+    return f"{metric}\n({better} is better)"
 
 
 def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str]):
@@ -84,11 +92,13 @@ def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str]):
         part = behaviour[(behaviour.axis == axis) & (behaviour.status == "measured")]
         ys = part.component.map(y).to_numpy()
         err = np.vstack([part.value - part.ci_low, part.ci_high - part.value])
-        err = np.nan_to_num(err, nan=0.0).clip(min=0)
-        ax.errorbar(part.value, ys, xerr=err, fmt="none", ecolor=style.MEDIAN_COLOR, elinewidth=0.8, capsize=2)
+        has_interval = np.isfinite(err).all(axis=0)
+        if has_interval.any():
+            ax.errorbar(part.value[has_interval], ys[has_interval], xerr=err[:, has_interval].clip(min=0),
+                        fmt="none", ecolor=style.MEDIAN_COLOR, elinewidth=0.8, capsize=2)
         ax.scatter(part.value, ys, c=[style.decision_color(c) for c in part.component], s=20, zorder=3)
         better = part.better.iloc[0] if len(part) else "higher"
-        ax.set_xlabel(f"{part.label.iloc[0] if len(part) else axis}\n({better} is better)")
+        ax.set_xlabel(_axis_label(part.label.iloc[0] if len(part) else axis, better, len(axes)))
         ax.grid(axis="x", color=style.GRID_COLOR, lw=0.5)
     panels[0][0].set_yticks(list(y.values()), [_label(c, names) for c in order])
     for i, ax in enumerate(panels[0]):
@@ -129,8 +139,8 @@ def matrix_figure(matrix: pd.DataFrame, names: dict, strong: list[str]):
     ax.set_xticks(range(len(columns)), [style.PREDICTOR_LABELS.get(p, p) + ("*" if p in strong else "")
                                         for p in columns], rotation=30, ha="right")
     fig.colorbar(image, ax=ax, label="Mean paired gain")
-    caption = ("Mean paired gain of every decision model with every predictor, weak predictors included; an asterisk "
-               "marks the strong predictors that define the primary utility.")
+    caption = ("Each cell shows the mean paired gain for a decision model and a predictor. An asterisk "
+               "marks the predictors selected for the headline score.")
     return fig, "predictor_matrix", caption
 
 
@@ -171,7 +181,7 @@ def behaviour_utility_figure(board: pd.DataFrame, behaviour: pd.DataFrame, names
         meta = behaviour[behaviour.axis == axis]
         part = board.dropna(subset=["utility", axis])
         ax.scatter(part[axis], part.utility, c=[style.decision_color(c) for c in part.component], s=18)
-        ax.set_xlabel(f"{meta.label.iloc[0]} ({meta.better.iloc[0]} is better)")
+        ax.set_xlabel(_axis_label(meta.label.iloc[0], meta.better.iloc[0], len(axes)))
         ax.set_title(f"({chr(97 + i)})", loc="left")
         ax.grid(color=style.GRID_COLOR, lw=0.5)
     panels[0][0].set_ylabel("Primary utility")

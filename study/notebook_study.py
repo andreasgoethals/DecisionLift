@@ -166,15 +166,16 @@ def _latest_fixture(reports):
     return max(reports, key=lambda item: (item[0].stat().st_mtime_ns, item[0].name))
 
 
-def _passing_profile_runtimes(folder, evaluation):
+def _passing_profile_identities(folder):
+    """Identify completed arms, preserving the evaluation and runtime that produced each."""
     from decisionlift.core.utils.serialization import digest
 
     evidence = set()
     for path in folder.glob("profile_*.json"):
         body = json.loads(path.read_text(encoding="utf-8"))
-        if (body.get("evaluation_identity") == evaluation and body.get("runtime_identity")
+        if (body.get("evaluation_identity") and body.get("runtime_identity")
                 and body.get("status") == "full_fold_profile_passed"):
-            evidence.add((digest(body["arm"]), digest(body["runtime_identity"])))
+            evidence.add((digest(body["arm"]), body["evaluation_identity"], digest(body["runtime_identity"])))
     return evidence
 
 
@@ -187,7 +188,9 @@ def predictor_evidence(*, cohort="open_weight"):
     catalog = load_yaml("B1/models")["models"]
     folder = paths.phase_path("B0", "manifests")
     required = profile_plan(cohort=cohort)
-    profiles = _passing_profile_runtimes(folder, current)
+    evidence = _passing_profile_identities(folder)
+    profiles = {(arm, runtime) for arm, revision, runtime in evidence if revision == current}
+    earlier = {arm for arm, revision, _ in evidence if revision != current}
     rows = []
     for model in (*load_yaml("B1")["candidate_models"],
                   *load_yaml("B4")["candidate_models"]):
@@ -209,6 +212,7 @@ def predictor_evidence(*, cohort="open_weight"):
             "current_evaluation_identity": body.get("evaluation_identity") == current if body else None,
             "contract_passed": contract_passed,
             "profiles_passed": passed,
+            "matching_profiles_from_earlier_versions": len(needed & earlier),
             "profiles_required": len(needed),
             "full_fold_profile": bool(needed) and passed == len(needed),
             "source": str(path) if path else None,
@@ -231,7 +235,9 @@ def profile_evidence(predictors=None, profiles=None, plan=None, *, cohort="open_
     plan = profile_plan(cohort=cohort) if plan is None else plan
     predictors = predictor_evidence(cohort=cohort) if predictors is None else predictors
     if profiles is None:
-        evidence = _passing_profile_runtimes(paths.phase_path("B0", "manifests"), evaluation_identity())
+        current = evaluation_identity()
+        evidence = {(arm, runtime) for arm, revision, runtime in
+                    _passing_profile_identities(paths.phase_path("B0", "manifests")) if revision == current}
     else:
         evidence = {(key, digest(body["runtime_identity"])) for key, body in profiles.items()
                     if body.get("runtime_identity")}

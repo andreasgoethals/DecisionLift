@@ -131,7 +131,7 @@ footer { padding:30px 20px 40px; font-size:13px; }
 </header>
 <main>
   <section id="leaderboard"><h2>Leaderboard</h2>
-    <p class="muted">Primary utility: the paired, headroom-normalised gain of adding a model's decision features to the same predictor, averaged over the strong predictors and then over datasets with equal weight; bars are 95% bootstrap intervals over datasets. There is no composite score.</p>
+    <p class="muted">Primary utility measures the paired, headroom-normalised gain from adding decision features to the same predictor. Gains are averaged over the predictors selected for the headline score, then equally over datasets. Bars show 95% bootstrap intervals over datasets.</p>
     <div id="leaderboard-body"></div></section>
   <section id="profiles"><h2>Model profiles</h2>
     <div class="controls"><label>Model <select id="profile-model"></select></label></div>
@@ -413,7 +413,7 @@ VIEWS.forEach(([id, name]) => { const b = html("button", name, nav); b.dataset.v
 [bx, by].forEach(s => s.addEventListener("change", () => show("behaviour")));
 pm.addEventListener("change", () => show("profiles"));
 ds.addEventListener("change", () => show("datasets"));
-document.getElementById("subtitle").textContent = `Suite ${D.suite} (version ${D.suite_version}) · ${D.records} score records · headline aggregate ${D.headline.status.replaceAll("_", " ")} · strong predictors ${D.headline.strong_predictors.map(p => D.predictor_labels[p] || p).join(", ")} (${(D.headline.strong_predictor_rule || "not configured").replaceAll("_", " ")})`;
+document.getElementById("subtitle").textContent = `Suite ${D.suite} (version ${D.suite_version}) · ${D.records} score records · headline aggregate ${D.headline.status.replaceAll("_", " ")} · headline predictors ${D.headline.strong_predictors.map(p => D.predictor_labels[p] || p).join(", ")} (${(D.headline.strong_predictor_rule || "not configured").replaceAll("_", " ")})`;
 document.getElementById("footer").innerHTML = "Built from the DecisionLift summary tables (<code>decisionlift report --site</code>). Download the tables: " +
   ["leaderboard", "behaviour", "cost", "predictor_matrix", "site_per_dataset", "models", "paired_gains", "rank_agreement", "metric_intervals"].map(n => `<a href="data/${n}.csv">${n}.csv</a>`).join(" · ") + ". No composite score: utility, behaviour and cost are separate axes.";
 const requested = location.hash.slice(1);
