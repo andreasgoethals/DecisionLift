@@ -219,17 +219,26 @@ def response_features(request: IntendedRequest, response: dict) -> dict[str, flo
 
         payload = json.loads(request.payload_json)
         require_nonempty_text(payload)
-        if (
-            provider not in registry.decision_models("open_weight")  # Every discovered plug-in.
-            or settings.get("api_mapping_version") != f"{provider}-self-hosted-v1"
-        ):
+        if provider in registry.decision_models("open_weight"):
+            mapping = f"{provider}-self-hosted-v1"
+        else:
+            backend = registry.discover("hosted").get(provider)
+            plugin = registry.decision_models("api").get(provider)
+            mapping = getattr(backend, "api_mapping_version", None)
+            decode = getattr(backend, "decode_response", None)
+            if (not mapping or mapping != settings.get("api_mapping_version") or not callable(decode)
+                    or plugin is None or settings.get("model") != plugin.model
+                    or settings.get("version") != plugin.version):
+                raise ValueError("Provider response decoder is not implemented for this mapping")
+            response = decode(request, response)
+        if settings.get("api_mapping_version") != mapping or not isinstance(response, dict):
             raise ValueError("Provider response decoder is not implemented for this mapping")
         if (
             response.get("provider") != provider
             or response.get("version") != settings["version"]
             or response.get("settings_sha256") != digest(settings)
         ):
-            raise ValueError("Self-hosted response differs from its pinned provider/runtime")
+            raise ValueError("Response differs from its pinned provider/runtime")
         wire = {
             "model": settings["model"],
             "questions": {QUESTION_ID: semantic_question(payload["question"])},

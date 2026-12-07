@@ -438,12 +438,12 @@ def test_group_b_plan_counts():
 
     plan = benchmark_plan(cohort="with_jev")
     counts = Counter(a["phase"] for a in plan)
-    # B1: (2 + 17 x 3) x 7 x 18 (non_text, structured_only); B2: 3 encoders x 2 PCA + 17
+    # B1: (2 + 17 x 3) x 5 x 18 (non_text, structured_only); B2: 3 encoders x 2 PCA + 17
     # decision+frozen; B3: TAR 2 + 6 probes + 17 TAR+both; B6: 17 models x 78 text columns
-    # (16 multi-text datasets) x 7; B5: 399 sample cells x 22 x 7.
-    assert counts == {"B1": (2 + 17 * 3) * 7 * 18, "B2": (6 + 17) * 7 * 18,
-                      "B3": (2 + 6 + 17) * 7 * 18, "B4": 54, "B6": 17 * 78 * 7,
-                      "B5": 399 * 22 * 7}
+    # (16 multi-text datasets) x 5; B5: 399 sample cells x 22 x 5.
+    assert counts == {"B1": (2 + 17 * 3) * 5 * 18, "B2": (6 + 17) * 5 * 18,
+                      "B3": (2 + 6 + 17) * 5 * 18, "B4": 54, "B6": 17 * 78 * 5,
+                      "B5": 399 * 22 * 5}
     # Kumo's 500-column recipe default is widened, not excluded (owner-approved 23 Nov 2026).
     assert not [a for a in plan if a["width_status"] == "unsupported_width"]
     widened = [a for a in plan if a.get("kumo_max_columns_override")]
@@ -532,17 +532,17 @@ def test_planner_emits_structured_only_and_tar_plus_decision_arms():
     plan = benchmark_plan(cohort="open_weight")
     providers = decision_providers("open_weight")
     structured = [a for a in plan if a["feature_set"] == "structured_only"]
-    assert len(structured) == 7 * 18
+    assert len(structured) == 5 * 18
     assert all(a["phase"] == "B1" and a["provider"] is None for a in structured)
     combined = [a for a in plan if a["feature_set"] == "non_text_plus_tar_plus_both"]
-    assert len(combined) == len(providers) * 7 * 18
+    assert len(combined) == len(providers) * 5 * 18
     assert {a["provider"] for a in combined} == set(providers)
     reference = {"encoder": "e5_small_v2_tar", **components.COMBINATION}
     assert all(a["phase"] == "B3" and {k: a[k] for k in reference} == reference
                for a in combined)
     jev = [a for a in benchmark_plan(cohort="with_jev")
            if a["feature_set"] == "non_text_plus_tar_plus_both" and a["provider"] == "jev"]
-    assert len(jev) == 7 * 18
+    assert len(jev) == 5 * 18
 
 
 def test_group_b_labels_cover_the_new_arms():

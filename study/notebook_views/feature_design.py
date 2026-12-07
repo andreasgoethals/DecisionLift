@@ -69,7 +69,7 @@ def predictor_width_figure(plan, summary):
         "9 for regression, K for multiclass) and embedding widths the same for all three encoders. "
         "Per-column PCA adds 32 coordinates per text column and joint PCA adds 64 in total. The "
         "label-trained classifier has the corresponding joint or per-column decision width and TAR "
-        "the corresponding embedding width. All arms are planned for seven predictors. Kumo's "
+        "the corresponding embedding width. All arms are planned for five predictors. Kumo's "
         "default 500-column limit is raised when an arm requires more input columns.",
     )
 
@@ -168,7 +168,7 @@ def input_design_figure():
         "(a) Contents of one provider-neutral decision request and the numeric features it "
         "returns. Every decision model receives the same task context, question, options and named "
         "text; adapters differ only in native prompt framing and readout. (b) Column blocks "
-        "entering the seven fixed predictors for a row with two text columns (A, B), with the study "
+        "entering the five fixed predictors for a row with two text columns (A, B), with the study "
         "that uses each arm. The value f is 1 for binary, 9 for regression (all nine level "
         "probabilities) and K for multiclass. Frozen-embedding arms add training-only PCA (32 "
         "components per text column, or 64 jointly) of E5-small, E5-large or Qwen3 vectors; the "

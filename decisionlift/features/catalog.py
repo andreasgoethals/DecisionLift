@@ -12,13 +12,19 @@ from decisionlift.core import registry
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.models.decision.runtimes import registry as historical_registry
 
-_OPEN = registry.decision_models("open_weight")
-#: Every self-hosted (open-weight) decision model, in the declared catalogue order.
-SELF_HOSTED = tuple(_OPEN)
-#: Models served by `ExtendedRuntime`, not Liquid's native runner.
-ADDED = tuple(name for name, model in _OPEN.items() if model.family == "extended")
 HOSTED_UNAVAILABLE = historical_registry.HOSTED_UNAVAILABLE
-PINS = {name: model.version for name, model in _OPEN.items()}
+
+
+def __getattr__(name):
+    """Resolve compatibility views after discovery, including later plug-in registrations."""
+    if name not in {"SELF_HOSTED", "ADDED", "PINS"}:
+        raise AttributeError(name)
+    models = open_models()
+    if name == "PINS":
+        return {key: model.version for key, model in models.items()}
+    return tuple(key for key, model in models.items()
+                 if name == "SELF_HOSTED" or getattr(model, "family", None) == "extended")
+
 
 
 def open_models():

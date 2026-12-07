@@ -152,6 +152,13 @@ def test_cell_checks_owner_kind_revision_and_dataset_before_publication(tmp_path
             cli._cell(args)
     assert not list(tmp_path.rglob("*.json"))
     current[0] = item
+    with pytest.raises(ValueError, match="verifiable evidence"):
+        cli._cell(args)
+    from decisionlift.results.artifacts import publish_evidence
+    sample = tmp_path / "source.txt"
+    sample.write_text("test measurement", encoding="utf-8")
+    checksums = publish_evidence(sample, root=tmp_path, suite=suite.name, name="source.txt")
+    current[0] = replace(item, provenance=replace(item.provenance, artifact_checksums=checksums))
     assert cli._cell(args) == 0
 
 
@@ -159,7 +166,8 @@ def test_standalone_and_sparse_retries_preserve_original_index(tmp_path):
     rows = "77|COMPLETED|0:0\n77_2|TIMEOUT|0:0\n77_2.batch|FAILED|1:0\n777_2|COMPLETED|0:0"
     assert accounting_rows(rows, "77_2", 102) == {102: ("TIMEOUT", "0:0")}
     assert accounting_rows(rows, "77", 2) == {2: ("TIMEOUT", "0:0")}
-    assert accounting_rows(rows, "77", 3) == {}
+    with pytest.raises(ValueError, match="No accounting record"):
+        accounting_rows(rows, "77", 3)
     assert accounting_rows("77|COMPLETED|0:0","77",102) == {102: ("COMPLETED", "0:0")}
     scope = tmp_path / "scope.json"
     scope.write_text(json.dumps({"datasets": ["a", "b"], "encoders": ["small", "large"]}))

@@ -152,7 +152,7 @@ def test_approved_framework_waits_for_absent_exports(monkeypatch):
         assert list(critical_difference.cd_figures(result)) == []
     assert set(read) == {spec.source for spec in learner_scores.APPLICATIONS.values()}
     state = learner_scores.confirmatory_family_state()
-    assert state["status"] == "ready_to_run" and state["pooled_contrasts"] == 21
+    assert state["status"] == "ready_to_run" and state["pooled_contrasts"] == 15
     family = learner_scores.run_confirmatory_family()
     assert family["status"] == "awaiting_export"
     assert family["missing"] == ["B1_decision_features", "B2_frozen_embeddings", "B3_label_trained"]
@@ -168,7 +168,7 @@ def test_declared_contrasts_are_the_proposal_per_predictor_on_planned_learners()
     b3 = ["decision/both/median", *learner_scores._planned(plan, "B3", ("tar", "probe"))]
     learners = {"B1_decision_features": ["baseline", *(f"decision/{m}/median" for m in learner_scores.MODES)],
                 "B2_frozen_embeddings": b2, "B3_label_trained": b3}
-    assert len(contrasts) == 3 * len(models) == 21
+    assert len(contrasts) == 3 * len(models) == 15
     references = []
     for contrast in contrasts:
         assert set(contrast) == set(inference.POOLED_KEYS) and contrast["type"] == "pooled_normalised_gain"

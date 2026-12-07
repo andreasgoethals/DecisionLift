@@ -40,6 +40,13 @@ def build(task, settings, encoder, n_train):
         max_context_size=n_train,
         **params,
     )
+    # The pinned release chooses CUDA or CPU inside its constructor. Refuse an
+    # environment mismatch instead of recording a different device from the one used.
+    requested = device.split(":")
+    actual = str(model.device).split(":")
+    if requested[0] != actual[0] or (len(requested) == 2 and requested[1] != (actual[1] if len(actual) == 2 else "0")):
+        raise ValueError(f"ConTextTab loaded on {model.device}, but the recipe requested {device}")
+    # SAP hard-codes 42 at construction and uses these two attributes at fit/prediction time.
     model.seed = seed
     model.tokenizer.random_seed = seed
     if device.startswith("cuda"):

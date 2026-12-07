@@ -9,6 +9,7 @@ unregistered dataset or evaluation fails before anything runs.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -55,6 +56,8 @@ def available() -> list[str]:
 
 
 def load(name: str = DEFAULT) -> Suite:
+    if not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", name) or ".." in name:
+        raise ValueError(f"Invalid suite name {name!r}")
     documents = _documents()
     if name not in documents:
         raise ValueError(f"Unknown suite {name!r}; available: {sorted(documents)}")

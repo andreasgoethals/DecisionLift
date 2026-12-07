@@ -31,7 +31,7 @@ FROZEN = ("datasets/upstream/", "models/encoders/vendor/", "models/decision/runt
 #: Group -> groups it may import (besides itself).
 MAY_IMPORT = {
     "core": set(),
-    "api": {"core", "results"},
+    "api": {"core", "results", "suites"},  # The public facade resolves a named suite for collect/verify.
     "datasets": {"core"},
     "models": {"core"},
     "features": {"core"},

@@ -312,10 +312,16 @@ def pooled_curve_by_family(gains, *, outcome="raw_gain"):
 def gain_slopes(gains, *, outcome="raw_gain"):
     """Per dataset x predictor x arm: least-squares slope of gain on log2(size)."""
     rows = []
-    for key, group in gains.groupby(["dataset_id", "task_type", "model_id", "representation"]):
+    keys = ["dataset_id", "task_type", "model_id", "representation"]
+    if "curve" in gains:
+        keys.append("curve")
+    for key, group in gains.groupby(keys):
+        group = group.loc[np.isfinite(group[outcome]) & np.isfinite(group.log2_size)]
+        if group.training_size.duplicated().any():
+            raise ValueError("Duplicate training size in one learning curve")
         if group.training_size.nunique() < 2:
             continue
         slope = np.polyfit(group.log2_size, group[outcome], 1)[0]
-        rows.append(dict(zip(["dataset_id", "task_type", "model_id", "representation"], key),
+        rows.append(dict(zip(keys, key),
                          slope_per_doubling=float(slope), sizes=int(group.training_size.nunique())))
     return pd.DataFrame(rows)

@@ -292,6 +292,7 @@ def save_block(
     manifest.pop("response_store", None)  # Portable file; no local absolute path in provenance.
     source = Path(block.manifest["response_store"]).resolve()
     with store._connect() as db:
+        db.execute("BEGIN IMMEDIATE")
         db.execute(
             "CREATE TABLE IF NOT EXISTS feature_artifacts (artifact_id TEXT PRIMARY KEY, manifest_json TEXT NOT NULL, features_parquet BLOB NOT NULL, requests_parquet BLOB NOT NULL)"
         )
@@ -309,7 +310,7 @@ def save_block(
             "SELECT manifest_json FROM feature_artifacts WHERE artifact_id=?", (artifact_id,)
         ).fetchone()
         if existing:
-            old = load_block(path, artifact_id)
+            old = read_sql_block(db, artifact_id)
             if (
                 old.manifest["identity"] != identity
                 or not old.values.equals(block.values)
@@ -408,32 +409,29 @@ def load_block(folder: Path, artifact_id: str | None = None) -> FeatureBlock:
         requests = pd.read_parquet(folder / "requests.parquet")
     else:
         with closing(sqlite3.connect(folder.resolve().as_uri() + "?mode=ro", uri=True)) as db:
-            if (
-                artifact_id is None
-                and db.execute("SELECT COUNT(*) FROM feature_artifacts").fetchone()[0] != 1
-            ):
-                raise ValueError(
-                    "Select an explicit artifact_id; file has zero or multiple matching artifacts."
-                )
-            rows = db.execute(
-                "SELECT manifest_json, features_parquet, requests_parquet FROM feature_artifacts"
-                + (" WHERE artifact_id=?" if artifact_id else ""),
-                (artifact_id,) if artifact_id else (),
-            ).fetchall()
-        if len(rows) != 1:
-            raise ValueError(
-                "Select an explicit artifact_id; file has zero or multiple matching artifacts."
-            )
-        encoded, feature_bytes, request_bytes = rows[0]
-        manifest = json.loads(encoded)
-        for name, content in (
-            ("features.parquet", feature_bytes),
-            ("requests.parquet", request_bytes),
-        ):
-            if hashlib.sha256(content).hexdigest() != manifest["sha256"][name]:
-                raise ValueError("Feature artifact checksum mismatch.")
-        values = pd.read_parquet(io.BytesIO(feature_bytes))
-        requests = pd.read_parquet(io.BytesIO(request_bytes))
+            return read_sql_block(db, artifact_id)
+    _validate_block(values, requests, manifest)
+    return FeatureBlock(values, requests, manifest)
+
+
+def read_sql_block(db, artifact_id: str | None) -> FeatureBlock:
+    """Read through the caller's transaction, including during duplicate-publication checks."""
+    query = "SELECT manifest_json, features_parquet, requests_parquet FROM feature_artifacts"
+    if artifact_id is None:
+        if db.execute("SELECT COUNT(*) FROM feature_artifacts").fetchone()[0] != 1:
+            raise ValueError("Select an explicit artifact_id; file has zero or multiple matching artifacts.")
+        row = db.execute(query).fetchone()
+    else:
+        row = db.execute(query + " WHERE artifact_id=?", (artifact_id,)).fetchone()
+    if row is None:
+        raise ValueError("Select an explicit artifact_id; file has zero or multiple matching artifacts.")
+    encoded, feature_bytes, request_bytes = row
+    manifest = json.loads(encoded)
+    for name, content in (("features.parquet", feature_bytes), ("requests.parquet", request_bytes)):
+        if hashlib.sha256(content).hexdigest() != manifest["sha256"][name]:
+            raise ValueError("Feature artifact checksum mismatch.")
+    values = pd.read_parquet(io.BytesIO(feature_bytes))
+    requests = pd.read_parquet(io.BytesIO(request_bytes))
     _validate_block(values, requests, manifest)
     return FeatureBlock(values, requests, manifest)
 

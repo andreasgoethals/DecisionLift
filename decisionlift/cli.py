@@ -41,8 +41,12 @@ from pathlib import Path
 
 from decisionlift import suites
 from decisionlift.core import registry
+from decisionlift.core.registry import component_kind as _component_kind
+from decisionlift.core.registry import component_revisions as _revisions
+from decisionlift.core.utils.paths import fold_predictions_dir as _default_artifacts
+from decisionlift.results.verification import checksum_problems as _checksum_problems
 
-LIST_KINDS = ("datasets", *registry.MODEL_KINDS, "hosted", "evaluations", "suites")
+LIST_KINDS = ("datasets", *registry.MODEL_KINDS, "hosted", "interventions", "evaluations", "suites")
 REEXECUTE_SEED = 20261204
 REEXECUTE_SHARE = 0.01
 
@@ -100,16 +104,6 @@ def _list(args) -> int:
 
 
 # -- run: evaluation entry points and per-component cells ------------------------------------
-def _component_kind(name: str) -> str:
-    kinds = [schema_kind for role, schema_kind in registry.CAPABILITY_KIND.items()
-             if name in registry.discover(role)]
-    if not kinds:
-        raise ValueError(f"Unknown component: {name}")
-    if len(kinds) > 1:
-        raise ValueError(f"Ambiguous component name {name!r} in {kinds}")
-    return kinds[0]
-
-
 def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | None = None) -> list[dict]:
     """Every (evaluation, dataset) cell of one component in a suite, with its record status.
 
@@ -180,7 +174,9 @@ def submission(command: list[str], cell: dict, suite_name: str):
     from decisionlift.core import platform
 
     executor = platform.executor("batch")
-    if executor.name == "slurm":
+    from decisionlift.core.interfaces import BatchCellExecutor
+
+    if isinstance(executor, BatchCellExecutor):
         name = f"decisionlift-{cell['evaluation']}-{cell['component']}-{cell['dataset']}"[:64]
         argv, resources = executor.cell_job(command, name)
         return executor, argv, resources
@@ -257,7 +253,7 @@ def _run(args) -> int:
         options = {}
         if benchmark:
             scope = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-            scope.add_argument("--cohort", default="registered")
+            scope.add_argument("--cohort", default="open_weight" if suite and suite.name == suites.DEFAULT else "registered")
             options["cohort"] = scope.parse_known_args(args.rest)[0].cohort
         plan = dict(evaluation.plan(**options))
         if suite:
@@ -276,7 +272,7 @@ def _run(args) -> int:
         raise SystemExit("Use --component for a suite-scoped execution of this entry point")
     if benchmark and not any(
             x == "--cohort" or x.startswith("--cohort=") for x in extra):
-        extra.extend(("--cohort", "registered"))
+        extra.extend(("--cohort", "open_weight" if suite and suite.name == suites.DEFAULT else "registered"))
     command = [sys.executable, "-m", matches[0], *getattr(evaluation, "entry_args", ()), *extra]
     options = {}
     if roots := registry.include_paths():
@@ -303,7 +299,13 @@ def _cell(args) -> int:
     names = owners(args.component) if owners else (args.component,)
     if callable(getattr(evaluation, "cell", None)):
         revision = registry.component_revision(registry.component(args.component), required=True)
-        record = evaluation.cell(component=args.component, dataset=args.dataset, suite=args.suite)
+        import inspect
+
+        kwargs = dict(component=args.component, dataset=args.dataset, suite=args.suite)
+        signature = inspect.signature(evaluation.cell)
+        if "root" in signature.parameters or any(p.kind == p.VAR_KEYWORD for p in signature.parameters.values()):
+            kwargs["root"] = Path(args.root)
+        record = evaluation.cell(**kwargs)
     else:
         records = _score_cells(evaluation, suite, names, args.dataset)
         if not records:
@@ -318,6 +320,11 @@ def _cell(args) -> int:
         raise ValueError("The plug-in returned the wrong component kind or revision")
     if evaluation.group != "gates" and record.dataset.revision != registry.dataset(args.dataset).meta.revision:
         raise ValueError("The plug-in returned the wrong dataset revision")
+    if any(c.status == "ok" for c in record.configurations):
+        evidence = Path(args.root) / suite.name / "artifacts" / "evidence" / "sha256"
+        problems, checked = _checksum_problems(record, {}, required=True, evidence=evidence)
+        if problems or not checked:
+            raise ValueError(f"Measured plug-in results need verifiable evidence: {problems}")
     path, status = store.write_record(record, Path(args.root))
     print(f"{status} {path}")
     return 0
@@ -341,7 +348,7 @@ def _score_cells(evaluation, suite, owners, dataset):
     from decisionlift.core.provenance import git_state
     from decisionlift.results import scoring, store
 
-    if dataset not in suite.datasets:
+    if dataset not in suite.datasets and not (evaluation.group == "gates" and dataset == store.ALL_DATASETS):
         return []
     export = getattr(evaluation, "score_export", None)
     if callable(export):
@@ -355,20 +362,6 @@ def _score_cells(evaluation, suite, owners, dataset):
         dataset_revisions={dataset: registry.dataset(dataset).meta.revision},
         selection={(owner, dataset) for owner in owners}, test_folds=evaluation.test_folds,
         commit=commit or "unknown", dirty=dirty, created=store.now_utc())
-
-
-def _revisions() -> dict:
-    found = {}
-    for kind in registry.MODEL_KINDS:
-        for name, plugin in registry.discover(kind).items():
-            found[name] = registry.component_revision(plugin)
-    return found
-
-
-def _default_artifacts(evaluation: str) -> Path:
-    from decisionlift.core.utils import paths
-
-    return paths.fold_predictions_dir(evaluation)
 
 
 def _score(args) -> int:
@@ -422,176 +415,12 @@ def _collect(args) -> int:
     return 0
 
 
-def _checksum_problems(record, cache: dict, *, required=False, evidence=None) -> tuple[list[str], int]:
-    """Verify installed evidence on DATA or PROJECT. Full suite verification requires it."""
-    from decisionlift.core.utils import paths
-    from decisionlift.results import artifacts
-
-    problems, checked = [], 0
-    for name, expected in record.provenance.artifact_checksums.items():
-        try:
-            root = paths.REPO_ROOT
-            if paths.on_vsc() and isinstance(name, str) and name.startswith(paths.OUTPUT_DIR_NAME + "/"):
-                # The signed records on DATA belong to the campaign, also when the job runs
-                # from a separately frozen worktree. Bulk output may live on PROJECT.
-                root = paths.outputs_dir().parent
-            path = artifacts.relative_member(root, name)
-            if not path.is_file() and paths.on_vsc() and (durable := paths.durable_project_override()):
-                path = artifacts.relative_member(paths._under(durable), name)
-            if (not path.is_file() and evidence is not None and isinstance(expected, str)
-                    and len(expected) == 64 and all(c in "0123456789abcdef" for c in expected)):
-                path = artifacts.relative_member(evidence, expected)
-        except ValueError as exc:
-            problems.append(str(exc))
-            continue
-        if not path.is_file():
-            if required:
-                problems.append(f"{name}: referenced evidence is unavailable")
-            continue
-        if path not in cache:
-            cache[path] = artifacts.sha256_file(path)
-        checked += 1
-        if cache[path] != expected:
-            problems.append(f"{name}: checksum differs from the record")
-    return problems, checked
-
-
 def verify_records(root: Path, suite_name: str | None, component: str | None, artifacts_root: Path | None,
                    labels=None, *, records_only: bool = False) -> tuple[int, int, list[str]]:
-    """`(records, failures, messages)` for every record under ROOT (or one suite)."""
-    from decisionlift.results import SchemaError, ScoreRecord, artifacts, scoring, store
+    from decisionlift.results import verification
 
-    labels = labels or scoring.dataset_labels
     suite = suites.load(suite_name) if suite_name else None
-    owners = {}
-    if suite is not None:
-        if component:
-            for name in (*suite.gates, *suite.evaluations):
-                hook = getattr(registry.evaluation(name), "record_owners", None)
-                owners[name] = hook(component) if hook else (component,)
-        files = [p for p in store.record_files(suite.name, root) if not component or
-                 p.parent.name in owners.get(p.parent.parent.name, (component,))]
-    else:
-        files = [p for folder in sorted(root.iterdir()) if folder.is_dir()
-                 for p in store.record_files(folder.name, root)] if root.is_dir() else []
-        if component:
-            files = [p for p in files if p.parent.name == component]
-    versions = {n: e.version() for n, e in registry.evaluations().items()}
-    revisions = _revisions()
-    datasets = {n: d.meta.revision for n, d in registry.datasets().items()}
-    references, export_count = {}, 0
-    failures, messages, cache, checked, recomputed = 0, [], {}, 0, 0
-    for path in files:
-        problems = []
-        try:
-            record = ScoreRecord.read(path)
-            if record.path(root).resolve() != path.resolve():
-                raise SchemaError(f"stored at {path}, expected {record.path(root)}")
-        except (OSError, SchemaError, ValueError, KeyError, TypeError) as exc:
-            failures += 1
-            messages.append(f"FAIL {path}: {exc}")
-            continue
-        if suite is not None:
-            if record.evaluation not in (*suite.gates, *suite.evaluations):
-                problems.append(f"evaluation {record.evaluation} is not part of {suite.name}")
-            if record.dataset.name != store.ALL_DATASETS and record.dataset.name not in suite.datasets:
-                problems.append(f"dataset {record.dataset.name} is not part of {suite.name}")
-            if versions.get(record.evaluation) != record.evaluation_version:
-                problems.append(f"evaluation version {record.evaluation_version} != registered "
-                                f"{versions.get(record.evaluation)} (supersede the stale record)")
-            if record.dataset.name in datasets and datasets[record.dataset.name] != record.dataset.revision:
-                problems.append(f"dataset revision differs from the registered {datasets[record.dataset.name]!r}")
-            if record.component.name not in revisions:
-                problems.append(f"unregistered component {record.component.name!r}; install its plug-in to verify the suite")
-            else:
-                if _component_kind(record.component.name) != record.component.kind:
-                    problems.append("component kind differs from its registered plug-in")
-                if revisions[record.component.name] != record.component.revision:
-                    problems.append(f"component revision differs from the registered {revisions[record.component.name]!r}")
-            if any(c.status == "ok" for c in record.configurations) and not record.provenance.artifact_checksums:
-                problems.append("a measured result requires checksummed evidence")
-        if records_only:
-            if problems:
-                failures += 1
-                messages.extend(f"FAIL {path}: {p}" for p in problems)
-            continue
-        found, count = _checksum_problems(
-            record, cache, required=suite is not None and not scoring.has_predictions(record),
-            evidence=root / record.suite / "artifacts" / "evidence" / "sha256")
-        problems += found
-        checked += count
-        spec = registry.evaluation(record.evaluation) if suite and record.evaluation in versions else None
-        export = getattr(spec, "score_export", None)
-        if export is not None and not problems:
-            if record.evaluation not in references:
-                try:
-                    generated = export(suite)
-                    expected = {(r.component.name, r.dataset.name): r for r in generated}
-                    if len(expected) != len(generated):
-                        raise ValueError("the scorer returned a duplicate component and dataset")
-                    references[record.evaluation] = expected
-                except (OSError, ValueError, KeyError, RuntimeError, SystemExit) as exc:
-                    references[record.evaluation] = f"cannot score the qualified export: {exc}"
-            expected = references[record.evaluation]
-            if isinstance(expected, str):
-                problems.append(expected)
-            elif expected.get((record.component.name, record.dataset.name)) != record:
-                problems.append("record contents differ from the qualified scientific export")
-            else:
-                export_count += 1
-        partition = getattr(spec, "test_folds", None)
-        if scoring.has_predictions(record) or (partition and any(c.status == "ok" for c in record.configurations)):
-            where = artifacts_root or _default_artifacts(record.evaluation)
-            problems += scoring.recompute(record, where, labels=labels, test_folds=partition)
-            recomputed += 1
-        if problems:
-            failures += 1
-            messages += [f"FAIL {path}: {p}" for p in problems]
-    valid = len(files) - failures
-    if suite is not None:
-        base = store.suite_root(suite.name, root)
-        present = {p.relative_to(base).as_posix() for p in files}
-        expected_paths = {r.path(root).relative_to(base).as_posix()
-                          for records in references.values() if isinstance(records, dict) for r in records.values()
-                          if not component or r.component.name in owners.get(r.evaluation, (component,))}
-        # A collected release can also reveal loss of an entire evaluation or component: a
-        # scorer cannot be discovered by iterating missing records.
-        folder = store.summaries_dir(suite.name, root)
-        if (folder / "sources.json").exists() or (folder / artifacts.MANIFEST).exists():
-            try:
-                manifest = json.loads((folder / artifacts.MANIFEST).read_text(encoding="utf-8"))
-                source_bytes = (folder / "sources.json").read_bytes()
-                if (manifest["schema"] != artifacts.MANIFEST_SCHEMA or
-                        artifacts.sha256_bytes(source_bytes) != manifest["files"]["sources.json"]["sha256"]):
-                    raise ValueError("the summary source inventory differs from its manifest")
-                sources = json.loads(source_bytes)
-                inventory = sources["record_sha256"]
-                if sources["suite"] != suite.name or sources["records"] != len(inventory):
-                    raise ValueError("the summary source inventory has an inconsistent suite or record count")
-                for name, checksum in inventory.items():
-                    path = artifacts.relative_member(base, name)
-                    if component and path.parent.name not in owners.get(path.parent.parent.name, (component,)):
-                        continue
-                    expected_paths.add(name)
-                    if name in present and artifacts.sha256_file(path) != checksum:
-                        failures += 1
-                        messages.append(f"FAIL {path}: score record differs from the collected release")
-            except (OSError, ValueError, KeyError, TypeError) as exc:
-                failures += 1
-                messages.append(f"FAIL {folder}: cannot verify the released score inventory: {exc}")
-        missing = sorted(expected_paths - present)
-        failures += len(missing)
-        messages.extend(f"FAIL {base / name}: missing published score record" for name in missing)
-    if records_only:
-        messages.append(f"{valid} schema-valid records, {failures} verification failures under {root}; "
-                        "checked registered suite identities and available release inventories; source replay omitted")
-        return len(files), failures, messages
-    messages.append(f"{valid} valid, {failures} verification failures under {root}"
-                    + (f" (suite {suite.name})" if suite else "")
-                    + f"; {checked} referenced artifact checksums checked; "
-                      f"{export_count} records reproduced from scientific exports; "
-                      f"{recomputed} records recomputed from prediction artifacts")
-    return len(files), failures, messages
+    return verification.verify_records(root, suite, component, artifacts_root, labels, records_only=records_only)
 
 
 def reexecution_plan(root: Path, suite_name: str, component: str | None, artifacts_root: Path | None,
@@ -695,10 +524,16 @@ def _report(args) -> int:
         from decisionlift.reporting import run_notebooks
 
         return run_notebooks.main(args.rest)
+    suite = suites.load(args.suite)
+    if args.site:
+        from decisionlift.reporting.site import build
+        from decisionlift.results.summaries import load
+
+        print(build(load(suite.name, Path(args.root)), Path(args.site)))
+        return 0
     from decisionlift.reporting import benchmark
 
-    suite = suites.load(args.suite)
-    print(benchmark.report(suite, Path(args.root), site=Path(args.site) if args.site else None))
+    print(benchmark.report(suite, Path(args.root)))
     return 0
 
 
@@ -709,7 +544,7 @@ def _export(args) -> int:
     if args.what != "responses":
         raise SystemExit("Only `export responses` exists")
     out = Path(args.out).resolve()
-    if out.is_relative_to((paths.REPO_ROOT / "data").resolve()):
+    if any(out.is_relative_to(p.resolve()) for p in paths.data_search_paths()):
         raise SystemExit("Exports are additional files; never write them into the protected data/ tree")
     if args.suite:
         if args.store or args.limit is not None:
@@ -758,12 +593,13 @@ def parser() -> argparse.ArgumentParser:
     p.set_defaults(handler=_hosted)
     p = commands.add_parser("run", help="plan or run one evaluation, or plan one component's cells")
     p.add_argument("evaluation", nargs="?")
-    p.add_argument("--plan", action="store_true", help="print the registry plan; run nothing")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--plan", action="store_true", help="print the registry plan; run nothing")
     p.add_argument("--suite", default=None)
     p.add_argument("--component", default=None, help="plan the missing cells of this component")
     p.add_argument("--entry", help="choose the runner by module or short name")
     p.add_argument("--evaluation", dest="evaluation_filter", default=None, help=argparse.SUPPRESS)
-    p.add_argument("--submit", action="store_true", help="hand the planned cells to the platform executor")
+    mode.add_argument("--submit", action="store_true", help="hand the planned cells to the platform executor")
     p.set_defaults(handler=_run)
     p = commands.add_parser("cell", help="compute one cell with the evaluation's local runner")
     for flag in ("--suite", "--evaluation", "--component", "--dataset"):
@@ -788,12 +624,13 @@ def parser() -> argparse.ArgumentParser:
     mode.add_argument("--responses", metavar="DIR", help="verify a portable response bundle against its checksum index")
     mode.add_argument("--reexecute", action="store_true", help="execute and compare a reproducible held-out sample")
     mode.add_argument("--plan-reexecution", action="store_true", help="display the held-out sample without running a model")
-    p.add_argument("--seed", type=int, default=REEXECUTE_SEED)
+    p.add_argument("--seed", type=int, help="Reuse a recorded verification sample; otherwise draw a fresh seed")
     p.set_defaults(handler=_verify)
     p = commands.add_parser("report", help="standard figures and tables, or the notebooks")
     p.add_argument("--suite", default=suites.DEFAULT)
-    p.add_argument("--site", default=None, help="write the static results page into this folder")
-    p.add_argument("--notebooks", action="store_true", help="execute the notebooks instead")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--site", default=None, help="write the static results page into this folder")
+    mode.add_argument("--notebooks", action="store_true", help="execute the notebooks instead")
     p.set_defaults(handler=_report)
     p = commands.add_parser("export", help="Parquet exports of protected stores (read-only)")
     p.add_argument("what", choices=["responses"])
@@ -815,8 +652,12 @@ def main(argv: list[str] | None = None) -> int:
     own = argv[:argv.index("--")] if "--" in argv else argv
     args = parser().parse_args(own)
     args.rest = rest
-    if args.command == "run" and args.component:
+    if args.command == "run":
+        if args.evaluation_filter and args.evaluation and args.evaluation_filter != args.evaluation:
+            raise SystemExit("Choose one evaluation per invocation")
         args.evaluation = args.evaluation_filter or args.evaluation
+        if args.submit and not args.component:
+            raise SystemExit("--submit needs a component; use the evaluation entry point to launch a campaign")
     if args.include:
         registry.include(*args.include)
     return args.handler(args)

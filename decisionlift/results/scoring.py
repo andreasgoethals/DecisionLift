@@ -243,6 +243,8 @@ def recompute(record: ScoreRecord, root: Path, *, labels=dataset_labels, test_fo
             if len(measures) != 1 or configuration.metrics.get("folds") != len(values):
                 raise ValueError("inconsistent metric or number of folds")
             metric = measures.pop()
+            if set(configuration.metrics) != {metric, "folds"} or configuration.ci:
+                raise ValueError("Additional metrics and intervals require an independent scorer")
             if not np.isclose(np.mean(values), configuration.metrics[metric], rtol=0, atol=TOLERANCE):
                 raise ValueError("mean score differs")
         except (ValueError, KeyError, TypeError, OSError) as exc:

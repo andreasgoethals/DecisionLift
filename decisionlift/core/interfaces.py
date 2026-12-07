@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
 KINDS = ("open_weight", "api")
@@ -56,6 +57,9 @@ class HostedBackend:
     name: str
     open_client: Callable[..., Any]
     campaign: Callable[[Sequence[str]], int]
+    # Optional translation of a versioned provider response to the common answer schema.
+    decode_response: Callable[[Any, dict], dict] | None = None
+    api_mapping_version: str | None = None
 
 
 @dataclass
@@ -280,7 +284,7 @@ class Evaluation(Protocol):
 class CellEvaluation(Evaluation, Protocol):
     """Compute one score record for an explicitly selected suite cell."""
 
-    def cell(self, *, component: str, dataset: str, suite: str) -> Any: ...
+    def cell(self, *, component: str, dataset: str, suite: str, root: Path) -> Any: ...
 
 
 class ReexecutionUnavailable(RuntimeError):
@@ -304,6 +308,17 @@ class CommandEvaluation(Evaluation, Protocol):
 
 # -- execution -----------------------------------------------------------------------------
 @runtime_checkable
+class Intervention(Protocol):
+    """One named A2 perturbation and its mapping back to the original answer order."""
+
+    name: str
+
+    def eligible(self, question: dict, fields: list[str]) -> bool: ...
+    def transform(self, payload: dict) -> dict: ...
+    def align(self, probabilities: list[float]) -> list[float]: ...
+
+
+@runtime_checkable
 class Executor(Protocol):
     """Runs one command with declared resources; returns an identifier of the submitted work."""
 
@@ -311,3 +326,12 @@ class Executor(Protocol):
 
     def submit(self, command: list[str], *, resources: dict | None = None,
                dependencies: list[str] | None = None) -> str: ...
+
+
+@runtime_checkable
+class BatchCellExecutor(Executor, Protocol):
+    """Optional batch interface for packaging a component cell and showing its submission."""
+
+    def cell_job(self, command: list[str], name: str) -> tuple[list[str], dict]: ...
+    def command(self, command: list[str], *, resources: dict | None = None,
+                dependencies: list[str] | None = None) -> list[str]: ...

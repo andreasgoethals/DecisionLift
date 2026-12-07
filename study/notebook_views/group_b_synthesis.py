@@ -169,12 +169,12 @@ def headline_ladder(summary, arms, *, name, what):
         f"{what}: share of the baseline headroom gained, (score − no-text score) / (1 − no-text score), "
         "over the same predictor's no-text baseline in the fixed headline metric (binary ROC-AUC, "
         "multiclass macro one-vs-rest ROC-AUC, regression R²), pooled over "
-        f"{span} datasets with equal weight: (a) mean, (b) median. Small markers are the seven predictors "
+        f"{span} datasets with equal weight: (a) mean, (b) median. Small markers are the five predictors "
         "(shape) with their 95% percentile dataset-bootstrap interval (2,000 draws; thin line); the "
         "vertical tick and the pale bar give the median and range over predictors. Colour marks the "
         "representation. Decision rows take the per-dataset median over the complete decision-model "
         "cohort; frozen rows use the per-column PCA32 recipe; native systems (stars) are compared with "
-        "the median no-text baseline over the seven predictors, since they share no predictor. Both "
+        "the median no-text baseline over the five predictors, since they share no predictor. Both "
         "panels share one axis.")
 
 
@@ -251,7 +251,7 @@ def dataset_arm_heatmap(matrix, arms, *, name, what):
     bar.ax.tick_params(labelsize=6.5)
     yield fig, name, (
         f"{what}: (a) for each dataset (rows, grouped by task, label colour) and arm (columns), the "
-        "median over the seven predictors of the five-fold mean share of the no-text baseline's "
+        "median over the five predictors of the five-fold mean share of the no-text baseline's "
         "headroom gained, (score − no-text score) / (1 − no-text score); native systems use their one "
         "comparison with the median no-text baseline. Numbers are percent of headroom; the diverging "
         f"colour scale is centred at 0 and saturates at ±{100 * limit:.0f}% (95th percentile of |values|). "
@@ -306,7 +306,7 @@ def win_tie_loss(counts, arms, *, name, what):
         f"{what}: number of datasets (out of up to {n_max}) on which each arm's five-fold mean headline "
         "score beats (green), ties (grey; |gain| ≤ 0.001, fixed before results) or trails (red) the same "
         "predictor without text, per predictor and — last column, with counts — for the per-dataset "
-        "median gain over the seven predictors (native systems: their one comparison with the median "
+        "median gain over the five predictors (native systems: their one comparison with the median "
         "no-text baseline). Only the sign of the raw ROC-AUC, macro AUC or R² gain is used, so "
         "classification and regression datasets are counted together. The dotted line marks half of "
         "the datasets. Descriptive; decision rows use the median over the complete decision-model cohort.")
@@ -479,7 +479,7 @@ def where_text_helps(shares, associations, *, name, what, representation="decisi
     yield fig, name, (
         f"{what} (B6, exploratory): (a) Spearman correlation across datasets between each label-free "
         "dataset property and the share of the no-text headroom gained by the median decision model's "
-        "both-view features, one estimate per predictor (dot: median over the seven predictors; line: "
+        "both-view features, one estimate per predictor (dot: median over the five predictors; line: "
         "their range; filled when any predictor's Benjamini–Hochberg q ≤ 0.10 over the B6 property grid; "
         "blue negative, red positive). (b, c) Per dataset, the same gain (median over predictors; line: "
         "their range) against the two prespecified inputs of the leave-one-dataset-out rule: median text "
@@ -489,7 +489,7 @@ def where_text_helps(shares, associations, *, name, what, representation="decisi
 
 def labelled_data(curves, *, name, what, representations=None):
     """B5 summary: pooled headroom share gained against labelled training rows (log2), main and
-    extended curves, mean over the seven predictors with the predictors' own pooled curves."""
+    extended curves, mean over the five predictors with the predictors' own pooled curves."""
     if curves is None or curves.empty:
         return
     from study.notebook_views.group_b import SIZE_ARMS, _size_ticks, line_of, marker_of
@@ -525,14 +525,14 @@ def labelled_data(curves, *, name, what, representations=None):
     axes[0, 0].set_ylabel("Headroom share gained over the\nsame-size no-text baseline (↑ better)", fontsize=7)
     handles = [Line2D([], [], color=color_of(a), lw=1.4, ls=line_of(a), marker=marker_of(a), ms=3,
                       label=_label(a).replace(" (median model)", " (median)")) for a in arms]
-    handles.append(Patch(color=style.MEDIAN_COLOR, alpha=0.1, label="Range of the seven predictors"))
+    handles.append(Patch(color=style.MEDIAN_COLOR, alpha=0.1, label="Range of the five predictors"))
     fig.legend(handles=handles, loc="outside lower center", ncol=4, frameon=False, fontsize=7)
     yield fig, name, (
         f"{what} (B5): share of the same-size, same-draw no-text baseline's headroom gained, against "
         "the number of sampled labelled training rows (nested stratified subsamples; test rows "
         "unchanged), pooled over all datasets of each curve with DerSimonian–Laird random effects "
         "(five-fold means averaged over draws; draw variance as within-dataset variance) for the mean "
-        "over the seven predictors (line, 95% interval: dark band) and the range of the predictors' own "
+        "over the five predictors (line, 95% interval: dark band) and the range of the predictors' own "
         "pooled curves (faint band). (a) Main curve: every dataset at 128–2,048 rows; (b) extended curve: "
         "the datasets with at least 16,384 training rows in every fold, at every size. The decision line "
         "is the per-dataset median over the complete decision-model cohort (both view); frozen and "

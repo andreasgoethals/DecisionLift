@@ -99,6 +99,7 @@ def test_reexecution_checks_the_fresh_prediction_by_row_id(tmp_path, monkeypatch
                                        component_kind="decision", dataset="d", arm="x",
                                        predictor="p", fold=0, task_type="regression")
     plan = {"evaluation": "X", "request_ids": ["r1", "r2"], "artifact": str(path)}
+    monkeypatch.setattr(cli, "verify_records", lambda *a, **k: (1, 0, []))
     monkeypatch.setattr(cli, "reexecution_plan", lambda *a, **k: plan)
     fresh = frame.iloc[[2, 1]].copy()
     if change == "values":

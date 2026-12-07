@@ -62,6 +62,8 @@ def joint_matrix(block, task, n_rows):
 
 
 def _normalised(p):
+    if not np.isfinite(p).all() or np.any((p < 0) | (p > 1)):
+        raise ValueError("Decision probabilities must be finite and in [0, 1]")
     sums = p.sum(axis=1)
     if np.any(np.abs(sums - 1) > SUM_TOLERANCE):
         raise ValueError("Decision probabilities deviate from a unit sum beyond tolerance")
@@ -153,6 +155,10 @@ def dataset_scores(dataset, blocks: dict, *, bins: int = 10):
                          "status": f"pending: {source}"})
             continue
         matrix, available = joint_matrix(block, task, n_rows)
+        if not available.any():
+            rows.append({**base, "provider": provider, "metric": None, "dataset_rows": n_rows,
+                         "scored_rows": 0, "coverage": 0.0, "status": "no_observed_text"})
+            continue
         try:
             p = _normalised(matrix[available])
         except ValueError as error:

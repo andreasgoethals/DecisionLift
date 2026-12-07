@@ -1,4 +1,4 @@
-"""Regularised linear / logistic regression baseline (CPU)."""
+"""Ordinary least squares for regression and L2 logistic regression for classification (CPU)."""
 
 from __future__ import annotations
 

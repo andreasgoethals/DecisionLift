@@ -116,7 +116,7 @@ def prepare_pilot(cfg, pilot_cfg, catalog, *, entries=None, question_bank=None):
                             "text_columns": trace["text_columns"],
                             "main_features_per_input": len(dataset.metadata.classes)
                             if dataset.metadata.task_type == "multiclass_classification"
-                            else 1,
+                            else 9 if dataset.metadata.task_type == "regression" else 1,
                             "provider_request_identity": digest(identity),
                             "identity": identity,
                             "input_tokens_proxy": wire_tokens_proxy,

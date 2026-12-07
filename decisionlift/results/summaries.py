@@ -156,6 +156,11 @@ def gate_digest(record) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
+def _independently_reviewed(record, attestations) -> bool:
+    review = attestations.get(gate_digest(record), {})
+    return review.get("status") == "verified" and all(review.get(k) for k in ("method", "verifier", "date"))
+
+
 def models_table(records, gates, *, attestations=None) -> pd.DataFrame:
     from decisionlift.core import registry
 
@@ -169,8 +174,7 @@ def models_table(records, gates, *, attestations=None) -> pd.DataFrame:
             accepted = (record.dataset.name == store.ALL_DATASETS and bool(record.configurations)
                         and all(c.status == "ok" and c.metrics.get("accepted") == 1 for c in record.configurations))
             key = record.component.name, record.evaluation
-            review = attestations.get(gate_digest(record), {}) if accepted else {}
-            verified = review.get("status") == "verified" and all(review.get(k) for k in ("method", "verifier", "date"))
+            verified = accepted and _independently_reviewed(record, attestations)
             status = "accepted" if verified else "self_reported" if accepted else "not_accepted"
             if key in gate_status and gate_status[key] != status:
                 status = "not_accepted"
@@ -221,6 +225,7 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
         if record.suite != suite_name:
             raise ValueError(f"A {record.suite} record is stored under suite {suite_name}")
     from decisionlift.core.registry import datasets
+    from decisionlift.core.registry import evaluations as registry_evaluations
     catalogue = datasets()
     task_types = {name: d.meta.task_type for name, d in catalogue.items()}
     attributions = [{"id": name, "name": catalogue[name].meta.display_name, "source": catalogue[name].meta.source,
@@ -236,6 +241,27 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
                                 dataset_types={d: task_types.get(d) for d in suite.datasets})
     cost = cost_table(records, suite.cost)
     leaderboard = pd.DataFrame({"component": pd.Series(decision_components, dtype=object)}).merge(table, on="component", how="left")
+    models = models_table(records, suite.gates, attestations=getattr(suite, "attestations", {}))
+    component_gates = [f"gate_{gate}" for gate in suite.gates
+                       if getattr(registry_evaluations()[gate], "gate_scope", "component") != "campaign"]
+    if component_gates:
+        qualified = models[models.kind.eq("decision")].set_index("component")[component_gates].eq("accepted").all(axis=1)
+        leaderboard["qualification"] = leaderboard.component.map(qualified).fillna(False).map(
+            {True: "verified", False: "awaiting_review"})
+        if suite.headline:
+            # A gate qualifies a method. Separate attestations bind each decision, control and
+            # reference score to its reviewed evidence before it affects the public ranking.
+            reviews = getattr(suite, "attestations", {})
+            relevant = {suite.headline["evaluation"], *(r["evaluation"] for r in suite.headline.get("secondary", {}).values())}
+            checked = [r for r in records if r.evaluation in relevant and _independently_reviewed(r, reviews)]
+            verified_frame, _ = headline.leaderboard(headline.headline_scores(checked, task_types), config)
+            verified_frame = verified_frame.set_index("component")
+            for key in ("utility", "ci_low", "ci_high", "beats_best_structured_rate",
+                        "gain_over_frozen_embeddings", "tar_gain_share"):
+                leaderboard[key] = leaderboard.component.map(verified_frame[key]).where(
+                    leaderboard.qualification.eq("verified"))
+            leaderboard["score_review"] = np.where(leaderboard.utility.notna(), "verified",
+                np.where(leaderboard.observed_utility.notna(), "awaiting_review", "not_measured"))
     axes = tuple((suite.behaviour.get("axes") or {}).keys())
     for axis in axes:
         values = behaviour[behaviour.axis == axis].set_index("component").value
@@ -260,7 +286,7 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
     return {"records": record_table(items), "per_dataset": per_dataset, "leaderboard": leaderboard,
             "paired_gains": context["gains"], "metric_intervals": interval_table(records),
             "predictor_matrix": context["matrix"], "rank_agreement": context["rank_agreement"],
-            "behaviour": behaviour, "cost": cost, "models": models_table(records, suite.gates, attestations=getattr(suite, "attestations", {})),
+            "behaviour": behaviour, "cost": cost, "models": models,
             "site_per_dataset": site_per_dataset(per_dataset, context["gains"], context["strong_predictors"],
                                                  suite.behaviour),
             "_sources": sources}

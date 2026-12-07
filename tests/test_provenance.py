@@ -40,9 +40,10 @@ def test_run_identity_holds_declared_versions_commit_and_dirty_flag():
 
 def test_experiment_versions_and_independently_revised_sections():
     for name in ("A0", "A1", "A2", "A3", "B0", "B1", "B2", "B3", "B4", "B5", "B6", "audit",
-                 "feature_creation", "feature_creation/text_embeddings", "synthesis/analysis",
+                 "feature_creation", "feature_creation/text_embeddings",
                  "B1/protocol"):
         assert provenance.config_version(name) == 1
+    assert provenance.config_version("synthesis/analysis") == 2
     assert provenance.config_version("A1/response_bias") == 2
     assert provenance.config_version("A2/meaning_swap") == 2
 

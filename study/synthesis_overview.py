@@ -1,6 +1,6 @@
 """Study-at-a-glance table for `general/4_synthesis` from the verified Group B exports.
 
-Each prespecified arm is reduced per dataset to the mean gain over the seven predictors
+Each prespecified arm is reduced per dataset to the mean gain over the five predictors
 (datasets are the unit), then summarised with `group_b.summarize`: the headroom-normalised
 gain pools all 18 datasets; raw gains stay within a task family (ΔAUC N = 9, ΔR² N = 9).
 When the fold tables are present, a MulTaBench-style normalised score (`group_b.normalized_scores`:

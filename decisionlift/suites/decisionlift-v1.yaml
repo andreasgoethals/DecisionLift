@@ -40,13 +40,11 @@ headline:
   # A baseline with less than 0.02 headroom keeps its raw gain only.
   baseline_arm: non_text
   decision_arm: non_text_plus_both
-  # Strong predictors: chosen on the structured-only arm, which involves no decision model.
-  # Until B1 structured-only results exist, the declared candidates (registry names) are used.
+  # Use the same prespecified structured predictors for every decision model.
   strong_predictors:
-    rule: top_k_structured_mean
+    rule: fixed
     structured_arm: structured_only
-    k: 3
-    candidates: [tabpfn_3_5, tabicl_v2, catboost]
+    candidates: [linear, catboost, causilo_1_5, kumo_tabular, tabpfn_3_5]
   aggregate: mean_over_strong_predictors_then_equal_dataset_weight
   interval: {method: percentile_bootstrap_over_datasets, level: 0.95, resamples: 2000, seed: 0}
   robustness: [predictor_matrix, kendall_tau_b, beats_best_structured_rate]

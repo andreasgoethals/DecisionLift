@@ -57,7 +57,10 @@ def leaderboard_figure(board: pd.DataFrame, names: dict, status: str):
     y = np.arange(len(part))
     err = np.vstack([part.utility - part.ci_low, part.ci_high - part.utility]).clip(min=0)
     colors = [style.decision_color(c) for c in part.component]
-    ax.errorbar(part.utility, y, xerr=err, fmt="none", ecolor=style.MEDIAN_COLOR, elinewidth=0.8, capsize=2)
+    has_interval = np.isfinite(err).all(axis=0)
+    if has_interval.any():
+        ax.errorbar(part.utility[has_interval], y[has_interval], xerr=err[:, has_interval],
+                    fmt="none", ecolor=style.MEDIAN_COLOR, elinewidth=0.8, capsize=2)
     ax.scatter(part.utility, y, c=colors, s=22, zorder=3)
     ax.axvline(0, color=style.MISSING_COLOR, lw=0.8)
     ax.set_yticks(y, [_label(c, names) for c in part.component])
@@ -190,10 +193,11 @@ def figures(summaries: dict):
         yield cost_figure(summaries["cost"], names, metric)
     if have["matrix"]:
         yield matrix_figure(summaries["predictor_matrix"], names, summaries["_sources"]["headline"]["strong_predictors"])
-    if have["utility"] and have["cost"]:
-        yield utility_cost_figure(board, names)
-    if have["utility"] and have["axes"]:
-        yield behaviour_utility_figure(board, behaviour, names, have["axes"])
+    if have["utility"] and have["cost"] and (board.utility.notna() & board.gpu_seconds_per_1000_requests.gt(0)).any():
+        yield utility_cost_figure(board[board.gpu_seconds_per_1000_requests.gt(0)], names)
+    common_axes = [axis for axis in have["axes"] if have["utility"] and board[[axis, "utility"]].notna().all(axis=1).any()]
+    if common_axes:
+        yield behaviour_utility_figure(board, behaviour, names, common_axes)
 
 
 # -- text ------------------------------------------------------------------------------------

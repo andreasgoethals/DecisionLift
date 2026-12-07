@@ -13,12 +13,12 @@ from decisionlift.features.pca.embedding_control import EmbeddingControl
 def test_primary_grid_and_widths():
     plan = benchmark_plan(cohort="with_jev")
     assert Counter(a["phase"] for a in plan) == {
-        "B1": 6678,  # B1: (2 + 17 x 3) x 7 x 18, incl. structured_only
-        "B2": 2898,
-        "B3": 3150,  # B3: (2 TAR + 6 probes + 17 TAR + both) x 7 x 18
+        "B1": 4770,  # B1: (2 + 17 x 3) x 5 x 18, incl. structured_only
+        "B2": 2070,
+        "B3": 2250,  # B3: (2 TAR + 6 probes + 17 TAR + both) x 5 x 18
         "B4": 54,
-        "B6": 9282,
-        "B5": 61446,
+        "B6": 6630,
+        "B5": 43890,
     }
     assert all(a["provider"] is None for a in plan
                if (a["phase"] in ("B3", "B4") and a["feature_set"] != "non_text_plus_tar_plus_both")

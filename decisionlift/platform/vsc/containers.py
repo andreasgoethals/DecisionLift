@@ -26,6 +26,7 @@ MARKER = "_JEVPFN_CONTAINER.json"
 WRAPPER_POLICY_VERSION = 2
 PREDICTORS = (
     "catboost",
+    "causilo_1_5",
     "tabpfn_3_5",
     "tabicl_v2",
     "limix_2",

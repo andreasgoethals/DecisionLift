@@ -103,6 +103,7 @@ def test_native_predictor_constructor_uses_staged_asset(trees, monkeypatch, mode
     class FakePredictor:
         def __init__(self, **kwargs):
             calls.update(kwargs)
+            self.device = "cuda"
             self.tokenizer = SimpleNamespace()
             self.model = SimpleNamespace(in_context_encoder=[])
 

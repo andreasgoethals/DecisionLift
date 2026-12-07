@@ -69,8 +69,14 @@ class EvaluationSpec:
         """The registry kinds this evaluation reads (from its selections)."""
         return tuple(dict.fromkeys(kind for s in self.selects for kind in s.kinds))
 
+    release_version: int | None = None
+
     def version(self) -> int:
         """The declared config version; 0 for an evaluation without a versioned config."""
+        if self.release_version is not None:
+            if type(self.release_version) is not int or self.release_version < 1:
+                raise ValueError("A plug-in release version must be a positive integer")
+            return self.release_version
         if self.config is None:
             return 0
         return provenance.config_version(self.config or self.name)

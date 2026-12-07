@@ -179,7 +179,7 @@ STAGES = (
     ("RQ2 · Group B", "B4", "Native-text reference systems", "B/B4"),
     ("RQ2 · Group B", "B5", "Amount of labelled training data", "B/B5"),
     ("RQ2 · Group B", "B6", "When decision features help", "B/B6"),
-    ("RQ2 · Group B", "21", "Confirmatory family: 21 primary contrasts", "general/4_synthesis"),
+    ("RQ2 · Group B", "15", "Confirmatory family: 15 primary contrasts", "general/4_synthesis"),
 )
 
 

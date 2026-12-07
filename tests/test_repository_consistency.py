@@ -54,7 +54,7 @@ def test_execution_catalog_and_metric_version_match_implementation():
         ("B4", NATIVE_FEATURE_SETS[:1]),
     ):
         assert tuple(load_yaml(config)["candidate_combinations"]) == combinations
-    assert tuple(load_yaml("feature_creation/text_embeddings")["models"]) == MAIN_MODELS
+    assert load_yaml("feature_creation/text_embeddings")["predictor_roster"] == "B1/candidate_models"
     assert set(load_yaml("B1/models")["models"]) == set(MAIN_MODELS + TEXT_MODELS)
     assert (
         load_yaml("B1/protocol")["evaluation"]["metric_conventions"]["version"]

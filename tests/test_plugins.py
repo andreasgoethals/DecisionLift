@@ -77,10 +77,10 @@ def test_every_predictor_implements_the_interface_and_the_derived_groups():
         assert predictor.family in interfaces.PREDICTOR_FAMILIES
         assert predictor.categories in interfaces.CATEGORY_INPUTS
     assert predictors.MAIN_MODELS == (
-        "catboost", "tabpfn_3_5", "tabicl_v2", "limix_2", "kumo_tabular", "linear", "lightgbm")
+        "catboost", "tabpfn_3_5", "tabicl_v2", "limix_2", "kumo_tabular", "linear", "lightgbm", "causilo_1_5")
     assert predictors.TEXT_MODELS == ("tabstar", "contexttab", "ag_mm")
     assert set(predictors.CPU_ONLY_MODELS) == {"catboost", "linear", "lightgbm"}
-    assert set(predictors.CATEGORY_DTYPE_MODELS) == {"tabpfn_3_5", "tabicl_v2", "lightgbm"}
+    assert set(predictors.CATEGORY_DTYPE_MODELS) == {"tabpfn_3_5", "tabicl_v2", "lightgbm", "causilo_1_5"}
     assert set(predictors.STRING_CATEGORY_MODELS) == {"linear", "catboost"}
     # Exactly the predictors whose settings B1 declares (the prediction stores' model_id).
     assert set(load_yaml("B1/models")["models"]) == set(found)

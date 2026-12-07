@@ -618,7 +618,7 @@ def test_later_phase_coverage():
     b5 = [a for a in core if a["phase"] == "B5"]
     assert {a["training_size"] for a in b5} == {128, 16384}
     assert {q.profile_fold_number(a) for a in b5} == {0, 1}
-    assert {a["model"] for a in b5} == set(MAIN_MODELS)
+    assert {a["model"] for a in b5} == set(q.load_yaml("B1")["candidate_models"])
     second = [a for a in b5 if a["draw"] == 1]
     assert {a["feature_set"] for a in second} == {
         "non_text", "non_text_plus_both", "non_text_plus_frozen_e5", "non_text_plus_supervised_probe",

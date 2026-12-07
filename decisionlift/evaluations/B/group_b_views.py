@@ -38,6 +38,12 @@ def decision_rows(gains: pd.DataFrame, *, family="decision") -> pd.DataFrame:
     return data
 
 
+def _paper_predictors() -> tuple[str, ...]:
+    from decisionlift.core.utils.config import load_yaml
+
+    return tuple(load_yaml("B1")["candidate_models"])
+
+
 def text_column_counts() -> dict[str, int]:
     """Text columns per selected dataset (catalog metadata; label-free)."""
     from decisionlift.core.registry import load_catalog, selected_entries
@@ -364,17 +370,17 @@ def model_usefulness_relations(gains: pd.DataFrame, diagnostics: pd.DataFrame, *
     data = data[data["mode"].eq(mode) & data.provider.isin(roster)]
     if data.empty or diagnostics is None or diagnostics.empty:
         return pd.DataFrame(), pd.DataFrame()
-    from decisionlift.evaluations.common.predictors import MAIN_MODELS
+    paper_models = _paper_predictors()
 
-    # The model-level association declares a common set of 18 datasets and seven predictors.
+    # The model-level association declares a common set of 18 datasets and paper predictors.
     datasets = set(text_column_counts())
-    data = data[data.dataset_id.isin(datasets) & data.model_id.isin(MAIN_MODELS)]
+    data = data[data.dataset_id.isin(datasets) & data.model_id.isin(paper_models)]
     if data.duplicated(["provider", "model_id", "dataset_id"]).any():
         raise ValueError("Several usefulness scores for one decision model, predictor and dataset")
     per_predictor = data.groupby(["provider", "model_id"], as_index=False).agg(
         **{outcome: (outcome, "mean")}, datasets=(outcome, "count"))
     per_predictor = per_predictor[per_predictor.datasets.eq(len(datasets))]
-    complete = per_predictor.groupby("provider").model_id.transform("nunique").eq(len(MAIN_MODELS))
+    complete = per_predictor.groupby("provider").model_id.transform("nunique").eq(len(paper_models))
     per_predictor = per_predictor[complete]
     usefulness = per_predictor.groupby("provider", as_index=False).agg(
         usefulness=(outcome, "mean"), low=(outcome, "min"), high=(outcome, "max"))
@@ -453,18 +459,18 @@ def row_cohort_cells(measured: pd.DataFrame, *, roster, headline_folds=None) -> 
 
 
 def cohort_benefits(cells: pd.DataFrame) -> pd.DataFrame:
-    """Equal-dataset row benefit for each task family, over the seven prespecified predictors
+    """Equal-dataset row benefit for each task family, over the prespecified paper predictors
     (B1 decision views; the decision + frozen and decision + TAR cells stay in the export)."""
-    from decisionlift.evaluations.common.predictors import MAIN_MODELS
+    paper_models = _paper_predictors()
 
     if cells is None or cells.empty:
         return pd.DataFrame()
-    data = cells[cells.model.isin(MAIN_MODELS) & cells.axis.isin(COHORT_AXES)
+    data = cells[cells.model.isin(paper_models) & cells.axis.isin(COHORT_AXES)
                  & cells.features.isin(group_b.MODE_LABELS)].copy()
     data["task_family"] = data.task.map(group_b.task_family)
     data["mode"] = data.features.map(group_b.MODE_LABELS)
     keys = ["task_family", "mode", "axis", "cohort"]
-    complete = data.groupby([*keys, "dataset"]).model.transform("nunique").eq(len(MAIN_MODELS))
+    complete = data.groupby([*keys, "dataset"]).model.transform("nunique").eq(len(paper_models))
     per = data[complete].groupby([*keys, "model"], as_index=False).agg(
         benefit=("benefit", "mean"), datasets=("dataset", "nunique"))
     return per.groupby(keys, as_index=False).agg(
@@ -499,7 +505,7 @@ def size_curves(head: pd.DataFrame, *, roster, curves, representations, outcome=
                 by_family=True):
     """B5 curves per task family: DerSimonian-Laird pooled gain over datasets per size, for each
     predictor and for the mean over predictors (``model_id = "all"``: per dataset and draw the
-    mean over the seven predictors, so its draw variance is that of the average). Each curve
+    mean over the paper predictors, so its draw variance is that of the average). Each curve
     keeps one fixed dataset cohort (`data_efficiency.cohort_gains`). ``by_family=False`` pools
     every dataset of a curve (``task_family = "all"``); only the headroom share allows it."""
     from decisionlift.evaluations.common import data_efficiency
@@ -508,13 +514,13 @@ def size_curves(head: pd.DataFrame, *, roster, curves, representations, outcome=
     per_draw = per_draw[per_draw.representation.isin(representations)]
     if per_draw.empty:
         return pd.DataFrame()
-    from decisionlift.evaluations.common.predictors import MAIN_MODELS
+    paper_models = _paper_predictors()
 
-    per_draw = per_draw[per_draw.model_id.isin(MAIN_MODELS)]
+    per_draw = per_draw[per_draw.model_id.isin(paper_models)]
     counts = per_draw.groupby(["dataset_id", "representation", "training_size", "draw"]).model_id.transform("nunique")
     valid_share = per_draw.groupby(["dataset_id", "representation", "training_size", "draw"]).headroom_share.transform("count")
-    per_draw = per_draw.assign(complete_share=valid_share.eq(len(MAIN_MODELS)))
-    averaged = (per_draw[counts.eq(len(MAIN_MODELS))]
+    per_draw = per_draw.assign(complete_share=valid_share.eq(len(paper_models)))
+    averaged = (per_draw[counts.eq(len(paper_models))]
                 .groupby(["dataset_id", "task_type", "representation", "training_size", "draw"], as_index=False)
                 [["raw_gain", "headroom_share", "baseline", "complete_share"]].mean().assign(model_id="all"))
     averaged.loc[~averaged.complete_share.astype(bool), "headroom_share"] = np.nan
@@ -549,10 +555,10 @@ def size_slopes(head: pd.DataFrame, *, roster, representations, max_size=2048, o
     slopes = data_efficiency.gain_slopes(sizes, outcome=outcome)
     if slopes.empty:
         return pd.DataFrame()
-    from decisionlift.evaluations.common.predictors import MAIN_MODELS
+    paper_models = _paper_predictors()
 
-    slopes = slopes[slopes.model_id.isin(MAIN_MODELS)]
-    complete = slopes.groupby(["dataset_id", "representation"]).model_id.transform("nunique").eq(len(MAIN_MODELS))
+    slopes = slopes[slopes.model_id.isin(paper_models)]
+    complete = slopes.groupby(["dataset_id", "representation"]).model_id.transform("nunique").eq(len(paper_models))
     return _spread(slopes[complete], ["dataset_id", "representation"], "slope_per_doubling")
 
 
@@ -590,9 +596,9 @@ LADDER = (
 
 
 def native_gains(head: pd.DataFrame) -> pd.DataFrame:
-    """Native system minus the median no-text baseline over the seven predictors, per dataset
+    """Native system minus the median no-text baseline over the paper predictors, per dataset
     (native systems share no predictor; ``model_id = "native"``)."""
-    from decisionlift.evaluations.common.predictors import MAIN_MODELS
+    paper_models = _paper_predictors()
 
     group_b.validate_fold_identities(head)
     keys = ["dataset_id", "task_type", "model_id", "representation"]
@@ -601,9 +607,9 @@ def native_gains(head: pd.DataFrame) -> pd.DataFrame:
     per = head.assign(value=head.value.where(np.isfinite(head.value))).groupby(keys, as_index=False).agg(
         value=("value", "mean"), folds=("value", "count"))
     per = per[per.folds.eq(5)]
-    candidates = per[per.representation.eq("baseline") & per.model_id.isin(MAIN_MODELS)]
+    candidates = per[per.representation.eq("baseline") & per.model_id.isin(paper_models)]
     base = candidates.groupby("dataset_id").value.agg(["median", "count"])
-    base = base.loc[base["count"].eq(len(MAIN_MODELS)), "median"].rename("baseline")
+    base = base.loc[base["count"].eq(len(paper_models)), "median"].rename("baseline")
     native = per[per.representation.str.startswith("native/")].merge(base.reset_index(), on="dataset_id")
     if native.empty:
         return pd.DataFrame()
@@ -726,9 +732,9 @@ def arm_rank_stability(summary: pd.DataFrame, arms, *, value="mean_headroom_shar
     ``(ranks, tau)``."""
     from scipy.stats import kendalltau
 
-    from decisionlift.evaluations.common.predictors import MAIN_MODELS
+    paper_models = _paper_predictors()
 
-    data = summary[summary.representation.isin(arms) & summary.model_id.isin(MAIN_MODELS)]
+    data = summary[summary.representation.isin(arms) & summary.model_id.isin(paper_models)]
     if "task_family" in data:
         data = data[data.task_family.eq("all")]
     table = data.pivot_table(index="representation", columns="model_id", values=value).dropna()

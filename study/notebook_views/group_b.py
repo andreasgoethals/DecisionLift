@@ -37,7 +37,7 @@ FAMILY_LABELS = {
 ENCODER_NAMES = {"e5_small_v2": "E5-small", "e5_large_v2": "E5-large",
                  "qwen3_embedding_0_6b": "Qwen3-Emb-0.6B", "e5_small_v2_tar": "TAR E5-small"}
 TASK_UNITS = {"classification": "ΔAUC", "regression": "ΔR²"}
-MEDIAN_WORD = "median over the seven predictors"
+MEDIAN_WORD = "median over the five predictors"
 
 
 def _scope(text):
@@ -257,7 +257,7 @@ def gain_landscape(models, medians, *, name, what):
         f"{n_models} decision models' both-view features (dots; five-fold mean gain, {MEDIAN_WORD}; "
         "each model keeps a fixed vertical offset and its architecture-family colour), and of the "
         "per-dataset median over the complete decision-model cohort (diamond: median over the seven "
-        "predictors; bar: the seven predictors' range). Panel titles count datasets on which the "
+        "predictors; bar: the five predictors' range). Panel titles count datasets on which the "
         "median model's gain exceeds the 0.001 tie band. (a) Classification datasets in ROC-AUC "
         "(binary) or macro one-vs-rest ROC-AUC (multiclass); (b) regression datasets in R². "
         "Horizontal axes differ between panels; datasets in catalog order within task.")
@@ -333,7 +333,7 @@ def model_rank_heatmap(per_dataset, summary, *, win_rates=None, profile=None, na
     yield fig, name, (
         f"{what}: (a) rank of each decision model's {mode.replace('_', '-')}-view gain over the no-text "
         "baseline within each dataset (1 = largest gain; ranks taken within each predictor over the "
-        "complete cohort, ties sharing the mean rank, then averaged over the seven predictors); "
+        "complete cohort, ties sharing the mean rank, then averaged over the five predictors); "
         f"columns are the {table.shape[1]} datasets grouped by task (label colour). Rows are ordered by "
         "the mean rank; model names and markers carry the architecture-family colour. (b) Mean rank "
         "over datasets with its 95% dataset-bootstrap percentile interval (2,000 draws; filled) and "
@@ -729,7 +729,7 @@ def paired_scatter(panels, *, name, what):
                frameon=False, fontsize=7)
     yield fig, name, (
         f"{what}: per dataset, the gain over the no-text baseline of the median decision model "
-        "(y) against the alternative arm (x), each the median over the seven predictors of the "
+        "(y) against the alternative arm (x), each the median over the five predictors of the "
         "five-fold mean gain; thin lines span the predictors' values. The dashed line marks equal "
         "gains; points above it (tinted) favour the decision features, and titles count them. "
         "Classification (ROC-AUC/macro AUC) and regression (R²) use separate axes with the same "
@@ -835,18 +835,18 @@ def size_curves(curves, *, name, what, curve="main", representations=SIZE_ARMS, 
     handles = [Line2D([], [], color=color_of(a), lw=1.2, ls=line_of(a), marker=marker_of(a), ms=2.5,
                       label=_label(a)) for a in arms]
     if model == "all":
-        handles.append(Patch(color=style.MEDIAN_COLOR, alpha=0.1, label="Range of the seven predictors"))
+        handles.append(Patch(color=style.MEDIAN_COLOR, alpha=0.1, label="Range of the five predictors"))
     fig.legend(handles=handles, loc="outside lower center", ncol=2, frameon=False, fontsize=7)
     scope = ("main curve: every dataset at 128 to 2,048 rows" if curve == "main" else
              "extended curve: the seven datasets with at least 16,384 training rows in every fold, at every size")
-    who = ("the mean over the seven predictors (per dataset and draw)" if model == "all"
+    who = ("the mean over the five predictors (per dataset and draw)" if model == "all"
            else style.PREDICTOR_LABELS.get(model, model))
     yield fig, name, (
         f"{what} ({scope}): gain over the same-size, same-draw no-text baseline for {who}, against the "
         "number of sampled labelled training rows (nested stratified subsamples; test rows unchanged). "
         "Lines are DerSimonian-Laird random-effects means over datasets per size (five-fold means, "
         "averaged over draws; draw variance as within-dataset variance) with their 95% interval "
-        + ("(dark band); the faint band spans the seven predictors' own pooled curves. " if model == "all"
+        + ("(dark band); the faint band spans the five predictors' own pooled curves. " if model == "all"
            else "(band). ")
         + "The decision line uses the per-dataset median over the complete decision-model cohort. "
         "Classification (ROC-AUC/macro AUC) and regression (R²) are separate panels.")
@@ -961,7 +961,7 @@ def native_references(scores, *, name, what):
         ax.set_xlabel(f"Five-fold mean {metric} (absolute; → better)", fontsize=7)
         ax.tick_params(axis="x", labelsize=6.5)
     handles = [Line2D([], [], ls="none", marker="o", ms=3, color=style.NON_TEXT_COLOR,
-                      label="Seven predictors, no text"),
+                      label="Five predictors, no text"),
                Line2D([], [], marker="o", ms=3, lw=1.6, alpha=0.8, color=style.MODE_COLORS["both"],
                       label="Median decision model (both), range over predictors")]
     handles += [Line2D([], [], ls="none", marker=style.NATIVE_MARKERS[m], ms=4, color=style.NATIVE_COLORS[m],
@@ -969,7 +969,7 @@ def native_references(scores, *, name, what):
     fig.legend(handles=handles, loc="outside lower center", ncol=3, frameon=False, fontsize=7)
     yield fig, name, (
         f"{what}: five-fold mean headline score per dataset of each native-text system (coloured "
-        "markers), of each of the seven predictors without text (grey) and of the per-dataset median "
+        "markers), of each of the five predictors without text (grey) and of the per-dataset median "
         "decision model's both-view arm in each predictor (green dot: median over predictors; bar: "
         "their range). Absolute scores, not gains: native systems share no predictor with the "
         "decision-feature arms and are descriptive whole-system references.")

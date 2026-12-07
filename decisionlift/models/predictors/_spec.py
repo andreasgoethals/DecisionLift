@@ -12,7 +12,7 @@ from typing import Any, ClassVar
 class PredictorPlugin:
     """One predictor: metadata plus its builder (`build(task, settings, encoder, n_train)`).
 
-    `family`: main (structured inputs, the seven fixed predictors) or text (raw text,
+    `family`: main (structured inputs) or text (raw text,
     end-to-end). `categories`: how categorical columns reach it, `dtype` (pandas category,
     training-fold vocabulary) or `strings` (typed JSON); None for text systems.
     """

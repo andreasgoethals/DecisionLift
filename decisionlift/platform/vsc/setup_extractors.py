@@ -21,20 +21,24 @@ from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, write_json
-from decisionlift.features.catalog import ADDED, SELF_HOSTED
+from decisionlift.features import catalog
 from decisionlift.features.extraction.token_shards import plan as token_plan
 from decisionlift.platform.vsc.freeze import check_if_present, source_snapshot
 from decisionlift.platform.vsc.job_graph import advance
 from decisionlift.platform.vsc.maintenance import require_idle_vsc
 from decisionlift.platform.vsc.scheduling import cpu_cluster, gpu_profile, project_export
 
+
 #: Large checkpoints (14 CPU cores per GPU job), declared by each decision-model plug-in.
-LARGE = {n for n, m in registry.decision_models("open_weight").items() if m.resources.large}
+def __getattr__(name):
+    if name == "LARGE":
+        return {n for n, m in registry.decision_models("open_weight").items() if m.resources.large}
+    raise AttributeError(name)
 
 
 def plan(providers, *, reuse=()):
     providers = list(dict.fromkeys(providers))
-    if not providers or set(providers) - set(SELF_HOSTED):
+    if not providers or set(providers) - set(catalog.SELF_HOSTED):
         raise ValueError("Choose selected open-weight providers")
     profile = gpu_profile()
     if profile.get("storage_mode") != "scratch_mirror":
@@ -115,7 +119,7 @@ def plan(providers, *, reuse=()):
         gpu = [
             f"--partition={profile['partition']}",
             "--time=00:30:00",
-            "--cpus-per-task=14" if provider in LARGE else "--cpus-per-task=4",
+            "--cpus-per-task=14" if registry.decision_model(provider).resources.large else "--cpus-per-task=4",
         ]
         steps.append(
             dict(
@@ -307,7 +311,7 @@ def _run(providers, *, execute=False, restart=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provider", action="append", choices=SELF_HOSTED)
+    parser.add_argument("--provider", action="append", choices=catalog.SELF_HOSTED)
     parser.add_argument(
         "--all", action="store_true", help="Set up/test all selected open-weight extractors"
     )
@@ -326,7 +330,7 @@ def main(argv=None):
         parser.error("--watch requires --execute")
     while True:
         report = run(
-            list(SELF_HOSTED if args.all else args.provider or ADDED),
+            list(catalog.SELF_HOSTED if args.all else args.provider or catalog.ADDED),
             execute=args.execute, restart=args.restart,
         )
         args.restart = False  # Subsequent watcher polls resume the new attempt.

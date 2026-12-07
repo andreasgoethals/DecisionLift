@@ -410,8 +410,6 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
         embedding_cfg["pca_components_per_column"] = arm.get("pca_components")
         embedding_cfg["pca_scope"] = arm.get("pca_scope")
         embedding_artifacts = embeddings.attrs["feature_artifact_ids"]
-        if arm["model"] not in embedding_cfg["models"]:
-            raise ValueError("Predictor is not enabled for the embedding feature configurations")
         features = add_embeddings(features, embeddings)
     from decisionlift.evaluations.common.qualification import (
         execution_runtime,

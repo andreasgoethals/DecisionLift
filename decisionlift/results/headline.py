@@ -7,9 +7,8 @@ confirms the aggregate) declares:
   predictor's `baseline_arm` (identical text-availability flags, no decision block), as a share
   of the baseline's headroom, `(S_decision - S_baseline) / (1 - S_baseline)`, on five-fold means
   of the task's headline metric (ROC-AUC, macro one-vs-rest ROC-AUC or R²);
-* the STRONG predictor set, chosen from the structured-only arm (which involves no decision
-  model, so the choice cannot favour one): the `k` predictors with the highest equal-dataset mean
-  structured-only score, or the declared `candidates` while no structured-only result exists;
+* the prespecified predictor set. The paper uses the same five learners for every decision
+  model. Other suites may explicitly choose the exploratory structured-score selection rule;
 * the primary utility: the gain averaged over the strong predictors, then over datasets with
   equal weight, with a percentile bootstrap interval over datasets.
 
@@ -85,6 +84,11 @@ def paired_gains(scores: pd.DataFrame, config: dict) -> pd.DataFrame:
 def strong_predictors(scores: pd.DataFrame, config: dict) -> tuple[list[str], str]:
     """The strong predictor set and how it was chosen (`structured_mean` or `declared_candidates`)."""
     rule = config["strong_predictors"]
+    candidates = list(rule["candidates"])
+    if not candidates or len(candidates) != len(set(candidates)):
+        raise ValueError("The headline needs distinct, explicitly named predictors")
+    if rule.get("rule") == "fixed":
+        return candidates, "fixed"
     if rule.get("rule") != "top_k_structured_mean":
         raise ValueError(f"Unknown strong-predictor rule {rule.get('rule')!r}")
     structured = _arm(scores, config["evaluation"], rule["structured_arm"])
@@ -98,7 +102,7 @@ def strong_predictors(scores: pd.DataFrame, config: dict) -> tuple[list[str], st
     panel = panel.dropna(axis=1)
     if panel.shape[1] < int(rule["k"]) or not set(rule["candidates"]) <= set(panel):
         return list(rule["candidates"]), "declared_candidates"
-    means = panel.mean().sort_values(ascending=False, kind="mergesort")
+    means = panel[candidates].mean().sort_values(ascending=False, kind="mergesort")
     return list(means.index[: int(rule["k"])]), "structured_mean"
 
 
@@ -116,7 +120,7 @@ def primary_utility(gains: pd.DataFrame, strong: list[str], interval: dict) -> p
                                  seed=int(interval.get("seed", 0)), level=float(interval.get("level", 0.95)))
         rows.append({"component": component, "utility": float(np.nanmean(per_dataset)) if len(per_dataset) else np.nan,
                      "ci_low": low, "ci_high": high, "datasets": int(per_dataset.notna().sum()),
-                     "strong_predictors_used": ",".join(sorted(set(group.predictor)))})
+                     "strong_predictors_used": ",".join(strong) if len(per_dataset) else ""})
     return pd.DataFrame(rows, columns=columns)
 
 
@@ -153,14 +157,25 @@ def beats_best_structured(scores: pd.DataFrame, config: dict) -> pd.Series:
     decision = decision[decision.kind == "decision"]
     if structured.empty or decision.empty:
         return pd.Series(dtype=float)
-    best = structured.groupby("dataset").score.max()
-    mine = decision.groupby(["component", "dataset"]).score.max().reset_index()
-    mine = mine[mine.dataset.isin(best.index)]
-    mine["beats"] = mine.score.to_numpy() > best.loc[mine.dataset].to_numpy()
-    return mine.groupby("component").beats.mean()
+    predictors = config["strong_predictors"]["candidates"]
+    expected = config.get("expected_datasets")
+    base = structured.pivot(index="dataset", columns="predictor", values="score").reindex(columns=predictors)
+    if expected:
+        base = base.reindex(expected)
+    if base.empty or base.isna().any().any():
+        return pd.Series(dtype=float)
+    best = base.max(axis=1)
+    result = {}
+    for component, group in decision.groupby("component"):
+        panel = group.pivot(index="dataset", columns="predictor", values="score").reindex(
+            index=best.index, columns=predictors)
+        if panel.notna().all().all():
+            result[component] = float((panel.max(axis=1) > best).mean())
+    return pd.Series(result, dtype=float)
 
 
-def reference_gain(scores: pd.DataFrame, gains: pd.DataFrame, strong: list[str], reference: dict) -> pd.Series:
+def reference_gain(scores: pd.DataFrame, gains: pd.DataFrame, strong: list[str], reference: dict,
+                   expected=None) -> pd.Series:
     """Gain of the decision arm over a reference arm (e.g. frozen embeddings), strong predictors."""
     ref = _arm(scores, reference["evaluation"], reference["arm"], reference.get("variant"),
                reference.get("component"))[["predictor", "dataset", "score"]]
@@ -169,8 +184,14 @@ def reference_gain(scores: pd.DataFrame, gains: pd.DataFrame, strong: list[str],
         return pd.Series(dtype=float)
     merged = part.merge(ref.rename(columns={"score": "reference"}), on=["predictor", "dataset"])
     merged["over"] = headroom_share(merged.score.to_numpy(), merged.reference.to_numpy())
-    panel = merged.pivot(index=["component", "dataset"], columns="predictor", values="over")
-    return panel.reindex(columns=strong).dropna().mean(axis=1).groupby("component").mean()
+    result = {}
+    for component, group in merged.groupby("component"):
+        observed = group.pivot(index="dataset", columns="predictor", values="reference").reindex(columns=strong)
+        if expected and observed.reindex(expected).isna().any().any():
+            continue
+        panel = group.pivot(index="dataset", columns="predictor", values="over").reindex(columns=strong)
+        result[component] = panel.dropna().mean(axis=1).mean()
+    return pd.Series(result, dtype=float)
 
 
 def tar_share(scores: pd.DataFrame, gains: pd.DataFrame, strong: list[str], reference: dict,
@@ -189,6 +210,9 @@ def tar_share(scores: pd.DataFrame, gains: pd.DataFrame, strong: list[str], refe
     for component, group in merged.groupby("component"):
         raw = group.pivot(index="dataset", columns="predictor", values="raw_gain").reindex(columns=strong)
         reference_gain = group.pivot(index="dataset", columns="predictor", values="tar_gain").reindex(columns=strong)
+        expected = config.get("expected_datasets")
+        if expected and (raw.reindex(expected).isna().any().any() or reference_gain.reindex(expected).isna().any().any()):
+            continue
         common = raw.notna().all(axis=1) & reference_gain.notna().all(axis=1)
         denominator = reference_gain.loc[common].mean(axis=1).mean()
         out[component] = raw.loc[common].mean(axis=1).mean() / denominator if denominator > 0 else np.nan
@@ -217,8 +241,10 @@ def leaderboard(scores: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, dict]
         if len(set(expected)) != len(expected):
             raise ValueError("Duplicate dataset in the expected comparison panel")
         scores = scores[scores.dataset.isin(expected)]
-    gains = paired_gains(scores, config)
     strong, chosen = strong_predictors(scores, config)
+    if chosen == "fixed":
+        scores = scores[scores.predictor.isin(strong)]
+    gains = paired_gains(scores, config)
     table = primary_utility(gains, strong, config.get("interval", {}))
     expected = config.get("expected_datasets")
     if expected:
@@ -234,18 +260,21 @@ def leaderboard(scores: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, dict]
         complete = table.datasets.eq(int(eligible.sum())) & bool(known) & table.datasets.gt(0)
         table["coverage_status"] = np.where(complete, "complete", "partial")
         table.loc[~complete, ["utility", "ci_low", "ci_high"]] = np.nan
+        table.loc[~complete, "strong_predictors_used"] = ""
     matrix = predictor_matrix(gains)
     agreement = rank_agreement(matrix)
     extra = {
         "beats_best_structured_rate": beats_best_structured(scores, config),
         "gain_over_frozen_embeddings": reference_gain(scores, gains, strong,
-                                                      config.get("secondary", {}).get("frozen_embeddings", {}))
+                                                      config.get("secondary", {}).get("frozen_embeddings", {}), expected)
         if config.get("secondary", {}).get("frozen_embeddings") else pd.Series(dtype=float),
         "tar_gain_share": tar_share(scores, gains, strong, config["secondary"]["tar"], config)
         if config.get("secondary", {}).get("tar") else pd.Series(dtype=float),
     }
     for name, series in extra.items():
         table[name] = table.component.map(series) if not table.empty else pd.Series(dtype=float)
+    if "coverage_status" in table:
+        table.loc[table.coverage_status != "complete", list(extra)] = np.nan
     context = {"status": config.get("status", PROPOSED), "strong_predictors": strong,
                "strong_predictor_rule": chosen, "mean_kendall_tau": float(agreement.kendall_tau.mean())
                if not agreement.empty else None, "elo": elo(scores, config)}

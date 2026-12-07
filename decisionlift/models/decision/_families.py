@@ -17,7 +17,7 @@ from typing import ClassVar
 from decisionlift.core.interfaces import Loaded, Resources
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import canonical_json, file_sha256
-from decisionlift.features.questions.provider import QUESTION_ID
+from decisionlift.features.questions.provider import QUESTION_ID, semantic_question
 
 
 @dataclass(frozen=True)
@@ -195,6 +195,8 @@ class Extended(_RegistryAssets):
                       {"additional_runtime_sha256": extended.IMPLEMENTATION_SHA256})
 
     def predict(self, client, payload, question):
+        if question != semantic_question(payload["question"]):
+            raise ValueError("The explicit question differs from the audited request payload")
         return client.model.predict_payload(payload)
 
 
@@ -279,8 +281,9 @@ class Perplexity(_RegistryAssets):
 
     def predict_many(self, client, payloads, questions, counts):
         rows = [{"state": canonical_json(p["state"]), "question": q} for p, q in zip(payloads, questions)]
-        if client.model.prepare(rows).input_tokens != sum(counts):
-            raise ValueError("Batch inference token count differs from audit")
+        runtime_counts = [client.model.prepare([row]).input_tokens for row in rows]
+        if runtime_counts != list(counts):
+            raise ValueError("Per-request inference token count differs from audit")
         vectors = client.model.predict(rows, batch_size=len(rows))
         return [
             {
@@ -288,7 +291,7 @@ class Perplexity(_RegistryAssets):
                 "usage": {"input_tokens": n, "output_tokens": 0},
                 "raw_probabilities": v,
             }
-            for q, n, v in zip(questions, counts, vectors, strict=True)
+            for q, n, v in zip(questions, runtime_counts, vectors, strict=True)
         ]
 
 

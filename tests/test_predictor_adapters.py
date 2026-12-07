@@ -144,14 +144,14 @@ def test_no_raw_text_in_main_arm_and_no_model_import_without_permission(dataset)
         estimator_factory("tabpfn_3_5", dataset.metadata, {})
 
 
-def test_plan_four_families_seven_engines_three_original_text_baselines():
+def test_registered_plan_four_families_three_original_text_baselines():
     plan = [a for a in benchmark_plan()
             if a["phase"] in ("B1", "B2", "B3", "B4")
             and a["feature_set"] in ("non_text", "non_text_plus_joint", "non_text_plus_per_column",
                                      "non_text_plus_both", "non_text_plus_frozen_e5",
                                      "non_text_plus_tar", "original_features")]
     assert len({a["dataset_id"] for a in plan}) == 18
-    assert len(plan) == 18 * 7 * (52 + 6 + 2) + 54
+    assert len(plan) == 18 * len(MAIN_MODELS) * (52 + 6 + 2) + 54
     for model in MAIN_MODELS:
         row = [a for a in plan if a["dataset_id"] == plan[0]["dataset_id"] and a["model"] == model]
         assert len([a for a in row if a["provider"] is None]) == 9
@@ -220,6 +220,7 @@ def test_constructor_contracts_and_full_context(monkeypatch, tmp_path):
     class Constructor:
         def __init__(self, **kwargs):
             calls.append(kwargs)
+            self.device = 'cuda'
             self.tokenizer = SimpleNamespace(random_seed=42)
             self.model = SimpleNamespace(in_context_encoder=[
                 SimpleNamespace(cross_column_layer=SimpleNamespace(forward=attention),
@@ -245,29 +246,33 @@ def test_constructor_contracts_and_full_context(monkeypatch, tmp_path):
     assert calls[-1]["model_path"] == str(checkpoint)
     _backend("tabicl_v2", "binary_classification", settings, encoder, 9000)
     assert calls[-1]["allow_auto_download"] is False
+    with pytest.raises(ValueError, match="loaded on cuda"):
+        _backend("contexttab", "binary_classification", {**settings, "device": "cpu"}, encoder, 9000)
     model = _backend("contexttab", "binary_classification", settings, encoder, 9000)
     assert calls[-1]["max_context_size"] == 9000 and calls[-1]["bagging"] == 1
     assert model.seed == model.tokenizer.random_seed == 123
     block = model.model.in_context_encoder[0]
     assert block.cross_row_layer.forward is attention
     assert block.cross_column_layer.forward is not attention
-    monkeypatch.setenv("DECISIONLIFT_LOCAL_STORAGE_ROOT", str(tmp_path))
-    _backend("tabstar", "binary_classification", settings, encoder, 9000)
-    output_one = calls[-1]["output_dir"]
-    _backend("tabstar", "binary_classification", settings, encoder, 9000)
-    assert calls[-1]["output_dir"] != output_one
-    assert "B4" in output_one
-    _backend(
-        "tabstar",
-        "binary_classification",
-        settings | {"output_phase": "0"},
-        encoder,
-        9000,
-    )
+    import gc
+    import tempfile
     from pathlib import Path
 
-    parts = Path(calls[-1]["output_dir"]).parts
-    assert parts[parts.index("general") + 1] == "0"
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    first = _backend("tabstar", "binary_classification", settings, encoder, 9000)
+    first_dir = Path(calls[-1]["output_dir"])
+    second = _backend("tabstar", "binary_classification", settings | {"output_phase": "0"}, encoder, 9000)
+    second_dir = Path(calls[-1]["output_dir"])
+    assert first_dir != second_dir
+    assert first_dir.parent == second_dir.parent == tmp_path
+    assert first_dir.is_dir() and second_dir.is_dir()
+    (first_dir / "epoch.bin").write_bytes(b"temporary adapter")
+    del first
+    gc.collect()
+    assert not first_dir.exists() and second_dir.is_dir()
+    del second
+    gc.collect()
+    assert not second_dir.exists()
     checkpoint.write_bytes(b"changed checkpoint")
     with pytest.raises(ValueError, match="SHA256"):
         _backend("tabicl_v2", "binary_classification", settings, encoder, 9000)

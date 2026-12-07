@@ -291,13 +291,13 @@ def cached_evaluate(cache, client, request, *, skip_failed=False, timings=None):
     try:
         response, seconds, synced = _timed_inference(client, [request], timings, batched=False)
         response_features(request, response)
-        cache.put(request, response, kind="verified_response")
     except Exception as exc:
         cache.record_failure(request, exc)
         if seconds is not None:
             _record_timing(timings, "decision_inference", [request],
                            seconds=seconds, error_type=type(exc).__name__, synced=synced)
         raise
+    cache.put(request, response, kind="verified_response")
     _record_timing(timings, "decision_inference", [request], seconds=seconds, synced=synced)
     return "completed"
 

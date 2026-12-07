@@ -18,13 +18,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Reserve independent attestations for the suite maintainers
+        if: github.event_name == 'pull_request' && github.event.pull_request.author_association != 'OWNER' && github.event.pull_request.author_association != 'MEMBER'
+        run: git diff --exit-code HEAD^1 HEAD -- decisionlift/suites/attestations
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install '.[control]'
       - run: python -m decisionlift verify --suite decisionlift-v1 --records-only
+      - name: Verify the published CSV and Parquet inventory
+        run: python -c "from decisionlift.results import summaries; summaries.load('decisionlift-v1')"
       - run: python -m decisionlift collect --suite decisionlift-v1
       - run: python -m decisionlift report --suite decisionlift-v1 --site "${{ runner.temp }}/decisionlift-site"
       - name: Check published tables against the score records
-        run: git diff --exit-code -- 'results/*/summaries/*.csv' 'results/*/summaries/sources.json'
+        run: |
+          git diff --exit-code -- 'results/*/summaries/'
+          test -z "$(git ls-files --others --exclude-standard -- 'results/*/summaries/')"

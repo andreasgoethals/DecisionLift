@@ -18,7 +18,8 @@ import pandas as pd
 
 from decisionlift.reporting import style
 
-TABLES = ("leaderboard", "behaviour", "cost", "predictor_matrix", "site_per_dataset", "models", "paired_gains")
+TABLES = ("leaderboard", "behaviour", "cost", "site_per_dataset", "models")
+DOWNLOADS = (*TABLES, "predictor_matrix", "paired_gains", "rank_agreement", "metric_intervals")
 
 
 def _records(frame: pd.DataFrame) -> list[dict]:
@@ -38,6 +39,10 @@ def _records(frame: pd.DataFrame) -> list[dict]:
 def payload(summaries: dict, labels: dict) -> dict:
     sources = summaries["_sources"]
     components = sorted(set(summaries["leaderboard"].component) | set(summaries["behaviour"].component))
+    models = summaries["models"]
+    if {"kind", "component", "display_name"} <= set(models):
+        defaults = models[models.kind.eq("decision")].set_index("component").display_name.dropna().to_dict()
+        labels = {**defaults, **labels}
     return {"suite": sources["suite"], "suite_version": sources["suite_version"], "records": sources["records"],
             "headline": sources["headline"],
             "labels": {c: labels.get(c, c) for c in components},
@@ -50,7 +55,7 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None) -> Path:
     """Write `<out>/index.html` and `<out>/data/*.csv`; returns the index path."""
     out = Path(out)
     (out / "data").mkdir(parents=True, exist_ok=True)
-    for name in (*TABLES, "metric_intervals"):
+    for name in DOWNLOADS:
         summaries[name].to_csv(out / "data" / f"{name}.csv", index=False, lineterminator="\n")
     card = out / "README.md"
     card.write_text(
@@ -72,7 +77,8 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None) -> Path:
         terms = meta.get("licence") or "Licence unverified"
         if meta.get("licence_source"):
             terms = f"[{terms}]({meta['licence_source']})"
-        attribution.append(f"| [{meta['name']}]({meta['source']}) | {meta['revision']} | {terms} |")
+        label = f"[{meta['name']}]({meta['source']})" if meta.get("source") else meta["name"]
+        attribution.append(f"| {label} | {meta['revision']} | {terms} |")
     attribution.extend(["", "[Per-metric uncertainty with its sampling unit](data/metric_intervals.csv)"])
     with card.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(attribution) + "\n")
@@ -106,7 +112,10 @@ section { display:none; } section.on { display:block; }
 svg { width:100%; height:auto; display:block; } svg text { fill:var(--fg); font-size:12px; }
 svg .axis line, svg .axis path, svg .grid { stroke:var(--line); } svg .tick { fill:var(--muted); font-size:11px; }
 table { border-collapse:collapse; width:100%; font-size:13px; } th, td { border-bottom:1px solid var(--line); padding:4px 8px; text-align:right; }
-th:first-child, td:first-child { text-align:left; } th { cursor:pointer; position:sticky; top:0; background:var(--bg); }
+th:first-child, td:first-child { text-align:left; } th { position:sticky; top:0; background:var(--bg); }
+th button { border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+th[aria-sort="ascending"] button::after { content:" ↑"; }
+th[aria-sort="descending"] button::after { content:" ↓"; }
 .controls { display:flex; gap:14px; flex-wrap:wrap; align-items:center; margin:8px 0; }
 select { background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:4px; padding:3px 6px; font:inherit; }
 .scroll { max-height:560px; overflow:auto; border:1px solid var(--line); border-radius:6px; }
@@ -197,20 +206,55 @@ function addMeasure(key, name, better, values, log) {
 })();
 const COMPONENTS = Object.keys(D.labels).sort((a, b) => label(a).localeCompare(label(b)));
 
+function sortableTable(parent, rows, columns, initial, ascending) {
+  const table = html("table", undefined, parent);
+  const head = html("tr", undefined, html("thead", undefined, table));
+  const body = html("tbody", undefined, table);
+  let selected = initial, asc = ascending;
+  function render() {
+    const field = columns[selected];
+    const ordered = rows.slice().sort((a, b) => {
+      const x = field.value(a), y = field.value(b);
+      const missing = v => v == null || (typeof v === "number" && !Number.isFinite(v));
+      if (missing(x) || missing(y)) return Number(missing(x)) - Number(missing(y));
+      return (typeof x === "string" ? x.localeCompare(y) : x - y) * (asc ? 1 : -1);
+    });
+    [...head.children].forEach((th, i) => th.setAttribute("aria-sort", i === selected ? (asc ? "ascending" : "descending") : "none"));
+    body.replaceChildren();
+    ordered.forEach(r => {
+      const row = html("tr", undefined, body);
+      columns.forEach(c => html("td", c.display ? c.display(r) : c.value(r), row));
+    });
+  }
+  columns.forEach((c, i) => {
+    const th = html("th", undefined, head);
+    const button = html("button", c.name, th);
+    button.type = "button";
+    if (c.hint) button.title = c.hint;
+    th.addEventListener("click", () => { asc = selected === i ? !asc : true; selected = i; render(); });
+  });
+  render();
+}
+
 // -- leaderboard -------------------------------------------------------------------------
 function drawLeaderboard() {
   const body = document.getElementById("leaderboard-body");
-  const rows = D.leaderboard.filter(r => r.utility !== null).sort((a, b) => b.utility - a.utility);
-  const partial = D.leaderboard.filter(r => r.coverage_status === "partial");
+  const rows = D.leaderboard.filter(r => Number.isFinite(r.utility)).sort((a, b) => b.utility - a.utility);
+  const partial = D.leaderboard.filter(r => r.coverage_status === "partial" && Number.isFinite(r.observed_utility));
+  const review = D.leaderboard.filter(r => r.coverage_status === "complete" && r.score_review === "awaiting_review");
   function showPartial() {
+    if (review.length) {
+      html("h3", "Complete measurements awaiting independent review", body);
+      review.forEach(r => html("p", label(r.component) + " · observed utility " + fmt(r.observed_utility, 4), body));
+    }
     if (!partial.length) return;
     html("h3", "Partial coverage (unranked)", body);
     partial.forEach(r => html("p", label(r.component) + ": " + r.datasets + " of " +
       (r.eligible_datasets ?? "unknown") + " eligible datasets, observed utility " + fmt(r.observed_utility, 4), body));
   }
   if (!rows.length) {
-    note(body, "Not yet measured: the primary utility needs B1 score records written from out-of-fold predictions. " +
-      "Status of the aggregate: " + D.headline.status + ". Behaviour and cost are shown in the other views.");
+    note(body, partial.length || review.length ? "No verified complete comparison is available yet." :
+      "Not yet measured. Primary utility uses B1 scores from held-out predictions.");
     showPartial();
     return;
   }
@@ -224,19 +268,18 @@ function drawLeaderboard() {
   rows.forEach((r, i) => {
     const y = top + i * row + row / 2;
     el("text", { x: left - 10, y: y + 4, "text-anchor": "end" }, svg, label(r.component));
-    if (r.ci_low !== null) el("line", { x1: x(r.ci_low), x2: x(r.ci_high), y1: y, y2: y, stroke: "var(--front)" }, svg);
+    if (Number.isFinite(r.ci_low) && Number.isFinite(r.ci_high)) el("line", { x1: x(r.ci_low), x2: x(r.ci_high), y1: y, y2: y, stroke: "var(--front)" }, svg);
     const dot = el("circle", { cx: x(r.utility), cy: y, r: 5, fill: color(r.component) }, svg);
     el("title", {}, dot, `${label(r.component)}: ${fmt(r.utility, 4)} [${fmt(r.ci_low, 4)}, ${fmt(r.ci_high, 4)}], ${r.datasets} datasets`);
   });
-  const t = html("table", undefined, body);
-  const head = html("tr", undefined, html("thead", undefined, t));
-  ["Model", "Utility", "95% interval", "Datasets", "Beats best structured", "Over frozen E5", "Share of TAR gain"].forEach(h => html("th", h, head));
-  const tb = html("tbody", undefined, t);
-  rows.forEach(r => {
-    const tr = html("tr", undefined, tb);
-    [label(r.component), fmt(r.utility, 4), `[${fmt(r.ci_low, 4)}, ${fmt(r.ci_high, 4)}]`, r.datasets,
-     fmt(r.beats_best_structured_rate, 2), fmt(r.gain_over_frozen_embeddings, 4), fmt(r.tar_gain_share, 2)].forEach(v => html("td", v, tr));
-  });
+  const measure = (name, key, digits) => ({name, value: r => r[key], display: r => fmt(r[key], digits)});
+  sortableTable(body, rows, [
+    {name: "Model", value: r => label(r.component)}, measure("Utility", "utility", 4),
+    {name: "95% interval", value: r => r.ci_low, hint: "Sort by lower confidence bound",
+     display: r => `[${fmt(r.ci_low, 4)}, ${fmt(r.ci_high, 4)}]`},
+    {name: "Datasets", value: r => r.datasets}, measure("Beats best structured", "beats_best_structured_rate", 2),
+    measure("Over frozen E5", "gain_over_frozen_embeddings", 4), measure("Share of TAR gain", "tar_gain_share", 2)
+  ], 1, false);
   showPartial();
 }
 
@@ -246,6 +289,9 @@ function drawProfile() {
   const model = document.getElementById("profile-model").value;
   const record = D.models.find(r => r.component === model);
   if (record) {
+    const details = [record.provider, record.family, record.access, record.training].filter(Boolean);
+    if (details.length) html("p", details.join(" · "), body);
+    if (record.revision) html("p", "Revision " + record.revision, body);
     Object.entries(record).filter(([k, v]) => k.startsWith("gate_") && v !== "campaign_gate" && v !== "no_record")
       .forEach(([k, v]) => html("p", "Gate " + k.slice(5) + " · " +
         ({accepted: "independently verified", self_reported: "self-reported", not_accepted: "not accepted"}[v] || v), body));
@@ -295,19 +341,10 @@ function drawDatasets() {
   const models = [...new Set(rows.map(r => r.component))].sort((a, b) => label(a).localeCompare(label(b)));
   const datasets = [...new Set(rows.map(r => r.dataset))].sort();
   const cell = {}; rows.forEach(r => { cell[r.dataset + "|" + r.component] = r.value; });
-  const t = html("table", undefined, body);
-  const head = html("tr", undefined, html("thead", undefined, t));
-  html("th", "Dataset", head); models.forEach(m => html("th", label(m), head));
-  const tb = html("tbody", undefined, t);
-  let sortCol = -1, asc = true;
-  const render = () => {
-    tb.innerHTML = "";
-    const order = datasets.slice();
-    if (sortCol >= 0) order.sort((a, b) => ((cell[a + "|" + models[sortCol]] ?? -Infinity) - (cell[b + "|" + models[sortCol]] ?? -Infinity)) * (asc ? 1 : -1));
-    order.forEach(d => { const tr = html("tr", undefined, tb); html("td", d, tr); models.forEach(m => html("td", fmt(cell[d + "|" + m], 4), tr)); });
-  };
-  [...head.children].forEach((th, i) => th.addEventListener("click", () => { if (i === 0) return; asc = sortCol === i - 1 ? !asc : true; sortCol = i - 1; render(); }));
-  render();
+  sortableTable(body, datasets, [
+    {name: "Dataset", value: d => d},
+    ...models.map(m => ({name: label(m), value: d => cell[d + "|" + m], display: d => fmt(cell[d + "|" + m], 4)}))
+  ], 0, true);
 }
 
 // -- scatter with Pareto front -----------------------------------------------------------
@@ -318,18 +355,19 @@ function scatter(bodyId, xKey, yKey, front) {
     note(body, "Not yet measured: " + [X, Y].filter(m => !m || !m.has).map(m => m ? m.name : "?").join(" and ") + ". Choose measured axes above.");
     return;
   }
-  const pts = COMPONENTS.map(c => ({ c, x: X.values[c], y: Y.values[c] })).filter(p => p.x !== null && p.x !== undefined && p.y !== null && p.y !== undefined);
+  const pts = COMPONENTS.map(c => ({ c, x: X.values[c], y: Y.values[c] })).filter(p => Number.isFinite(p.x) && Number.isFinite(p.y) && (!X.log || p.x > 0) && (!Y.log || p.y > 0));
   if (!pts.length) { note(body, "No model is measured on both axes."); return; }
   const W = 900, H = 520, l = 70, r = 30, t = 20, b = 50;
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${Y.name} versus ${X.name}` }, body);
   const [x0, x1] = X.log ? [Math.min(...pts.map(p => p.x)) / 1.3, Math.max(...pts.map(p => p.x)) * 1.3] : extent(pts.map(p => p.x));
-  const [y0, y1] = extent(pts.map(p => p.y), 0.08);
-  const x = scale(x0, x1, l, W - r, X.log), y = scale(y0, y1, H - b, t);
-  const xt = X.log ? [1, 10, 100, 1e3, 1e4, 1e5, 1e6].filter(v => v >= x0 && v <= x1) : ticks(x0, x1);
+  const [y0, y1] = Y.log ? [Math.min(...pts.map(p => p.y)) / 1.3, Math.max(...pts.map(p => p.y)) * 1.3] : extent(pts.map(p => p.y), 0.08);
+  const x = scale(x0, x1, l, W - r, X.log), y = scale(y0, y1, H - b, t, Y.log);
+  const axisTicks = (lo, hi, log) => log ? Array.from({length: Math.max(0, Math.floor(Math.log10(hi)) - Math.ceil(Math.log10(lo)) + 1)}, (_, i) => 10 ** (Math.ceil(Math.log10(lo)) + i)) : ticks(lo, hi);
+  const xt = axisTicks(x0, x1, X.log);
   xt.forEach(v => { el("line", { x1: x(v), x2: x(v), y1: t, y2: H - b, class: "grid" }, svg); el("text", { x: x(v), y: H - b + 16, "text-anchor": "middle", class: "tick" }, svg, v); });
-  ticks(y0, y1).forEach(v => { el("line", { x1: l, x2: W - r, y1: y(v), y2: y(v), class: "grid" }, svg); el("text", { x: l - 6, y: y(v) + 4, "text-anchor": "end", class: "tick" }, svg, v); });
+  axisTicks(y0, y1, Y.log).forEach(v => { el("line", { x1: l, x2: W - r, y1: y(v), y2: y(v), class: "grid" }, svg); el("text", { x: l - 6, y: y(v) + 4, "text-anchor": "end", class: "tick" }, svg, v); });
   el("text", { x: (l + W - r) / 2, y: H - 10, "text-anchor": "middle" }, svg, `${X.name} (${X.better} is better${X.log ? ", log" : ""})`);
-  el("text", { x: 14, y: (t + H - b) / 2, "text-anchor": "middle", transform: `rotate(-90 14 ${(t + H - b) / 2})` }, svg, `${Y.name} (${Y.better} is better)`);
+  el("text", { x: 14, y: (t + H - b) / 2, "text-anchor": "middle", transform: `rotate(-90 14 ${(t + H - b) / 2})` }, svg, `${Y.name} (${Y.better} is better${Y.log ? ", log" : ""})`);
   if (front) {
     const sx = X.better === "higher" ? -1 : 1, sy = Y.better === "higher" ? 1 : -1;
     const keep = pts.filter(p => !pts.some(q => sx * q.x <= sx * p.x && sy * q.y >= sy * p.y && (q.x !== p.x || q.y !== p.y)));
@@ -375,9 +413,9 @@ VIEWS.forEach(([id, name]) => { const b = html("button", name, nav); b.dataset.v
 [bx, by].forEach(s => s.addEventListener("change", () => show("behaviour")));
 pm.addEventListener("change", () => show("profiles"));
 ds.addEventListener("change", () => show("datasets"));
-document.getElementById("subtitle").textContent = `Suite ${D.suite} (version ${D.suite_version}) · ${D.records} score records · headline aggregate ${D.headline.status.replaceAll("_", " ")} · strong predictors ${D.headline.strong_predictors.map(p => D.predictor_labels[p] || p).join(", ")} (${D.headline.strong_predictor_rule.replaceAll("_", " ")})`;
+document.getElementById("subtitle").textContent = `Suite ${D.suite} (version ${D.suite_version}) · ${D.records} score records · headline aggregate ${D.headline.status.replaceAll("_", " ")} · strong predictors ${D.headline.strong_predictors.map(p => D.predictor_labels[p] || p).join(", ")} (${(D.headline.strong_predictor_rule || "not configured").replaceAll("_", " ")})`;
 document.getElementById("footer").innerHTML = "Built from the DecisionLift summary tables (<code>decisionlift report --site</code>). Download the tables: " +
-  ["leaderboard", "behaviour", "cost", "predictor_matrix", "site_per_dataset", "models", "paired_gains"].map(n => `<a href="data/${n}.csv">${n}.csv</a>`).join(" · ") + ". No composite score: utility, behaviour and cost are separate axes.";
+  ["leaderboard", "behaviour", "cost", "predictor_matrix", "site_per_dataset", "models", "paired_gains", "rank_agreement", "metric_intervals"].map(n => `<a href="data/${n}.csv">${n}.csv</a>`).join(" · ") + ". No composite score: utility, behaviour and cost are separate axes.";
 const requested = location.hash.slice(1);
 const defaultView = MEASURES.utility.has ? "leaderboard" : "profiles";
 show(VIEWS.some(([id]) => id === requested) ? requested : defaultView);

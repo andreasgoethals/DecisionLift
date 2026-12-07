@@ -39,7 +39,9 @@ def embedding_fixture_recipes(cohort=None):
     from decisionlift.evaluations.common.components import embedders, representation_width
 
     encoders = embedders() if cohort_name(cohort) == "registered" else load_yaml("B2")["encoders"]
-    dimensions = sorted({representation_width(encoder) for encoder in encoders})
+    dataset_ids = registry.datasets(selected=True)
+    dimensions = sorted({representation_width(encoder, dataset_id)
+                         for encoder in encoders for dataset_id in dataset_ids})
     return [
         (f"embedding_{width}_{scope}_pca_{count}", width, scope, count)
         for width in dimensions

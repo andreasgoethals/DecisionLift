@@ -15,7 +15,7 @@ case "$DECISIONLIFT_RUNTIME_PROFILE" in
 esac
 case "$DECISIONLIFT_BUILD_PROVIDER" in
     cloudflare|intern|liquid|liquid_lfm3|strands|perplexity|h2o|sii|kev|decision3|nimble|glide|mammoth|drex_max|knowline|sieve) DECISIONLIFT_BUILD_DECISION=1 ;;
-    tabstar|e5_tar|catboost|linear|lightgbm|tabpfn_3_5|tabicl_v2|limix_2|kumo_tabular|contexttab|ag_mm)
+    tabstar|e5_tar|catboost|causilo_1_5|linear|lightgbm|tabpfn_3_5|tabicl_v2|limix_2|kumo_tabular|contexttab|ag_mm)
         DECISIONLIFT_BUILD_DECISION=0 ;;
     *) exit 2 ;;
 esac
@@ -121,7 +121,7 @@ from pathlib import Path
 work,repo,provider,root,index,profile=sys.argv[1:]
 q=shlex.quote
 Path(work,'environment.yaml').write_text('channels: [conda-forge]\ndependencies: [python=3.12, pip]\n',encoding='utf-8')
-extra={'cloudflare':'clef','intern':'intern','liquid':'liquid','liquid_lfm3':'liquid-lfm3','strands':'strands','perplexity':'token-audit','h2o':'decision-open','sii':'decision-open','kev':'decision-open','decision3':'decision-open','nimble':'decision-open','glide':'glide','mammoth':'mammoth','drex_max':'drex-max','knowline':'arena-decisions','sieve':'arena-decisions','tabstar':'tabstar','e5_tar':'tar','catboost':'baselines','linear':'baselines','lightgbm':'baselines','tabpfn_3_5':'models','tabicl_v2':'tabicl','limix_2':'limix','kumo_tabular':'kumo','contexttab':'contexttab','ag_mm':'ag-mm'}[provider]
+extra={'cloudflare':'clef','intern':'intern','liquid':'liquid','liquid_lfm3':'liquid-lfm3','strands':'strands','perplexity':'token-audit','h2o':'decision-open','sii':'decision-open','kev':'decision-open','decision3':'decision-open','nimble':'decision-open','glide':'glide','mammoth':'mammoth','drex_max':'drex-max','knowline':'arena-decisions','sieve':'arena-decisions','tabstar':'tabstar','e5_tar':'tar','catboost':'baselines','causilo_1_5':'causilo','linear':'baselines','lightgbm':'baselines','tabpfn_3_5':'models','tabicl_v2':'tabicl','limix_2':'limix','kumo_tabular':'kumo','contexttab':'contexttab','ag_mm':'ag-mm'}[provider]
 prefix_check='import os,sys; from pathlib import Path; expected=Path(os.environ["env_root"]).resolve(); actual=Path(sys.prefix).resolve(); print(f"Image interpreter: {actual}; expected: {expected}"); assert actual==expected, "Conda escaped the container installation root"; assert sys.version_info[:2]==(3,12), "Expected Python 3.12"'
 lines=['set -euo pipefail','export PYTHONNOUSERSITE=1',f'python -I -c {q(prefix_check)}', f'cd {q(repo)}',
        f'export DECISIONLIFT_STAGING_ROOT={q(root)}', f'export VSC_DATA={q(os.environ["VSC_DATA"])}',
@@ -130,7 +130,7 @@ if provider=='perplexity':
     requirements=Path(root,'DecisionLift/checkpoints/decision_models/perplexity/requirements.txt')
     lines+=[f'python -m pip install torch==2.14.0 torchvision==0.29.0 --index-url {q(index)}',
             f'python -m pip install -r {q(str(requirements))} -e {q(".[dev,token-audit]")}']
-elif provider in {'glide', 'mammoth', 'drex_max', 'knowline', 'sieve'}:
+elif provider in {'causilo_1_5', 'glide', 'mammoth', 'drex_max', 'knowline', 'sieve'}:
     lines+=[f'python -m pip install torch==2.14.0 torchvision==0.29.0 --index-url {q(index)}',
             f'python -m pip install -e {q(f".[dev,{extra}]")}']
 elif provider in {'tabstar', 'liquid_lfm3', 'e5_tar', 'catboost', 'linear', 'lightgbm', 'tabpfn_3_5', 'tabicl_v2', 'limix_2', 'kumo_tabular', 'contexttab', 'ag_mm'}:
@@ -143,7 +143,7 @@ lines+=['python -m pip check',
         "python -c 'import torch; from decisionlift.platform.vsc.runtime_profiles import validate_build; validate_build(dict(torch_cuda=torch.version.cuda))'"]
 if provider=='e5_tar':
     lines += ["python -c 'from decisionlift.models.encoders.tar import upstream; upstream(); from multabench.encoders.e5.e5_finetune import finetune_e5; print(\"TAR upstream imports passed\")'"]
-elif provider not in {'tabstar', 'catboost', 'linear', 'lightgbm', 'tabpfn_3_5', 'tabicl_v2', 'limix_2', 'kumo_tabular', 'contexttab', 'ag_mm'}:
+elif provider not in {'tabstar', 'causilo_1_5', 'catboost', 'linear', 'lightgbm', 'tabpfn_3_5', 'tabicl_v2', 'limix_2', 'kumo_tabular', 'contexttab', 'ag_mm'}:
     lines += [f'python -m decisionlift.features.extraction.token_audit --check-only --provider {q(provider)}']
 else:
     lines += [f"python -c 'from decisionlift.core.utils.config import load_yaml; from decisionlift.evaluations.common.predictors import verify_runtime; verify_runtime(load_yaml(\"B1/models\")[\"models\"][\"{provider}\"][\"runtime\"])'"]

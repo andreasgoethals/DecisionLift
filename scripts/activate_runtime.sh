@@ -22,7 +22,7 @@ case "$DECISIONLIFT_RUNTIME_PROFILE" in
 esac
 unset DECISIONLIFT_CONTAINER_PROVIDER DECISIONLIFT_CONTAINER_ID DECISIONLIFT_MONITOR_PYTHON DECISIONLIFT_NVIDIA_SMI
 case "$DECISIONLIFT_RUNTIME_NAME" in
-    cloudflare|intern|liquid|liquid_lfm3|strands|perplexity|h2o|sii|kev|decision3|nimble|glide|mammoth|drex_max|knowline|sieve|catboost|tabpfn_3_5|tabicl_v2|limix_2|kumo_tabular|linear|lightgbm|tabstar|contexttab|ag_mm|e5_tar)
+    cloudflare|intern|liquid|liquid_lfm3|strands|perplexity|h2o|sii|kev|decision3|nimble|glide|mammoth|drex_max|knowline|sieve|catboost|causilo_1_5|tabpfn_3_5|tabicl_v2|limix_2|kumo_tabular|linear|lightgbm|tabstar|contexttab|ag_mm|e5_tar)
         if [[ "$DECISIONLIFT_REQUESTED_ENV" == "$DECISIONLIFT_RUNTIME_NAME" ]]; then
             DECISIONLIFT_REQUESTED_ENV="$DECISIONLIFT_RUNTIME_BASE/environments/$DECISIONLIFT_RUNTIME_NAME"
             export DECISIONLIFT_CONDA_ENV="$DECISIONLIFT_REQUESTED_ENV"

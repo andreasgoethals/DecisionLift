@@ -103,7 +103,7 @@ def headroom_and_associations(headroom, associations, *, name, what,
     yield fig, name, (
         f"{what}. (a, b) Per dataset, the gain of the median decision model's both-view features over "
         "the no-text baseline against the baseline headroom (one minus the no-text score), each the "
-        "median over the seven predictors (line: predictors' range of the gain); the dashed diagonal "
+        "median over the five predictors (line: predictors' range of the gain); the dashed diagonal "
         "is the ceiling where the gain closes all headroom. Classification and regression on separate "
         "axes."
         + (" (c) Each property's Spearman correlation with the share of headroom gained "
@@ -143,7 +143,7 @@ def diagnostics_vs_usefulness(table, relations, *, name, what):
         "its Group A diagnostic "
         "(joint requests, distinct inputs, equal dataset weight) against the equal-dataset mean share "
         "of the baseline headroom gained by its both-view features over all datasets, averaged over "
-        "the seven predictors (line: predictors' range). Titles give Spearman ρ across models with a "
+        "the five predictors (line: predictors' range). Titles give Spearman ρ across models with a "
         "Benjamini-Hochberg q over the diagnostics shown (permutation p-values). Exploratory: size, "
         "training data and readout are confounded across models.")
 
@@ -178,7 +178,7 @@ def column_refits(table, *, name, what):
         f"{len(table)} columns), one dot per text column: the per-column decision arm's five-fold mean "
         "headline score minus that of the same arm refitted without the column's decision block "
         "(fold-paired; positive = the column's block helps), median over the selected decision models "
-        "and then over the seven predictors (small vertical jitter). Colour gives the label-free field "
+        "and then over the five predictors (small vertical jitter). Colour gives the label-free field "
         "type. No permutation importance, shuffling or SHAP.")
 
 
@@ -230,7 +230,7 @@ def cohort_benefits(table, *, name, what):
     yield fig, name, (
         f"{what}: equal-dataset mean held-out row benefit (no-text loss minus the decision arm's loss; "
         "log loss for classification, squared error over the training-target variance for regression; "
-        "positive = the arm helped) within fixed label-free cohorts, averaged over the seven predictors "
+        "positive = the arm helped) within fixed label-free cohorts, averaged over the five predictors "
         "(band: their range) per decision view. Rows: classification and regression; columns: text "
         "availability, training-defined text-length bins, baseline uncertainty quartile bins, decision "
         "confidence and cross-model agreement. Observational, not causal.")

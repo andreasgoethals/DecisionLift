@@ -15,8 +15,19 @@ from decisionlift.core.utils.serialization import canonical_json, digest
 from decisionlift.features.questions.requests import IntendedRequest
 from decisionlift.features.stores.inputs import iter_prepared_inputs, prepared_request
 
+
 #: Decision models with a verified multi-input batch adapter (declared by each plug-in).
-PROVIDERS = {n for n, m in registry.decision_models().items() if m.resources.max_batch > 1}
+def batch_providers():
+    return {n for n, m in registry.decision_models("open_weight").items() if m.resources.max_batch > 1}
+
+
+def __getattr__(name):
+    if name == "PROVIDERS":
+        return batch_providers()
+    raise AttributeError(name)
+
+
+
 _JOURNAL_SUFFIX = r"(?:__vsc_[0-9a-f]{12})?\.sqlite3"
 # Both the publisher release and the extraction configuration pinned this value at launch.
 GLIDE_TOKEN_BUDGET = 16384
@@ -240,7 +251,7 @@ def recover(archive, bank_path, bank_id, dataset, trials, current):
 def verify_receipt(receipt):
     """Validate one complete, text-free context per sampled call before approving or exporting it."""
     provider = receipt["design"].get("provider")
-    if provider not in PROVIDERS:
+    if provider not in batch_providers():
         return {}
     sample = {int(k): v for k, v in receipt["sample"].items()}
     contexts = {int(k): v for k, v in receipt.get("batch_contexts", {}).items()}

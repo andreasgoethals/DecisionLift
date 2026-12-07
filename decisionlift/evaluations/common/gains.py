@@ -222,6 +222,8 @@ def summarize(gains: pd.DataFrame, *, keys=("model_id", "representation"), n_boo
     rows = []
     for key, group in gains.groupby(list(keys), sort=True):
         raw, share = group.raw_gain.to_numpy(float), group.headroom_share.to_numpy(float)
+        raw = raw[np.isfinite(raw)]
+        share = share[np.isfinite(share)]
         same_units = group.task_type.map(task_family).nunique() == 1
         low, high = _bootstrap_mean(raw, rng, n_boot) if same_units else (np.nan, np.nan)
         share_low, share_high = _bootstrap_mean(share, rng, n_boot)
@@ -229,11 +231,12 @@ def summarize(gains: pd.DataFrame, *, keys=("model_id", "representation"), n_boo
         # very large on one dataset, which moves the mean but not the median.
         median_low, median_high = _bootstrap_mean(share, rng, n_boot, np.median)
         rows.append(dict(zip(keys, key if isinstance(key, tuple) else (key,))) | dict(
-            datasets=len(group), mean_raw_gain=float(raw.mean()) if same_units else np.nan, raw_ci_low=low, raw_ci_high=high,
-            mean_headroom_share=float(share.mean()), share_ci_low=share_low,
-            share_ci_high=share_high, median_headroom_share=float(np.median(share)),
+            datasets=len(group), raw_gain_datasets=len(raw), headroom_datasets=len(share),
+            mean_raw_gain=float(raw.mean()) if same_units and raw.size else np.nan, raw_ci_low=low, raw_ci_high=high,
+            mean_headroom_share=float(share.mean()) if share.size else np.nan, share_ci_low=share_low,
+            share_ci_high=share_high, median_headroom_share=float(np.median(share)) if share.size else np.nan,
             median_share_ci_low=median_low, median_share_ci_high=median_high,
-            median_raw_gain=float(np.median(raw)) if same_units else np.nan, wins=int((raw > tie).sum()),
+            median_raw_gain=float(np.median(raw)) if same_units and raw.size else np.nan, wins=int((raw > tie).sum()),
             ties=int((np.abs(raw) <= tie).sum()), losses=int((raw < -tie).sum()),
             family=family(group.representation.iloc[0]) if "representation" in group else None))
     return pd.DataFrame(rows)
@@ -928,7 +931,7 @@ def lodo_evaluation(predictions: pd.DataFrame, *, threshold=0.0, n_shuffles=2000
     """
     on = [unit] if on is None else list(on)
     datasets = int(predictions[unit].nunique()) if len(predictions) else 0
-    if datasets < 3:
+    if datasets < 4:
         return {"datasets": datasets, "cells": len(predictions), "status": "too_few_datasets"}
     predicted, actual = predictions.predicted.to_numpy(float), predictions.actual.to_numpy(float)
     rho, accuracy, realised = _lodo_score(predicted, actual, threshold)
@@ -965,7 +968,8 @@ def lodo_evaluation(predictions: pd.DataFrame, *, threshold=0.0, n_shuffles=2000
         valid = null_rho[np.isfinite(null_rho)]  # undefined null correlations are not exceedances
         result.update(shuffle_p_rho=float((1 + np.sum(valid >= rho)) / (1 + len(valid)))
                       if np.isfinite(rho) and len(valid) else np.nan,
-                      shuffle_p_accuracy=float((1 + np.sum(null_acc >= accuracy)) / (1 + len(null_acc))),
+                      shuffle_p_accuracy=(float((1 + np.sum(null_acc >= accuracy)) / (1 + len(null_acc)))
+                                         if len(null_acc) else np.nan),
                       shuffles=len(null_rho), valid_rho_shuffles=len(valid))
     return result
 

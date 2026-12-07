@@ -274,7 +274,7 @@ def test_combined_join_preserves_both_artifact_identities_and_missingness():
 
 
 @pytest.mark.parametrize(
-    "model", ["catboost", "tabpfn_3_5", "tabicl_v2", "limix_2", "kumo_tabular", "linear"]
+    "model", ["catboost", "tabpfn_3_5", "tabicl_v2", "limix_2", "kumo_tabular", "linear", "causilo_1_5", "lightgbm"]
 )
 def test_campaign_embedding_factory_for_every_predictor(
     isolated_output, monkeypatch, model, scope="per_column"
@@ -377,7 +377,7 @@ def test_campaign_embedding_factory_for_every_predictor(
 
 
 @pytest.mark.parametrize(
-    "model", ["catboost", "tabpfn_3_5", "tabicl_v2", "limix_2", "kumo_tabular", "linear"]
+    "model", ["catboost", "tabpfn_3_5", "tabicl_v2", "limix_2", "kumo_tabular", "linear", "causilo_1_5", "lightgbm"]
 )
 
 def test_joint_pca_applies_reduction_to_the_same_cached_vectors(

@@ -174,7 +174,10 @@ class ScoreRecord:
                 raise MergeError(f"Conflicting scientific provenance for {key!r}")
         if self.provenance.dirty is not None and other.provenance.dirty is not None and self.provenance.dirty != other.provenance.dirty:
             raise MergeError("Conflicting working-tree provenance")
-        dirty = self.provenance.dirty if self.provenance.dirty == other.provenance.dirty else None
+        if self.provenance.commit != other.provenance.commit:
+            raise MergeError("Cannot merge scores from different source commits")
+        dirty = (True if True in (self.provenance.dirty, other.provenance.dirty) else
+                 False if self.provenance.dirty is other.provenance.dirty is False else None)
         provenance = Provenance(commit=self.provenance.commit, versions=versions, dirty=dirty,
                                 created=max(self.provenance.created, other.provenance.created),
                                 job_ids=jobs, artifact_checksums=checksums)
@@ -241,6 +244,9 @@ def validate(data: dict) -> None:
         _expect(type(provenance.pop("dirty")) is bool, "provenance.dirty must be a boolean")
     _object(provenance, "provenance", {"commit": str, "versions": dict, "created": str,
                                                "job_ids": list, "artifact_checksums": dict})
+    _expect(all(isinstance(job, str) for job in provenance["job_ids"]), "Job IDs must be strings")
+    _expect(all(isinstance(v, str) for v in provenance["artifact_checksums"].values()),
+            "Artifact checksums must be strings")
     for key in ("gpu_seconds", "requests", "tokens", "wall_seconds", "cpu_seconds"):
         value = data["cost"].get(key)
         _expect(value is None or (math.isfinite(value) and value >= 0),

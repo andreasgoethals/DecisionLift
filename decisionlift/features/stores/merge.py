@@ -19,7 +19,7 @@ from decisionlift.core.utils.serialization import canonical_json, digest, file_s
 from decisionlift.features.questions.requests import IntendedRequest
 from decisionlift.features.stores.cache import ResponseCache
 from decisionlift.features.stores.feature_retirement import canonical_equivalent
-from decisionlift.features.stores.features import load_block
+from decisionlift.features.stores.features import load_block, read_sql_block
 
 ARTIFACT_SQL = """CREATE TABLE IF NOT EXISTS feature_artifacts (
     artifact_id TEXT PRIMARY KEY, manifest_json TEXT NOT NULL,
@@ -356,8 +356,8 @@ def merge_cache(
                     ).fetchone()
                     if prior:
                         old, new = (
-                            load_block(destination, artifact_id),
-                            load_block(source, artifact_id),
+                            read_sql_block(db, artifact_id),
+                            read_sql_block(incoming, artifact_id),
                         )
                         if (
                             old.manifest["identity"] != new.manifest["identity"]

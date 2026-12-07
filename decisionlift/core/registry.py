@@ -225,6 +225,8 @@ def _add(found: dict, kind: str, plugin, origin: str) -> None:
 
 def discover(kind: str, *, refresh: bool = False) -> dict:
     """`{name: plug-in}` of one kind from every source, in declared order; names are unique."""
+    if kind == "suites":
+        return external_suites()
     if refresh or kind not in _CACHE:
         found: dict = {}
         if kind in PACKAGES:
@@ -334,6 +336,10 @@ def encoders() -> dict:
 
 def encoder(name: str):
     return _one("encoders", name, "label-trained encoder")
+
+
+def native_system(name: str):
+    return _one("native", name, "native-text system")
 
 
 def native_systems() -> dict:
@@ -490,3 +496,23 @@ def selected_entries(catalog: dict, cfg: dict) -> list[dict]:
         raise ValueError(f"Unknown included datasets: {sorted(included - known)}")
     selected = included - excluded
     return [entry for entry in catalog["datasets"] if entry["id"] in selected]
+
+
+def component_kind(name: str) -> str:
+    """Resolve the single score-record kind registered under this component name."""
+    kinds = [schema_kind for role, schema_kind in CAPABILITY_KIND.items()
+             if name in discover(role)]
+    if not kinds:
+        raise ValueError(f"Unknown component: {name}")
+    if len(kinds) > 1:
+        raise ValueError(f"Ambiguous component name {name!r} in {kinds}")
+    return kinds[0]
+
+
+def component_revisions() -> dict[str, str]:
+    """Publish the component revision used for score identity and verification."""
+    found = {}
+    for kind in MODEL_KINDS:
+        for name, plugin in discover(kind).items():
+            found[name] = component_revision(plugin)
+    return found

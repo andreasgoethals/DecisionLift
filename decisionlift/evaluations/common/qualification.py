@@ -41,13 +41,14 @@ def kumo_override_arm(arms):
     wide = [
         a for a in arms
         if a["model"] == "kumo_tabular" and a["phase"] in PROFILED_PHASES
-        and a.get("width_status") != "unsupported_width" and a["predictor_columns"] > KUMO_RECIPE_COLUMNS
+        and a.get("width_status") != "unsupported_width" and a.get("predictor_columns") is not None
+        and a["predictor_columns"] > KUMO_RECIPE_COLUMNS
     ]
     if not wide:
         return None
-    rows = {e["id"]: e["paper_summary"]["rows"] for e in load_catalog()["datasets"]}
+    rows = {e["id"]: e.get("paper_summary", {}).get("rows", 0) for e in load_catalog()["datasets"]}
     # First maximum in plan order, as the width extreme of profile_plan selects it: one profile.
-    return max(wide, key=lambda a: (a["predictor_columns"], rows[a["dataset_id"]]))
+    return max(wide, key=lambda a: (a["predictor_columns"], rows.get(a["dataset_id"], 0)))
 
 
 def decision_selector(config, provider, dataset_id=None):

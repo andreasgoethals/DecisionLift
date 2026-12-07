@@ -153,13 +153,9 @@ def dataset_gains(paired, *, eps=None, roster=None):
 
 
 def _bootstrap(values, n_boot, seed):
-    values = np.asarray(values, dtype=float)
-    if n_boot <= 0:
-        return np.nan, np.nan
-    rng = np.random.default_rng(seed)
-    draws = values[rng.integers(0, len(values), size=(n_boot, len(values)))].mean(axis=1)
-    low, high = np.percentile(draws, [2.5, 97.5])
-    return float(low), float(high)
+    from decisionlift.results.metrics import dataset_bootstrap
+
+    return dataset_bootstrap(values, resamples=n_boot, seed=seed) if n_boot > 0 else (np.nan, np.nan)
 
 
 def normalized_gain_summary(paired, *, n_boot=2000, seed=0, eps=None, text_columns=None, roster=None):
@@ -184,11 +180,12 @@ def normalized_gain_summary(paired, *, n_boot=2000, seed=0, eps=None, text_colum
     records = []
     for key, group in table.groupby(["model_id", "checkpoint_id", "dataset_scope", *_KEYS],
                                     dropna=False, sort=False):
+        group = group[np.isfinite(group.gain)]
         values = group.gain.to_numpy(dtype=float)
         low, high = _bootstrap(values, n_boot, seed)
         names = ["model_id", "checkpoint_id", "dataset_scope", *_KEYS]
         records.append(dict(zip(names, key)) | {
-            "n_datasets": len(values), "mean_gain": float(values.mean()), "ci_low": low,
+            "n_datasets": len(values), "mean_gain": float(values.mean()) if len(values) else np.nan, "ci_low": low,
             "ci_high": high, "n_boot": n_boot, "seed": seed,
             "decision_models": group.decision_models.min() if group.family.iloc[0] == "decision" else np.nan,
             "dataset_ids": ", ".join(sorted(group.dataset_id)),

@@ -355,7 +355,7 @@ def test_glance_table_keeps_task_families_apart_and_pools_only_the_share():
     assert set(table.scope) == {"pooled", "classification", "regression"}
     assert table[table.scope.eq("pooled")].datasets.eq(18).all()
     assert table[table.scope.ne("pooled")].datasets.eq(9).all()
-    assert table.predictors.eq(7).all()
+    assert table.predictors.eq(5).all()
     fig, name, _ = study_at_a_glance(table)
     assert name == "study_at_a_glance"
     plt.close(fig)
@@ -373,7 +373,7 @@ def test_glance_coverage_counts_only_defined_headroom_without_losing_raw_gains()
     table = glance_table(frames, arms=[arm], n_boot=10)
     pooled = table[table.scope.eq("pooled")]
     assert pooled.datasets.eq(17).all()
-    assert pooled.predictors.eq(6).all() and pooled.predictors_max.eq(7).all()
+    assert pooled.predictors.eq(4).all() and pooled.predictors_max.eq(5).all()
     assert table[~table.scope.eq("pooled")].datasets.eq(9).all()
 
 
@@ -384,7 +384,7 @@ def test_qualification_uses_native_attempt_order_and_the_matching_profile_runtim
     from study import notebook_study
     from study.notebook_views.study import qualification_figure
 
-    arm = {"model": "limix_2", "feature_set": "non_text", "dataset_id": "test_dataset"}
+    arm = {"model": "causilo_1_5", "feature_set": "non_text", "dataset_id": "test_dataset"}
     monkeypatch.setattr(notebook_study.paths, "phase_path", lambda *args: tmp_path)
     monkeypatch.setattr(acceptance, "evaluation_identity", lambda: "current")
     monkeypatch.setattr(qualification, "profile_plan", lambda **kwargs: [arm])
@@ -392,26 +392,26 @@ def test_qualification_uses_native_attempt_order_and_the_matching_profile_runtim
 
     def receipt(name, status, runtime, **fields):
         body = {"status": status, "runtime_identity": {"image": runtime}, "evaluation_identity": "current",
-                "model": "limix_2", "cluster": "mindwell", **fields}
+                "model": "causilo_1_5", "cluster": "mindwell", **fields}
         path = tmp_path / (name + ".json")
         path.write_text(json.dumps(body), encoding="utf-8")
         return path
 
     passed_status = "predictor_contracts_passed_requires_full_fold_profile"
-    old = receipt("predictor_limix_2_old", "failed", "old", job_id="10")
-    receipt("predictor_limix_2_passed", passed_status, "new", job_id="20")
+    old = receipt("predictor_causilo_1_5_old", "failed", "old", job_id="10")
+    receipt("predictor_causilo_1_5_passed", passed_status, "new", job_id="20")
     os.utime(old, (2_000_000_000, 2_000_000_000))
     for i, runtime in enumerate(["new", "old"]):
         receipt(f"profile_{i}", "full_fold_profile_passed", runtime, arm=arm)
 
     table = notebook_study.predictor_evidence()
-    model = table.set_index("model").loc["limix_2"]
+    model = table.set_index("model").loc["causilo_1_5"]
     assert model.contract_passed and model.profiles_passed == 1
     assert notebook_study.profile_evidence(table, plan=[arm]).passed.sum() == 1
 
-    receipt("predictor_limix_2_latest", "failed", "new", job_id="30")
+    receipt("predictor_causilo_1_5_latest", "failed", "new", job_id="30")
     table = notebook_study.predictor_evidence()
-    model = table.set_index("model").loc["limix_2"]
+    model = table.set_index("model").loc["causilo_1_5"]
     assert model.contract_status == "failed" and model.profiles_passed == 0
     fig, _, _ = qualification_figure(table)
     labels = [text.get_text() for text in fig.axes[0].texts]
@@ -445,7 +445,7 @@ def test_feature_design_wording_is_current():
 
     fig, _, caption = input_design_figure()
     plt.close(fig)
-    assert "seven fixed predictors" in caption and "six" not in caption
+    assert "five fixed predictors" in caption
     summary = pd.DataFrame([{"dataset_id": d, "dataset": d, "task_type": t} for d, t in roster()[1].items()])
     fig, _, caption = predictor_width_figure(pd.DataFrame(benchmark_plan(cohort="open_weight")), summary)
     plt.close(fig)

@@ -80,7 +80,7 @@ Use the [study registry](config/structure.yaml) to find each experiment's config
 | Research question | Experiments |
 |---|---|
 | **A. What do the probabilities capture?** | [A1](notebooks/A/A1.ipynb) compares model outputs on identical text. [A2](notebooks/A/A2.ipynb) changes wording, field order or answer order one at a time, with unchanged replays as controls. [A3](notebooks/A/A3.ipynb) tests whether nearby texts in a frozen embedding also receive similar decisions. |
-| **B. When do decision features improve prediction?** | Seven fixed predictors compare [decision features](notebooks/B/B1.ipynb), [frozen embeddings and combined inputs](notebooks/B/B2.ipynb) and [supervised text representations](notebooks/B/B3.ipynb). [B4](notebooks/B/B4.ipynb) compares three native-text systems. [B5](notebooks/B/B5.ipynb) varies the amount of labelled training data. [B6](notebooks/B/B6.ipynb) examines when and why gains occur. |
+| **B. When do decision features improve prediction?** | Five fixed predictors compare [decision features](notebooks/B/B1.ipynb), [frozen embeddings and combined inputs](notebooks/B/B2.ipynb) and [supervised text representations](notebooks/B/B3.ipynb). [B4](notebooks/B/B4.ipynb) compares three native-text systems. [B5](notebooks/B/B5.ipynb) varies the amount of labelled training data. [B6](notebooks/B/B6.ipynb) examines when and why gains occur. |
 
 In B6, the structured baseline’s remaining headroom is also the denominator of the relative gain. Its association with that gain is descriptive. The within-task raw score differences give a separate check on whether text actually helps more where the baseline is weaker.
 
@@ -88,9 +88,9 @@ In B6, the structured baseline’s remaining headroom is also the denominator of
 
 All representations share five outer folds. Within each predictor, the structured baseline includes the same text-availability flags as the augmented arms. PCA fits only on training rows, either retaining 32 components per text column or 64 jointly. The frozen encoders are E5-small-v2, E5-large-v2 and Qwen3-Embedding-0.6B. TAR adapts E5-small-v2 on the training part of each outer fold. TabSTAR v1.1, ConTextTab and AutoGluon Multimodal provide whole-system references.
 
-The headline scores are ROC-AUC for binary tasks, macro one-vs-rest ROC-AUC for multiclass tasks and R² for regression. The unit of comparison is a dataset. For each of seven predictors, the [analysis plan](config/general/4_synthesis/analysis.yaml) compares decision features with structured inputs alone, frozen E5-small and supervised E5-small. One Holm correction covers these 21 primary contrasts. The [release configuration](config/B/B1.yaml) fixes the participating decision models before scores are examined.
+The headline scores are ROC-AUC for binary tasks, macro one-vs-rest ROC-AUC for multiclass tasks and R² for regression. The unit of comparison is a dataset. For each of five predictors, the [analysis plan](config/general/4_synthesis/analysis.yaml) compares decision features with structured inputs alone, frozen E5-small and supervised E5-small. One Holm correction covers these 15 primary contrasts. The [release configuration](config/B/B1.yaml) fixes the participating decision models before scores are examined.
 
-Group B has 78,907 eligible configurations and 394,535 planned outer fits. Wine Review has 30 classes and exceeds the ten-class limit of the pinned LimiX classifier. The other predictors retain Wine. A qualified Jev release would add 3,938 eligible configurations and reuse the shared controls.
+The open-weight paper cohort uses linear/logistic regression, CatBoost, Causilo 1.5, KumoTabular and TabPFN-3.5. Its 56,829 configurations give 284,145 outer fits. A qualified Jev extension adds 2,835 configurations and reuses the shared controls. The registered cohort also supports LightGBM, TabICLv2 and LimiX-2. External predictors can enter through a plug-in without altering the paper grid.
 
 ## Available evidence
 
@@ -98,7 +98,7 @@ The release contains verified joint and per-column features for 16 decision mode
 
 A2 compares each intervention with an unchanged request executed in the same run. For three batch-sensitive models, companion requests and their order are held fixed. Strands 2B reproduced the archived probabilities exactly on 11 datasets. On seven datasets, some fresh probabilities differed by up to 0.0192. The exports retain those differences and the paired intervention effects.
 
-[Experiment 0](notebooks/general/0.ipynb) qualifies extraction, and [A0](notebooks/A/A0.ipynb) qualifies the behavioral comparisons. In [B0](notebooks/B/B0.ipynb), small fixtures test prediction, class order and recovery after an interruption. A separate set of 259 full-size profiles runs one outer fold on real data to test whether the same predictors can handle the intended inputs at their actual size. The LimiX qualification covers supported cases and checks the boundary explicitly. [LimiX class support](https://github.com/limix-ldm-ai/LimiX/blob/516bf396333feb3198cf7aff8a6c10421f218e24/inference/v2_0/predictor.py#L2260-L2279)
+[Experiment 0](notebooks/general/0.ipynb) qualifies extraction, and [A0](notebooks/A/A0.ipynb) qualifies the behavioral comparisons. In [B0](notebooks/B/B0.ipynb), small fixtures test prediction, class order and recovery after an interruption. For this roster, eight predictor and native-system checks and 203 full-size profiles test the intended workloads. Causilo’s qualification includes binary prediction, regression and Wine Review’s 30 classes. [Causilo inference protocol](https://github.com/nums-ai/causilo/blob/v1.5.1/docs/inference.md)
 
 The public release currently covers Group A. Group B benchmark scores and full hosted Jev extraction are pending. The [study-status notebook](notebooks/general/4_synthesis.ipynb) shows the evidence available at each stage.
 

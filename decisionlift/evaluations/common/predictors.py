@@ -262,11 +262,22 @@ class PredictorAdapter:
         )
 
     def predict(self, x):
-        return self._limix(x) if self.model_id == "limix_2" else self.model_.predict(self._input(x))
+        if self.model_id != "limix_2":
+            return self.model_.predict(self._input(x))
+        if self.metadata.task_type == "regression":
+            return self._limix(x).reshape(-1)
+        return self.predict_proba(x).argmax(axis=1)
 
     def predict_proba(self, x):
         if self.model_id == "limix_2":
-            return self._limix(x)
+            if self.metadata.task_type == "regression":
+                raise ValueError("A regression model cannot return class probabilities")
+            # LimiX receives integer labels 0..K-1 in the declared class order.
+            values = self._limix(x)
+            if (values.shape != (len(x), len(self.classes_)) or not np.isfinite(values).all()
+                    or np.any((values < 0) | (values > 1)) or not np.allclose(values.sum(axis=1), 1, atol=1e-5)):
+                raise ValueError("LimiX returned invalid probabilities for the declared classes")
+            return values
         output = np.asarray(self.model_.predict_proba(self._input(x)))
         if registry.predictor(self.model_id).family == "text":
             order = [canonical_json(scalar(v)) for v in self.model_.classes_]

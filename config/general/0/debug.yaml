@@ -78,7 +78,7 @@ acceptance_checks:
     evidence: Each selected environment has frozen dependencies, audited checkpoint/code hashes, compatible driver/CUDA, offline weight loading and explicit PROJECT caches.
   - id: predictor_task_compatibility
     site: vsc_compute_node
-    evidence: All seven structured predictors fit the baseline, decision features and both PCA recipes across the registered encoder widths. TabSTAR, ConTextTab and AG-MM fit original-text fixtures. Four fixtures cover binary, multiclass, 30-class and regression tasks. The reviewer reopens their published predictions and verifies their fold, role, target and row identities.
+    evidence: All five structured predictors fit the baseline, decision features and both PCA recipes across the registered encoder widths. TabSTAR, ConTextTab and AG-MM fit original-text fixtures. Four fixtures cover binary, multiclass, 30-class and regression tasks. The reviewer reopens their published predictions and verifies their fold, role, target and row identities.
   - id: predictive_pipeline_boundaries
     site: local_and_vsc
     evidence: Actual adapters preserve shared outer folds, inner-only F1 thresholds (fixed 0.5 for TAR), fresh fold-local preprocessing and full-training refits; they save every inner/outer prediction with row and feature identities.

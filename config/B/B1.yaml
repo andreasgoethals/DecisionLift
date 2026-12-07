@@ -6,14 +6,12 @@ enabled: false
 proposal: false
 model_catalog: B1/models
 candidate_models:
-- catboost
-- tabpfn_3_5
-- tabicl_v2
-- limix_2
-- kumo_tabular
 - linear
-- lightgbm
-roster_note: seven_predictors_library_defaults_baseline_shared_across_extractors
+- catboost
+- causilo_1_5
+- kumo_tabular
+- tabpfn_3_5
+roster_note: paper_predictors_with_shared_controls
 feature_artifacts: []
 candidate_combinations:
 - non_text
@@ -246,7 +244,7 @@ sections:
     - binary_classification
     - multiclass_classification
     - regression
-    roster_status: owner_selected_seven_numeric_predictors_three_original_text_models
+    roster_status: paper_structured_predictors_and_three_native_text_systems
     text_comparison_rule: distinguish_text_encoders_from_categorical_string_encoding
     excluded_frameworks: []
     excluded_models:
@@ -257,7 +255,6 @@ sections:
     models:
       tabpfn_3_5:
         name: TabPFN-3.5
-        priority: selected_decision_and_embedding_experiments
         package: tabpfn==9.0.0
         model_selector: ModelVersion.V3_5
         extra: models
@@ -283,7 +280,6 @@ sections:
             regression: {path: predictors/tabpfn_3_5/06bf2ba35c80a92a3b9abb436b99cf49e7a0365e/tabpfn-v3.5-20260909.safetensors, sha256: ece4d67eadfea42eb0e610df5189bea60cb7f31073d81e9c7a019b76eacf0be3}
       catboost:
         name: CatBoost
-        priority: selected_decision_and_embedding_experiments
         package: catboost==1.2.10
         extra: baselines
         device_proposal: cpu
@@ -298,9 +294,30 @@ sections:
           threads: 8  # capped to the actual Slurm CPU allocation
           parameters: {}
           checkpoints: {}
+      causilo_1_5:
+        name: Causilo 1.5
+        package: causilo==1.5.1
+        extra: causilo
+        device_proposal: cuda
+        source: https://github.com/nums-ai/causilo/blob/v1.5.1/docs/checkpoints.md
+        asset_sources:
+          - {kind: hub, repository: nums-ai/causilo-1.5, revision: 4ca2275bae85014a19422e8c18fcf8f24c5c14e1}
+        runtime:
+          packages: {causilo: 1.5.1}
+          seed: 20260929
+          device: cuda
+          threads: 8
+          parameters: {}
+          checkpoints:
+            binary_classification: &causilo_classifier {path: predictors/causilo_1_5/4ca2275bae85014a19422e8c18fcf8f24c5c14e1/classifier/model.safetensors, sha256: b378d856b0d4cf894426b5d2023db186c44b5e0d1b9261046ccb1f433bc99bf2}
+            multiclass_classification: *causilo_classifier
+            regression: {path: predictors/causilo_1_5/4ca2275bae85014a19422e8c18fcf8f24c5c14e1/regressor/model.safetensors, sha256: 0f4e40f1ca671dd5d85cbb159e7e638606274f02bc73cdf861265a10fedbf3be}
+          inference_configs:
+            binary_classification: &causilo_classifier_config {path: predictors/causilo_1_5/4ca2275bae85014a19422e8c18fcf8f24c5c14e1/classifier/config.json, sha256: 900b2bbbab73ae8e681bab2e418ce8a38143785706e092505b691544cea68764}
+            multiclass_classification: *causilo_classifier_config
+            regression: {path: predictors/causilo_1_5/4ca2275bae85014a19422e8c18fcf8f24c5c14e1/regressor/config.json, sha256: 489670f1c479fa4aa49e77cf1080ae9f8899cad1ecf9dac3215dca77f243da97}
       lightgbm:
         name: LightGBM
-        priority: selected_decision_and_embedding_experiments
         package: lightgbm==4.7.0
         extra: baselines
         device_proposal: cpu
@@ -321,7 +338,6 @@ sections:
           checkpoints: {}
       linear:
         name: Logistic regression for classification; linear regression for regression
-        priority: selected_decision_and_embedding_experiments
         package: scikit-learn==1.9.1
         extra: baselines
         device_proposal: cpu
@@ -341,7 +357,6 @@ sections:
           checkpoints: {}
       tabicl_v2:
         name: TabICL v2
-        priority: selected_decision_and_embedding_experiments
         package: tabicl==2.2.0
         classification_checkpoint: tabicl-classifier-v2-20260212.ckpt
         regression_checkpoint: tabicl-regressor-v2-20260212.ckpt
@@ -366,7 +381,6 @@ sections:
             regression: {path: predictors/tabicl_v2/4dcd344ece2c00be9e831fdd35bed57b5ad83e19/tabicl-regressor-v2-20260212.ckpt, sha256: 0db9cb538f114e79026bf08f45f41ad8dd7ad2de2aaca9a5ca8cd3bd9748ae7a}
       limix_2:
         name: LimiX-2
-        priority: selected_decision_and_embedding_experiments
         package: null
         extra: limix
         checkpoint: LimiX-2.ckpt
@@ -510,7 +524,6 @@ sections:
         extra: kumo
         checkpoint_revision: v1.0.1
         regression_point: mean_of_999_predicted_quantiles
-        priority: selected_decision_and_embedding_experiments
         asset_sources:
           - {kind: hub, repository: nvidia/Kumo-Tabular, revision: 3c3e10bbdb590ace29e7026847f92db3c603096d}
         runtime:

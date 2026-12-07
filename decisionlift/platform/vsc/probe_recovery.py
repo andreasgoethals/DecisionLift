@@ -63,6 +63,8 @@ def accounting_rows(text: str, job_id: str, single_index: int | None = None) -> 
             if index in rows:
                 raise ValueError(f"Duplicate accounting row for {parts[0]}")
             rows[index] = (parts[1].strip().split()[0].rstrip("+"), parts[2].strip())
+    if single_index is not None and not rows:
+        raise ValueError(f'No accounting record for probe retry {job_id}, original task {single_index}')
     return rows
 
 

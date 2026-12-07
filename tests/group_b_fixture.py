@@ -3,7 +3,7 @@
 Synthetic fold records in the exact `benchmark_export.collect_folds` schema (RECIPE_COLUMNS,
 `recipe_id`, `metric`, `value`, category labels) for the real 18 selected datasets (3 binary,
 6 multiclass, 9 regression, with their real text-column and class counts), the 17 configured
-decision models, the 7 predictors and 5 outer folds. B1/B2/B6/B5 tables come from
+decision models, the five paper predictors and 5 outer folds. B1/B2/B6/B5 tables come from
 `benchmark_export.build_tables`; B3 tables from the same `group_b` functions the export calls
 (its dataset properties need the raw data, so they are synthesised in the exported columns).
 `exports()` round-trips every table through `study_export.write_export` and
@@ -22,13 +22,16 @@ import numpy as np
 import pandas as pd
 
 from decisionlift.core.registry import semantics_catalog
+from decisionlift.core.utils.config import load_yaml
 from decisionlift.evaluations.B import complementarity
 from decisionlift.evaluations.common import gains as group_b
 from decisionlift.evaluations.common.campaign import PROBE_VIEWS
 from decisionlift.evaluations.common.cohorts import RECIPE_COLUMNS
 from decisionlift.evaluations.common.endpoints import HEADLINES
-from decisionlift.evaluations.common.predictors import MAIN_MODELS, TEXT_MODELS
+from decisionlift.evaluations.common.predictors import TEXT_MODELS
 from study import group_b_export as benchmark_export
+
+MAIN_MODELS = tuple(load_yaml("B1")["candidate_models"])
 
 SEED = 20261123
 ENCODERS = ("e5_small_v2", "e5_large_v2", "qwen3_embedding_0_6b")

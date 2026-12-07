@@ -568,6 +568,17 @@ def load(dataset, cfg, *, source=None):
     return result
 
 
+def _seal_complete_union(db, recipe):
+    """Seal a verified union as soon as every nonmissing row key has a vector."""
+    required = set()
+    for (row_keys,) in db.execute("SELECT row_keys FROM columns"):
+        required.update(key for key in json.loads(zlib.decompress(row_keys)) if key is not None)
+    vectors = list(db.execute("SELECT key,sha256 FROM embeddings ORDER BY key"))
+    if required == {key for key, _ in vectors}:
+        identity = digest({"recipe": recipe, "vectors": vectors})
+        db.execute("INSERT OR REPLACE INTO metadata VALUES ('artifact_id', ?)", (identity,))
+
+
 def merge(source, destination):
     """Merge compatible partial stores transactionally; conflicting vectors are never replaced."""
     recipe = validate(source)
@@ -583,6 +594,9 @@ def merge(source, destination):
                 closing(_connect(temporary)) as target,
             ):
                 incoming.backup(target)
+                with target:
+                    _seal_complete_union(target, recipe)
+            validate(temporary)
             temporary.replace(destination)
             return {"dataset_id": recipe["dataset_id"], "status": "copied"}
         if validate(destination) != recipe:
@@ -599,11 +613,7 @@ def merge(source, destination):
                 if prior is not None and prior != row:
                     raise ValueError("Conflicting embedding vector; transaction rolled back")
                 target.execute("INSERT OR IGNORE INTO embeddings VALUES (?,?,?,?)", row)
-            marker = incoming.execute(
-                "SELECT value FROM metadata WHERE key='artifact_id'"
-            ).fetchone()
-            if marker:
-                target.execute("INSERT OR REPLACE INTO metadata VALUES ('artifact_id',?)", marker)
+            _seal_complete_union(target, recipe)
     validate(destination)
     return {"dataset_id": recipe["dataset_id"], "status": "merged"}
 

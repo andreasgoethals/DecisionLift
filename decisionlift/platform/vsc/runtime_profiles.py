@@ -28,6 +28,8 @@ def check_wheels(provider, profile=None):
     from decisionlift.platform.vsc.containers import PREDICTORS
 
     torch = "2.12.1" if provider in (*PREDICTORS, "e5_tar") else registry.decision_model(provider).resources.torch
+    if provider == "causilo_1_5":
+        torch = "2.14.0"  # Causilo 1.5.1 requires PyTorch >=2.13.
     versions = {"torch": torch, "torchvision": TORCHVISION[torch]}
     for package, version in versions.items():
         url = f"https://download.pytorch.org/whl/{suffix}/{package}/"
