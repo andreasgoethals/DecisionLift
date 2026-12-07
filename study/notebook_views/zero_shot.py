@@ -21,7 +21,7 @@ from decisionlift.evaluations.A.zero_shot import (
     REGRESSION_METRIC,
 )
 from decisionlift.reporting import layout, style
-from decisionlift.reporting.decision_diagnostics import (
+from study.notebook_views.decision_diagnostics import (
     _models,
     annotated_map,
     compact,
@@ -29,7 +29,7 @@ from decisionlift.reporting.decision_diagnostics import (
     model_ticks,
     short,
 )
-from decisionlift.reporting.study import _ordered_datasets
+from study.notebook_views.study import _ordered_datasets
 
 DOT_COLOR = "#7A8794"
 

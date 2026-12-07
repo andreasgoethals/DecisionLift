@@ -1,7 +1,6 @@
 """Cloudflare/clef-flash (Cloudflare): open-weight decision model `cloudflare`."""
 
-from decisionlift.core.interfaces import Resources
-from decisionlift.models.decision._families import Open
+from decisionlift.models.decision._families import DecisionResources, Open
 
 MODEL = Open(
     name="cloudflare",
@@ -9,5 +8,5 @@ MODEL = Open(
     version="8b2e5fd17c09fd49bc2880b805d5323ec7ff4ff3",
     provider="Cloudflare",
     order=4,
-    resources=Resources(max_batch=8),
+    resources=DecisionResources(max_batch=8),
 )

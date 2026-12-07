@@ -1,7 +1,7 @@
 """Shared decision-model labels for figures of saved features.
 
 The earlier comparison pages (coverage, pairs, consensus, distributions, examples) were retired
-on 23 November 2026; A1 renders the compact export through `decisionlift.reporting.outputs`.
+on 23 November 2026; A1 renders the compact export through `study.notebook_views.outputs`.
 """
 
 from __future__ import annotations

@@ -2,10 +2,9 @@
 
 A2 studies are data: each one is a named entry of `config/A/A2.yaml` `studies` (replay,
 wording, field_order, option_order) or a versioned A2 section that poses its own research
-question (meaning_swap). A new study is added by declaring it in the config; `studies()`
-lists it and the gate checks see it, without editing dispatch code. The four presentation
-studies define `A2_FACTORS` (`decisionlift.evaluations.A.robustness`), unchanged, so every
-recorded A2 identity and export stays valid.
+question (meaning_swap). `studies()` exposes the configured studies. Each new intervention
+needs an execution handler, a sampling rule and a verified output comparison. The four
+reviewed presentation studies retain their frozen identities.
 """
 
 from __future__ import annotations

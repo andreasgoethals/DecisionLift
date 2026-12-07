@@ -40,7 +40,7 @@ AXES = ("validity", "stability", "calibration")
 
 
 def is_source_copy(configuration) -> bool:
-    return any(isinstance(f, dict) and "source" in f for f in configuration.per_fold)
+    return configuration.source is not None or any(isinstance(f, dict) and "source" in f for f in configuration.per_fold)
 
 
 def _task_types() -> dict:
@@ -86,24 +86,33 @@ def _axis_values(per_dataset: pd.DataFrame, axis: dict) -> pd.DataFrame:
     return part[["component", "dataset", "value"]]
 
 
-def behaviour_table(per_dataset: pd.DataFrame, config: dict, components) -> pd.DataFrame:
-    """Per decision model and axis: equal-dataset mean with a dataset-bootstrap interval."""
+def behaviour_table(per_dataset: pd.DataFrame, config: dict, components, *, dataset_types: dict) -> pd.DataFrame:
+    """Rank a component only when its measurements cover the prespecified datasets for that axis."""
     interval = config.get("interval", {})
     rows = []
     for name, axis in (config.get("axes") or {}).items():
+        tasks = axis.get("task_types")
+        expected = {d for d, task in dataset_types.items() if not tasks or task in tasks}
         values = _axis_values(per_dataset, axis)
+        values = values[values.dataset.isin(expected)]
+        if values.duplicated(["component", "dataset"]).any():
+            raise ValueError(f"Duplicate measurement for the {name} behaviour axis")
         for component in components:
-            v = values[values.component == component].value.to_numpy(float)
-            v = v[np.isfinite(v)]
-            low, high = headline.bootstrap_ci(v, resamples=int(interval.get("resamples", 2000)),
-                                              seed=int(interval.get("seed", 0)))
+            data = values[values.component == component].set_index("dataset").value
+            data = data[np.isfinite(data)]
+            complete = bool(expected) and set(data.index) == expected
+            low, high = (headline.bootstrap_ci(data.to_numpy(), resamples=int(interval.get("resamples", 2000)),
+                                               seed=int(interval.get("seed", 0)), level=float(interval.get("level", .95)))
+                         if complete else (np.nan, np.nan))
+            observed = data.mean() if len(data) else np.nan
             rows.append({"component": component, "axis": name, "label": axis.get("label", name),
-                         "better": axis.get("better", "higher"), "value": float(v.mean()) if len(v) else np.nan,
-                         "ci_low": low, "ci_high": high, "datasets": int(len(v)),
-                         "status": "measured" if len(v) else "not_measured",
+                         "better": axis.get("better", "higher"), "value": observed if complete else np.nan,
+                         "observed_value": observed, "ci_low": low, "ci_high": high, "datasets": len(data),
+                         "expected_datasets": len(expected),
+                         "status": "measured" if complete else "partial" if len(data) else "not_measured",
                          "source": f"{axis['evaluation']}/{axis['arm']}/{axis.get('feature_set') or '-'}/{axis['metric']}"})
-    return pd.DataFrame(rows, columns=["component", "axis", "label", "better", "value", "ci_low", "ci_high",
-                                       "datasets", "status", "source"])
+    return pd.DataFrame(rows, columns=["component", "axis", "label", "better", "value", "observed_value",
+                                       "ci_low", "ci_high", "datasets", "expected_datasets", "status", "source"])
 
 
 def cost_table(records, config: dict) -> pd.DataFrame:
@@ -142,14 +151,18 @@ def models_table(records, gates) -> pd.DataFrame:
         except ValueError:
             plugin = None
         row = {"kind": kind, "component": name, "revision": revision,
+               "display_name": getattr(plugin, "display_name", None) or getattr(plugin, "model", None) or name,
                "model": getattr(plugin, "model", None), "provider": getattr(plugin, "provider", None),
                "family": getattr(plugin, "family", None), "access": getattr(plugin, "access", None),
                "training": getattr(plugin, "training", None)}
         for gate in gates:
+            if getattr(registry.evaluation(gate), "gate_scope", "component") == "campaign":
+                row[f"gate_{gate}"] = "campaign_gate"
+                continue
             accepted = gate_status.get((name, gate))
             row[f"gate_{gate}"] = "no_record" if accepted is None else ("accepted" if accepted else "not_accepted")
         rows.append(row)
-    columns = ["kind", "component", "revision", "model", "provider", "family", "access", "training",
+    columns = ["kind", "component", "revision", "display_name", "model", "provider", "family", "access", "training",
                *(f"gate_{gate}" for gate in gates)]
     return pd.DataFrame(rows, columns=columns)
 
@@ -182,7 +195,8 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
     scores = headline.headline_scores(records, task_types)
     table, context = headline.leaderboard(scores, config)
     decision_components = sorted({r.component.name for r in records if r.component.kind == "decision"})
-    behaviour = behaviour_table(per_dataset, suite.behaviour, decision_components)
+    behaviour = behaviour_table(per_dataset, suite.behaviour, decision_components,
+                                dataset_types={d: task_types.get(d) for d in suite.datasets})
     cost = cost_table(records, suite.cost)
     leaderboard = pd.DataFrame({"component": pd.Series(decision_components, dtype=object)}).merge(table, on="component", how="left")
     for axis in AXES:
@@ -193,6 +207,9 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
         leaderboard["gpu_seconds_per_1000_requests"] = leaderboard.component.map(cost.set_index("component")[per_1000])
         leaderboard["hardware"] = leaderboard.component.map(cost.set_index("component").hardware)
     leaderboard["status"] = config.get("status", headline.PROPOSED)
+    shown_axes = [column for column in ("utility", *AXES, "gpu_seconds_per_1000_requests")
+                  if column in leaderboard]
+    leaderboard = leaderboard.dropna(how="all", subset=shown_axes)
     leaderboard = leaderboard.sort_values(["utility", "component"], ascending=[False, True],
                                           na_position="last", kind="mergesort").reset_index(drop=True)
     sources = {"suite": suite_name, "suite_version": suite.version, "records": len(items),

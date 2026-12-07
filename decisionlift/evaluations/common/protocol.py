@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import warnings
+from contextlib import nullcontext
 from functools import lru_cache
 from uuid import uuid4
 
@@ -206,6 +207,7 @@ def evaluate_cv(
     representation_recipe: dict | None = None,
     field_attribution: dict | None = None,
     prediction_artifact: dict | None = None,
+    replay: dict | None = None,
 ):
     """Fit only after an explicit opt-in; save inner and outer predictions on PROJECT.
 
@@ -285,11 +287,14 @@ def evaluate_cv(
     classes = metadata.classes
     positive = classes[-1] if binary else None
     text_ids = None
-    split_path = paths.results_dir("splits", specification["split_id"] + ".json", phase=phase)
-    if not split_path.exists():
-        write_json(split_path, specification)
-    elif json.loads(split_path.read_text(encoding="utf-8")) != specification:
-        raise ValueError("Stored split differs from its declared specification")
+    if replay is None:
+        split_path = paths.results_dir("splits", specification["split_id"] + ".json", phase=phase)
+        if not split_path.exists():
+            write_json(split_path, specification)
+        elif json.loads(split_path.read_text(encoding="utf-8")) != specification:
+            raise ValueError("Stored split differs from its declared specification")
+    elif fold_numbers != [replay["fold"]] or not replay["request_ids"]:
+        raise ValueError("Fresh verification requires one fold and identified held-out rows")
     records = []
     if fold_numbers is not None and (
         not fold_numbers
@@ -325,16 +330,23 @@ def evaluate_cv(
         fold_recipe = {**recipe, "outer_fold": number}
         # Fixed lock stripes bound filesystem entries independently of campaign size.
         lock_slot = int(digest(fold_recipe)[:8], 16) % 256
-        with file_lock(
-            paths.results_dir("cv_locks", paths.output_component(metadata.dataset_id), f"{lock_slot:04d}.lock", phase=phase), timeout=86400
-        ):
-            reused = completed_fold(fold_recipe, phase)
+        if replay is not None:
+            requested = replay["request_ids"]
+            if (replay["fold_recipe_id"] != digest(fold_recipe) or len(requested) != len(set(requested))
+                    or not set(requested) <= {row_ids[i] for i in fold["test"]}):
+                raise ValueError("Re-execution inputs or test rows differ from the published fold")
+        lock = nullcontext() if replay is not None else file_lock(
+            paths.results_dir("cv_locks", paths.output_component(metadata.dataset_id), f"{lock_slot:04d}.lock", phase=phase),
+            timeout=86400,
+        )
+        with lock:
+            reused = None if replay is not None else completed_fold(fold_recipe, phase)
             if reused is not None:
                 records.extend(reused)
                 if prediction_artifact is not None:
 
                     outer = next(r for r in reused if json.loads(r.read_text())["metadata"]["prediction_role"] == "outer_test")
-                    _write_prediction_artifact(prediction_artifact, read_predictions(outer), metadata, phase,
+                    _write_prediction_artifact(prediction_artifact, outer, metadata, phase,
                                                model_id, number, positive, fold_recipe)
                 continue
             attempt_id = uuid4().hex
@@ -404,6 +416,13 @@ def evaluate_cv(
                             if metadata.task_type == "regression"
                             else _probabilities(model, outer_test, classes)
                         )
+                    if replay is not None:
+                        # Some predictors are batch-sensitive. Predict the original complete fold before sampling.
+                        from decisionlift.results.artifacts import prediction_frame
+
+                        fresh = prediction_frame([row_ids[i] for i in test], prediction,
+                                                 task_type=metadata.task_type, n_classes=len(classes))
+                        return fresh.set_index("row_id").loc[replay["request_ids"]].reset_index()
                     if attribution_groups is not None:
                         # Freeze the primary resource view before any permuted prediction.
                         primary_resources = monitor.snapshot()
@@ -515,7 +534,7 @@ def evaluate_cv(
             if prediction_artifact is not None:
                 outer = next(r for r in records[record_start:]
                              if json.loads(r.read_text())["metadata"]["prediction_role"] == "outer_test")
-                _write_prediction_artifact(prediction_artifact, read_predictions(outer), metadata, phase,
+                _write_prediction_artifact(prediction_artifact, outer, metadata, phase,
                                            model_id, number, positive, fold_recipe)
             if field_attribution is not None:
                 # Saved only after the fold is complete, so it always refers to one.
@@ -545,11 +564,16 @@ def evaluate_cv(
     return records
 
 
-def _write_prediction_artifact(spec, table, metadata, phase, model_id, fold, positive, fold_recipe):
+def _write_prediction_artifact(spec, outer, metadata, phase, model_id, fold, positive, fold_recipe):
     """One outer fold's predictions as a label-free DecisionLift artifact (exist_ok on resume)."""
     from decisionlift.core import registry
     from decisionlift.results import artifacts
 
+    saved = json.loads(outer.read_text())
+    table = read_predictions(outer)
+    resources, timing = saved.get("resources", {}), saved.get("timing", {})
+    stages = timing.get("stages", {})
+    cpu = [step["cpu_seconds"] for step in stages.values() if step.get("cpu_seconds") is not None]
     columns = ["prediction"] if metadata.task_type == "regression" else [
         f"p_c{i:03d}" for i in range(len(metadata.classes))]
     frame = table[["row_id", *columns]].reset_index(drop=True)
@@ -559,6 +583,11 @@ def _write_prediction_artifact(spec, table, metadata, phase, model_id, fold, pos
         "component_revision": str(getattr(component, "version", None) or getattr(component, "revision", "")),
         "dataset_revision": registry.dataset(metadata.dataset_id).meta.revision,
         "evaluation_version": registry.evaluation(phase).version(),
+        "execution": {"producer_commit": (saved.get("run") or {}).get("commit"),
+                      "producer_dirty": (saved.get("run") or {}).get("dirty"),
+                      "job_id": resources.get("fit_job_id"), "hardware": resources.get("gpu_name"),
+                      "wall_seconds": timing.get("measured_wall_seconds"),
+                      "cpu_seconds": sum(cpu) if cpu and len(cpu) == len(stages) else None},
         "split_id": fold_recipe["split_id"], "predictor_checkpoint": fold_recipe["checkpoint_id"],
         "fold_recipe_id": digest(fold_recipe), "feature_artifact_ids": fold_recipe["feature_artifact_ids"],
     }

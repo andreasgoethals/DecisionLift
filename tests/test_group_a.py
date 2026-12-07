@@ -203,8 +203,8 @@ def test_analyze_group_records_pairs_loo_consensus_and_level_histogram():
 
 
 def test_output_figures_render_at_print_width():
-    from decisionlift.reporting import outputs as plots
     from decisionlift.reporting import style
+    from study.notebook_views import outputs as plots
 
     style.apply()
     rng = np.random.default_rng(1)
@@ -298,7 +298,7 @@ def test_standalone_analysis_moved_from_b1_to_a1():
     assert "direct_score_figures" in exp01 and "joint" in exp01
     assert not hasattr(z, "structured_references") and not hasattr(z, "prediction_matrix")
     from decisionlift.reporting import style
-    from decisionlift.reporting import zero_shot as plots
+    from study.notebook_views import zero_shot as plots
 
     style.apply()
     scores = pd.DataFrame([

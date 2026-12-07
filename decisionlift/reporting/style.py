@@ -266,8 +266,14 @@ COHORT_GREY = "#B4BAC1"
 
 
 def decision_color(provider: str) -> str:
-    """The provider's family-coded colour (text colour for anything unregistered)."""
-    return DECISION_COLORS.get(provider, TEXT_COLOR)
+    """Use the declared family colour or a reproducible hue for an external component."""
+    if provider in DECISION_COLORS:
+        return DECISION_COLORS[provider]
+    import colorsys
+    import hashlib
+
+    hue = int.from_bytes(hashlib.sha256(provider.encode()).digest()[:2], "big") / 65536
+    return "#" + "".join(f"{round(c * 255):02x}" for c in colorsys.hls_to_rgb(hue, .40, .65))
 
 
 def family_handles(providers=None, *, marker: str = "s", size: float = 6.0) -> list:

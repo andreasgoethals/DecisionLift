@@ -13,7 +13,23 @@ from decisionlift.evaluations.gates import checks
 
 
 def checks_plan() -> dict:
-    return {"problems": checks.run(("datasets", "decision", "embedders"))}
+    from decisionlift.core import registry
+    from decisionlift.core.utils.config import load_yaml
+
+    problems = checks.run(("datasets", "decision", "embedders"))
+    if problems:
+        return {"problems": problems}
+    roster = set(load_yaml("B1")["candidate_extractors"])
+    pins = load_yaml("extractors")["candidates"]
+    installed = registry.decision_models()
+    for name in sorted(roster):
+        model = installed.get(name)
+        declaration = pins.get(name, {})
+        if model is None or (model.model, model.version) != (declaration.get("model"),
+                                                            declaration.get("revision") or declaration.get("version")):
+            problems.append(f"{name}: release declaration and installed checkpoint differ")
+    return {"problems": problems, "registered_outside_release": sorted(set(installed) - roster),
+            "scope": "static interface, release pins and separately recorded native qualification"}
 
 
 EVALUATION = EvaluationSpec(

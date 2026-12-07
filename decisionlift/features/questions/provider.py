@@ -18,16 +18,18 @@ MAPPING_VERSION = "typesafe-systemone-v1"
 QUESTION_ID = "semantic"
 SCORE_VALIDATION_VERSION = "jev-two-decimal-envelope-v1"
 PROBABILITY_VALIDATION_VERSION = "jev-two-decimal-simplex-v1"
-# Strands' pinned infer._to_answer rounds probabilities AND weighted scores to
-# four decimals. Jev's two-decimal precision is observed wire behaviour. Neither
-# policy applies to another runtime, and neither reconstructs lost precision.
-# Mammoth qev.answers rounds all public probabilities to six decimal places.
-ROUNDING_DECIMALS = {"jev": 2, "strands": 4, "mammoth": 6}
 LIQUID_ULTRA = "liquid_ultra"  # Hosted Liquid adapter: decisionlift.models.decision.runtimes.liquid_hosted.
 
 
+def probability_decimals(provider: str) -> int | None:
+    """The provider's documented output precision. Unspecified providers use strict validation."""
+    from decisionlift.core.registry import discover
+
+    return getattr(discover("decision").get(provider), "probability_decimals", None)
+
+
 def _rounding_half_step(values, provider):
-    digits = ROUNDING_DECIMALS.get(provider)
+    digits = probability_decimals(provider)
     if digits is None:
         return None
     scale = 10**digits
@@ -42,8 +44,8 @@ def probability_distribution(values, provider):
     Find the closest sum-one vector in squared distance, with every entry within
     half its provider's rounding step from its reported value. This is a bounded policy,
     not a provider precision guarantee or recovery of the unknown unrounded values.
-    Jev uses two decimals; pinned Strands infer._to_answer uses four. Other
-    open-weight outputs keep the original strict sum check.
+    Each plug-in declares its observed or documented precision. Unrounded
+    outputs use the strict sum check.
     """
     values = [_number(v, 0, 1) for v in values]
     total = math.fsum(values)

@@ -56,6 +56,7 @@ class Configuration:
     metrics: dict = field(default_factory=dict)
     per_fold: list = field(default_factory=list)
     ci: dict = field(default_factory=dict)
+    source: dict | None = None
 
     @property
     def key(self) -> tuple:
@@ -68,6 +69,8 @@ class Cost:
     requests: int | None = None
     tokens: int | None = None
     hardware: str | None = None
+    wall_seconds: float | None = None
+    cpu_seconds: float | None = None
 
 
 @dataclass(frozen=True)
@@ -94,7 +97,13 @@ class ScoreRecord:
     # -- serialisation -------------------------------------------------------------------
     def to_dict(self) -> dict:
         data = asdict(self)
-        data["configurations"] = [asdict(c) for c in self.configurations]
+        for name in ("wall_seconds", "cpu_seconds"):
+            if data["cost"][name] is None:
+                del data["cost"][name]
+        for item in data["configurations"]:
+            if item["source"] is None:
+                del item["source"]
+        data["configurations"] = list(data["configurations"])
         return {"schema": data.pop("schema"), **data}
 
     @classmethod
@@ -164,7 +173,7 @@ class ScoreRecord:
                                 created=max(self.provenance.created, other.provenance.created),
                                 job_ids=jobs, artifact_checksums=checksums)
         cost = Cost(**{k: _add(getattr(self.cost, k), getattr(other.cost, k))
-                       for k in ("gpu_seconds", "requests", "tokens")},
+                       for k in ("gpu_seconds", "requests", "tokens", "wall_seconds", "cpu_seconds")},
                     hardware=self.cost.hardware if self.cost.hardware == other.cost.hardware
                     else ",".join(sorted({h for h in (self.cost.hardware, other.cost.hardware) if h})) or None)
         overlap = {c.key for c in self.configurations} & {c.key for c in other.configurations}
@@ -219,16 +228,25 @@ def validate(data: dict) -> None:
     _expect(data["component"]["kind"] in COMPONENT_KINDS, "Unknown component kind")
     _object(data["dataset"], "dataset", {"name": str, "revision": str})
     _object(data["cost"], "cost", {"gpu_seconds": NUMBER, "requests": (int, type(None)),
-                                   "tokens": (int, type(None)), "hardware": (str, type(None))})
+                                   "tokens": (int, type(None)), "hardware": (str, type(None)),
+                                   **{k: NUMBER for k in ("wall_seconds", "cpu_seconds") if k in data["cost"]}})
     _object(data["provenance"], "provenance", {"commit": str, "versions": dict, "created": str,
                                                "job_ids": list, "artifact_checksums": dict})
-    for key in ("gpu_seconds", "requests", "tokens"):
-        value = data["cost"][key]
+    for key in ("gpu_seconds", "requests", "tokens", "wall_seconds", "cpu_seconds"):
+        value = data["cost"].get(key)
         _expect(value is None or (math.isfinite(value) and value >= 0),
                 f"Cost {key} must be finite and nonnegative or null")
     keys = set()
     for index, configuration in enumerate(data["configurations"]):
-        _object(configuration, f"configurations[{index}]", CONFIGURATION)
+        fields = CONFIGURATION
+        if "source" in configuration:
+            fields = {**fields, "source": dict}
+        _object(configuration, f"configurations[{index}]", fields)
+        if "source" in configuration:
+            ref = configuration["source"]
+            _object(ref, "source", {"table": str, "row": int, "sha256": str})
+            _expect(bool(ref["table"]) and ref["row"] >= 0 and len(ref["sha256"]) == 64
+                    and all(c in "0123456789abcdef" for c in ref["sha256"]), "Invalid source row reference")
         _expect(configuration["status"] in STATUSES, f"Unknown status {configuration['status']!r}")
         for metric, value in configuration["metrics"].items():
             _expect(isinstance(value, NUMBER) and not isinstance(value, bool), f"Metric {metric} is not a number")

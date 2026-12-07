@@ -217,6 +217,7 @@ def test_direct_production_cli_requires_a_freeze_before_checking_evidence(monkey
 
 
 def test_campaign_refuses_stale_0b_before_loading_models(tmp_path, monkeypatch):
+    monkeypatch.setenv("DECISIONLIFT_PLATFORM", "decisionlift.platform.vsc")
     from decisionlift.evaluations.common import campaign
     from decisionlift.platform.vsc import freeze
 

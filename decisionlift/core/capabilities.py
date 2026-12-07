@@ -77,13 +77,18 @@ def flags(plugin) -> dict:
 def matches(plugin, **wanted) -> bool:
     """Whether a plug-in has every requested flag value (`training="zero_shot"`, ...)."""
     found = flags(plugin)
-    return all(found.get(name) == value for name, value in wanted.items())
+    if unexpected := wanted.keys() - found.keys():
+        raise ValueError(f"Unknown capability flags: {sorted(unexpected)}")
+    return all(found[name] == value for name, value in wanted.items())
 
 
 def validate(plugin, kind: str) -> list[str]:
     """Problems with a plug-in's capability declarations (empty when consistent)."""
     name = getattr(plugin, "name", repr(plugin))
     problems = []
+    precision = getattr(plugin, "probability_decimals", None)
+    if kind == "decision" and precision is not None and (type(precision) is not int or not 0 <= precision <= 15):
+        problems.append(f"{name}: probability_decimals must be an integer from 0 to 15")
     if kind in FLAGGED_KINDS:
         if getattr(plugin, "access", None) not in ACCESS:
             problems.append(f"{name}: access must be one of {ACCESS}")

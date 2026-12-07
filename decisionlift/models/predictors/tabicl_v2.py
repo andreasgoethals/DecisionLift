@@ -9,7 +9,7 @@ from decisionlift.models.predictors._spec import PredictorPlugin, common
 
 def build(task, settings, encoder, n_train):
     classification, suffix, seed, device, params = common(task, settings)
-    from decisionlift.evaluations.common.predictors import _checkpoint
+    from decisionlift.models.predictors.backends import _checkpoint
     cls = getattr(importlib.import_module("tabicl"), "TabICL" + suffix)
     if classification:
         params.setdefault("support_many_classes", True)

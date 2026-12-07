@@ -49,6 +49,13 @@ def benchmark_test_folds(dataset):
     return public_test_folds(dataset)
 
 
+def refit_benchmark_fold(*, plan: dict):
+    """Import the benchmark runtime only when a caller requests fresh inference."""
+    from decisionlift.evaluations.common.campaign import reexecute_prediction
+
+    return reexecute_prediction(plan=plan)
+
+
 @dataclass(frozen=True)
 class EvaluationSpec:
     name: str
@@ -64,6 +71,11 @@ class EvaluationSpec:
     #: `decisionlift run --component` on a single machine; None when the evaluation runs only
     #: through its entry points on the platform.
     cell: Callable | None = field(default=None, compare=False, repr=False)
+
+    # Optional actual model execution on a prespecified sample of held-out row IDs.
+    reexecute: Callable | None = field(default=None, compare=False, repr=False)
+
+    gate_scope: str = "component"  # A campaign-wide gate has no per-model score record.
 
     # Optional independent outer-test-fold source for prediction-based evaluations.
     test_folds: Callable | None = field(default=None, compare=False, repr=False)

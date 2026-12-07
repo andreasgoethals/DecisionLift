@@ -28,7 +28,7 @@ from decisionlift.core.utils.config import load_config, load_yaml
 from decisionlift.core.utils.events import append_event
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
-from decisionlift.features.catalog import ADDED, PINS, SELF_HOSTED, ExactCounter
+from decisionlift.features.catalog import ADDED, ExactCounter, checkpoint_settings, open_models
 from decisionlift.features.extraction.checkpoints import verify_checkpoint
 from decisionlift.features.questions.provider import response_features, semantic_question
 from decisionlift.features.questions.templates import TEMPLATE_VERSION
@@ -60,14 +60,14 @@ class SelfHostedClient:
             raise RuntimeError(
                 "Self-hosted inference requires explicit execution and a VSC compute allocation"
             )
-        from decisionlift.core.platform import reject_a100_allocation, storage_policy_failures
+        from decisionlift.core.platform import storage_policy_failures, validate_accelerator
 
-        reject_a100_allocation()
+        validate_accelerator()
 
         failures = storage_policy_failures(os.environ.get("SLURM_CLUSTER_NAME"))
         if failures:
             raise ValueError("; ".join(failures))
-        if provider not in SELF_HOSTED:
+        if provider not in open_models():
             raise ValueError("Unsupported self-hosted provider")
         from decisionlift.core.platform import check_if_present
 
@@ -76,11 +76,11 @@ class SelfHostedClient:
         self.counter = ExactCounter(provider)
         folder, checkpoint_id = verify_checkpoint(provider)
         self.provider = provider
-        self.candidate = load_yaml("extractors")["candidates"][provider]
+        self.candidate = checkpoint_settings(provider)
         self.settings = {
             "provider": provider,
             "model": self.candidate["model"],
-            "version": PINS[provider],
+            "version": self.candidate["revision"],
             "template_version": TEMPLATE_VERSION,
             "api_mapping_version": f"{provider}-self-hosted-v1",
             "request_configuration": {
@@ -309,7 +309,7 @@ def locked_datasets(items, provider, *, timeout=3600, sleep=time.sleep):
     it in a finally/context manager. No SQLite connection is held across GPU calls.
     """
     ordered = list(items)
-    offset = SELF_HOSTED.index(provider) % len(ordered) if ordered else 0
+    offset = tuple(open_models()).index(provider) % len(ordered) if ordered else 0
     pending = deque(ordered[offset:] + ordered[:offset])
     last_progress = time.monotonic()
     while pending:
@@ -335,7 +335,7 @@ def locked_datasets(items, provider, *, timeout=3600, sleep=time.sleep):
 
 
 def token_evidence(provider, counter):
-    if counter.limit != load_yaml("extractors")["candidates"][provider]["context_tokens"]:
+    if counter.limit != checkpoint_settings(provider).get("context_tokens"):
         raise ValueError("Configured context window differs from the pinned tokenizer")
     path = paths.manifests_dir("0") / "before_extraction" / "token_audit.json"
     try:
@@ -610,7 +610,7 @@ def _materialize(dataset_id, settings, cache, input_set_id):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provider", choices=SELF_HOSTED, default="liquid")
+    parser.add_argument("--provider", choices=tuple(open_models()), default="liquid")
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--dataset", help="One selected dataset per full extraction allocation")

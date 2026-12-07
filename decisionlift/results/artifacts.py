@@ -103,10 +103,13 @@ def arm_folder(arm: str, variant: str | None = None) -> str:
     return _part(arm, "arm") + (f"__{_part(variant.replace('/', '-'), 'variant')}" if variant else "")
 
 
+def prediction_cell(root: Path, evaluation: str, component: str, dataset: str) -> Path:
+    return Path(root) / _part(evaluation, "evaluation") / _part(component, "component") / _part(dataset, "dataset")
+
+
 def prediction_folder(root: Path, *, evaluation: str, component: str, dataset: str, arm: str,
                       predictor: str, variant: str | None = None) -> Path:
-    return (Path(root) / _part(evaluation, "evaluation") / _part(component, "component")
-            / _part(dataset, "dataset") / arm_folder(arm, variant) / _part(predictor, "predictor"))
+    return prediction_cell(root, evaluation, component, dataset) / arm_folder(arm, variant) / _part(predictor, "predictor")
 
 
 def prediction_path(root: Path, *, fold: int, **keys) -> Path:
@@ -209,13 +212,18 @@ def write_predictions(root: Path, frame: pd.DataFrame, *, evaluation: str, compo
     with file_lock(lock):
         if path.exists():
             stored, recorded = read_predictions(path)
-            if not (exist_ok and recorded == metadata and stored.equals(frame.reset_index(drop=True))):
+            # Preserve the checksum of an older, identical publication without execution metadata.
+            compare = metadata if "execution" in recorded else {k: v for k, v in metadata.items() if k != "execution"}
+            if not (exist_ok and recorded == compare and stored.equals(frame.reset_index(drop=True))):
                 raise FileExistsError(f"Immutable prediction artifact already exists: {path}")
         else:
             with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".pending", delete=False) as handle:
                 temporary = Path(handle.name)
-            pq.write_table(table, temporary)
-            atomic_replace(temporary, path)
+            try:
+                pq.write_table(table, temporary)
+                atomic_replace(temporary, path)
+            finally:
+                temporary.unlink(missing_ok=True)
         # Rebuild even on an identical retry after interruption between the two publications.
         write_manifest(path.parent)
     return path
@@ -269,6 +277,32 @@ def response_artifacts(store: Path) -> list[dict]:
     return found
 
 
+def _portable_response(source: dict, tables: dict[str, bytes], release: dict) -> dict:
+    identity = source["identity"]
+    if (source.get("status") != "complete" or source.get("row_selection") or source.get("purpose")
+            or identity.get("include_non_text_features") is not False
+            or identity.get("dataset_id") != release["dataset"]
+            or identity.get("version") != release["revisions"].get(identity.get("provider"))
+            or identity.get("representation") not in {"joint", "per_column"}):
+        raise ValueError("A published response block must match the complete, scored release")
+    features = pd.read_parquet(io.BytesIO(tables["features.parquet"]))
+    requests = pd.read_parquet(io.BytesIO(tables["requests.parquet"]))
+    if (list(features.columns) != ["row_id", *source["feature_columns"]]
+            or len(features) != source["row_count"] or not features["row_id"].is_unique
+            or features["row_id"].isna().any()
+            or any(not pd.api.types.is_numeric_dtype(features[c]) for c in source["feature_columns"])
+            or set(requests.columns) != {"row_id", "group", "request_key", "status"}
+            or set(requests["row_id"]) != set(features["row_id"])):
+        raise ValueError("Response Parquet columns or row identities differ from the publication contract")
+    return {"schema": "decisionlift.responses/1", "suite": release["suite"],
+            "artifact_id": source["artifact_id"], "dataset": identity["dataset_id"],
+            "component": identity["provider"], "model": identity["model"], "revision": identity["version"],
+            "representation": identity["representation"], "data_identity": identity["data_identity"],
+            "settings_sha256": identity["settings_sha256"], "row_count": source["row_count"],
+            "feature_columns": source["feature_columns"], "class_labels": source.get("class_labels"),
+            "sha256": source["sha256"]}
+
+
 def _publish_response(folder: Path, manifest: dict, tables: dict[str, bytes]) -> None:
     """Expose the complete directory in one rename and check identical retries against their source."""
     folder.parent.mkdir(parents=True, exist_ok=True)
@@ -288,10 +322,11 @@ def _publish_response(folder: Path, manifest: dict, tables: dict[str, bytes]) ->
             (staged / "identity.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n",
                                                   encoding="utf-8", newline="\n")
             write_manifest(staged)
-            staged.rename(folder)
+            atomic_replace(staged, folder)
 
 
-def export_responses(store: Path, out_dir: Path, *, components=None, limit: int | None = None) -> list[dict]:
+def export_responses(store: Path, out_dir: Path, *, components=None, limit: int | None = None,
+                     release: dict | None = None) -> list[dict]:
     """Export the feature and request tables of a response store as Parquet (read-only).
 
     Writes `<out>/<component>/<dataset>/<representation>__<artifact id prefix>/` with
@@ -323,12 +358,17 @@ def export_responses(store: Path, out_dir: Path, *, components=None, limit: int 
             for name, payload in tables.items():
                 if sha256_bytes(payload) != source.get("sha256", {}).get(name):
                     raise ValueError(f"Source checksum mismatch for {artifact_id}/{name}")
-                pd.read_parquet(io.BytesIO(payload))
+            if release is not None:
+                source = _portable_response(source, tables, release)
+            else:
+                for payload in tables.values():
+                    pd.read_parquet(io.BytesIO(payload))
             folder = (Path(out_dir) / _part(provider, "component") / _part(identity["dataset_id"], "dataset")
                       / f"{_part(identity.get('representation') or 'all', 'representation')}__{_part(artifact_id, 'artifact')[:16]}")
             _publish_response(folder, source, tables)
             exported.append({"artifact_id": artifact_id, "component": provider, "dataset": identity["dataset_id"],
                              "representation": identity.get("representation"), "folder": str(folder),
+                             "revision": identity.get("version"), "rows": source.get("row_count"),
                              "features_sha256": source["sha256"]["features.parquet"],
                              "requests_sha256": source["sha256"]["requests.parquet"]})
     return exported

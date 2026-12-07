@@ -17,7 +17,7 @@ from matplotlib.patches import Patch
 
 from decisionlift.evaluations.A import group_a
 from decisionlift.reporting import layout, style
-from decisionlift.reporting.decision_diagnostics import _models, model_ticks
+from study.notebook_views.decision_diagnostics import _models, model_ticks
 
 ENCODER_LABELS = {"e5_small_v2": "E5-small", "e5_large_v2": "E5-large", "qwen3_embedding_0_6b": "Qwen3-Emb-0.6B"}
 ENCODER_MARKERS = {"e5_small_v2": "o", "e5_large_v2": "s", "qwen3_embedding_0_6b": "^"}
@@ -102,7 +102,7 @@ def geometry_figures(comparisons, references, *, order=None, n_boot=group_a.N_BO
 
 def geometry_by_dataset(comparisons, references):
     """Per dataset: each decision model's agreement with the encoders against encoder-encoder agreement."""
-    from decisionlift.reporting.study import _ordered_datasets
+    from study.notebook_views.study import _ordered_datasets
 
     if comparisons.empty:
         return

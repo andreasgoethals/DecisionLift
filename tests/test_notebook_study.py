@@ -13,8 +13,8 @@ from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.evaluations.common.endpoints import HEADLINES
 from decisionlift.reporting import style
-from decisionlift.reporting.study import burden_figures, coverage_figures
 from study import notebook_study as study
+from study.notebook_views.study import burden_figures, coverage_figures
 
 
 def fixture_folds():
@@ -41,7 +41,7 @@ def test_headline_configuration_matches_user_and_multabench():
 
 
 def test_r2_differences_are_not_rescaled_or_dropped_for_negative_references():
-    from decisionlift.reporting.paired import _dataset_effects
+    from study.notebook_views.paired import _dataset_effects
     frame = pd.DataFrame([dict(dataset_id=d, outer_fold=k, metric="r2", difference=.1,
                                reference_value=r) for d, r in [("negative", -.5), ("zero", 0)]
                           for k in range(5)])

@@ -301,6 +301,7 @@ def test_tar_fixed_threshold_no_inner_refits_and_resumes(isolated_output):
 
 def test_tar_shares_durable_gpfs_without_copying_into_predictor_scratch(monkeypatch):
     from pathlib import Path
+    monkeypatch.setenv("DECISIONLIFT_PLATFORM", "decisionlift.platform.vsc")
     monkeypatch.setattr(paths, "on_vsc", lambda: True)
     monkeypatch.setattr(paths, "durable_project_override", lambda: Path("/gpfs1/project/prj_00013"))
     monkeypatch.setattr(paths, "staging_override", lambda: Path("/gpfs1/scratch/user/working"))

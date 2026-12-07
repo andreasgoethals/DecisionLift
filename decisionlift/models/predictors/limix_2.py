@@ -9,7 +9,7 @@ from decisionlift.models.predictors._spec import PredictorPlugin, common
 
 def build(task, settings, encoder, n_train):
     classification, suffix, seed, device, params = common(task, settings)
-    from decisionlift.evaluations.common.predictors import _checkpoint, _limix_config
+    from decisionlift.models.predictors.backends import _checkpoint, _limix_config
     from decisionlift.models.predictors.checkpoint_paths import checkpoint_path, verified_sha256
     from decisionlift.models.predictors.limix_preprocessing import TrainOnlyLimiX
 

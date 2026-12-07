@@ -88,7 +88,7 @@ def steps(site, *, dataset_pilot=False, config="feature_creation/jev.local"):
     token_steps = [dict(name=s["name"], cluster=s["cluster"], depends_on=s["dependencies"],
                    **({"pool": s["pool"]} if "pool" in s else {}),
                    command=["sbatch", "--parsable", export_root, *s["flags"], f"scripts/slurm/{s['script']}", *s["args"]])
-              for provider in PROVIDERS for s in token_plan(provider, durable)]
+              for provider in PROVIDERS for s in token_plan(provider, durable, cluster=cpu_cluster())]
     result = []
     for name, script, args in items:
         independent = name in {"cpu", "storage"} or name.endswith("_tokens")

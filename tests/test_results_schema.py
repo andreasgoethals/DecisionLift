@@ -116,11 +116,40 @@ def test_conflicting_results_for_one_configuration_are_refused():
 
 def test_cli_verify_checks_every_record_and_its_location(tmp_path, capsys):
     record().write(tmp_path)
+    index = tmp_path / "decisionlift-v1" / "response-index.json"
+    index.write_text('{"schema":"decisionlift.response-index/1"}', encoding="utf-8")
     assert cli.main(["verify", str(tmp_path)]) == 0
     misplaced = tmp_path / "decisionlift-v1" / "B1" / "liquid" / "OTHER.json"
     misplaced.write_text(json.dumps(record().to_dict()), encoding="utf-8")
     assert cli.main(["verify", str(tmp_path)]) == 1
     assert "expected" in capsys.readouterr().out
+
+
+def test_public_records_can_be_verified_offline_and_a_changed_measurement_is_rejected(tmp_path, monkeypatch, capsys):
+    from decisionlift.core import registry
+    from decisionlift.results import artifacts
+
+    sample = record()
+    name = sample.dataset.name
+    model = registry.decision_model(sample.component.name)
+    sample = dataclasses.replace(sample, component=s.Component("decision", model.name, model.version),
+                                 dataset=s.DatasetRef(name, registry.dataset(name).meta.revision),
+                                 evaluation_version=registry.evaluation("B1").version())
+    path = sample.write(tmp_path)
+    folder = tmp_path / sample.suite / "summaries"
+    folder.mkdir()
+    sources = {"suite": sample.suite, "records": 1, "record_sha256": {
+        path.relative_to(folder.parent).as_posix(): artifacts.sha256_file(path)}}
+    (folder / "sources.json").write_text(json.dumps(sources), encoding="utf-8")
+    artifacts.write_manifest(folder)
+    monkeypatch.setattr(cli, "_checksum_problems", lambda *a, **k: pytest.fail("A private artifact was opened"))
+    args = ["--root", str(tmp_path), "verify", "--suite", sample.suite, "--records-only"]
+    assert cli.main(args) == 0
+    body = json.loads(path.read_text(encoding="utf-8"))
+    body["configurations"][0]["metrics"]["roc_auc"] = 0.1
+    path.write_text(json.dumps(body), encoding="utf-8")
+    assert cli.main(args) == 1
+    assert "differs from the collected release" in capsys.readouterr().out
 
 
 def test_strict_verification_requires_a_registered_type_and_measurement_evidence(tmp_path, capsys):

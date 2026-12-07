@@ -10,7 +10,7 @@ import numpy as np
 from matplotlib.lines import Line2D
 
 from decisionlift.reporting import layout, style
-from decisionlift.reporting.group_b import ENCODER_NAMES, MARKERS, PREDICTORS, predictor_handles
+from study.notebook_views.group_b import ENCODER_NAMES, MARKERS, PREDICTORS, predictor_handles
 
 SCOPES = {"per_column": "Per column, PCA32", "joint": "Joint, PCA64"}
 RAW_WIDTHS = {"e5_small_v2": 384, "e5_large_v2": 1024, "qwen3_embedding_0_6b": 1024}

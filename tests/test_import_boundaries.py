@@ -31,6 +31,7 @@ FROZEN = ("datasets/upstream/", "models/encoders/vendor/", "models/decision/runt
 #: Group -> groups it may import (besides itself).
 MAY_IMPORT = {
     "core": set(),
+    "api": {"core", "results"},
     "datasets": {"core"},
     "models": {"core"},
     "features": {"core"},
@@ -63,6 +64,8 @@ ALLOWED = {
     # B6 moderators read A1/A2 compact exports as covariates, so they live in common, not B.
     ("decisionlift.evaluations.common.gains", "decisionlift.evaluations.A"),
     ("decisionlift.evaluations.common.moderators", "decisionlift.evaluations.A"),
+    # The named B cohort follows the public suite's pinned dataset list.
+    ("decisionlift.evaluations.common.campaign", "decisionlift.suites"),
     # Evaluations read dataset preparation facts (field types, text reuse, dimensions).
     ("decisionlift.evaluations", "decisionlift.datasets.support"),
 }
@@ -250,7 +253,7 @@ def test_jobs_fail_loudly_when_decisionlift_comes_from_elsewhere(monkeypatch, tm
 
 
 @pytest.mark.parametrize("relative", [r for r, _ in _modules()] + [
-    f"../study/{p.name}" for p in sorted((ROOT / "study").glob("*.py"))])
+    f"../{p.relative_to(ROOT).as_posix()}" for p in sorted((ROOT / "study").rglob("*.py"))])
 def test_every_module_imports(relative):
     path = (PACKAGE / relative).resolve()
     if path.name == "__main__.py":

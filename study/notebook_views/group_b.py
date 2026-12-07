@@ -120,7 +120,7 @@ def predictor_handles(models):
 
 def ordered_datasets(dataset_ids):
     """(ids, tasks, names) in the project-wide task order (catalog order within a task)."""
-    from decisionlift.reporting.study import _ordered_datasets
+    from study.notebook_views.study import _ordered_datasets
 
     return _ordered_datasets(dataset_ids)
 

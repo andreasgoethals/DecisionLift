@@ -41,7 +41,7 @@ from pathlib import Path
 from decisionlift import suites
 from decisionlift.core import registry
 
-LIST_KINDS = ("datasets", *registry.MODEL_KINDS, "evaluations", "suites")
+LIST_KINDS = ("datasets", *registry.MODEL_KINDS, "hosted", "evaluations", "suites")
 REEXECUTE_SEED = 20261204
 REEXECUTE_SHARE = 0.01
 
@@ -72,6 +72,16 @@ def listing(kind: str) -> list[dict]:
                 row[field] = value
         rows.append({**row, **_origin(kind, name)})
     return rows
+
+
+def _hosted(args) -> int:
+    backend = registry.discover("hosted").get(args.provider)
+    if backend is None:
+        raise SystemExit(f"Unknown hosted provider {args.provider}")
+    options = (["--execute"] if args.execute else []) + (["--full"] if args.full else [])
+    for dataset in args.dataset or ():
+        options.extend(["--dataset", dataset])
+    return int(backend.campaign(options) or 0)
 
 
 def _list(args) -> int:
@@ -116,6 +126,8 @@ def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | No
         if evaluation is not None and name != evaluation:
             continue
         spec = registry.evaluation(name)
+        if spec.group == "gates" and getattr(spec, "gate_scope", "component") == "campaign":
+            continue
         selected = {n for role, names in spec.components().items() if role != "datasets" for n in names}
         if component not in selected:
             continue
@@ -148,7 +160,7 @@ def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | No
             cells.append({"evaluation": name, "component": component, "dataset": dataset,
                           "record": str(paths[0]), "records": [str(p) for p in paths],
                           "present": state == "recorded", "state": state,
-                          "local_runner": getattr(spec, "cell", None) is not None})
+                          "local_runner": any(callable(getattr(spec, attr, None)) for attr in ("cell", "score_export", "test_folds"))})
     return cells
 
 
@@ -190,17 +202,37 @@ def _run_cells(args) -> int:
     conflicting = [c["record"] for c in planned if c["state"] in {"stale", "incomplete"}]
     if conflicting:
         raise SystemExit("Existing cells need review before replacement: " + ", ".join(conflicting))
-    blocked = [c for c in planned if not c["local_runner"]]
-    if blocked:
-        names = sorted({c["evaluation"] for c in blocked})
-        raise SystemExit(f"No local cell runner for {names}: run those evaluations through their entry "
-                         "points (`decisionlift run EVALUATION -- ...`) on the platform")
+    suite = suites.load(suite_name)
+    exports = {}
+    pending = []
     for cell in planned:
+        name, dataset = cell["evaluation"], cell["dataset"]
+        if not cell["local_runner"]:
+            pending.append((name, dataset, "requires the evaluation's native entry point"))
+            continue
+        evaluation = registry.evaluation(name)
+        if cell["platform"] == "local" and not callable(getattr(evaluation, "cell", None)):
+            hook = getattr(evaluation, "record_owners", None)
+            owners = hook(args.component) if hook else (args.component,)
+            export = getattr(evaluation, "score_export", None)
+            if callable(export):
+                if name not in exports:
+                    exports[name] = export(suite)
+                records = [r for r in exports[name] if r.component.name in owners and r.dataset.name == dataset]
+            else:
+                records = _score_cells(evaluation, suite, owners, dataset)
+            if not records:
+                pending.append((name, dataset, "awaiting completed source measurements"))
+                continue
+            _write_scores(records, evaluation, suite, owners, dataset, root)
+            continue
         command = cell_command(cell, suite_name, root, args.include)
         executor, argv, resources = submission(command, cell, suite_name)
         receipt = executor.submit(argv, resources=resources)
-        print(f"submitted {cell['evaluation']}/{cell['component']}/{cell['dataset']}: {receipt}")
-    return 0
+        print(f"submitted {name}/{args.component}/{dataset}: {receipt}")
+    for name, dataset, reason in pending:
+        print(f"pending {name}/{args.component}/{dataset}: {reason}")
+    return 2 if pending else 0
 
 
 def _run(args) -> int:
@@ -209,10 +241,11 @@ def _run(args) -> int:
     if not args.evaluation:
         raise SystemExit("run needs an EVALUATION, or --component to plan one component's cells")
     evaluation = registry.evaluation(args.evaluation)
-    if args.plan or not evaluation.entry_points:
+    entries = getattr(evaluation, "entry_points", ())
+    if args.plan or not entries:
         print(json.dumps(evaluation.plan(), indent=1, default=str))
         return 0
-    command = [sys.executable, "-m", evaluation.entry_points[0], *getattr(evaluation, "entry_args", ()), *args.rest]
+    command = [sys.executable, "-m", entries[0], *getattr(evaluation, "entry_args", ()), *args.rest]
     return subprocess.run(command, check=False).returncode
 
 
@@ -220,9 +253,19 @@ def _cell(args) -> int:
     from decisionlift.results import store
 
     evaluation = registry.evaluation(args.evaluation)
-    if getattr(evaluation, "cell", None) is None:
-        raise SystemExit(f"{args.evaluation} has no local cell runner; run its entry point on the platform")
-    record = evaluation.cell(component=args.component, dataset=args.dataset, suite=args.suite)
+    suite = suites.load(args.suite)
+    if args.evaluation not in (*suite.evaluations, *suite.gates):
+        raise SystemExit("The evaluation is outside the requested suite")
+    owners = getattr(evaluation, "record_owners", None)
+    names = owners(args.component) if owners else (args.component,)
+    if callable(getattr(evaluation, "cell", None)):
+        record = evaluation.cell(component=args.component, dataset=args.dataset, suite=args.suite)
+    else:
+        records = _score_cells(evaluation, suite, names, args.dataset)
+        if not records:
+            raise SystemExit(f"No completed source measurements for {args.evaluation}/{args.component}/{args.dataset}")
+        _write_scores(records, evaluation, suite, names, args.dataset, Path(args.root))
+        return 0
     if (record.suite, record.evaluation, record.component.name, record.dataset.name) != (
         args.suite, args.evaluation, args.component, args.dataset
     ) or record.evaluation_version != evaluation.version():
@@ -233,6 +276,38 @@ def _cell(args) -> int:
 
 
 # -- score, collect, verify ------------------------------------------------------------------
+def _write_scores(records, evaluation, suite, owners, dataset, root):
+    from decisionlift.results import store
+
+    for item in records:
+        if ((item.suite, item.evaluation, item.evaluation_version, item.dataset.name) !=
+                (suite.name, evaluation.name, evaluation.version(), dataset)
+                or item.component.name not in owners):
+            raise ValueError("The scorer returned an unrelated cell")
+        path, status = store.write_record(item, root)
+        print(f"{status} {path}")
+
+
+def _score_cells(evaluation, suite, owners, dataset):
+    """Materialize scores from the scientific exports or completed held-out prediction folds."""
+    from decisionlift.core.provenance import git_state
+    from decisionlift.results import scoring, store
+
+    if dataset not in suite.datasets:
+        return []
+    export = getattr(evaluation, "score_export", None)
+    if callable(export):
+        return [r for r in export(suite) if r.component.name in owners and r.dataset.name == dataset]
+    if not callable(getattr(evaluation, "test_folds", None)):
+        return []
+    return scoring.score_artifacts(
+        _default_artifacts(evaluation.name), suite=suite.name, evaluation=evaluation.name,
+        evaluation_version=evaluation.version(), revisions=_revisions(),
+        dataset_revisions={dataset: registry.dataset(dataset).meta.revision},
+        selection={(owner, dataset) for owner in owners}, test_folds=evaluation.test_folds,
+        commit=git_state()[0] or "unknown", created=store.now_utc())
+
+
 def _revisions() -> dict:
     found = {}
     for kind in registry.MODEL_KINDS:
@@ -331,7 +406,7 @@ def _checksum_problems(record, cache: dict, *, required=False, evidence=None) ->
 
 
 def verify_records(root: Path, suite_name: str | None, component: str | None, artifacts_root: Path | None,
-                   labels=None) -> tuple[int, int, list[str]]:
+                   labels=None, *, records_only: bool = False) -> tuple[int, int, list[str]]:
     """`(records, failures, messages)` for every record under ROOT (or one suite)."""
     from decisionlift.results import SchemaError, ScoreRecord, artifacts, scoring, store
 
@@ -346,8 +421,8 @@ def verify_records(root: Path, suite_name: str | None, component: str | None, ar
         files = [p for p in store.record_files(suite.name, root) if not component or
                  p.parent.name in owners.get(p.parent.parent.name, (component,))]
     else:
-        files = sorted(p for p in root.rglob("*.json")
-                       if not set(p.relative_to(root).parts[1:2]) & set(store.RESERVED)) if root.is_dir() else []
+        files = [p for folder in sorted(root.iterdir()) if folder.is_dir()
+                 for p in store.record_files(folder.name, root)] if root.is_dir() else []
         if component:
             files = [p for p in files if p.parent.name == component]
     versions = {n: e.version() for n, e in registry.evaluations().items()}
@@ -384,6 +459,11 @@ def verify_records(root: Path, suite_name: str | None, component: str | None, ar
                     problems.append(f"component revision differs from the registered {revisions[record.component.name]!r}")
             if any(c.status == "ok" for c in record.configurations) and not record.provenance.artifact_checksums:
                 problems.append("a measured result requires checksummed evidence")
+        if records_only:
+            if problems:
+                failures += 1
+                messages.extend(f"FAIL {path}: {p}" for p in problems)
+            continue
         found, count = _checksum_problems(
             record, cache, required=suite is not None and not scoring.has_predictions(record),
             evidence=root / record.suite / "artifacts" / "evidence" / "sha256")
@@ -437,16 +517,24 @@ def verify_records(root: Path, suite_name: str | None, component: str | None, ar
                 inventory = sources["record_sha256"]
                 if sources["suite"] != suite.name or sources["records"] != len(inventory):
                     raise ValueError("the summary source inventory has an inconsistent suite or record count")
-                for name in inventory:
-                    path = Path(name)
-                    if not component or path.parent.name in owners.get(path.parent.parent.name, (component,)):
-                        expected_paths.add(name)
+                for name, checksum in inventory.items():
+                    path = artifacts.relative_member(base, name)
+                    if component and path.parent.name not in owners.get(path.parent.parent.name, (component,)):
+                        continue
+                    expected_paths.add(name)
+                    if name in present and artifacts.sha256_file(path) != checksum:
+                        failures += 1
+                        messages.append(f"FAIL {path}: score record differs from the collected release")
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 failures += 1
                 messages.append(f"FAIL {folder}: cannot verify the released score inventory: {exc}")
         missing = sorted(expected_paths - present)
         failures += len(missing)
         messages.extend(f"FAIL {base / name}: missing published score record" for name in missing)
+    if records_only:
+        messages.append(f"{valid} schema-valid records, {failures} verification failures under {root}; "
+                        "checked registered suite identities and available release inventories; source replay omitted")
+        return len(files), failures, messages
     messages.append(f"{valid} valid, {failures} verification failures under {root}"
                     + (f" (suite {suite.name})" if suite else "")
                     + f"; {checked} referenced artifact checksums checked; "
@@ -467,16 +555,21 @@ def reexecution_plan(root: Path, suite_name: str, component: str | None, artifac
         for c in record.configurations:
             for fold in c.per_fold:
                 if isinstance(fold, dict) and "artifact" in fold:
+                    checksum = fold.get("sha256")
+                    if not checksum or checksum != record.provenance.artifact_checksums.get(fold["artifact"]):
+                        raise ValueError("The fold checksum disagrees with the record provenance")
                     candidates.append((record.evaluation, record.component.name, record.dataset.name, c.arm,
-                                       c.feature_set, c.predictor, fold["fold"], fold["artifact"]))
+                                       c.feature_set, c.predictor, fold["fold"], fold["artifact"], checksum))
     if not candidates:
         return {"seed": seed, "status": "no_prediction_artifacts", "sample": None}
     candidates.sort(key=lambda c: tuple(map(str, c)))
     rng = np.random.default_rng(seed)
-    evaluation, component_name, dataset, arm, variant, predictor, fold, relative = \
+    evaluation, component_name, dataset, arm, variant, predictor, fold, relative, checksum = \
         candidates[int(rng.integers(len(candidates)))]
     root_ = artifacts_root or _default_artifacts(evaluation)
-    path = Path(root_) / relative
+    path = artifacts.relative_member(Path(root_), relative)
+    if path.is_file() and (not checksum or artifacts.sha256_file(path) != checksum):
+        raise ValueError("The sampled prediction artifact differs from its score record")
     row_ids = sorted(artifacts.read_predictions(path)[0].row_id) if path.is_file() else []
     size = max(1, math.ceil(share * len(row_ids))) if row_ids else 0
     picked = sorted(rng.choice(row_ids, size=size, replace=False).tolist()) if size else []
@@ -487,16 +580,57 @@ def reexecution_plan(root: Path, suite_name: str, component: str | None, artifac
 
 def _verify(args) -> int:
     root = Path(args.path or args.root)
-    if args.reexecute:
+    if getattr(args, "responses", None):
+        from decisionlift.results.response_release import verify_response_release
+
+        folder = Path(args.responses)
+        index = root / args.suite / "response-index.json" if args.suite else folder / "response-index.json"
+        count = verify_response_release(index, folder)
+        print(f"{count} response blocks verified against {index}")
+        return 0
+    if args.reexecute or args.plan_reexecution:
         if not args.suite:
-            raise SystemExit("--reexecute needs --suite")
+            raise SystemExit("Spot re-execution requires --suite")
         plan = reexecution_plan(root, args.suite, args.component,
                                 Path(args.artifacts) if args.artifacts else None, seed=args.seed)
-        print(json.dumps({"planned_spot_reexecution": plan}, indent=1))
-        raise NotImplementedError("verify --reexecute: spot re-execution of the planned sample is not "
-                                  "implemented yet; the plan above is what it will re-run")
+        if args.plan_reexecution:
+            print(json.dumps(plan, indent=1))
+            return 0
+        if plan.get("evaluation") is None or not plan.get("request_ids"):
+            print(json.dumps({"status": "unavailable", "reason": "No held-out prediction sample", "plan": plan}))
+            return 2
+        hook = getattr(registry.evaluation(plan["evaluation"]), "reexecute", None)
+        if not callable(hook):
+            print(json.dumps({"status": "unavailable", "reason": "This evaluation has no model re-execution hook", "plan": plan}))
+            return 2
+        from decisionlift.results import artifacts
+
+        expected, _ = artifacts.read_predictions(Path(plan["artifact"]))
+        expected = expected.set_index("row_id").loc[plan["request_ids"]]
+        from decisionlift.core.interfaces import ReexecutionUnavailable
+
+        try:
+            fresh = hook(plan=plan)
+        except ReexecutionUnavailable as exc:
+            print(json.dumps({"status": "unavailable", "reason": str(exc), "plan": plan}))
+            return 2
+        if not hasattr(fresh, "columns") or "row_id" not in fresh.columns or not fresh.columns.is_unique:
+            print(json.dumps({"status": "failed", "reason": "Missing or ambiguous prediction columns", "plan": plan}))
+            return 1
+        actual = fresh.set_index("row_id")
+        if not actual.index.is_unique or set(actual.index) != set(expected.index) or list(actual) != list(expected):
+            print(json.dumps({"status": "failed", "reason": "Different rows or prediction columns", "plan": plan}))
+            return 1
+        import numpy as np
+
+        match = np.allclose(actual.loc[expected.index], expected, atol=1e-8, rtol=0, equal_nan=False)
+        print(json.dumps({"status": "passed" if match else "failed", "rows": len(expected), "plan": plan}))
+        return 0 if match else 1
+    records_only = getattr(args, "records_only", False)
+    if records_only and not args.suite:
+        raise SystemExit("Record-only verification requires a named --suite")
     count, failures, messages = verify_records(root, args.suite, args.component,
-                                               Path(args.artifacts) if args.artifacts else None)
+                                              Path(args.artifacts) if args.artifacts else None, records_only=records_only)
     print("\n".join(messages))
     if args.suite and not count:
         print("No matching records to verify.")
@@ -526,6 +660,13 @@ def _export(args) -> int:
     out = Path(args.out).resolve()
     if out.is_relative_to((paths.REPO_ROOT / "data").resolve()):
         raise SystemExit("Exports are additional files; never write them into the protected data/ tree")
+    if args.suite:
+        if args.component or args.store or args.limit is not None:
+            raise SystemExit("A suite response release includes its complete scored dataset and model roster")
+        from decisionlift.results.response_release import export_suite
+        index = export_suite(suites.load(args.suite), Path(args.root), out, paths.jev_cache_path("decision_features"))
+        print(f"Verified and exported {len(index['artifacts'])} response blocks to {out}")
+        return 0
     stores = [Path(args.store)] if args.store else [
         p for p in (paths.jev_cache_path("decision_features") / f"{args.dataset}.sqlite3",
                     paths.dataset_cache_path(args.dataset)) if p.is_file()]
@@ -557,6 +698,12 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("kind", nargs="?", choices=LIST_KINDS)
     p.add_argument("--json", action="store_true")
     p.set_defaults(handler=_list)
+    p = commands.add_parser("hosted", help="inspect a hosted provider or execute its guarded campaign")
+    p.add_argument("provider")
+    p.add_argument("--execute", action="store_true")
+    p.add_argument("--full", action="store_true")
+    p.add_argument("--dataset", action="append")
+    p.set_defaults(handler=_hosted)
     p = commands.add_parser("run", help="plan or run one evaluation, or plan one component's cells")
     p.add_argument("evaluation", nargs="?")
     p.add_argument("--plan", action="store_true", help="print the registry plan; run nothing")
@@ -583,7 +730,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--suite", default=None)
     p.add_argument("--component", default=None)
     p.add_argument("--artifacts", default=None, help="prediction artifact root (default per evaluation)")
-    p.add_argument("--reexecute", action="store_true", help="print the planned spot re-execution sample")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--records-only", action="store_true", help="check the public records and inventory offline")
+    mode.add_argument("--responses", metavar="DIR", help="verify a portable response bundle against its checksum index")
+    mode.add_argument("--reexecute", action="store_true", help="execute and compare a reproducible held-out sample")
+    mode.add_argument("--plan-reexecution", action="store_true", help="display the held-out sample without running a model")
     p.add_argument("--seed", type=int, default=REEXECUTE_SEED)
     p.set_defaults(handler=_verify)
     p = commands.add_parser("report", help="standard figures and tables, or the notebooks")
@@ -593,7 +744,9 @@ def parser() -> argparse.ArgumentParser:
     p.set_defaults(handler=_report)
     p = commands.add_parser("export", help="Parquet exports of protected stores (read-only)")
     p.add_argument("what", choices=["responses"])
-    p.add_argument("--dataset", required=True)
+    scope = p.add_mutually_exclusive_group(required=True)
+    scope.add_argument("--dataset")
+    scope.add_argument("--suite", help="export the complete release with a portable checksum index")
     p.add_argument("--out", required=True)
     p.add_argument("--component", action="append", default=[])
     p.add_argument("--limit", type=int, default=None)

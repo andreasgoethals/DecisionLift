@@ -7,6 +7,7 @@ error, never a reason to resubmit.
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import uuid
@@ -25,8 +26,15 @@ class SlurmExecutor:
         if list(command[1:3]) != ["-m", "decisionlift"]:
             raise ValueError("A suite cell must invoke the DecisionLift CLI")
         script = paths.REPO_ROOT / "scripts" / "slurm" / "framework_cell.slurm"
+        if not script.is_file():
+            script = Path(__file__).parent / "vsc" / "_scripts" / script.name
+            if not script.is_file():
+                raise FileNotFoundError("The VSC cell runner is missing from this installation")
         log = paths.outputs_dir() / paths.layout().entry("framework_results").path / "logs" / "%x_%j.log"
-        return [str(script), *command[3:]], {"job_name": name, "output": str(log), "error": str(log)}
+        resources = {"job_name": name, "output": str(log), "error": str(log)}
+        if account := os.environ.get("DECISIONLIFT_SLURM_ACCOUNT"):
+            resources["account"] = account
+        return [str(script), *command[3:]], resources
 
     def command(self, command, *, resources=None, dependencies=None):
         flags = ["sbatch", "--parsable"]

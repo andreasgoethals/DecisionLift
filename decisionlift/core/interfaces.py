@@ -22,6 +22,7 @@ interface through which work reaches a hardware platform (`decisionlift.core.pla
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
@@ -39,14 +40,22 @@ class Resources:
     adapter). `gpu`: the accelerator class, None for API models.
     """
 
-    gpu: str | None = "b200"
+    gpu: str | None = None
     cpus: int = 4
-    torch: str | None = "2.12.1"
+    torch: str | None = None
     max_batch: int = 1
 
     @property
     def large(self) -> bool:
         return self.cpus > 4
+
+
+@dataclass(frozen=True)
+class HostedBackend:
+    """A provider's client factory and guarded CLI. Empty arguments must run offline."""
+    name: str
+    open_client: Callable[..., Any]
+    campaign: Callable[[Sequence[str]], int]
 
 
 @dataclass
@@ -99,6 +108,14 @@ class DecisionModel(Protocol):
         """A verified batch; only called when `resources.max_batch > 1`."""
 
 
+class EmbeddingRuntime(Protocol):
+    """Loaded once per process. Each nonempty text yields one row in the same order."""
+
+    identity: dict
+
+    def embed(self, texts: list[str]) -> Any: ...
+
+
 @runtime_checkable
 class Embedder(Protocol):
     """A text embedder; zero-shot embedders' vectors are features or PCA inputs (B2).
@@ -115,7 +132,10 @@ class Embedder(Protocol):
     training: str  # zero_shot | label_trained
 
 
-#: Before 4 December 2026 frozen embedders were called encoders (`registry.encoders()`).
+    def open_encoder(self, settings: dict) -> EmbeddingRuntime: ...
+
+
+#: Compatibility alias for existing extensions. New code imports Embedder.
 Encoder = Embedder
 
 #: Sources a label-trained encoder can adapt. An adapted decision model may instead live in
@@ -248,6 +268,34 @@ class Evaluation(Protocol):
     def version(self) -> int: ...
 
     def components(self) -> dict[str, list[str]]: ...
+
+    def plan(self) -> dict: ...
+
+
+@runtime_checkable
+class CellEvaluation(Evaluation, Protocol):
+    """Compute one score record for an explicitly selected suite cell."""
+
+    def cell(self, *, component: str, dataset: str, suite: str) -> Any: ...
+
+
+class ReexecutionUnavailable(RuntimeError):
+    """The selected inference runtime or accepted data required for a fresh fit is unavailable."""
+
+
+@runtime_checkable
+class ReexecutableEvaluation(Evaluation, Protocol):
+    """Return a DataFrame of fresh, row-keyed held-out predictions for a verification plan."""
+
+    def reexecute(self, *, plan: dict) -> Any: ...
+
+
+@runtime_checkable
+class CommandEvaluation(Evaluation, Protocol):
+    """Default module and arguments for evaluations that expose a production command."""
+
+    entry_points: tuple[str, ...]
+    entry_args: tuple[str, ...]
 
 
 # -- execution -----------------------------------------------------------------------------

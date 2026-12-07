@@ -10,9 +10,9 @@ from decisionlift.core.utils.serialization import text_value
 from decisionlift.evaluations.common.features import add_text_presence
 from decisionlift.evaluations.common.protocol import shared_splits
 from decisionlift.features.extraction.text_embeddings import (
-    MODEL_NAMESPACES,
     encoder_config,
     input_rows,
+    model_namespaces,
 )
 
 
@@ -35,7 +35,7 @@ def test_text_presence_shares_request_missingness_without_erasing_literal_string
     assert set(unique.values()) == {"0", "0.0", "nan", "inf", "two words"}
 
 
-@pytest.mark.parametrize("model,encoder", MODEL_NAMESPACES.items())
+@pytest.mark.parametrize("model,encoder", model_namespaces().items())
 def test_encoder_provenance_points_to_selected_checkpoint(model, encoder):
     cfg = encoder_config(encoder)
     assert cfg["model"] == model

@@ -326,7 +326,7 @@ def dataset_store(dataset_id):
     return paths.jev_cache_path(f"liquid_ultra_cache/{paths.output_component(dataset_id)}.sqlite3")
 
 
-def run(catalog=None, *, execute=False, full=False, dataset_ids=None, transport_factory=LiquidTransport):
+def run(catalog=None, *, execute=False, full=False, dataset_ids=None, transport_factory=None):
     """Bounded pilot (first/middle/last/longest rows) or, after signed acceptance, full extraction.
 
     Verified responses stay in the Liquid store. Turning them into feature blocks needs
@@ -396,6 +396,10 @@ def run(catalog=None, *, execute=False, full=False, dataset_ids=None, transport_
     client = None
     try:
         with file_lock(paths.jev_cache_path("liquid_ultra_cache") / ".campaign.lock", timeout=1):
+            if transport_factory is None:
+                from decisionlift.core.registry import discover
+
+                transport_factory = discover("hosted")[PROVIDER].open_client
             client = transport_factory(cand, allow_network=True)
             report["served_release"] = client.release
             for item in items:

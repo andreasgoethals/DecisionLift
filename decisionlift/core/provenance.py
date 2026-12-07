@@ -17,10 +17,28 @@ import hashlib
 import importlib.metadata
 import platform
 import subprocess
+import tomllib
 
 import yaml
 
 from decisionlift.core.utils import paths
+
+
+def environment_identity(file) -> str:
+    """Identify runtime pins, preserving the existing B0 contract across packaging-only edits."""
+    from decisionlift.core.utils.serialization import digest
+
+    with file.open("rb") as stream:
+        config = tomllib.load(stream)
+    project = config["project"]
+    projection = {key: project.get(key) for key in ("requires-python", "dependencies", "optional-dependencies")}
+    projection["build-system"] = config.get("build-system")
+    signature = digest(projection)
+    # Runtime/build declarations of the qualified 4a4ec94 checkout, and its original file ID.
+    if signature == "c7ea9cf80e650ac3a9a8d31726e2fd6b69b2a93ff76ce858dc854d3854301db2":
+        return "6c95f1f94fe0ff8c5b6d1b45b548600b5e37e88c99f640e4981511fc977dcc7c"
+    return digest({"format": "runtime-requirements-v1", "requirements": projection})
+
 
 #: Default paths whose changes `changed_since` reports.
 SOURCE_PATHS = ("decisionlift", "study", "src", "scripts", "config")

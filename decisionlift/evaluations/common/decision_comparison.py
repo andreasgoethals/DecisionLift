@@ -21,7 +21,7 @@ import pandas as pd
 from decisionlift.core.registry import load_catalog, selected_entries
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import canonical_json, digest, write_json
-from decisionlift.features.questions.provider import ROUNDING_DECIMALS
+from decisionlift.features.questions.provider import probability_decimals
 from decisionlift.features.stores.features import FeatureBlock, load_block
 from decisionlift.features.stores.portable_features import (
     notebook_inventory,
@@ -124,7 +124,7 @@ def normalize_group(block: FeatureBlock, group: str, hashes: dict[str, str]) -> 
         raise ValueError("Invalid or incomplete probability distribution")
     off_simplex = np.abs(totals - 1) > 1e-6
     if off_simplex.any():
-        digits = ROUNDING_DECIMALS.get(identity["provider"])
+        digits = probability_decimals(identity["provider"])
         if digits is None or np.any(np.abs(totals[off_simplex] - 1) > 1e-5):
             raise ValueError("Invalid or incomplete probability distribution")
         rounded = valid[off_simplex]

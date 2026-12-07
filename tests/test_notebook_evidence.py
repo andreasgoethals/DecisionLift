@@ -70,7 +70,7 @@ def test_historical_jev_probes_keep_each_observed_release_and_do_not_qualify_a_n
 
     from decisionlift.evaluations.A.robustness_export import historical_tables
     from decisionlift.features.extraction import token_audit
-    from decisionlift.reporting.research import robustness_matrix_figure
+    from study.notebook_views.research import robustness_matrix_figure
 
     monkeypatch.setattr(token_audit, "saved_exact_token_tables", lambda: ({}, pd.DataFrame()))
     folder = evidence.paths.manifests_dir("0") / "before_extraction"
@@ -146,7 +146,7 @@ def test_pca_view_excludes_inner_folds_and_duplicate_predictor_records(tmp_path,
 def test_prompt_panels_align_variants_even_when_reversal_is_inapplicable():
     import matplotlib.pyplot as plt
 
-    from decisionlift.reporting.research import VARIANTS, prompt_sensitivity_figures
+    from study.notebook_views.research import VARIANTS, prompt_sensitivity_figures
 
     rows = []
     for dataset in ["BIN_TEXT_FAKE_JOB_POSTING", "MUL_TEXT_DATA_SCIENTIST_SALARY", "REG_TEXT_BABIES_PRICES"]:
@@ -173,7 +173,7 @@ def test_prompt_panels_align_variants_even_when_reversal_is_inapplicable():
 def test_embedding_plot_preserves_metric_direction_and_complete_paired_folds(task, metric, difference):
     import matplotlib.pyplot as plt
 
-    from decisionlift.reporting.paired import embedding_effect_figures
+    from study.notebook_views.paired import embedding_effect_figures
 
     rows = []
     for scope, width in [("joint", 64), ("per_column", 32)]:
@@ -197,7 +197,7 @@ def test_embedding_plot_preserves_metric_direction_and_complete_paired_folds(tas
 def test_embedding_panels_require_the_same_dataset_coverage_for_both_recipes():
     import matplotlib.pyplot as plt
 
-    from decisionlift.reporting.paired import embedding_effect_figures
+    from study.notebook_views.paired import embedding_effect_figures
 
     rows = []
     for dataset, recipes, effect in [
@@ -221,7 +221,7 @@ def test_embedding_panels_require_the_same_dataset_coverage_for_both_recipes():
 
 
 def test_regression_plot_effect_is_invariant_to_target_units_and_refuses_zero_reference():
-    from decisionlift.reporting.paired import _dataset_effects
+    from study.notebook_views.paired import _dataset_effects
 
     rows = [{"dataset_id": name, "outer_fold": fold, "difference": difference, "metric": "rmse",
              "reference_value": reference}
@@ -235,7 +235,7 @@ def test_regression_plot_effect_is_invariant_to_target_units_and_refuses_zero_re
 
 
 def test_empty_response_cache_remains_reportable(tmp_path):
-    from decisionlift.reporting.research import pilot_output_figures
+    from study.notebook_views.research import pilot_output_figures
 
     table = evidence.pilot_decision_outputs(tmp_path)
     summary = table.groupby(["provider", "settings_sha256", "task_type"]).value.describe()

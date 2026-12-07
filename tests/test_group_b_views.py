@@ -22,14 +22,14 @@ import group_b_fixture as fx  # noqa: E402
 from decisionlift.evaluations.B import group_b_views as views  # noqa: E402
 from decisionlift.evaluations.common import data_efficiency
 from decisionlift.evaluations.common import gains as group_b
-from decisionlift.reporting import group_b as figures  # noqa: E402
-from decisionlift.reporting import group_b_synthesis as synthesis  # noqa: E402
 from decisionlift.reporting import (
     representation_views,
     style,  # noqa: E402
 )
-from decisionlift.reporting import when_text_helps as b3  # noqa: E402
 from study import group_b_export as benchmark_export  # noqa: E402
+from study.notebook_views import group_b as figures  # noqa: E402
+from study.notebook_views import group_b_synthesis as synthesis  # noqa: E402
+from study.notebook_views import when_text_helps as b3  # noqa: E402
 
 ROSTER = fx.roster()
 
@@ -299,7 +299,7 @@ def test_normalized_score_views_and_figures(exports):
 
 
 def test_glance_adds_the_normalized_scope_when_fold_tables_exist(exports):
-    from decisionlift.reporting.overview import study_at_a_glance
+    from study.notebook_views.overview import study_at_a_glance
     from study.synthesis_overview import NO_TEXT, glance_table
 
     table = glance_table({"B1": exports["B1"], "B2": exports["B2"], "B3": exports["B3"]}, n_boot=50)
@@ -322,8 +322,8 @@ def test_glance_rejects_incompatible_fold_sources(exports):
 
 
 def test_confirmatory_family_runs_on_the_declared_contrasts(exports):
-    from decisionlift.reporting.overview import confirmatory_forest
     from study import learner_scores
+    from study.notebook_views.overview import confirmatory_forest
 
     frames = {"B1_decision_features": exports["B1"], "B2_frozen_embeddings": exports["B2"],
               "B3_label_trained": exports["B3"]}
@@ -331,7 +331,9 @@ def test_confirmatory_family_runs_on_the_declared_contrasts(exports):
     assert result["status"] == "compared", result.get("reason")
     results, forest = result["results"], result["forest"]
     assert len(results) == len(forest) == 21 and results.holm_family_size.eq(21).all()
-    assert results.datasets.eq(18).all() and forest.datasets.eq(18).all()
+    # Only Wine Review is outside LimiX's native class capacity.
+    assert sorted(results.datasets) == [17] * 3 + [18] * 18
+    assert forest.datasets.tolist() == results.datasets.tolist()
     np.testing.assert_allclose(results.mean_oriented_delta, forest["mean"])
     assert (forest.mean_low <= forest.mean_high).all()
     assert ((forest.low <= forest.estimate) & (forest.estimate <= forest.high)).all()

@@ -18,7 +18,6 @@ from decisionlift.core.utils.serialization import canonical_json, digest, write_
 from decisionlift.features.extraction.extraction import (
     DatasetExtractor,
     RateGate,
-    TypeSafeTransport,
     campaign_limits,
 )
 from decisionlift.features.extraction.token_audit import selected_inputs
@@ -113,7 +112,7 @@ def pilot_input_numbers(path, input_set_id):
     return numbers
 
 
-def run(cfg, *, execute=False, full=False, dataset_ids=None, transport_factory=TypeSafeTransport,
+def run(cfg, *, execute=False, full=False, dataset_ids=None, transport_factory=None,
         prefix_policy=None):
     if not execute or not cfg["live_extraction"].get("enabled"):
         raise RuntimeError("Jev execution requires explicit opt-in and enabled live configuration")
@@ -135,6 +134,10 @@ def run(cfg, *, execute=False, full=False, dataset_ids=None, transport_factory=T
         or review.get("pilot_accepted") is not True
     ):
         raise ValueError("Full Jev extraction requires accepted pilot evidence and its own switch")
+    if transport_factory is None:
+        from decisionlift.core.registry import discover
+
+        transport_factory = discover("hosted")["jev"].open_client
     validator = ReviewedContextEnvelope(cfg)
     limits = campaign_limits(cfg)
     gate = rate_gate(review, next(iter(limits.values())))

@@ -1,8 +1,7 @@
 """The small interface through which the benchmark reaches hardware-specific behaviour.
 
 The benchmark never imports a platform package. Every hook below resolves, at call time, the
-platform module named by `DECISIONLIFT_PLATFORM` (default `decisionlift.platform.vsc`, the VSC
-implementation; see `decisionlift.core.utils.paths.platform_module`). Another site supplies a package with
+platform module named by `DECISIONLIFT_PLATFORM` (local on workstations and VSC on the cluster). Another site supplies a package with
 the same hook names: storage roots, execution-source checks, accelerator policy, container
 identity and job execution. Hooks are thin so that tests can replace either side.
 """
@@ -14,8 +13,8 @@ from decisionlift.core.utils.paths import platform_module
 
 #: Hook names a platform package must provide (checked by tests/test_import_boundaries.py).
 HOOKS = (
-    "on_cluster", "data_root", "scratch_root", "configured_root",
-    "check_if_present", "storage_policy_failures", "reject_a100_allocation",
+    "on_cluster", "data_root", "scratch_root", "configured_root", "supports_publication_root",
+    "check_if_present", "storage_policy_failures", "validate_accelerator",
     "require_cpu_staging", "cpu_cluster", "active_identity", "current_identity",
     "staging_environment", "control_runtime_marker", "require_export_allocation", "executor",
 )
@@ -31,9 +30,16 @@ def storage_policy_failures(cluster: str | None = None) -> list[str]:
     return platform_module().storage_policy_failures(cluster)
 
 
-def reject_a100_allocation():
-    """Enforce the owner's accelerator exclusions on the current allocation."""
-    return platform_module().reject_a100_allocation()
+def validate_accelerator():
+    """Apply the selected platform’s hardware policy before loading a model."""
+    platform = platform_module()
+    if hasattr(platform, "validate_accelerator"):
+        return platform.validate_accelerator()
+    return platform.reject_a100_allocation()
+
+
+# Historical callers, including already sealed execution environments.
+reject_a100_allocation = validate_accelerator
 
 
 def require_cpu_staging():

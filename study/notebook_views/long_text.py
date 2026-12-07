@@ -93,14 +93,14 @@ def long_text_figures(datasets, columns, *, all_columns=False, field_types=None)
         if field_types is not None:
             lookup = {(r.dataset_id, r.text_column): r.field_type for r in field_types.itertuples()}
             kinds = [lookup.get((r.dataset_id, r.text_column)) for r in part.itertuples()]
-            from decisionlift.reporting.exploration import _removed
+            from study.notebook_views.exploration import _removed
 
             excluded = _removed()
             fills = [style.MISSING_COLOR if d in excluded else style.FIELD_TYPE_COLORS.get(k, style.FAINT_COLOR)
                      for k, d in zip(kinds, part.dataset_id)]
         _draw(ax, part, "tokens", labels, fills if kinds else None)
         ax.tick_params(axis="y", labelsize=style.LONG_TEXT_PAGE_FONT, length=0)
-        from decisionlift.reporting.exploration import _removed
+        from study.notebook_views.exploration import _removed
 
         removed = _removed()
         for tick, dataset_id in zip(ax.get_yticklabels(), part.dataset_id):

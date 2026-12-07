@@ -142,8 +142,8 @@ def test_last_encoder_is_recorded_only_when_both_reference_owners_are_present(tm
 
 def test_unrelated_or_invalid_geometry_receipts_do_not_qualify_the_study(tmp_path, monkeypatch):
     from decisionlift.evaluations.common.cohorts import cohort_key
-    from decisionlift.reporting import overview
     from study import study_audit
+    from study.notebook_views import overview
 
     folder = tmp_path / cohort_key()
     folder.mkdir()

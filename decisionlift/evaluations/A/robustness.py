@@ -24,7 +24,15 @@ from decisionlift.features.stores.inputs import _read_set, iter_prepared_inputs
 
 def a2_studies() -> dict:
     """The A2 study registry (config/A/A2.yaml `studies`), in declared order."""
-    return load_yaml("A2")["studies"]
+    studies = load_yaml("A2")["studies"]
+    supported = {"replay": None, "wording": None, "option_order": "reverse_options_only",
+                 "field_order": "reverse_fields_only"}
+    for name, settings in studies.items():
+        if name not in supported or settings.get("transformation") != supported[name]:
+            raise ValueError(f"A2 has no reviewed execution handler for {name!r} with {settings.get('transformation')!r}")
+    if set(studies) != set(supported):
+        raise ValueError("A2 requires its four reviewed presentation studies")
+    return studies
 
 
 def _variants(name, study):
@@ -36,7 +44,9 @@ def _variants(name, study):
 
 #: A2 factors (the variants of each factor in A2 stores and exports): every study that changes the presentation (reviewed alternatives or
 #: a transformation); the replay study is the baseline, not a factor.
-A2_FACTORS = {name: _variants(name, study) for name, study in a2_studies().items()
+_PRESENTATION_STUDIES = a2_studies()
+_REPEATS = tuple(f"repeat_{i + 1}" for i in range(_PRESENTATION_STUDIES["replay"]["additional_repeats_after_reference"]))
+A2_FACTORS = {name: _variants(name, study) for name, study in _PRESENTATION_STUDIES.items()
               if study.get("reviewed_alternatives") or study.get("transformation")}
 A2_VARIANT_FACTOR = {variant: factor for factor, variants in A2_FACTORS.items() for variant in variants}
 
@@ -61,9 +71,9 @@ def sample(path, dataset, limit):
         if (
             question["text"] != wording["original"]
             or len(
-                {wording[k] for k in ("original", "paraphrase_1", "paraphrase_2", "paraphrase_3")}
+                {wording[k] for k in ("original", *A2_FACTORS["wording"])}
             )
-            != 4
+            != 1 + len(A2_FACTORS["wording"])
         ):
             raise ValueError("Reviewed sentences differ from the frozen bank or each other")
         all_ids, field = {}, []
@@ -92,13 +102,13 @@ def sample(path, dataset, limit):
     for key in sorted(words | fields):
         variants = ["original"]
         if key in replay:
-            variants += ["repeat_1", "repeat_2"]
+            variants += [f"repeat_{n + 1}" for n in range(cfg["studies"]["replay"]["additional_repeats_after_reference"])]
         if key in words:
-            variants += ["paraphrase_1", "paraphrase_2", "paraphrase_3"]
+            variants += list(A2_FACTORS["wording"])
             if question["kind"] == "choice":
-                variants += ["option_order"]
+                variants += list(A2_FACTORS["option_order"])
         if key in fields:
-            variants += ["field_order"]
+            variants += list(A2_FACTORS["field_order"])
         trials[all_ids[key]] = {"key": key, "variants": variants}
     return identity, wording, trials
 
@@ -121,7 +131,7 @@ def intervene(original, variant, wording):
         q["allowed_answers"].reverse()
         if "answer_descriptions" in q:
             q["answer_descriptions"].reverse()
-    elif variant not in {"original", "repeat_1", "repeat_2"}:
+    elif variant != "original" and variant not in _REPEATS:
         raise ValueError("Unknown intervention")
     return payload
 

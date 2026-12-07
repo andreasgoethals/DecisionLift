@@ -31,6 +31,7 @@ def _isolate_routing_environment(tmp_path, monkeypatch):
     allocations. Cluster-path tests explicitly set their own temporary variables.
     """
     for variable in (
+        "DECISIONLIFT_PLATFORM",
         "DECISIONLIFT_PHASE",
         "DECISIONLIFT_DECISION_COHORT",
         "DECISIONLIFT_STAGING_ROOT",
@@ -118,6 +119,8 @@ def isolated_output(tmp_path, monkeypatch, _isolate_routing_environment):
     from decisionlift.core.utils import paths
 
     monkeypatch.setenv("VSC_DATA", str(tmp_path / "vsc_data"))
+    # Synthetic native scheduler plans need an explicit scratch allocation just as production does.
+    monkeypatch.setenv("VSC_SCRATCH_GPFS1", "/gpfs1/scratch/test-user")
     monkeypatch.setenv(paths.STAGING_ENV_VARS[0], str(tmp_path / "staging"))
     monkeypatch.setenv("DECISIONLIFT_LOCAL_STORAGE_ROOT", str(tmp_path / "local"))
     # Tests may switch this fixture from VSC to local mode. Keep their compact

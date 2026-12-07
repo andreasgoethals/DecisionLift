@@ -14,9 +14,17 @@ def decision_scopes(main=None):
     if len(set(members)) != len(members):
         raise ValueError("Duplicate decision model in the configured roster")
     candidates = load_yaml("extractors")["candidates"] if members else {}
+    from decisionlift.core.registry import decision_models
+
+    installed = decision_models()
     open_models, hosted_models = [], []
     for provider in members:
+        plugin = installed.get(provider)
         delivery = candidates.get(provider, {}).get("delivery")
+        if delivery is None and plugin is not None:
+            delivery = "self_hosted" if plugin.access == "open_weight" else "hosted"
+        if plugin is not None and (delivery == "self_hosted") != (plugin.access == "open_weight"):
+            raise ValueError(f"{provider}: registry access and experiment delivery disagree")
         if delivery == "self_hosted":
             open_models.append(provider)
         elif delivery == "hosted" or isinstance(delivery, str) and delivery.startswith("hosted_"):
@@ -41,6 +49,12 @@ def decision_scopes(main=None):
         # Keep the parent's presentation order as the registered catalogue grows.
         scopes[name] = (*scopes[parent], *added)
         scopes[f"{name}_added"] = tuple(added)
+    from decisionlift.core.registry import select
+
+    # The exploratory registry cohort can grow. Named release cohorts retain their original identities.
+    if "registered" in scopes:
+        raise ValueError("registered is reserved for the installed component cohort")
+    scopes["registered"] = tuple(select("decision", training="zero_shot"))
     return scopes
 
 
@@ -66,10 +80,17 @@ def decision_providers(cohort="all", main=None):
 
 def decision_versions(providers):
     """Pinned producer identities for a release, including adapter/base checkpoints."""
+    from decisionlift.core.registry import decision_model
+
     candidates = load_yaml("extractors")["candidates"]
     versions = []
     for provider in providers:
-        candidate = candidates.get(provider, {})
+        candidate = candidates.get(provider)
+        if candidate is None:
+            component = decision_model(provider)
+            candidate = {**getattr(component, "checkpoint_settings", {}),
+                         "model": component.model, "version": component.version,
+                         "delivery": "self_hosted" if component.access == "open_weight" else "hosted"}
         version = candidate.get("revision") or candidate.get("version")
         model = candidate.get("model")
         if (not isinstance(model, str) or not model.strip() or not isinstance(version, str)

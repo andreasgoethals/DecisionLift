@@ -390,9 +390,10 @@ def seal(folder):
         raise ValueError("A sealed CPU image cannot be overwritten")
     cfg = load_yaml("0/control_runtime")
     code = (
-        "import json,sys,importlib.metadata as m; import src; "
+        "import json,sys,importlib.metadata as m,importlib.util; "
+        "pkg=__import__('decisionlift' if importlib.util.find_spec('decisionlift') else 'src'); "
         "print('CONTROL_RUNTIME='+json.dumps({'python':sys.version.split()[0],"
-        "'source':src.__file__,'packages':{d.metadata['Name'].lower().replace('_','-'):d.version "
+        "'source':pkg.__file__,'packages':{d.metadata['Name'].lower().replace('_','-'):d.version "
         "for d in m.distributions() if d.metadata['Name']}}))"
     )
     output = subprocess.check_output(
@@ -413,7 +414,8 @@ def seal(folder):
         raise ValueError("CPU image does not reproduce the recorded dependency versions")
     from decisionlift.core.utils.paths import REPO_ROOT
 
-    if Path(runtime["source"]).resolve() != (REPO_ROOT / "src/__init__.py").resolve():
+    if Path(runtime["source"]).resolve() not in {(REPO_ROOT / name / "__init__.py").resolve()
+                                                for name in ("decisionlift", "src")}:
         raise ValueError("CPU image imports another checkout")
     subprocess.run(host_step_command([str(folder / "bin/python"), "-m", "pip", "check"]),
                    check=True, timeout=120)

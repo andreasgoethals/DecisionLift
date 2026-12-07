@@ -273,7 +273,7 @@ def test_a2_canonicalized_field_order_and_descriptive_jensen_are_distinguished()
     import test_learner_scores as fx
     from matplotlib import pyplot as plt
 
-    from decisionlift.reporting import critical_difference
+    from study.notebook_views import critical_difference
 
     values = fx.averaging_quality()
     rows = pd.DataFrame([{"dataset": d, "provider": p, "variant": "field_order",
@@ -460,7 +460,7 @@ def test_all_21_contrasts_run_with_identical_procedure_before_and_after_paid_ext
         result = learner_scores.run_confirmatory_family(inputs, cohort=cohort, n_boot=10)
         assert result["status"] == "compared"
         tests = result["results"]
-        assert len(tests) == 21 and tests.datasets.eq(18).all()
+        assert len(tests) == 21 and sorted(tests.datasets) == [17] * 3 + [18] * 18
         assert tests.p_holm.tolist() == pytest.approx(inference.holm(tests.p_raw))
         assert tests.decision_models.eq(len(benchmark_export.decision_roster(cohort))).all()
         path = tmp_path / (benchmark_export.cohort_key(cohort) + ".zip")

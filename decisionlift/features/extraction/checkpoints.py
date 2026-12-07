@@ -8,10 +8,15 @@ import argparse
 import json
 import os
 
+from decisionlift.core import registry
 from decisionlift.core.utils import paths
-from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
-from decisionlift.features.catalog import ADDED, PINS, SELF_HOSTED, asset_urls, stage_tokenizers
+from decisionlift.features.catalog import (
+    asset_urls,
+    checkpoint_settings,
+    open_models,
+    stage_tokenizers,
+)
 
 
 def checkpoint_path(provider):
@@ -28,19 +33,21 @@ def verify_checkpoint(provider):
     folder = checkpoint_path(provider)
     manifest = json.loads((folder / "_JEVPFN_CHECKPOINT.json").read_text(encoding="utf-8"))
     actual = checkpoint_files(folder)
+    candidate = checkpoint_settings(provider)
+    model = registry.decision_model(provider)
     if (
         manifest["provider"] != provider
-        or manifest["revision"] != PINS[provider]
+        or manifest.get("model") != candidate["model"]
+        or manifest["revision"] != candidate["revision"]
         or actual != manifest["files"]
     ):
         mismatches = [{"file": k, "missing": k not in actual, "extra": k not in manifest["files"]}
                       for k in sorted(set(actual) | set(manifest["files"])) if actual.get(k) != manifest["files"].get(k)]
         raise ValueError("Checkpoint files differ from their staged immutable identity: " + json.dumps(mismatches))
-    for name in ("tokenizer.json", "tokenizer_config.json", "chat_template.jinja"):
+    for name in getattr(model, "required_tokenizer_files", ("tokenizer.json", "tokenizer_config.json", "chat_template.jinja")):
         if file_sha256(folder / name) != file_sha256(paths.tokenizer_dir(provider) / name):
             raise ValueError("Inference checkpoint and audited tokenizer differ")
-    if provider in {"strands", "nimble"}:
-        candidate = load_yaml("extractors")["candidates"][provider]
+    if candidate.get("base_model"):
         base = paths.checkpoints_dir("decision_models", provider + "_base")
         expected = manifest.get("base")
         if (
@@ -49,7 +56,7 @@ def verify_checkpoint(provider):
             or checkpoint_files(base) != expected["files"]
         ):
             raise ValueError("Separate base checkpoint differs from the staged identity")
-    if provider in {*ADDED, "liquid_lfm3", "glide", "mammoth", "drex_max", "knowline", "sieve"}:
+    if getattr(model, "audit_runtime_assets", True):
         for name in asset_urls(provider):
             if file_sha256(folder / name) != file_sha256(paths.tokenizer_dir(provider) / name):
                 raise ValueError("Runtime source differs from the audited provider assets")
@@ -71,7 +78,7 @@ def stage(provider):
     from huggingface_hub import snapshot_download
 
     stage_tokenizers([provider])
-    candidate = load_yaml("extractors")["candidates"][provider]
+    candidate = checkpoint_settings(provider)
     folder = paths.require_project_output(checkpoint_path(provider))
     if (folder / "_JEVPFN_CHECKPOINT.json").exists():
         # Idempotent re-staging: a checkpoint that still verifies against its manifest is
@@ -82,9 +89,9 @@ def stage(provider):
         return
     cache = paths.checkpoints_dir("huggingface", "hub")
     snapshot_download(
-        candidate["model"], revision=PINS[provider], local_dir=folder, cache_dir=cache
+        candidate["model"], revision=candidate["revision"], local_dir=folder, cache_dir=cache
     )
-    if provider in {*ADDED, "liquid_lfm3", "glide", "mammoth", "drex_max", "knowline", "sieve"}:
+    if getattr(registry.decision_model(provider), "audit_runtime_assets", True):
         import shutil
         for name in asset_urls(provider):
             target = folder / name
@@ -97,10 +104,10 @@ def stage(provider):
     manifest = {
         "provider": provider,
         "model": candidate["model"],
-        "revision": PINS[provider],
+        "revision": candidate["revision"],
         "files": checkpoint_files(folder),
     }
-    if provider in {"strands", "nimble"}:
+    if candidate.get("base_model"):
         # Populate the HF cache used by the publisher's base-model ID lookup, and retain
         # a portable directory for verification. Symlinks avoid a second physical copy.
         source = snapshot_download(
@@ -129,7 +136,7 @@ def stage(provider):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provider", required=True, choices=SELF_HOSTED)
+    parser.add_argument("--provider", required=True, choices=tuple(open_models()))
     args = parser.parse_args()
     stage(args.provider)
 

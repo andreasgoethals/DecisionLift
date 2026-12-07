@@ -1,25 +1,9 @@
-"""Every path in the project. Two VSC tiers, one resolver, relative to the repository root.
+"""Resolve study paths from the versioned layout and the selected hardware platform.
 
-THE ONLY MODULE THAT BUILDS A PATH — everything else asks this one. A path assembled at a call
-site with `"output/" + name` is correct on a laptop and wrong on the cluster, and the failure
-shows up as a full quota or an empty results directory hours into a job.
-
-        project storage  $PROJECT_ROOT/<Project>/  big files; confirm quota/backup
-    personal data    $VSC_DATA/<Project>/                   repo + output/, backed up, 75 GiB
-    scratch          $VSC_SCRATCH/                          purged after 30 days of no ACCESS
-
-The VSC documentation lists personal DATA backups, but does not establish the backup policy
-of this project's staging allocation. Verify it before storing paid responses. Use Lustre for
-wICE I/O and allocated GPFS for Mindwell. Durable authority and mutable scratch
-working overrides are distinct; suitable native immutable assets can be shared.
-
-Experiment tables and predictions use project storage. Notebooks always run locally; their
-figures/reports ignore VSC experiment storage variables. Only compact summaries,
-experiment manifests and bounded operational logs use personal DATA. Portable artifacts may
-carry a small manifest beside their data as well as a DATA summary/index.
-
-OFF-CLUSTER EVERY TIER COLLAPSES INTO THE REPO. Pretending `/lustre1` exists on a laptop would
-mean two code paths, and the one that only runs on the cluster is the one that breaks.
+The local default stores results in the project workspace. Cluster policies separate the
+checkout and compact operational records, persistent scientific assets, and temporary worker
+files. A staging override controls worker I/O independently of the durable project root.
+Notebook figures and summaries use the local output directory.
 """
 
 from __future__ import annotations
@@ -53,20 +37,30 @@ def _env_path(name: str) -> Path | None:
 
 
 # ---------------------------------------------------------------------------
-# Which world are we in? The hardware platform answers (decisionlift/platform/vsc/ by default).
+# Which world are we in? The hardware platform answers (selected by the environment).
 # ---------------------------------------------------------------------------
 
 #: Environment variable naming the hardware platform package (`decisionlift.core.platform` hooks).
 PLATFORM_ENV = "DECISIONLIFT_PLATFORM"
-DEFAULT_PLATFORM = "decisionlift.platform.vsc"
+DEFAULT_PLATFORM = "decisionlift.platform.local"
+AUTODETECT_PLATFORMS = ("decisionlift.platform.vsc",)
+
+
+def _load_platform(name: str):
+    if name not in sys.modules:
+        __import__(name)
+    return sys.modules[name]
 
 
 def platform_module():
-    """The hardware platform package. Resolved by name, so no static import couples the two."""
-    name = os.environ.get(PLATFORM_ENV) or DEFAULT_PLATFORM
-    if name not in sys.modules:
-        __import__(name)  # Not importlib.import_module: tests may replace that with a fake.
-    return sys.modules[name]
+    """Explicit deployment settings win. Each auto-detected platform recognizes its own allocation."""
+    if selected := os.environ.get(PLATFORM_ENV):
+        return _load_platform(selected)
+    for name in AUTODETECT_PLATFORMS:
+        candidate = _load_platform(name)
+        if candidate.matches_environment(os.environ):
+            return candidate
+    return _load_platform(DEFAULT_PLATFORM)
 
 
 def on_vsc() -> bool:
@@ -100,7 +94,7 @@ def durable_project_override() -> Path | None:
 
 def native_gpfs_project(root: Path | None) -> bool:
     """Whether the durable allocation can serve native Mindwell readers."""
-    return root is not None and root.as_posix().startswith("/gpfs") and "/project/" in root.as_posix()
+    return _load_platform("decisionlift.platform.vsc").supports_publication_root(root)
 
 
 def _use_staging() -> bool:
@@ -288,8 +282,8 @@ def fold_predictions_dir(phase: str) -> Path:
     """Immutable per-fold publications live on GPFS PROJECT independently of mutable worker scratch."""
     if on_vsc():
         root = durable_project_override()
-        if not native_gpfs_project(root):
-            raise ValueError("Public prediction artifacts require the allocated GPFS PROJECT")
+        if not platform_module().supports_publication_root(root):
+            raise ValueError("Public prediction artifacts require the platform's allocated durable PROJECT")
         return _under(root, OUTPUT_DIR_NAME, str(result_relative(phase, "predictions")), "predictions")
     return results_dir("predictions", phase=phase)
 
@@ -298,8 +292,8 @@ def tar_results_dir(*parts: str) -> Path:
     """Immutable fold vectors and sealed PCA are shared from native GPFS PROJECT."""
     if on_vsc():
         root = durable_project_override()
-        if root is None or not root.as_posix().startswith("/gpfs") or "/project/" not in root.as_posix():
-            raise ValueError("TAR requires an allocated native GPFS PROJECT root")
+        if not platform_module().supports_publication_root(root):
+            raise ValueError("TAR requires an allocated native publication root (native GPFS PROJECT at VSC)")
         return _under(root, OUTPUT_DIR_NAME, str(result_relative("B3", *parts)), *parts)
     return results_dir(*parts, phase="B3")
 

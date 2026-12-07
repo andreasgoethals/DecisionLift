@@ -27,7 +27,7 @@ PREDICTORS = list(style.MAIN_PREDICTORS)
 
 def test_verified_a2_export_can_still_be_incomplete():
     from decisionlift.evaluations.common.cohorts import decision_roster
-    from decisionlift.reporting.overview import _export
+    from study.notebook_views.overview import _export
 
     datasets, _, _ = roster()
     pairs = [(d, p) for d in datasets for p in decision_roster()]
@@ -163,7 +163,7 @@ def test_feature_store_status_marks_complete_partial_and_unknown_views():
     assert set(jev.status) == {"partial", "unknown"}
     glide = status[status.provider.eq("glide")]
     assert glide.status.eq("observed").sum() == 5 and set(glide[glide.status.eq("observed")].view) == {"joint"}
-    from decisionlift.reporting.audit import feature_store_figure
+    from study.notebook_views.audit import feature_store_figure
 
     fig, name, caption = feature_store_figure(status)
     assert name == "feature_store_completeness" and f"{model_count} decision" in caption
@@ -196,7 +196,7 @@ def test_reuse_separates_cross_view_workload_from_within_view_repetition(monkeyp
     from matplotlib.colors import to_rgba
 
     from decisionlift.datasets.support.text_reuse import text_reuse_profile
-    from decisionlift.reporting import exploration
+    from study.notebook_views import exploration
 
     fields = pd.DataFrame({"a": ["x", "x", "y", None], "b": ["z", "z", None, None]})
     summary = pd.DataFrame([
@@ -301,7 +301,7 @@ def test_arm_completeness_separates_roster_gaps_missing_and_excluded():
     assert checks["duplicate_records"] == 0 and checks["arms_without_five_folds"] == 0
     duplicated = study_audit.fold_checks(pd.concat([folds, folds.head(3)]), "B1")
     assert duplicated["duplicate_records"] == 3
-    from decisionlift.reporting.audit import completeness_figure
+    from study.notebook_views.audit import completeness_figure
 
     fig, name, _ = completeness_figure(table)
     assert name == "arm_completeness"
@@ -318,7 +318,7 @@ def test_ledger_views_classify_group_b_jobs_and_draw():
     assert (by_study.successful_gpu_hours <= by_study.gpu_hours + 1e-12).all()
     register = study_audit.failure_register(jobs)
     assert register.jobs.sum() == len(jobs)
-    from decisionlift.reporting.audit import compute_figure, failure_register_figure
+    from study.notebook_views.audit import compute_figure, failure_register_figure
 
     for fig, name, _ in (failure_register_figure(register), compute_figure(by_study)):
         assert name in {"failure_register", "compute_and_spending"}
@@ -330,7 +330,7 @@ def test_runtime_table_and_figure_from_export_folds():
     plan = plan[plan.provider.isna() | plan.provider.isin(["jev", "strands"])]
     fits = study_audit.fit_seconds(fixture_folds(plan, drop_models=()))
     assert set(fits.family) >= {"no text", "decision", "frozen", "decision+frozen"}
-    from decisionlift.reporting.audit import runtime_figure
+    from study.notebook_views.audit import runtime_figure
 
     fig, name, _ = runtime_figure(fits)
     assert name == "fit_runtime"
@@ -348,7 +348,7 @@ def test_fit_seconds_pairs_width_and_time_within_observed_folds():
 
 
 def test_glance_table_keeps_task_families_apart_and_pools_only_the_share():
-    from decisionlift.reporting.overview import study_at_a_glance
+    from study.notebook_views.overview import study_at_a_glance
     from study.synthesis_overview import glance_table
 
     table = glance_table(fixture_gains(), n_boot=200)
@@ -381,8 +381,8 @@ def test_qualification_uses_native_attempt_order_and_the_matching_profile_runtim
     import os
 
     from decisionlift.evaluations.common import acceptance, qualification
-    from decisionlift.reporting.study import qualification_figure
     from study import notebook_study
+    from study.notebook_views.study import qualification_figure
 
     arm = {"model": "limix_2", "feature_set": "non_text", "dataset_id": "test_dataset"}
     monkeypatch.setattr(notebook_study.paths, "phase_path", lambda *args: tmp_path)
@@ -420,8 +420,8 @@ def test_qualification_uses_native_attempt_order_and_the_matching_profile_runtim
 
 
 def test_confirmatory_forest_and_qualification_matrix_draw():
-    from decisionlift.reporting.overview import confirmatory_forest
-    from decisionlift.reporting.study import qualification_figure
+    from study.notebook_views.overview import confirmatory_forest
+    from study.notebook_views.study import qualification_figure
 
     results = pd.DataFrame({"contrast": [f"contrast {i}" for i in range(8)],
                             "estimate": np.linspace(-0.02, 0.05, 8), "low": np.linspace(-0.04, 0.02, 8),
@@ -441,7 +441,7 @@ def test_confirmatory_forest_and_qualification_matrix_draw():
 def test_feature_design_wording_is_current():
     from decisionlift.evaluations.common.campaign import benchmark_plan
     from decisionlift.reporting.build_review import regression_scale_figure
-    from decisionlift.reporting.feature_design import input_design_figure, predictor_width_figure
+    from study.notebook_views.feature_design import input_design_figure, predictor_width_figure
 
     fig, _, caption = input_design_figure()
     plt.close(fig)
@@ -457,7 +457,7 @@ def test_feature_design_wording_is_current():
 
 
 def test_overview_retains_passed_contracts_of_the_frozen_b0_revision():
-    from decisionlift.reporting.overview import _b0_status
+    from study.notebook_views.overview import _b0_status
 
     contracts = pd.DataFrame({"contract_passed": [False], "current_evaluation_identity": [False],
                               "contract_status": ["predictor_contracts_passed_requires_full_fold_profile"]})

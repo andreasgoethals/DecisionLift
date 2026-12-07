@@ -130,9 +130,9 @@ figures; no models or platform), `platform` (`local.py`, `vsc/`: Slurm, storage,
 staging, ledger, admission) and `suites`. Discovery is by registry only (built-in packages,
 `decisionlift.plugins` entry points, `--include`/`DECISIONLIFT_PLUGINS` directories; name
 collisions fail), so other projects extend DecisionLift without forking it. Every component
-declares `access`, `training` and optional capabilities; evaluations select by capability,
-never by name (B1 zero-shot decision models, B2 zero-shot embedders, B3 every label-trained
-representation fitted inside outer training partitions). Never hard-code component lists. The study analysis lives in `study/`. It selects and arranges standard
+declares `access`, `training` and optional capabilities. The `registered` cohort selects by
+capability. Versioned release cohorts further restrict components to the reviewed study pins.
+Keep component lists in the release configuration. Fit B3 representations inside outer training partitions. The study analysis lives in `study/`. It selects and arranges standard
 reporting panels and holds the campaign audit; nothing in `decisionlift` imports it. `src/`
 holds only the frozen tokenizers in `src/jev/`, imported solely through
 `decisionlift/models/decision/runtimes/frozen_tokenizers.py`. Run modules as

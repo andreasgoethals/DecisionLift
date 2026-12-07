@@ -6,7 +6,7 @@ value when benchmarking starts. Printing it never grants approval or runs models
 
 import json
 
-from decisionlift.core.provenance import frozen_sources, source_hash, versions
+from decisionlift.core.provenance import environment_identity, frozen_sources, source_hash, versions
 from decisionlift.core.registry import load_catalog, semantics_catalog
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import identity_view, load_yaml
@@ -43,7 +43,7 @@ def evaluation_identity():
         "schema": "jevpfn.evaluation_contract.v3",
         "dataset_catalog": load_catalog()["datasets"],
         "dataset_semantics": semantics_catalog()["datasets"],
-        "environment": source_hash(paths.REPO_ROOT / "pyproject.toml"),
+        "environment": environment_identity(paths.REPO_ROOT / "pyproject.toml"),
         "versions": versions(*PIPELINE_VERSIONS),
         "frozen_sources": frozen_sources(),
         "models": {

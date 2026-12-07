@@ -200,13 +200,9 @@ A1_METRICS = {
 
 def bootstrap_ci(values, statistic=np.mean, *, n_boot: int = N_BOOT, seed: int = SEED):
     """Percentile 95% interval of `statistic` over resampled datasets (NaN below two values)."""
-    values = np.asarray(values, float)
-    values = values[np.isfinite(values)]
-    if len(values) < 2:
-        return np.nan, np.nan
-    rng = np.random.default_rng(seed)
-    draws = statistic(values[rng.integers(0, len(values), (n_boot, len(values)))], axis=1)
-    return float(np.quantile(draws, 0.025)), float(np.quantile(draws, 0.975))
+    from decisionlift.results.metrics import dataset_bootstrap
+
+    return dataset_bootstrap(values, statistic=statistic, resamples=n_boot, seed=seed)
 
 
 def summarize(frame: pd.DataFrame, keys, value: str, *, n_boot: int = N_BOOT, seed: int = SEED) -> pd.DataFrame:

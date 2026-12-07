@@ -13,7 +13,7 @@ import numpy as np
 from matplotlib.lines import Line2D
 
 from decisionlift.reporting import layout, style
-from decisionlift.reporting.decision_diagnostics import model_ticks
+from study.notebook_views.decision_diagnostics import model_ticks
 
 SERIES = (("singleton_gap_pp", "Fresh singleton replay", "o", "#3D4248", True),
           ("batch_gap_pp", "Archived batch restored", "D", "#2166AC", False),

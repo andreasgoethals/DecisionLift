@@ -2,7 +2,7 @@
 
 DecisionLift is an evaluation framework for turning text in tables into numerical features with decision models. It connects two questions. When several models read the same text and answer the same question, what do their probabilities capture? When those probabilities are added to a table, do predictions on held-out rows improve? A versioned suite defines the datasets, models, comparisons and evidence required to answer both questions.
 
-The first benchmark release pairs 16 decision models with 18 text-rich MulTaBench datasets. Each model sees the task description and the available text, once per text column and once with the available fields together. Row labels and structured predictors stay outside the request. The stored features are the positive-class probability for binary tasks, the class probabilities for multiclass tasks and nine ordered probabilities for regression. Empty text leaves the corresponding block missing.
+The first release evaluates 16 open-weight decision models across 18 text-rich MulTaBench datasets. The registry also supports the hosted Jev model. Each model sees the task description and the available text, once per text column and once with the available fields together. Row labels and structured predictors stay outside the request. The stored features are the positive-class probability for binary tasks, the class probabilities for multiclass tasks and nine ordered probabilities for regression. Empty text leaves the corresponding block missing.
 
 The [extractor registry](config/general/2_feature_creation/extractors.yaml) records the model repository, exact checkpoint revision and any separate base-model revision. Each published feature block also records the checksum of the staged checkpoint manifest and its inference settings. Hosted Jev is identified by its API model version.
 
@@ -13,15 +13,26 @@ From a checkout, install the evaluation and notebook extras with `python -m pip 
 ```bash
 python -m decisionlift list
 python -m decisionlift run --suite decisionlift-v1 --component strands --plan
-python -m decisionlift verify --suite decisionlift-v1
+python -m decisionlift verify --suite decisionlift-v1 --records-only
 python -m decisionlift collect --suite decisionlift-v1
 python -m decisionlift report --suite decisionlift-v1 --site output/site
 python -m decisionlift report --notebooks
 ```
 
-A suite pins its datasets, components, gates, metrics and aggregation rules. Planning a component checks its required cells, registered owners and scientific versions. Verification reproduces the published measurements from their named evidence. The study's production evaluations retain their own execution gates. `score --suite decisionlift-v1 --evaluation A2` validates the scientific export and reproduces its scores. A1 and A3 use the same command with their evaluation name. For B1, `score` joins saved outer-test predictions to local labels by row ID. Full verification checks the source evidence, reproduces the Group A records from their scientific exports and recomputes available predictive scores using the official folds. The spot re-execution command currently prints a sampling plan. Independently rerunning inference is a separate verification step. A compact evidence file produced on another platform can be supplied under `results/<suite>/artifacts/evidence/sha256/<digest>` to verify its record without installing it as a live runtime acceptance.
+A named suite fixes its datasets, model cohort, metrics and aggregation rules. Use the `registered` cohort to plan new components. The plan identifies which measurements already exist and which still need a qualified run.
 
-The provisional headline averages the paired gain across the selected structured predictors and then weights datasets equally. A structured baseline above 0.98 has too little remaining headroom for a stable relative gain. Its raw difference stays in the downloadable paired-gains table. A partial submission receives a coverage count while it awaits the common comparison panel.
+A fresh clone can verify record schemas, component revisions and the published inventory with `--records-only`. With the original evidence available, omit the flag to reproduce Group A scores from the exports and Group B scores from saved outer-test predictions and labels joined by row ID. To rebuild one missing cell, run `python -m decisionlift cell --suite decisionlift-v1 --evaluation A2 --component strands --dataset BIN_TEXT_JIGSAW_TOXICITY`.
+
+For a fresh inference check, `verify --plan-reexecution --suite decisionlift-v1` selects a reproducible held-out sample. Use `--reexecute` in the qualified runtime to refit the original fold and compare its predictions by row ID. The full test batch is predicted before selecting the sample. Compact historical evidence can be supplied under `results/<suite>/artifacts/evidence/sha256/<digest>`.
+
+The provisional headline averages the paired gain across the selected structured predictors and then weights datasets equally. A structured baseline above 0.98 has too little remaining headroom for a stable relative gain. Its raw difference stays in the downloadable paired-gains table. Utility and each behaviour axis report coverage against their prespecified datasets. A partial submission receives a count and an observed mean until it covers the panel required for a ranked comparison.
+
+To reuse the numerical decision features, export a response bundle from a checkout with the verified source stores, then check it against the published [feature index](results/decisionlift-v1/response-index.json). Each dataset and model has a joint block and a per-column block. Both have row IDs, numerical features and a request map. The bundle excludes raw text, outcomes and non-text predictors.
+
+```bash
+python -m decisionlift export responses --suite decisionlift-v1 --out results/decisionlift-v1/artifacts/responses
+python -m decisionlift verify --suite decisionlift-v1 --responses results/decisionlift-v1/artifacts/responses
+```
 
 The results have three layers. Bulk evidence stays on project storage. The small JSON records in `results/<suite>/<evaluation>/<component>/` describe each dataset, measured configuration, revision and artifact checksum. `collect` rebuilds the summary tables from these records. The [framework notebook](notebooks/general/5_framework_results.ipynb) and the static results site read those summaries. The generated directory contains a static Hugging Face Space and downloadable CSVs. Only release-approved tables belong there. Raw text, model weights, qualified runtime receipts and private deployment settings stay on their respective storage tiers. [Static Spaces documentation](https://huggingface.co/docs/hub/spaces-sdks-static)
 
@@ -36,29 +47,29 @@ The results have three layers. Bulk evidence stays on project storage. The small
 | [`decisionlift/features`](decisionlift/features) | Questions, decision requests, per-dataset SQLite stores, extraction and PCA. |
 | [`decisionlift/evaluations`](decisionlift/evaluations) | `A/` (A1-A3), `B/` (B1-B6), `gates/` (0, A0, B0), `common/` (shared protocol). One `EVALUATION` per gate or experiment. |
 | [`decisionlift/results`](decisionlift/results) | Prediction artifacts, versioned score records, scoring, verification and aggregate tables. |
-| [`decisionlift/reporting`](decisionlift/reporting) | Style, `FigureSaver`, every figure, the notebook runner. |
+| [`decisionlift/reporting`](decisionlift/reporting) | Public summary charts, the static site, shared figure style and notebook execution. |
 | [`decisionlift/platform`](decisionlift/platform) | Executors: `local.py` and `vsc/` (Slurm, storage, containers, staging). |
 | [`decisionlift/suites`](decisionlift/suites) | Named, versioned suites (`decisionlift-v1.yaml`). |
-| [`study/`](study) | Study-specific audits, analysis and paper figures for this benchmark. The framework runs independently of this package. |
+| [`study/`](study) | Study-specific audits, analysis and notebook panels for this benchmark. The installable framework can be used independently. |
 | [`src/jev`](src/jev) | The two byte-frozen tokenizers only. |
 
 [`tests/test_import_boundaries.py`](tests/test_import_boundaries.py) enforces the dependency rules. [`config/structure.yaml`](config/structure.yaml) (layout v6) maps every gate and experiment to its config, notebook and output folder.
 
 ## Adding a component
 
-Add one module to the matching package and define its attribute. The registry discovers it, `python -m decisionlift list` shows it, and the gate checks (interface conformance, unique names, capability declarations, dataset metadata) cover it. No dispatch code changes.
+Import the public component interfaces and score types from `decisionlift.api`. Define a component in the matching package or an external plug-in. `python -m decisionlift list` shows its origin. Gate 0 checks the interface, capabilities and release pins. Execution also needs the component’s implementation, its inputs and any platform qualification required by the study.
 
-Every model component declares uniform capability flags ([`capabilities.py`](decisionlift/core/capabilities.py)): `access` (`open_weight` or `api`), `training` (`zero_shot` or `label_trained`) and optional extras such as `hidden_states`. A label-trained representation exposes `fit(dataset, fold)` and is fitted inside each outer training partition. Evaluations select by these flags, never by name. B1 reads zero-shot decision models, B2 every zero-shot embedder, and B3 every label-trained representation, whether an encoder, an embedder or an adapted decision model.
+Every model component declares uniform capability flags ([`capabilities.py`](decisionlift/core/capabilities.py)): `access` (`open_weight` or `api`), `training` (`zero_shot` or `label_trained`) and optional extras such as `hidden_states`. A label-trained representation exposes `fit(dataset, fold)` and is fitted inside each outer training partition. B1 selects zero-shot decision models, B2 selects frozen embedders, and B3 selects label-trained representations. Each published cohort pins the members used for its comparisons.
 
 - **Dataset**: `decisionlift/datasets/<name>.py` with `DATASET`, whose `meta` is a `DatasetMeta` (source and revision, task, target, text columns, original classes with sourced meanings, licence, split protocol) and whose `load()` returns the rows.
 - **Decision model**: `decisionlift/models/decision/<name>.py` with `MODEL`, usually an instance of a shared runtime family in `_families.py`. The optional `hidden_states` capability (`decisionlift/core/capabilities.py`) declares exposed internal states; no release model declares it.
-- **Embedder**: `decisionlift/models/embedders/<name>.py` with `EMBEDDER`. B2 plans every registered embedder, and B3 adds a label-trained classifier on each one.
-- **Label-trained encoder**: `decisionlift/models/encoders/<name>.py` with `ENCODER` (`source` embedder or decision_model). B3 fits every registered one inside each outer training partition through its `fit` interface. TAR is the release encoder.
+- **Embedder**: `decisionlift/models/embedders/<name>.py` with `EMBEDDER`. Implement `open_encoder(settings)` to return a runner with `embed(texts)`. The exploratory B2 plan picks it up, and B3 can train a classifier on its cached vectors.
+- **Label-trained encoder**: `decisionlift/models/encoders/<name>.py` with `ENCODER` (`source` embedder or decision_model). The exploratory B3 plan includes registered label-trained encoders and fits each through its `fit` interface inside the outer training partition. TAR is the release encoder.
 - **Predictor**: `decisionlift/models/predictors/<name>.py` with `PREDICTOR`, or `decisionlift/models/native/<name>.py` with `SYSTEM` for raw-text systems.
 
-**Without forking.** Another project adds any of these, as well as evaluations (`EVALUATION`) and suites (`SUITE`), in its own repository. It can declare an entry point in the `decisionlift.plugins` group of its package; each entry point names a module, imported with its submodules. Or it can point `--include <dir>` / `DECISIONLIFT_PLUGINS` at a directory of plug-in files. Name collisions fail loudly, and `list` shows each external component's origin.
+**Without forking.** Another project adds any of these, as well as evaluations (`EVALUATION`) and suites (`SUITE`), in its own repository. It can declare an entry point in the `decisionlift.plugins` group of its package; each entry point identifies a plug-in module or package. Or it can point `--include <dir>` / `DECISIONLIFT_PLUGINS` at a directory of plug-in files. Name collisions fail loudly, and `list` shows each external component's origin.
 
-The reviewed release configs still fix which decision models and predictors a published run includes. Embedders must also be listed in [`embedding_models.yaml`](config/general/2_feature_creation/embedding_models.yaml). Production extraction for a new decision model requires its signed native Experiment 0 review.
+The published suite pins its datasets, decision models, predictors and encoder recipes. The [frozen encoder configuration](config/general/2_feature_creation/embedding_models.yaml) records the release settings. Extensions can supply their own settings. Production extraction requires a signed native Experiment 0 review for the new model.
 
 ## Benchmark design
 
@@ -71,23 +82,21 @@ Use the [study registry](config/structure.yaml) to find each experiment's config
 
 In B6, the structured baseline’s remaining headroom is also the denominator of the relative gain. Its association with that gain is descriptive. The within-task raw score differences give a separate check on whether text actually helps more where the baseline is weaker.
 
-The former Group C (Strands hidden states and adaptation) lives in the separate DecisionSubtext repository.
-
 ## Evaluation design
 
 All representations share five outer folds. Within each predictor, the structured baseline includes the same text-availability flags as the augmented arms. PCA fits only on training rows, either retaining 32 components per text column or 64 jointly. The frozen encoders are E5-small-v2, E5-large-v2 and Qwen3-Embedding-0.6B. TAR adapts E5-small-v2 on the training part of each outer fold. TabSTAR v1.1, ConTextTab and AutoGluon Multimodal provide whole-system references.
 
 The headline scores are ROC-AUC for binary tasks, macro one-vs-rest ROC-AUC for multiclass tasks and R² for regression. The unit of comparison is a dataset. For each of seven predictors, the [analysis plan](config/general/4_synthesis/analysis.yaml) compares decision features with structured inputs alone, frozen E5-small and supervised E5-small. One Holm correction covers these 21 primary contrasts. The [release configuration](config/B/B1.yaml) fixes the participating decision models before scores are examined.
 
-The open-weight design specifies 79,539 predictor configurations in B, or 397,695 outer fits before inner fits or qualification. A separately funded Jev 1.14 release would add 3,969 configurations and reuse shared controls. These counts describe the design. Completed scientific results require the corresponding saved exports.
+Group B has 78,907 eligible configurations and 394,535 planned outer fits. Wine Review has 30 classes and exceeds the ten-class limit of the pinned LimiX classifier. The other predictors retain Wine. A qualified Jev release would add 3,938 eligible configurations and reuse the shared controls.
 
 ## Available evidence
 
-The release contains verified joint and per-column features for 16 decision models on 18 datasets, plus three frozen encoders on all 18. A1 covers all 576 decision-feature blocks. A2 includes 192 answer-meaning comparisons on the applicable binary and regression datasets. A3 compares decision and embedding distances. The suite records link each reported number to its source.
+The release contains verified joint and per-column features for 16 decision models on 18 datasets, plus three frozen encoders on all 18. A1 covers all 576 decision-feature blocks. A2 includes 192 answer-meaning comparisons on the applicable binary and regression datasets. A3 compares decision and embedding distances. The suite records link each reported number to its source. For releases whose exporter omitted a revision, the [historical source evidence](config/general/4_synthesis/historical_sources.yaml) binds the available native job evidence to the exact export checksum. A3 records identify the source used by all 18 dataset workers.
 
 A2 compares each intervention with an unchanged request executed in the same run. For three batch-sensitive models, companion requests and their order are held fixed. Strands 2B reproduced the archived probabilities exactly on 11 datasets. On seven datasets, some fresh probabilities differed by up to 0.0192. The exports retain those differences and the paired intervention effects.
 
-[Experiment 0](notebooks/general/0.ipynb) qualifies extraction, and [A0](notebooks/A/A0.ipynb) qualifies the behavioral comparisons. In [B0](notebooks/B/B0.ipynb), small fixtures test prediction, class order and recovery after an interruption. A separate set of 261 checks runs one outer fold on real data to test whether the same predictors can handle the intended inputs at their actual size. Wine Review is the only selected dataset above the pinned LimiX classifier’s ten-class limit. Its 30 varieties remain distinct for the predictors that support them. [LimiX class support](https://github.com/limix-ldm-ai/LimiX/blob/516bf396333feb3198cf7aff8a6c10421f218e24/inference/v2_0/predictor.py#L2260-L2279)
+[Experiment 0](notebooks/general/0.ipynb) qualifies extraction, and [A0](notebooks/A/A0.ipynb) qualifies the behavioral comparisons. In [B0](notebooks/B/B0.ipynb), small fixtures test prediction, class order and recovery after an interruption. A separate set of 259 full-size profiles runs one outer fold on real data to test whether the same predictors can handle the intended inputs at their actual size. The LimiX qualification covers supported cases and checks the boundary explicitly. [LimiX class support](https://github.com/limix-ldm-ai/LimiX/blob/516bf396333feb3198cf7aff8a6c10421f218e24/inference/v2_0/predictor.py#L2260-L2279)
 
 The public release currently covers Group A. Group B benchmark scores and full hosted Jev extraction are pending. The [study-status notebook](notebooks/general/4_synthesis.ipynb) shows the evidence available at each stage.
 

@@ -22,7 +22,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from decisionlift.reporting import layout, style
-from decisionlift.reporting.group_b import (
+from study.notebook_views.group_b import (
     LETTERS,
     MARKERS,
     NATIVE_MARKER,
@@ -492,7 +492,7 @@ def labelled_data(curves, *, name, what, representations=None):
     extended curves, mean over the seven predictors with the predictors' own pooled curves."""
     if curves is None or curves.empty:
         return
-    from decisionlift.reporting.group_b import SIZE_ARMS, _size_ticks, line_of, marker_of
+    from study.notebook_views.group_b import SIZE_ARMS, _size_ticks, line_of, marker_of
 
     representations = representations or SIZE_ARMS
     data = curves[curves.representation.isin(representations)]

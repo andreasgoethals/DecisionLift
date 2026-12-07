@@ -290,7 +290,7 @@ def import_bundle(bundle: Path) -> dict:
                     )
 
                     recipe = validate_embeddings(target)
-                    encoder_id = encoder_id_for_model(recipe["encoder"]["model"])
+                    encoder_id = encoder_id_for_model(recipe["encoder"]["model"], recipe["encoder"]["revision"])
                     expected_parts = (
                         ("data", "text_embeddings")
                         + (() if encoder_id == "e5_small_v2" else (encoder_id,))
@@ -328,7 +328,8 @@ def import_bundle(bundle: Path) -> dict:
                     validate,
                 )
 
-                encoder_id = encoder_id_for_model(validate(source)["encoder"]["model"])
+                encoder = validate(source)["encoder"]
+                encoder_id = encoder_id_for_model(encoder["model"], encoder["revision"])
                 report["embedding_caches"].append(
                     merge(source, cache_path(relative.stem, {"encoder_id": encoder_id}))
                 )

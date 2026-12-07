@@ -24,9 +24,7 @@ INTERFACES = {
     "evaluations": interfaces.Evaluation,
 }
 #: Plug-in kind name used by `capabilities.CAPABILITIES`.
-CAPABILITY_KIND = {"decision": "decision", "embedders": "embedder", "encoders": "encoder",
-                   "predictors": "predictor", "native": "native", "datasets": "dataset",
-                   "evaluations": "evaluation"}
+CAPABILITY_KIND = {**registry.CAPABILITY_KIND, "datasets": "dataset", "evaluations": "evaluation"}
 
 
 def _plugins(kind: str, plugins) -> list:
@@ -105,7 +103,11 @@ def run(kinds=None, *, plugins: dict | None = None) -> list[str]:
     plugins = plugins or {}
     problems = []
     for kind in kinds or tuple(INTERFACES):
-        found = plugins.get(kind)
+        try:
+            found = _plugins(kind, plugins.get(kind))
+        except ValueError as exc:
+            problems.append(f"{kind}: {exc}")
+            continue
         problems += conformance(kind, found)
         problems += unique_names(kind, found)
         problems += capability_declarations(kind, found)

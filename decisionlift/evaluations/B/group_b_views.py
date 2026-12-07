@@ -1,7 +1,7 @@
 """Derived Group B tables for the B notebooks' figures (descriptive; nothing is fitted here).
 
 Every function reads the tables of one `benchmark_export` ZIP (or several) and returns a tidy
-frame that one figure in `decisionlift/reporting/` draws. No result selects a winner: decision models
+frame for the paper figures in `study/notebook_views/`. No result selects a winner: decision models
 enter either one by one or as the per-dataset median over the whole configured roster
 (`benchmark_export.decision_roster`). Units follow `group_b`: raw gains stay inside one task
 family (classification: ROC-AUC or macro AUC; regression: R^2) and only the headroom share is
@@ -81,13 +81,9 @@ def median_model_gains(medians: pd.DataFrame, *, outcome="raw_gain") -> pd.DataF
 
 
 def _bootstrap(values, *, n_boot=N_BOOT, seed=SEED, statistic=np.mean):
-    values = np.asarray(values, float)
-    values = values[np.isfinite(values)]
-    if len(values) < 2:
-        return np.nan, np.nan
-    draws = np.random.default_rng(seed).integers(0, len(values), (n_boot, len(values)))
-    stats = statistic(values[draws], axis=1)
-    return float(np.quantile(stats, 0.025)), float(np.quantile(stats, 0.975))
+    from decisionlift.results.metrics import dataset_bootstrap
+
+    return dataset_bootstrap(values, statistic=statistic, resamples=n_boot, seed=seed)
 
 
 def model_ranks(gains: pd.DataFrame, *, roster, mode="both", outcome="raw_gain", n_boot=N_BOOT,

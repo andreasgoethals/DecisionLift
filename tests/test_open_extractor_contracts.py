@@ -22,7 +22,7 @@ from decisionlift.models.decision.runtimes import registry
 from decisionlift.platform.vsc import setup_extractors
 
 
-def test_eleven_pins_licenses_and_no_download_on_import():
+def test_registered_extractor_pins_licenses_and_no_download_on_import():
     candidates = load_yaml("extractors")["candidates"]
     assert set(registry.SELF_HOSTED) <= set(candidates) and len(registry.SELF_HOSTED) == 10
     for provider in registry.ADDED:

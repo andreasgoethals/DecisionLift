@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from decisionlift.reporting import layout, style
-from decisionlift.reporting.decision_comparison import LABELS
+from study.notebook_views.decision_comparison import LABELS
 
 VARIANTS = {
     "paraphrase": "Paraphrase",

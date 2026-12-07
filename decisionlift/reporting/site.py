@@ -53,10 +53,19 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None) -> Path:
     for name in TABLES:
         summaries[name].to_csv(out / "data" / f"{name}.csv", index=False, lineterminator="\n")
     card = out / "README.md"
-    if not card.exists():
-        card.write_text("---\ntitle: DecisionLift\nsdk: static\napp_file: index.html\n---\n\n"
-                        "# DecisionLift\n\nBehaviour, held-out predictive utility and measured extraction cost. "
-                        "Downloadable tables accompany each version.\n", encoding="utf-8")
+    card.write_text(
+        "---\ntitle: DecisionLift\nshort_description: Decision models for text-rich tabular data\n"
+        "sdk: static\napp_file: index.html\nlicense: mit\n---\n\n# DecisionLift\n\n"
+        "Compare decision-model behaviour, predictive utility and measured feature-extraction cost. "
+        "The downloadable tables identify the evaluation suite and measured coverage.\n\n"
+        "Software is available under the [MIT licence](https://github.com/andreasgoethals/DecisionLift/blob/main/LICENSE). "
+        "The study uses the MulTaBench collection. Consult the [DecisionLift dataset catalogue]"
+        "(https://github.com/andreasgoethals/DecisionLift/tree/main/decisionlift/datasets) for each source and revision. "
+        "Source datasets and model weights retain their publishers' licences.\n", encoding="utf-8")
+    if labels is None:
+        models = summaries["models"]
+        field = "display_name" if "display_name" in models else "model"
+        labels = dict(zip(models.component, models[field].fillna(models.component))) if field in models else {}
     data = json.dumps(payload(summaries, labels or {}), sort_keys=True, allow_nan=False).replace("</", "<\\/")
     index = out / "index.html"
     index.write_text(PAGE.replace("__DATA__", data), encoding="utf-8")

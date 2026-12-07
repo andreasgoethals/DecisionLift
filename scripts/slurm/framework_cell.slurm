@@ -1,6 +1,5 @@
 #!/bin/bash -l
 #SBATCH --clusters=mindwell
-#SBATCH --account=lp_verbekelab
 #SBATCH --partition=batch_graniterapids
 #SBATCH --nodes=1
 #SBATCH --ntasks=1

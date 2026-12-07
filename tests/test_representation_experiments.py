@@ -203,7 +203,7 @@ def test_kumo_override_refuses_an_unexpected_publisher_recipe(selectors):
 
 
 def test_encoder_namespaces_are_distinct_and_recipes_match_publishers(isolated_output):
-    configs = [text_embeddings.encoder_config(i) for i in text_embeddings.MODEL_NAMESPACES.values()]
+    configs = [text_embeddings.encoder_config(i) for i in text_embeddings.model_namespaces().values()]
     locations = [text_embeddings.cache_path("dataset", c) for c in configs]
     assert len(set(locations)) == 3
     assert [c["dimensions"] for c in configs] == [384, 1024, 1024]
@@ -225,7 +225,7 @@ def test_all_encoder_caches_transfer_without_namespace_collision(
 
     recipes = [
         text_embeddings.encoder_config(i) | {"dimensions": 3, "batch_size": 2}
-        for i in text_embeddings.MODEL_NAMESPACES.values()
+        for i in text_embeddings.model_namespaces().values()
     ]
     for cfg in recipes:
         text_embeddings.build(fixture_data(), cfg, Encoder())

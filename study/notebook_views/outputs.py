@@ -19,7 +19,7 @@ from matplotlib.patches import Rectangle
 from matplotlib.ticker import PercentFormatter
 
 from decisionlift.reporting import layout, style
-from decisionlift.reporting.decision_diagnostics import (
+from study.notebook_views.decision_diagnostics import (
     _models,
     annotated_map,
     compact,

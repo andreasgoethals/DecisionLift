@@ -36,14 +36,9 @@ PROPOSED = "proposed_pending_owner_confirmation"
 
 def bootstrap_ci(values, *, resamples: int = 2000, seed: int = 0, level: float = 0.95):
     """Percentile interval of the mean over resampled datasets (NaN below two values)."""
-    values = np.asarray(values, float)
-    values = values[np.isfinite(values)]
-    if len(values) < 2:
-        return np.nan, np.nan
-    rng = np.random.default_rng(seed)
-    draws = values[rng.integers(0, len(values), (resamples, len(values)))].mean(axis=1)
-    tail = (1 - level) / 2
-    return float(np.quantile(draws, tail)), float(np.quantile(draws, 1 - tail))
+    from decisionlift.results.metrics import dataset_bootstrap
+
+    return dataset_bootstrap(values, resamples=resamples, seed=seed, level=level)
 
 
 def headline_scores(records, task_types: dict) -> pd.DataFrame:
@@ -211,6 +206,10 @@ def elo(scores: pd.DataFrame, config: dict):
 
 def leaderboard(scores: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, dict]:
     """Primary utility with interval, robustness and secondary views per decision model."""
+    if expected := config.get("expected_datasets"):
+        if len(set(expected)) != len(expected):
+            raise ValueError("Duplicate dataset in the expected comparison panel")
+        scores = scores[scores.dataset.isin(expected)]
     gains = paired_gains(scores, config)
     strong, chosen = strong_predictors(scores, config)
     table = primary_utility(gains, strong, config.get("interval", {}))

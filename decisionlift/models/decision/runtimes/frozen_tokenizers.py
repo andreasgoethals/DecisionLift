@@ -7,7 +7,15 @@ need the historical counters import them from here, never from `src` directly
 (`tests/test_import_boundaries.py`).
 """
 
-from src.jev import decision_tokenization, tokenization
+from pathlib import Path
+
+_PACKAGED = Path(__file__).resolve().parents[3] / "_frozen"
+if _PACKAGED.is_dir():
+    from ._packaged_counters import load
+
+    tokenization, decision_tokenization = load(_PACKAGED)
+else:
+    from src.jev import decision_tokenization, tokenization
 
 ExactCounter = tokenization.ExactCounter
 

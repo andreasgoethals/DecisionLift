@@ -27,19 +27,11 @@ NOTEBOOK = "general/5_framework_results"
 AXES = ("validity", "stability", "calibration")
 
 
-def labels() -> dict:
-    """Display name of every decision model (its reviewed model-properties entry), else its name."""
-    from decisionlift.core import registry
-    from decisionlift.evaluations.A import model_properties
-
-    names = {name: name for name in registry.decision_models()}
-    try:
-        properties = model_properties.table()
-    except (FileNotFoundError, KeyError, ValueError):
-        return names
-    names.update({row.provider: str(row.display_name) for row in properties.itertuples()
-                  if isinstance(row.display_name, str) and row.display_name})
-    return names
+def labels(summaries: dict) -> dict:
+    """Display names travel with the summary tables, including third-party models."""
+    models = summaries["models"]
+    column = "display_name" if "display_name" in models else "model"
+    return dict(zip(models.component, models[column].fillna(models.component))) if column in models else {}
 
 
 def _label(name, names):
@@ -186,7 +178,7 @@ def behaviour_utility_figure(board: pd.DataFrame, behaviour: pd.DataFrame, names
 
 def figures(summaries: dict):
     """Generator of (figure, name, caption) for every view with data."""
-    names = labels()
+    names = labels(summaries)
     have = measured(summaries)
     board, behaviour = summaries["leaderboard"], summaries["behaviour"]
     status = summaries["_sources"]["headline"]["status"]
@@ -208,7 +200,7 @@ def figures(summaries: dict):
 # -- text ------------------------------------------------------------------------------------
 def text_summary(summaries: dict) -> str:
     sources, have = summaries["_sources"], measured(summaries)
-    names = labels()
+    names = labels(summaries)
     head = sources["headline"]
     lines = [f"DecisionLift results: suite {sources['suite']} (version {sources['suite_version']}), "
              f"{sources['records']} score records.",
@@ -279,6 +271,6 @@ def report(suite, root: Path | None = None, *, site: Path | None = None, save=No
     if site is not None:
         from decisionlift.reporting import site as site_page
 
-        index = site_page.build(tables, Path(site), labels=labels())
+        index = site_page.build(tables, Path(site))
         text += f"\nSite: {index}"
     return text

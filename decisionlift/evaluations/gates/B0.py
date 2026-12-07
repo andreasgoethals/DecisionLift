@@ -16,6 +16,7 @@ def checks_plan() -> dict:
 EVALUATION = EvaluationSpec(
     name="B0",
     group="gates",
+    gate_scope="campaign",
     title="B0: Group B qualification (predictor contracts and full-fold profiles)",
     selects=(spec.DATASETS, spec.ZERO_SHOT_DECISION, spec.ZERO_SHOT_EMBEDDERS, spec.LABEL_TRAINED, spec.PREDICTORS, spec.NATIVE),
     entry_points=("decisionlift.evaluations.common.predictor_contracts", "decisionlift.evaluations.common.qualification",

@@ -450,7 +450,7 @@ def merge(provider, inputs=None, *, counter=None, shards=10):
     return audit_provider(provider, inputs, counter=counter)
 
 
-def plan(provider, root, *, dependencies=()):
+def plan(provider, root, *, dependencies=(), cluster=None):
     from decisionlift.features.catalog import ADDED
     from decisionlift.features.extraction.token_preparation import resources
 
@@ -462,7 +462,7 @@ def plan(provider, root, *, dependencies=()):
         script="0_tokens.slurm",
         args=[root, provider, "prepare", str(count)],
         flags=["--cpus-per-task=2", "--time=02:00:00"],
-        cluster=cpu_cluster(),
+        cluster=cluster or cpu_cluster(),
     )
     parts = [
         dict(
@@ -471,7 +471,7 @@ def plan(provider, root, *, dependencies=()):
             script="0_tokens.slurm",
             args=[root, provider, str(i), str(count)],
             flags=resources(provider, sharded=True),
-            cluster=cpu_cluster(),
+            cluster=cluster or cpu_cluster(),
             pool="tokens",
         )
         for i in range(count)
@@ -488,7 +488,7 @@ def plan(provider, root, *, dependencies=()):
                 "--cpus-per-task=2",
                 "--time=24:00:00" if provider in ADDED else "--time=04:00:00",
             ],
-            cluster=cpu_cluster(),
+            cluster=cluster or cpu_cluster(),
         ),
     ]
 

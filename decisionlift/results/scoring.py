@@ -88,9 +88,13 @@ def dataset_labels(name: str) -> pd.Series:
     return target
 
 
-def _group(root: Path, evaluation: str) -> dict:
+def _group(root: Path, evaluation: str, selection=None) -> dict:
     groups = defaultdict(list)
-    for path in artifacts.prediction_files(root / evaluation):
+    directories = ([root / evaluation] if selection is None else
+                   [artifacts.prediction_cell(root, evaluation, component, dataset)
+                    for component, dataset in sorted(set(selection))])
+    files = (path for directory in directories for path in artifacts.prediction_files(directory))
+    for path in files:
         parts = path.relative_to(root).parts
         if len(parts) != 6:
             raise ValueError(f"Unexpected prediction layout: {path}")
@@ -128,7 +132,7 @@ def _complete(folds, ids, labels, expected):
 
 def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_version: int, revisions: dict,
                     dataset_revisions: dict, labels=dataset_labels, commit: str = "unknown",
-                    created: str = "", test_folds=None) -> list[ScoreRecord]:
+                    created: str = "", test_folds=None, selection=None) -> list[ScoreRecord]:
     """Score records of every prediction artifact below `root` for one evaluation.
 
     `revisions` maps component name -> revision and `dataset_revisions` dataset -> revision
@@ -136,12 +140,13 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
     """
     root = Path(root)
     records = []
-    for (component, dataset), items in sorted(_group(root, evaluation).items()):
+    for (component, dataset), items in sorted(_group(root, evaluation, selection).items()):
         y = labels(dataset)
         expected = test_folds(dataset) if test_folds else None
         configurations: dict = defaultdict(list)
         ids = defaultdict(list)
         kinds, checksums = set(), {}
+        executions = {}
         for path in items:
             frame, metadata = artifacts.read_predictions(path)
             _check_fold(root, path, frame, metadata, evaluation, component, dataset, expected)
@@ -154,6 +159,7 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
             relative = path.relative_to(root).as_posix()
             checksum = artifacts.sha256_file(path)
             checksums[relative] = checksum
+            executions[metadata.get("fold_recipe_id") or relative] = metadata.get("execution") or {}
             value = score(frame, y, metadata)
             if not np.isfinite(value):
                 raise ValueError(f"{path}: undefined held-out score")
@@ -173,13 +179,22 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
                                        metrics={metric: float(np.mean([f["score"] for f in folds])),
                                                 "folds": len(folds)},
                                        per_fold=folds))
+        measured = list(executions.values())
+        times = {key: sum(m[key] for m in measured) if measured and all(m.get(key) is not None for m in measured)
+                 else None for key in ("wall_seconds", "cpu_seconds")}
+        devices = sorted({m["hardware"] for m in measured if m.get("hardware")})
+        sources = sorted({m["producer_commit"] for m in measured if m.get("producer_commit")})
+        jobs = sorted({str(m["job_id"]) for m in measured if m.get("job_id")})
+        record_versions = {evaluation: evaluation_version}
+        if sources:
+            record_versions["prediction_source_commits"] = sources
         records.append(ScoreRecord(
             evaluation=evaluation, evaluation_version=evaluation_version, suite=suite,
             component=Component(kind=kinds.pop(), name=component, revision=str(revisions.get(component, "unknown"))),
             dataset=DatasetRef(name=dataset, revision=str(dataset_revisions.get(dataset, "unknown"))),
-            configurations=tuple(built), cost=Cost(),
-            provenance=Provenance(commit=commit, versions={evaluation: evaluation_version}, created=created,
-                                  job_ids=[], artifact_checksums=checksums)))
+            configurations=tuple(built), cost=Cost(hardware=", ".join(devices) or None, **times),
+            provenance=Provenance(commit=commit, versions=record_versions, created=created,
+                                  job_ids=jobs, artifact_checksums=checksums)))
     return records
 
 

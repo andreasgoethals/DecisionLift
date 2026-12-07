@@ -77,20 +77,28 @@ def benchmark_plan(main=None, text=None, *, cohort="all"):
     text = text or load_yaml("B4")
     embedding = load_yaml("B2")
     tar = load_yaml("B3")
-    if (
-        tuple(main["candidate_models"]) != MAIN_MODELS
-        or tuple(text["candidate_models"]) != TEXT_MODELS
-    ):
-        raise ValueError(
-            "Model roster differs from the reviewed structured predictors or native-text systems"
-        )
+    from decisionlift.core.registry import predictors
+
+    def registered_models(config, family):
+        names = tuple(config["candidate_models"])
+        available = predictors(family=family)
+        if len(set(names)) != len(names) or set(names) - available.keys():
+            raise ValueError(f"Model roster differs from registered {family} predictors: {names}")
+        return names
+
+    main_models = registered_models(main, "main")
+    text_models = registered_models(text, "text")
+    if cohort == "registered":
+        main_models = tuple(dict.fromkeys((*main_models, *predictors(family="main"))))
+        text_models = tuple(dict.fromkeys((*text_models, *predictors(family="text"))))
     if tuple(main["candidate_combinations"]) != B1_FEATURE_SETS:
         raise ValueError("B1 has exactly the four decision configurations and structured_only")
-    selected = selected_entries(load_catalog(), main)
+    catalog = load_catalog()
+    selected = selected_entries(catalog, main)
     for config in (embedding, tar, text):
         if (
             config["random_seed"] != main["random_seed"]
-            or selected_entries(load_catalog(), config) != selected
+            or selected_entries(catalog, config) != selected
         ):
             raise ValueError("Benchmark phases must share the same datasets and split seed")
     from decisionlift.evaluations.common import components
@@ -100,6 +108,19 @@ def benchmark_plan(main=None, text=None, *, cohort="all"):
             or tuple(tar["candidate_combinations"]) != TAR_FEATURE_SETS
             or tar["binary_threshold_policy"] != "fixed_0_5" or tar["inner_encoder_refits"] != 0):
         raise ValueError("TAR must use the reviewed encoder, matched PCA grid and fixed threshold")
+    frozen = components.embedders()
+    trained = components.label_trained_encoders()
+    if cohort != "registered":
+        from decisionlift import suites
+
+        dataset_ids = set(suites.load().datasets)
+        selected = [entry for entry in selected if entry["id"] in dataset_ids]
+        if {entry["id"] for entry in selected} != dataset_ids:
+            raise ValueError("The installed catalogue is missing a dataset of the release")
+        if not set(embedding["encoders"]) <= set(frozen):
+            raise ValueError("The release requires an unregistered frozen embedder")
+        frozen = list(embedding["encoders"])
+        trained = list(tar["encoders"])
     semantics = semantics_catalog()["datasets"]
     rows = []
     grid = pca_grid()  # read once: the reviewed per-column PCA32 / joint PCA64 recipes
@@ -125,41 +146,41 @@ def benchmark_plan(main=None, text=None, *, cohort="all"):
                     rows[-1]["provider"] = provider
 
     for entry in selected:
-        arms(entry, MAIN_MODELS, DECISION_FEATURE_SETS, "B1")
-        for model in MAIN_MODELS:  # B1: non-text columns without text-presence flags.
+        arms(entry, main_models, DECISION_FEATURE_SETS, "B1")
+        for model in main_models:  # B1: non-text columns without text-presence flags.
             add(entry, model, STRUCTURED_ONLY, "B1")
-        for encoder in components.embedders():  # B2: every registered frozen embedder.
+        for encoder in frozen:
             for scope, count in grid:
-                for model in MAIN_MODELS:
+                for model in main_models:
                     extra = dict(encoder=encoder, pca_scope=scope, pca_components=count)
                     add(entry, model, EMBEDDING_FEATURE_SETS[0], "B2", **extra)
-        for encoder in components.label_trained_encoders():  # B3: every label-trained encoder.
+        for encoder in trained:
             for scope, count in grid:
-                for model in MAIN_MODELS:
+                for model in main_models:
                     add(entry, model, TAR, "B3", encoder=encoder, pca_scope=scope, pca_components=count)
-        for model in TEXT_MODELS:
+        for model in text_models:
             add(entry, model, NATIVE_FEATURE_SETS[0], "B4")
         # B2: each decision model's "both" block with frozen E5-small per-column PCA32.
-        for model in MAIN_MODELS:
+        for model in main_models:
             for provider in providers:
                 add(entry, model, DECISION_PLUS_EMBEDDING, "B2", **B2_DECISION_EMBEDDING)
                 rows[-1]["provider"] = provider
         # B3: each decision model's "both" block with each label-trained encoder, per-column PCA32.
-        for encoder in components.label_trained_encoders():
-            for model in MAIN_MODELS:
+        for encoder in trained:
+            for model in main_models:
                 for provider in providers:
                     add(entry, model, TAR_PLUS_DECISION, "B3", encoder=encoder, **components.COMBINATION)
                     rows[-1]["provider"] = provider
         # B3: label-trained classifier on each frozen embedder, per text column and joint.
-        for encoder in components.embedders():
+        for encoder in frozen:
             for view in PROBE_VIEWS:
-                for model in MAIN_MODELS:
+                for model in main_models:
                     add(entry, model, SUPERVISED_PROBE, "B3", encoder=encoder,
                         probe_view=view)
         # B6: per-column decision arm refitted without one text column's block.
         if entry["paper_summary"]["text_columns"] >= 2:
             for column in range(entry["paper_summary"]["text_columns"]):
-                for model in MAIN_MODELS:
+                for model in main_models:
                     for provider in providers:
                         add(entry, model, PER_COLUMN_WITHOUT_ONE, "B6",
                             dropped_text_column=column)
@@ -167,7 +188,7 @@ def benchmark_plan(main=None, text=None, *, cohort="all"):
     # B5: training-size curves (explicit, recorded subsamples; see data_efficiency).
     from decisionlift.evaluations.common.data_efficiency import data_efficiency_arms
 
-    rows.extend(data_efficiency_arms(selected, MAIN_MODELS, providers))
+    rows.extend(data_efficiency_arms(selected, main_models, providers))
     if incremental_cohort(cohort):
         rows = [row for row in rows if row["phase"] in GROUP_B_PHASES and row.get("provider") in providers]
     for arm in rows:
@@ -249,18 +270,24 @@ def prediction_artifact_spec(arm):
     itself (structured arms). The variant names the PCA scope and size, probe view, dropped
     text column or training-size draw, so every planned arm has its own artifact folder.
     """
+    from decisionlift.core.registry import discover, predictor
+
     feature_set = arm["feature_set"]
     if arm.get("provider"):
         component, kind = arm["provider"], "decision"
     elif feature_set in TAR_FEATURE_SETS:
-        component, kind = arm["encoder"], "encoder"
+        component = arm["encoder"]
+        kind = next((name for group, name in (("encoders", "encoder"), ("decision", "decision"), ("embedders", "embedder"))
+                     if component in discover(group)), "encoder")
     elif arm.get("encoder"):
         component, kind = arm["encoder"], "embedder"
-    elif arm["model"] in TEXT_MODELS:
+    elif predictor(arm["model"]).family == "text":
         component, kind = arm["model"], "native"
     else:
         component, kind = arm["model"], "predictor"
     parts = []
+    if arm.get("provider") and arm.get("encoder"):
+        parts.append(f"encoder-{arm['encoder']}")
     if arm.get("pca_scope"):
         parts.append(f"{arm['pca_scope']}/{arm['pca_components']}")
     if arm.get("probe_view"):
@@ -273,7 +300,7 @@ def prediction_artifact_spec(arm):
             "arm": feature_set, "variant": "+".join(parts) or None}
 
 
-def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None):
+def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, cohort=None, replay=None):
     if outer_fold is not None and (profile or type(outer_fold) is not int or outer_fold not in range(5)):
         raise ValueError("A scientific fold must be 0 through 4 and cannot override a profile")
     cfg = load_yaml(ARM_CONFIGS.get(arm["phase"], arm["phase"]))
@@ -296,13 +323,20 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None):
             lambda: benchmark_evidence(acceptance, arm),
             copy_result=False,
         )
-    planned = _cached(("plan_keys",), lambda: {digest(a) for a in benchmark_plan()},
+    scope = cohort or os.environ.get("DECISIONLIFT_DECISION_COHORT") or "all"
+    planned = _cached(("plan_keys", scope), lambda: {digest(a) for a in benchmark_plan(cohort=scope)},
                       copy_result=False)
     if digest(arm) not in planned:
         raise ValueError("Arm is outside the selected datasets/models/feature combinations")
     _retain_representation(arm.get("provider"), arm.get("encoder"))
     catalog = load_yaml("B1/models")
-    settings = copy.deepcopy(catalog["models"][arm["model"]]["runtime"])
+    from decisionlift.core.registry import predictor
+
+    declared = catalog["models"].get(arm["model"])
+    runtime = declared["runtime"] if declared is not None else getattr(predictor(arm["model"]), "runtime_settings", None)
+    if not isinstance(runtime, dict) or not runtime.get("packages"):
+        raise ValueError(f"{arm['model']} must declare pinned runtime_settings for a benchmark fit")
+    settings = copy.deepcopy(runtime)
     settings["threads"] = min(
         settings["threads"], int(os.environ.get("SLURM_CPUS_PER_TASK", settings["threads"]))
     )
@@ -362,7 +396,7 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None):
         selectors[provider] = selector
     base = (
         original_features(dataset)
-        if arm["model"] in TEXT_MODELS
+        if predictor(arm["model"]).family == "text"
         else assemble_feature_set(
             dataset, [], STRUCTURED_ONLY if arm["feature_set"] == STRUCTURED_ONLY else "non_text")
     )
@@ -512,7 +546,8 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None):
         return _cached(key, lambda: text_identities(dataset), copy_result=False)
 
     scope = {} if outer_fold is None else {"outer_fold": outer_fold}
-    append_event(log, "arm_started" if not scope else "fold_started", **scope, **arm)
+    if replay is None:
+        append_event(log, "arm_started" if not scope else "fold_started", **scope, **arm)
     try:
         records = evaluate_cv(
             dataset,
@@ -534,8 +569,11 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None):
             fold_numbers=([profile_fold_number(arm)] if profile else
                           [outer_fold] if outer_fold is not None else None),
             prediction_artifact=None if profile else prediction_artifact_spec(arm),
+            **({"replay": replay} if replay is not None else {}),
         )
     except Exception as exc:
+        if replay is not None:
+            raise
         # Do not record raw text/row values from third-party exception messages.
         failure = {
             **scope,
@@ -548,6 +586,8 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None):
         write_json(paths.manifests_dir(phase) / "failures" / f"{digest(failure)}.json", failure)
         append_event(log, "arm_failed" if not scope else "fold_failed", error_type=type(exc).__name__, **scope, **arm)
         raise
+    if replay is not None:
+        return records
     if profile:
         from decisionlift.evaluations.common.qualification import save_profile
 
@@ -555,6 +595,35 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None):
                      specification=specification)
     append_event(log, "arm_completed" if not scope else "fold_completed", records=len(records), **scope, **arm)
     return records
+
+
+def reexecute_prediction(*, plan: dict):
+    """Refit the original fold in its qualified runtime and return only the chosen predictions."""
+    from decisionlift.core.interfaces import ReexecutionUnavailable
+    from decisionlift.core.platform import check_if_present
+    from decisionlift.results.artifacts import read_predictions
+
+    phase = plan["evaluation"]
+    config = load_yaml(ARM_CONFIGS.get(phase, phase))
+    if not config.get("enabled") or not check_if_present().get("frozen"):
+        raise ReexecutionUnavailable("Fresh benchmark verification requires an enabled experiment and its frozen runtime")
+    scope = os.environ.get("DECISIONLIFT_DECISION_COHORT") or "all"
+    matching = []
+    for arm in benchmark_plan(cohort=scope):
+        if (arm["phase"], arm["dataset_id"], arm["model"], arm["feature_set"]) != (
+            phase, plan["dataset"], plan["predictor"], plan["arm"]
+        ):
+            continue
+        spec = prediction_artifact_spec(arm)
+        if (spec["component"], spec["variant"]) == (plan["component"], plan["variant"]):
+            matching.append(arm)
+    if len(matching) != 1:
+        raise ReexecutionUnavailable("The sampled configuration is absent or ambiguous in this execution cohort")
+    _, metadata = read_predictions(plan["artifact"])
+    if not metadata.get("fold_recipe_id"):
+        raise ReexecutionUnavailable("The prediction predates recording the complete fold recipe")
+    replay = {**plan, "fold_recipe_id": metadata["fold_recipe_id"]}
+    return run_arm(matching[0], allow_model_runs=True, outer_fold=plan["fold"], cohort=scope, replay=replay)
 
 
 def main():
@@ -566,7 +635,9 @@ def main():
     parser.add_argument("--encoder")
     parser.add_argument("--pca-components", type=int)
     parser.add_argument("--pca-scope", choices=("per_column", "joint"))
-    parser.add_argument("--model", choices=MAIN_MODELS + TEXT_MODELS)
+    from decisionlift.core.registry import decision_models, predictors
+
+    parser.add_argument("--model", choices=tuple(predictors()))
     parser.add_argument(
         "--feature-set",
         choices=MAIN_FEATURE_SETS + NATIVE_FEATURE_SETS + (TAR,) + GROUP_B_FEATURE_SETS,
@@ -575,7 +646,7 @@ def main():
     parser.add_argument("--dropped-text-column", type=int)
     parser.add_argument("--training-size", type=int)
     parser.add_argument("--draw", type=int)
-    parser.add_argument("--provider", choices=tuple(load_yaml("extractors")["candidates"]))
+    parser.add_argument("--provider", choices=tuple(decision_models()))
     parser.add_argument("--execute", action="store_true")
     parser.add_argument(
         "--profile-fold",
@@ -608,7 +679,7 @@ def main():
     if args.execute:
         if len(selected) != 1:
             parser.error("Execution requires exactly one dataset/model/feature-set/provider arm")
-        run_arm(selected[0], allow_model_runs=True, profile=args.profile_fold)
+        run_arm(selected[0], allow_model_runs=True, profile=args.profile_fold, cohort=args.cohort)
     else:
         print(
             json.dumps(

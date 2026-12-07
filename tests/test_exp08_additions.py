@@ -18,8 +18,8 @@ from decisionlift.evaluations.common import moderator_statistics as ms
 from decisionlift.evaluations.common import moderators as m
 from decisionlift.evaluations.common import row_benefit as rb
 from decisionlift.reporting import style
-from decisionlift.reporting import when_text_helps as views
 from study import paper_figures
+from study.notebook_views import when_text_helps as views
 
 PROVIDERS = ["a", "b", "c", "d", "e", "f"]
 

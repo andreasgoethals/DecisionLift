@@ -35,33 +35,46 @@ from decisionlift.core.utils.serialization import (
 from decisionlift.core.utils.timing import TimingJournal
 
 SCHEMA = "jevpfn.frozen-text.v1"
-# Stable storage namespaces must also work when importing into a new checkout.
-MODEL_NAMESPACES = {
-    "intfloat/e5-small-v2": "e5_small_v2",
-    "intfloat/e5-large-v2": "e5_large_v2",
-    "Qwen/Qwen3-Embedding-0.6B": "qwen3_embedding_0_6b",
-}
+def model_namespaces():
+    """Registered, unambiguous publisher IDs. Independent of checkout and import order."""
+    from decisionlift.core.registry import select
+
+    models = {}
+    for name, plugin in select("embedders", training="zero_shot").items():
+        if plugin.model in models:
+            models[plugin.model] = None
+        else:
+            models[plugin.model] = name
+    return {model: name for model, name in models.items() if name is not None}
 
 
 def encoder_config(encoder_id="e5_small_v2"):
+    from decisionlift.core.registry import embedder
+
+    plugin = embedder(encoder_id)
     catalog = load_yaml("feature_creation/embedding_models")["models"]
-    if encoder_id not in catalog:
-        raise ValueError("Unknown embedding encoder")
-    cfg = (
-        load_yaml("feature_creation/text_embeddings")
-        | catalog[encoder_id]
-        | {"encoder_id": encoder_id}
-    )
-    # The shared defaults describe small E5; provenance must identify the actual
-    # selected checkpoint rather than inheriting its model-card URL.
-    cfg["source"] = catalog[encoder_id].get("source", f"https://huggingface.co/{cfg['model']}")
+    settings = catalog.get(encoder_id)
+    if settings is None:
+        settings = getattr(plugin, "settings", None)
+        if not isinstance(settings, dict) or not {"max_tokens", "batch_size", "prefix", "pooling",
+                                                  "long_text", "normalization"} <= settings.keys():
+            raise ValueError(f"{encoder_id} must declare its embedding and long-text settings")
+    pins = {"model": plugin.model, "revision": plugin.revision, "dimensions": plugin.dimension}
+    if any(key in settings and settings[key] != value for key, value in pins.items()):
+        raise ValueError(f"Embedding settings disagree with the registered checkpoint for {encoder_id}")
+    cfg = load_yaml("feature_creation/text_embeddings") | settings | pins | {"encoder_id": encoder_id}
+    cfg["source"] = settings.get("source", f"https://huggingface.co/{plugin.model}")
     return cfg
 
 
-def encoder_id_for_model(model):
-    if model not in MODEL_NAMESPACES:
-        raise ValueError("Unknown embedding model in cache")
-    return MODEL_NAMESPACES[model]
+def encoder_id_for_model(model, revision=None):
+    from decisionlift.core.registry import select
+
+    matches = [key for key, plugin in select("embedders", training="zero_shot").items()
+               if plugin.model == model and (revision is None or plugin.revision == revision)]
+    if len(matches) != 1:
+        raise ValueError(f"Unknown or ambiguous embedding model in cache: {model}")
+    return matches[0]
 
 
 def cache_path(dataset_id, cfg=None):
@@ -69,9 +82,11 @@ def cache_path(dataset_id, cfg=None):
     root = paths.jev_cache_path("text_embeddings")
     # Preserve the existing small-E5 location; other encoders cannot overwrite it.
     if encoder_id != "e5_small_v2":
-        if encoder_id not in MODEL_NAMESPACES.values():
+        from decisionlift.core.registry import select
+
+        if encoder_id not in select("embedders", training="zero_shot"):
             raise ValueError("Unknown embedding cache namespace")
-        root = root / encoder_id
+        root = root / paths.output_component(encoder_id)
     return root / f"{paths.output_component(dataset_id)}.sqlite3"
 
 
@@ -196,9 +211,9 @@ class E5Encoder:
     """Publisher-specific E5 mean/Qwen last-token pooling; all text covered in chunks."""
 
     def __init__(self, cfg):
-        from decisionlift.core.platform import check_if_present, reject_a100_allocation
+        from decisionlift.core.platform import check_if_present, validate_accelerator
 
-        reject_a100_allocation()
+        validate_accelerator()
         check_if_present()
         expected = {
             "intfloat/e5-small-v2": (384, "attention_mask_mean", "query: "),
@@ -275,7 +290,7 @@ class E5Encoder:
         if image is not None:
             self.identity["execution_container"] = image
 
-    def __call__(self, texts):
+    def embed(self, texts):
         torch, cfg = self.torch, self.cfg
         totals = np.zeros((len(texts), cfg["dimensions"]), dtype=np.float64)
         pending = []
@@ -322,6 +337,9 @@ class E5Encoder:
         if not np.isfinite(lengths).all() or (lengths == 0).any():
             raise ValueError("Invalid embedding norm")
         return (totals / lengths[:, None]).astype("<f4")
+
+
+    __call__ = embed
 
 
 def input_rows(dataset):
@@ -418,7 +436,8 @@ def build(dataset, cfg, encoder, *, destination=None):
                 "embedding_batch", dataset_id=dataset_id, item_keys=[k for k, _ in batch],
                 items=len(batch), synchronize=getattr(encoder, "synchronize", None),
             ):
-                vectors = np.asarray(encoder([v for _, v in batch]), dtype="<f4")
+                embed = getattr(encoder, "embed", encoder)
+                vectors = np.asarray(embed([v for _, v in batch]), dtype="<f4")
                 if vectors.shape != (len(batch), cfg["dimensions"]) or not np.isfinite(vectors).all():
                     raise ValueError("Invalid embedding matrix")
             with db:
@@ -590,6 +609,8 @@ def merge(source, destination):
 
 
 def main():
+    from decisionlift.core.registry import embedder, select
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", action="store_true")
     parser.add_argument("--execute", action="store_true")
@@ -597,7 +618,7 @@ def main():
     parser.add_argument(
         "--encoder",
         default="e5_small_v2",
-        choices=tuple(load_yaml("feature_creation/embedding_models")["models"]),
+        choices=tuple(select("embedders", training="zero_shot")),
     )
     args = parser.parse_args()
     cfg = encoder_config(args.encoder)
@@ -615,7 +636,7 @@ def main():
         ]
         if not entries:
             raise ValueError("No selected dataset matches")
-        encoder = E5Encoder(cfg)
+        encoder = embedder(args.encoder).open_encoder(cfg)
         try:
             for entry in entries:
                 print(
@@ -624,7 +645,8 @@ def main():
                     flush=True,
                 )
         finally:
-            encoder.timings.write_summary()
+            if timing := getattr(encoder, "timings", None):
+                timing.write_summary()
     else:
         print(json.dumps(cfg, indent=2))
 

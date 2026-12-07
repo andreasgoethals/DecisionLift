@@ -12,7 +12,7 @@ def build(task, settings, encoder, n_train):
     from uuid import uuid4
 
     from decisionlift.core.utils import paths
-    from decisionlift.evaluations.common.predictors import _verify_assets
+    from decisionlift.models.predictors.backends import _verify_assets
     from decisionlift.models.predictors.checkpoint_paths import model_checkpoint_argument
     if settings.get("repositories"):
         from decisionlift.models.native.tabstar_assets import verified_settings

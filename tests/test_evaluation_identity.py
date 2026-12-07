@@ -147,3 +147,22 @@ def test_next_fold_does_not_load_before_previous_estimator_is_released(cv_fixtur
     protocol.evaluate_cv(dataset, features, Checkpoint, **arguments)
     assert Checkpoint.maximum == 1
     assert Checkpoint.active == 0
+
+
+def test_published_fold_replay_refits_and_returns_only_requested_rows(cv_fixture, monkeypatch):
+    dataset, features, factory, args, saved, fits = cv_fixture
+    protocol.evaluate_cv(dataset, features, factory, fold_numbers=[1], **args)
+    assert len(fits) == 1
+    original = saved[-1]["predictions"]
+    chosen = original.row_id.iloc[-1]
+    recipe = saved[-1]["metadata"]["fold_recipe_id"]
+    replay = {"request_ids": [chosen], "fold": 1, "fold_recipe_id": recipe}
+    monkeypatch.setattr(protocol, "completed_fold", lambda *a: pytest.fail("A replay reused a cached fit"))
+    monkeypatch.setattr(protocol, "save_evaluation", lambda **k: pytest.fail("A replay wrote a scientific result"))
+    actual = protocol.evaluate_cv(dataset, features, factory, fold_numbers=[1], replay=replay, **args)
+    assert actual.to_dict("records") == original.loc[original.row_id == chosen, ["row_id", "prediction"]].to_dict("records")
+    assert len(fits) == 2
+    for changes in ({"fold_recipe_id": "wrong"}, {"request_ids": ["outside"]}):
+        with pytest.raises(ValueError, match="published fold"):
+            protocol.evaluate_cv(dataset, features, factory, fold_numbers=[1], replay={**replay, **changes}, **args)
+    assert len(fits) == 2

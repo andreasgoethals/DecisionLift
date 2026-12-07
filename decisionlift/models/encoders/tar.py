@@ -20,9 +20,7 @@ from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, scalar, write_json
-from decisionlift.evaluations.common.protocol import shared_splits
 from decisionlift.features.extraction.text_embeddings import checkpoint_dir, encoder_config
-from decisionlift.features.pca.embedding_control import EmbeddingControl
 
 ENCODER_ID = "e5_small_v2_tar"  # Label-trained (TAR), not a frozen-encoder plug-in.
 PCA_SEED = 42  # Pinned multabench.constants.SEED; outer partitions keep the project seed.
@@ -164,6 +162,8 @@ def prepare(dataset, fold, *, execute=False):
             or not os.environ.get("SLURM_JOB_ID") or os.environ.get("SLURM_CLUSTER_NAME") != "mindwell"):
         raise RuntimeError("TAR training requires the reviewed Mindwell allocation")
     runtime["provider"] = "e5_tar"
+    from decisionlift.evaluations.common.protocol import shared_splits
+
     split = shared_splits(dataset, seed=cfg["random_seed"], folds=5)
     folder = paths.require_project_output(directory(dataset.metadata.dataset_id, fold))
     folder.parent.mkdir(parents=True, exist_ok=True)
@@ -264,10 +264,14 @@ def pca_path(dataset_id):
 
 def prepare_pca(dataset, fold):
     from decisionlift.evaluations.common.design import pca_grid
+    from decisionlift.evaluations.common.protocol import shared_splits
+
     split = shared_splits(dataset, seed=load_yaml("B3")["random_seed"], folds=5)
     body = read_bundle(dataset, split, fold)
     vectors, groups = vector_frame(dataset, fold, split["folds"][fold]["train"])
     for scope, components in pca_grid():
+        from decisionlift.features.pca.embedding_control import EmbeddingControl
+
         EmbeddingControl(None, groups, components=components, scope=scope, seed=PCA_SEED,
                          prepared_cache=pca_path(dataset.metadata.dataset_id), prepare=True,
                          embedding_artifacts=[body["artifact_id"]], encoded_missing=True, standardize=True).fit(vectors, None)
@@ -276,6 +280,7 @@ def prepare_pca(dataset, fold):
 def validate_dataset(dataset, *, fold_number=None):
     """B0 requires all outer adapters, their real runtime evidence and both PCA recipes."""
     from decisionlift.evaluations.common.design import pca_grid
+    from decisionlift.evaluations.common.protocol import shared_splits
     from decisionlift.features.pca import pca_cache
 
     split = shared_splits(dataset, seed=load_yaml("B3")["random_seed"], folds=5)
@@ -340,6 +345,8 @@ class TarControl:
             raise ValueError("TAR must use the exact outer training rows, with no inner refits")
         self.fold = matches[0]
         vectors, groups = self._features(x)
+        from decisionlift.features.pca.embedding_control import EmbeddingControl
+
         self.control = EmbeddingControl(
             self.estimator, groups, components=self.arm["pca_components"], scope=self.arm["pca_scope"],
             seed=PCA_SEED, prepared_cache=pca_path(self.dataset.metadata.dataset_id),

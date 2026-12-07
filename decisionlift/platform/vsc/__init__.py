@@ -13,6 +13,15 @@ from pathlib import Path
 
 
 # -- storage roots (stdlib only; paths.py calls these while importing) ---------------------
+def matches_environment(environ) -> bool:
+    keys = ("VSC_DATA", "VSC_SCRATCH_GPFS1", "VSC_PROJECT_ROOT", "VSC_STAGING_ROOT")
+    return any(environ.get(k) for k in keys) or environ.get("SLURM_CLUSTER_NAME") in {"mindwell", "wice"}
+
+
+def supports_publication_root(root: Path | None) -> bool:
+    return root is not None and root.as_posix().startswith("/gpfs") and "/project/" in root.as_posix()
+
+
 def on_cluster() -> bool:
     """True on a VSC node. `$VSC_DATA` is set by the site and by nothing else."""
     return bool(os.environ.get("VSC_DATA"))
@@ -87,10 +96,13 @@ def storage_policy_failures(cluster: str | None = None) -> list[str]:
     return preflight.storage_policy_failures(cluster)
 
 
-def reject_a100_allocation():
+def validate_accelerator():
     from decisionlift.platform.vsc import scheduling
 
     return scheduling.reject_a100_allocation()
+
+
+reject_a100_allocation = validate_accelerator
 
 
 def require_cpu_staging():

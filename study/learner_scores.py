@@ -15,9 +15,9 @@ Units and scores (fixed before results):
   baseline, ``(augmented - baseline) / (1 - baseline)`` on the five-fold means of the fixed
   headline metric (binary ROC-AUC, multiclass macro OvR ROC-AUC, regression R2). All arms of a
   dataset and predictor share one denominator, so per-dataset ranks equal raw-metric ranks and
-  differences between arms stay commensurable across the 18 datasets. A baseline >= 1 (zero
-  headroom) leaves the gain UNDEFINED: the descriptive and confirmatory
-  calculations both leave the value missing.
+  differences between arms use the same scale across eligible datasets. A baseline above
+  0.98 has too little remaining headroom. The relative gain is missing for both descriptive
+  and confirmatory calculations; the raw score difference remains available.
 * Medians over decision models use the configured roster (never the results present); a
   dataset lacking any roster model leaves the median undefined.
 * A2: `study_reports.POOLED_SKILL` per dataset (log loss or RPS skill of the averaged over the

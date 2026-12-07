@@ -48,7 +48,7 @@ def _compact(name: str) -> str | None:
 
 def learner_label(name: str) -> str:
     """One readable label per learner, reusing the project's predictor and model names."""
-    from decisionlift.reporting.group_b import _label
+    from study.notebook_views.group_b import _label
 
     fixed = {"baseline": "No-text baseline", "reference": "Canonical presentation",
              "always": "Always use", "never": "Never use"}

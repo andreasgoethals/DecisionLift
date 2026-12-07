@@ -5,7 +5,7 @@ import numpy as np
 
 from decisionlift.evaluations.common.design import pca_grid
 from decisionlift.reporting import layout, style
-from decisionlift.reporting.research import ENCODER_LABELS
+from study.notebook_views.research import ENCODER_LABELS
 
 # Endpoints fixed before comparative outcomes; fold spread stays descriptive.
 METRIC_VIEWS = {

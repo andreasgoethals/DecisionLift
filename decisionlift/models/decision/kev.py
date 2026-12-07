@@ -1,7 +1,6 @@
 """jaredpalmer/kev-27b (Jared Palmer): open-weight decision model `kev`."""
 
-from decisionlift.core.interfaces import Resources
-from decisionlift.models.decision._families import Extended
+from decisionlift.models.decision._families import DecisionResources, Extended
 
 MODEL = Extended(
     name="kev",
@@ -9,5 +8,5 @@ MODEL = Extended(
     version="af0e6d551bdc2cc724f3e9d7a8bee1cd4fb8f7bf",
     provider="Jared Palmer",
     order=8,
-    resources=Resources(cpus=14),
+    resources=DecisionResources(cpus=14),
 )

@@ -12,6 +12,7 @@ from decisionlift.platform.vsc.scheduling import require_cpu_staging
 
 @pytest.fixture
 def cpu_job(monkeypatch):
+    monkeypatch.setenv("DECISIONLIFT_PLATFORM", "decisionlift.platform.vsc")
     for key in ("SLURM_JOB_GPUS", "SLURM_STEP_GPUS", "SLURM_GPUS", "SLURM_GPUS_ON_NODE",
                 "SLURM_GPUS_PER_NODE", "SLURM_GPUS_PER_TASK"):
         monkeypatch.delenv(key, raising=False)

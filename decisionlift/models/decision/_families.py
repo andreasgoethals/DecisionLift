@@ -19,8 +19,17 @@ from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import canonical_json, file_sha256
 from decisionlift.features.questions.provider import QUESTION_ID
 
+
+@dataclass(frozen=True)
+class DecisionResources(Resources):
+    """Reviewed accelerator and base runtime for the built-in open checkpoints."""
+
+    gpu: str | None = "b200"
+    torch: str | None = "2.12.1"
+
+
 #: Large checkpoints: 14 CPU cores per GPU job (formerly the `LARGE` provider sets).
-LARGE = Resources(cpus=14)
+LARGE = DecisionResources(cpus=14)
 #: The newer PyTorch release of the Blackwell-era runtimes (formerly in runtime_profiles).
 NEW_TORCH = "2.14.0"
 
@@ -38,13 +47,15 @@ class DecisionPlugin:
     version: str
     provider: str
     order: int
-    resources: Resources = field(default_factory=Resources)
+    resources: Resources = field(default_factory=DecisionResources)
     kind: str = "open_weight"
     family: str = ""
+    probability_decimals: int | None = None
     #: Capability flags (`decisionlift.core.capabilities`); class-level, so no recorded field
     #: of the plug-in changes. A label-trained (adapted) decision model overrides `training`.
     training: ClassVar[str] = "zero_shot"
     capabilities: ClassVar[frozenset] = frozenset()
+    audit_runtime_assets: ClassVar[bool] = False
 
     @property
     def access(self) -> str:
@@ -78,6 +89,7 @@ class _RegistryAssets(DecisionPlugin):
 
 @dataclass(frozen=True)
 class Arena(DecisionPlugin):
+    audit_runtime_assets: ClassVar[bool] = True
     family: str = "arena"
 
     def counter(self):
@@ -107,6 +119,7 @@ class Arena(DecisionPlugin):
 
 @dataclass(frozen=True)
 class Frontier(DecisionPlugin):
+    audit_runtime_assets: ClassVar[bool] = True
     family: str = "frontier"
 
     def counter(self):
@@ -136,6 +149,7 @@ class Frontier(DecisionPlugin):
 
 @dataclass(frozen=True)
 class Glide(DecisionPlugin):
+    audit_runtime_assets: ClassVar[bool] = True
     family: str = "glide"
 
     def counter(self):
@@ -171,6 +185,7 @@ class Glide(DecisionPlugin):
 
 @dataclass(frozen=True)
 class Extended(_RegistryAssets):
+    audit_runtime_assets: ClassVar[bool] = True
     """h2o, sii, kev, decision3, nimble: staged publisher code behind `ExtendedRuntime`."""
 
     family: str = "extended"
@@ -208,6 +223,7 @@ class Liquid(_RegistryAssets):
 
 @dataclass(frozen=True)
 class LiquidMean(Liquid):
+    audit_runtime_assets: ClassVar[bool] = True
     """Liquid's native runner with the expected-direction `mean` score readout."""
 
     def counter(self):

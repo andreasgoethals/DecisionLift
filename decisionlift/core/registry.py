@@ -28,17 +28,21 @@ declared `order`, then the name. Discovery happens on first use and imports noth
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import importlib.metadata
 import importlib.util
 import os
 import pkgutil
 import sys
+from functools import lru_cache
 from pathlib import Path
+from types import ModuleType
 
 PACKAGES = {
     "datasets": ("decisionlift.datasets", "DATASET"),
     "decision": ("decisionlift.models.decision", "MODEL"),
+    "hosted": ("decisionlift.models.decision", "HOSTED_BACKEND"),
     "embedders": ("decisionlift.models.embedders", "EMBEDDER"),
     "encoders": ("decisionlift.models.encoders", "ENCODER"),
     "predictors": ("decisionlift.models.predictors", "PREDICTOR"),
@@ -102,19 +106,60 @@ def include_paths() -> list[Path]:
     return found
 
 
+@lru_cache(maxsize=2048)
+def _export_names(path: Path, mtime: int, size: int) -> frozenset[str]:
+    """Read declarations without importing backend libraries or running project scripts."""
+    tree = ast.parse(path.read_bytes(), filename=str(path))
+    names = set()
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            names.update(x.id for x in node.targets if isinstance(x, ast.Name))
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names.add(node.target.id)
+        elif isinstance(node, ast.ImportFrom):
+            names.update(a.asname or a.name for a in node.names)
+    return frozenset(names & ATTRIBUTES.keys())
+
+
+def _exports(path: Path) -> frozenset[str]:
+    st = path.stat()
+    return _export_names(path, st.st_mtime_ns, st.st_size)
+
+
 def _with_submodules(module) -> list:
     modules = [module]
-    if hasattr(module, "__path__"):
-        for info in pkgutil.walk_packages(module.__path__, module.__name__ + "."):
-            if not info.name.rsplit(".", 1)[-1].startswith("_"):
-                modules.append(_module(info.name))
+    for folder in getattr(module, "__path__", ()):
+        root = Path(folder)
+        for path in _plugin_files(root):
+            relative = path.relative_to(root).with_suffix("").parts
+            modules.append(_module(".".join((module.__name__, *relative))))
     return modules
+
+
+def _plugin_files(root: Path):
+    for folder, dirs, names in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if not d.startswith((".", "_"))
+                         and d not in {"build", "dist", "venv", "site-packages", "node_modules", "tests"})
+        for filename in sorted(names):
+            if (filename.endswith(".py") and not filename.startswith((".", "_"))
+                    and filename not in {"setup.py", "conftest.py"}):
+                path = Path(folder) / filename
+                if _exports(path):
+                    yield path
 
 
 def _load_file(path: Path, root: Path):
     tag = hashlib.sha256(str(root).encode()).hexdigest()[:10]
     relative = path.relative_to(root).with_suffix("").parts
-    name = ".".join(("decisionlift_include_" + tag, *relative))
+    prefix = "decisionlift_include_" + tag
+    for depth in range(len(relative)):
+        package_name = ".".join((prefix, *relative[:depth]))
+        if package_name not in sys.modules:
+            package = ModuleType(package_name)
+            package.__package__ = package_name
+            package.__path__ = [str(root.joinpath(*relative[:depth]))]
+            sys.modules[package_name] = package
+    name = ".".join((prefix, *relative))
     if name in sys.modules:
         return sys.modules[name]
     spec = importlib.util.spec_from_file_location(name, path)
@@ -135,12 +180,17 @@ def external_modules() -> list[tuple[str, object]]:
         found = []
         for entry in sorted(importlib.metadata.entry_points(group=ENTRY_POINT_GROUP), key=lambda e: e.name):
             origin = f"entry point {entry.name} ({entry.module})"
-            found += [(origin, m) for m in _with_submodules(_module(entry.module))]
+            if attr := getattr(entry, "attr", None):
+                symbol = attr.split(".")[-1]
+                if symbol not in ATTRIBUTES:
+                    raise ValueError(f"{origin}: use a module or one of its declared plug-in exports")
+                module = ModuleType(entry.module + "." + symbol)
+                setattr(module, symbol, entry.load())
+                found.append((origin, module))
+            else:
+                found += [(origin, m) for m in _with_submodules(_module(entry.module))]
         for root in include_paths():
-            for path in sorted(root.rglob("*.py")):
-                parts = path.relative_to(root).parts
-                if "__pycache__" in parts or any(p.startswith("_") for p in parts):
-                    continue
+            for path in _plugin_files(root):
                 found.append((f"include path {root}", _load_file(path, root)))
         _EXTERNAL = found
     return _EXTERNAL
@@ -152,6 +202,12 @@ def _add(found: dict, kind: str, plugin, origin: str) -> None:
     if name in found:
         raise ValueError(f"Two {kind} plug-ins share the name {name!r}: "
                          f"{_ORIGINS.get((kind, name), 'built in')} and {origin}")
+    if kind in CAPABILITY_KIND:
+        from decisionlift.core.capabilities import validate
+
+        problems = validate(plugin, CAPABILITY_KIND[kind])
+        if problems:
+            raise ValueError(f"{origin}: " + "; ".join(problems))
     found[name] = plugin
     _ORIGINS[(kind, name)] = origin
 
@@ -167,7 +223,11 @@ def discover(kind: str, *, refresh: bool = False) -> dict:
                 for info in pkgutil.iter_modules(package.__path__):
                     if info.ispkg or info.name.startswith("_"):
                         continue
-                    module = _module(f"{package_name}.{info.name}")
+                    fullname = f"{package_name}.{info.name}"
+                    spec = importlib.util.find_spec(fullname)
+                    if spec and spec.origin and spec.origin.endswith(".py") and attribute not in _exports(Path(spec.origin)):
+                        continue
+                    module = _module(fullname)
                     plugin = getattr(module, attribute, None)
                     if plugin is not None:
                         _add(found, kind, plugin, f"built in ({module.__name__})")
@@ -219,11 +279,12 @@ def select(*kinds: str, **flags) -> dict:
 
 def component(name: str, *kinds: str):
     """One model component by name among `kinds` (default: every model kind)."""
-    for kind in kinds or MODEL_KINDS:
-        found = discover(kind)
-        if name in found:
-            return found[name]
-    raise ValueError(f"Unknown component: {name}")
+    matches = [found[name] for kind in kinds or MODEL_KINDS if name in (found := discover(kind))]
+    if len(matches) > 1:
+        raise ValueError(f"Ambiguous component name {name!r} in the selected kinds")
+    if not matches:
+        raise ValueError(f"Unknown component: {name}")
+    return matches[0]
 
 
 # -- models ----------------------------------------------------------------------------------
@@ -318,30 +379,60 @@ def dataset(name: str):
     return _one("datasets", name, "dataset")
 
 
-def _collection():
-    collections = {id(d.collection): d.collection for d in discover("datasets").values()
-                   if getattr(d, "collection", None) is not None}
-    if len(collections) != 1:
-        raise ValueError("Catalogue access needs exactly one registered dataset collection")
-    return next(iter(collections.values()))
+def _collections() -> dict:
+    return {id(d.collection): d.collection for d in datasets().values()
+            if getattr(d, "collection", None) is not None}
+
+
+def _catalogues(method: str) -> dict:
+    collections = _collections()
+    docs = [getattr(c, method)() for c in collections.values()]
+    if len(docs) == 1:
+        return docs[0]
+    semantics = method == "semantics"
+    entries = {} if semantics else []
+    sources = {}
+    seen = set()
+    for collection, doc in zip(collections.values(), docs, strict=True):
+        if collection.name in sources:
+            raise ValueError(f"Duplicate dataset collection name {collection.name}")
+        sources[collection.name] = {k: v for k, v in doc.items() if k != "datasets"}
+        ids = list(doc["datasets"]) if semantics else [d["id"] for d in doc["datasets"]]
+        if len(set(ids)) != len(ids) or seen.intersection(ids):
+            raise ValueError("Duplicate dataset in registered collections")
+        seen.update(ids)
+        if semantics:
+            entries.update(doc["datasets"])
+        else:
+            entries.extend(doc["datasets"])
+    return {"collections": sources, "datasets": entries}
 
 
 def load_catalog(name: str = "datasets") -> dict:
     """The dataset catalogue document (the former datasets.yaml), from registered datasets."""
     if name != "datasets":
         raise ValueError(f"Unknown dataset catalogue {name!r}; datasets are registered modules")
-    return _collection().load_catalog()
+    return _catalogues("load_catalog")
 
 
 def semantics_catalog() -> dict:
     """Source-backed dataset meanings (the former dataset_semantics.yaml)."""
-    return _collection().semantics()
+    return _catalogues("semantics")
 
 
 def load_dataset(entry: dict, *, allow_download: bool = False):
     """Load one catalogue entry through the collection of its registered dataset."""
     plugin = discover("datasets").get(entry.get("id"))
-    collection = getattr(plugin, "collection", None) or _collection()
+    if plugin is None:
+        # Explicit entries also serve the synthetic qualification fixtures and pinned archives.
+        candidates = [c for c in _collections().values()
+                      if entry.get("collection") in (None, c.name)]
+        if len(candidates) != 1:
+            raise ValueError(f"Dataset {entry.get('id')!r} needs an unambiguous collection")
+        return candidates[0].load(entry, allow_download=allow_download)
+    collection = getattr(plugin, "collection", None)
+    if collection is None:
+        return plugin.load(allow_download=allow_download)
     return collection.load(entry, allow_download=allow_download)
 
 

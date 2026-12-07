@@ -25,5 +25,11 @@ class EmbedderPlugin:
     training: ClassVar[str] = "zero_shot"
 
 
+    def open_encoder(self, settings: dict):
+        from decisionlift.features.extraction.text_embeddings import E5Encoder
+
+        return E5Encoder(settings)
+
+
 #: Name before 4 December 2026.
 EncoderPlugin = EmbedderPlugin

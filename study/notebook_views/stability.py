@@ -14,7 +14,7 @@ from matplotlib.patches import Patch
 from matplotlib.ticker import PercentFormatter
 
 from decisionlift.reporting import layout, style
-from decisionlift.reporting.decision_diagnostics import _models, model_ticks
+from study.notebook_views.decision_diagnostics import _models, model_ticks
 
 DOT_COLOR = "#7A8794"
 
@@ -108,7 +108,7 @@ def sensitivity_by_dataset(flips, *, mode="joint", replay_max=None):
 
     ``flips`` is `group_a.flip_rate_by_dataset` (one request mode).
     """
-    from decisionlift.reporting.study import _ordered_datasets
+    from study.notebook_views.study import _ordered_datasets
 
     if flips.empty:
         return

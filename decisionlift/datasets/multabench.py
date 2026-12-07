@@ -77,7 +77,7 @@ class Collection:
     semantics_fields: dict
 
     def members(self) -> list:
-        return [d for d in registry.datasets().values() if d.collection is self]
+        return [d for d in registry.datasets().values() if getattr(d, "collection", None) is self]
 
     def catalog(self) -> dict:
         entries = [copy.deepcopy(d.catalog_entry) for d in self.members()]

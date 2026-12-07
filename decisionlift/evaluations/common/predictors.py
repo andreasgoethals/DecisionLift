@@ -12,18 +12,31 @@ import importlib
 import importlib.metadata
 import json
 import os
-import warnings
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from decisionlift.core import registry
 from decisionlift.core import registry as _registry
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import canonical_json, digest, scalar
-from decisionlift.models.predictors.checkpoint_paths import (
-    checkpoint_path,
-    verified_sha256,
+from decisionlift.models.predictors.backends import (
+    KUMO_RECIPE_COLUMNS as KUMO_RECIPE_COLUMNS,
+)
+from decisionlift.models.predictors.backends import (
+    KumoBackend as KumoBackend,
+)
+from decisionlift.models.predictors.backends import (
+    LightGBMBackend as LightGBMBackend,
+)
+from decisionlift.models.predictors.backends import (
+    _checkpoint as _checkpoint,
+)
+from decisionlift.models.predictors.backends import (
+    _limix_config as _limix_config,
+)
+from decisionlift.models.predictors.backends import (
+    _verify_assets as _verify_assets,
 )
 
 # Derived from the predictor plug-ins (decisionlift/models/predictors/), in their declared order.
@@ -37,8 +50,6 @@ STRING_CATEGORY_MODELS = tuple(n for n, p in _PLUGINS.items() if p.categories ==
 TEXT_MODELS = tuple(n for n, p in _PLUGINS.items() if p.family == "text")
 #: Predictors that never request a GPU.
 CPU_ONLY_MODELS = tuple(n for n, p in _PLUGINS.items() if p.cpu_only)
-#: Kumo's default recipe ``SelectColumns(500, method="first")`` per estimator.
-KUMO_RECIPE_COLUMNS = 500
 
 
 def predictor_settings_identity(settings):
@@ -134,15 +145,6 @@ def _is_datetime_column(series):
     return bool(pd.to_datetime(values, format="ISO8601", utc=True, errors="coerce").notna().all())
 
 
-def _checkpoint(settings, task):
-    pin = settings.get("checkpoints", {}).get(task, {})
-    if not pin.get("path") or not pin.get("sha256"):
-        raise ValueError(f"A staged checkpoint path and SHA256 are required for {task}")
-    path = checkpoint_path(pin["path"])
-    if not path.is_file() or verified_sha256(path) != pin["sha256"]:
-        raise ValueError("Checkpoint missing or SHA256 differs from the reviewed pin")
-    return str(path)
-
 
 def verify_runtime(settings):
     """Verify installed distributions without importing heavy dependencies."""
@@ -162,35 +164,6 @@ def verify_runtime(settings):
     return verified
 
 
-def _verify_assets(settings):
-    """Native-text encoders may open several cached files: every one needs a saved hash."""
-    assets = settings.get("assets", [])
-    if not assets:
-        raise ValueError("Native-text checkpoint and encoder assets need explicit staged hashes")
-    for pin in assets:
-        if not pin.get("path") or not pin.get("sha256"):
-            raise ValueError("Incomplete native-text asset pin")
-        path = checkpoint_path(pin["path"])
-        if not path.is_file() or verified_sha256(path) != pin["sha256"]:
-            raise ValueError("Native-text asset is missing or differs from its reviewed hash")
-
-
-def _limix_config(path):
-    """Use the publisher's V2 recipe, rejecting retrieval/context selection."""
-    value = json.loads(Path(path).read_text(encoding="utf-8"))
-    pipelines = value if isinstance(value, list) else value.get("pipelines", [])
-    if not pipelines:
-        raise ValueError("LimiX inference config must contain explicit pipelines")
-    for pipeline in pipelines:
-        if pipeline.get("retrieval_config", {}).get("use_retrieval", False):
-            raise ValueError("LimiX retrieval would violate the all-training-rows protocol")
-    if not isinstance(value, dict) or value.get("feature_encoder_mode") != "train_unknown_nan":
-        raise ValueError("LimiX V2 requires training-only train_unknown_nan category encoding")
-    if value.get("feature_view_strategy", "disabled") != "disabled":
-        raise ValueError(
-            "LimiX internal feature-view selection is outside the fixed-feature protocol"
-        )
-    return value
 
 
 def _backend(model_id, task, settings, encoder, n_train):
@@ -200,159 +173,6 @@ def _backend(model_id, task, settings, encoder, n_train):
     return registry.predictor(model_id).build(task, settings, encoder, n_train)
 
 
-class LightGBMBackend:
-    """LightGBM (CPU) with library defaults; native NaN and pandas-`category` handling.
-
-    LightGBM rejects feature names with JSON special characters, so columns are renamed
-    positionally (order and dtypes unchanged). `verbose=-1` only silences logging.
-    """
-
-    def __init__(self, task, settings, params):
-        lightgbm = importlib.import_module("lightgbm")
-        cls = lightgbm.LGBMRegressor if task == "regression" else lightgbm.LGBMClassifier
-        self.model = cls(
-            random_state=settings["seed"], n_jobs=settings["threads"], verbose=-1, **params
-        )
-
-    @staticmethod
-    def _frame(x):
-        frame = x.copy()
-        frame.columns = [f"f{i:05d}" for i in range(frame.shape[1])]
-        return frame
-
-    def fit(self, x, y):
-        self.model.fit(self._frame(x), np.asarray(y))
-        if hasattr(self.model, "classes_"):
-            self.classes_ = self.model.classes_
-        return self
-
-    def predict(self, x):
-        return self.model.predict(self._frame(x))
-
-    def predict_proba(self, x):
-        return self.model.predict_proba(self._frame(x))
-
-
-class KumoBackend:
-    """NVIDIA SDM adapter using all context rows and its default ensemble recipe.
-
-    Explicitly loads a local checkpoint without Hub access. Regression uses the mean
-    of its 999 predicted quantiles, a documented approximation to the predictive mean.
-
-    The default recipe keeps at most 500 columns per estimator (``SelectColumns(500)``
-    after category-count expansion), a recipe default rather than an architectural
-    limit. Inputs of at most 500 expanded columns use the unmodified default recipe.
-    Wider inputs (owner-approved 23 Nov 2026) get a copy of that recipe whose
-    ``SelectColumns.max_columns`` equals the expanded width, as the publisher's own
-    ``max_columns`` wrapper parameter does, so every estimator sees every column. The
-    deviation is recorded as a ``kumo_max_columns_override`` fit warning.
-    """
-
-    def __init__(self, task, settings, categorical_columns=()):
-        import sdm
-        import torch
-
-        self.torch, self.sdm = torch, sdm
-        self.settings, self.task = settings, task
-        self.categorical_columns = set(categorical_columns)
-        torch.manual_seed(settings["seed"])
-        kind = "regression" if task == "regression" else "classification"
-        self.model = sdm.models.KumoTabular(
-            task=kind,
-            size=settings.get("size", "large"),
-            pretrained=False,
-            device=settings["device"],
-        )
-        state = torch.load(
-            _checkpoint(settings, task), map_location=settings["device"], weights_only=True
-        )
-        self.model.models[sdm.Task(kind)].load_state_dict(state)
-        self.model.eval()
-
-    def _table(self, frame, target=False):
-        stypes = {c: "categorical" if c in self.categorical_columns else "numerical" for c in frame}
-        if target and self.task != "regression":
-            stypes = {c: "categorical" for c in frame}
-        return self.sdm.TableTensor.from_pandas(
-            frame.reset_index(drop=True), stypes=stypes, device=self.settings["device"]
-        )
-
-    def _recipe(self, width):
-        """None (the untouched default) up to 500 columns; otherwise a widened copy."""
-        if width <= KUMO_RECIPE_COLUMNS:
-            return None
-        recipe = self.model.default_recipe()
-        selectors = [
-            p for p in recipe.features.modules()
-            if isinstance(p, self.sdm.processing.SelectColumns)
-        ]
-        if len(selectors) != 1 or selectors[0].max_columns != KUMO_RECIPE_COLUMNS:
-            raise ValueError("Kumo default recipe no longer has one SelectColumns(500); review the override")
-        selectors[0].max_columns = width
-        return recipe
-
-    def fit(self, x, y):
-        # AddCategoryCounts(min_cardinality=50) adds one column per categorical column whose
-        # fitted vocabulary (missing excluded) exceeds 50 values.
-        extra_counts = sum(x[c].nunique(dropna=True) > 50 for c in self.categorical_columns)
-        width = int(x.shape[1] + extra_counts)
-        self.recipe_ = self._recipe(width)
-        self.max_columns_override_ = width if self.recipe_ is not None else None
-        if self.recipe_ is not None:
-            warnings.warn(
-                f"kumo_max_columns_override={width}: SelectColumns(500) widened to all "
-                f"{width} expanded columns per estimator",
-                UserWarning,
-                stacklevel=2,
-            )
-        self.classes_ = np.unique(y) if self.task != "regression" else None
-        self.x_, self.y_ = (
-            self._table(x),
-            self._table(pd.DataFrame({"__target__": np.asarray(y)}), target=True),
-        )
-        return self
-
-    def _predict(self, x):
-        torch = self.torch
-        # Batching queries leaves the complete training context intact.
-        pieces = []
-        batch = self.settings.get("prediction_batch_size", 256)
-        for start in range(0, len(x), batch):
-            generator = torch.Generator(device=self.settings["device"]).manual_seed(
-                self.settings["seed"]
-            )
-            with (
-                torch.inference_mode(),
-                torch.autocast(
-                    device_type="cuda",
-                    dtype=torch.float16,
-                    enabled=self.settings["device"].startswith("cuda"),
-                ),
-            ):
-                out = self.model(
-                    x_context=self.x_,
-                    y_context=self.y_,
-                    x_query=self._table(x.iloc[start : start + batch]),
-                    num_estimators=self.settings.get("num_estimators", 8),
-                    generator=generator,
-                    # Nothing extra is passed for inputs within the default 500 columns.
-                    **({} if self.recipe_ is None else {"recipe": self.recipe_}),
-                )
-            values = out.numerical.float().cpu().numpy()
-            if self.task != "regression":
-                names = list(out.columns[self.sdm.Stype.numerical])
-                values = values[:, [names.index(str(int(c))) for c in self.classes_]]
-            pieces.append(values)
-        return np.concatenate(pieces)
-
-    def predict_proba(self, x):
-        return self._predict(x)
-
-    def predict(self, x):
-        values = self._predict(x)
-        if self.task == "regression":
-            return values.mean(axis=1)
-        return self.classes_[values.argmax(axis=1)]
 
 
 class PredictorAdapter:
@@ -370,7 +190,7 @@ class PredictorAdapter:
         reason = unsupported_classes(self.model_id, self.metadata.task_type, len(self.metadata.classes))
         if reason:
             raise ValueError(reason)
-        if self.model_id in MAIN_MODELS and set(x.columns) & set(self.metadata.text_columns):
+        if registry.predictor(self.model_id).family == "main" and set(x.columns) & set(self.metadata.text_columns):
             raise ValueError("Original text cannot enter a numeric feature arm")
         self.encoder_ = FoldInput().fit(x)
         self.encoder_.text_columns_ = list(self.metadata.text_columns)
@@ -390,7 +210,7 @@ class PredictorAdapter:
         else:
             # Preserve source row alignment, especially for native-text models using pd.concat.
             labels = pd.Series(
-                y.to_numpy() if self.model_id in TEXT_MODELS else encoded_y,
+                y.to_numpy() if registry.predictor(self.model_id).family == "text" else encoded_y,
                 index=converted.index,
                 name=y.name,
             )
@@ -399,14 +219,14 @@ class PredictorAdapter:
         return self
 
     def _input(self, x):
-        if self.model_id in TEXT_MODELS:
+        if registry.predictor(self.model_id).family == "text":
             if list(x.columns) != self.encoder_.columns_:
                 raise ValueError("Original feature schema changed")
             return x.copy()
         return self.encoder_.transform(
             x,
-            strings=self.model_id in STRING_CATEGORY_MODELS,
-            categories=self.model_id in CATEGORY_DTYPE_MODELS,
+            strings=registry.predictor(self.model_id).categories == "strings",
+            categories=registry.predictor(self.model_id).categories == "dtype",
         )
 
     def _limix(self, x):
@@ -428,7 +248,7 @@ class PredictorAdapter:
         if self.model_id == "limix_2":
             return self._limix(x)
         output = np.asarray(self.model_.predict_proba(self._input(x)))
-        if self.model_id in TEXT_MODELS:
+        if registry.predictor(self.model_id).family == "text":
             order = [canonical_json(scalar(v)) for v in self.model_.classes_]
             wanted = [canonical_json(v) for v in self.metadata.classes]
             if set(order) != set(wanted):
@@ -446,11 +266,10 @@ def estimator_factory(model_id, metadata, settings, *, allow_model_runs=False):
     if paths.on_vsc() and not os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Predictor execution on VSC requires a compute allocation")
     if settings.get("device", "cpu").startswith("cuda"):
-        from decisionlift.core.platform import reject_a100_allocation
+        from decisionlift.core.platform import validate_accelerator
 
-        reject_a100_allocation()
-    if model_id not in MAIN_MODELS + TEXT_MODELS:
-        raise ValueError("Predictor is outside the approved roster")
+        validate_accelerator()
+    registry.predictor(model_id)  # Validate the selected component before touching its runtime.
     verify_runtime(settings)
     # All model downloads are a separate explicit staging step, never CV side effects.
     os.environ["HF_HUB_OFFLINE"] = "1"

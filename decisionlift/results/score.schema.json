@@ -40,7 +40,10 @@
      "status": {"enum": ["ok", "error", "skipped"]},
      "metrics": {"type": "object", "additionalProperties": {"type": ["number", "null"]}},
      "per_fold": {"type": "array"},
-     "ci": {"type": "object"}
+     "ci": {"type": "object"},
+     "source": {"type": "object", "additionalProperties": false, "required": ["table", "row", "sha256"],
+                "properties": {"table": {"type": "string", "minLength": 1}, "row": {"type": "integer", "minimum": 0},
+                               "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}
     }
    }
   },
@@ -50,6 +53,8 @@
    "required": ["gpu_seconds", "requests", "tokens", "hardware"],
    "properties": {
     "gpu_seconds": {"type": ["number", "null"], "minimum": 0},
+    "wall_seconds": {"type": ["number", "null"], "minimum": 0},
+    "cpu_seconds": {"type": ["number", "null"], "minimum": 0},
     "requests": {"type": ["integer", "null"], "minimum": 0},
     "tokens": {"type": ["integer", "null"], "minimum": 0},
     "hardware": {"type": ["string", "null"]}

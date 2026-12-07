@@ -88,7 +88,7 @@ def plan(providers, *, reuse=()):
         token_dependencies = [provider + "_stage"]
         if provider in {"liquid_lfm3", "glide", "mammoth", "drex_max", "knowline", "sieve"}:
             token_dependencies = list(dict.fromkeys([*token_dependencies, ready]))
-        steps.extend(token_plan(provider, root, dependencies=token_dependencies))
+        steps.extend(token_plan(provider, root, dependencies=token_dependencies, cluster=cpu_cluster()))
         steps.append(
             dict(
                 name=provider + "_scratch",

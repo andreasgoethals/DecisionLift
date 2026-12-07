@@ -9,6 +9,7 @@ framework on a workstation or a CI runner, not for reproducing the cluster campa
 from __future__ import annotations
 
 import contextlib
+import os
 import subprocess
 from pathlib import Path
 
@@ -26,7 +27,12 @@ def scratch_root() -> Path | None:
 
 
 def configured_root() -> Path | None:
-    return None
+    value = os.environ.get("DECISIONLIFT_DURABLE_ROOT") or os.environ.get("DECISIONLIFT_PROJECT_ROOT")
+    return Path(value).expanduser().resolve() if value else None
+
+
+def supports_publication_root(root: Path | None) -> bool:
+    return root is not None and root.is_absolute()
 
 
 def check_if_present():
@@ -37,8 +43,11 @@ def storage_policy_failures(cluster: str | None = None) -> list[str]:
     return []
 
 
-def reject_a100_allocation():
+def validate_accelerator():
     return None
+
+
+reject_a100_allocation = validate_accelerator
 
 
 def require_cpu_staging():
@@ -71,7 +80,7 @@ def control_runtime_marker() -> str:
 
 
 def require_export_allocation(study: str) -> None:
-    return None
+    raise RuntimeError(f"{study} requires the configured Mindwell CPU allocation to read the full research stores")
 
 
 def executor(kind: str = "batch"):

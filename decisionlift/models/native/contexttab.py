@@ -24,7 +24,7 @@ def _column_attention_forward(forward):
 
 def build(task, settings, encoder, n_train):
     classification, suffix, seed, device, params = common(task, settings)
-    from decisionlift.evaluations.common.predictors import _verify_assets
+    from decisionlift.models.predictors.backends import _verify_assets
     _verify_assets(settings)
     cls = getattr(importlib.import_module("sap_rpt_oss"), "SAP_RPT_OSS_" + suffix)
     if not settings.get("checkpoint_filename"):

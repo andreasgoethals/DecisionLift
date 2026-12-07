@@ -569,7 +569,7 @@ def _a0_status(exports):
     from decisionlift.core.utils.serialization import digest
     from decisionlift.evaluations.A.geometry_study import check_pilot, geometry_protocol
     from decisionlift.evaluations.common.cohorts import cohort_key, decision_roster
-    from decisionlift.reporting.overview import _export
+    from study.notebook_views.overview import _export
 
     cfg, main = load_yaml("A3"), load_yaml("B1")
     roster = decision_roster()
@@ -606,7 +606,7 @@ def study_status(exports=None):
     """
     import pandas as pd
 
-    from decisionlift.reporting.overview import STAGES, _b0_status, _export, _read
+    from study.notebook_views.overview import STAGES, _b0_status, _export, _read
 
     exports = export_status() if exports is None else exports
 

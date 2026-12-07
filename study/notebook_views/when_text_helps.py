@@ -12,7 +12,7 @@ import numpy as np
 from matplotlib.lines import Line2D
 
 from decisionlift.reporting import layout, style
-from decisionlift.reporting.group_b import (
+from study.notebook_views.group_b import (
     LETTERS,
     MARKERS,
     PREDICTORS,

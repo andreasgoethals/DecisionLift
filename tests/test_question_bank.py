@@ -22,7 +22,7 @@ from decisionlift.features.questions.question_bank import (
 )
 from decisionlift.features.questions.requests import build_requests
 from decisionlift.features.stores.cache import ResponseCache
-from decisionlift.reporting.catalog_inspection import dataset_example
+from study.notebook_views.catalog_inspection import dataset_example
 
 
 @pytest.fixture
@@ -138,7 +138,7 @@ def test_gallery_uses_exact_row_text_all_groups_and_no_true_target(dataset, monk
 def test_short_examples_use_only_the_selected_question_bank_members(dataset, monkeypatch):
     from types import SimpleNamespace
 
-    from decisionlift.reporting import inspection
+    from study.notebook_views import inspection
 
     cfg = load_config("feature_creation")
     cfg["dataset_selection"]["exclude"] = ["removed"]

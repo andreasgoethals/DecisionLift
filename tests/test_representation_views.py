@@ -6,8 +6,8 @@ import pytest
 from decisionlift.evaluations.B.representation_views import decision_vs_embedding
 from decisionlift.evaluations.common.design import pca_grid
 from decisionlift.reporting import style
-from decisionlift.reporting.decision_comparison import LABELS
-from decisionlift.reporting.paired import MODES
+from study.notebook_views.decision_comparison import LABELS
+from study.notebook_views.paired import MODES
 
 
 def fixture_folds():

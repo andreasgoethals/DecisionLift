@@ -29,9 +29,9 @@ def gpu_profile(name=None, *, runtime=None):
     if name not in profiles:
         raise ValueError("Unknown GPU scheduling profile")
     profile = dict(profiles[name])
-    from decisionlift.core.utils.paths import durable_project_override
+    from decisionlift.platform.vsc.storage_config import configured_root
 
-    project = durable_project_override()
+    project = configured_root()
     if project:
         project = project.as_posix()
         project_path = PurePosixPath(project)
@@ -48,6 +48,9 @@ def gpu_profile(name=None, *, runtime=None):
     root = profile.get("staging_root")
     if profile.get("storage_mode") == "scratch_mirror":
         scratch = os.environ.get("VSC_SCRATCH_GPFS1") or profile.get("scratch_root")
+        # A workstation can render a portable plan before it has a VSC allocation.
+        if not scratch and not (os.environ.get("VSC_DATA") or os.environ.get("SLURM_JOB_ID")):
+            scratch = "/gpfs1/scratch/ALLOCATION"
         if not scratch:
             raise ValueError(
                 "VSC_SCRATCH_GPFS1 or the configured native GPFS scratch root is required"
@@ -78,9 +81,9 @@ def gpu_profile(name=None, *, runtime=None):
 
 def cpu_cluster():
     """CPU jobs use the filesystem native to their explicitly selected authority."""
-    from decisionlift.core.utils.paths import durable_project_override
+    from decisionlift.platform.vsc.storage_config import configured_root
 
-    root = durable_project_override()
+    root = configured_root()
     return "mindwell" if root and root.as_posix().startswith("/gpfs") else "wice"
 
 

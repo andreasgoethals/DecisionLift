@@ -3,12 +3,15 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import replace
+from math import sqrt
 from pathlib import Path
+from statistics import NormalDist
 
 import numpy as np
 import pandas as pd
 
 from decisionlift.core import registry
+from decisionlift.core.utils.serialization import digest
 from decisionlift.results import store
 from decisionlift.results.schema import (
     Component,
@@ -47,13 +50,28 @@ def _is_numeric(series: pd.Series) -> bool:
     return pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series)
 
 
-class Codec:
-    """Lossless rows of one export table <-> configurations of per-component records.
+def flip_interval(table: str, metrics: dict) -> dict:
+    """Wilson interval for one variant's observed flip probability among unique-argmax requests."""
+    if table not in {"effects", "mode_effects"}:
+        return {}
+    n = metrics.get("unique_argmax_pairs")
+    rate = metrics.get("flip_rate")
+    if n in (None, 0) and rate is None:
+        return {}
+    if (n is None or n != int(n) or n <= 0 or rate is None or not 0 <= rate <= 1
+            or abs(n * rate - round(n * rate)) > 1e-6):
+        raise ValueError(f"{table}: flip rate and eligible request count disagree")
+    z = NormalDist().inv_cdf(0.975)
+    denominator = 1 + z * z / n
+    center = (rate + z * z / (2 * n)) / denominator
+    width = z * sqrt(rate * (1 - rate) / n + z * z / (4 * n * n)) / denominator
+    return {"flip_rate": {"lower": 0.0 if rate == 0 else max(0.0, center - width),
+                          "upper": 1.0 if rate == 1 else min(1.0, center + width),
+                          "level": 0.95, "method": "wilson", "unit": "eligible_request"}}
 
-    Numeric columns become metrics; boolean and text columns (including the key columns) go
-    into the configuration's single `per_fold` entry with the source table and row position,
-    so rows rebuild in their original order without parsing configuration names.
-    """
+
+class Codec:
+    """Bind each numeric measurement to an exact row of its checksummed source table."""
 
     def __init__(self, table: str, component_column: str, dataset_column: str, arm, feature_set=None):
         self.table, self.component_column, self.dataset_column = table, component_column, dataset_column
@@ -62,23 +80,40 @@ class Codec:
     def encode(self, frame: pd.DataFrame):
         frame = frame.reset_index(drop=True)
         numeric = [c for c in frame.columns if _is_numeric(frame[c])]
-        booleans = [c for c in frame.columns if pd.api.types.is_bool_dtype(frame[c])]
         for i, row in enumerate(frame.to_dict("records")):
-            entry = {"source": self.table, "row": i}
-            entry.update({c: _text(row[c]) for c in frame.columns if c not in numeric})
-            entry["_bool"] = booleans
-            entry["_array"] = [c for c in frame.columns if isinstance(row[c], np.ndarray)]
+            source = {"table": self.table, "row": i,
+                      "sha256": digest({name: _text(value) for name, value in row.items()})}
             metrics = {c: _num(row[c]) for c in numeric}
             arm = self.arm(row)
             feature_set = self.feature_set(row) if self.feature_set else None
             yield (row[self.component_column], row[self.dataset_column]), Configuration(
                 arm=arm, predictor=None, feature_set=feature_set, status="ok", metrics=metrics,
-                per_fold=[entry], ci={})
+                source=source, ci=flip_interval(self.table, metrics))
 
-    def decode(self, records, columns, dtypes) -> pd.DataFrame:
+    def decode(self, records, source_frame: pd.DataFrame) -> pd.DataFrame:
+        columns, dtypes = source_frame.columns, source_frame.dtypes
+        source_rows = source_frame.to_dict("records")
+        numeric = [name for name in columns if _is_numeric(source_frame[name])]
         rows = []
+        seen = set()
         for record in records:
             for c in record.configurations:
+                if c.source is not None and c.source["table"] == self.table:
+                    pos = c.source["row"]
+                    if pos in seen or not 0 <= pos < len(source_rows):
+                        raise ValueError(f"{self.table}: invalid or duplicate source row {pos}")
+                    seen.add(pos)
+                    original = source_rows[pos]
+                    if (digest({k: _text(v) for k, v in original.items()}) != c.source["sha256"]
+                            or (original[self.component_column], original[self.dataset_column]) !=
+                               (record.component.name, record.dataset.name)
+                            or c.arm != self.arm(original)
+                            or c.feature_set != (self.feature_set(original) if self.feature_set else None)
+                            or c.metrics != {name: _num(original[name]) for name in numeric}
+                            or (c.ci and c.ci != flip_interval(self.table, c.metrics))):
+                        raise ValueError(f"{self.table}: score or source row {pos} differs from its export")
+                    rows.append((pos, {**original, **c.metrics}))
+                    continue
                 if not c.per_fold or not isinstance(c.per_fold[0], dict) or c.per_fold[0].get("source") != self.table:
                     continue
                 entry = dict(c.per_fold[0])
@@ -134,10 +169,19 @@ class Builder:
     def __init__(self, suite: str, evaluation: str, receipt: dict, export_relative: str):
         self.suite, self.evaluation = suite, evaluation
         self.version = registry.evaluation(evaluation).version()
+        from decisionlift.core.utils.config import load_yaml
+
         run = receipt.get("run") or {}
+        evidence = load_yaml("historical_sources")["exports"].get(receipt["sha256"], {})
+        if evidence and (evidence["evaluation"], evidence["origin"]) != (evaluation, receipt.get("origin")):
+            raise ValueError("Historical source evidence belongs to a different export job")
+        known_commit = evidence.get("export_commit")
+        if known_commit and run.get("commit") not in (None, known_commit):
+            raise ValueError("Recorded Git revision differs from the native export evidence")
+        source_versions = {key: evidence[key] for key in ("source_sha256", "dataset_compute_commit") if key in evidence}
         self.provenance = Provenance(
-            commit=str(run.get("commit") or "unknown"),
-            versions={evaluation: self.version, "export_schema": receipt["schema"],
+            commit=str(run.get("commit") or known_commit or "unknown"),
+            versions={evaluation: self.version, "export_schema": receipt["schema"], **source_versions,
                       **{f"run:{k}": v for k, v in (run.get("versions") or {}).items()}},
             created=receipt["created_utc"], job_ids=[str(receipt.get("origin", "")).rpartition(":")[2]],
             artifact_checksums={export_relative: receipt["sha256"]})
@@ -264,7 +308,7 @@ def convert_a1(suite, checks: list) -> list[ScoreRecord]:
     rebuilt = summary_long("answer_preference", "joint").pivot_table(index=["metric", "dataset_id"], columns="provider",
                                                                      values="value").round(3)
     assert_equal("A1 answer preference per dataset and model (section 4)", _sort(original), _sort(rebuilt), checks)
-    rebuilt_quality = quality_codec.decode(records, quality.columns, quality.dtypes)
+    rebuilt_quality = quality_codec.decode(records, quality)
     assert_equal("A1 quality table rebuilt row for row", quality.reset_index(drop=True), rebuilt_quality, checks)
     assert_equal("A1 stand-alone score summary (section 5)", zero_shot.summary_table(quality),
                  zero_shot.summary_table(rebuilt_quality), checks)
@@ -277,7 +321,7 @@ def convert_a1(suite, checks: list) -> list[ScoreRecord]:
     rebuilt_gap = calib[calib.metric.eq("overconfidence")].pivot_table(index="dataset_id", columns="provider",
                                                                        values="value").round(4)
     assert_equal("A1 mean confidence minus accuracy (section 5)", _sort(gap), _sort(rebuilt_gap), checks)
-    rebuilt_inventory = inventory_codec.decode(records, inventory.columns, inventory.dtypes)
+    rebuilt_inventory = inventory_codec.decode(records, inventory)
     assert_equal("A1 feature inventory rebuilt row for row", inventory.reset_index(drop=True), rebuilt_inventory, checks)
 
     def blocks(table):
@@ -285,7 +329,7 @@ def convert_a1(suite, checks: list) -> list[ScoreRecord]:
                 .agg(["sum", "size"]))
     assert_equal("A1 complete feature blocks per model (section 1)", blocks(inventory), blocks(rebuilt_inventory), checks)
     profile_codec = Codec("model_profile", "provider", "dataset_id", lambda r: "model_profile")
-    rebuilt_profile = profile_codec.decode(records, profile_all.columns, profile_all.dtypes).drop(columns="dataset_id")
+    rebuilt_profile = profile_codec.decode(records, profile_all).drop(columns="dataset_id")
     assert_equal("A1 model profile incl. GPU-hours per 1,000 requests (section 2)", profile.reset_index(drop=True),
                  rebuilt_profile, checks)
     missing = sorted(set(roster) - {r.component.name for r in records})
@@ -344,7 +388,9 @@ def _attach_a1_response_bias(records, comparison, checks):
         if extra:
             old = record.provenance
             provenance = replace(old, versions={**old.versions, f"run:{section}": run_versions[section],
-                                                f"{section}:export_schema": receipt["schema"]},
+                                                f"{section}:export_schema": receipt["schema"],
+                                                **({f"{section}:commit": receipt["run"]["commit"]}
+                                                   if (receipt.get("run") or {}).get("commit") else {})},
                                  job_ids=list(dict.fromkeys([*old.job_ids, job])),
                                  artifact_checksums={**old.artifact_checksums, artifact: receipt["sha256"]})
             record = replace(record, configurations=(*record.configurations, *extra), provenance=provenance)
@@ -352,7 +398,7 @@ def _attach_a1_response_bias(records, comparison, checks):
     for table, codec in codecs.items():
         original = frames[table]
         assert_equal(f"A1 response bias {table} rebuilt row for row", original.reset_index(drop=True),
-                     codec.decode(result, original.columns, original.dtypes), checks)
+                     codec.decode(result, original), checks)
     return result
 
 
@@ -407,11 +453,11 @@ def convert_a2(suite, checks: list) -> list[ScoreRecord]:
             metrics={"skill": _num(row["skill"])}, per_fold=[], ci={}))
     records = builder.records()
 
-    rebuilt = {name: codec.decode(records, frames[name].columns, frames[name].dtypes) for name, codec in codecs.items()}
+    rebuilt = {name: codec.decode(records, frames[name]) for name, codec in codecs.items()}
     for name in codecs:
         assert_equal(f"A2 {name} rebuilt row for row", frames[name].reset_index(drop=True), rebuilt[name], checks)
     assert_equal("A2 historical_0a rebuilt row for row", in_suite.reset_index(drop=True),
-                 hist_codec.decode(records, in_suite.columns, in_suite.dtypes), checks)
+                 hist_codec.decode(records, in_suite), checks)
     effects, rebuilt_effects = frames["mode_effects"], rebuilt["mode_effects"]
     assert_equal("A2 largest original-vs-replay distance (section 2)",
                  float(effects.loc[effects.variant.str.startswith("repeat"), "mean_tv"].max()),
@@ -516,8 +562,8 @@ def convert_a3(suite, checks: list) -> list[ScoreRecord]:
                                                "fields", "undefined_fields")}, per_fold=[], ci={}))
     records = builder.records()
 
-    rebuilt = comparison_codec.decode(records, comparisons.columns, comparisons.dtypes)
-    rebuilt_references = reference_codec.decode(records, references.columns, references.dtypes)
+    rebuilt = comparison_codec.decode(records, comparisons)
+    rebuilt_references = reference_codec.decode(records, references)
     assert_equal("A3 comparisons rebuilt row for row", comparisons.reset_index(drop=True), rebuilt, checks)
     assert_equal("A3 encoder references rebuilt row for row", references.reset_index(drop=True), rebuilt_references, checks)
     for metric, section in (("spearman", "2"), ("neighbour_overlap", "3")):

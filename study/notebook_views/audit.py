@@ -13,7 +13,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from decisionlift.reporting import layout, style
-from decisionlift.reporting.study import _ordered_datasets
+from study.notebook_views.study import _ordered_datasets
 
 STATUS_COLORS = {
     "complete": style.EVIDENCE_MARKS["observed"], "observed": style.EVIDENCE_MARKS["observed"],

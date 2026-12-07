@@ -10,8 +10,9 @@ import pytest
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.evaluations.common import gains as group_b
 from decisionlift.evaluations.common import inference
-from decisionlift.reporting import critical_difference, style
+from decisionlift.reporting import style
 from study import learner_scores
+from study.notebook_views import critical_difference
 
 matplotlib.use("Agg")
 

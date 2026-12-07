@@ -10,7 +10,10 @@
     summaries   layer 3: Parquet and CSV summary tables rebuilt from the records
 """
 
-from decisionlift.results.schema import (  # noqa: F401
+__all__ = ["SCHEMA", "Component", "Configuration", "Cost", "DatasetRef", "MergeError",
+           "Provenance", "SchemaError", "ScoreRecord", "validate"]
+
+from decisionlift.results.schema import (
     SCHEMA,
     Component,
     Configuration,

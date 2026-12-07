@@ -1,8 +1,7 @@
 """B3: label-trained alternatives (label-trained encoders and label-trained classifiers).
 
-The plan iterates over EVERY registered label-trained encoder (`registry.encoders()`), each
-fitted inside every outer training partition through its `fit` interface (TAR today; an
-adapted decision model later), plus a label-trained classifier on every registered embedder.
+The published plan pins its encoders. The exploratory registered cohort fits each matching
+representation on the outer training partition and includes classifier probes on its frozen embedders.
 """
 
 from __future__ import annotations
@@ -11,11 +10,11 @@ from decisionlift.evaluations.common import spec
 from decisionlift.evaluations.common.spec import EvaluationSpec
 
 
-def plan() -> dict:
+def plan(cohort: str = "all") -> dict:
     """Registered components plus the B3 arms of the campaign plan (configs only)."""
     from decisionlift.evaluations.common.campaign import benchmark_plan
 
-    arms = [arm for arm in benchmark_plan() if arm["phase"] == "B3"]
+    arms = [arm for arm in benchmark_plan(cohort=cohort) if arm["phase"] == "B3"]
     return {**EVALUATION.components(), "arms": arms}
 
 
@@ -23,10 +22,12 @@ EVALUATION = EvaluationSpec(
     name="B3",
     group="B",
     test_folds=spec.benchmark_test_folds,
+    reexecute=spec.refit_benchmark_fold,
     title="B3: label-trained alternatives (TAR and label-trained classifiers)",
     selects=(spec.DATASETS, spec.ZERO_SHOT_DECISION, spec.ZERO_SHOT_EMBEDDERS, spec.LABEL_TRAINED,
              spec.PREDICTORS),
     entry_points=("decisionlift.evaluations.common.campaign",),
+    entry_args=("--phase", "B3"),
     order=23,
     planner=lambda: plan(),
 )

@@ -92,6 +92,12 @@ class ToyEmbedder:
     access = "open_weight"
     training = "zero_shot"
 
+    def open_encoder(self, settings):
+        return self
+
+    def embed(self, texts):
+        return [[float(len(text))] * self.dimension for text in texts]
+
 
 EMBEDDER = ToyEmbedder()
 '''
@@ -210,7 +216,8 @@ def test_a_toy_dataset_and_decision_model_are_discovered_and_pass_the_gates(plug
     assert "BIN_TEXT_TOY_REVIEWS" not in registry.datasets(selected=True)
     assert registry.decision_model("toy_decider").hidden_states.dimension == 8
     for gate in ("0", "A0"):
-        assert registry.evaluation(gate).plan() == {"problems": []}
+        assert not registry.evaluation(gate).plan()["problems"]
+    assert "toy_decider" in registry.evaluation("0").plan()["registered_outside_release"]
     assert "toy_decider" in registry.evaluation("A1").components()["decision"]
 
 
@@ -231,10 +238,12 @@ def test_a_toy_embedder_and_label_trained_encoder_enter_b2_and_b3_without_dispat
     plugin_folder("embedders", "toy_embedder", TOY_EMBEDDER)
     plugin_folder("encoders", "toy_adapted_decider", TOY_ENCODER)
     assert checks.run(("embedders", "encoders")) == []
+    from decisionlift.evaluations.B import B2, B3
     from decisionlift.evaluations.common import features
 
-    b2 = registry.evaluation("B2").plan()
-    b3 = registry.evaluation("B3").plan()
+    assert "toy_embedder" not in {a.get("encoder") for a in B2.plan()["arms"]}
+    b2 = B2.plan("registered")
+    b3 = B3.plan("registered")
     assert "toy_embedder" in b2["embedders"] and "toy_adapted_decider" in b3["label_trained"]
     b2_embedders = {a.get("encoder") for a in b2["arms"] if a["feature_set"] in features.EMBEDDING_FEATURE_SETS}
     assert "toy_embedder" in b2_embedders
@@ -341,7 +350,9 @@ def test_a_label_trained_decision_model_enters_b3_and_leaves_b1(plugin_folder):
     assert "toy_lora_decider" in registry.evaluation("B3").components()["label_trained"]
     assert "toy_lora_decider" not in registry.evaluation("B1").components()["decision"]
     assert "toy_lora_decider" not in design.decision_providers("all")
-    arms = registry.evaluation("B3").plan()["arms"]
+    from decisionlift.evaluations.B.B3 import plan
+
+    arms = plan("registered")["arms"]
     assert "toy_lora_decider" in {a.get("encoder") for a in arms if a["feature_set"] == features.TAR}
 
 
@@ -388,7 +399,7 @@ def _assert_toys_registered():
     assert registry.evaluation("X1").components()["decision"][-1] == "toy_decider"
     assert suites.load("toy-suite").evaluations == ("X1",)
     assert checks.run(KINDS) == []
-    assert registry.evaluation("0").plan() == {"problems": []}
+    assert registry.evaluation("0").plan()["problems"] == []
 
 
 def test_include_path_plugins_via_the_environment(tmp_path, monkeypatch, clean_registry):
@@ -416,7 +427,7 @@ def test_include_path_plugins_end_to_end_through_the_cli(tmp_path):
     assert {"name": "toy-suite"} in listing["suites"]
     gate = subprocess.run([sys.executable, "-m", "decisionlift", "--include", str(folder), "run", "0", "--plan"],
                           cwd=paths.REPO_ROOT, env=env, capture_output=True, text=True, check=True)
-    assert json.loads(gate.stdout) == {"problems": []}
+    assert json.loads(gate.stdout)["problems"] == []
 
 
 def test_entry_point_plugins_from_an_installed_distribution(tmp_path, monkeypatch, clean_registry, capsys):

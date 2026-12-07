@@ -110,10 +110,10 @@ def probe(python, sentinel=None):
 
     code = (
         "import json,sys,os,platform,importlib.metadata as m; from pathlib import Path; "
-        "import src; import importlib.util; "
+        "import importlib.util; pkg=__import__('decisionlift' if importlib.util.find_spec('decisionlift') else 'src'); "
         "torch=__import__('torch') if importlib.util.find_spec('torch') else None; "
         "print('DECISIONLIFT_RUNTIME='+json.dumps(dict(python=platform.python_version(),"
-        "prefix=sys.prefix, source=str(Path(src.__file__).resolve()), "
+        "prefix=sys.prefix, source=str(Path(pkg.__file__).resolve()), "
         "torch_cuda=torch.version.cuda if torch else None, "
         "project_visible=(Path(os.environ['DECISIONLIFT_STAGING_ROOT'])/'DecisionLift/checkpoints').is_dir(), "
         "sentinel_visible=Path(sys.argv[1]).exists() if sys.argv[1] else False, "
@@ -133,7 +133,8 @@ def probe(python, sentinel=None):
         raise ValueError("Container must use Python 3.12")
     if not runtime["project_visible"]:
         raise ValueError("Container cannot access PROJECT checkpoints")
-    if Path(runtime["source"]).parent != (paths.REPO_ROOT / "src").resolve():
+    if Path(runtime["source"]).resolve() not in {(paths.REPO_ROOT / name / "__init__.py").resolve()
+                                                for name in ("decisionlift", "src")}:
         raise ValueError("Container imports a different project checkout")
     return runtime
 
