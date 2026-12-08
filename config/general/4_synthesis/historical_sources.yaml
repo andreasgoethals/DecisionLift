@@ -42,3 +42,15 @@ exports:
       '11917447_15': 9365b6677a99abcc77407eb1f08e74146c4504d7fdfa79f996f1e6f755698bae
       '11917447_16': 1b2a6775dfbfe29dac668f1fde0c9bc024b54de3171a6606debb176acdc8c7db
       '11917447_17': 530214419b2e4e54b3cad0848f8cc612b67ef384d53dfea0d131bba57956b746
+# Gate records converted from acceptance receipts that recorded no Git revision.
+# `commit` is the explicit, documented revision such a record carries (never "unknown");
+# the receipt's own source identity stays in provenance.versions.source_sha256.
+gates:
+  '0':
+    commit: 092040e82b2c97f39f1a2da9722df7d82defdf1e
+    basis: >-
+      The Experiment 0 acceptance receipts (reviewed 30 October 2026 in Slurm approval jobs)
+      identify their frozen source by SHA-256 (validation_identity.source_sha256) but record
+      no Git revision, and none is recoverable from their evidence. The records carry the
+      revision that first registered these receipts as score records (4 December 2026),
+      marked provenance.origin = historical_conversion.
