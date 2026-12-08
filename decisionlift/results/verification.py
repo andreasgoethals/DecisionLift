@@ -52,6 +52,24 @@ def checksum_problems(record, cache: dict, *, required=False, evidence=None, che
     return problems, checked
 
 
+def provenance_problems(record) -> list[str]:
+    """Every record names its 40-hex source commit; a native one also a clean working tree.
+
+    Records converted from historical exports (`origin: historical_conversion`) may lack the
+    working-tree state, because the exporting job did not record it. Metric ranges are part
+    of schema validation (`decisionlift.results.metrics.METRIC_RANGES`).
+    """
+    import re
+
+    provenance = record.provenance
+    problems = []
+    if not re.fullmatch(r"[0-9a-f]{40}", str(provenance.commit)) or provenance.commit == "0" * 40:
+        problems.append(f"provenance commit {provenance.commit!r} is not a 40-hex source revision")
+    if provenance.origin != "historical_conversion" and provenance.dirty is not False:
+        problems.append("a native record needs provenance.dirty = false (a clean source checkout)")
+    return problems
+
+
 def verify_submission(record, suite, predictions: Path, *, labels=None) -> list[str]:
     """Independently check new public scores, including export-based evaluations."""
     import re
@@ -134,6 +152,7 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
                     problems.append(f"component revision differs from the registered {revisions[record.component.name]!r}")
             if any(c.status == "ok" for c in record.configurations) and not record.provenance.artifact_checksums:
                 problems.append("a measured result requires checksummed evidence")
+        problems += provenance_problems(record)
         if records_only:
             if problems:
                 invalid.add(path)

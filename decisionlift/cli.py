@@ -427,6 +427,16 @@ def _collect(args) -> int:
     return 0
 
 
+def _fetch(args) -> int:
+    from decisionlift.results import fetch
+
+    suite = suites.load(args.suite)
+    count = fetch.fetch(suite, Path(args.root), artifacts=args.artifacts, revision=args.revision, repo=args.repo,
+                        force=args.force)
+    print(f"{count} verified files of {suite.name} installed under {Path(args.root) / suite.name}")
+    return 0
+
+
 def verify_records(root: Path, suite_name: str | None, component: str | None, artifacts_root: Path | None,
                    labels=None, *, records_only: bool = False) -> tuple[int, int, list[str]]:
     from decisionlift.results import verification
@@ -551,7 +561,7 @@ def _report(args) -> int:
         from decisionlift.reporting.site import build
         from decisionlift.results.summaries import load
 
-        print(build(load(suite.name, Path(args.root)), Path(args.site)))
+        print(build(load(suite.name, Path(args.root)), Path(args.site), hub=suite.hub))
         return 0
     from decisionlift.reporting import benchmark
 
@@ -642,6 +652,13 @@ def parser() -> argparse.ArgumentParser:
     p = commands.add_parser("collect", help="rebuild summary tables from score records")
     p.add_argument("--suite", default=suites.DEFAULT)
     p.set_defaults(handler=_collect)
+    p = commands.add_parser("fetch", help="download and verify a published result bundle (huggingface_hub)")
+    p.add_argument("--suite", default=suites.DEFAULT)
+    p.add_argument("--artifacts", action="store_true", help="also fetch the content-addressed evidence and artifacts")
+    p.add_argument("--revision", default=None, help="dataset revision (default: latest)")
+    p.add_argument("--repo", default=None, help="dataset repo id (default: the suite's hub.dataset)")
+    p.add_argument("--force", action="store_true", help="replace local files that differ from the bundle")
+    p.set_defaults(handler=_fetch)
     p = commands.add_parser("verify", help="check score records and recompute them from predictions")
     p.add_argument("path", nargs="?", default=None, help="record root (default --root)")
     p.add_argument("--suite", default=None)
