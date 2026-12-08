@@ -25,7 +25,7 @@ def checks_plan() -> dict:
     for name in sorted(roster):
         model = installed.get(name)
         declaration = pins.get(name, {})
-        if model is None or (model.model, model.version) != (declaration.get("model"),
+        if model is None or (model.model, model.revision) != (declaration.get("model"),
                                                             declaration.get("revision") or declaration.get("version")):
             problems.append(f"{name}: release declaration and installed checkpoint differ")
     return {"problems": problems, "registered_outside_release": sorted(set(installed) - roster),

@@ -17,8 +17,8 @@ import threading
 import types
 import urllib.request
 
+from decisionlift.core.registry import checkpoint_pins
 from decisionlift.core.utils import paths
-from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.features.questions.provider import semantic_question
@@ -66,7 +66,7 @@ def vendor_files():
 
 def asset_urls(provider):
     model, revision = MODELS[provider]
-    cfg = load_yaml("extractors")["candidates"][provider]
+    cfg = checkpoint_pins(provider)
     if (cfg["model"], cfg["revision"]) != (model, revision):
         raise ValueError("Unreviewed decision checkpoint")
     urls = {n: f"https://huggingface.co/{model}/resolve/{revision}/{n}" for n in (*COMMON, *EXTRA[provider])}
@@ -148,7 +148,7 @@ class Counter(HistoricalCounter):
         manifest = verify_assets(provider, self.folder)
         self.tokenizer = AutoTokenizer.from_pretrained(self.folder, local_files_only=True, trust_remote_code=False)
         self.tokenizer.model_max_length = sys.maxsize
-        self.limit = load_yaml("extractors")["candidates"][provider]["context_tokens"]
+        self.limit = checkpoint_pins(provider)["context_tokens"]
         if self.limit != LIMIT:
             raise ValueError("Unreviewed context policy")
         if provider == "mammoth":

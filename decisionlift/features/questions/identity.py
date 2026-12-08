@@ -18,9 +18,10 @@ def bind_provider(request, provider, catalog):
     if candidate["enabled"] is not False:
         raise ValueError("Candidate inference must remain disabled")
     original = json.loads(request.settings_json)
-    if provider == "jev":
+    if original.get("provider") == provider:
+        # The request was built for this (hosted) provider: keep its identity, check the pins.
         if (candidate["model"], candidate["version"]) != (original["model"], original["version"]):
-            raise ValueError("Jev catalog and request model pins disagree")
+            raise ValueError(f"{provider} catalog and request model pins disagree")
         return request
     settings = {
         "provider": provider,

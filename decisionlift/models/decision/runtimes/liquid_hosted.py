@@ -21,26 +21,29 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
-import urllib.error
-import urllib.request
 from datetime import UTC, date, datetime
 from uuid import uuid4
 
+from decisionlift.core.interfaces import CredentialSpec
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import canonical_json, digest, write_json
-from decisionlift.features.extraction.auth import credential_present, read_api_key
 from decisionlift.features.extraction.extraction import (
-    AccountCreditError,
     RateGate,
-    RejectedRetryable,
     ReleaseNotDispatched,
     campaign_limits,
 )
 from decisionlift.features.questions.provider import LIQUID_ULTRA, QUESTION_ID, semantic_question
 from decisionlift.features.questions.requests import IntendedRequest, require_nonempty_text
 from decisionlift.features.questions.templates import TEMPLATE_VERSION
+from decisionlift.models.decision.hosted import key_resolution as _credentials
+from decisionlift.models.decision.hosted.client import (  # noqa: F401 (historical names)
+    HostedAPIError,
+    HostedClient,
+    UrllibHttp,
+)
+from decisionlift.models.decision.hosted.client import error_code as _error_code  # noqa: F401
+from decisionlift.models.decision.hosted.client import retry_after as _retry_after  # noqa: F401
 
 PROVIDER = LIQUID_ULTRA
 MAPPING_VERSION = "liquid-decisions-systemone-v2"
@@ -48,6 +51,9 @@ LEGACY_MAPPING_VERSION = "liquid-decisions-systemone-v1"
 DOCUMENTED_MODELS = frozenset({"d1.2-ultra"})
 CREDENTIAL_ENV = "LIQUID_API_KEY"
 LOCAL_CREDENTIAL_PATH = paths.REPO_ROOT / "secrets/liquid.local.json"
+#: LIQUID_API_KEY, then DECISIONLIFT_LIQUID_ULTRA_API_KEY, DECISIONLIFT_SECRETS_FILE and the
+#: ignored local file (`credentials` module docstring).
+CREDENTIALS = CredentialSpec(provider=PROVIDER, env_var=CREDENTIAL_ENV, local_file="secrets/liquid.local.json")
 PILOT_AUTHORIZATION_STAGE = "liquid_ultra_pilot_authorization"
 PILOT_ACCEPTANCE_STAGE = "liquid_ultra_pilot"
 READINESS_FLAGS = (
@@ -64,13 +70,11 @@ OVERLOAD_STATUSES = frozenset({429, 503})
 CREDIT_CODES = frozenset({"insufficient_quota"})
 
 
-class LiquidAPIError(RuntimeError):
+class LiquidAPIError(HostedAPIError):
     """A non-success response. The provider's free-form message is never retained."""
 
     def __init__(self, status, code=None):
-        super().__init__(f"Liquid API returned HTTP {status}")
-        self.status = status if type(status) is int else None
-        self.code = code if isinstance(code, str) and code.isidentifier() else None
+        super().__init__(status, code, "Liquid")
 
 
 def candidate(catalog=None):
@@ -144,7 +148,7 @@ def api_preview(request):
 
 
 def credentials_available():
-    return credential_present(CREDENTIAL_ENV, LOCAL_CREDENTIAL_PATH)
+    return _credentials.present(CREDENTIALS, local_path=LOCAL_CREDENTIAL_PATH)
 
 
 def readiness(cand, *, full=False):
@@ -203,41 +207,6 @@ class LiquidContextEnvelope:
             raise ValueError("Request exceeds the documented per-question text ceiling; no truncation")
 
 
-class UrllibHttp:
-    """Minimal stdlib transport; tests inject a fake with the same `request` method."""
-
-    def __init__(self, timeout=60):
-        self.timeout = timeout
-
-    def request(self, method, url, headers, body=None):
-        req = urllib.request.Request(url, data=body, headers=headers, method=method)
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as response:  # noqa: S310
-                return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read()
-        except urllib.error.HTTPError as exc:
-            return exc.code, {k.lower(): v for k, v in (exc.headers or {}).items()}, exc.read()
-
-    def close(self):
-        pass
-
-
-def _error_code(body):
-    try:
-        error = json.loads(body).get("error")
-    except (ValueError, AttributeError, TypeError):
-        return None
-    code = error.get("code") if isinstance(error, dict) else None
-    return code.lower() if isinstance(code, str) else None
-
-
-def _retry_after(headers):
-    try:
-        delay = float(headers.get("retry-after"))
-    except (TypeError, ValueError):
-        return None
-    return delay if math.isfinite(delay) and delay >= 0 else None
-
-
 class CatalogCheckedReply(dict):
     """The unmodified decision response with separately retained model-list observations."""
 
@@ -246,12 +215,17 @@ class CatalogCheckedReply(dict):
         self.release_evidence = release_evidence
 
 
-class LiquidTransport:
+class LiquidTransport(HostedClient):
     """Refuses before reading a key unless every gate passes; never retries internally.
 
     Unbilled model-list reads bracket each new decision. The decision response names
     the model but does not identify a release or immutable weights.
     """
+
+    provider_label = "Liquid"
+    credentials = CREDENTIALS
+    credit_codes = CREDIT_CODES
+    error_class = LiquidAPIError
 
     def __init__(self, cand, *, allow_network=False, http=None):
         if allow_network is not True:
@@ -259,20 +233,19 @@ class LiquidTransport:
         require_ready(cand)
         if paths.on_vsc():
             raise RuntimeError("Hosted Liquid runs locally; credentials never go to VSC")
+        super().__init__(allow_network=allow_network, http=http)
         self.model, self.version = cand["model"], cand["version"]
         self.endpoint, self.models_endpoint = cand["endpoint"], cand["models_endpoint"]
         self.overload_unbilled = cand["live_extraction"].get("overload_rejections_unbilled_verified") is True
-        self.http = http or UrllibHttp()
-        self._headers = {
-            "Authorization": "Bearer " + read_api_key(CREDENTIAL_ENV, LOCAL_CREDENTIAL_PATH),
-            "Content-Type": "application/json",
-        }
+        # 429/503 become retryable only after a pilot verified they are unbilled.
+        self.retryable_statuses = OVERLOAD_STATUSES if self.overload_unbilled else frozenset()
+        self.authorize(local_path=LOCAL_CREDENTIAL_PATH)
         self.release = self._served_release()
         if f"{self.model}@{self.release}" != self.version:
             raise ValueError("The served release differs from the pinned version; review before any call")
 
     def _served_release(self):
-        status, _, body = self.http.request("GET", self.models_endpoint, dict(self._headers))
+        status, _, body = self.http.request("GET", self.models_endpoint, self.headers())
         if status != 200:
             raise LiquidAPIError(status, _error_code(body))
         models = json.loads(body).get("models")
@@ -293,9 +266,7 @@ class LiquidTransport:
             raise ReleaseNotDispatched("Could not verify the catalog release before dispatch") from exc
         if before != self.release:
             raise ReleaseNotDispatched("Catalog release changed before dispatch")
-        status, headers, raw = self.http.request(
-            "POST", self.endpoint, dict(self._headers), canonical_json(body).encode("utf-8")
-        )
+        status, headers, raw = self.post(body)
         if status == 200:
             # Parse errors propagate as ambiguous: the call may have been billed.
             response = json.loads(raw)
@@ -310,16 +281,7 @@ class LiquidTransport:
                 "before_release": before, "after_release": after, "after_error": failure,
                 "matches_pin": before == after == self.release,
             })
-        code = _error_code(raw)
-        if status == 402 or code in CREDIT_CODES:
-            raise AccountCreditError(http_status=status)
-        if status in OVERLOAD_STATUSES and self.overload_unbilled:
-            raise RejectedRetryable("Rate or capacity rejection", retry_after_seconds=_retry_after(headers))
-        raise LiquidAPIError(status, code)
-
-    def close(self):
-        if callable(getattr(self.http, "close", None)):
-            self.http.close()
+        self.raise_for_status(status, headers, raw)
 
 
 def dataset_store(dataset_id):

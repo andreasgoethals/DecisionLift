@@ -21,6 +21,25 @@ from decisionlift.features.questions.provider import response_features
 from decisionlift.features.questions.requests import IntendedRequest
 from decisionlift.features.stores.inputs import _read_set, iter_prepared_inputs
 
+#: The reviewed A2 presentation studies executed by built-in intervention plug-ins
+#: (`decisionlift.evaluations.A.interventions`); the replay study is their baseline.
+BUILT_IN_STUDIES = ("wording", "option_order", "field_order")
+
+
+def intervention(name):
+    """A registered intervention plug-in (built-in or external)."""
+    from decisionlift.core.registry import discover
+
+    found = discover("interventions").get(name)
+    if found is None and name in BUILT_IN_STUDIES:
+        # The reviewed studies always run their built-in plug-in, even under a narrowed registry.
+        import importlib
+
+        found = importlib.import_module(f"decisionlift.evaluations.A.interventions.{name}").INTERVENTION
+    if found is None:
+        raise KeyError(name)
+    return found
+
 
 def replay_names(variants):
     """Unchanged executions, in numeric order, from the frozen sample."""
@@ -50,8 +69,7 @@ def extension_handlers(studies):
 def a2_studies() -> dict:
     """The A2 study registry (config/A/A2.yaml `studies`), in declared order."""
     studies = load_yaml("A2")["studies"]
-    supported = {"replay": None, "wording": None, "option_order": "reverse_options_only",
-                 "field_order": "reverse_fields_only"}
+    supported = {"replay": None, **{n: intervention(n).transformation for n in BUILT_IN_STUDIES}}
     extensions = extension_handlers(studies)
     for name, settings in studies.items():
         if name in extensions and name not in supported:
@@ -119,6 +137,7 @@ def sample(path, dataset, limit):
             raise ValueError("Reviewed sentences differ from the frozen bank or each other")
         handlers = extension_handlers(cfg["studies"])
         candidates = {name: [] for name in handlers}
+        field_order, option_order = intervention("field_order"), intervention("option_order")
         all_ids, field = {}, []
         for n, key, text in db.execute(
             "SELECT input_no,payload_sha256,text_json FROM unique_inputs WHERE input_set_id=?",
@@ -129,7 +148,7 @@ def sample(path, dataset, limit):
             for name, handler in handlers.items():
                 if handler.eligible(question, fields):
                     candidates[name].append(key)
-            if len(fields) >= 2:
+            if field_order.eligible(question, fields):
                 field.append(key)
 
     def draw(keys, stream):
@@ -155,7 +174,7 @@ def sample(path, dataset, limit):
             variants += [f"repeat_{n + 1}" for n in range(cfg["studies"]["replay"]["additional_repeats_after_reference"])]
         if key in words:
             variants += list(factors["wording"])
-            if question["kind"] == "choice":
+            if option_order.eligible(question, None):
                 variants += list(factors["option_order"])
         if key in fields:
             variants += list(factors["field_order"])
@@ -169,19 +188,10 @@ def intervene(original, variant, wording, *, studies=None):
     q = payload["question"]
     if q["text"] != wording["original"]:
         raise ValueError("Reference sentence differs from its reviewed original")
-    if variant.startswith("paraphrase_"):
-        q["text"] = wording[variant]
-    elif variant == "field_order":
-        text = payload["state"]["text"]
-        if len(text) < 2:
-            raise ValueError("Field order requires two observed fields")
-        payload["state"]["text"] = dict(reversed(list(text.items())))
-    elif variant == "option_order":
-        if q["kind"] != "choice":
-            raise ValueError("Option order requires multiclass")
-        q["allowed_answers"].reverse()
-        if "answer_descriptions" in q:
-            q["answer_descriptions"].reverse()
+    if variant.startswith(intervention("wording").variant_prefix):
+        payload = intervention("wording").transform(payload, text=wording[variant])
+    elif variant in BUILT_IN_STUDIES:
+        payload = intervention(variant).transform(payload)
     elif variant != "original":
         studies = a2_studies() if studies is None else studies
         if variant in {f"repeat_{i+1}" for i in range(studies["replay"]["additional_repeats_after_reference"])}:
@@ -193,68 +203,27 @@ def intervene(original, variant, wording, *, studies=None):
     return payload
 
 
+def _counter_model(counter):
+    """The decision model whose runtime produced `counter`, if it is registered."""
+    from decisionlift.core import registry
+
+    return registry.discover("decision").get(getattr(counter, "provider", None))
+
+
 def arena_inputs(counter, payload):
-    from decisionlift.features.questions.provider import semantic_question
-    from decisionlift.features.questions.requests import require_nonempty_text
+    from decisionlift.models.decision.runtimes.presentation import arena_inputs as native
 
-    require_nonempty_text(payload)
-    from decisionlift.features.questions.provider import QUESTION_ID
-
-    state, q = payload["state"], semantic_question(payload["question"])
-    questions = {QUESTION_ID: q}
-    if counter.provider == "knowline":
-        _, prompts, _ = counter.engine._render(state, questions, False)
-        return [counter.tokenizer.encode(prompts[QUESTION_ID][0], add_special_tokens=False)]
-    st, ins, opts, _ = counter.model_type.encode(counter.renderer, state, questions)
-    inputs = []
-    orders = [opts]
-    if counter.policy["orders"] == 2 and q["type"] == "choice" and q.get("permute") is not False:
-        n = len(opts[0]) // 2
-        orders.append([opts[0][n:] + opts[0][:n]])
-    for order in orders:
-        units = counter.model_type.units(counter.renderer, st, ins, order,
-                                      counter.policy["reads"], counter.policy["reread_max"])
-        inputs.extend(u[0] for u in units)
-    return inputs
-
+    return native(counter, payload, engine_render=getattr(_counter_model(counter), "engine_render", False))
 
 
 def model_input(counter, payload):
-    if getattr(counter, "provider", None) in {"knowline", "sieve"}:
-        return digest(arena_inputs(counter, payload))
-    if hasattr(counter, "prepare"):
-        return digest(counter.prepare(payload)["ids"])
-    if getattr(counter, "provider", None) in {"cloudflare", "intern"}:
-        from decisionlift.features.questions.provider import QUESTION_ID, semantic_question
+    """Digest of the exact native input; each decision model declares its own (`native_input`)."""
+    from decisionlift.core.interfaces import DecisionModel
 
-        body = {
-            "state": payload["state"],
-            "questions": {QUESTION_ID: semantic_question(payload["question"])},
-        }
-        if counter.provider == "cloudflare":
-            import sys
-
-            encoded = counter.renderer["encode_record"](
-                counter.tokenizer, body, max_length=sys.maxsize
-            )
-            return digest(list(encoded.input_ids))
-        compiled = counter.renderer["compile_row"](counter.renderer["validate_request"](body))
-        ids = counter.tokenizer.apply_chat_template(
-            compiled.messages,
-            tokenize=True,
-            add_generation_prompt=False,
-            enable_thinking=False,
-            add_vision_id=True,
-            return_dict=False,
-        )
-        return digest(list(ids))
-    parts = counter.render_parts(payload)
-    return digest(
-        [
-            counter.tokenizer(s, add_special_tokens=special, truncation=False)["input_ids"]
-            for s, special in parts
-        ]
-    )
+    model = _counter_model(counter)
+    if model is None:  # An unregistered runtime: the generic prepared-ids / render-parts digest.
+        return DecisionModel.native_input(None, counter, payload)
+    return model.native_input(counter, payload)
 
 
 def readout(request, response, variant, *, studies=None):
@@ -264,8 +233,8 @@ def readout(request, response, variant, *, studies=None):
     studies = a2_studies() if studies is None else studies
     if studies.get(variant, {}).get("handler"):
         return extension_handlers(studies)[variant].align(probabilities)
-    if variant == "option_order":
-        probabilities.reverse()
+    if variant in BUILT_IN_STUDIES:
+        return intervention(variant).align(probabilities)
     return probabilities
 
 
@@ -288,11 +257,14 @@ def effect(reference, result, regression):
 
 
 def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=False):
+    from decisionlift.core import registry
+    from decisionlift.core.interfaces import HostedDecisionModel
     from decisionlift.evaluations.A.hosted_robustness import HostedReplay
     from decisionlift.features.catalog import SELF_HOSTED
     from decisionlift.features.extraction.self_hosted import SelfHostedClient
 
-    hosted = provider == "jev" and isinstance(client, HostedReplay)
+    hosted = (isinstance(registry.discover("decision").get(provider), HostedDecisionModel)
+              and isinstance(client, HostedReplay))
     if archive_audit and (not pilot or acceptance is not None or provider != "strands" or not paths.on_vsc()):
         raise ValueError("A full archive audit requires a native Strands diagnostic")
     if provider not in SELF_HOSTED and not hosted:

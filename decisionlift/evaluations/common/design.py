@@ -107,7 +107,7 @@ def decision_versions(providers):
         if candidate is None:
             component = decision_model(provider)
             candidate = {**getattr(component, "checkpoint_settings", {}),
-                         "model": component.model, "version": component.version,
+                         "model": component.model, "version": component.revision,
                          "delivery": "self_hosted" if component.access == "open_weight" else "hosted"}
         version = candidate.get("revision") or candidate.get("version")
         model = candidate.get("model")

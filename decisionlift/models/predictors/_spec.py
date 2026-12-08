@@ -15,6 +15,9 @@ class PredictorPlugin:
     `family`: main (structured inputs) or text (raw text,
     end-to-end). `categories`: how categorical columns reach it, `dtype` (pandas category,
     training-fold vocabulary) or `strings` (typed JSON); None for text systems.
+    `weight_license`: the licence of downloaded weights that are not under an OSI-approved
+    licence (None: OSI-licensed or no pretrained weights; "unverified": not yet checked).
+    It is metadata only and does not enter `revision`.
     """
 
     name: str
@@ -26,6 +29,7 @@ class PredictorPlugin:
     max_classes: int | None = None
     release_revision: str | None = None
     runtime_settings: dict | None = None
+    weight_license: str | None = None
     #: Capability flags (`decisionlift.core.capabilities`): every predictor and native system
     #: runs locally and is fitted on the training labels of each fold (through `build`).
     access: ClassVar[str] = "open_weight"

@@ -23,7 +23,6 @@ from decisionlift.core.utils.serialization import canonical_json, digest
 from decisionlift.core.utils.timing import TimingJournal
 from decisionlift.features.extraction.spending import committed_for_admission, register_policy
 from decisionlift.features.questions.provider import (
-    LIQUID_ULTRA,
     api_preview,
     pinned_jev_model,
     response_features,
@@ -390,14 +389,14 @@ class DatasetExtractor:
 
     def evaluate(self, request):
         settings = json.loads(request.settings_json)
-        needs_catalog = False
-        if settings.get("provider") == LIQUID_ULTRA:
-            from decisionlift.models.decision.runtimes.liquid_hosted import (
-                MAPPING_VERSION,
-                catalog_matches,
-            )
+        # A backend may require per-reply release evidence (hosted Liquid's model-list check).
+        from decisionlift.core.registry import discover
 
-            needs_catalog = settings.get("api_mapping_version") == MAPPING_VERSION
+        backend = discover("hosted").get(settings.get("provider"))
+        catalog_matches = getattr(backend, "release_check", None)
+        checked = getattr(backend, "release_checked_mappings", None)
+        needs_catalog = callable(catalog_matches) and (
+            checked is None or settings.get("api_mapping_version") in checked)
         cached = self.cache.get(request, kind="verified_response")
         if cached is not None:
             if needs_catalog:

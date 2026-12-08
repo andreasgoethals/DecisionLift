@@ -23,13 +23,21 @@ import pandas as pd
 
 from decisionlift.core.utils import paths
 
-#: Hosted store folders under data/ and the model a pinned version must report.
-#: Jev pins "1.14.0" and reports "jev-1.14.0"; Liquid pins "d1.2-ultra@<release_date>"
-#: (decisionlift.models.decision.runtimes.liquid_hosted) and its response reports only "d1.2-ultra".
-HOSTED_PROVIDERS = {
-    "jev": ("jev_cache", lambda version: f"jev-{version}"),
-    "liquid_ultra": ("liquid_ultra_cache", lambda version: str(version).split("@", 1)[0]),
-}
+#: The report's default provider; another provider's report also names itself.
+DEFAULT_PROVIDER = "jev"
+
+
+def hosted_providers() -> dict:
+    """Hosted backends that declare version evidence (`HostedBackend.provenance`)."""
+    from decisionlift.core.registry import discover
+
+    return {n: b.provenance for n, b in discover("hosted").items() if getattr(b, "provenance", None)}
+
+
+def __getattr__(name):
+    if name == "HOSTED_PROVIDERS":
+        return {n: (p.store, p.reported_model) for n, p in hosted_providers().items()}
+    raise AttributeError(name)
 
 
 def _stores(root: Path):
@@ -41,27 +49,18 @@ def _version_status(provider, requested_model, requested_version, reported):
         return "model_unreported"
     if not requested_version:
         return "request_unpinned"
-    expected = HOSTED_PROVIDERS[provider][1](requested_version)
-    if provider == "jev":
-        from decisionlift.features.questions.provider import pinned_jev_model
-
-        try:
-            pinned_jev_model({"version": requested_version, "model": expected})
-        except ValueError:
-            return "request_unpinned"
-    elif provider == "liquid_ultra":
-        from decisionlift.models.decision.runtimes.liquid_hosted import pinned_version_ok
-
-        if not pinned_version_ok(expected, requested_version):
-            return "request_unpinned"
+    spec = hosted_providers()[provider]
+    expected = spec.reported_model(requested_version)
+    if not spec.pinned(expected, requested_version):
+        return "request_unpinned"
     if reported != expected or (requested_model is not None and requested_model != reported):
         return "mismatch"
-    # The Liquid decision reply names the model; catalog observations are separate evidence.
-    return "model_matches_release_unreported" if provider == "liquid_ultra" else "match"
+    return spec.match_status
 
 
-def version_ledger(root: Path | None = None, provider: str = "jev") -> pd.DataFrame:
-    folder, _ = HOSTED_PROVIDERS[provider]
+def version_ledger(root: Path | None = None, provider: str = DEFAULT_PROVIDER) -> pd.DataFrame:
+    spec = hosted_providers()[provider]
+    folder = spec.store
     root = Path(root) if root is not None else paths.jev_cache_path(folder)
     rows = []
     for store in _stores(root):
@@ -98,7 +97,7 @@ def version_ledger(root: Path | None = None, provider: str = "jev") -> pd.DataFr
                 rows.append({"dataset_id": store.stem, "kind": kind, "requested_version": requested,
                              "requested_model": model, "reported_model": reported, "responses": count,
                              **({"catalog_release_evidence": json.loads(catalog) if catalog else None}
-                                if provider == "liquid_ultra" else {}),
+                                if spec.catalog_evidence else {}),
                              "first_response_utc": first, "last_response_utc": last,
                              "version_status": status, "version_mismatch": status == "mismatch"})
     return pd.DataFrame(rows)
@@ -178,10 +177,10 @@ def version_drift(replays: pd.DataFrame, root: Path | None = None) -> pd.DataFra
     return pd.DataFrame(rows)
 
 
-def report(provider: str = "jev") -> dict:
+def report(provider: str = DEFAULT_PROVIDER) -> dict:
     ledger = version_ledger(provider=provider)
-    # Replay rounds exist only for Jev's saved robustness suites.
-    replays = replay_evidence() if provider == "jev" else pd.DataFrame()
+    # Replay rounds exist only for the saved robustness suites (Jev).
+    replays = replay_evidence() if hosted_providers()[provider].replays else pd.DataFrame()
     drift = version_drift(replays)
     def records(frame):
         return frame.astype(object).where(frame.notna(), None).to_dict("records")
@@ -209,7 +208,7 @@ def report(provider: str = "jev") -> dict:
                           "reported model. Dates are recorded only where available. Replay noise compares "
                           "identical synthetic requests answered by the same reported model.",
     }
-    if provider != "jev":
+    if provider != DEFAULT_PROVIDER:
         body["provider"] = provider
     return body
 
@@ -217,7 +216,7 @@ def report(provider: str = "jev") -> dict:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--provider", choices=tuple(HOSTED_PROVIDERS), default="jev")
+    parser.add_argument("--provider", choices=tuple(hosted_providers()), default=DEFAULT_PROVIDER)
     args = parser.parse_args()
     from decisionlift.core.utils.serialization import write_json
 

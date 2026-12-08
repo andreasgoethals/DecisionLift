@@ -1,0 +1,195 @@
+"""The shared guarded client of hosted (API) decision models.
+
+A hosted model plug-in subclasses `HostedClient` and sets `credentials` (and usually
+`endpoint`); `evaluate(request)` posts the offline request body (`provider.api_preview`) and
+returns the provider's JSON reply. Everything that touches money is shared and lives in
+`decisionlift.features.extraction.extraction.DatasetExtractor`, which `extract` wires up:
+
+* deterministic request identity: the response-store key of the label-free payload and the
+  pinned settings (`IntendedRequest.cache_key`); keys are never part of it;
+* batching with bounded workers and a resumable response store (cache hits and saved paid
+  replies are reused, never re-sent);
+* a persistent spending ledger with a pre-dispatch reservation per attempt, dataset and
+  campaign budget guards and an attempt budget;
+* a shared non-bursting rate gate and exponential backoff for VERIFIED unbilled rejections
+  (`retryable_statuses`, e.g. HTTP 429) honouring `Retry-After`; anything ambiguous stops
+  for review instead of being retried;
+* payment/credit rejections (`credit_statuses`/`credit_codes`) stop the whole campaign.
+
+`HostedClient` adds the transport-level pieces: credential resolution (see `credentials`),
+an injectable HTTP transport (tests use a fake; nothing here opens a socket until a real
+`UrllibHttp` request is made), error mapping that never retains provider free-form text, and a
+`repr` that never shows the key.
+
+To serve an open model through an OpenAI-compatible chat endpoint, subclass `HostedClient`,
+build the provider body in your backend's `request_body`, and translate the reply (for
+example token log-probabilities of the answer labels) in the backend's `decode_response` into
+the shared answer schema; DecisionLift then decodes, validates and stores it like any other
+hosted model. Such a route declares `serves="<open-weight model name>"`.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import urllib.error
+import urllib.request
+
+from decisionlift.core.interfaces import CredentialSpec
+from decisionlift.core.utils.serialization import canonical_json
+from decisionlift.models.decision.hosted.key_resolution import bearer_headers, resolve_api_key
+
+
+class HostedAPIError(RuntimeError):
+    """A non-success response. The provider's free-form message is never retained."""
+
+    def __init__(self, status, code=None, provider="Hosted"):
+        super().__init__(f"{provider} API returned HTTP {status}")
+        self.status = status if type(status) is int else None
+        self.code = code if isinstance(code, str) and code.isidentifier() else None
+
+
+class UrllibHttp:
+    """Minimal stdlib transport; tests inject a fake with the same `request` method."""
+
+    def __init__(self, timeout=60):
+        self.timeout = timeout
+
+    def request(self, method, url, headers, body=None):
+        req = urllib.request.Request(url, data=body, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as response:  # noqa: S310
+                return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read()
+        except urllib.error.HTTPError as exc:
+            return exc.code, {k.lower(): v for k, v in (exc.headers or {}).items()}, exc.read()
+
+    def close(self):
+        pass
+
+
+def error_code(body):
+    """A structured lower-case `error.code` of a JSON error body, else None."""
+    try:
+        error = json.loads(body).get("error")
+    except (ValueError, AttributeError, TypeError):
+        return None
+    code = error.get("code") if isinstance(error, dict) else None
+    return code.lower() if isinstance(code, str) else None
+
+
+def retry_after(headers):
+    try:
+        delay = float(headers.get("retry-after"))
+    except (TypeError, ValueError):
+        return None
+    return delay if math.isfinite(delay) and delay >= 0 else None
+
+
+class HostedClient:
+    """Base of a guarded hosted transport: `evaluate(request) -> reply`, `close()`.
+
+    Subclasses set `credentials` and `endpoint` and may override `request_body`,
+    `check_request` or `evaluate`. `retryable_statuses` must list only statuses a pilot has
+    verified to be unbilled; the default treats every failure as an ambiguous stop.
+    """
+
+    provider_label = "Hosted"
+    credentials: CredentialSpec | None = None
+    endpoint: str | None = None
+    retryable_statuses: frozenset = frozenset()
+    credit_statuses: frozenset = frozenset({402})
+    credit_codes: frozenset = frozenset()
+    error_class = HostedAPIError
+
+    def __init__(self, *, allow_network=False, http=None):
+        if allow_network is not True:
+            raise RuntimeError("Network extraction is disabled")
+        self.http = http or UrllibHttp()
+        self._headers = None
+
+    def authorize(self, *, api_key=None, local_path=None):
+        """Resolve the key (standard order) only after every readiness gate has passed."""
+        if self.credentials is None:
+            raise ValueError("This hosted client declares no credentials")
+        key = resolve_api_key(self.credentials, api_key=api_key, local_path=local_path)
+        self._headers = bearer_headers(key)
+
+    def headers(self) -> dict:
+        if self._headers is None:
+            raise RuntimeError("Authorize the client before sending a request")
+        return dict(self._headers)
+
+    def __repr__(self):
+        return f"{type(self).__name__}(endpoint={self.endpoint!r}, authorized={self._headers is not None})"
+
+    def request_body(self, request) -> dict:
+        from decisionlift.features.questions.provider import api_preview
+
+        return api_preview(request)
+
+    def check_request(self, request, body) -> None:
+        """Refuse before dispatch when the request does not match the transport's pins."""
+
+    def raise_for_status(self, status, headers, raw):
+        from decisionlift.features.extraction.extraction import (
+            AccountCreditError,
+            RejectedRetryable,
+        )
+
+        code = error_code(raw)
+        if status in self.credit_statuses or code in self.credit_codes:
+            raise AccountCreditError(http_status=status)
+        if status in self.retryable_statuses:
+            raise RejectedRetryable("Rate or capacity rejection", retry_after_seconds=retry_after(headers))
+        if self.error_class is HostedAPIError:
+            raise HostedAPIError(status, code, self.provider_label)
+        raise self.error_class(status, code)
+
+    def post(self, body: dict):
+        return self.http.request("POST", self.endpoint, self.headers(), canonical_json(body).encode("utf-8"))
+
+    def evaluate(self, request):
+        body = self.request_body(request)
+        self.check_request(request, body)
+        status, headers, raw = self.post(body)
+        if status == 200:
+            return json.loads(raw)  # Parse errors propagate as ambiguous: the call may be billed.
+        self.raise_for_status(status, headers, raw)
+
+    def close(self):
+        if callable(getattr(self.http, "close", None)):
+            self.http.close()
+
+
+class BodySizeEnvelope:
+    """Context validator from a documented request-body ceiling; never truncates.
+
+    It makes no claim to count provider tokens: the server enforces its context limit and a
+    rejection stops for review without shortening the input.
+    """
+
+    def __init__(self, model: str, max_request_bytes: int):
+        if type(max_request_bytes) is not int or max_request_bytes < 1:
+            raise ValueError("Declare a verified positive request-body ceiling")
+        self.model, self.max_request_bytes = model, max_request_bytes
+
+    def __call__(self, request):
+        from decisionlift.features.questions.provider import api_preview
+
+        wire = api_preview(request)
+        if wire.get("model") != self.model:
+            raise ValueError("Context envelope belongs to a different model")
+        if len(canonical_json(wire).encode("utf-8")) > self.max_request_bytes:
+            raise ValueError("Request exceeds the documented body-size ceiling; no truncation")
+
+
+def extract(cache, client, limits, requests, *, validate_context, gate=None, phase="feature_creation",
+            log=None, timings=None, campaign_available_usd=None, policy_revision_manifest=None):
+    """Dispatch `requests` through the shared guarded extractor; returns its status counts."""
+    from decisionlift.features.extraction.extraction import DatasetExtractor
+
+    extractor = DatasetExtractor(cache, client, limits, gate=gate, validate_context=validate_context,
+                                 phase=phase, log=log, timings=timings,
+                                 campaign_available_usd=campaign_available_usd,
+                                 policy_revision_manifest=policy_revision_manifest)
+    return extractor, extractor.run(requests)

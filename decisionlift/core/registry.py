@@ -49,6 +49,7 @@ PACKAGES = {
     "native": ("decisionlift.models.native", "SYSTEM"),
     "evaluations": (("decisionlift.evaluations.gates", "decisionlift.evaluations.A",
                      "decisionlift.evaluations.B"), "EVALUATION"),
+    "interventions": ("decisionlift.evaluations.A.interventions", "INTERVENTION"),
 }
 #: Attribute of an external module -> kind (the built-in attributes plus suites).
 ATTRIBUTES = {attribute: kind for kind, (_, attribute) in PACKAGES.items()} | {"SUITE": "suites", "INTERVENTION": "interventions"}
@@ -200,17 +201,34 @@ def external_modules() -> list[tuple[str, object]]:
 
 
 # -- discovery -------------------------------------------------------------------------------
-def _add(found: dict, kind: str, plugin, origin: str) -> None:
+def _same(existing, plugin) -> bool:
+    return existing is plugin or getattr(existing, "_wrapped", None) is plugin
+
+
+def _add(found: dict, kind: str, plugin, origin: str, module=None) -> None:
     name = plugin_name(plugin)
-    if name in found and found[name] is plugin:
+    if name in found and _same(found[name], plugin):
         return
     if name in found:
         raise ValueError(f"Two {kind} plug-ins share the name {name!r}: "
                          f"{_ORIGINS.get((kind, name), 'built in')} and {origin}")
+    if kind == "decision":
+        from decisionlift.core.interfaces import as_decision_model
+
+        plugin = as_decision_model(plugin, origin=origin)
+        if plugin.access == "api" and getattr(plugin, "backend", None) is None:
+            # Pre-hierarchy API plug-ins exported their backend beside MODEL.
+            backend = getattr(module, "HOSTED_BACKEND", None)
+            if backend is not None and getattr(plugin, "_wrapped", None) is not None:
+                object.__setattr__(plugin, "_backend", backend)
     if kind in CAPABILITY_KIND:
         from decisionlift.core.capabilities import validate
 
         problems = validate(plugin, CAPABILITY_KIND[kind])
+        if kind == "decision":
+            from decisionlift.core.interfaces import decision_problems
+
+            problems += decision_problems(plugin)
         if problems:
             raise ValueError(f"{origin}: " + "; ".join(problems))
     required = {
@@ -248,13 +266,19 @@ def discover(kind: str, *, refresh: bool = False) -> dict:
                     module = _module(fullname)
                     plugin = getattr(module, attribute, None)
                     if plugin is not None:
-                        _add(found, kind, plugin, f"built in ({module.__name__})")
+                        _add(found, kind, plugin, f"built in ({module.__name__})", module)
         attributes = [a for a, k in ATTRIBUTES.items() if k == kind]
         for origin, module in external_modules():
             for attribute in attributes:
                 plugin = getattr(module, attribute, None)
                 if plugin is not None:
-                    _add(found, kind, plugin, f"{origin}: {module.__name__}")
+                    _add(found, kind, plugin, f"{origin}: {module.__name__}", module)
+        if kind == "hosted":
+            # A one-file hosted model carries its backend; it needs no separate HOSTED_BACKEND.
+            for name, model in discover("decision").items():
+                backend = getattr(model, "backend", None)
+                if model.access == "api" and backend is not None and name not in found:
+                    _add(found, kind, backend, _ORIGINS[("decision", name)])
         _CACHE[kind] = _ordered(found)
     return dict(_CACHE[kind])
 
@@ -309,7 +333,8 @@ def select(*kinds: str, **flags) -> dict:
 
 def component_revision(plugin, *, required: bool = False) -> str:
     """The release identity used by both the prediction producer and the scorer."""
-    revision = getattr(plugin, "version", None) or getattr(plugin, "revision", None)
+    # Older non-decision plug-ins publish the same identity as `version`.
+    revision = getattr(plugin, "revision", None) or getattr(plugin, "version", None)
     if revision is None:
         revision = ""
     if not isinstance(revision, str) or (required and not revision.strip()):
@@ -328,13 +353,19 @@ def component(name: str, *kinds: str):
 
 
 # -- models ----------------------------------------------------------------------------------
-def decision_models(kind: str | None = None) -> dict:
+def decision_models(access: str | None = None) -> dict:
+    """Registered decision models, optionally of one access route (`open_weight` | `api`)."""
     models = discover("decision")
-    return {n: m for n, m in models.items() if kind is None or m.kind == kind}
+    return {n: m for n, m in models.items() if access is None or m.access == access}
 
 
 def decision_model(name: str):
     return _one("decision", name, "decision model")
+
+
+def checkpoint_pins(name: str) -> dict:
+    """The pinned checkpoint block declared in the decision model's own plug-in file."""
+    return dict(getattr(decision_model(name), "checkpoint_settings", None) or {})
 
 
 def embedders() -> dict:
@@ -353,10 +384,6 @@ def encoders() -> dict:
 
 def encoder(name: str):
     return _one("encoders", name, "label-trained encoder")
-
-
-def native_system(name: str):
-    return _one("native", name, "native-text system")
 
 
 def native_systems() -> dict:

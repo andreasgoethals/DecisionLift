@@ -310,7 +310,7 @@ def test_an_external_decision_recipe_binds_saved_features_and_scientific_review(
 
     plugin_folder("decision", "toy_decider", TOY_DECISION_MODEL)
     component = registry.decision_model("toy_decider")
-    recipe = {"provider": component.name, "model": component.model, "version": component.version,
+    recipe = {"provider": component.name, "model": component.model, "version": component.revision,
               "question_bank_id": "bank", "question_variant": "original", "settings_sha256": "a" * 64,
               "settings_sha256_by_dataset": {"an_example": "b" * 64}}
     component.feature_selector = recipe
@@ -632,7 +632,7 @@ def test_component_plan_distinguishes_stale_failed_and_current_cells(tmp_path):
     from tests.test_results_schema import record
 
     dataset = "BIN_TEXT_FAKE_JOB_POSTING"
-    row = record(component=Component("decision", "liquid", registry.decision_models()["liquid"].version),
+    row = record(component=Component("decision", "liquid", registry.decision_models()["liquid"].revision),
                  dataset=DatasetRef(dataset, registry.datasets()[dataset].meta.revision))
 
     def cell():

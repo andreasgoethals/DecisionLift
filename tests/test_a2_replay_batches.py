@@ -189,12 +189,27 @@ def test_every_presentation_calls_native_batch_at_same_position(provider, positi
         return [dict(usage=dict(input_tokens=len(client.counter.state_bytes(row)), output_tokens=0),
                      answers={QUESTION_ID: {"type": "noul", "noul": (i + 1) / 3}}) for i, row in enumerate(rows)]
 
+    hooks = []
+
+    class Mask(list):
+        def sum(self, axis):
+            return SimpleNamespace(tolist=lambda: list(self))
+
+    def register_forward_pre_hook(hook):
+        hooks.append(hook)
+        return SimpleNamespace(remove=lambda: hooks.remove(hook))
+
     def predict(rows, batch_size):
         assert batch_size == len(rows)
         native_rows.append(rows)
+        # The real publisher runs its backbone once per batch; expose the padded mask to the hook.
+        mask = Mask(len(client.counter.state_bytes(row)) for row in rows)
+        for hook in list(hooks):
+            hook(None, (SimpleNamespace(inputs={"attention_mask": mask}),))
         return [[1 - (i + 1) / 3, (i + 1) / 3] for i in range(len(rows))]
 
-    client.model = SimpleNamespace(predict_many=predict_many, predict=predict, model=SimpleNamespace(token_budget=16384),
+    client.model = SimpleNamespace(predict_many=predict_many, predict=predict,
+        register_forward_pre_hook=register_forward_pre_hook, model=SimpleNamespace(token_budget=16384),
         publisher=SimpleNamespace(left_pad=None),
         prepare=lambda rows: SimpleNamespace(input_tokens=sum(len(client.counter.state_bytes(row)) for row in rows)))
     client.decode = lambda q, p: {"type": "noul", "noul": p[1]}

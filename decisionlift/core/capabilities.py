@@ -17,7 +17,7 @@ zero-shot embedder (a future wrapper that turns a decision model declaring `hidd
 into an embedder appears there), B3 every label-trained representation component (TAR now; a
 LoRA/head-adapted decision model declaring `training: label_trained` appears automatically).
 
-`hidden_states` (decision models): the model can expose internal representations of a
+`hidden_states` (decision models, and embedders that wrap one through `base`): the model can expose internal representations of a
 decision request. No release decision model declares it and no extraction implements it; the
 slot exists so hidden-state studies (now DecisionSubtext) can be added without code changes.
 """
@@ -29,7 +29,9 @@ from dataclasses import dataclass
 ACCESS = ("open_weight", "api")
 TRAINING = ("zero_shot", "label_trained")
 #: Optional capability name -> plug-in kinds that may declare it.
-CAPABILITIES = {"hidden_states": ("decision",)}
+#: An embedder may declare hidden_states when it wraps an open-weight decision model (`base`),
+#: for hidden-state ("C1") experiments.
+CAPABILITIES = {"hidden_states": ("decision", "embedder")}
 #: Kinds whose plug-ins must declare `access` and `training`.
 FLAGGED_KINDS = ("decision", "embedder", "encoder", "predictor", "native")
 #: Kinds whose label-trained plug-ins are representations fitted through `fit(dataset, fold)`.
@@ -113,4 +115,6 @@ def validate(plugin, kind: str) -> list[str]:
             problems.append(f"{name}: capability {capability!r} is not available to {kind}")
     if "hidden_states" in declared(plugin) and not isinstance(getattr(plugin, "hidden_states", None), HiddenStates):
         problems.append(f"{name}: declares hidden_states without a HiddenStates declaration")
+    if kind == "embedder" and "hidden_states" in declared(plugin) and not getattr(plugin, "base", None):
+        problems.append(f"{name}: a hidden-state embedder names its open-weight decision model as base")
     return problems
