@@ -496,9 +496,8 @@ def reexecution_plan(root: Path, suite_name: str, component: str | None, artifac
 def _verify(args) -> int:
     root = Path(args.path or args.root)
     if getattr(args, "responses", None):
-        from decisionlift.results.response_release import verify_response_release
-
         from decisionlift.results import store
+        from decisionlift.results.response_release import verify_response_release
 
         if not args.suite:
             raise SystemExit("Response verification requires --suite (its index is results/<suite>/response-index.json)")

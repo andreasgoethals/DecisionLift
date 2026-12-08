@@ -12,7 +12,14 @@ import pytest
 from decisionlift.evaluations.A import meaning_swap as ms
 from decisionlift.results import artifacts, migrate, ownership, store, summaries
 from decisionlift.results.metrics import bootstrap_interval, interval_entry
-from decisionlift.results.schema import Component, Configuration, Cost, DatasetRef, Provenance, ScoreRecord
+from decisionlift.results.schema import (
+    Component,
+    Configuration,
+    Cost,
+    DatasetRef,
+    Provenance,
+    ScoreRecord,
+)
 from decisionlift.results.verification import provenance_problems
 
 COMMIT = "1" * 40

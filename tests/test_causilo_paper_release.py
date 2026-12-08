@@ -121,6 +121,7 @@ def test_new_predictive_submission_requires_traceable_evidence(tmp_path):
     submitted = record(component=Component("predictor", "linear", "recipe"), dataset=DatasetRef(suite.datasets[0], "1"),
                        configurations=(Configuration(arm="non_text", predictor="linear", feature_set=None,
                                                      status="ok", metrics={"roc_auc": .7}),))
+    submitted = replace(submitted, provenance=replace(submitted.provenance, dirty=None))
     assert verify_submission(submitted, suite, tmp_path) == ["New predictive results require a clean, identified source checkout"]
     clean = replace(submitted, provenance=replace(submitted.provenance, commit="1" * 40, dirty=False))
     assert verify_submission(clean, suite, tmp_path) == ["Every measured predictive configuration needs fold evidence"]
