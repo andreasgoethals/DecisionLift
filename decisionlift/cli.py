@@ -319,7 +319,7 @@ def _cell(args) -> int:
         records = _score_cells(evaluation, suite, names, args.dataset)
         if not records:
             raise SystemExit(f"No completed source measurements for {args.evaluation}/{args.component}/{args.dataset}")
-        _write_scores(records, evaluation, suite, names, args.dataset, Path(args.root))
+        _write_scores(records, evaluation, suite, names, args.dataset, Path(args.root), supersede=args.supersede)
         return 0
     if (record.suite, record.evaluation, record.component.name, record.dataset.name) != (
         args.suite, args.evaluation, args.component, args.dataset
@@ -334,13 +334,13 @@ def _cell(args) -> int:
         problems, checked = _checksum_problems(record, {}, required=True, evidence=evidence)
         if problems or not checked:
             raise ValueError(f"Measured plug-in results need verifiable evidence: {problems}")
-    path, status = store.write_record(record, Path(args.root))
+    path, status = store.write_record(record, Path(args.root), supersede=args.supersede)
     print(f"{status} {path}")
     return 0
 
 
 # -- score, collect, verify ------------------------------------------------------------------
-def _write_scores(records, evaluation, suite, owners, dataset, root):
+def _write_scores(records, evaluation, suite, owners, dataset, root, *, supersede=False):
     from decisionlift.results import store
 
     for item in records:
@@ -348,7 +348,7 @@ def _write_scores(records, evaluation, suite, owners, dataset, root):
                 (suite.name, evaluation.name, evaluation.version(), dataset)
                 or item.component.name not in owners):
             raise ValueError("The scorer returned an unrelated cell")
-        path, status = store.write_record(item, root)
+        path, status = store.write_record(item, root, supersede=supersede)
         print(f"{status} {path}")
 
 
@@ -624,6 +624,8 @@ def parser() -> argparse.ArgumentParser:
     p = commands.add_parser("cell", help="compute one cell with the evaluation's local runner")
     for flag in ("--suite", "--evaluation", "--component", "--dataset"):
         p.add_argument(flag, required=True)
+    p.add_argument("--supersede", action="store_true",
+                   help="replace a stored record that cannot merge (e.g. a rerun at a new commit)")
     p.set_defaults(handler=_cell)
     p = commands.add_parser("score", help="score records from out-of-fold prediction artifacts")
     p.add_argument("--suite", default=suites.DEFAULT)
