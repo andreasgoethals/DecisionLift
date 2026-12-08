@@ -30,7 +30,15 @@ def intervention(name):
     """A registered intervention plug-in (built-in or external)."""
     from decisionlift.core.registry import discover
 
-    return discover("interventions")[name]
+    found = discover("interventions").get(name)
+    if found is None and name in BUILT_IN_STUDIES:
+        # The reviewed studies always run their built-in plug-in, even under a narrowed registry.
+        import importlib
+
+        found = importlib.import_module(f"decisionlift.evaluations.A.interventions.{name}").INTERVENTION
+    if found is None:
+        raise KeyError(name)
+    return found
 
 
 def extension_handlers(studies):
