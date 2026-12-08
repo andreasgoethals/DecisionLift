@@ -346,7 +346,8 @@ class DatasetExtractor:
     def _update(self, request, status, *, response=None, error=None, rejected=False, release_evidence=None):
         tokens = None
         if response is not None:
-            tokens = response.get("usage", {}).get("input_tokens")
+            usage = response.get("usage")
+            tokens = usage.get("input_tokens") if isinstance(usage, dict) else None
             if isinstance(tokens, bool) or not isinstance(tokens, int) or tokens < 0:
                 tokens = None
                 status = "ambiguous_usage"
@@ -382,6 +383,11 @@ class DatasetExtractor:
         )
         return status
 
+    def _check_billing_bound(self, request, tokens):
+        if tokens is not None and tokens > self.limits.max_billed_input_tokens:
+            self._update(request, "billing_bound_exceeded", error="BillingBoundViolation")
+            raise RuntimeError("Verified billing-token bound was exceeded; stop extraction")
+
     def evaluate(self, request):
         settings = json.loads(request.settings_json)
         needs_catalog = False
@@ -408,7 +414,7 @@ class DatasetExtractor:
             return "cache_hit"
         with self.cache._connect() as db:
             saved = db.execute(
-                "SELECT status,raw_response_json,error_type,release_evidence_json FROM extraction_jobs WHERE request_key=?",
+                "SELECT status,raw_response_json,error_type,release_evidence_json,input_tokens FROM extraction_jobs WHERE request_key=?",
                 (request.cache_key,),
             ).fetchone()
         if saved and saved[0] == "ambiguous" and saved[2] == "AccountCreditError":
@@ -418,6 +424,10 @@ class DatasetExtractor:
             # A crash after recording usage/raw response must not require another paid call.
             # Revalidate a paid response after a decoder fix; never dispatch it again.
             response = json.loads(saved[1])
+            usage = response.get("usage")
+            tokens = usage.get("input_tokens") if isinstance(usage, dict) else None
+            # A reviewed billing reconciliation may supply the count outside the raw reply.
+            self._check_billing_bound(request, tokens if type(tokens) is int and tokens >= 0 else saved[4])
             self._observe_model("saved_reply", response)
             if needs_catalog and not catalog_matches(settings, json.loads(saved[3]) if saved[3] else None):
                 return self._update(request, "release_unverified")
@@ -513,9 +523,7 @@ class DatasetExtractor:
                                 item_keys=[request.cache_key], seconds=seconds)
             if status == "ambiguous_usage":
                 return status
-            if response["usage"]["input_tokens"] > self.limits.max_billed_input_tokens:
-                self._update(request, "billing_bound_exceeded", error="BillingBoundViolation")
-                raise RuntimeError("Verified billing-token bound was exceeded; stop extraction")
+            self._check_billing_bound(request, response["usage"]["input_tokens"])
             if status == "release_unverified":
                 return status
             try:

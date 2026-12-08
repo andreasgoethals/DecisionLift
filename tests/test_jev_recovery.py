@@ -410,10 +410,21 @@ def test_reservation_counts_separate_reviewed_charges_and_diagnostic_holds(extra
     assert client.calls == 3 and ledger_total(destination) == pytest.approx(2 * charge + reservation)
 
 
-def test_missing_usage_is_reconciled_without_repeating_the_response(extraction, tmp_path):
+@pytest.mark.parametrize("usage", ["missing", None, [], "unavailable"])
+def test_missing_usage_is_reconciled_without_repeating_the_response(extraction, tmp_path, monkeypatch, usage):
     extractor, client, request = extraction
     client.mode = "missing_usage"
+    send = client.evaluate
+    def reply(request):
+        result = send(request)
+        if usage != "missing":
+            result["usage"] = usage
+        return result
+    monkeypatch.setattr(client, "evaluate", reply)
     assert extractor.evaluate(request) == "ambiguous_usage"
+    with extractor.cache._connect() as db:
+        raw, reserved = db.execute("SELECT raw_response_json,reserved_usd FROM extraction_jobs").fetchone()
+    assert reserved > 0 and json.loads(raw).get("usage", "missing") == usage
     review = approval(
         extractor,
         tmp_path,
@@ -487,3 +498,25 @@ def test_recovery_requires_stopped_writers_and_preserves_mergeable_history(extra
             == 1
         )
         assert not db.execute("SELECT 1 FROM sqlite_master WHERE name='extraction_jobs'").fetchone()
+
+
+def test_interrupted_billing_violation_is_still_refused_on_recovery(extraction, monkeypatch):
+    extractor, client, request = extraction
+    send = client.evaluate
+    def reply(request):
+        raw = send(request)
+        raw["usage"]["input_tokens"] = extractor.limits.max_billed_input_tokens + 1
+        return raw
+    monkeypatch.setattr(client, "evaluate", reply)
+    with monkeypatch.context() as interrupted:
+        def stop(*args, **kwargs):
+            raise OSError("interrupted after receipt")
+        interrupted.setattr(extractor.timings, "record", stop)
+        with pytest.raises(OSError, match="after receipt"):
+            extractor.evaluate(request)
+    with pytest.raises(RuntimeError, match="billing-token bound"):
+        extractor.evaluate(request)
+    with extractor.cache._connect() as db:
+        status, spent, reserved = db.execute("SELECT status,spent_usd,reserved_usd FROM extraction_jobs").fetchone()
+    assert status == "billing_bound_exceeded" and spent > 0 and reserved == 0
+    assert client.calls == 1 and extractor.cache.get(request, kind="verified_response") is None

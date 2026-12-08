@@ -2,6 +2,7 @@
 
 This companion can run alongside frozen scientific source. It only removes exact
 reviewed jobs from the consumer query; all normal publication and lease checks run.
+For argument-bearing commands the proof must also bind the exact argv in `args`.
 Unknown jobs and changed scripts continue to prevent retirement.
 """
 
@@ -9,6 +10,7 @@ import argparse
 import hashlib
 import json
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -39,11 +41,19 @@ def filtered_reader(read, proof, runtime):
             # squeue's compact array ranges are display syntax, not scontrol IDs.
             query_job = record["job_id"] if "_[" in job else job
             detail = read(["scontrol", "--clusters=" + cluster, "show", "job", query_job, "-o"])
-            commands = re.findall(r"(?:^|\s)Command=(.*?)(?=\s[A-Za-z][A-Za-z0-9_]*=|$)", detail)
-            if not commands or any(Path(p).resolve() != Path(record["script"]).resolve()
-                                   for p in commands):
+            commands = re.findall(r"(?:^|\s)Command=(.*?)(?=\sWorkDir=|$)", detail)
+            script = Path(record["script"]).resolve()
+            def matches(command):
+                # Historical proofs bind a bare script. Arguments may select a
+                # different workspace, so an argument-bearing proof binds them too.
+                if command == str(record["script"]) and not record.get("args"):
+                    return True
+                tokens = shlex.split(command)
+                return (bool(tokens) and Path(tokens[0]).resolve() == script
+                        and tokens[1:] == record.get("args", []))
+            if not commands or not all(matches(command) for command in commands):
                 raise ValueError("Reviewed job command changed")
-            if hashlib.sha256(Path(commands[0]).read_bytes()).hexdigest() != record["sha256"]:
+            if hashlib.sha256(script.read_bytes()).hexdigest() != record["sha256"]:
                 raise ValueError("Reviewed independent job script changed")
         return "\n".join(kept)
 

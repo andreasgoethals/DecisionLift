@@ -320,15 +320,16 @@ def _admitted_a2_run(sources, dataset, provider, settings):
 
 
 def _a2_controls(store, old, sample):
-    """Read the recorded native originals and the two old repeats on shared request IDs."""
+    """Read the original and every unchanged replay prescribed for each shared request."""
+    from decisionlift.evaluations.A.robustness import replay_names
+
     controls = {}
     with closing(sqlite3.connect(store.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         for n in sample:
             variants = old["sample"][str(n)]["variants"]
+            expected = {"original", *replay_names(variants)}
             rows = {v: json.loads(raw) for v, raw in db.execute(
-                "SELECT variant,data FROM results WHERE input_no=? AND variant IN ('original','repeat_1','repeat_2')",
-                (n,))}
-            expected = {"original", "repeat_1", "repeat_2"}.intersection(variants)
+                "SELECT variant,data FROM results WHERE input_no=?", (n,)) if v in expected}
             if rows.keys() != expected or any(r["status"] != "measured" for r in rows.values()):
                 raise ValueError("Selected A2 source is missing an unchanged control")
             original = rows["original"]

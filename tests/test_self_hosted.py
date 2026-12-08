@@ -74,7 +74,15 @@ def test_all_three_provider_transports_preserve_task_vectors(provider, kind):
     client.model.predict_payload.return_value = raw
     client.model.evaluate.return_value = SimpleNamespace(model_dump=lambda **kwargs: raw)
     client.request_class = SimpleNamespace
-    client.model.prepare.return_value = SimpleNamespace(input_tokens=12)
+    if provider == "perplexity":
+        import numpy as np
+
+        def predict(rows, batch_size):
+            batch = SimpleNamespace(inputs={"attention_mask": np.ones((len(rows), 12), dtype=int)})
+            hook = client.model.register_forward_pre_hook.call_args.args[0]
+            hook(client.model, (batch,))
+            return [[0.3, 0.7] for _ in rows]
+        client.model.predict.side_effect = predict
     client.model.predict.return_value = (
         raw if provider in {"cloudflare", "intern", "glide", "mammoth", "drex_max", "knowline", "sieve"} else [[0.3, 0.7]]
     )

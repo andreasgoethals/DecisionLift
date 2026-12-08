@@ -444,3 +444,19 @@ def test_delete_error_recovery_rechecks_path_boundaries(tmp_path, monkeypatch, u
     with pytest.raises(ValueError, match="outside|Linked|mounted"):
         fresh_start.delete_directory(root)
     assert target.read_text() == "keep"
+
+
+def test_local_delete_preserves_paid_evidence_only_on_apply(isolated_output, monkeypatch):
+    from decisionlift.features.extraction import smoke
+
+    monkeypatch.delenv("VSC_DATA")
+    root = paths.notebook_outputs_dir()
+    root.mkdir(exist_ok=True, parents=True)
+    evidence = root / "example.txt"
+    evidence.write_text("paid receipt")
+    seen = []
+    monkeypatch.setattr(smoke, "preserve_smoke_state", lambda: seen.append(evidence.read_text()))
+    fresh_start.run(local=True, delete=True)
+    assert seen == [] and evidence.is_file()
+    fresh_start.run(local=True, delete=True, apply=True, writers_stopped=True)
+    assert seen == ["paid receipt"] and not evidence.exists()

@@ -280,6 +280,7 @@ def _run(providers, *, execute=False, restart=False):
                 raise ValueError("Ambiguous sbatch response; inspect Slurm rather than submitting a duplicate")
             step.update(job_id=value.split(";")[0], status="submitted")
             save()
+            active_step = None
             print(f"Submitted {step['name']}: {step['job_id']}", flush=True)
 
         report["summary"] = advance(steps, settings=load_yaml("0/scheduling"),

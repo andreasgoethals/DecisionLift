@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 
-from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import canonical_json
 from decisionlift.features.questions.provider import QUESTION_ID, api_preview, semantic_question
 from decisionlift.features.questions.requests import require_nonempty_text
@@ -30,16 +29,20 @@ def preview(request, provider):
     question = semantic_question(json.loads(request.payload_json)["question"])
     questions = {QUESTION_ID: question}
     from decisionlift.core.registry import discover
-    from decisionlift.features.catalog import ADDED
+    from decisionlift.features.catalog import ADDED, checkpoint_settings, open_models
 
     backend = discover("hosted").get(provider)
     if callable(offline := getattr(backend, "preview", None)):
         return offline(request)
 
+    plugin = open_models().get(provider)
+    if callable(offline := getattr(plugin, "preview", None)):
+        return offline(request)
+
     if provider in {"mammoth", "drex_max", "knowline", "sieve"}:
         return {"transport": "self_hosted_publisher_forward",
                 "arguments": {"state": state, "questions": questions},
-                "reference": load_yaml("extractors")["candidates"][provider]["reference"],
+                "reference": checkpoint_settings(provider).get("reference"),
                 "live_verified": False}
     if provider == "glide":
         return {
@@ -64,7 +67,7 @@ def preview(request, provider):
             "call": "runtime.predict_payload(arguments)",
             "arguments": json.loads(request.payload_json),
             "native_question_semantics": questions,
-            "reference": load_yaml("extractors")["candidates"][provider]["reference"],
+            "reference": checkpoint_settings(provider).get("reference"),
             "pin_requirement": "checkpoint revision, source files, tokenizer, container and CPU-prepared-token hashes",
             "runtime_requirements": [
                 "Reuse the exact publisher renderer and complete answer descriptions.",
@@ -160,4 +163,7 @@ def preview(request, provider):
             "reference": PERPLEXITY_SOURCE,
             "live_verified": False,
         }
+    if plugin is not None:
+        return {"transport": "registered_open_weight", "provider_neutral_payload": json.loads(request.payload_json),
+                "model": plugin.model, "revision": plugin.version, "live_verified": False}
     raise ValueError("Unknown extractor")

@@ -130,7 +130,9 @@ def test_adapters_preserve_all_rows_classes_and_original_text_only_for_baselines
     else:
         p = adapter.predict_proba(features)
         assert p.shape == (3, len(dataset.metadata.classes))
-        if model_id != "limix_2":
+        if model_id == "limix_2":
+            assert adapter.predict(features).tolist() == [dataset.metadata.classes[0]] * len(features)
+        else:
             assert (p[:, -1] == 1).all()
 
 
@@ -343,3 +345,14 @@ def test_limix_backend_uses_torch_device_and_training_only_adapter(monkeypatch, 
     assert captured["device"] is device
     assert captured["preprocess_num_jobs"] == 4
     assert captured["use_data_cache"] is False
+
+
+def test_structured_only_empty_input_reports_actual_fit_width(dataset):
+    class Backend:
+        def fit(self, x, y):
+            assert list(x.columns) == ["__constant_no_non_text_features__"]
+
+    x = dataset.frame.iloc[:, :0]
+    adapter = PredictorAdapter("linear", dataset.metadata, {}, backend_loader=lambda *args: Backend())
+    adapter.fit(x, dataset.frame.target)
+    assert adapter.output_feature_count_ == 1

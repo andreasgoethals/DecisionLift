@@ -53,3 +53,21 @@ def test_changed_scheduler_command_is_rejected(tmp_path):
         return "1|jevpfn|/data/DecisionLift" if cmd[0] == "squeue" else "Command=/other WorkDir=/data"
     with pytest.raises(ValueError, match="command changed"):
         filtered_reader(read, proof, "x")(["squeue", "--clusters=mindwell"])
+
+
+def test_argument_bearing_consumer_needs_matching_reviewed_arguments(tmp_path):
+    script = tmp_path / "check.slurm"
+    script.write_bytes(b"fixture")
+    record = dict(cluster="mindwell", job_id="12", script=str(script),
+                  sha256=hashlib.sha256(script.read_bytes()).hexdigest())
+    proof = dict(release_runtime="x", independent_jobs=[record])
+    def read(cmd):
+        if cmd[0] == "squeue":
+            return "12|running"
+        return f'Command="{script.as_posix()}" --runtime other WorkDir=/data'
+
+    checked = filtered_reader(read, proof, "x")
+    with pytest.raises(ValueError, match="command changed"):
+        checked(["squeue", "--clusters=mindwell"])
+    record["args"] = ["--runtime", "other"]
+    assert checked(["squeue", "--clusters=mindwell"]) == ""

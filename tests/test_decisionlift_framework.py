@@ -652,6 +652,8 @@ def test_slurm_dependencies_use_the_numeric_id_of_the_selected_cluster():
     from decisionlift.platform.executors import SlurmExecutor
 
     executor = SlurmExecutor()
+    flags = executor.command(["run.slurm"], resources={"exclusive": False, "mem": None, "nice": 0})
+    assert flags == ["sbatch", "--parsable", "--nice=0", "run.slurm"]
     assert "--dependency=afterok:42:43_2" in executor.command(
         ["run.slurm"], resources={"clusters": "mindwell"}, dependencies=["42;mindwell", "43_2"])
     with pytest.raises(ValueError, match="selected cluster"):

@@ -9,6 +9,7 @@ counter IDs, settings and response identities are unchanged.
 from __future__ import annotations
 
 import inspect
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
@@ -270,28 +271,41 @@ class Perplexity(_RegistryAssets):
         return Loaded(DecisionModel(folder, device="cuda"), decode=answer)
 
     def predict(self, client, payload, question):
-        row = {"state": canonical_json(payload["state"]), "question": question}
-        runtime_count = client.model.prepare([row]).input_tokens
-        probabilities = client.model.predict([row], batch_size=1)[0]
-        return {
-            "answers": {QUESTION_ID: client.decode(question, probabilities)},
-            "usage": {"input_tokens": runtime_count, "output_tokens": 0},
-            "raw_probabilities": probabilities,
-        }
+        return self._predict_rows(client, [payload], [question], expected=None)[0]
 
     def predict_many(self, client, payloads, questions, counts):
-        rows = [{"state": canonical_json(p["state"]), "question": q} for p, q in zip(payloads, questions)]
-        runtime_counts = [client.model.prepare([row]).input_tokens for row in rows]
-        if runtime_counts != list(counts):
-            raise ValueError("Per-request inference token count differs from audit")
-        vectors = client.model.predict(rows, batch_size=len(rows))
+        return self._predict_rows(client, payloads, questions, expected=list(counts))
+
+    @staticmethod
+    def _predict_rows(client, payloads, questions, expected):
+        rows = [{"state": canonical_json(p["state"]), "question": q}
+                for p, q in zip(payloads, questions, strict=True)]
+        owner = threading.get_ident()
+        observed = []
+
+        def observe_batch(_module, args):
+            if threading.get_ident() == owner:
+                # The pinned publisher prepares this padded batch inside predict().
+                # Count the actual non-padding tokens before running the backbone.
+                counts = args[0].inputs["attention_mask"].sum(1).tolist()
+                if len(counts) != len(rows) or (expected is not None and counts != expected):
+                    raise ValueError("Per-request inference token count differs from audit")
+                observed.append(counts)
+
+        handle = client.model.register_forward_pre_hook(observe_batch)
+        try:
+            vectors = client.model.predict(rows, batch_size=len(rows))
+        finally:
+            handle.remove()
+        if len(observed) != 1:
+            raise ValueError("Expected one native Perplexity forward for the requested batch")
         return [
             {
                 "answers": {QUESTION_ID: client.decode(q, v)},
                 "usage": {"input_tokens": n, "output_tokens": 0},
                 "raw_probabilities": v,
             }
-            for q, n, v in zip(questions, runtime_counts, vectors, strict=True)
+            for q, n, v in zip(questions, observed[0], vectors, strict=True)
         ]
 
 

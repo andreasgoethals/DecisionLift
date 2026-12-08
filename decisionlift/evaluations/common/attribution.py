@@ -229,8 +229,12 @@ def expanded_inputs(model, x):
 def fold_attribution(model, x, y_true, prediction, groups, *, predict, classes, variance,
                      seed, fold, settings):
     """Mean per-row loss increase for each group; ``predict(predictor, frame)`` -> array."""
-    frame, extra, predictor = expanded_inputs(model, x)
-    groups = [*groups, *extra]
+    projection = getattr(model, "attribution_projection", None)
+    if projection is not None:
+        frame, groups, predictor = projection(x, groups)
+    else:
+        frame, extra, predictor = expanded_inputs(model, x)
+        groups = [*groups, *extra]
     covered = [c for g in groups for c in g["columns"]]
     if len(covered) != len(set(covered)) or set(covered) != set(frame.columns):
         raise ValueError("Attribution groups must cover each predictor input exactly once")

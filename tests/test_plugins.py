@@ -186,3 +186,33 @@ def test_feature_set_and_a2_study_registries_reproduce_the_recorded_names():
     assert list(robustness.a2_studies()) == ["replay", "wording", "field_order", "option_order"]
     assert robustness.A2_FACTORS == {"wording": ("paraphrase_1", "paraphrase_2", "paraphrase_3"),
                                      "field_order": ("field_order",), "option_order": ("option_order",)}
+
+
+def test_perplexity_counts_the_native_batch_without_preparing_extra_inputs():
+    from types import SimpleNamespace
+    import numpy as np
+    from decisionlift.models.decision._families import Perplexity
+
+    hooks = []
+    calls = []
+    class Publisher:
+        def register_forward_pre_hook(self, hook):
+            hooks.append(hook)
+            return SimpleNamespace(remove=lambda: hooks.remove(hook))
+
+        def predict(self, rows, batch_size):
+            calls.append(batch_size)
+            mask = np.array([[1, 0], [1, 1]][:len(rows)])
+            for hook in hooks:
+                hook(self, (SimpleNamespace(inputs={"attention_mask": mask}),))
+            return [[0.4, 0.6]] * len(rows)
+
+    plugin = Perplexity(name="test", model="fixture", version="fixture", provider="fixture", order=1)
+    client = SimpleNamespace(model=Publisher(), decode=lambda q, p: p)
+    payloads, questions = [{"state": {}}, {"state": {}}], [{}, {}]
+    replies = plugin.predict_many(client, payloads, questions, counts=[1, 2])
+    assert [r["usage"]["input_tokens"] for r in replies] == [1, 2]
+    assert plugin.predict(client, payloads[0], questions[0])["raw_probabilities"] == [0.4, 0.6]
+    with pytest.raises(ValueError, match="differs from audit"):
+        plugin.predict_many(client, payloads, questions, counts=[2, 1])
+    assert calls == [2, 1, 2] and hooks == []

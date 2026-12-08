@@ -88,7 +88,7 @@ def dataset_labels(name: str) -> pd.Series:
     return target
 
 
-def _group(root: Path, evaluation: str, selection=None) -> dict:
+def _group(root: Path, evaluation: str, selection=None, datasets=None) -> dict:
     groups = defaultdict(list)
     directories = ([root / evaluation] if selection is None else
                    [artifacts.prediction_cell(root, evaluation, component, dataset)
@@ -98,7 +98,8 @@ def _group(root: Path, evaluation: str, selection=None) -> dict:
         parts = path.relative_to(root).parts
         if len(parts) != 6:
             raise ValueError(f"Unexpected prediction layout: {path}")
-        groups[parts[1:3]].append(path)
+        if datasets is None or parts[2] in datasets:
+            groups[parts[1:3]].append(path)
     return groups
 
 
@@ -137,7 +138,7 @@ def _complete(folds, ids, labels, expected):
 
 def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_version: int, revisions: dict,
                     dataset_revisions: dict, labels=dataset_labels, commit: str = "unknown",
-                    created: str = "", test_folds=None, selection=None, dirty: bool | None = None) -> list[ScoreRecord]:
+                    created: str = "", test_folds=None, selection=None, dirty: bool | None = None, datasets=None) -> list[ScoreRecord]:
     """Score records of every prediction artifact below `root` for one evaluation.
 
     `revisions` maps component name -> revision and `dataset_revisions` dataset -> revision
@@ -145,7 +146,7 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
     """
     root = Path(root)
     records = []
-    for (component, dataset), items in sorted(_group(root, evaluation, selection).items()):
+    for (component, dataset), items in sorted(_group(root, evaluation, selection, datasets).items()):
         y = labels(dataset)
         expected = test_folds(dataset) if test_folds else None
         configurations: dict = defaultdict(list)

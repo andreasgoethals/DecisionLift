@@ -401,7 +401,7 @@ def rekey(root: Path, *, apply: bool = False, writers_stopped: bool = False) -> 
                                              uri=True)) as db:
                     (artifact_id,) = db.execute("SELECT value FROM metadata WHERE key='artifact_id'").fetchone()
                 item.update(rekey_prepared(dataset, config, artifact_id,
-                                           spec["pca_implementation"]["old_code_identity"], apply=apply))
+                                           spec["pca_implementation"]["old_code_identity"], apply=apply, store=store))
             except Exception as exc:  # Reported per store; nothing is changed for it.
                 item.update(error_type=type(exc).__name__, error=str(exc))
             report["pca"].append(item)

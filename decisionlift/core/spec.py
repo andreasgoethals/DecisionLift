@@ -39,7 +39,7 @@ class EvaluationSpec:
     selects: tuple[Selection, ...]
     entry_points: tuple[str, ...] = ()
     order: int = 1000
-    #: The versioned config of this evaluation (default: its name); None when it has none.
+    #: An explicit config is required to exist. By default use a same-name config when available.
     config: str | None = ""
     planner: Callable[..., dict] | None = field(default=None, compare=False, repr=False)
     #: Optional local cell runner `(component, dataset, suite) -> ScoreRecord` for
@@ -83,7 +83,16 @@ class EvaluationSpec:
             return self.release_version
         if self.config is None:
             return 0
-        return provenance.config_version(self.config or self.name)
+        if self.config:
+            return provenance.config_version(self.config)
+        try:
+            return provenance.config_version(self.name)
+        except FileNotFoundError:
+            from decisionlift.core.utils import paths
+
+            if any(e.id == self.name and e.config for e in paths.layout().entries):
+                raise  # A shipped evaluation must keep its declared config.
+            return 0
 
     def components(self) -> dict[str, list[str]]:
         """`{role: [names]}` of every registered component each selection matches."""

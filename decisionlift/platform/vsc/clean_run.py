@@ -69,8 +69,8 @@ def candidates(root: Path):
                 or (parts[:2] == ("results", "notebooks") and name == "_report.txt")
                 or (owner and parts[owner[1]:owner[1] + 2] == ("results", NOTEBOOK_RECORDS))
                 or (
-                    relative.parts[:2] in {("1. question_preparation", "questions"),
-                                           (phase_folder("question_preparation"), "questions")}
+                    (parts[:2] == ("1. question_preparation", "questions")
+                     or relative.is_relative_to(Path(phase_folder("question_preparation")) / "questions"))
                     and path.suffix == ".json"
                 )
             ):

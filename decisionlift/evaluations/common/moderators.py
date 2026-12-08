@@ -294,7 +294,7 @@ def model_robustness(effects=None):
 
     From the compact A2 summaries (``study_reports.robustness_tables``; validation pilots
     excluded): ``replay_noise_tv`` is the equal-dataset mean total variation between unchanged
-    repeats (``repeat_1``/``repeat_2``); ``sensitivity_excess_tv`` is the equal-dataset mean,
+    unchanged repeats; ``sensitivity_excess_tv`` is the equal-dataset mean,
     over the controlled presentation variants, of their matched excess over replay noise.
     Returns ``(table, status)``.
     """
@@ -308,10 +308,11 @@ def model_robustness(effects=None):
             return pd.DataFrame(columns=columns), f"pending: {error}"
     if effects is None or effects.empty or not {"dataset", "provider", "variant"} <= set(effects):
         return pd.DataFrame(columns=columns), "pending: no completed A2 robustness summaries"
-    repeats = effects[effects.variant.isin(["repeat_1", "repeat_2"])]
+    unchanged = effects.variant.str.fullmatch(r"repeat_[1-9][0-9]*")
+    repeats = effects[unchanged]
     noise = (repeats.groupby(["provider", "dataset"]).mean_tv.mean().groupby("provider").mean()
              .rename("replay_noise_tv"))
-    perturbed = effects[~effects.variant.isin(["repeat_1", "repeat_2"])]
+    perturbed = effects[~unchanged]
     if "excess_tv" in perturbed:
         excess = (perturbed.dropna(subset=["excess_tv"]).groupby(["provider", "dataset"])
                   .excess_tv.mean().groupby("provider").mean().rename("sensitivity_excess_tv"))

@@ -165,3 +165,23 @@ def test_large_pilot_trace_and_small_summary_use_separate_vsc_tiers(isolated_out
     record = json.loads(compact.read_text(encoding="utf-8"))
     assert "records" not in record and record["source_trace_records"] == 1
     assert record["full_manifest_path"] == str(full)
+
+
+def test_request_composition_counts_bare_json_scalars(tmp_path, monkeypatch):
+    import sqlite3
+    from contextlib import closing
+    from decisionlift.features.questions.preparation import request_composition
+    from decisionlift.features.stores import inputs
+    from decisionlift.core.utils.serialization import canonical_json
+
+    entry = {"text_columns": ["text"], "task": {}, "variants": {"v": {
+        "documentary_definition": {}, "version": "fixture", "question": {}}}}
+    monkeypatch.setattr(inputs, "_read_set", lambda db, key: (key, {"question_variant": "v"}, None, entry))
+    path = tmp_path / "requests.sqlite3"
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("CREATE TABLE unique_inputs(input_set_id, text_json)")
+        db.execute("INSERT INTO unique_inputs VALUES (?,?)", ("k", '{"text":0}'))
+    row = request_composition([dict(path=path, input_set_id="k", dataset_id="D", dataset="D")]).iloc[0]
+    actual = canonical_json({"question": {}, "state": {"task": {}, "text": {"text": 0}}})
+    assert row.text_characters_median == 1
+    assert row.context_characters_median + row.text_characters_median == len(actual)

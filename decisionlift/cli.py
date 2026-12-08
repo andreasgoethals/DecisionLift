@@ -394,7 +394,8 @@ def _score(args) -> int:
         records = scoring.score_artifacts(
             root, suite=suite.name, evaluation=args.evaluation,
             evaluation_version=evaluation.version(), revisions=_revisions(),
-            dataset_revisions={n: d.meta.revision for n, d in registry.datasets().items()},
+            dataset_revisions={n: registry.dataset(n).meta.revision for n in suite.datasets},
+            datasets=suite.datasets,
             commit=checkout or "unknown", dirty=dirty, created=store.now_utc(),
             test_folds=getattr(evaluation, "test_folds", None))
         source = f"prediction artifacts under {root}"

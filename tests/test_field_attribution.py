@@ -363,3 +363,32 @@ def test_unassignable_column_fails_before_any_fit(isolated_output):
             phase="B1", estimator_settings={}, feature_artifact_ids=[],
             field_attribution=attribution.settings_for_phase({"enabled": True}, "B1"))
     assert not calls
+
+
+@pytest.mark.parametrize("view", ["joint", "per_column"])
+def test_cached_probe_attribution_moves_held_out_predictions(view):
+    from decisionlift.evaluations.common.label_probe import ProbeControl
+    from decisionlift.evaluations.common import attribution
+
+    class Predictor:
+        def predict(self, frame):
+            return frame.iloc[:, -1].to_numpy()
+        def close(self):
+            self.closed = True
+
+    x = pd.DataFrame({"vector": [0., 1., 2., 3.]})
+    model = ProbeControl(Predictor(), [["vector"]], view=view, task_type="regression", classes=[], seed=4)
+    model.schema, model.training_rows_ = list(x), set()
+    name = "all_text" if view == "joint" else "text_000"
+    model.table_ = pd.DataFrame({f"probe__{name}__p_00": [0., 1., 2., 3.]}, index=x.index)
+    groups = [dict(group="embedding__text_000", kind="embedding", columns=["vector"],
+                   provider=None, mode=None, text_index=0, text_field="body")]
+    pred = model.predict(x)
+    result = attribution.fold_attribution(model, x, pred, pred, groups,
+                                          predict=lambda estimator, frame: estimator.predict(frame),
+                                          classes=[], variance=1, seed=2, fold=0,
+                                          settings={"repeats": 3})
+    assert result["groups"][0]["group"] == f"probe__{name}"
+    assert result["groups"][0]["mean_loss_increase"] > 0
+    model.close()
+    assert model.estimator.closed

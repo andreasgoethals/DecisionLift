@@ -406,6 +406,30 @@ class ProbeControl:
         probe = self.table_.loc[x.index] if self.table_ is not None else self.probe.transform(x)
         return self._replace(x, probe)
 
+    def attribution_projection(self, x, groups):
+        """Permute the actual held-out probe outputs the fitted predictor consumes."""
+        frame = self.transform(x)
+        projected = [g for g in groups if g["kind"] != "embedding"]
+        embeddings = [g for g in groups if g["kind"] == "embedding"]
+        for name, raw_columns in self.probe._blocks():
+            members = [g for g in embeddings if set(raw_columns).intersection(g["columns"])]
+            if not members:
+                raise ValueError(f"No attribution group covers probe block {name}")
+            shared = self.view == "joint"
+            group = dict(members[0])
+            group.update(group=f"probe__{name}", mode=self.view,
+                         text_index=None if shared else group["text_index"],
+                         text_field="all_text" if shared else group["text_field"],
+                         columns=[c for g in members for c in g["columns"] if c in frame]
+                                 + [c for c in frame if str(c).startswith(f"probe__{name}__")])
+            projected.append(group)
+        return frame, projected, self.estimator
+
+    def close(self):
+        close = getattr(self.estimator, "close", None)
+        if callable(close):
+            close()
+
     def predict(self, x):
         return self.estimator.predict(self.transform(x))
 

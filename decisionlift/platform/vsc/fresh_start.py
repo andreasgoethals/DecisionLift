@@ -177,10 +177,6 @@ def run(*, apply=False, writers_stopped=False, local=False, delete=False, includ
         if not apply:
             for _, target in deletion_targets:
                 validate_deletion_tree(target)
-            if local:
-                from decisionlift.features.extraction.smoke import preserve_smoke_state
-
-                preserve_smoke_state()
     if not apply:
         return report
     if not writers_stopped:
@@ -194,6 +190,10 @@ def run(*, apply=False, writers_stopped=False, local=False, delete=False, includ
             # siblings of the validated project roots, never user-supplied subpaths.
             for _, target in deletion_targets:
                 validate_deletion_tree(target)
+            if local:
+                from decisionlift.features.extraction.smoke import preserve_smoke_state
+
+                preserve_smoke_state()
             for (_, target), entry in zip(deletion_targets, report["deletions"], strict=True):
                 if target.exists():
                     delete_directory(target)

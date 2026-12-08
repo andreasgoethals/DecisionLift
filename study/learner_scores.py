@@ -139,10 +139,12 @@ def gains_over_baseline(means: pd.DataFrame, extra=()) -> pd.DataFrame:
         raise ValueError("An arm and its baseline use different splits")
     if (data.base_ok.notna() & data.checkpoint_id.ne(data.baseline_checkpoint)).any():
         raise ValueError("An arm and its baseline use different predictor checkpoints")
+    from decisionlift.results.metrics import MINIMUM_HEADROOM
+
     data["score"] = normalised_gain(data["mean"], data["baseline"])
     data["status"] = np.select(
         [data.baseline.isna(), ~data.complete.eq(True) | ~data.base_ok.eq(True),
-         data.baseline >= 1, ~np.isfinite(data.score)],
+         data.baseline > 1 - MINIMUM_HEADROOM, ~np.isfinite(data.score)],
         [MISSING, INCOMPLETE, ZERO_HEADROOM, UNDEFINED], OK)
     data.loc[data.status.ne(OK), "score"] = np.nan
     return data[[*pair, "representation", "score", "status"]]

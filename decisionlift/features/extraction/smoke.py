@@ -296,7 +296,8 @@ def run(
                     prior["response_sha256"] = digest(raw)
                     persist()
                 write_json(output_directory / f"{name}.json", raw)
-                usage = raw.get("usage", {}).get("input_tokens")
+                billing = raw.get("usage")
+                usage = billing.get("input_tokens") if isinstance(billing, dict) else None
                 prior.update(reported_model=raw.get("model"), response_path=str(response_file))
                 if type(usage) is not int or usage < 0:
                     raise ValueError("Provider usage differs from the documented billing envelope")

@@ -189,3 +189,19 @@ def test_interrupted_import_resumes_completed_datasets(tmp_path, monkeypatch):
     monkeypatch.setattr(transfer, "merge_cache", real_merge)
     report = import_bundle(bundle)
     assert [r["responses_added"] for r in report["caches"]] == [0, 1]
+
+
+def test_legacy_archived_receipt_imports_to_sibling_archive(tmp_path, monkeypatch):
+    import hashlib
+
+    monkeypatch.setattr(paths, "REPO_ROOT", tmp_path)
+    bundle = tmp_path / "archive.zip"
+    payload = b"reviewed historical receipt"
+    record = dict(path="output_JEVPFN/03_exp0b/manifests/reports.json", member="files/old.json",
+                  kind="output", sha256=hashlib.sha256(payload).hexdigest(), bytes=len(payload))
+    with zipfile.ZipFile(bundle, "w") as archive:
+        archive.writestr(record["member"], payload)
+        archive.writestr("manifest.json", json.dumps(dict(
+            schema="jevpfn.transfer.v1", bundle_id="archive-test", files=[record])))
+    import_bundle(bundle)
+    assert (paths.outputs_dir().parent / "archive/layout_20261126/03_exp0b/manifests/reports.json").read_bytes() == payload

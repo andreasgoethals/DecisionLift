@@ -195,7 +195,7 @@ def baseline_confidence(reference: pd.DataFrame, n_classes: int) -> dict[str, np
     names = [f"p_c{i:03d}" for i in range(n_classes)]
     p = reference[names].to_numpy(float)
     entropy = -np.sum(p * np.log(np.maximum(p, 1e-300)), axis=1) / np.log(n_classes)
-    return {"baseline_max_probability": p.max(axis=1), "baseline_certainty": 1.0 - entropy}
+    return {"baseline_max_probability": p.max(axis=1), "baseline_certainty": np.clip(1.0 - entropy, 0.0, 1.0)}
 
 
 def data_map_grid(x, y, benefit, *, bins: int = BINS) -> dict:
@@ -204,6 +204,8 @@ def data_map_grid(x, y, benefit, *, bins: int = BINS) -> dict:
     keep = np.isfinite(x) & np.isfinite(y) & np.isfinite(benefit)
     edges = np.linspace(0.0, 1.0, bins + 1)
     counts, _, _ = np.histogram2d(x[keep], y[keep], bins=[edges, edges])
+    if counts.sum() != keep.sum():
+        raise ValueError("A finite data-map coordinate lies outside [0, 1]")
     sums, _, _ = np.histogram2d(x[keep], y[keep], bins=[edges, edges], weights=benefit[keep])
     return {"bins": bins, "counts": counts.astype(int).tolist(), "benefit_sum": sums.tolist(),
             "rows": int(keep.sum())}

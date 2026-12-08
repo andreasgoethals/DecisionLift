@@ -214,7 +214,7 @@ def test_b1_end_to_end_synthetic_export_to_cd_diagram(tmp_path):
 
 def test_zero_headroom_missing_dataset_and_incomplete_folds_stop_inference():
     analysis = approved_analysis()
-    baselines = {"D10": 1.0}  # R2 baseline of 1: zero headroom
+    baselines = {"D10": 0.99}  # Below the prespecified minimum usable headroom.
     result = learner_scores.run_application("B1_decision_features", {"folds": synthetic_folds(baselines)},
                                             analysis=analysis, design=design())
     group = result["groups"][0]

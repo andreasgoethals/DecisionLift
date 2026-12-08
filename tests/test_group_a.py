@@ -438,6 +438,9 @@ def test_wording_averaging_compares_averaged_pairs_with_single_versions():
     # Cross pairs: |.8-.4|, |.8-.6|, |.6-.4|, |.6-.6| -> mean 0.2; averages .7 vs .5 -> 0.2 (TV of binary = |dp|).
     assert row.single_tv == pytest.approx(0.2) and row.averaged_tv == pytest.approx(0.2)
     assert row.replay_tv == pytest.approx(0.05)
+    trials[1]["repeat_3"] = _measured([0.3, 0.7])
+    row = robustness_export.wording_records(trials, regression=False).iloc[0]
+    assert row.replay_tv == pytest.approx((0.0 + 0.1 + 0.5) / 3)
     trials[1]["paraphrase_3"] = _measured([0.8, 0.2])  # Averaging now cancels part of the wording effect.
     row = robustness_export.wording_records(trials, regression=False).iloc[0]
     assert row.averaged_tv < row.single_tv

@@ -42,6 +42,8 @@ class SlurmExecutor:
                 ids.append(job)
         flags = ["sbatch", "--parsable"]
         for key, value in sorted(resources.items()):
+            if value is None or value is False:
+                continue
             flags.append(f"--{key.replace('_', '-')}" + ("" if value is True else f"={value}"))
         if ids:
             flags.append("--dependency=afterok:" + ":".join(ids))

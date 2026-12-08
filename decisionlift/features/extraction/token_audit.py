@@ -183,7 +183,8 @@ def audit_provider(
         raise ValueError("preparation_workers must be positive")
     if counter is None:
         counter = ExactCounter(provider)
-        if counter.limit != catalog.checkpoint_settings(provider)["context_tokens"]:
+        limit = catalog.checkpoint_settings(provider).get("context_tokens")
+        if type(limit) is not int or limit < 1 or counter.limit != limit:
             raise ValueError("Configured context window differs from the pinned tokenizer")
     inputs = selected_inputs() if inputs is None else inputs
     recipe = {

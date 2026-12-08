@@ -340,15 +340,21 @@ def import_bundle(bundle: Path) -> dict:
                     PurePosixPath(*relative.parts[1:]),
                     legacy=relative.parts[0] == structure.LEGACY_OUTPUT_ROOT,
                 )
-                destination = paths.outputs_dir().joinpath(*(moved.parts if moved else relative.parts[1:]))
+                allowed_root = paths.outputs_dir().resolve()
+                if moved and moved.parts[:2] == ("..", "archive"):
+                    # Only the trusted alias table can select the sibling archive.
+                    allowed_root = allowed_root.parent / "archive"
+                    destination = allowed_root.joinpath(*moved.parts[2:])
+                else:
+                    destination = allowed_root.joinpath(*(moved.parts if moved else relative.parts[1:]))
                 if relative.name == "frozen_revision.json" and relative.parts[-2] == "manifests":
                     # A remote freeze is evidence, never authority to freeze this host.
                     destination = (
                         destination.parent / "imported_revisions"
                         / f"frozen_revision__vsc_{record['sha256'][:12]}.json"
                     )
-                # Refuse pre-existing symlink parents pointing outside the local output root.
-                if not destination.resolve().is_relative_to(paths.outputs_dir().resolve()):
+                # Reject links that would redirect either destination tree.
+                if not destination.resolve().is_relative_to(allowed_root):
                     raise ValueError("Output destination escapes the local output folder")
                 if relative.suffix == ".sqlite3" and relative.parts[-3:-1] == (
                     "results",

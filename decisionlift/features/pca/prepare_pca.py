@@ -55,7 +55,7 @@ def _partition_keys(dataset, encoder, artifact_id, *, implementation=None):
     return keys
 
 
-def rekey_prepared(dataset, encoder, artifact_id, old_implementation, *, apply=False):
+def rekey_prepared(dataset, encoder, artifact_id, old_implementation, *, apply=False, store=None):
     """Re-key one store whose keys hold an earlier implementation identity (layout v4).
 
     The payloads are unchanged; each key is recomputed from the same training rows, PCA
@@ -64,7 +64,7 @@ def rekey_prepared(dataset, encoder, artifact_id, old_implementation, *, apply=F
     """
     from decisionlift.core.utils.serialization import file_sha256
 
-    path = cache_path(dataset.metadata.dataset_id, encoder["encoder_id"])
+    path = store if store is not None else cache_path(dataset.metadata.dataset_id, encoder["encoder_id"])
     old = _partition_keys(dataset, encoder, artifact_id, implementation=old_implementation)
     new = _partition_keys(dataset, encoder, artifact_id)
     mapping = dict(zip(old, new, strict=True))

@@ -74,6 +74,7 @@ def test_estimator_and_tar_folds_can_be_published_and_scored(phase, component, k
     kwargs = dict(suite="fixture", evaluation=phase, evaluation_version=registry.evaluation(phase).version(),
                   revisions=revisions, dataset_revisions={dataset: registry.dataset(dataset).meta.revision},
                   labels=lambda _: labels, test_folds=lambda _: folds)
+    assert scoring.score_artifacts(root, datasets={"different_dataset"}, **kwargs) == []
     record, = scoring.score_artifacts(root, **kwargs)
     assert record.component.revision == revision and record.configurations[0].metrics["r2"] == 1
     assert scoring.recompute(record, root, labels=lambda _: labels, test_folds=lambda _: folds) == []
@@ -347,3 +348,28 @@ def test_publisher_modules_can_import_siblings_without_changing_sys_path(tmp_pat
     with pytest.raises(ValueError, match="different"):
         load_package(name, tmp_path)
     assert sys.path == before
+
+
+def test_external_predictor_identity_covers_builder_and_runtime():
+    from dataclasses import replace
+    from decisionlift.models.predictors import linear
+    from decisionlift.models.predictors._spec import PredictorPlugin
+
+    plugin = PredictorPlugin(name="external_revision_test", family="main", categories=None,
+                             cpu_only=True, order=100, builder=linear.build,
+                             runtime_settings={"packages": {"sklearn": "fixture"}, "threads": 1})
+    assert len(plugin.revision) == 64
+    assert replace(plugin, runtime_settings={"threads": 2}).revision != plugin.revision
+    assert replace(plugin, builder=lambda *a: None).revision == ""
+    assert replace(plugin, release_revision="publisher-pin").revision == "publisher-pin"
+
+
+def test_external_evaluation_without_yaml_has_an_unversioned_preview():
+    from dataclasses import replace
+    from decisionlift.core.spec import EvaluationSpec
+
+    plugin = EvaluationSpec(name="example_external_no_yaml", group="B", title="Example", selects=())
+    assert plugin.version() == 0
+    assert replace(plugin, release_version=7).version() == 7
+    with pytest.raises(FileNotFoundError):
+        replace(plugin, config="missing_explicit_yaml").version()

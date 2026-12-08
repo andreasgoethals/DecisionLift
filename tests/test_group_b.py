@@ -549,6 +549,8 @@ def test_group_b_labels_cover_the_new_arms():
     assert group_b.representation({"feature_set": "structured_only"}) == "structured"
     label = group_b.representation({"feature_set": "non_text_plus_tar_plus_both", "provider": "m1"})
     assert label == "decision+tar/both/m1"
+    assert group_b.representation({"feature_set": "non_text_plus_tar_plus_both", "provider": "m1",
+                                   "encoder": "second_tar"}) == "decision+tar/both/second_tar/m1"
     gains = pd.DataFrame({"dataset_id": "d", "task_type": "binary_classification", "model_id": "linear",
                           "representation": ["decision+tar/both/m1", "decision+tar/both/m2"],
                           "raw_gain": [0.01, 0.03], "headroom_share": [0.1, 0.3], "baseline": 0.9})

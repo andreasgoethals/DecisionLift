@@ -77,7 +77,7 @@ COLLECTED = ("sources", "release_evidence", "effects", "coverage", "mode_effects
 HISTORICAL = ("historical_0a", "historical_0a_sources")
 TABLES = COLLECTED + HISTORICAL
 WORDINGS = ("original", "paraphrase_1", "paraphrase_2", "paraphrase_3")
-REPEATS = ("repeat_1", "repeat_2")
+
 
 
 def export_path(cohort=None) -> Path:
@@ -221,12 +221,13 @@ def stored_results(store: Path) -> dict[int, dict[str, dict]]:
 def _verify_trials(body, trials, *, task, class_count=None):
     """Reconcile the scientific receipt with the per-presentation SQLite evidence."""
     from decisionlift.evaluations.A import replay_batches
-    from decisionlift.evaluations.A.robustness import effect
+    from decisionlift.evaluations.A.robustness import effect, replay_names
 
     sample = {int(n): entry for n, entry in body["sample"].items()}
     if (not sample or len(sample) != len(body["sample"]) or set(sample) != set(trials)
             or digest(sample) != body["design"]["sample"]):
         raise ValueError("Stored results differ from the frozen request sample")
+    repeats = replay_names(v for entry in sample.values() for v in entry["variants"])
     counts = Counter()
     changes = {}
     paired = {}
@@ -249,7 +250,7 @@ def _verify_trials(body, trials, *, task, class_count=None):
             same_input = item["native"] == original["native"]
             if status == "canonicalized_by_runtime" and name == "field_order" and same_input:
                 continue
-            if status != "measured" or same_input != (name == "original" or name in REPEATS):
+            if status != "measured" or same_input != (name == "original" or name in repeats):
                 raise ValueError("Stored replay status disagrees with the observed native input")
             probs = np.asarray(item["probabilities"], dtype=float)
             if (probs.shape != ref.shape or not np.isfinite(probs).all()
@@ -280,11 +281,11 @@ def _verify_trials(body, trials, *, task, class_count=None):
         if not _same_summary(expected, summary):
             raise ValueError("Replay summary differs from the paired probabilities")
     contrasts = body.get("replay_contrasts", {})
-    if set(contrasts) != changes.keys() - set(REPEATS):
+    if set(contrasts) != changes.keys() - set(repeats):
         raise ValueError("Incomplete replay-noise contrasts")
     for name, row in contrasts.items():
-        excess = [values[name] - (values["repeat_1"] + values["repeat_2"]) / 2
-                  for values in paired.values() if {name, *REPEATS} <= values.keys()]
+        excess = [values[name] - np.mean([values[r] for r in repeats])
+                  for values in paired.values() if repeats and {name, *repeats} <= values.keys()]
         if not _same_summary(dict(matched_requests=len(excess), excess_tv=np.mean(excess) if excess else None), row):
             raise ValueError("Replay-noise contrast differs from its paired controls")
 
@@ -332,6 +333,9 @@ def _distance(p, q, regression):
 
 def wording_records(trials: dict[int, dict], regression: bool) -> pd.DataFrame:
     """Per request: averaged-pair distance versus single-version distances, plus replay."""
+    from decisionlift.evaluations.A.robustness import replay_names
+
+    controls = replay_names(v for trial in trials.values() for v in trial)
     rows = []
     for number, results in trials.items():
         versions = [_probabilities(results, v) for v in WORDINGS]
@@ -343,8 +347,8 @@ def wording_records(trials: dict[int, dict], regression: bool) -> pd.DataFrame:
         record = {"input_no": number,
                   "single_tv": np.mean([s["tv"] for s in singles]), "averaged_tv": averaged["tv"],
                   "single_emd": np.mean([s["emd"] for s in singles]), "averaged_emd": averaged["emd"]}
-        repeats = [_probabilities(results, v) for v in REPEATS]
-        if all(r is not None for r in repeats):
+        repeats = [_probabilities(results, v) for v in controls]
+        if repeats and all(r is not None for r in repeats):
             record["replay_tv"] = np.mean([_distance(o, r, regression)["tv"] for r in repeats])
         rows.append(record)
     return pd.DataFrame(rows, columns=["input_no", "single_tv", "averaged_tv", "single_emd",
@@ -421,6 +425,9 @@ def quality_records(found, links, targets, task, bins) -> list[dict]:
 
 
 def _mode_effects(trials, links, base):
+    from decisionlift.evaluations.A.robustness import replay_names
+
+    repeats = replay_names(v for trial in trials.values() for v in trial)
     modes = links.groupby("input_no")["mode"].agg(set)
     rows = []
     for mode in ("per_column", "joint"):
@@ -430,9 +437,9 @@ def _mode_effects(trials, links, base):
             effects = [(n, trials[n][variant]["effect"]) for n in numbers
                        if trials[n].get(variant, {}).get("effect")]
             flips = [e["flip"] for _, e in effects if e["flip"] is not None]
-            excess = [e["tv"] - np.mean([trials[n][r]["effect"]["tv"] for r in REPEATS])
+            excess = [e["tv"] - np.mean([trials[n][r]["effect"]["tv"] for r in repeats])
                       for n, e in effects
-                      if variant not in REPEATS and all(trials[n].get(r, {}).get("effect") for r in REPEATS)]
+                      if repeats and variant not in repeats and all(trials[n].get(r, {}).get("effect") for r in repeats)]
             rows.append({**base, "mode": mode, "variant": variant, "measured": len(effects),
                          "mean_tv": float(np.mean([e["tv"] for _, e in effects])),
                          "flip_rate": float(np.mean(flips)) if flips else np.nan,

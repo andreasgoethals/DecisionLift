@@ -22,6 +22,13 @@ from decisionlift.features.questions.requests import IntendedRequest
 from decisionlift.features.stores.inputs import _read_set, iter_prepared_inputs
 
 
+def replay_names(variants):
+    """Unchanged executions, in numeric order, from the frozen sample."""
+    return tuple(sorted({name for name in variants if name.startswith("repeat_")
+                         and name[7:].isdigit() and int(name[7:]) > 0},
+                        key=lambda name: int(name[7:])))
+
+
 def extension_handlers(studies):
     """External interventions participate only when explicitly selected in the study protocol."""
     from decisionlift.core.registry import discover
@@ -525,9 +532,10 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
                 if key in items[0]:
                     summary[var][key] = float(np.mean([x[key] for x in items]))
         contrasts = {}
-        for variant in sorted(measures.keys() - {"repeat_1", "repeat_2"}):
-            differences = [item[variant] - (item["repeat_1"] + item["repeat_2"]) / 2
-                           for item in paired.values() if {variant, "repeat_1", "repeat_2"} <= item.keys()]
+        repeats = replay_names(v for trial in trials.values() for v in trial["variants"])
+        for variant in sorted(measures.keys() - set(repeats)):
+            differences = [item[variant] - np.mean([item[r] for r in repeats])
+                           for item in paired.values() if repeats and {variant, *repeats} <= item.keys()]
             contrasts[variant] = dict(matched_requests=len(differences),
                                       excess_tv=float(np.mean(differences)) if differences else None)
         receipt = store.with_suffix(".json")

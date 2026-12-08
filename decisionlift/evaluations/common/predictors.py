@@ -225,6 +225,7 @@ class PredictorAdapter:
                 raise ValueError("Every class must be present in this training partition")
         self.model_ = self.backend_loader(self.model_id, task, self.settings, self.encoder_, len(x))
         converted = self._input(x)
+        self.output_feature_count_ = converted.shape[1]
         if self.model_id == "limix_2":
             self.train_x_, self.train_y_ = converted.to_numpy(), encoded_y
         else:
@@ -272,7 +273,7 @@ class PredictorAdapter:
             return self.model_.predict(self._input(x))
         if self.metadata.task_type == "regression":
             return self._limix(x).reshape(-1)
-        return self.predict_proba(x).argmax(axis=1)
+        return self.classes_[self.predict_proba(x).argmax(axis=1)]
 
     def predict_proba(self, x):
         if self.model_id == "limix_2":

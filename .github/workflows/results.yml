@@ -37,13 +37,13 @@ jobs:
           import os, subprocess
           from pathlib import Path
           from decisionlift import suites
-          from decisionlift.results import ScoreRecord, verification
+          from decisionlift.results import ScoreRecord, store, verification
 
           paths = subprocess.check_output(["git", "diff", "-z", "--name-only", "--diff-filter=AM",
                                            "HEAD^1", "HEAD", "--", "results"]).split(b"\0")
           for raw in filter(None, paths):
               p = Path(os.fsdecode(raw))
-              if len(p.parts) != 5 or p.parts[2] in {"artifacts", "summaries"} or p.suffix != ".json":
+              if len(p.parts) != 5 or p.parts[2] in store.RESERVED or p.suffix != ".json":
                   continue
               record = ScoreRecord.read(p)
               suite = suites.load(record.suite)

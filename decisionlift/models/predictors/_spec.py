@@ -42,6 +42,21 @@ class PredictorPlugin:
 
         entry = load_yaml("B1/models")["models"].get(self.name, {})
         runtime = entry.get("runtime")
+        if not entry and self.runtime_settings:
+            import inspect
+            from pathlib import Path
+            from decisionlift.core.provenance import source_hash
+
+            # A package list alone cannot identify two different estimators.
+            if not inspect.isfunction(self.builder) or "<" in self.builder.__qualname__:
+                return ""  # Dynamic builders must supply an explicit release_revision.
+            source = inspect.getsourcefile(self.builder)
+            if not source or not Path(source).is_file():
+                return ""
+            return digest({"contract": "decisionlift.external_predictor.v1", "model": self.name,
+                           "builder": self.builder.__qualname__, "source": source_hash(Path(source)),
+                           "family": self.family, "categories": self.categories,
+                           "max_classes": self.max_classes, "runtime": self.runtime_settings})
         if not runtime:
             return ""
         return digest({"contract": "decisionlift.predictor.v1", "model": self.name,

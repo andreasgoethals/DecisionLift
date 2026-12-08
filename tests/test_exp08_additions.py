@@ -274,6 +274,13 @@ def test_data_map_grid_counts_and_sums():
     confidence = comp.baseline_confidence(reference, 2)
     np.testing.assert_allclose(confidence["baseline_max_probability"], [0.5, 0.9])
     assert confidence["baseline_certainty"][0] == pytest.approx(0.0)
+    # A valid float32 row can sum slightly above one and its entropy exceed log(3).
+    uniform = pd.DataFrame([[np.float32(1/3)] * 3], columns=["p_c000", "p_c001", "p_c002"])
+    certainty = comp.baseline_confidence(uniform, 3)["baseline_certainty"]
+    grid = comp.data_map_grid(certainty, [0.5], [1.0], bins=2)
+    assert np.sum(grid["counts"]) == grid["rows"] == 1
+    with pytest.raises(ValueError, match="outside"):
+        comp.data_map_grid([1.2], [0.5], [1.0], bins=2)
 
 
 def test_saved_predictions_to_complementarity_export(isolated_output, monkeypatch):

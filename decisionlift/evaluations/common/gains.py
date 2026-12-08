@@ -62,7 +62,10 @@ def representation(row) -> str:
     if fs == "non_text_plus_both_plus_frozen_e5":
         return f"decision+frozen/both/{provider}"
     if fs == "non_text_plus_tar_plus_both":
-        return f"decision+tar/both/{provider}"
+        encoder = row.get("encoder")
+        # Keep the published E5 arm identity. Additional TAR backbones have separate panels.
+        mode = "both" if pd.isna(encoder) or encoder == "e5_small_v2_tar" else f"both/{encoder}"
+        return f"decision+tar/{mode}/{provider}"
     if fs == "non_text_plus_tar":
         return f"tar/{row.get('encoder')}/{row.get('pca_scope')}{int(row.get('pca_components'))}"
     if fs == "non_text_plus_supervised_probe":
@@ -164,8 +167,8 @@ def _decision_modes(gains: pd.DataFrame) -> pd.DataFrame:
     data = gains[gains.family.isin(DECISION_FAMILIES)].copy()
     if data.empty:
         return data
-    parts = data.representation.str.split("/")
-    data["mode"], data["provider"] = parts.str[:2].str.join("/"), parts.str[2]
+    parts = data.representation.str.rsplit("/", n=1)
+    data["mode"], data["provider"] = parts.str[0], parts.str[1]
     return data
 
 

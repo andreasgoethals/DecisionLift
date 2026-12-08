@@ -462,3 +462,21 @@ def test_signed_receipt_survives_checkout_rename(tmp_path):
     current.write_text("signed input")
     assert recorded_output_path(archived) == current
     assert recorded_output_path(tmp_path / "other" / relative) != current
+
+
+def test_pca_rekey_only_writes_the_selected_copy(tmp_path, monkeypatch):
+    from decisionlift.features.pca import prepare_pca
+
+    live, copied = tmp_path / "live.sqlite3", tmp_path / "copy.sqlite3"
+    for path in (live, copied):
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("CREATE TABLE parameters(key TEXT PRIMARY KEY)")
+            db.execute("INSERT INTO parameters VALUES ('old')")
+    monkeypatch.setattr(prepare_pca, "cache_path", lambda *args: pytest.fail("used default store"))
+    monkeypatch.setattr(prepare_pca, "_partition_keys", lambda *a, implementation=None: [implementation or "new"])
+    preview = prepare_pca.rekey_prepared(None, {}, "vectors", "old", store=copied)
+    assert preview["sha256_before"] == preview["sha256_after"]
+    prepare_pca.rekey_prepared(None, {}, "vectors", "old", store=copied, apply=True)
+    for path, expected in ((live, "old"), (copied, "new")):
+        with closing(sqlite3.connect(path)) as db:
+            assert db.execute("SELECT key FROM parameters").fetchone() == (expected,)
