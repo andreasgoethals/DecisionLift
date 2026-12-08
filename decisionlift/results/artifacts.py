@@ -88,14 +88,34 @@ def verify_manifest(folder: Path) -> list[str]:
     return problems
 
 
-def publish_evidence(source: Path, *, root: Path, suite: str, name: str) -> dict[str, str]:
-    """Store an immutable evidence file and return the mapping for Provenance.artifact_checksums."""
+#: Bundle-relative folder of every artifact of a suite: `results/<suite>/artifacts/`.
+BUNDLE_ARTIFACTS = "artifacts"
+EVIDENCE = BUNDLE_ARTIFACTS + "/evidence/sha256"
+
+
+def evidence_dir(suite: str, root: Path) -> Path:
+    """`<root>/<suite>/artifacts/evidence/sha256/`: content-addressed evidence of one suite."""
+    return Path(root) / _part(suite, "suite") / EVIDENCE
+
+
+def evidence_key(checksum: str) -> str:
+    """The bundle-relative `artifact_checksums` key of one content-addressed evidence file."""
+    if not re.fullmatch(r"[0-9a-f]{64}", checksum or ""):
+        raise ValueError(f"Invalid SHA-256 digest: {checksum!r}")
+    return f"{EVIDENCE}/{checksum}"
+
+
+def publish_evidence(source: Path, *, root: Path, suite: str, name: str | None = None) -> dict[str, str]:
+    """Install an immutable evidence file in the suite bundle; returns its `artifact_checksums` entry.
+
+    The copy lives at `results/<suite>/artifacts/evidence/sha256/<digest>` and the returned
+    key is that path relative to the suite bundle, so a record never names a local `output/`
+    path. `name` is accepted for compatibility and ignored: the content identifies the file.
+    """
     import shutil
 
-    name_path = relative_member(Path(root), name)
-    if name_path == Path(root).resolve():
-        raise ValueError("Evidence requires a relative filename")
-    folder = Path(root) / _part(suite, "suite") / "artifacts" / "evidence" / "sha256"
+    del name
+    folder = evidence_dir(suite, root)
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=folder, suffix=".pending", delete=False) as handle:
         temp = Path(handle.name)
@@ -104,7 +124,7 @@ def publish_evidence(source: Path, *, root: Path, suite: str, name: str) -> dict
             shutil.copyfileobj(incoming, target)
         checksum = sha256_file(temp)
         final = folder / checksum
-        with file_lock(folder.parent / ".locks" / (checksum + ".lock")):
+        with file_lock(Path(root) / ".locks" / "evidence" / (checksum + ".lock")):
             if final.exists():
                 if sha256_file(final) != checksum:
                     raise ValueError("Existing evidence is corrupt")
@@ -112,7 +132,7 @@ def publish_evidence(source: Path, *, root: Path, suite: str, name: str) -> dict
                 atomic_replace(temp, final)
     finally:
         temp.unlink(missing_ok=True)
-    return {name: checksum}
+    return {evidence_key(checksum): checksum}
 
 
 def manifest_folders(root: Path) -> list[Path]:
@@ -262,7 +282,9 @@ def write_predictions(root: Path, frame: pd.DataFrame, *, evaluation: str, compo
     table = table.replace_schema_metadata({**(table.schema.metadata or {}),
                                            METADATA_KEY: json.dumps(metadata, sort_keys=True).encode()})
     path.parent.mkdir(parents=True, exist_ok=True)
-    lock = path.parent.parent / ".locks" / (path.parent.name + ".lock")
+    # One hidden lock folder per artifact root keeps lock files out of the published cells.
+    relative = path.parent.relative_to(Path(root)).as_posix()
+    lock = Path(root) / ".locks" / (hashlib.sha256(relative.encode()).hexdigest() + ".lock")
     with file_lock(lock):
         if path.exists():
             stored, recorded = read_predictions(path)
@@ -357,10 +379,11 @@ def _portable_response(source: dict, tables: dict[str, bytes], release: dict) ->
             "sha256": source["sha256"]}
 
 
-def _publish_response(folder: Path, manifest: dict, tables: dict[str, bytes]) -> None:
+def _publish_response(folder: Path, manifest: dict, tables: dict[str, bytes], out_dir: Path) -> None:
     """Expose the complete directory in one rename and check identical retries against their source."""
     folder.parent.mkdir(parents=True, exist_ok=True)
-    with file_lock(folder.parent / ".locks" / (folder.name + ".lock")):
+    relative = folder.relative_to(out_dir).as_posix()
+    with file_lock(Path(out_dir) / ".locks" / (hashlib.sha256(relative.encode()).hexdigest() + ".lock")):
         if folder.exists():
             expected = {*tables, "identity.json", MANIFEST}
             if (set(p.name for p in folder.iterdir()) != expected or verify_manifest(folder)
@@ -419,7 +442,7 @@ def export_responses(store: Path, out_dir: Path, *, components=None, limit: int 
                     pd.read_parquet(io.BytesIO(payload))
             folder = (Path(out_dir) / _part(provider, "component") / _part(identity["dataset_id"], "dataset")
                       / f"{_part(identity.get('representation') or 'all', 'representation')}__{_part(artifact_id, 'artifact')[:16]}")
-            _publish_response(folder, source, tables)
+            _publish_response(folder, source, tables, Path(out_dir))
             exported.append({"artifact_id": artifact_id, "component": provider, "dataset": identity["dataset_id"],
                              "representation": identity.get("representation"), "folder": str(folder),
                              "revision": identity.get("version"), "rows": source.get("row_count"),

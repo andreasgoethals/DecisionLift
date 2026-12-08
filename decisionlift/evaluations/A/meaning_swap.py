@@ -126,9 +126,14 @@ def effect(reference, swapped, kind, replay_tv=None):
 
 
 def summarize(effects):
-    """One denotes exact realignment with movement; zero denotes equal distances.
+    """Ratio form `meaning_following = 1 - sum(tv_realigned) / sum(tv_unrealigned)`.
 
-    An unchanged distribution in every pair leaves the ratio undefined.
+    One denotes exact realignment with movement; zero denotes equal distances. The ratio is
+    unbounded below: when the answers barely move (small unrealigned total), any realigned
+    distance makes it strongly negative. Score records therefore store it as
+    `meaning_following_ratio` and use the bounded `meaning_following_rate`
+    (`bounded_summary`) as the validity axis. An unchanged distribution in every pair leaves
+    the ratio undefined.
     """
     if not effects:
         return dict(measured=0)
@@ -149,6 +154,86 @@ def summarize(effects):
         result.update(mean_expected_level_shift_realigned=float(np.mean(shifts)),
                       mean_absolute_expected_level_shift_realigned=float(np.mean(np.abs(shifts))))
     return result
+
+
+#: Pre-declared informativeness threshold of the bounded metric: a request is informative when
+#: the meaning-following answer differs from the original answer by at least this total
+#: variation (binary: the original probability lies outside [0.45, 0.55]).
+INFORMATIVE_TARGET_SHIFT = 0.1
+_TIE = 1e-12
+
+
+def _tv(a, b) -> float:
+    return float(np.abs(np.asarray(a, float) - np.asarray(b, float)).sum() / 2)
+
+
+def follow_outcomes(pairs, kind):
+    """`(target_shift, outcome)` per request from `(original, swapped)` probability pairs.
+
+    The meaning-following target of a swapped request, in its own answer order, is the
+    reversed original answer. `target_shift` = TV(original, target) says how much the swap
+    should change the answer; `outcome` is 1 when the swapped answer is closer (TV) to the
+    target than to the unchanged original answer, 0 when it is closer to the original and
+    0.5 on an exact tie. Both distances equal the stored `tv_realigned` and `tv_unrealigned`.
+    """
+    out = []
+    for original, swapped in pairs:
+        target = realign(original, kind)
+        to_target, to_original = _tv(swapped, target), _tv(swapped, original)
+        outcome = 1.0 if to_target < to_original - _TIE else 0.0 if to_target > to_original + _TIE else 0.5
+        out.append((_tv(original, target), outcome))
+    return out
+
+
+def bounded_summary(outcomes, *, resamples: int, seed: int, threshold: float = INFORMATIVE_TARGET_SHIFT):
+    """Bounded meaning-following and its per-dataset percentile bootstrap over requests.
+
+    `meaning_following_rate` is the mean outcome over informative requests (target shift at
+    least `threshold`): 1 = every swapped answer moved towards the reversed meaning, 0 = every
+    one stayed closer to the original answer (the model ignores the answer meanings), 0.5 =
+    no preference (e.g. noise). `informative_rate` is the share of requests that could reveal
+    meaning-following at all. Returns `(metrics, ci)`.
+    """
+    from decisionlift.results.metrics import bootstrap_interval, interval_entry
+
+    shifts = np.array([s for s, _ in outcomes], float)
+    scores = np.array([o for _, o in outcomes], float)
+    informative = scores[shifts >= threshold]
+    metrics = dict(meaning_following_rate=float(informative.mean()) if len(informative) else None,
+                   informative_requests=int(len(informative)),
+                   informative_rate=float(len(informative) / len(outcomes)) if len(outcomes) else None)
+    low, high = bootstrap_interval(informative, resamples=resamples, seed=seed)
+    entry = interval_entry(low, high, unit="informative_request", resamples=resamples, seed=seed)
+    return metrics, ({"meaning_following_rate": entry} if entry else {})
+
+
+def stored_pairs(store):
+    """`(original, swapped)` probabilities of every saved pair of one paired store (read-only)."""
+    with closing(sqlite3.connect(Path(store).resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        rows = {}
+        for n, variant, raw in db.execute("SELECT input_no, variant, data FROM results ORDER BY input_no"):
+            rows.setdefault(n, {})[variant] = json.loads(raw)["probabilities"]
+    if any(set(pair) != {"original", STUDY} for pair in rows.values()):
+        raise ValueError(f"{store}: incomplete meaning-swap pair")
+    return [(pair["original"], pair[STUDY]) for _, pair in sorted(rows.items())]
+
+
+def record_metrics(summary: dict, store, store_sha256: str, kind=None, *, resamples: int, seed: int):
+    """Score-record metrics of one cell: the export summary (its ratio renamed
+    `meaning_following_ratio`) plus the bounded rate computed from the checksummed store."""
+    store = Path(store)
+    if not store.is_file():
+        raise FileNotFoundError(f"Meaning-swap request store unavailable: {store}")
+    if file_sha256(store) != store_sha256:
+        raise ValueError(f"{store}: differs from the checksum in the meaning-swap export")
+    pairs = stored_pairs(store)
+    if len(pairs) != summary.get("measured"):
+        raise ValueError(f"{store}: pair count differs from the exported summary")
+    kind = kind or ("binary_probability" if pairs and len(pairs[0][0]) == 2 else "ordered_choice")
+    bounded, ci = bounded_summary(follow_outcomes(pairs, kind), resamples=resamples, seed=seed)
+    renamed = {("meaning_following_ratio" if key == "meaning_following" else key): value
+               for key, value in summary.items()}
+    return {**renamed, **bounded}, ci
 
 
 def _raw_receipts(roster, datasets=None):

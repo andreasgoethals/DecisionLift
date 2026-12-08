@@ -7,7 +7,6 @@ from types import SimpleNamespace
 import pytest
 
 from decisionlift.core import registry
-from decisionlift.evaluations.A.score_exports import flip_interval
 from decisionlift.results import artifacts
 
 
@@ -57,16 +56,6 @@ def test_external_encoder_processes_text_under_its_own_namespace(monkeypatch):
     config = embeddings.encoder_config("external")
     assert embeddings.encoder_id_for_model(plugin.model, plugin.revision) == "external"
     assert plugin.open_encoder(config).embed(["a", "longer"]) == [[1], [6]]
-
-
-def test_request_intervals_use_only_eligible_independent_comparisons():
-    assert flip_interval("mode_effects", {"unique_argmax_pairs": 0, "flip_rate": None}) == {}
-    assert flip_interval("averaging_quality", {"unique_argmax_pairs": 9, "flip_rate": .5}) == {}
-    interval = flip_interval("mode_effects", {"unique_argmax_pairs": 20, "flip_rate": 0})["flip_rate"]
-    assert interval["lower"] == 0 and interval["upper"] == pytest.approx(.161125, abs=1e-5)
-    assert interval["unit"] == "eligible_request"
-    with pytest.raises(ValueError, match="disagree"):
-        flip_interval("effects", {"unique_argmax_pairs": 3, "flip_rate": .5})
 
 
 def test_frozen_counters_match_their_published_source_ids():

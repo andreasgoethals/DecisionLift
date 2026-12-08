@@ -216,11 +216,27 @@ def test_compact_export_checks_full_membership_and_retains_undefined_scores(tmp_
     monkeypatch.setattr(ms, "_scope", lambda: (["m"], ["d", "f"]))
     target = tmp_path / "meaning_swap.zip"
     monkeypatch.setattr(ms, "export_path", lambda: target)
-    cells = pd.DataFrame([dict(dataset=d, provider="m", meaning_following=None) for d in ("d", "f")])
+    cells = pd.DataFrame([dict(dataset=d, provider="m", meaning_following=None, measured=3) for d in ("d", "f")])
+    # One paired request store per cell: request 0 follows the reversed meaning, request 1
+    # ignores it, request 2 is uninformative (a near-uniform original barely changes).
+    pairs = [([.9, .1], [.2, .8]), ([.8, .2], [.8, .2]), ([.52, .48], [.48, .52])]
+    stores = {}
+    for d in ("d", "f"):
+        design = {"dataset": d, "provider": "m"}
+        store = tmp_path / d / "m" / f"{digest(design)}.sqlite3"
+        store.parent.mkdir(parents=True)
+        with sqlite3.connect(store) as db:
+            db.execute("CREATE TABLE results (input_no INTEGER, variant TEXT, data TEXT)")
+            for n, (original, swapped) in enumerate(pairs):
+                db.execute("INSERT INTO results VALUES (?, 'original', ?)", (n, json.dumps({"probabilities": original})))
+                db.execute("INSERT INTO results VALUES (?, 'meaning_swap', ?)", (n, json.dumps({"probabilities": swapped})))
+        db.close()
+        stores[d] = file_sha256(store)
+    summary = {"meaning_following": None, "measured": 3}
     sources = pd.DataFrame([dict(dataset=d, provider="m", model_revision="model-r", dataset_revision="data-r",
-                                 receipt_sha256=digest([d, "receipt"]), store_sha256=digest([d, "store"]),
+                                 receipt_sha256=digest([d, "receipt"]), store_sha256=stores[d],
                                  receipt_json=canonical_json({
-                                     "design": {"dataset": d, "provider": "m"}, "summary": {"meaning_following": None},
+                                     "design": {"dataset": d, "provider": "m"}, "summary": summary,
                                      "native_jobs": ["100"], "run": {"versions": {"A2/meaning_swap": 2},
                                                                      "commit": "new-commit"}})) for d in ("d", "f")])
 
@@ -232,16 +248,23 @@ def test_compact_export_checks_full_membership_and_retains_undefined_scores(tmp_
     out, receipt = ms.read_export()
     assert receipt["status"] == "verified_export" and len(out["cells"]) == 2
     assert [(p, b["summary"]) for p, b in ms.completed_receipts(["m"], ["f"])] == [
-        (target, {"meaning_following": None})]
+        (target, summary)]
     record = ScoreRecord(evaluation="A2", evaluation_version=1, suite="test",
                          component=Component("decision", "m", "model-r"), dataset=DatasetRef("f", "data-r"),
                          configurations=(), cost=Cost(), provenance=Provenance("old", {}, "then", ["99"]))
     qualified, = _attach_meaning_receipts([record], {"m"}, {"f"})
     assert qualified.configurations[0].feature_set == "all_requests"
-    assert qualified.configurations[0].metrics == {"meaning_following": None}
+    # The unbounded ratio stays (renamed, still undefined); the bounded rate counts the two
+    # informative requests: one follows (1), one stays with the original answer (0).
+    metrics = qualified.configurations[0].metrics
+    assert metrics["meaning_following_ratio"] is None and metrics["measured"] == 3
+    assert metrics["meaning_following_rate"] == .5 and metrics["informative_requests"] == 2
+    assert metrics["informative_rate"] == pytest.approx(2 / 3)
+    assert qualified.configurations[0].ci["meaning_following_rate"]["unit"] == "informative_request"
     assert qualified.provenance.job_ids == ["99", "100", "101"]
     assert set(qualified.provenance.artifact_checksums.values()) == {
-        receipt["sha256"], digest(["f", "receipt"]), digest(["f", "store"])}
+        receipt["sha256"], digest(["f", "receipt"]), stores["f"]}
+    assert all(key.startswith("artifacts/evidence/sha256/") for key in qualified.provenance.artifact_checksums)
     assert qualified.provenance.versions["run:A2/meaning_swap"] == 2
     write(sources.iloc[:1])
     with pytest.raises(ValueError, match="Incomplete or duplicated"):

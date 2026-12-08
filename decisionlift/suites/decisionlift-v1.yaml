@@ -60,12 +60,21 @@ behaviour:
   status: proposed_pending_owner_confirmation
   interval: {resamples: 2000, seed: 0}
   axes:
-    validity: {label: Meaning-following (single and joint requests), evaluation: A2, arm: meaning_swap,
-               feature_set: all_requests, metric: meaning_following, better: higher, task_types: [binary_classification, regression]}
+    # Bounded meaning-following rate in [0, 1] (decisionlift/evaluations/A/meaning_swap.py,
+    # `bounded_summary`): the share of informative swapped requests whose answer moved towards
+    # the reversed meaning (0.5 = no preference). The unbounded ratio of the paper's A2 summary
+    # stays in every record as `meaning_following_ratio`.
+    validity: {label: Meaning-following rate (single and joint requests), evaluation: A2, arm: meaning_swap,
+               feature_set: all_requests, metric: meaning_following_rate, better: higher,
+               task_types: [binary_classification, regression],
+               companion: {metric: meaning_following_ratio, label: Meaning-following ratio (unbounded)}}
     stability: {label: Wording excess change over replay (A2), evaluation: A2, arm: stability/wording,
                 feature_set: joint, metric: excess_tv, better: lower}
     calibration: {label: Expected calibration error (A1), evaluation: A1, arm: calibration,
                   feature_set: joint, metric: ece, better: lower, task_types: [binary_classification, multiclass_classification]}
+
+# Published dataset of the result bundle (`decisionlift fetch`); the owner fills in the repo id.
+hub: {dataset: null}
 
 # Cost axis: measured GPU time of decision-feature creation per 1,000 requests, with hardware.
 cost:

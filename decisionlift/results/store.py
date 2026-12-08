@@ -11,9 +11,10 @@ The three result layers:
    never edited by hand.
 
 Writing a record never deletes one. An identical record is left alone; a compatible record
-(same schema, evaluation and version, suite, component and dataset revision) is merged; a
-record of another version is refused unless the caller asks to supersede it, in which case the
-old file MOVES to `results/<suite>/superseded/...` with a timestamped name.
+(same schema, evaluation and version, suite, component, dataset revision and source commit)
+is merged; anything else (another version, a rerun at another commit, conflicting content) is
+refused unless the caller asks to supersede it, in which case the old file MOVES to
+`results/<suite>/superseded/...` with a timestamped name.
 
 `_all` is the reserved dataset name of a component-level record whose values are not per
 dataset (for example a gate acceptance or extraction compute over the whole suite).
@@ -52,8 +53,14 @@ def summaries_dir(suite: str, root: Path | None = None) -> Path:
     return suite_root(suite, root) / "summaries"
 
 
-def artifacts_index_path(suite: str, root: Path | None = None) -> Path:
-    return suite_root(suite, root) / "artifacts" / "index.json"
+def artifacts_dir(suite: str, root: Path | None = None) -> Path:
+    """`results/<suite>/artifacts/`: responses, predictions and content-addressed evidence."""
+    return suite_root(suite, root) / "artifacts"
+
+
+def response_index_path(suite: str, root: Path | None = None) -> Path:
+    """The one tracked response index of a suite: `results/<suite>/response-index.json`."""
+    return suite_root(suite, root) / "response-index.json"
 
 
 def record_files(suite: str, root: Path | None = None, *, evaluation: str | None = None,
@@ -91,23 +98,35 @@ def superseded_path(record: ScoreRecord, root: Path) -> Path:
 
 
 def write_record(record: ScoreRecord, root: Path | None = None, *, supersede: bool = False,
-                 dry_run: bool = False) -> tuple[Path, str]:
+                 dry_run: bool = False, archive: bool = True) -> tuple[Path, str]:
     """Write one record; returns `(path, status)` with status in `WRITE_STATUSES`.
 
-    Refuses (MergeError) a record whose identity (schema, evaluation and version, suite,
-    component, dataset revision) differs from the stored one unless `supersede` is set; the
-    superseded file is then moved, never deleted.
+    A record with the same identity (schema, evaluation and version, suite, component,
+    dataset revision) from the same source commit merges with the stored one. Anything that
+    cannot merge (another identity, another source commit, conflicting configurations) is
+    refused with `MergeError` unless `supersede` is set; the stored file then MOVES under
+    `superseded/` (with `archive=False`, used only by migrations of version-controlled
+    records, the old file is replaced and Git history keeps it).
+
+    Locks live in the one ignored `<root>/.locks/` folder, never inside a suite bundle; they
+    are never unlinked, because removing a POSIX record-lock file breaks mutual exclusion
+    between processes that already opened it (`decisionlift.core.utils.locking`).
     """
     root = Path(root or default_root())
     target = record.path(root)
     if dry_run:
-        return _write_locked(record, root, target, supersede, dry_run=True)
+        return _write_locked(record, root, target, supersede, archive, dry_run=True)
     identity = hashlib.sha256(target.relative_to(root).as_posix().encode()).hexdigest()
-    with file_lock(root / ".locks" / (identity + ".lock")):
-        return _write_locked(record, root, target, supersede, dry_run=False)
+    with file_lock(lock_path(root, identity)):
+        return _write_locked(record, root, target, supersede, archive, dry_run=False)
 
 
-def _write_locked(record, root, target, supersede, *, dry_run):
+def lock_path(root: Path, name: str) -> Path:
+    """The lock file of one named resource under a results root (outside every suite bundle)."""
+    return Path(root) / ".locks" / f"{name}.lock"
+
+
+def _write_locked(record, root, target, supersede, archive, *, dry_run):
     if not target.exists():
         if not dry_run:
             record.write(root)
@@ -115,24 +134,31 @@ def _write_locked(record, root, target, supersede, *, dry_run):
     stored = ScoreRecord.read(target)
     if stored.to_dict() == record.to_dict():
         return target, "unchanged"
-    if stored.identity == record.identity:
-        merged = stored.merge(record)
-        if merged.to_dict() == stored.to_dict():
-            return target, "unchanged"
-        if not dry_run:
-            merged.write(root)
-        return target, "merged"
+    reason = ("holds a record of another schema, evaluation, component or dataset version"
+              if stored.identity != record.identity else None)
+    if reason is None:
+        try:
+            merged = stored.merge(record)
+        except MergeError as exc:
+            reason = f"cannot merge with the stored record ({exc})"
+        else:
+            if merged.to_dict() == stored.to_dict():
+                return target, "unchanged"
+            if not dry_run:
+                merged.write(root)
+            return target, "merged"
     if not supersede:
-        raise MergeError(f"{target} holds a record of another schema, evaluation, component or "
-                         f"dataset version; pass supersede=True to move it under superseded/")
+        raise MergeError(f"{target} {reason}; rerun with --supersede (supersede=True) to replace it "
+                         f"and move the stored record under superseded/")
     if not dry_run:
-        destination = superseded_path(stored, root)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        previous = target.read_text(encoding="utf-8")
-        if destination.exists() and destination.read_text(encoding="utf-8") != previous:
-            raise FileExistsError(f"Superseded copy differs: {destination}")
-        if not destination.exists():
-            atomic_text(destination, previous)
+        if archive:
+            destination = superseded_path(stored, root)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            previous = target.read_text(encoding="utf-8")
+            if destination.exists() and destination.read_text(encoding="utf-8") != previous:
+                raise FileExistsError(f"Superseded copy differs: {destination}")
+            if not destination.exists():
+                atomic_text(destination, previous)
         record.write(root)
     return target, "superseded"
 

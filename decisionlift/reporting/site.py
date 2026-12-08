@@ -18,8 +18,10 @@ import pandas as pd
 
 from decisionlift.reporting import style
 
-TABLES = ("leaderboard", "behaviour", "cost", "site_per_dataset", "models")
+TABLES = ("leaderboard", "behaviour", "cost", "site_per_dataset", "models", "model_differences")
 DOWNLOADS = (*TABLES, "predictor_matrix", "paired_gains", "rank_agreement", "metric_intervals")
+#: Card tags (Hugging Face Space front matter).
+TAGS = ("benchmark", "leaderboard", "tabular", "text", "decision-models", "llm-evaluation")
 
 
 def _records(frame: pd.DataFrame) -> list[dict]:
@@ -51,19 +53,43 @@ def payload(summaries: dict, labels: dict) -> dict:
             **{name: _records(summaries[name]) for name in TABLES}}
 
 
-def build(summaries: dict, out: Path, *, labels: dict | None = None) -> Path:
-    """Write `<out>/index.html` and `<out>/data/*.csv`; returns the index path."""
+def front_matter(summaries: dict, hub: dict | None = None) -> str:
+    """Card front matter: the code licence, tags and the datasets behind the page."""
+    published = (hub or {}).get("dataset")
+    datasets = [published] if published else [d["id"] for d in summaries["_sources"].get("datasets", []) if d.get("id")]
+    lines = ["---", "title: DecisionLift", "short_description: Decision models for text-rich tabular data",
+             "sdk: static", "app_file: index.html", "license: mit", "tags:", *(f"- {t}" for t in TAGS)]
+    if datasets:
+        lines += ["datasets:", *(f"- {d}" for d in datasets)]
+    return "\n".join([*lines, "---", ""]) + "\n"
+
+
+def write_site_manifest(out: Path) -> Path:
+    """`MANIFEST.json` with the SHA-256 of every page file (index, card, data/*.csv)."""
+    from decisionlift.core.utils.files import atomic_text
+    from decisionlift.results import artifacts
+
+    files = {p.relative_to(out).as_posix(): {"sha256": artifacts.sha256_file(p), "bytes": p.stat().st_size}
+             for p in sorted(Path(out).rglob("*")) if p.is_file() and p.name != artifacts.MANIFEST}
+    target = Path(out) / artifacts.MANIFEST
+    atomic_text(target, json.dumps({"schema": artifacts.MANIFEST_SCHEMA, "files": files}, indent=1) + "\n")
+    return target
+
+
+def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict | None = None) -> Path:
+    """Write `<out>/index.html`, `<out>/data/*.csv`, the card and `MANIFEST.json`; returns the index."""
     out = Path(out)
     (out / "data").mkdir(parents=True, exist_ok=True)
     for name in DOWNLOADS:
         summaries[name].to_csv(out / "data" / f"{name}.csv", index=False, lineterminator="\n")
     card = out / "README.md"
     card.write_text(
-        "---\ntitle: DecisionLift\nshort_description: Decision models for text-rich tabular data\n"
-        "sdk: static\napp_file: index.html\nlicense: mit\n---\n\n# DecisionLift\n\n"
+        front_matter(summaries, hub) + "# DecisionLift\n\n"
         "Compare decision-model behaviour, predictive utility and measured feature-extraction cost. "
         "The downloadable tables identify the evaluation suite and measured coverage.\n\n"
-        "Software is available under the [MIT licence](https://github.com/andreasgoethals/DecisionLift/blob/main/LICENSE). "
+        "The `license: mit` above covers the DecisionLift code and this page only "
+        "([MIT licence](https://github.com/andreasgoethals/DecisionLift/blob/main/LICENSE)); "
+        "the data are not relicensed. "
         "The dataset table below identifies the sources used by this suite. The [DecisionLift catalogue]"
         "(https://github.com/andreasgoethals/DecisionLift/tree/main/decisionlift/datasets) documents the bundled datasets. "
         "Source datasets and model weights retain their publishers' licences.\n", encoding="utf-8", newline="\n")
@@ -79,12 +105,16 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None) -> Path:
             terms = f"[{terms}]({meta['licence_source']})"
         label = f"[{meta['name']}]({meta['source']})" if meta.get("source") else meta["name"]
         attribution.append(f"| {label} | {meta['revision']} | {terms} |")
-    attribution.extend(["", "[Per-metric uncertainty with its sampling unit](data/metric_intervals.csv)"])
+    attribution.extend(["", "Each listed dataset keeps the terms of its upstream source; \"Licence unverified\" marks a "
+                        "source whose terms the catalogue has not confirmed. Model weights keep their publishers' licences.",
+                        "", "[Per-metric uncertainty with its sampling unit](data/metric_intervals.csv) · "
+                        "[Paired model-versus-model differences](data/model_differences.csv)"])
     with card.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(attribution) + "\n")
     data = json.dumps(payload(summaries, labels or {}), sort_keys=True, allow_nan=False).replace("</", "<\\/")
     index = out / "index.html"
     index.write_text(PAGE.replace("__DATA__", data), encoding="utf-8", newline="\n")
+    write_site_manifest(out)
     return index
 
 
@@ -136,7 +166,11 @@ footer { padding:30px 20px 40px; font-size:13px; }
   <section id="profiles"><h2>Model profiles</h2>
     <div class="controls"><label>Model <select id="profile-model"></select></label></div>
     <p class="muted">Each strip shows every decision model on one axis (grey); the selected model is coloured. Arrows give the better direction.</p>
-    <div id="profile-body"></div></section>
+    <p class="muted" id="validity-note">Validity is the bounded meaning-following rate from the A2 answer-meaning swap: among swapped requests whose reversed meaning should visibly change the answer, the share whose answer moved closer to the reversed meaning than to the original answer (1 = follows the meaning, 0.5 = no preference, 0 = ignores the swap). The paper's unbounded meaning-following ratio (one minus the summed distance to the reversed meaning over the summed distance to the original answer; strongly negative when answers barely move) is shown beside it.</p>
+    <div id="profile-body"></div>
+    <h3>Paired differences</h3>
+    <p class="muted">Selected model minus each other model on the datasets both completed; 95% percentile bootstrap intervals over datasets with one seed shared by every pair.</p>
+    <div class="scroll" id="difference-body"></div></section>
   <section id="datasets"><h2>Per-dataset results</h2>
     <div class="controls"><label>Measure <select id="dataset-measure"></select></label></div>
     <div class="scroll" id="dataset-body"></div></section>
@@ -241,11 +275,14 @@ function drawLeaderboard() {
   const body = document.getElementById("leaderboard-body");
   const rows = D.leaderboard.filter(r => Number.isFinite(r.utility)).sort((a, b) => b.utility - a.utility);
   const partial = D.leaderboard.filter(r => r.coverage_status === "partial" && Number.isFinite(r.datasets));
-  const review = D.leaderboard.filter(r => r.coverage_status === "complete" && r.score_review === "awaiting_review" && Number.isFinite(r.observed_utility));
+  const review = D.leaderboard.filter(r => r.coverage_status === "complete" && r.score_review === "pending_review" && Number.isFinite(r.observed_utility));
+  const verification = r => ({verified: "verified", self_reported: "self-reported", not_accepted: "gate not accepted",
+    no_record: "no gate record"}[r.qualification] || "–");
   function showPartial() {
     if (review.length) {
-      html("h3", "Complete measurements awaiting independent review", body);
-      review.forEach(r => html("p", label(r.component) + " · observed utility " + fmt(r.observed_utility, 4), body));
+      html("h3", "Complete measurements pending independent review (unranked)", body);
+      review.forEach(r => html("p", label(r.component) + " · observed utility " + fmt(r.observed_utility, 4) +
+        " · gates " + verification(r) + " · pending review", body));
     }
     if (!partial.length) return;
     html("h3", "Partial coverage (unranked)", body);
@@ -277,7 +314,9 @@ function drawLeaderboard() {
     {name: "Model", value: r => label(r.component)}, measure("Utility", "utility", 4),
     {name: "95% interval", value: r => r.ci_low, hint: "Sort by lower confidence bound",
      display: r => `[${fmt(r.ci_low, 4)}, ${fmt(r.ci_high, 4)}]`},
-    {name: "Datasets", value: r => r.datasets}, measure("Beats best structured", "beats_best_structured_rate", 2),
+    {name: "Datasets", value: r => r.datasets}, {name: "Verification", value: verification,
+     hint: "Gate status: independently verified or self-reported"},
+    measure("Beats best structured", "beats_best_structured_rate", 2),
     measure("Over frozen encoder", "gain_over_frozen_embeddings", 4), measure("Share of TAR gain", "tar_gain_share", 2)
   ], 1, false);
   showPartial();
@@ -325,9 +364,30 @@ function drawProfile() {
       const rank = 1 + measured.filter(v => m.better === "higher" ? v > mine : v < mine).length;
       el("text", { x: x(mine), y: y - 12, "text-anchor": "middle" }, svg, `${fmt(mine, m.log ? 0 : 3)} (rank ${rank}/${measured.length})`);
     } else {
-      el("text", { x: W - right, y: y - 8, "text-anchor": "end", class: "tick" }, svg, "not measured for this model");
+      const part = D.behaviour.find(r => r.axis === m.key && r.component === model && r.status === "partial");
+      el("text", { x: W - right, y: y - 8, "text-anchor": "end", class: "tick" }, svg, part && Number.isFinite(part.observed_value)
+        ? `partial: observed ${fmt(part.observed_value, 3)} on ${part.datasets} of ${part.expected_datasets} datasets (unranked)`
+        : "not measured for this model");
     }
+    const companion = D.behaviour.find(r => r.axis === m.key && r.component === model && r.companion_metric);
+    if (companion && Number.isFinite(companion.companion_value))
+      el("text", { x: W - right, y: y + 18, "text-anchor": "end", class: "tick" }, svg,
+        `${companion.companion_label || companion.companion_metric}: ${fmt(companion.companion_value, 3)}`);
   });
+  const diffBody = document.getElementById("difference-body"); diffBody.innerHTML = "";
+  const diffs = (D.model_differences || []).filter(r => r.component_a === model || r.component_b === model).map(r => {
+    const flip = r.component_b === model;
+    return { measure: r.measure, other: flip ? r.component_a : r.component_b, better: r.better, datasets: r.datasets,
+      difference: flip ? -r.difference : r.difference, low: flip ? -r.ci_high : r.ci_low, high: flip ? -r.ci_low : r.ci_high };
+  });
+  if (!diffs.length) note(diffBody, "No paired comparison: this model has no complete measurement shared with another model.");
+  else sortableTable(diffBody, diffs, [
+    {name: "Measure", value: r => MEASURES[r.measure] ? MEASURES[r.measure].name : r.measure},
+    {name: "Other model", value: r => label(r.other)},
+    {name: "Difference", value: r => r.difference, display: r => fmt(r.difference, 4)},
+    {name: "95% interval", value: r => r.low, display: r => `[${fmt(r.low, 4)}, ${fmt(r.high, 4)}]`},
+    {name: "Better", value: r => r.better}, {name: "Datasets", value: r => r.datasets}
+  ], 0, true);
   const missing = Object.values(MEASURES).filter(m => !m.has).map(m => m.name);
   if (missing.length) html("p", "Not yet measured: " + missing.join(", ") + ".", body, "muted");
 }
@@ -426,7 +486,7 @@ pm.addEventListener("change", () => show("profiles"));
 ds.addEventListener("change", () => show("datasets"));
 document.getElementById("subtitle").textContent = `Suite ${D.suite} (version ${D.suite_version}) · ${D.records} score records · headline aggregate ${D.headline.status.replaceAll("_", " ")} · headline predictors ${D.headline.strong_predictors.map(p => D.predictor_labels[p] || p).join(", ")} (${(D.headline.strong_predictor_rule || "not configured").replaceAll("_", " ")})`;
 document.getElementById("footer").innerHTML = "Built from the DecisionLift summary tables (<code>decisionlift report --site</code>). Download the tables: " +
-  ["leaderboard", "behaviour", "cost", "predictor_matrix", "site_per_dataset", "models", "paired_gains", "rank_agreement", "metric_intervals"].map(n => `<a href="data/${n}.csv">${n}.csv</a>`).join(" · ") + ". No composite score: utility, behaviour and cost are separate axes.";
+  ["leaderboard", "behaviour", "cost", "predictor_matrix", "site_per_dataset", "models", "paired_gains", "rank_agreement", "metric_intervals", "model_differences"].map(n => `<a href="data/${n}.csv">${n}.csv</a>`).join(" · ") + ". No composite score: utility, behaviour and cost are separate axes.";
 const requested = location.hash.slice(1);
 const defaultView = MEASURES.utility.has ? "leaderboard" : "profiles";
 show(VIEWS.some(([id]) => id === requested) ? requested : defaultView);

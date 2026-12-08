@@ -186,8 +186,11 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
                                                 "folds": len(folds)},
                                        per_fold=folds))
         measured = list(executions.values())
+        # Totals over the folds, recorded only when every fold's execution reported the value
+        # (GPU time and tokens appear when the producing cell measured them).
         times = {key: sum(m[key] for m in measured) if measured and all(m.get(key) is not None for m in measured)
-                 else None for key in ("wall_seconds", "cpu_seconds")}
+                 else None for key in ("wall_seconds", "cpu_seconds", "gpu_seconds", "tokens", "requests")}
+        times.update({key: int(times[key]) for key in ("tokens", "requests") if times[key] is not None})
         devices = sorted({m["hardware"] for m in measured if m.get("hardware")})
         sources = sorted({m["producer_commit"] for m in measured if m.get("producer_commit")})
         jobs = sorted({str(m["job_id"]) for m in measured if m.get("job_id")})

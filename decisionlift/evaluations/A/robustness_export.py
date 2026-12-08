@@ -56,7 +56,7 @@ from decisionlift.core.utils.serialization import digest, file_sha256
 from decisionlift.evaluations.common import study_export
 from decisionlift.evaluations.common.decision_comparison import earth_movers
 
-SCHEMA = "jevpfn.rq1b.export.v5"
+SCHEMA = "decisionlift.a2.robustness.v5"
 #: Ordered regression levels (lowest first) that the decision answers distribute over.
 REGRESSION_LEVELS = 9
 #: Scoring roles: lower_is_better, and convex in the probabilities (averaging gain guaranteed).
@@ -575,7 +575,7 @@ def analysis_identity(cfg: dict, cohort=None) -> str:
 
     settings = {k: v for k, v in identity_view(cfg).items() if k not in EXECUTION_FIELDS and k != "scientific_dispatch"}
     record = cohort_record(cohort)
-    return digest({"behavior": settings, "schema": SCHEMA, "cohort": record, "reporting": load_yaml("A2/reporting"),
+    return digest({"behavior": settings, "schema": study_export.identity_schema(SCHEMA), "cohort": record, "reporting": load_yaml("A2/reporting"),
                    "selectors": _release_selectors(record["decision_roster"]),
                    "analysis": versions("A2")})
 

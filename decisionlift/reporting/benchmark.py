@@ -55,9 +55,11 @@ def measured(summaries: dict) -> dict:
     axes = [a for a in behaviour.axis.drop_duplicates() if ((behaviour.axis == a) & (behaviour.status == "measured")).any()]
     cost = summaries["cost"]
     metric = cost_metric(summaries)
-    has_cost = metric in cost and np.isfinite(pd.to_numeric(cost[metric], errors="raise")).any()
-    return {"utility": bool(utility), "axes": axes, "cost": bool(has_cost),
-            "matrix": not summaries["predictor_matrix"].empty and np.isfinite(summaries["predictor_matrix"].gain).any()}
+    # A column of only missing values is read back with object dtype; coerce instead of failing.
+    has_cost = metric in cost and np.isfinite(pd.to_numeric(cost[metric], errors="coerce").astype(float)).any()
+    matrix = summaries["predictor_matrix"]
+    has_matrix = not matrix.empty and np.isfinite(pd.to_numeric(matrix.gain, errors="coerce").astype(float)).any()
+    return {"utility": bool(utility), "axes": axes, "cost": bool(has_cost), "matrix": bool(has_matrix)}
 
 
 # -- figures ---------------------------------------------------------------------------------

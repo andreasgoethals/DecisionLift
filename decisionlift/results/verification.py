@@ -9,8 +9,15 @@ from decisionlift.core import registry
 from decisionlift.core.utils.paths import fold_predictions_dir
 
 
-def checksum_problems(record, cache: dict, *, required=False, evidence=None, checked_separately=()) -> tuple[list[str], int]:
-    """Verify installed evidence on DATA or PROJECT. Full suite verification requires it."""
+def checksum_problems(record, cache: dict, *, required=False, evidence=None, checked_separately=(),
+                      bundle=None) -> tuple[list[str], int]:
+    """Verify installed evidence. Full suite verification requires it.
+
+    A key under `artifacts/` is a path relative to the suite bundle (`bundle`, i.e.
+    `results/<suite>/`). Legacy `output/...` keys resolve against the output tier of this
+    checkout (DATA or PROJECT on the cluster). Any key whose file is absent falls back to
+    the content-addressed copy `evidence/<sha256>` when one is installed.
+    """
     from decisionlift.core.utils import paths
     from decisionlift.results import artifacts
 
@@ -18,7 +25,9 @@ def checksum_problems(record, cache: dict, *, required=False, evidence=None, che
     for name, expected in record.provenance.artifact_checksums.items():
         try:
             root = paths.REPO_ROOT
-            if paths.on_vsc() and isinstance(name, str) and name.startswith(paths.OUTPUT_DIR_NAME + "/"):
+            if isinstance(name, str) and name.startswith(artifacts.BUNDLE_ARTIFACTS + "/") and bundle is not None:
+                root = Path(bundle)
+            elif isinstance(name, str) and name.startswith(paths.OUTPUT_DIR_NAME + "/"):
                 # The signed records on DATA belong to the campaign, also when the job runs
                 # from a separately frozen worktree. Bulk output may live on PROJECT.
                 root = paths.outputs_dir().parent
@@ -41,6 +50,24 @@ def checksum_problems(record, cache: dict, *, required=False, evidence=None, che
         if cache[path] != expected:
             problems.append(f"{name}: checksum differs from the record")
     return problems, checked
+
+
+def provenance_problems(record) -> list[str]:
+    """Every record names its 40-hex source commit; a native one also a clean working tree.
+
+    Records converted from historical exports (`origin: historical_conversion`) may lack the
+    working-tree state, because the exporting job did not record it. Metric ranges are part
+    of schema validation (`decisionlift.results.metrics.METRIC_RANGES`).
+    """
+    import re
+
+    provenance = record.provenance
+    problems = []
+    if not re.fullmatch(r"[0-9a-f]{40}", str(provenance.commit)) or provenance.commit == "0" * 40:
+        problems.append(f"provenance commit {provenance.commit!r} is not a 40-hex source revision")
+    if provenance.origin != "historical_conversion" and provenance.dirty is not False:
+        problems.append("a native record needs provenance.dirty = false (a clean source checkout)")
+    return problems
 
 
 def verify_submission(record, suite, predictions: Path, *, labels=None) -> list[str]:
@@ -125,6 +152,7 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
                     problems.append(f"component revision differs from the registered {revisions[record.component.name]!r}")
             if any(c.status == "ok" for c in record.configurations) and not record.provenance.artifact_checksums:
                 problems.append("a measured result requires checksummed evidence")
+        problems += provenance_problems(record)
         if records_only:
             if problems:
                 invalid.add(path)
@@ -135,7 +163,7 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
             record, cache, required=suite is not None,
             checked_separately={f["artifact"] for c in record.configurations if c.status == "ok"
                                 for f in c.per_fold if isinstance(f, dict) and "artifact" in f},
-            evidence=root / record.suite / "artifacts" / "evidence" / "sha256")
+            evidence=artifacts.evidence_dir(record.suite, root), bundle=store.suite_root(record.suite, root))
         problems += found
         checked += count
         spec = registry.evaluation(record.evaluation) if record.evaluation in evaluations else None

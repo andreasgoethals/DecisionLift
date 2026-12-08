@@ -1,0 +1,127 @@
+"""Fetch a published result bundle (records, summaries, optionally artifacts) and verify it.
+
+    decisionlift fetch --suite decisionlift-v1 [--artifacts] [--revision REV] [--repo OWNER/NAME]
+
+The bundle is a Hugging Face dataset named in the suite YAML (`hub: {dataset: <repo id>}`)
+with the layout documented in results/README.md:
+
+    <suite>/records/<evaluation>/<component>/<dataset>.json
+    <suite>/summaries/{*.csv, *.parquet, sources.json, MANIFEST.json}
+    <suite>/artifacts/evidence/sha256/<sha256>          (only with --artifacts)
+    <suite>/artifacts/...                                (responses, predictions)
+
+Nothing is installed unless every downloaded file checks out: the summary MANIFEST, every
+record against the SHA-256 the summaries' `sources.json` lists for it, and (with
+`--artifacts`) every evidence file against its content address and every evidence key a
+record names. Records land at `results/<suite>/<evaluation>/...` (the repository layout),
+summaries and artifacts beside them. `huggingface_hub` is optional and imported only here.
+"""
+from __future__ import annotations
+
+import shutil
+import tempfile
+from pathlib import Path
+
+
+def _snapshot(repo: str, revision: str | None, patterns: list[str], target: Path) -> Path:
+    try:
+        from huggingface_hub import snapshot_download
+    except ImportError as exc:  # pragma: no cover - depends on the environment
+        raise SystemExit("decisionlift fetch needs the optional package huggingface_hub "
+                         "(pip install huggingface_hub)") from exc
+    return Path(snapshot_download(repo_id=repo, repo_type="dataset", revision=revision,
+                                  allow_patterns=patterns, local_dir=str(target)))
+
+
+def bundle_problems(bundle: Path, *, artifacts: bool) -> list[str]:
+    """Problems of one downloaded suite bundle (`<suite>/` with records/, summaries/, artifacts/)."""
+    import json
+
+    from decisionlift.results import ScoreRecord
+    from decisionlift.results import artifacts as evidence
+    from decisionlift.results.artifacts import sha256_file
+
+    summaries = bundle / "summaries"
+    if not (summaries / evidence.MANIFEST).is_file():
+        return ["the bundle has no summaries/MANIFEST.json"]
+    problems = [f"summaries: {p}" for p in evidence.verify_manifest(summaries)]
+    sources = json.loads((summaries / "sources.json").read_text(encoding="utf-8"))
+    listed = sources.get("record_sha256", {})
+    records = bundle / "records"
+    present = {p.relative_to(records).as_posix(): p for p in records.rglob("*.json")} if records.is_dir() else {}
+    for name in sorted(listed.keys() - present.keys()):
+        problems.append(f"records/{name}: listed in sources.json but missing")
+    for name in sorted(present.keys() - listed.keys()):
+        problems.append(f"records/{name}: not listed in sources.json")
+    keys = set()
+    for name in sorted(listed.keys() & present.keys()):
+        if sha256_file(present[name]) != listed[name]:
+            problems.append(f"records/{name}: checksum differs from sources.json")
+            continue
+        keys |= {k for k in ScoreRecord.read(present[name]).provenance.artifact_checksums
+                 if k.startswith(evidence.EVIDENCE + "/")}
+    if artifacts:
+        folder = bundle / evidence.EVIDENCE
+        stored = {p.name: p for p in folder.iterdir()} if folder.is_dir() else {}
+        for key in sorted(keys):
+            if key.rsplit("/", 1)[1] not in stored:
+                problems.append(f"{key}: evidence named by a record is missing")
+        for name, path in sorted(stored.items()):
+            if sha256_file(path) != name:
+                problems.append(f"{evidence.EVIDENCE}/{name}: content differs from its address")
+    return problems
+
+
+def install(bundle: Path, suite: str, root: Path, *, force: bool = False) -> int:
+    """Copy a verified bundle into `root`; refuses to overwrite a differing local file unless forced."""
+    from decisionlift.results import store
+    from decisionlift.results.artifacts import sha256_file
+
+    target = store.suite_root(suite, root)
+    moves = []
+    for path in sorted(p for p in bundle.rglob("*") if p.is_file()):
+        relative = path.relative_to(bundle)
+        destination = target / (relative.relative_to("records") if relative.parts[0] == "records" else relative)
+        if destination.is_file() and sha256_file(destination) != sha256_file(path) and not force:
+            raise SystemExit(f"{destination} differs from the published bundle; rerun with --force to replace it")
+        moves.append((path, destination))
+    for path, destination in moves:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, destination)
+    return len(moves)
+
+
+def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False) -> Path:
+    """Arrange a local suite in the published layout under `out/<suite>/` (for upload; offline)."""
+    from decisionlift.results import store
+    from decisionlift.results.artifacts import BUNDLE_ARTIFACTS
+
+    base = store.suite_root(suite, root)
+    bundle = Path(out) / suite
+    for path in store.record_files(suite, root):
+        destination = bundle / "records" / path.relative_to(base)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, destination)
+    shutil.copytree(store.summaries_dir(suite, root), bundle / "summaries", dirs_exist_ok=True)
+    if artifacts and (base / BUNDLE_ARTIFACTS).is_dir():
+        shutil.copytree(base / BUNDLE_ARTIFACTS, bundle / BUNDLE_ARTIFACTS, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("*.pending", "*.lock"))
+    return bundle
+
+
+def fetch(suite, root: Path, *, artifacts: bool = False, revision: str | None = None, repo: str | None = None,
+          force: bool = False, snapshot=_snapshot) -> int:
+    """Download, verify and install one suite bundle; returns the number of installed files."""
+    repo = repo or (suite.hub or {}).get("dataset")
+    if not repo:
+        raise SystemExit(f"Suite {suite.name} names no published dataset (hub: {{dataset: ...}}); pass --repo")
+    patterns = [f"{suite.name}/records/**", f"{suite.name}/summaries/**"]
+    if artifacts:
+        patterns.append(f"{suite.name}/artifacts/**")
+    with tempfile.TemporaryDirectory(prefix="decisionlift-fetch-") as temp:
+        local = Path(snapshot(repo, revision, patterns, Path(temp)))
+        bundle = local / suite.name
+        problems = bundle_problems(bundle, artifacts=artifacts)
+        if problems:
+            raise SystemExit("The published bundle failed verification:\n  " + "\n  ".join(problems[:20]))
+        return install(bundle, suite.name, Path(root), force=force)

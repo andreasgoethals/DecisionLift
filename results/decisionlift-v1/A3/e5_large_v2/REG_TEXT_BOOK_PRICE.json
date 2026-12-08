@@ -14,129 +14,20 @@
  },
  "configurations": [
   {
-   "arm": "qwen3_embedding_0_6b",
+   "arm": "geometry/qwen3_embedding_0_6b",
    "predictor": null,
-   "feature_set": "Title",
+   "feature_set": null,
    "status": "ok",
    "metrics": {
-    "texts": 500,
-    "pairs": 124750,
-    "spearman": 0.3381518892535745,
-    "neighbour_overlap": 0.3316,
-    "null_mean": -0.0037482680217069183,
-    "neighbour_k": 10,
-    "chance_overlap": 0.02004008016032064,
-    "null_permutations": 19,
-    "text_block_spearman_min": 0.33331290824454957,
-    "text_block_spearman_max": 0.34267186750408474
+    "spearman": 0.4922652122257653,
+    "null_mean": -0.003609799158285672,
+    "neighbour_overlap": 0.37239750000000005,
+    "chance_overlap": 0.02230165660474554,
+    "fields": 5,
+    "undefined_fields": 0
    },
    "per_fold": [],
-   "ci": {},
-   "source": {
-    "table": "encoder_references",
-    "row": 101,
-    "sha256": "d085ad884d55bac2ebefcacaa2947c60a40deba46ff69e9d159908ad226aa137"
-   }
-  },
-  {
-   "arm": "qwen3_embedding_0_6b",
-   "predictor": null,
-   "feature_set": "Author",
-   "status": "ok",
-   "metrics": {
-    "texts": 500,
-    "pairs": 124750,
-    "spearman": 0.4420849932624277,
-    "neighbour_overlap": 0.172,
-    "null_mean": -0.004140911016619672,
-    "neighbour_k": 10,
-    "chance_overlap": 0.02004008016032064,
-    "null_permutations": 19,
-    "text_block_spearman_min": 0.4303734356949111,
-    "text_block_spearman_max": 0.4547783935210756
-   },
-   "per_fold": [],
-   "ci": {},
-   "source": {
-    "table": "encoder_references",
-    "row": 104,
-    "sha256": "5e1dd6a0241c7b9e4aa5befb92ce12ff98603ec3115d1a166a12ce88e9b6e822"
-   }
-  },
-  {
-   "arm": "qwen3_embedding_0_6b",
-   "predictor": null,
-   "feature_set": "Edition",
-   "status": "ok",
-   "metrics": {
-    "texts": 500,
-    "pairs": 124750,
-    "spearman": 0.6691490781239929,
-    "neighbour_overlap": 0.4596,
-    "null_mean": 0.0017305549525973498,
-    "neighbour_k": 10,
-    "chance_overlap": 0.02004008016032064,
-    "null_permutations": 19,
-    "text_block_spearman_min": 0.6635234227851506,
-    "text_block_spearman_max": 0.6736850360085265
-   },
-   "per_fold": [],
-   "ci": {},
-   "source": {
-    "table": "encoder_references",
-    "row": 107,
-    "sha256": "1bb97934dea8575e0cae61c22d7380f911c733cbce11e193a68b5dce1d64b8dc"
-   }
-  },
-  {
-   "arm": "qwen3_embedding_0_6b",
-   "predictor": null,
-   "feature_set": "Synopsis",
-   "status": "ok",
-   "metrics": {
-    "texts": 500,
-    "pairs": 124750,
-    "spearman": 0.4075525072652646,
-    "neighbour_overlap": 0.3816,
-    "null_mean": -0.007299616133086498,
-    "neighbour_k": 10,
-    "chance_overlap": 0.02004008016032064,
-    "null_permutations": 19,
-    "text_block_spearman_min": 0.3954342748444141,
-    "text_block_spearman_max": 0.41493867099914805
-   },
-   "per_fold": [],
-   "ci": {},
-   "source": {
-    "table": "encoder_references",
-    "row": 110,
-    "sha256": "cfbb0cfba8189576b741b94abc340b1c167352a18ff3bdbcf12e5ea4e1700c2d"
-   }
-  },
-  {
-   "arm": "qwen3_embedding_0_6b",
-   "predictor": null,
-   "feature_set": "Genre",
-   "status": "ok",
-   "metrics": {
-    "texts": 320,
-    "pairs": 51040,
-    "spearman": 0.6043875932235669,
-    "neighbour_overlap": 0.5171875,
-    "null_mean": -0.0045907555726126216,
-    "neighbour_k": 10,
-    "chance_overlap": 0.03134796238244514,
-    "null_permutations": 19,
-    "text_block_spearman_min": 0.5963727517339983,
-    "text_block_spearman_max": 0.617693728489304
-   },
-   "per_fold": [],
-   "ci": {},
-   "source": {
-    "table": "encoder_references",
-    "row": 113,
-    "sha256": "0c893137261c454c8d5abf69dc5084a7bb1a44a0e19ba492ba12262935cc2a3f"
-   }
+   "ci": {}
   }
  ],
  "cost": {
@@ -146,10 +37,10 @@
   "hardware": null
  },
  "provenance": {
-  "commit": "unknown",
+  "commit": "034a69acad19356e21316cb75221bd615a8278b3",
   "versions": {
    "A3": 1,
-   "export_schema": "jevpfn.rq1c.export.v2",
+   "export_schema": "decisionlift.a3.geometry.v2",
    "source_sha256": "d30f90376a082bdb3c6a6e232272e49e04a68355cbb9a5cfc7b5ccb397138322",
    "dataset_compute_commit": "034a69acad19356e21316cb75221bd615a8278b3",
    "run:A3": 1
@@ -159,7 +50,8 @@
    "11917448"
   ],
   "artifact_checksums": {
-   "output/A/A3/results/geometry/open_weight-5baeccd37d70d034/geometry.zip": "9e97010525477a812f5fa4e5a16dd4847c3c5b13ad89dbe7be67bac493f40e08"
-  }
+   "artifacts/evidence/sha256/9e97010525477a812f5fa4e5a16dd4847c3c5b13ad89dbe7be67bac493f40e08": "9e97010525477a812f5fa4e5a16dd4847c3c5b13ad89dbe7be67bac493f40e08"
+  },
+  "origin": "historical_conversion"
  }
 }

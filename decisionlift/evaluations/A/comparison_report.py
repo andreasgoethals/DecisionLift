@@ -46,7 +46,7 @@ TABLES = (
     "reliability",
     "model_profile",
 )
-SCHEMA = "jevpfn.rq1a.report.v2"
+SCHEMA = "decisionlift.a1.report.v2"
 
 
 def report_config(cohort=None):

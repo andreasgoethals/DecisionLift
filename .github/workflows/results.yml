@@ -20,16 +20,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Reserve independent attestations for the suite maintainers
-        if: github.event_name == 'pull_request' && github.event.pull_request.author_association != 'OWNER' && github.event.pull_request.author_association != 'MEMBER'
-        run: |
-          git diff --exit-code HEAD^1 HEAD -- decisionlift/suites/attestations
-          git diff --exit-code --no-renames --diff-filter=MDT HEAD^1 HEAD -- ':(glob)results/*/*/*/*.json' ':(exclude,glob)results/*/artifacts/**'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install '.[control]'
+      # A contributor's pull request adds or modifies records only under component folders it
+      # owns, never deletes records and never edits attestations (decisionlift/results/ownership.py).
+      # Maintainer changes are covered by required code-owner review (.github/CODEOWNERS and
+      # the branch protection documented in results/README.md).
+      - name: Check path ownership of submitted records
+        if: github.event_name == 'pull_request' && github.event.pull_request.author_association != 'OWNER' && github.event.pull_request.author_association != 'MEMBER'
+        run: python -m decisionlift.results.ownership --base "${{ github.event.pull_request.base.sha }}" --head HEAD
       - name: Check newly submitted evidence
         if: github.event_name == 'pull_request'
         run: |
@@ -45,8 +47,13 @@ jobs:
               p = Path(os.fsdecode(raw))
               if len(p.parts) != 5 or p.parts[2] in store.RESERVED or p.suffix != ".json":
                   continue
-              record = ScoreRecord.read(p)
+              record = ScoreRecord.read(p)  # schema, including the declared metric ranges
               suite = suites.load(record.suite)
+              problems = verification.provenance_problems(record)
+              if record.provenance.origin == "historical_conversion" and p.parts[2] not in ("0", "A1", "A2", "A3"):
+                  problems.append("only the suite's historical Group A and gate-0 conversions may lack native provenance")
+              if problems:
+                  raise SystemExit(f"{p}: " + "; ".join(problems))
               evidence = p.parents[2] / "artifacts" / "predictions"
               errors = verification.verify_submission(record, suite, evidence)
               if errors:

@@ -34,6 +34,8 @@ class Suite:
     cost: dict = field(default_factory=dict, compare=False)
     attestations: dict = field(default_factory=dict, compare=False)
     campaign_cohort: str = "registered"
+    #: Where the published result bundle lives (`{"dataset": "<owner>/<name>"}`; `decisionlift fetch`).
+    hub: dict = field(default_factory=dict, compare=False)
 
 
 def documents() -> dict[str, dict]:
@@ -60,7 +62,8 @@ def load(name: str = DEFAULT) -> Suite:
                   gates=tuple(str(g) for g in raw.get("gates", ())),
                   evaluations=tuple(str(e) for e in raw["evaluations"]),
                   datasets=tuple(raw["datasets"]), headline=dict(raw.get("headline") or {}),
-                  behaviour=dict(raw.get("behaviour") or {}), cost=dict(raw.get("cost") or {}))
+                  behaviour=dict(raw.get("behaviour") or {}), cost=dict(raw.get("cost") or {}),
+                  hub=dict(raw.get("hub") or {}))
     known_evaluations = registry.evaluations()
     unknown = [e for e in (*suite.gates, *suite.evaluations) if e not in known_evaluations]
     if unknown:

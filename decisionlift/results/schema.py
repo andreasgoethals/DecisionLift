@@ -19,11 +19,13 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from decisionlift.core.utils.files import atomic_text
+from decisionlift.results.metrics import range_problem
 
 SCHEMA = "decisionlift.score/1"
 SCHEMA_FILE = Path(__file__).with_name("score.schema.json")
 STATUSES = ("ok", "error", "skipped")
 COMPONENT_KINDS = ("decision", "embedder", "encoder", "predictor", "native")
+ORIGINS = ("native", "historical_conversion")
 
 
 class SchemaError(ValueError):
@@ -75,12 +77,23 @@ class Cost:
 
 @dataclass(frozen=True)
 class Provenance:
+    """Where a score comes from.
+
+    `commit` is the 40-hex source revision that computed it and `dirty` whether that working
+    tree had uncommitted changes (absent when the producing job did not record it).
+    `origin` is `native` for a record written by the evaluation's own scorer from its own
+    measurements and `historical_conversion` for one converted from an export whose job
+    predates the native writer (its commit then comes from `historical_sources.yaml`).
+    `artifact_checksums` maps paths relative to the suite bundle (`results/<suite>/`, e.g.
+    `artifacts/evidence/sha256/<digest>`) to their SHA-256.
+    """
     commit: str
     versions: dict
     created: str
     job_ids: list = field(default_factory=list)
     artifact_checksums: dict = field(default_factory=dict)
     dirty: bool | None = None
+    origin: str | None = None
 
 
 @dataclass(frozen=True)
@@ -98,8 +111,9 @@ class ScoreRecord:
     # -- serialisation -------------------------------------------------------------------
     def to_dict(self) -> dict:
         data = asdict(self)
-        if data["provenance"]["dirty"] is None:
-            del data["provenance"]["dirty"]
+        for name in ("dirty", "origin"):
+            if data["provenance"][name] is None:
+                del data["provenance"][name]
         for name in ("wall_seconds", "cpu_seconds"):
             if data["cost"][name] is None:
                 del data["cost"][name]
@@ -176,9 +190,12 @@ class ScoreRecord:
             raise MergeError("Conflicting working-tree provenance")
         if self.provenance.commit != other.provenance.commit:
             raise MergeError("Cannot merge scores from different source commits")
+        if self.provenance.origin != other.provenance.origin:
+            raise MergeError("Cannot merge native scores with historical conversions")
         dirty = (True if True in (self.provenance.dirty, other.provenance.dirty) else
                  False if self.provenance.dirty is other.provenance.dirty is False else None)
         provenance = Provenance(commit=self.provenance.commit, versions=versions, dirty=dirty,
+                                origin=self.provenance.origin,
                                 created=max(self.provenance.created, other.provenance.created),
                                 job_ids=jobs, artifact_checksums=checksums)
         cost = Cost(**{k: _add(getattr(self.cost, k), getattr(other.cost, k))
@@ -250,6 +267,8 @@ def validate(data: dict) -> None:
     provenance = dict(data["provenance"])
     if "dirty" in provenance:
         _expect(type(provenance.pop("dirty")) is bool, "provenance.dirty must be a boolean")
+    if "origin" in provenance:
+        _expect(provenance.pop("origin") in ORIGINS, f"provenance.origin must be one of {ORIGINS}")
     _object(provenance, "provenance", {"commit": str, "versions": dict, "created": str,
                                                "job_ids": list, "artifact_checksums": dict})
     _expect(all(isinstance(job, str) for job in provenance["job_ids"]), "Job IDs must be strings")
@@ -274,10 +293,8 @@ def validate(data: dict) -> None:
         for metric, value in configuration["metrics"].items():
             _expect(isinstance(value, NUMBER) and not isinstance(value, bool), f"Metric {metric} is not a number")
             _expect(value is None or math.isfinite(value), f"Metric {metric} must be finite or null")
-            if value is not None and metric in {"roc_auc", "roc_auc_ovr_macro", "average_precision", "accuracy", "f1_macro"}:
-                _expect(0 <= value <= 1, f"Metric {metric} must be between zero and one")
-            if value is not None and metric == "r2":
-                _expect(value <= 1, "R-squared cannot exceed one")
+            problem = range_problem(metric, value)
+            _expect(problem is None, problem or "")
         key = (configuration["arm"], configuration["predictor"], configuration["feature_set"])
         _expect(key not in keys, f"Duplicate configuration {key}")
         keys.add(key)

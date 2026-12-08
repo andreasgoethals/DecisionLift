@@ -113,7 +113,9 @@ def test_response_release_extends_one_model_without_rewriting_the_first(tmp_path
     document = response_release.export_suite(suite, tmp_path, out, tmp_path, components=["extra"])
     assert document["models"] == 2 and len(document["artifacts"]) == 4
     assert before and all(p.stat().st_mtime_ns == t for p, t in before.items())
-    assert response_release.verify_response_release(out / "response-index.json", out) == 4
+    assert not (out / "response-index.json").exists()
+    assert all(p.parent == out / ".locks" for p in out.rglob("*.lock"))
+    assert response_release.verify_response_release(store.response_index_path("toy", tmp_path), out) == 4
     with sqlite3.connect(database) as db:
         db.execute("DELETE FROM feature_artifacts WHERE artifact_id=?", (artifacts.sha256_bytes(b"firstjoint"),))
     with pytest.raises(ValueError, match="source differs"):
@@ -198,7 +200,7 @@ const D = {models: [], behaviour: Object.keys(MEASURES).flatMap(axis => [
   {component:"b", axis, value:2, ci_low:1, ci_high:4}])};
 const document = {getElementById: () => ({value:"a"})};
 const fmt = String, label = String, color = () => "", extent = a => [Math.min(...a), Math.max(...a)];
-const scale = () => x => x, html = () => {};
+const scale = () => x => x, html = () => {}, note = () => {}, sortableTable = () => {};
 const el = (tag, attrs, parent, text) => {if (text) output.push(text); return {};};
 """
     result = subprocess.run([node, "-"], input=fixture + renderer + "\ndrawProfile(); console.log(JSON.stringify(output));",

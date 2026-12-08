@@ -319,7 +319,7 @@ def _cell(args) -> int:
         records = _score_cells(evaluation, suite, names, args.dataset)
         if not records:
             raise SystemExit(f"No completed source measurements for {args.evaluation}/{args.component}/{args.dataset}")
-        _write_scores(records, evaluation, suite, names, args.dataset, Path(args.root))
+        _write_scores(records, evaluation, suite, names, args.dataset, Path(args.root), supersede=getattr(args, "supersede", False))
         return 0
     if (record.suite, record.evaluation, record.component.name, record.dataset.name) != (
         args.suite, args.evaluation, args.component, args.dataset
@@ -330,17 +330,19 @@ def _cell(args) -> int:
     if evaluation.group != "gates" and record.dataset.revision != registry.dataset(args.dataset).meta.revision:
         raise ValueError("The plug-in returned the wrong dataset revision")
     if any(c.status == "ok" for c in record.configurations):
-        evidence = Path(args.root) / suite.name / "artifacts" / "evidence" / "sha256"
-        problems, checked = _checksum_problems(record, {}, required=True, evidence=evidence)
+        from decisionlift.results.artifacts import evidence_dir
+
+        problems, checked = _checksum_problems(record, {}, required=True, evidence=evidence_dir(suite.name, Path(args.root)),
+                                               bundle=store.suite_root(suite.name, Path(args.root)))
         if problems or not checked:
             raise ValueError(f"Measured plug-in results need verifiable evidence: {problems}")
-    path, status = store.write_record(record, Path(args.root))
+    path, status = store.write_record(record, Path(args.root), supersede=getattr(args, "supersede", False))
     print(f"{status} {path}")
     return 0
 
 
 # -- score, collect, verify ------------------------------------------------------------------
-def _write_scores(records, evaluation, suite, owners, dataset, root):
+def _write_scores(records, evaluation, suite, owners, dataset, root, *, supersede=False):
     from decisionlift.results import store
 
     for item in records:
@@ -348,7 +350,7 @@ def _write_scores(records, evaluation, suite, owners, dataset, root):
                 (suite.name, evaluation.name, evaluation.version(), dataset)
                 or item.component.name not in owners):
             raise ValueError("The scorer returned an unrelated cell")
-        path, status = store.write_record(item, root)
+        path, status = store.write_record(item, root, supersede=supersede)
         print(f"{status} {path}")
 
 
@@ -407,7 +409,7 @@ def _score(args) -> int:
                 or record.dataset.name not in ((store.ALL_DATASETS,) if evaluation.group == "gates" else suite.datasets)):
             raise ValueError("The scorer returned a record outside the requested suite or evaluation")
     for record in records:
-        path, status = store.write_record(record, Path(args.root), supersede=args.supersede)
+        path, status = store.write_record(record, Path(args.root), supersede=getattr(args, "supersede", False))
         print(f"{status} {path}")
     print(f"{len(records)} score records from {source}")
     return 0
@@ -422,6 +424,23 @@ def _collect(args) -> int:
     for name in summaries.TABLES:
         print(f"{name}: {len(built[name])} rows")
     print(f"summaries of {built['_sources']['records']} score records -> {folder}")
+    return 0
+
+
+def _migrate(args) -> int:
+    from decisionlift.results import migrate
+
+    migrate.migrate(suites.load(args.suite), Path(args.root), check=args.check, evidence_files=not args.no_evidence)
+    return 0
+
+
+def _fetch(args) -> int:
+    from decisionlift.results import fetch
+
+    suite = suites.load(args.suite)
+    count = fetch.fetch(suite, Path(args.root), artifacts=args.artifacts, revision=args.revision, repo=args.repo,
+                        force=args.force)
+    print(f"{count} verified files of {suite.name} installed under {Path(args.root) / suite.name}")
     return 0
 
 
@@ -477,10 +496,13 @@ def reexecution_plan(root: Path, suite_name: str, component: str | None, artifac
 def _verify(args) -> int:
     root = Path(args.path or args.root)
     if getattr(args, "responses", None):
+        from decisionlift.results import store
         from decisionlift.results.response_release import verify_response_release
 
+        if not args.suite:
+            raise SystemExit("Response verification requires --suite (its index is results/<suite>/response-index.json)")
         folder = Path(args.responses)
-        index = root / args.suite / "response-index.json" if args.suite else folder / "response-index.json"
+        index = store.response_index_path(args.suite, root)
         count = verify_response_release(index, folder)
         print(f"{count} response blocks verified against {index}")
         return 0
@@ -545,7 +567,7 @@ def _report(args) -> int:
         from decisionlift.reporting.site import build
         from decisionlift.results.summaries import load
 
-        print(build(load(suite.name, Path(args.root)), Path(args.site)))
+        print(build(load(suite.name, Path(args.root)), Path(args.site), hub=suite.hub))
         return 0
     from decisionlift.reporting import benchmark
 
@@ -624,6 +646,8 @@ def parser() -> argparse.ArgumentParser:
     p = commands.add_parser("cell", help="compute one cell with the evaluation's local runner")
     for flag in ("--suite", "--evaluation", "--component", "--dataset"):
         p.add_argument(flag, required=True)
+    p.add_argument("--supersede", action="store_true",
+                   help="replace a stored record that cannot merge (e.g. a rerun at a new commit)")
     p.set_defaults(handler=_cell)
     p = commands.add_parser("score", help="score records from out-of-fold prediction artifacts")
     p.add_argument("--suite", default=suites.DEFAULT)
@@ -634,6 +658,18 @@ def parser() -> argparse.ArgumentParser:
     p = commands.add_parser("collect", help="rebuild summary tables from score records")
     p.add_argument("--suite", default=suites.DEFAULT)
     p.set_defaults(handler=_collect)
+    p = commands.add_parser("migrate", help="rewrite a suite's records into the native format (idempotent)")
+    p.add_argument("--suite", default=suites.DEFAULT)
+    p.add_argument("--check", action="store_true", help="compare and validate only; write nothing")
+    p.add_argument("--no-evidence", action="store_true", help="do not install evidence files in the bundle")
+    p.set_defaults(handler=_migrate)
+    p = commands.add_parser("fetch", help="download and verify a published result bundle (huggingface_hub)")
+    p.add_argument("--suite", default=suites.DEFAULT)
+    p.add_argument("--artifacts", action="store_true", help="also fetch the content-addressed evidence and artifacts")
+    p.add_argument("--revision", default=None, help="dataset revision (default: latest)")
+    p.add_argument("--repo", default=None, help="dataset repo id (default: the suite's hub.dataset)")
+    p.add_argument("--force", action="store_true", help="replace local files that differ from the bundle")
+    p.set_defaults(handler=_fetch)
     p = commands.add_parser("verify", help="check score records and recompute them from predictions")
     p.add_argument("path", nargs="?", default=None, help="record root (default --root)")
     p.add_argument("--suite", default=None)

@@ -26,7 +26,7 @@ def record(**changes) -> s.ScoreRecord:
         ),
         cost=s.Cost(gpu_seconds=12.5, requests=1000, tokens=250000, hardware="b200"),
         provenance=s.Provenance(commit="b" * 40, versions={"B1": 1}, created="2026-12-04T10:00:00Z",
-                                job_ids=["123"], artifact_checksums={"predictions.parquet": "c" * 64}),
+                                job_ids=["123"], artifact_checksums={"predictions.parquet": "c" * 64}, dirty=False),
     )
     return dataclasses.replace(base, **changes)
 
@@ -82,7 +82,7 @@ def test_compatible_records_merge_configurations_cost_and_provenance():
                                         status="error", metrics={}, per_fold=[], ci={}),),
         cost=s.Cost(gpu_seconds=2.5, requests=10, tokens=None, hardware="b200"),
         provenance=s.Provenance(commit="b" * 40, versions={"B1": 1}, created="2026-12-05T10:00:00Z",
-                                job_ids=["124"], artifact_checksums={"joint.parquet": "d" * 64}),
+                                job_ids=["124"], artifact_checksums={"joint.parquet": "d" * 64}, dirty=False),
     )
     merged = record().merge(other)
     assert [c.arm for c in merged.configurations] == ["per_column", "joint"]
