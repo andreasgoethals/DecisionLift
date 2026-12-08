@@ -1,6 +1,7 @@
 """Lazy predictor backends and integrity checks shared by the built-in model plug-ins."""
 from __future__ import annotations
 
+import contextlib
 import importlib
 import json
 import warnings
@@ -167,36 +168,61 @@ class KumoBackend:
             self._table(x),
             self._table(pd.DataFrame({"__target__": targets}), target=True),
         )
+        # Encode the training context once (sdm ``fit``) and reuse it for every query
+        # batch (``predict``). The uncached path (``context_cache: false``) recomputes the
+        # identical query-free context for each batch of ``prediction_batch_size`` rows.
+        self.cached_ = bool(self.settings.get("context_cache", True))
+        if self.cached_:
+            with self._precision():
+                self.model.fit(
+                    self.x_,
+                    self.y_,
+                    num_estimators=self.settings.get("num_estimators", 8),
+                    generator=self._generator(),
+                    **self._recipe_kwargs(),
+                )
         return self
 
-    def _predict(self, x):
+    def _generator(self):
+        return self.torch.Generator(device=self.settings["device"]).manual_seed(self.settings["seed"])
+
+    def _recipe_kwargs(self):
+        # Nothing extra is passed for inputs within the default 500 columns.
+        return {} if self.recipe_ is None else {"recipe": self.recipe_}
+
+    def _precision(self):
         torch = self.torch
+        stack = contextlib.ExitStack()
+        stack.enter_context(torch.inference_mode())
+        stack.enter_context(
+            torch.autocast(
+                device_type="cuda",
+                dtype=torch.float16,
+                enabled=self.settings["device"].startswith("cuda"),
+            )
+        )
+        return stack
+
+    def _predict(self, x):
         # Batching queries leaves the complete training context intact.
         pieces = []
         batch = self.settings.get("prediction_batch_size", 256)
         if batch < 1:
             raise ValueError("Kumo prediction_batch_size must be positive")
         for start in range(0, len(x), batch):
-            generator = torch.Generator(device=self.settings["device"]).manual_seed(
-                self.settings["seed"]
-            )
-            with (
-                torch.inference_mode(),
-                torch.autocast(
-                    device_type="cuda",
-                    dtype=torch.float16,
-                    enabled=self.settings["device"].startswith("cuda"),
-                ),
-            ):
-                out = self.model(
-                    x_context=self.x_,
-                    y_context=self.y_,
-                    x_query=self._table(x.iloc[start : start + batch]),
-                    num_estimators=self.settings.get("num_estimators", 8),
-                    generator=generator,
-                    # Nothing extra is passed for inputs within the default 500 columns.
-                    **({} if self.recipe_ is None else {"recipe": self.recipe_}),
-                )
+            query = self._table(x.iloc[start : start + batch])
+            with self._precision():
+                if self.cached_:
+                    out = self.model.predict(query)
+                else:
+                    out = self.model(
+                        x_context=self.x_,
+                        y_context=self.y_,
+                        x_query=query,
+                        num_estimators=self.settings.get("num_estimators", 8),
+                        generator=self._generator(),
+                        **self._recipe_kwargs(),
+                    )
             values = out.numerical.float().cpu().numpy()
             if self.task != "regression":
                 names = list(out.columns[self.sdm.Stype.numerical])

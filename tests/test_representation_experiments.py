@@ -103,7 +103,7 @@ class _SelectColumns:
         self.max_columns = max_columns
 
 
-def _kumo(calls, *, selectors=(500,), values=None, column_names=()):
+def _kumo(calls, *, selectors=(500,), values=None, column_names=(), cached=True):
     """KumoBackend with publisher-shaped fakes: default_recipe() holds SelectColumns(500)."""
     from contextlib import nullcontext
 
@@ -130,10 +130,17 @@ def _kumo(calls, *, selectors=(500,), values=None, column_names=()):
         calls.append(kwargs)
         return Output(len(kwargs["x_query"]))
 
+    def fit(x, y, **kwargs):
+        calls.append({"x_context": x, "y_context": y, **kwargs})
+
+    def predict(query):
+        calls.append({"x_query": query})
+        return Output(len(query))
+
     backend = object.__new__(KumoBackend)
     backend.categorical_columns = {"category"}
     backend.task = "regression"
-    backend.settings = {"device": "cpu", "seed": 1}
+    backend.settings = {"device": "cpu", "seed": 1, "context_cache": cached}
     backend.sdm = SimpleNamespace(processing=SimpleNamespace(SelectColumns=_SelectColumns),
                                   Stype=SimpleNamespace(numerical="numerical"))
     backend.torch = SimpleNamespace(
@@ -141,7 +148,9 @@ def _kumo(calls, *, selectors=(500,), values=None, column_names=()):
         inference_mode=nullcontext, autocast=lambda **kw: nullcontext(), float16="float16",
     )
     backend.model = type("Model", (), {"default_recipe": staticmethod(default_recipe),
-                                       "__call__": lambda self, **kw: call(**kw)})()
+                                       "__call__": lambda self, **kw: call(**kw),
+                                       "fit": lambda self, x, y, **kw: fit(x, y, **kw),
+                                       "predict": lambda self, q: predict(q)})()
     backend._table = lambda frame, target=False: frame
     return backend
 
@@ -181,21 +190,36 @@ def test_kumo_class_predictions_follow_reordered_probabilities_and_regression_av
     np.testing.assert_allclose(regressor.predict(x), [5., 1., 2.])
 
 
-def test_kumo_within_500_expanded_columns_passes_nothing_new(recwarn):
+@pytest.mark.parametrize("cached", [True, False])
+def test_kumo_within_500_expanded_columns_passes_nothing_new(recwarn, cached):
     calls = []
-    model = _kumo(calls)
+    model = _kumo(calls, cached=cached)
     # 499 numeric + one categorical with 50 values: 500 columns, no count column added.
     model.fit(_wide(499, categories=50), np.zeros(51))
     model.predict(_wide(499, categories=50))
     assert model.recipe_ is None and model.max_columns_override_ is None
     assert "recipe" not in calls[0]
-    assert set(calls[0]) == {"x_context", "y_context", "x_query", "num_estimators", "generator"}
+    expected = {"x_context", "y_context", "num_estimators", "generator"}
+    assert set(calls[0]) == (expected if cached else expected | {"x_query"})
     assert not [w for w in recwarn if "kumo_max_columns_override" in str(w.message)]
 
 
-def test_kumo_wider_than_500_widens_select_columns_to_every_expanded_column():
+def test_kumo_encodes_the_training_context_once_for_all_query_batches():
     calls = []
     model = _kumo(calls)
+    model.settings["prediction_batch_size"] = 2
+    x = pd.DataFrame({"category": list("abcde")})
+    model.fit(x, np.zeros(5))
+    model.predict(x)
+    fits = [c for c in calls if "x_context" in c]
+    queries = [len(c["x_query"]) for c in calls if "x_context" not in c]
+    assert len(fits) == 1 and queries == [2, 2, 1]
+
+
+@pytest.mark.parametrize("cached", [True, False])
+def test_kumo_wider_than_500_widens_select_columns_to_every_expanded_column(cached):
+    calls = []
+    model = _kumo(calls, cached=cached)
     # 499 numeric + one categorical with 51 values: Kumo adds a count column (501 columns).
     with pytest.warns(UserWarning, match="kumo_max_columns_override=501"):
         model.fit(_wide(499, categories=51), np.zeros(51))
