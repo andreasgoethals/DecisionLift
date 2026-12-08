@@ -210,3 +210,17 @@ def test_keys_never_enter_request_identities(clean, monkeypatch):
     assert "api_key" not in json.dumps(model.checkpoint_settings)
     assert all(not isinstance(v, str) or "KEY" not in v for v in vars(model.credentials).values()
                if v != model.credentials.env_var)
+
+
+def test_config_pins_equal_the_plugin_pins():
+    """The evaluation identity hashes config/extractors.yaml; runtimes read the plug-in file."""
+    from decisionlift.core.utils.config import load_yaml
+
+    candidates = load_yaml("extractors")["candidates"]
+    models = registry.discover("decision")
+    assert set(candidates) == {n for n, m in models.items() if getattr(m, "checkpoint_settings", None)}
+    for name, block in candidates.items():
+        assert dict(models[name].checkpoint_settings) == {k: v for k, v in block.items() if k != "enabled"}, name
+        assert registry.checkpoint_pins(name) == dict(models[name].checkpoint_settings)
+        if models[name].access == "open_weight":
+            assert (block["model"], block["revision"]) == (models[name].model, models[name].revision)

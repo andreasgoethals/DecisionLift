@@ -17,8 +17,8 @@ import sys
 import types
 import urllib.request
 
+from decisionlift.core.registry import checkpoint_pins
 from decisionlift.core.utils import paths
-from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.features.questions.provider import semantic_question
@@ -53,7 +53,7 @@ MIDLOOP = {
 
 
 def asset_urls():
-    candidate = load_yaml("extractors")["candidates"][PROVIDER]
+    candidate = checkpoint_pins(PROVIDER)
     if candidate["revision"] != REVISION or candidate["model"] != MODEL:
         raise ValueError("Unreviewed GLiDE checkpoint revision")
     root = f"https://huggingface.co/{MODEL}/resolve/{REVISION}/"
@@ -138,7 +138,7 @@ class Counter(HistoricalCounter):
         validate_config(self.config, self.tokenizer)
         self.renderer = source_module(self.folder, "glide/prompt.py", "jevpfn_glide_cpu_prompt")
         self.prompter = self.renderer.Prompter(self.tokenizer, self.config["codes"])
-        candidate = load_yaml("extractors")["candidates"][PROVIDER]
+        candidate = checkpoint_pins(PROVIDER)
         self.limit = candidate["context_tokens"]
         if (self.limit != PROMPT_LIMIT or candidate["publisher_context_tokens"] != SERVING_LIMIT
                 or candidate["reserved_context_positions"] != RESERVED_POSITIONS):
@@ -204,7 +204,7 @@ class Runtime:
         self.counter = counter
         self.model = module.Glide.from_pretrained(
             str(folder), device="cuda", vision=False, max_len=SERVING_LIMIT,
-            token_budget=load_yaml("extractors")["candidates"][PROVIDER]["batch_token_budget"],
+            token_budget=checkpoint_pins(PROVIDER)["batch_token_budget"],
             name=MODEL,
         )
 

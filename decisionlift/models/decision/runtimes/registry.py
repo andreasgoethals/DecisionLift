@@ -17,8 +17,8 @@ import zlib
 from functools import lru_cache
 from typing import Any
 
+from decisionlift.core.registry import checkpoint_pins
 from decisionlift.core.utils import paths
-from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.features.questions.provider import QUESTION_ID, semantic_question
@@ -80,7 +80,7 @@ SOURCES = {
 def asset_urls(provider):
     if provider not in ADDED:
         return historical.asset_urls(provider)
-    c = load_yaml("extractors")["candidates"][provider]
+    c = checkpoint_pins(provider)
     if c["revision"] != PINS[provider]:
         raise ValueError("Unreviewed checkpoint revision")
     base = f"https://huggingface.co/{c['model']}/resolve/{PINS[provider]}/"
@@ -211,7 +211,7 @@ class ExtendedCounter:
             self.folder, local_files_only=True, trust_remote_code=False
         )
         self.tokenizer.model_max_length = sys.maxsize
-        self.candidate = load_yaml("extractors")["candidates"][provider]
+        self.candidate = checkpoint_pins(provider)
         self.limit = self.candidate["context_tokens"]
         self._load_renderer()
         self.cache_db = None

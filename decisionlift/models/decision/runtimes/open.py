@@ -7,8 +7,8 @@ its convenience API rounds to four decimals. Both reject overflow before inferen
 import importlib.util
 import sys
 
+from decisionlift.core.registry import checkpoint_pins
 from decisionlift.core.utils import paths
-from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import file_sha256
 
 #: Declared implementation identity, carried by counter identities and response settings:
@@ -96,7 +96,7 @@ def load_runtime(provider, folder, limit):
         return ClefRuntime(folder, limit)
     if provider == "intern":
         module = _module(provider, folder, "inference.py")
-        temperature = load_yaml("extractors")["candidates"][provider]["calibration_temperature"]
+        temperature = checkpoint_pins(provider)["calibration_temperature"]
         if temperature != module.DEFAULT_TEMPERATURE:
             raise ValueError("Intern calibration must match the pinned publisher release")
         return module.DecisionEngine(

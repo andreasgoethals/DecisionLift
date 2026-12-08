@@ -12,8 +12,8 @@ import types
 import urllib.request
 from functools import lru_cache
 
+from decisionlift.core.registry import checkpoint_pins
 from decisionlift.core.utils import paths
-from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import canonical_json, digest, file_sha256, write_json
 from decisionlift.features.questions.provider import semantic_question
@@ -73,7 +73,7 @@ def publisher_lead(folder, model_type):
 def asset_urls():
     from decisionlift.features.catalog import PINS
 
-    candidate = load_yaml("extractors")["candidates"][PROVIDER]
+    candidate = checkpoint_pins(PROVIDER)
     if candidate["revision"] != PINS[PROVIDER]:
         raise ValueError("Unreviewed Liquid d1-2B revision")
     base = f"https://huggingface.co/{candidate['model']}/resolve/{PINS[PROVIDER]}/"
@@ -146,7 +146,7 @@ class Counter(HistoricalCounter):
         # Importing lfm3.py registers an exact answer lead in the real GPU runner.
         # The chat-template fallback can differ (e.g. an extra newline).
         self.lead = publisher_lead(folder, config["model_type"])
-        self.limit = load_yaml("extractors")["candidates"][PROVIDER]["context_tokens"]
+        self.limit = checkpoint_pins(PROVIDER)["context_tokens"]
         if self.limit != config["text_config"]["max_position_embeddings"]:
             raise ValueError("Liquid context policy differs from the reviewed checkpoint")
         self.identity = dict(

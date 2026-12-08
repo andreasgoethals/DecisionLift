@@ -6,8 +6,8 @@ import sys
 import urllib.request
 from types import SimpleNamespace
 
+from decisionlift.core.registry import checkpoint_pins
 from decisionlift.core.utils import paths
-from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.features.questions.provider import semantic_question
@@ -36,7 +36,7 @@ SIEVE_FILES = ("_kit.py", "api.py", "calibration.py", "letters/format.py", "lett
 
 def asset_urls(provider):
     model, revision = MODELS[provider]
-    cfg = load_yaml("extractors")["candidates"][provider]
+    cfg = checkpoint_pins(provider)
     if (cfg["model"], cfg["revision"], cfg["context_tokens"]) != (model, revision, LIMIT):
         raise ValueError("Unreviewed checkpoint or context policy")
     extras = (("knowline_layout.py", "knowline_server.py", "temperatures.json")

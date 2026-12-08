@@ -362,6 +362,11 @@ def decision_model(name: str):
     return _one("decision", name, "decision model")
 
 
+def checkpoint_pins(name: str) -> dict:
+    """The pinned checkpoint block declared in the decision model's own plug-in file."""
+    return dict(getattr(decision_model(name), "checkpoint_settings", None) or {})
+
+
 def embedders() -> dict:
     """Every registered embedder (zero-shot and label-trained alike)."""
     return discover("embedders")

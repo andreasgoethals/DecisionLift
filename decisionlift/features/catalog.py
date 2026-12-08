@@ -9,7 +9,6 @@ counter identity the audits recorded.
 import re
 
 from decisionlift.core import registry
-from decisionlift.core.utils.config import load_yaml
 from decisionlift.models.decision.runtimes import registry as historical_registry
 
 HOSTED_UNAVAILABLE = historical_registry.HOSTED_UNAVAILABLE
@@ -36,8 +35,13 @@ def checkpoint_settings(provider: str) -> dict:
     model = registry.decision_model(provider)
     if model.access != "open_weight":
         raise ValueError(f"{provider} is not an open-weight decision model")
-    settings = dict(getattr(model, "checkpoint_settings", {}))
-    settings.update(load_yaml("extractors")["candidates"].get(provider, {}))
+    # Pins live in the plug-in file; config/extractors.yaml keeps an identical copy only for the
+    # evaluation identity (tests/test_decision_model_hierarchy.py checks that they agree).
+    settings = dict(getattr(model, "checkpoint_settings", None) or {})
+    if settings and (settings.get("model"), settings.get("revision")) != (model.model, model.revision):
+        # `dataclasses.replace(built_in, model=..., revision=...)` re-pins a copy to another
+        # checkpoint: the inherited block describes the original checkpoint, not this one.
+        settings = {}
     settings.setdefault("model", model.model)
     settings.setdefault("revision", model.revision)
     if (settings["model"] != model.model or settings["revision"] != model.revision

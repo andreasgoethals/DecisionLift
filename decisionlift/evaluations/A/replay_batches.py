@@ -27,6 +27,11 @@ def __getattr__(name):
     raise AttributeError(name)
 
 
+def packs_by_token_budget(provider) -> bool:
+    """Whether the runtime length-sorts and token-budget-packs each API batch (GLiDE)."""
+    return bool(getattr(registry.discover("decision").get(provider), "packs_by_token_budget", False))
+
+
 
 _JOURNAL_SUFFIX = r"(?:__vsc_[0-9a-f]{12})?\.sqlite3"
 # Both the publisher release and the extraction configuration pinned this value at launch.
@@ -87,7 +92,7 @@ class Batch:
 
     def bind(self, client):
         """Record GLiDE's internal length-sort and token-budget packing behind the API batch."""
-        if client.provider == "glide":
+        if packs_by_token_budget(client.provider):
             counts = [client.counter(json.loads(r.payload_json)) for r in self.requests]
             budget = client.model.model.token_budget
             groups = _glide_groups(counts, budget)
@@ -124,7 +129,7 @@ class Batch:
             from decisionlift.evaluations.A.field_presentation import evaluate_in_batch
 
             return evaluate_in_batch(client, requests, position, presentation)
-        if client.provider == "glide" and len(requests) > 1:
+        if packs_by_token_budget(client.provider) and len(requests) > 1:
             # Keep the sealed publisher's preparation, network and answer decoder. Limit the
             # per-call override to its length sorting and packing, which a paraphrase can change.
             groups = self.evidence["native_microbatches"]
@@ -286,7 +291,7 @@ def verify_receipt(receipt):
                                item.get("timing_journal", "")) or type(item.get("measurement_id")) is not int
               or item["measurement_id"] < 1):
             raise ValueError("Inconsistent historical batch journal evidence for replay target")
-        if provider == "glide":
+        if packs_by_token_budget(provider):
             groups = item.get("native_microbatches", [])
             counts, budget = item.get("original_token_counts", []), item.get("native_token_budget", 0)
             if len(counts) != len(keys) or groups != _glide_groups(counts, budget):
