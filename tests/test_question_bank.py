@@ -103,7 +103,7 @@ def test_all_six_share_saved_semantics_but_not_cache_entries(dataset, tmp_path):
     for name, candidate in bound.items():
         assert store.get(candidate, kind="mock") == {"mock_provider": name}
         if name != "jev":
-            with pytest.raises(ValueError, match="Jev only"):
+            with pytest.raises(ValueError, match="no qualified request body preview"):
                 api_preview(candidate)
     # Clef now has an immutable open checkpoint, separate from its former API identity.
     assert (

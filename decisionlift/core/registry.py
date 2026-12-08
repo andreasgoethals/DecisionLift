@@ -524,11 +524,11 @@ def load_dataset(entry: dict, *, allow_download: bool = False):
 
 def selected_entries(catalog: dict, cfg: dict) -> list[dict]:
     """Explicit cost/feasibility exclusions; exploration always retains the full catalog."""
-    excluded = set(cfg.get("dataset_selection", {}).get("exclude", []))
+    excluded = set((cfg.get("dataset_selection") or {}).get("exclude", []))
     known = {entry["id"] for entry in catalog["datasets"]}
     if excluded - known:
         raise ValueError(f"Unknown excluded datasets: {sorted(excluded - known)}")
-    included = set(cfg.get("dataset_selection", {}).get("include", known))
+    included = set((cfg.get("dataset_selection") or {}).get("include", known))
     if included - known:
         raise ValueError(f"Unknown included datasets: {sorted(included - known)}")
     selected = included - excluded

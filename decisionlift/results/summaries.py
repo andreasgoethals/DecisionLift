@@ -250,7 +250,7 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
             strong, _ = headline.strong_predictors(frame, config)
             return headline.utility_panel(frame, headline.paired_gains(frame, config), strong, config).set_index("component")
 
-        observed = panel_values(scores).observed_utility
+        observed = panel_values(scores)
         reviews = getattr(suite, "attestations", {})
         relevant = {config["evaluation"], *(r["evaluation"] for r in config.get("secondary", {}).values())}
         checked = [r for r in records if r.evaluation in relevant and _independently_reviewed(r, reviews)]
@@ -263,13 +263,19 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
         table, on="component", how="left")
     if component_gates:
         leaderboard["qualification"] = np.where(leaderboard.component.map(qualified).eq(True), "verified", "awaiting_review")
+        gate_rows = models[models.kind.eq("decision")].set_index("component")[component_gates]
+        failed = gate_rows.eq("not_accepted").any(axis=1)
+        leaderboard.loc[leaderboard.component.isin(failed[failed].index), "qualification"] = "not_accepted"
         if suite.headline:
-            leaderboard["observed_utility"] = leaderboard.component.map(observed)
+            leaderboard["observed_utility"] = leaderboard.component.map(observed.observed_utility)
             leaderboard["score_review"] = np.where(leaderboard.component.map(reviewed).notna(), "verified",
                 np.where(leaderboard.observed_utility.notna(), "awaiting_review", "not_measured"))
-            partial = leaderboard.utility.isna() & leaderboard.observed_utility.notna()
-            leaderboard.loc[partial, "coverage_status"] = "partial"
-            leaderboard.loc[partial, "strong_predictors_used"] = ""
+            waiting = leaderboard.utility.isna() & leaderboard.component.isin(observed.index)
+            for column in ("coverage_status", "datasets", "eligible_datasets"):
+                leaderboard.loc[waiting, column] = leaderboard.loc[waiting, "component"].map(observed[column])
+            leaderboard.loc[waiting, "strong_predictors_used"] = ""
+            show = leaderboard.qualification.eq("verified") & leaderboard.coverage_status.eq("complete")
+            leaderboard.loc[~show, "observed_utility"] = np.nan
     axes = tuple((suite.behaviour.get("axes") or {}).keys())
     for axis in axes:
         values = behaviour[behaviour.axis == axis].set_index("component").value
@@ -282,7 +288,8 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
     shown_axes = [column for column in ("utility", "observed_utility", *axes, cost_metric)
                   if column in leaderboard]
     partial = set(behaviour.loc[behaviour.status == "partial", "component"])
-    leaderboard = leaderboard[leaderboard[shown_axes].notna().any(axis=1) | leaderboard.component.isin(partial)]
+    leaderboard = leaderboard[leaderboard[shown_axes].notna().any(axis=1) | leaderboard.component.isin(partial)
+                              | leaderboard.get('datasets', pd.Series(index=leaderboard.index, dtype=float)).gt(0)]
     leaderboard = leaderboard.sort_values(["utility", "component"], ascending=[False, True],
                                           na_position="last", kind="mergesort").reset_index(drop=True)
     sources = {"suite": suite_name, "suite_version": suite.version, "records": len(items), "datasets": attributions,

@@ -269,6 +269,11 @@ def leaderboard(scores: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, dict]
     gains = paired_gains(scores, config)
     table = utility_panel(scores, gains, strong, config)
     matrix = predictor_matrix(gains)
+    if expected and not matrix.empty:
+        controls = _arm(scores, config["evaluation"], config["baseline_arm"])
+        controls = controls.pivot(index="dataset", columns="predictor", values="score").reindex(expected)
+        needed = controls.le(1.0 - MINIMUM_HEADROOM).sum().where(controls.notna().all())
+        matrix = matrix[matrix.datasets.eq(matrix.predictor.map(needed))]
     agreement = rank_agreement(matrix)
     extra = {
         "beats_best_structured_rate": beats_best_structured(scores, config),

@@ -274,6 +274,10 @@ def validate(data: dict) -> None:
         for metric, value in configuration["metrics"].items():
             _expect(isinstance(value, NUMBER) and not isinstance(value, bool), f"Metric {metric} is not a number")
             _expect(value is None or math.isfinite(value), f"Metric {metric} must be finite or null")
+            if value is not None and metric in {"roc_auc", "roc_auc_ovr_macro", "average_precision", "accuracy", "f1_macro"}:
+                _expect(0 <= value <= 1, f"Metric {metric} must be between zero and one")
+            if value is not None and metric == "r2":
+                _expect(value <= 1, "R-squared cannot exceed one")
         key = (configuration["arm"], configuration["predictor"], configuration["feature_set"])
         _expect(key not in keys, f"Duplicate configuration {key}")
         keys.add(key)

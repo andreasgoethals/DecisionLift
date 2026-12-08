@@ -61,6 +61,9 @@ def _cluster_bootstrap(counts: np.ndarray, cells: np.ndarray, *, resamples: int,
     """
     if resamples < 1 or not 0 < level < 1:
         raise ValueError("Use at least one resample and a level in (0, 1)")
+    if len(cells) < 2:
+        missing = np.full(counts.shape[1], np.nan)
+        return missing, missing.copy()
     draws = np.random.default_rng(seed).integers(0, len(cells), size=(resamples, len(cells)))
     shares = counts[draws].sum(axis=1) / cells[draws].sum(axis=1)[:, None]
     tail = 100 * (1 - level) / 2

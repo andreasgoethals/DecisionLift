@@ -45,7 +45,7 @@ def test_replay_is_fresh_and_resume_keeps_only_completed_trials(request, monkeyp
 
     client = SimpleNamespace(settings={"provider": "strands", "model": "strands-test", "version": "test-revision"},
                              counter=Counter(), evaluate=evaluate)
-    monkeypatch.setattr(robust, "readout", lambda r, s, v: [s["score"], 1 - s["score"]])
+    monkeypatch.setattr(robust, "readout", lambda r, s, v, *, studies: [s["score"], 1 - s["score"]])
     with pytest.raises(RuntimeError, match="interrupted"):
         robust.run(ds, "strands", pilot=True, acceptance=None, client=client)
     report = robust.run(ds, "strands", pilot=True, acceptance=None, client=client)

@@ -316,9 +316,9 @@ def gain_slopes(gains, *, outcome="raw_gain"):
     if "curve" in gains:
         keys.append("curve")
     for key, group in gains.groupby(keys):
-        group = group.loc[np.isfinite(group[outcome]) & np.isfinite(group.log2_size)]
         if group.training_size.duplicated().any():
             raise ValueError("Duplicate training size in one learning curve")
+        group = group.loc[np.isfinite(group[outcome]) & np.isfinite(group.log2_size)]
         if group.training_size.nunique() < 2:
             continue
         slope = np.polyfit(group.log2_size, group[outcome], 1)[0]

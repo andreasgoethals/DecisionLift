@@ -173,7 +173,7 @@ def complementarity_summary(pairs: pd.DataFrame, *, roster=None, n_boot: int = 2
                                               dropna=False, sort=True):
             rho = group.spearman_rho.to_numpy(float)
             low = high = np.nan
-            if n_boot > 0 and len(rho):
+            if n_boot > 0 and len(rho) >= 2:
                 draws = np.random.default_rng(seed).integers(0, len(rho), size=(n_boot, len(rho)))
                 low, high = (float(v) for v in np.percentile(rho[draws].mean(axis=1), [2.5, 97.5]))
             records.append(dict(zip(["model_id", "checkpoint_id", "decision", "other"], key)) | {

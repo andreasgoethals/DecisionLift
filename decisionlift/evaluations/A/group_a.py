@@ -23,7 +23,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from decisionlift.evaluations.A.robustness import A2_FACTORS, A2_VARIANT_FACTOR  # noqa: F401
+from decisionlift.evaluations.A.robustness import variant_factors
 
 N_BOOT = 2000
 SEED = 0
@@ -281,7 +281,7 @@ def excess_by_dataset(mode_effects: pd.DataFrame) -> pd.DataFrame:
                "min_matched_requests_per_variant", "max_matched_requests_per_variant", "matched_presentations"]
     if mode_effects.empty:
         return pd.DataFrame(columns=columns)
-    frame = mode_effects.assign(factor=mode_effects.variant.map(A2_VARIANT_FACTOR)).dropna(subset=["factor"])
+    frame = mode_effects.assign(factor=mode_effects.variant.map(variant_factors())).dropna(subset=["factor"])
     return (frame.groupby(["dataset", "provider", "mode", "factor"], sort=False)
             .agg(mean_tv=("mean_tv", "mean"), excess_tv=("excess_tv", "mean"),
                  flip_rate=("flip_rate", "mean"), min_matched_requests_per_variant=("matched_requests", "min"),
@@ -447,8 +447,10 @@ def overconfidence_by_dataset(reliability: pd.DataFrame) -> pd.DataFrame:
     weighted = used.assign(gap=used["count"] * (used.mean_confidence - used.accuracy))
     task = "task_type" if "task_type" in weighted else "task"
     if task not in weighted:
-        weighted = weighted.assign(task=np.where(weighted.dataset_id.str.startswith("BIN"), "binary_classification",
-                                                 "multiclass_classification"))
+        from decisionlift.core.registry import dataset
+
+        tasks = {name: dataset(name).meta.task_type for name in weighted.dataset_id.unique()}
+        weighted = weighted.assign(task=weighted.dataset_id.map(tasks))
     out = weighted.groupby(["dataset_id", task, "provider"], sort=False).agg(gap=("gap", "sum"), n=("count", "sum"))
     out = (out.gap / out.n).rename("value").reset_index().rename(columns={task: "task"})
     return out.assign(metric="overconfidence")[columns]

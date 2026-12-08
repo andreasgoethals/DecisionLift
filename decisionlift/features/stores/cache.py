@@ -77,7 +77,7 @@ class ResponseCache:
 
     @contextmanager
     def _connect(self):
-        db = sqlite3.connect(self.path, timeout=30, uri=True)
+        db = sqlite3.connect(self.path.resolve().as_uri(), timeout=30, uri=True)
         try:
             with db:
                 yield db

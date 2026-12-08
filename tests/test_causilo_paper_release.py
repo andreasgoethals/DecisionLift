@@ -91,7 +91,8 @@ def test_headline_needs_reviewed_controls_and_scores_even_after_method_qualified
     tables = summaries.build(replace(suite, attestations=unqualified), tmp_path)
     pending = row(unqualified)
     assert pending.score_review == "verified" and pending.qualification == "awaiting_review"
-    assert pending.coverage_status == "partial" and pd.isna(pending.utility)
+    assert pending.coverage_status == "complete" and pd.isna(pending.utility)
+    assert pending.datasets == pending.eligible_datasets == 1 and pd.isna(pending.observed_utility)
     assert pending.strong_predictors_used == ""
     for key in ["paired_gains", "predictor_matrix", "rank_agreement"]:
         assert tables[key].empty
@@ -101,3 +102,21 @@ def test_headline_needs_reviewed_controls_and_scores_even_after_method_qualified
     changed = replace(scored, configurations=(replace(scored.configurations[0], metrics={"roc_auc": .99}),))
     changed.write(tmp_path)
     assert pd.isna(row(digests).utility)
+
+
+def test_b0_plan_uses_the_current_predictor_roster():
+    from decisionlift import api
+
+    assert api.plan("B0")["problems"] == []
+
+
+def test_new_predictive_submission_requires_traceable_evidence(tmp_path):
+    from decisionlift.results.verification import verify_submission
+
+    suite = suites.load()
+    submitted = record(component=Component("predictor", "linear", "recipe"), dataset=DatasetRef(suite.datasets[0], "1"),
+                       configurations=(Configuration(arm="non_text", predictor="linear", feature_set=None,
+                                                     status="ok", metrics={"roc_auc": .7}),))
+    assert verify_submission(submitted, suite, tmp_path) == ["New predictive results require a clean, identified source checkout"]
+    clean = replace(submitted, provenance=replace(submitted.provenance, commit="1" * 40, dirty=False))
+    assert verify_submission(clean, suite, tmp_path) == ["Every measured predictive configuration needs fold evidence"]

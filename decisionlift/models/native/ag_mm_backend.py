@@ -51,27 +51,31 @@ class AutoMMBackend:
         # permanent PROJECT files. Predictions/metrics use the common result store.
         scratch = os.environ.get("SLURM_TMPDIR") or os.environ.get("TMPDIR")
         self.workspace = tempfile.TemporaryDirectory(prefix="decisionlift-agmm-", dir=scratch)
-        self.model = MultiModalPredictor(
-            label=self.label,
-            eval_metric={"binary_classification": "roc_auc",
-                         "multiclass_classification": "roc_auc_ovr",
-                         "regression": "r2"}[task],
-            problem_type={
-                "binary_classification": "binary",
-                "multiclass_classification": "multiclass",
-                "regression": "regression",
-            }[task],
-            presets="medium_quality",
-            use_ensemble=False,
-            path=str(Path(self.workspace.name) / "fit"),
-            verbosity=2,
-            hyperparameters={
-                "model.names": ["hf_text", "numerical_mlp", "categorical_mlp", "fusion_mlp"],
-                "model.hf_text.checkpoint_name": str(checkpoint),
-                "env.num_gpus": 1 if settings["device"].startswith("cuda") else 0,
-                "env.num_workers": settings["threads"],
-            },
-        )
+        try:
+            self.model = MultiModalPredictor(
+                label=self.label,
+                eval_metric={"binary_classification": "roc_auc",
+                             "multiclass_classification": "roc_auc_ovr",
+                             "regression": "r2"}[task],
+                problem_type={
+                    "binary_classification": "binary",
+                    "multiclass_classification": "multiclass",
+                    "regression": "regression",
+                }[task],
+                presets="medium_quality",
+                use_ensemble=False,
+                path=str(Path(self.workspace.name) / "fit"),
+                verbosity=2,
+                hyperparameters={
+                    "model.names": ["hf_text", "numerical_mlp", "categorical_mlp", "fusion_mlp"],
+                    "model.hf_text.checkpoint_name": str(checkpoint),
+                    "env.num_gpus": 1 if settings["device"].startswith("cuda") else 0,
+                    "env.num_workers": settings["threads"],
+                },
+            )
+        except BaseException:
+            self.close()
+            raise
 
     def close(self):
         self.workspace.cleanup()
@@ -110,6 +114,8 @@ class AutoMMBackend:
         return self
 
     def predict_proba(self, x):
+        if getattr(self, "task", None) == "regression":
+            raise AttributeError("Regression has no class probabilities")
         values = self.model.predict_proba(self._frame(x), as_pandas=True, as_multiclass=True)
         labels = [canonical_json(scalar(label)) for label in values.columns]
         wanted = [canonical_json(scalar(label)) for label in self.classes_]

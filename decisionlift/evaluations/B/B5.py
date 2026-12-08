@@ -16,12 +16,14 @@ def plan(cohort: str = "registered") -> dict:
     eligible = {arm["dataset_id"] for arm in arms}
     unavailable = {name: "Row count is unknown or no configured training budget fits the dataset"
                    for name in components["datasets"] if name not in eligible}
-    return {**components, "arms": arms, "unavailable_datasets": unavailable}
+    return {**components, "cohort": cohort, "arms": arms, "unavailable_datasets": unavailable}
 
 
 EVALUATION = EvaluationSpec(
     name="B5",
     group="B",
+    cohort_cells=spec.benchmark_cells,
+    accepts_suite_argument=True,
     test_folds=spec.benchmark_test_folds,
     reexecute=spec.refit_benchmark_fold,
     title="B5: amount of labelled data (training-size curves)",

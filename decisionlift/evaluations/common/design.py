@@ -55,7 +55,11 @@ def decision_scopes(main=None):
     # The exploratory registry cohort can grow. Named release cohorts retain their original identities.
     if "registered" in scopes:
         raise ValueError("registered is reserved for the installed component cohort")
-    scopes["registered"] = tuple(select("decision", training="zero_shot"))
+    from decisionlift.core.registry import discover
+
+    hosted = discover("hosted")
+    scopes["registered"] = tuple(name for name, plugin in select("decision", training="zero_shot").items()
+                                 if plugin.access == "open_weight" or name in hosted)
     return scopes
 
 

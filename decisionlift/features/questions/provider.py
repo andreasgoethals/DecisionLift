@@ -152,7 +152,14 @@ def api_preview(request: IntendedRequest) -> dict:
 
         return liquid_preview(request)
     if settings.get("provider") != "jev":
-        raise ValueError("This response/request adapter supports Jev only")
+        from decisionlift.core.registry import discover
+
+        backend = discover("hosted").get(settings.get("provider"))
+        if callable(preview := getattr(backend, "preview", None)):
+            body = preview(request).get("body")
+            if isinstance(body, dict):
+                return body
+        raise ValueError("Hosted provider has no qualified request body preview")
     model = pinned_jev_model(settings)
     if settings.get("api_mapping_version") != MAPPING_VERSION:
         raise ValueError("Unknown provider mapping version.")

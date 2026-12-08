@@ -192,6 +192,12 @@ def test_contexttab_large_column_batches_preserve_every_row_and_original_order(s
     calls.clear()
     bounded(rows, mask)
     assert calls == [(size, mask)]
+    mask = np.arange(size).reshape(size, 1, 1, 1)
+    calls.clear()
+    bounded(rows, mask)
+    np.testing.assert_array_equal(np.concatenate([m for _, m in calls]), mask)
+    assert max(n for n, _ in calls) <= (size if size <= 65_535 else 8192)
+
 
 
 def test_constructor_contracts_and_full_context(monkeypatch, tmp_path):

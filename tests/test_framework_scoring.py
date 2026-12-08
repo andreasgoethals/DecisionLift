@@ -102,7 +102,8 @@ def test_incomplete_submission_does_not_rank_ahead_of_complete_panel():
                 continue
             rows.append(("B1", kind, component, d, arm, "p", None, value))
     scores = pd.DataFrame(rows, columns=headline.SCORE_COLUMNS)
-    table, _ = headline.leaderboard(scores, cfg)
+    table, context = headline.leaderboard(scores, cfg)
+    assert set(context["matrix"].component) == {"complete"}
     board = table.set_index("component")
     assert board.loc["complete", "coverage_status"] == "complete"
     assert np.isfinite(board.loc["complete", "utility"])

@@ -278,6 +278,6 @@ def difficulty_sensitivity(profile: pd.DataFrame) -> pd.DataFrame:
     for family, tasks in (("classification", group_a.CLASSIFICATION), ("regression", ("regression",))):
         part = profile[profile.task.isin(tasks)].dropna(subset=["cohort_median", "wording_excess"])
         rho = (float(part.cohort_median.rank().corr(part.wording_excess.rank()))
-               if len(part) >= 3 and part.wording_excess.nunique() > 1 else np.nan)
+               if len(part) >= 3 and part.cohort_median.nunique() > 1 and part.wording_excess.nunique() > 1 else np.nan)
         rows.append({"family": family, "datasets": len(part), "rho": rho})
     return pd.DataFrame(rows)

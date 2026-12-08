@@ -13,6 +13,9 @@ def verify_response_release(index: Path, directory: Path, *, components=None) ->
     doc = json.loads(Path(index).read_text(encoding="utf-8"))
     if doc.get("schema") != "decisionlift.response-index/1":
         raise ValueError("Unknown response index schema")
+    components = None if components is None else set(components)
+    if components == set():
+        return 0
     root = Path(directory).resolve()
     seen = set()
     for row in doc["artifacts"]:
@@ -44,6 +47,9 @@ def verify_response_release(index: Path, directory: Path, *, components=None) ->
 
 def export_suite(suite, records: Path, destination: Path, databases: Path, *, components=None) -> dict:
     """Append complete participants. Existing participants keep their released files and hashes."""
+    components = None if components is None else set(components)
+    if components == set():
+        raise ValueError("Select at least one component to publish")
     destination = Path(destination).resolve()
     index = destination / "response-index.json"
     with file_lock(destination / ".locks" / "response-index.lock"):

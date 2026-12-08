@@ -43,6 +43,36 @@ def checksum_problems(record, cache: dict, *, required=False, evidence=None, che
     return problems, checked
 
 
+def verify_submission(record, suite, predictions: Path, *, labels=None) -> list[str]:
+    """Independently check new public scores, including export-based evaluations."""
+    import re
+
+    from decisionlift.results import scoring, summaries
+
+    if not any(c.status == "ok" for c in record.configurations):
+        return []
+    evaluation = registry.evaluation(record.evaluation)
+    reviewed = summaries._independently_reviewed(record, suite.attestations)
+    partition = getattr(evaluation, "test_folds", None)
+    if not callable(partition):
+        export = getattr(evaluation, "score_export", None)
+        if reviewed:
+            return []
+        if not callable(export):
+            return ["A new measured result needs an independent review"]
+        return [] if any(other == record for other in export(suite)) else ["Score differs from the scientific export"]
+    commit = record.provenance.commit
+    if not re.fullmatch(r"[a-f0-9]{40}", commit) or commit == "0" * 40 or record.provenance.dirty is not False:
+        return ["New predictive results require a clean, identified source checkout"]
+    if not scoring.has_predictions(record) or any(
+        not c.per_fold for c in record.configurations if c.status == "ok"
+    ):
+        return ["Every measured predictive configuration needs fold evidence"]
+    if reviewed:
+        return []
+    return scoring.recompute(record, predictions, labels=labels or scoring.dataset_labels, test_folds=partition)
+
+
 def verify_records(root: Path, suite, component: str | None, artifacts_root: Path | None,
                    labels=None, *, records_only: bool = False) -> tuple[int, int, list[str]]:
     """`(records, failures, messages)` for every record under ROOT (or one suite)."""

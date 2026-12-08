@@ -20,6 +20,14 @@ def paired(arm, reference):
                  for i in range(arm.shape[0]) for j in range(arm.shape[1])})
 
 
+def test_single_dataset_has_a_win_rate_but_no_between_dataset_interval():
+    scores = paired([[.8, .7]], [[.6, .6]])
+    result = fold_wins.fold_win_rate(scores, learner="arm", versus="ref", higher_is_better=True)
+    assert result["win_rate"] == 1
+    assert np.isnan(result["win_rate_ci_low_dataset_bootstrap"])
+    assert np.isnan(result["win_rate_ci_high_dataset_bootstrap"])
+
+
 def test_win_rate_counts_wins_ties_and_losses_and_respects_direction():
     reference = np.full((2, 5), 0.5)
     arm = np.array([[0.6, 0.6, 0.5, 0.4, 0.6], [0.6, 0.6, 0.6, 0.5, 0.4]])

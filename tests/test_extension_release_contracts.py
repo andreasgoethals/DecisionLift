@@ -26,7 +26,8 @@ def test_plan_and_dispatch_respect_the_explicit_suite(monkeypatch, capsys):
     monkeypatch.setattr(suites, "load", lambda name: suite)
     arms = [{"phase": "B1", "dataset_id": name, "model": "linear", "feature_set": "structured_only",
              "width_status": "supported"} for name in ("one", "two")]
-    evaluation = SimpleNamespace(entry_points=("decisionlift.evaluations.common.campaign",),
+    evaluation = SimpleNamespace(cohort_cells=lambda cohort: set(), accepts_suite_argument=True,
+                                 entry_points=("decisionlift.evaluations.common.campaign",),
                                  plan=lambda **kw: {"datasets": ["one", "two"], "arms": arms, **kw})
     monkeypatch.setattr(registry, "evaluation", lambda name: evaluation)
     assert cli.main(["run", "B1", "--suite", "small", "--plan", "--", "--cohort", "open_weight"]) == 0
@@ -253,8 +254,9 @@ def test_an_external_a2_intervention_changes_only_its_declared_field(monkeypatch
     handler = SimpleNamespace(eligible=lambda q, fields: bool(fields), align=lambda values: values[::-1],
                               transform=lambda p: {**p, "state": {**p["state"], "field": "changed"}})
     monkeypatch.setattr(registry, "discover", lambda kind: {"example": handler})
-    studies = {"perturb": {"handler": "example", "transformation": "example"}}
-    monkeypatch.setattr(robustness, "_PRESENTATION_STUDIES", studies)
+    config = robustness.load_yaml("A2")
+    config["studies"]["perturb"] = {"handler": "example", "transformation": "example"}
+    monkeypatch.setattr(robustness, "load_yaml", lambda name: config)
     original = {"question": {"text": "score?"}, "state": {"field": "original"}}
     assert robustness.intervene(original, "perturb", {"original": "score?"})["state"]["field"] == "changed"
     assert original["state"]["field"] == "original"

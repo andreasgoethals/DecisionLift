@@ -19,15 +19,43 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
       - name: Reserve independent attestations for the suite maintainers
         if: github.event_name == 'pull_request' && github.event.pull_request.author_association != 'OWNER' && github.event.pull_request.author_association != 'MEMBER'
-        run: git diff --exit-code HEAD^1 HEAD -- decisionlift/suites/attestations
+        run: |
+          git diff --exit-code HEAD^1 HEAD -- decisionlift/suites/attestations
+          git diff --exit-code --no-renames --diff-filter=MDT HEAD^1 HEAD -- ':(glob)results/*/*/*/*.json' ':(exclude,glob)results/*/artifacts/**'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install '.[control]'
+      - name: Check newly submitted evidence
+        if: github.event_name == 'pull_request'
+        run: |
+          python - <<'PY'
+          import os, subprocess
+          from pathlib import Path
+          from decisionlift import suites
+          from decisionlift.results import ScoreRecord, verification
+
+          paths = subprocess.check_output(["git", "diff", "-z", "--name-only", "--diff-filter=AM",
+                                           "HEAD^1", "HEAD", "--", "results"]).split(b"\0")
+          for raw in filter(None, paths):
+              p = Path(os.fsdecode(raw))
+              if len(p.parts) != 5 or p.parts[2] in {"artifacts", "summaries"} or p.suffix != ".json":
+                  continue
+              record = ScoreRecord.read(p)
+              suite = suites.load(record.suite)
+              evidence = p.parents[2] / "artifacts" / "predictions"
+              errors = verification.verify_submission(record, suite, evidence)
+              if errors:
+                  raise SystemExit(f"{p}: " + "; ".join(errors))
+              from decisionlift.core.registry import evaluation
+              if callable(getattr(evaluation(record.evaluation), "test_folds", None)) and any(
+                      c.status == "ok" for c in record.configurations):
+                  subprocess.run(["git", "cat-file", "-e", record.provenance.commit + "^{commit}"], check=True)
+          PY
       - name: Verify and reproduce every published suite
         run: |
           python - <<'PY'

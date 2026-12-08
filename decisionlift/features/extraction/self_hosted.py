@@ -28,7 +28,8 @@ from decisionlift.core.utils.config import load_config, load_yaml
 from decisionlift.core.utils.events import append_event
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
-from decisionlift.features.catalog import ADDED, ExactCounter, checkpoint_settings, open_models
+from decisionlift.features import catalog
+from decisionlift.features.catalog import ExactCounter, checkpoint_settings, open_models
 from decisionlift.features.extraction.checkpoints import verify_checkpoint
 from decisionlift.features.questions.provider import response_features, semantic_question
 from decisionlift.features.questions.templates import TEMPLATE_VERSION
@@ -380,7 +381,7 @@ def token_evidence(provider, counter):
         expected = {d["dataset_id"]: d["unique_inputs"] for d in report["datasets"]}
         if coverage != {k: v for k, v in expected.items() if v}:
             raise ValueError("Detailed token counts are incomplete")
-        if provider in ADDED:
+        if provider in catalog.ADDED:
             from decisionlift.models.decision.runtimes.registry import require_prepared_coverage
             require_prepared_coverage(db)
     return report, database
@@ -452,7 +453,7 @@ def run(provider, *, execute=False, full=False, continue_on_error=False, retry_f
         raise ValueError("Pilot exceeds its explicit request ceiling")
     # All cheap checks precede weight loading. GPU runtime is created once per job.
     client = SelfHostedClient(provider, allow_model_runs=True)
-    if provider in ADDED:
+    if provider in catalog.ADDED:
         # Keep this read-only connection alive for the job. Counts were checked before load.
         client.counter.attach_cache(sqlite3.connect(counts_path.resolve().as_uri() + "?mode=ro", uri=True))
     if full:

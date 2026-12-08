@@ -34,6 +34,10 @@ def test_external_package_enters_registered_fits_and_keeps_release_stable(tmp_pa
                    for a in published["arms"])
         assert any(a["model"] == "extra_predictor" and a["provider"] == "extra_decision"
                    for a in exploratory["arms"])
+        from decisionlift.cli import plan_cells
+
+        assert not plan_cells("decisionlift-v1", "extra_decision", tmp_path, "B1")
+        assert len(plan_cells("decisionlift-v1", "extra_decision", tmp_path, "B1", cohort="registered")) == 18
         assert checkpoint_settings("extra_decision")["revision"] == "a" * 40
     finally:
         registry._INCLUDE.clear()

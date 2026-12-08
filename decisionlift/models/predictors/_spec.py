@@ -25,6 +25,7 @@ class PredictorPlugin:
     builder: Callable[..., Any]
     max_classes: int | None = None
     release_revision: str | None = None
+    runtime_settings: dict | None = None
     #: Capability flags (`decisionlift.core.capabilities`): every predictor and native system
     #: runs locally and is fitted on the training labels of each fold (through `build`).
     access: ClassVar[str] = "open_weight"

@@ -353,8 +353,9 @@ def wording_records(trials: dict[int, dict], regression: bool) -> pd.DataFrame:
 
 def averaged_presentations(trials: dict[int, dict]) -> dict[str, dict[int, tuple]]:
     """(original, average, all versions) per factor and request; incomplete sets excluded."""
-    factors = {"wording": WORDINGS, "option_order": ("original", "option_order"),
-               "field_order": ("original", "field_order")}
+    from decisionlift.evaluations.A.robustness import a2_studies, presentation_factors
+
+    factors = {name: ("original", *variants) for name, variants in presentation_factors(a2_studies()).items()}
     found: dict[str, dict[int, tuple]] = {factor: {} for factor in factors}
     for number, results in trials.items():
         for factor, variants in factors.items():

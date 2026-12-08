@@ -138,7 +138,7 @@ def load_question_bank(path, bank_id=None):
     infer_active = bank_id is None
     candidates = sorted(path.glob("*.sqlite3"))
     for candidate in candidates:
-        with closing(sqlite3.connect(candidate.as_uri() + "?mode=ro", uri=True)) as db:
+        with closing(sqlite3.connect(candidate.resolve().as_uri() + "?mode=ro", uri=True)) as db:
             rows = db.execute("SELECT * FROM question_banks").fetchall()
             if (
                 infer_active

@@ -15,12 +15,14 @@ def plan(cohort: str = "registered") -> dict:
     from decisionlift.evaluations.common.campaign import benchmark_plan
 
     arms = [arm for arm in benchmark_plan(cohort=cohort) if arm["phase"] == "B3"]
-    return {**EVALUATION.components(), "arms": arms}
+    return {**EVALUATION.components(), "cohort": cohort, "arms": arms}
 
 
 EVALUATION = EvaluationSpec(
     name="B3",
     group="B",
+    cohort_cells=spec.benchmark_cells,
+    accepts_suite_argument=True,
     test_folds=spec.benchmark_test_folds,
     reexecute=spec.refit_benchmark_fold,
     title="B3: label-trained alternatives (TAR and label-trained classifiers)",

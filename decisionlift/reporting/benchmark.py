@@ -55,7 +55,7 @@ def measured(summaries: dict) -> dict:
     axes = [a for a in behaviour.axis.drop_duplicates() if ((behaviour.axis == a) & (behaviour.status == "measured")).any()]
     cost = summaries["cost"]
     metric = cost_metric(summaries)
-    has_cost = metric in cost and np.isfinite(cost[metric]).any()
+    has_cost = metric in cost and np.isfinite(pd.to_numeric(cost[metric], errors="raise")).any()
     return {"utility": bool(utility), "axes": axes, "cost": bool(has_cost),
             "matrix": not summaries["predictor_matrix"].empty and np.isfinite(summaries["predictor_matrix"].gain).any()}
 

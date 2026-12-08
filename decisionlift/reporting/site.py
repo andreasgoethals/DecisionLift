@@ -240,8 +240,8 @@ function sortableTable(parent, rows, columns, initial, ascending) {
 function drawLeaderboard() {
   const body = document.getElementById("leaderboard-body");
   const rows = D.leaderboard.filter(r => Number.isFinite(r.utility)).sort((a, b) => b.utility - a.utility);
-  const partial = D.leaderboard.filter(r => r.coverage_status === "partial" && Number.isFinite(r.observed_utility));
-  const review = D.leaderboard.filter(r => r.coverage_status === "complete" && r.score_review === "awaiting_review");
+  const partial = D.leaderboard.filter(r => r.coverage_status === "partial" && Number.isFinite(r.datasets));
+  const review = D.leaderboard.filter(r => r.coverage_status === "complete" && r.score_review === "awaiting_review" && Number.isFinite(r.observed_utility));
   function showPartial() {
     if (review.length) {
       html("h3", "Complete measurements awaiting independent review", body);
@@ -250,7 +250,7 @@ function drawLeaderboard() {
     if (!partial.length) return;
     html("h3", "Partial coverage (unranked)", body);
     partial.forEach(r => html("p", label(r.component) + ": " + r.datasets + " of " +
-      (r.eligible_datasets ?? "unknown") + " eligible datasets, observed utility " + fmt(r.observed_utility, 4), body));
+      (r.eligible_datasets ?? "an undetermined number of") + " eligible datasets", body));
   }
   if (!rows.length) {
     note(body, partial.length || review.length ? "No verified complete comparison is available yet." :

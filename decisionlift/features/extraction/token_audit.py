@@ -27,10 +27,9 @@ from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import canonical_json, digest, file_sha256, write_json
+from decisionlift.features import catalog
 from decisionlift.features.catalog import (
-    ADDED,
     HOSTED_UNAVAILABLE,
-    SELF_HOSTED,
     ExactCounter,
     stage_tokenizers,
 )
@@ -99,7 +98,7 @@ def saved_exact_token_tables():
     # original combined receipt and previously reviewed token counters intact.
     from decisionlift.core.utils.acceptance import evidence_path
 
-    for provider in sorted(set(SELF_HOSTED) - {r["provider"] for r in reports}):
+    for provider in sorted(set(catalog.SELF_HOSTED) - {r["provider"] for r in reports}):
         approval = path.parent / f"accepted_{provider}.json"
         if not approval.is_file():
             continue
@@ -159,7 +158,7 @@ def saved_exact_token_tables():
         "complete_publisher_prompt_included": True,
         "hosted_unverified": HOSTED_UNAVAILABLE,
         "pending_self_hosted": sorted(
-            set(SELF_HOSTED) - {r["provider"] for r in reports}
+            set(catalog.SELF_HOSTED) - {r["provider"] for r in reports}
         ),
         "scope": "Pinned publisher tokenizers and rendering; real GPU runtime parity still requires the pilot.",
         "rows_removed": False,
@@ -184,7 +183,7 @@ def audit_provider(
         raise ValueError("preparation_workers must be positive")
     if counter is None:
         counter = ExactCounter(provider)
-        if counter.limit != load_yaml("extractors")["candidates"][provider]["context_tokens"]:
+        if counter.limit != catalog.checkpoint_settings(provider)["context_tokens"]:
             raise ValueError("Configured context window differs from the pinned tokenizer")
     inputs = selected_inputs() if inputs is None else inputs
     recipe = {
@@ -254,7 +253,7 @@ def audit_provider(
         if preparation_workers > 1:
             from decisionlift.features.extraction.token_preparation import PreparedTokenPool
 
-            if provider not in ADDED or not hasattr(counter, "cache_db"):
+            if provider not in catalog.ADDED or not hasattr(counter, "cache_db"):
                 raise ValueError("Parallel preparation requires a publisher prepared-token cache")
             pool = workers.enter_context(PreparedTokenPool(provider, counter, preparation_workers))
             count_many = pool.count_many
@@ -369,7 +368,7 @@ def audit_provider(
             progress(
                 f"{provider} / {dataset_id}: complete; max={summary['max_tokens']:,}; {len(overflows):,} overflowing inputs / {len(affected_rows):,} rows"
             )
-        if provider in ADDED:
+        if provider in catalog.ADDED:
             from decisionlift.models.decision.runtimes.registry import require_prepared_coverage
 
             require_prepared_coverage(db)
@@ -496,7 +495,7 @@ def main():
     )
     parser.add_argument(
         "--provider",
-        choices=SELF_HOSTED,
+        choices=catalog.SELF_HOSTED,
         action="append",
         help="Default: all ten self-hosted tokenizers",
     )
@@ -511,7 +510,7 @@ def main():
     failures = storage_policy_failures(os.environ.get("SLURM_CLUSTER_NAME"))
     if failures:
         raise ValueError("; ".join(failures))
-    providers = list(dict.fromkeys(args.provider or SELF_HOSTED))
+    providers = list(dict.fromkeys(args.provider or catalog.SELF_HOSTED))
     if args.independent and len(providers) != 1:
         parser.error("--independent requires exactly one --provider")
     if args.stage_only:
@@ -541,11 +540,9 @@ def _count_selected(providers):
     inputs = selected_inputs()
     reports, failures = [], []
     if len(providers) == 1:
-        from decisionlift.features.catalog import ADDED
-
         provider = providers[0]
         workers = (
-            min(8, int(os.environ.get("SLURM_CPUS_PER_TASK", "1"))) if provider in ADDED else 1
+            min(8, int(os.environ.get("SLURM_CPUS_PER_TASK", "1"))) if provider in catalog.ADDED else 1
         )
         report = audit_provider(provider, inputs, preparation_workers=workers)
         save_reports([report])

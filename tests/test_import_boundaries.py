@@ -106,7 +106,18 @@ def _imports(path):
             if (isinstance(fn, ast.Name) and fn.id in {"import_module", "__import__"}
                     or isinstance(fn, ast.Attribute) and fn.attr == "import_module"):
                 target = node.args[0].value
-                if isinstance(target, str) and not target.startswith("."):
+                if isinstance(target, str):
+                    if target.startswith("."):
+                        package = next((kw.value for kw in node.keywords if kw.arg == "package"), None)
+                        if package is None and len(node.args) > 1:
+                            package = node.args[1]
+                        if isinstance(package, ast.Name) and package.id == "__package__":
+                            package = _module_name(path.parent / "__init__.py")
+                        elif isinstance(package, ast.Constant) and isinstance(package.value, str):
+                            package = package.value
+                        else:
+                            continue
+                        target = importlib.util.resolve_name(target, package)
                     yield target
 
 

@@ -5,10 +5,11 @@ import importlib
 from pathlib import Path
 
 from decisionlift.models.predictors._spec import PredictorPlugin, common
-from decisionlift.models.predictors.backends import _checkpoint
 
 
 def build(task, settings, encoder, n_train):
+    from decisionlift.models.predictors.backends import _checkpoint
+
     _, suffix, seed, device, params = common(task, settings)
     if params:
         raise ValueError(f"Undeclared Causilo parameters: {sorted(params)}")

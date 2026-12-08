@@ -103,7 +103,7 @@ def _list(args) -> int:
 
 
 # -- run: evaluation entry points and per-component cells ------------------------------------
-def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | None = None) -> list[dict]:
+def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | None = None, *, cohort=None) -> list[dict]:
     """Every (evaluation, dataset) cell of one component in a suite, with its record status.
 
     Gates have one component-level cell (`_all`); experiments one per suite dataset. An
@@ -117,6 +117,7 @@ def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | No
     registered_data = registry.datasets()
     if evaluation is not None and evaluation not in (*suite.gates, *suite.evaluations):
         raise ValueError(f"{evaluation} is not a gate or experiment in {suite.name}")
+    panels = {}
     cells = []
     for name in (*suite.gates, *suite.evaluations):
         if evaluation is not None and name != evaluation:
@@ -132,6 +133,11 @@ def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | No
         kinds = {owner: _component_kind(owner) for owner in owners}
         version = spec.version()
         datasets = (store.ALL_DATASETS,) if spec.group == "gates" else suite.datasets
+        panel = getattr(spec, "cohort_cells", None)
+        if callable(panel):
+            if panel not in panels:
+                panels[panel] = panel(cohort or suite.campaign_cohort)
+            datasets = [d for d in datasets if any((name, owner, d) in panels[panel] for owner in owners)]
         for dataset in datasets:
             paths = [Path(root) / suite_name / name / owner / f"{dataset}.json" for owner in owners]
             states = {}
@@ -186,7 +192,10 @@ def submission(command: list[str], cell: dict, suite_name: str):
 def _run_cells(args) -> int:
     root = Path(args.root)
     suite_name = args.suite or suites.DEFAULT
-    cells = plan_cells(suite_name, args.component, root, args.evaluation)
+    options = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    options.add_argument("--cohort")
+    cohort = options.parse_args(args.rest).cohort
+    cells = plan_cells(suite_name, args.component, root, args.evaluation, cohort=cohort)
     missing = [c for c in cells if not c["present"]]
     planned = []
     for cell in missing:
@@ -248,7 +257,7 @@ def _run(args) -> int:
     suite = suites.load(args.suite) if args.suite else None
     if suite and args.evaluation not in (*suite.evaluations, *suite.gates):
         raise SystemExit(f"{args.evaluation} is outside suite {suite.name}")
-    benchmark = bool(matches) and matches[0] == "decisionlift.evaluations.common.campaign"
+    benchmark = bool(matches) and callable(getattr(evaluation, "cohort_cells", None))
     if args.plan or not entries:
         options = {}
         if benchmark:
@@ -260,13 +269,13 @@ def _run(args) -> int:
             datasets = set(suite.datasets)
             if "datasets" in plan:
                 plan["datasets"] = [name for name in plan["datasets"] if name in datasets]
-            if benchmark:
+            if benchmark and "arms" in plan:
                 plan["arms"] = [a for a in plan["arms"] if a["dataset_id"] in datasets]
             plan["suite"] = suite.name
         print(json.dumps({**plan, "entry_points": list(entries)}, indent=1, default=str))
         return 0
     extra = list(args.rest)
-    if suite and benchmark:
+    if suite and getattr(evaluation, "accepts_suite_argument", False):
         extra.extend(("--suite", suite.name))
     elif suite and suite.name != suites.DEFAULT:
         raise SystemExit("Use --component for a suite-scoped execution of this entry point")
@@ -294,7 +303,7 @@ def _cell(args) -> int:
         if args.dataset != store.ALL_DATASETS or getattr(evaluation, "gate_scope", "component") == "campaign":
             raise ValueError("Invalid dataset for a component gate")
     elif args.dataset not in suite.datasets:
-        raise ValueError("The plug-in returned a dataset outside the suite")
+        raise ValueError("Requested dataset is outside the suite")
     owners = getattr(evaluation, "record_owners", None)
     names = owners(args.component) if owners else (args.component,)
     if callable(getattr(evaluation, "cell", None)):
@@ -394,7 +403,7 @@ def _score(args) -> int:
     for record in records:
         if ((record.suite, record.evaluation, record.evaluation_version) !=
                 (suite.name, evaluation.name, evaluation.version())
-                or record.dataset.name not in (*suite.datasets, store.ALL_DATASETS)):
+                or record.dataset.name not in ((store.ALL_DATASETS,) if evaluation.group == "gates" else suite.datasets)):
             raise ValueError("The scorer returned a record outside the requested suite or evaluation")
     for record in records:
         path, status = store.write_record(record, Path(args.root), supersede=args.supersede)

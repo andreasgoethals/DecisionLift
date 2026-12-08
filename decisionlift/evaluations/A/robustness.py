@@ -65,11 +65,23 @@ def _variants(name, study):
 
 #: A2 factors (the variants of each factor in A2 stores and exports): every study that changes the presentation (reviewed alternatives or
 #: a transformation); the replay study is the baseline, not a factor.
-_PRESENTATION_STUDIES = a2_studies()
-_REPEATS = tuple(f"repeat_{i + 1}" for i in range(_PRESENTATION_STUDIES["replay"]["additional_repeats_after_reference"]))
-A2_FACTORS = {name: _variants(name, study) for name, study in _PRESENTATION_STUDIES.items()
-              if study.get("reviewed_alternatives") or study.get("transformation")}
-A2_VARIANT_FACTOR = {variant: factor for factor, variants in A2_FACTORS.items() for variant in variants}
+def presentation_factors(studies):
+    return {name: _variants(name, study) for name, study in studies.items()
+            if study.get("reviewed_alternatives") or study.get("transformation")}
+
+
+def variant_factors():
+    return {variant: factor for factor, variants in presentation_factors(a2_studies()).items()
+            for variant in variants}
+
+
+def __getattr__(name):
+    if name == "A2_FACTORS":
+        return presentation_factors(a2_studies())
+    if name == "A2_VARIANT_FACTOR":
+        return variant_factors()
+    raise AttributeError(name)
+
 
 
 def catalogue():
@@ -85,6 +97,7 @@ def catalogue():
 
 def sample(path, dataset, limit):
     cfg = load_yaml("A2")
+    factors = presentation_factors(cfg["studies"])
     wording = catalogue()[dataset]
     with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)) as db:
         identity, recipe, _, entry = _read_set(db, None)
@@ -92,9 +105,9 @@ def sample(path, dataset, limit):
         if (
             question["text"] != wording["original"]
             or len(
-                {wording[k] for k in ("original", *A2_FACTORS["wording"])}
+                {wording[k] for k in ("original", *factors["wording"])}
             )
-            != 1 + len(A2_FACTORS["wording"])
+            != 1 + len(factors["wording"])
         ):
             raise ValueError("Reviewed sentences differ from the frozen bank or each other")
         handlers = extension_handlers(cfg["studies"])
@@ -127,22 +140,24 @@ def sample(path, dataset, limit):
     replay = draw(words | fields, "replay")
     trials = {}
     extra = {name: draw(keys, name) for name, keys in candidates.items()}
+    for keys in extra.values():
+        replay.update(keys)
     for key in sorted(set.union(words, fields, *extra.values())):
         variants = ["original"]
         if key in replay:
             variants += [f"repeat_{n + 1}" for n in range(cfg["studies"]["replay"]["additional_repeats_after_reference"])]
         if key in words:
-            variants += list(A2_FACTORS["wording"])
+            variants += list(factors["wording"])
             if question["kind"] == "choice":
-                variants += list(A2_FACTORS["option_order"])
+                variants += list(factors["option_order"])
         if key in fields:
-            variants += list(A2_FACTORS["field_order"])
+            variants += list(factors["field_order"])
         variants.extend(name for name, chosen in extra.items() if key in chosen)
         trials[all_ids[key]] = {"key": key, "variants": variants}
     return identity, wording, trials
 
 
-def intervene(original, variant, wording):
+def intervene(original, variant, wording, *, studies=None):
     payload = deepcopy(original)
     q = payload["question"]
     if q["text"] != wording["original"]:
@@ -160,8 +175,11 @@ def intervene(original, variant, wording):
         q["allowed_answers"].reverse()
         if "answer_descriptions" in q:
             q["answer_descriptions"].reverse()
-    elif variant != "original" and variant not in _REPEATS:
-        handler = extension_handlers(_PRESENTATION_STUDIES).get(variant)
+    elif variant != "original":
+        studies = a2_studies() if studies is None else studies
+        if variant in {f"repeat_{i+1}" for i in range(studies["replay"]["additional_repeats_after_reference"])}:
+            return payload
+        handler = extension_handlers(studies).get(variant)
         if handler is None:
             raise ValueError("Unknown intervention")
         payload = handler.transform(payload)
@@ -232,12 +250,13 @@ def model_input(counter, payload):
     )
 
 
-def readout(request, response, variant):
+def readout(request, response, variant, *, studies=None):
     values = response_features(request, response)
     probabilities = ([1 - values["p_positive"], values["p_positive"]] if "p_positive" in values else
                      [v for k, v in sorted(values.items()) if k.startswith("p_")])
-    if variant in _PRESENTATION_STUDIES and _PRESENTATION_STUDIES[variant].get("handler"):
-        return extension_handlers(_PRESENTATION_STUDIES)[variant].align(probabilities)
+    studies = a2_studies() if studies is None else studies
+    if studies.get(variant, {}).get("handler"):
+        return extension_handlers(studies)[variant].align(probabilities)
     if variant == "option_order":
         probabilities.reverse()
     return probabilities
@@ -272,6 +291,7 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
     if provider not in SELF_HOSTED and not hosted:
         raise ValueError("Use a separately budgeted hosted protocol for Jev")
     cfg = load_yaml("A2")
+    factors = presentation_factors(cfg["studies"])
     limit = cfg["requests_per_dataset"]
     if pilot and not archive_audit:
         limit = min(3, limit)
@@ -404,7 +424,7 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
                         if result.get("batch_context_sha256") != context_id:
                             raise ValueError("Saved replay uses a different historical batch context")
                     else:
-                        payload = intervene(original, variant, wording)
+                        payload = intervene(original, variant, wording, studies=cfg["studies"])
                         presentation = None
                         if (variant == "field_order" and not hosted
                                 and getattr(client.counter, "provider", None) in field_presentation.PROVIDERS):
@@ -415,8 +435,8 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
                         if variant == "field_order" and native == reference_input:
                             result = dict(status="canonicalized_by_runtime", native=native)
                         else:
-                            changed_input = variant == "option_order" or variant in A2_FACTORS["wording"] or bool(
-                                _PRESENTATION_STUDIES.get(variant, {}).get("handler"))
+                            changed_input = variant == "option_order" or variant in factors["wording"] or bool(
+                                cfg["studies"].get(variant, {}).get("handler"))
                             if changed_input and native == reference_input:
                                 raise ValueError(
                                     "Intended intervention did not reach the tokenizer"
@@ -436,7 +456,7 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
                                     response = client.evaluate_trial(request, variant)
                                 else:
                                     response = client.evaluate(request)
-                                probs = readout(request, response, variant)
+                                probs = readout(request, response, variant, studies=cfg["studies"])
                             except Exception as exc:
                                 with db:
                                     db.execute(

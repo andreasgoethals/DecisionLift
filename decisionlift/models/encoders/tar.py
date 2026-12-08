@@ -353,6 +353,11 @@ class TarControl:
             self.classes_ = self.control.classes_
         return self
 
+    def close(self):
+        close = getattr(self.estimator, "close", None)
+        if callable(close):
+            close()
+
     def attribution_inputs(self, x):
         """Raw TAR vectors per text column for field attribution, and the fitted inner control."""
         frame, groups = self._features(x)

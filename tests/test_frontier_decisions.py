@@ -112,9 +112,11 @@ def test_drex_native_preparation_is_rechecked_and_never_truncated():
         hooks.append(hook)
         return types.SimpleNamespace(remove=lambda: hooks.remove(hook))
 
+    tokens = 123
+
     def predict(rows, **kwargs):
         calls.append((rows, kwargs))
-        mask = types.SimpleNamespace(sum=lambda: types.SimpleNamespace(item=lambda: 123))
+        mask = types.SimpleNamespace(sum=lambda: types.SimpleNamespace(item=lambda: tokens))
         hooks[0](r.model, (types.SimpleNamespace(inputs={"attention_mask": mask}),))
         return [[0.2, 0.8]]
 
@@ -123,7 +125,11 @@ def test_drex_native_preparation_is_rechecked_and_never_truncated():
     raw = r.predict({"state": {"body": "abc"}, "questions": {"semantic": {"type": "noul"}}})
     assert raw["answers"]["semantic"]["noul"] == 0.8
     assert raw["usage"]["input_tokens"] == 123
-    assert len(calls) == 1 and calls[0][1] == {"max_length": 16384, "batch_size": 1}
+    assert len(calls) == 1 and calls[0][1] == {"max_length": 16385, "batch_size": 1}
+    assert not hooks
+    tokens = native.LIMIT + 1
+    with pytest.raises(ValueError, match="exceeds the audited context"):
+        r.predict({"state": {"body": "abc"}, "questions": {"semantic": {"type": "noul"}}})
     assert not hooks
     r.model.predict = lambda *args, **kwargs: [[0.2, 0.8]]
     with pytest.raises(ValueError, match="one native Drex forward"):

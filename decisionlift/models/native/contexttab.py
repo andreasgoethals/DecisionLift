@@ -11,12 +11,22 @@ from decisionlift.models.predictors._spec import PredictorPlugin, common
 def _column_attention_forward(forward):
     """Keep the B200 cuDNN batch below its limit when each row attends to its own columns."""
     def bounded(rows, attention_mask=None):
-        if rows.shape[0] <= 65_535 or attention_mask is not None:
+        count = rows.shape[0]
+        if count <= 65_535:
             return forward(rows, attention_mask)
+        if attention_mask is not None:
+            # Standard four-dimensional attention masks expose their batch axis.
+            # Other publisher mask layouts need the original call to interpret them.
+            shape = getattr(attention_mask, "shape", ())
+            if len(shape) != 4 or shape[0] not in (1, count):
+                return forward(rows, attention_mask)
         output = rows.new_empty(rows.shape)
         for start in range(0, rows.shape[0], 8192):
             part = slice(start, start + 8192)
-            output[part] = forward(rows[part])[0]
+            mask = attention_mask
+            if mask is not None and mask.shape[0] == count:
+                mask = mask[part]
+            output[part] = forward(rows[part], mask)[0]
         return (output,)
 
     return bounded

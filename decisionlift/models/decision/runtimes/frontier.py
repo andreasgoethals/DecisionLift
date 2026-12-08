@@ -35,7 +35,7 @@ IMPLEMENTATION_SHA256 = "4381c5e95a4880647e79df569f07dad3266d6abd688b2d4efaa42fa
 # Token renderers retain their original identity. New Drex runs measure the native forward directly.
 INFERENCE_IDENTITIES = {
     "mammoth": IMPLEMENTATION_SHA256,
-    "drex_max": digest({"native_runtime": IMPLEMENTATION_SHA256, "token_usage": "native_forward_mask_v1"}),
+    "drex_max": digest({"overflow_probe": 1, "native_runtime": IMPLEMENTATION_SHA256, "token_usage": "native_forward_mask_v1"}),
 }
 
 MODELS = {
@@ -218,20 +218,23 @@ class Runtime:
         rows = [dict(state=request["state"], question=question)]
         # Count the actual native forward's mask; the publisher's predict() prepares its own batch.
         owner = threading.get_ident()
-        masks = []
+        token_counts = []
 
         def observe_batch(_module, args):
             if threading.get_ident() == owner:
-                masks.append(args[0].inputs["attention_mask"])
+                count = int(args[0].inputs["attention_mask"].sum().item())
+                if count > LIMIT:
+                    raise ValueError("Drex input exceeds the audited context limit")
+                token_counts.append(count)
 
         hook = self.model.register_forward_pre_hook(observe_batch)
         try:
-            probabilities = self.model.predict(rows, batch_size=1, max_length=LIMIT)[0]
+            probabilities = self.model.predict(rows, batch_size=1, max_length=LIMIT + 1)[0]
         finally:
             hook.remove()
-        if len(masks) != 1:
+        if len(token_counts) != 1:
             raise ValueError("Expected one native Drex forward for the audited request")
-        count = int(masks[0].sum().item())
+        count = token_counts[0]
         return {"answers": {key: self.decode(question, probabilities)},
                 "usage": {"input_tokens": count, "output_tokens": 0},
                 "raw_probabilities": probabilities}

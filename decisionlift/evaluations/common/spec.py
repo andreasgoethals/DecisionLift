@@ -26,3 +26,12 @@ def refit_benchmark_fold(*, plan: dict):
     from decisionlift.evaluations.common.campaign import reexecute_prediction
 
     return reexecute_prediction(plan=plan)
+
+
+def benchmark_cells(cohort):
+    """Match the owners used by the prediction writer to executable arm specifications."""
+    from decisionlift.evaluations.common.campaign import benchmark_plan
+
+    return {(a["phase"], a.get("provider") or a.get("encoder") or a["model"], a["dataset_id"])
+            for a in benchmark_plan(cohort=cohort)
+            if not a.get("unsupported_reason") and a.get("width_status") != "unsupported_width"}

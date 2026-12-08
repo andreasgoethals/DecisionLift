@@ -562,7 +562,8 @@ def jev_cache_path(relative: str = "jev_cache") -> Path:
 
 
 def source_snapshot_path(commit: str, filename: str) -> Path:
-    return REPO_ROOT / "decisionlift" / "datasets" / "upstream" / commit / filename
+    package = Path(__file__).resolve().parents[2] if structure.REGISTRY.parent.name == "_config" else REPO_ROOT / "decisionlift"
+    return package / "datasets" / "upstream" / commit / filename
 
 
 def dataset_file(directory: str, filename: str) -> Path:

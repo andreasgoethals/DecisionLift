@@ -128,7 +128,7 @@ def test_unpinned_aliases_and_empty_text_are_refused():
     with pytest.raises(ValueError, match="Empty text"):
         liquid.bind(IntendedRequest(canonical_json(payload), original.settings_json, original.provenance_json), _candidate())
     jev_only = json.loads(original.settings_json) | {"provider": "other"}
-    with pytest.raises(ValueError, match="Jev only"):
+    with pytest.raises(ValueError, match="no qualified request body preview"):
         api_preview(IntendedRequest(original.payload_json, canonical_json(jev_only), original.provenance_json))
 
 

@@ -71,6 +71,10 @@ class EvaluationSpec:
 
     release_version: int | None = None
 
+    # Optional shared cohort plan of (evaluation, score owner, dataset) cells.
+    cohort_cells: Callable | None = field(default=None, compare=False, repr=False)
+    accepts_suite_argument: bool = False
+
     def version(self) -> int:
         """The declared config version; 0 for an evaluation without a versioned config."""
         if self.release_version is not None:

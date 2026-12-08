@@ -157,6 +157,11 @@ class EmbeddingControl:
             result = result.join(addition, validate="one_to_one")
         return result
 
+    def close(self):
+        close = getattr(self.estimator, "close", None)
+        if callable(close):
+            close()
+
     def predict(self, x):
         return self.estimator.predict(self.transform(x))
 

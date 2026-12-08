@@ -92,6 +92,20 @@ def feature(store, provider="jev"):
     return manifest["artifact_id"]
 
 
+def test_save_block_publishes_to_another_store_with_escaped_path(tmp_path, monkeypatch):
+    from decisionlift.core.utils import paths
+
+    monkeypatch.setattr(paths, "REPO_ROOT", tmp_path)
+    source = cache(tmp_path / "source #1.sqlite3")
+    artifact = feature(source)
+    block = load_block(source.path, artifact)
+    target = tmp_path / "target #2.sqlite3"
+    save_block(FeatureBlock(block.values, block.requests, {**block.manifest, "response_store": str(source.path)}), target)
+    published = load_block(target, artifact)
+    assert published.values.equals(block.values) and published.requests.equals(block.requests)
+    assert ResponseCache(target, "fixture").get(request(), kind="verified_response") == source.get(request(), kind="verified_response")
+
+
 def test_union_providers_origins_artifacts_and_repeated_import(tmp_path, monkeypatch):
     from decisionlift.core.utils import paths
 
