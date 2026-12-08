@@ -21,6 +21,17 @@ from decisionlift.features.questions.provider import response_features
 from decisionlift.features.questions.requests import IntendedRequest
 from decisionlift.features.stores.inputs import _read_set, iter_prepared_inputs
 
+#: The reviewed A2 presentation studies executed by built-in intervention plug-ins
+#: (`decisionlift.evaluations.A.interventions`); the replay study is their baseline.
+BUILT_IN_STUDIES = ("wording", "option_order", "field_order")
+
+
+def intervention(name):
+    """A registered intervention plug-in (built-in or external)."""
+    from decisionlift.core.registry import discover
+
+    return discover("interventions")[name]
+
 
 def extension_handlers(studies):
     """External interventions participate only when explicitly selected in the study protocol."""
@@ -43,8 +54,7 @@ def extension_handlers(studies):
 def a2_studies() -> dict:
     """The A2 study registry (config/A/A2.yaml `studies`), in declared order."""
     studies = load_yaml("A2")["studies"]
-    supported = {"replay": None, "wording": None, "option_order": "reverse_options_only",
-                 "field_order": "reverse_fields_only"}
+    supported = {"replay": None, **{n: intervention(n).transformation for n in BUILT_IN_STUDIES}}
     extensions = extension_handlers(studies)
     for name, settings in studies.items():
         if name in extensions and name not in supported:
@@ -112,6 +122,7 @@ def sample(path, dataset, limit):
             raise ValueError("Reviewed sentences differ from the frozen bank or each other")
         handlers = extension_handlers(cfg["studies"])
         candidates = {name: [] for name in handlers}
+        field_order, option_order = intervention("field_order"), intervention("option_order")
         all_ids, field = {}, []
         for n, key, text in db.execute(
             "SELECT input_no,payload_sha256,text_json FROM unique_inputs WHERE input_set_id=?",
@@ -122,7 +133,7 @@ def sample(path, dataset, limit):
             for name, handler in handlers.items():
                 if handler.eligible(question, fields):
                     candidates[name].append(key)
-            if len(fields) >= 2:
+            if field_order.eligible(question, fields):
                 field.append(key)
 
     def draw(keys, stream):
@@ -148,7 +159,7 @@ def sample(path, dataset, limit):
             variants += [f"repeat_{n + 1}" for n in range(cfg["studies"]["replay"]["additional_repeats_after_reference"])]
         if key in words:
             variants += list(factors["wording"])
-            if question["kind"] == "choice":
+            if option_order.eligible(question, None):
                 variants += list(factors["option_order"])
         if key in fields:
             variants += list(factors["field_order"])
@@ -162,19 +173,10 @@ def intervene(original, variant, wording, *, studies=None):
     q = payload["question"]
     if q["text"] != wording["original"]:
         raise ValueError("Reference sentence differs from its reviewed original")
-    if variant.startswith("paraphrase_"):
-        q["text"] = wording[variant]
-    elif variant == "field_order":
-        text = payload["state"]["text"]
-        if len(text) < 2:
-            raise ValueError("Field order requires two observed fields")
-        payload["state"]["text"] = dict(reversed(list(text.items())))
-    elif variant == "option_order":
-        if q["kind"] != "choice":
-            raise ValueError("Option order requires multiclass")
-        q["allowed_answers"].reverse()
-        if "answer_descriptions" in q:
-            q["answer_descriptions"].reverse()
+    if variant.startswith(intervention("wording").variant_prefix):
+        payload = intervention("wording").transform(payload, text=wording[variant])
+    elif variant in BUILT_IN_STUDIES:
+        payload = intervention(variant).transform(payload)
     elif variant != "original":
         studies = a2_studies() if studies is None else studies
         if variant in {f"repeat_{i+1}" for i in range(studies["replay"]["additional_repeats_after_reference"])}:
@@ -216,8 +218,8 @@ def readout(request, response, variant, *, studies=None):
     studies = a2_studies() if studies is None else studies
     if studies.get(variant, {}).get("handler"):
         return extension_handlers(studies)[variant].align(probabilities)
-    if variant == "option_order":
-        probabilities.reverse()
+    if variant in BUILT_IN_STUDIES:
+        return intervention(variant).align(probabilities)
     return probabilities
 
 

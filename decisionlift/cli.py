@@ -74,7 +74,8 @@ def listing(kind: str) -> list[dict]:
         if kind == "decision":
             # The access route is the model's class: open weights you host, or a provider API.
             row["route"] = ACCESS_ROUTES.get(plugin.access, plugin.access)
-        for field in ("access", "training", "family", "model", "revision", "serves", "source", "base"):
+        for field in ("access", "training", "family", "model", "revision", "serves", "source", "base",
+                      "weight_license"):
             value = getattr(plugin, field, None)
             if field == "revision" and value is None:
                 value = getattr(plugin, "version", None)  # older non-decision plug-ins

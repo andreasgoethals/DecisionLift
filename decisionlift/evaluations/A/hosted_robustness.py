@@ -132,7 +132,7 @@ class HostedReplay:
                     continue
                 for (raw,) in db.execute("SELECT DISTINCT json_extract(request_json,'$.settings') FROM extraction_jobs"):
                     settings = json.loads(raw)
-                    if settings.get("provider") == "jev" and digest(settings) == prior_hash:
+                    if settings.get("provider") == self.settings["provider"] and digest(settings) == prior_hash:
                         return pinned_jev_model(settings) != self.settings["model"]
         return False
 

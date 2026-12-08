@@ -5,8 +5,18 @@ Credentials: `TYPESAFE_API_KEY` takes precedence, then the standard resolution o
 keeps working locally and is never transferred to VSC).
 """
 
-from decisionlift.core.interfaces import CredentialSpec, HostedBackend, Pricing, native_response
-from decisionlift.features.questions.provider import MAPPING_VERSION, typesafe_request_body
+from decisionlift.core.interfaces import (
+    CredentialSpec,
+    HostedBackend,
+    HostedProvenance,
+    Pricing,
+    native_response,
+)
+from decisionlift.features.questions.provider import (
+    MAPPING_VERSION,
+    pinned_jev_model,
+    typesafe_request_body,
+)
 from decisionlift.models.decision._families import Hosted
 
 
@@ -20,6 +30,18 @@ def _campaign(argv):
     from decisionlift.features.extraction.hosted import main
 
     return main(argv, transport_factory=_client)
+
+
+def _pinned(expected, version):
+    try:
+        pinned_jev_model({"version": version, "model": expected})
+    except ValueError:
+        return False
+    return True
+
+
+#: Jev pins "1.14.0" and reports "jev-1.14.0"; saved robustness suites hold replay rounds.
+PROVENANCE = HostedProvenance("jev_cache", lambda version: f"jev-{version}", _pinned, replays=True)
 
 
 def _preview(request):
@@ -40,7 +62,7 @@ def _preview(request):
 
 HOSTED_BACKEND = HostedBackend(
     "jev", _client, _campaign, decode_response=native_response, api_mapping_version=MAPPING_VERSION,
-    preview=_preview, request_body=typesafe_request_body, native_schema=True,
+    preview=_preview, request_body=typesafe_request_body, native_schema=True, provenance=PROVENANCE,
 )
 
 MODEL = Hosted(

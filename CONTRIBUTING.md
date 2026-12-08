@@ -17,6 +17,112 @@ decisionlift --include ./my_plugins run --component my_decider --suite decisionl
 
 Use `decisionlift run B1 --plan` to preview all installed predictors. With `--suite decisionlift-v1`, the paper grid uses linear/logistic regression, CatBoost, Causilo 1.5, KumoTabular and TabPFN-3.5. B4 has three native-text references. Other predictors, including LimiX, remain available in the registered cohort. A new structured predictor supplies a builder, a reproducible revision and its class/column limits. It can participate in another suite independently of the paper. A model listed only for future implementation cannot produce a score. A dataset declares its task, source, revision, text fields and class meanings through `DatasetMeta`. Supply row counts and structured column names when requesting cluster sizing.
 
+## Adding an API decision model
+
+An API decision model subclasses `HostedDecisionModel`. It needs no local weights; the access route is the class. Put the client, the response decoder and the model in one file. `revision` is the provider's immutable release, and `HostedBackend.request_body` builds the exact JSON body offline. `decode_response` turns the provider's reply into the common envelope (`provider`, `model`, `version`, `settings_sha256`, `answers`, `usage`) under `api_mapping_version`. Set `serves` when the API serves a registered open-weight model. The shared `HostedClient` adds the guarded transport: it never contacts the network unless `allow_network=True`, retries only the statuses you declare unbilled, stops on credit errors and redacts the key. The shared extractor adds the reservations, spending ledger, rate gate and resumable cache.
+
+```python
+"""Acme Decide: an API decision model in one file (my_plugins/acme_api.py)."""
+import json
+
+from decisionlift.api import CredentialSpec, HostedBackend, HostedDecisionModel, Pricing, RateLimits
+from decisionlift.core.utils.serialization import digest
+from decisionlift.features.questions.provider import QUESTION_ID, semantic_question
+from decisionlift.models.decision.hosted.client import HostedClient
+
+CREDENTIALS = CredentialSpec(provider="acme_api")  # Reads DECISIONLIFT_ACME_API_API_KEY.
+
+
+def body(request):
+    payload, settings = json.loads(request.payload_json), json.loads(request.settings_json)
+    return {"model": settings["model"], "state": payload["state"],
+            "question": semantic_question(payload["question"])}
+
+
+class AcmeClient(HostedClient):
+    provider_label = "Acme"
+    credentials = CREDENTIALS
+    endpoint = "https://api.acme.example/v1/decide"
+    retryable_statuses = frozenset({429})  # Only statuses the provider documents as unbilled.
+
+    def __init__(self, settings, *, allow_network=False, http=None):
+        super().__init__(allow_network=allow_network, http=http)
+        self.authorize()
+
+
+def decode(request, reply):
+    settings = json.loads(request.settings_json)
+    return {"provider": "acme_api", "model": reply["model"], "version": settings["version"],
+            "settings_sha256": digest(settings), "answers": {QUESTION_ID: reply["answer"]},
+            "usage": reply["usage"]}
+
+
+class AcmeDecide(HostedDecisionModel):
+    name = "acme_api"
+    model = "acme/decide-1"
+    revision = "2026-12-01"
+    provider = "Acme"
+    backend = HostedBackend("acme_api", AcmeClient, lambda argv: 0, decode_response=decode,
+                            api_mapping_version="acme-decide-v1", request_body=body)
+    credentials = CREDENTIALS
+    pricing = Pricing(input_per_million_usd=0.1, output_per_million_usd=0.0)
+    rate_limits = RateLimits(requests_per_second=5, max_request_bytes=100_000)
+    serves = "liquid"  # The same open model, served through an API.
+
+
+MODEL = AcmeDecide()
+```
+
+The API key is resolved in this order, and the first source that is present wins:
+
+1. an explicit `api_key=` argument;
+2. the provider's own variable (`CredentialSpec.env_var`; for Jev `TYPESAFE_API_KEY`, which keeps precedence);
+3. `DECISIONLIFT_<PROVIDER>_API_KEY` (here `DECISIONLIFT_ACME_API_API_KEY`);
+4. the JSON file named by `DECISIONLIFT_SECRETS_FILE` (`{"acme_api": {"api_key": "..."}}`);
+5. the ignored local file in `CredentialSpec.local_file` (never on VSC), such as `secrets/typesafe.local.json`.
+
+If no source is set, the error lists every option. Keys never enter requests, records, identities or logs. `tests/test_hosted_decision_plugin.py` runs this plug-in end to end with a fake transport. `decisionlift list` shows it with route `API`.
+
+## Adding an open-weight decision model
+
+An open-weight decision model subclasses `OpenWeightDecisionModel` and runs pinned weights that you host. Declare the immutable checkpoint `revision` (a 40-hex Hugging Face commit), the executor `resources` and the checkpoint settings that runtimes need (`checkpoint_settings`) in the same file. Implement the exact offline token `counter`, the weight loader and `predict`, which returns the publisher's native answers and the token usage. The optional hooks are `native_input` (the digest of the exact native input that A2 records), `present_fields` (the native ordered-field interface for A2 field order), `preview` (an offline call shape) and `predict_many` (a verified batch when `resources.max_batch > 1`). Without a hook, A2 reports that the model has no such interface rather than guessing.
+
+```python
+"""Example Decider: an open-weight decision model in one file (my_plugins/example_decider.py)."""
+from decisionlift.api import OpenWeightDecisionModel
+from decisionlift.core.interfaces import Loaded, Resources
+
+
+class ExampleDecider(OpenWeightDecisionModel):
+    name = "example_decider"
+    model = "example/decider-1b"
+    revision = "0123456789abcdef0123456789abcdef01234567"  # Immutable checkpoint commit.
+    provider = "Example Lab"
+    resources = Resources(gpu="cuda", cpus=4, max_batch=1)  # No verified batch adapter.
+    checkpoint_settings = {"model": "example/decider-1b",
+                           "revision": "0123456789abcdef0123456789abcdef01234567",
+                           "context_tokens": 8192, "license": "Apache-2.0"}
+
+    def counter(self):
+        from example_decider.tokens import Counter  # Lazy: the runtime is imported only on use.
+
+        return Counter(self.model, self.revision)
+
+    def load(self, folder, counter, candidate, torch):
+        from example_decider.runtime import Runtime
+
+        return Loaded(Runtime.from_pretrained(folder, device="cuda"))
+
+    def predict(self, client, payload, question):
+        reply = client.model.decide(state=payload["state"], question=question)
+        return {"answers": reply.answers, "usage": {"input_tokens": reply.input_tokens, "output_tokens": 0}}
+
+
+MODEL = ExampleDecider()
+```
+
+`decisionlift list` shows it with route `open weights`. A built-in open-weight model keeps an identical copy of its checkpoint block in `config/extractors.yaml`, which the evaluation identity hashes. `tests/test_decision_model_hierarchy.py` checks that the two agree.
+
 ## Publish and verify
 
 A custom evaluation exports an `EvaluationSpec` and declares a `Selection`. Its `cell(component=..., dataset=..., suite=..., root=...)` computes a `ScoreRecord` and publishes verifiable evidence beneath the supplied results root. For the built-in A and B experiments, run their qualified measurement jobs first. Their component-cell commands score existing measurements and identify missing measurements. Use the registered component kind and revision, the dataset revision and the evaluation version. Predictors and trained encoders identify their pinned recipe across folds. Each fitted fold also records its own checkpoint and feature artifacts. Include a measured quantity, its units and its source. For local measurements, include the Git revision and dirty state when available. Specify the sampling unit and method for confidence intervals.

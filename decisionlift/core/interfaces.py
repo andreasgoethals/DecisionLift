@@ -78,6 +78,27 @@ class HostedBackend:
     release_check: Callable[[dict, Any], bool] | None = None
     # Mapping versions whose stored replies must pass `release_check` (default: all).
     release_checked_mappings: tuple[str, ...] | None = None
+    # How the read-only version/replay report audits the stored replies (`jev_provenance`).
+    provenance: HostedProvenance | None = None
+
+
+@dataclass(frozen=True)
+class HostedProvenance:
+    """Version evidence of a hosted model whose server-side release can change.
+
+    `store` is the hosted cache folder under data/; `reported_model(version)` is the model a
+    pinned request must be answered by; `pinned(expected_model, version)` says whether the
+    request named a complete release. `match_status` labels a matching reply (a provider whose
+    reply names only the model, not the release, uses a weaker label); `catalog_evidence`
+    reports model-list release evidence; `replays` marks saved robustness replay rounds.
+    """
+
+    store: str
+    reported_model: Callable[[str], str]
+    pinned: Callable[[str, str], bool]
+    match_status: str = "match"
+    catalog_evidence: bool = False
+    replays: bool = False
 
 
 def native_response(request, response: dict) -> dict:

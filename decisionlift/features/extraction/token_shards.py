@@ -232,7 +232,7 @@ def prepare(provider, inputs=None, *, counter=None):
     input identity and compressed token checksum before producing GPU evidence.
     Scanning the large token-blob table here would serialize that work again.
     """
-    from decisionlift.features.catalog import ADDED, ExactCounter
+    from decisionlift.features.catalog import ExactCounter, prepares_tokens
     from decisionlift.features.extraction.token_audit import selected_inputs
     from decisionlift.models.decision.runtimes.registry import require_prepared_coverage
 
@@ -280,7 +280,7 @@ def prepare(provider, inputs=None, *, counter=None):
                 progress(f"{item['dataset_id']}: {n:,} committed inputs available for reuse")
             if db.execute("SELECT COUNT(*) FROM counts").fetchone()[0] != reused:
                 raise ValueError("Existing token database contains an unknown dataset")
-            if provider in ADDED:
+            if prepares_tokens(provider):
                 if not has_prepared(db):
                     raise ValueError("CPU-prepared token table is missing; review before reuse")
                 progress("ensuring compact prepared-token key index")
@@ -306,7 +306,7 @@ def prepare(provider, inputs=None, *, counter=None):
 
 
 def merge(provider, inputs=None, *, counter=None, shards=10):
-    from decisionlift.features.catalog import ADDED, ExactCounter
+    from decisionlift.features.catalog import ExactCounter, prepares_tokens
     from decisionlift.features.extraction.token_audit import audit_provider, selected_inputs
 
     validate_shard(0, shards)
@@ -336,7 +336,7 @@ def merge(provider, inputs=None, *, counter=None, shards=10):
         db.execute("INSERT OR IGNORE INTO identity VALUES (1,?)", (canonical_json(recipe),))
         db.commit()
         identity(db, recipe)
-        prepared = provider in ADDED
+        prepared = prepares_tokens(provider)
         if prepared:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS prepared_tokens (payload_sha256 TEXT PRIMARY KEY, prepared_sha256 TEXT NOT NULL, content BLOB NOT NULL) WITHOUT ROWID"
@@ -451,7 +451,7 @@ def merge(provider, inputs=None, *, counter=None, shards=10):
 
 
 def plan(provider, root, *, dependencies=(), cluster=None):
-    from decisionlift.features.catalog import ADDED
+    from decisionlift.features.catalog import prepares_tokens
     from decisionlift.features.extraction.token_preparation import resources
 
     count = load_yaml("0/scheduling").get("token_audit_shards", 10)
@@ -486,7 +486,7 @@ def plan(provider, root, *, dependencies=(), cluster=None):
             args=[root, provider, "merge", str(count)],
             flags=[
                 "--cpus-per-task=2",
-                "--time=24:00:00" if provider in ADDED else "--time=04:00:00",
+                "--time=24:00:00" if prepares_tokens(provider) else "--time=04:00:00",
             ],
             cluster=cluster or cpu_cluster(),
         ),
@@ -495,7 +495,7 @@ def plan(provider, root, *, dependencies=(), cluster=None):
 
 def main():
     from decisionlift.core.platform import storage_policy_failures
-    from decisionlift.features.catalog import ADDED, SELF_HOSTED
+    from decisionlift.features.catalog import SELF_HOSTED, prepares_tokens
     from decisionlift.features.extraction.token_audit import audit_provider, save_reports
 
     parser = argparse.ArgumentParser(description=__doc__)
@@ -517,7 +517,7 @@ def main():
         save_reports([report])
     else:
         workers = (
-            min(8, int(os.environ.get("SLURM_CPUS_PER_TASK", "1"))) if args.provider in ADDED else 1
+            min(8, int(os.environ.get("SLURM_CPUS_PER_TASK", "1"))) if prepares_tokens(args.provider) else 1
         )
         report = audit_provider(
             args.provider, preparation_workers=workers, shard=(args.index, args.shards)

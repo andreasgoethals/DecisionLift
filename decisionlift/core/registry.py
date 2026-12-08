@@ -49,6 +49,7 @@ PACKAGES = {
     "native": ("decisionlift.models.native", "SYSTEM"),
     "evaluations": (("decisionlift.evaluations.gates", "decisionlift.evaluations.A",
                      "decisionlift.evaluations.B"), "EVALUATION"),
+    "interventions": ("decisionlift.evaluations.A.interventions", "INTERVENTION"),
 }
 #: Attribute of an external module -> kind (the built-in attributes plus suites).
 ATTRIBUTES = {attribute: kind for kind, (_, attribute) in PACKAGES.items()} | {"SUITE": "suites", "INTERVENTION": "interventions"}

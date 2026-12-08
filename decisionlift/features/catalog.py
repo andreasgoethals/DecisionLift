@@ -30,6 +30,11 @@ def open_models():
     return registry.decision_models("open_weight")
 
 
+def prepares_tokens(provider: str) -> bool:
+    """Whether the runtime caches CPU-prepared token sequences per payload (`prepared_tokens`)."""
+    return bool(getattr(registry.discover("decision").get(provider), "prepared_tokens", False))
+
+
 def checkpoint_settings(provider: str) -> dict:
     """Resolve the installed implementation and its immutable inference assets."""
     model = registry.decision_model(provider)

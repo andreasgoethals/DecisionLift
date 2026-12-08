@@ -224,3 +224,47 @@ def test_config_pins_equal_the_plugin_pins():
         assert registry.checkpoint_pins(name) == dict(models[name].checkpoint_settings)
         if models[name].access == "open_weight":
             assert (block["model"], block["revision"]) == (models[name].model, models[name].revision)
+
+
+def test_contributing_examples_register_as_their_access_route(tmp_path):
+    """The two one-file examples in CONTRIBUTING.md are valid plug-ins (no runtime imported)."""
+    import re
+    from pathlib import Path
+
+    from decisionlift.cli import listing
+
+    text = (Path(__file__).resolve().parents[1] / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    blocks = re.findall(r"```python\n(.*?)```", text, flags=re.S)
+    assert len(blocks) == 2
+    for block in blocks:
+        name = re.search(r"\(my_plugins/(\w+)\.py\)", block).group(1)
+        (tmp_path / f"{name}.py").write_text(block, encoding="utf-8")
+    registry.include(tmp_path)
+    try:
+        registry.refresh()
+        api, open_weight = registry.decision_model("acme_api"), registry.decision_model("example_decider")
+        assert isinstance(api, HostedDecisionModel) and isinstance(open_weight, OpenWeightDecisionModel)
+        routes = {r["name"]: r["route"] for r in listing("decision")}
+        assert (routes["acme_api"], routes["example_decider"]) == ("API", "open weights")
+        assert registry.checkpoint_pins("example_decider")["context_tokens"] == 8192
+    finally:
+        registry._INCLUDE.clear()
+        registry.refresh()
+
+
+def test_a2_built_in_interventions_are_ordinary_plugins():
+    from decisionlift.evaluations.A import robustness
+
+    found = registry.discover("interventions")
+    assert {"wording", "field_order", "option_order", "meaning_swap"} <= set(found)
+    assert all(registry._ORIGINS[("interventions", n)].startswith("built in") for n in
+               ("wording", "field_order", "option_order", "meaning_swap"))
+    payload = {"state": {"text": {"a": "1", "b": "2"}},
+               "question": {"kind": "choice", "text": "Q?", "allowed_answers": ["x", "y", "z"]}}
+    wording = {"original": "Q?", "paraphrase_1": "Asked otherwise?"}
+    assert list(robustness.intervene(payload, "field_order", wording)["state"]["text"]) == ["b", "a"]
+    assert robustness.intervene(payload, "option_order", wording)["question"]["allowed_answers"] == ["z", "y", "x"]
+    assert robustness.intervene(payload, "paraphrase_1", wording)["question"]["text"] == "Asked otherwise?"
+    assert payload["question"]["allowed_answers"] == ["x", "y", "z"]  # The original is never mutated.
+    assert found["option_order"].align([0.1, 0.2, 0.7]) == [0.7, 0.2, 0.1]
+    assert found["meaning_swap"].align([0.25, 0.75]) == [0.75, 0.25]

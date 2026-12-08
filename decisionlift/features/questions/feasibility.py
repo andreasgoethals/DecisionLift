@@ -3,6 +3,13 @@
 import pandas as pd
 
 
+def _hosted(name):
+    from decisionlift.core import registry
+    from decisionlift.core.interfaces import HostedDecisionModel
+
+    return isinstance(registry.discover("decision").get(name), HostedDecisionModel)
+
+
 def comparison_feasibility(estimates, catalog, cfg=None):
     """Use the exact deduplicated input workload, approximated at 3/4/5 chars per token.
 
@@ -14,7 +21,7 @@ def comparison_feasibility(estimates, catalog, cfg=None):
     records = []
     for name, candidate in catalog["candidates"].items():
         price = candidate.get("input_price_per_million_usd")
-        if name == "jev" and cfg is not None:
+        if cfg is not None and _hosted(name):  # The configured hosted request price.
             price = cfg["cost"]["input_price_per_million"]
         ceiling = candidate["context_tokens"]
         above = (
