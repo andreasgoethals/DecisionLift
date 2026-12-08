@@ -21,7 +21,7 @@ def __getattr__(name):
         raise AttributeError(name)
     models = open_models()
     if name == "PINS":
-        return {key: model.version for key, model in models.items()}
+        return {key: model.revision for key, model in models.items()}
     return tuple(key for key, model in models.items()
                  if name == "SELF_HOSTED" or getattr(model, "family", None) == "extended")
 
@@ -39,9 +39,9 @@ def checkpoint_settings(provider: str) -> dict:
     settings = dict(getattr(model, "checkpoint_settings", {}))
     settings.update(load_yaml("extractors")["candidates"].get(provider, {}))
     settings.setdefault("model", model.model)
-    settings.setdefault("revision", model.version)
-    if (settings["model"] != model.model or settings["revision"] != model.version
-            or not re.fullmatch(r"[a-f0-9]{40}", model.version)):
+    settings.setdefault("revision", model.revision)
+    if (settings["model"] != model.model or settings["revision"] != model.revision
+            or not re.fullmatch(r"[a-f0-9]{40}", model.revision)):
         raise ValueError(f"{provider}: runtime and immutable checkpoint identity disagree")
     for field in ("base_model_revision", "runtime_revision", "tokenizer_revision"):
         if (field in settings or (field == "base_model_revision" and settings.get("base_model"))) and (

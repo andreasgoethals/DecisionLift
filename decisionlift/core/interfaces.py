@@ -3,7 +3,7 @@
 A plug-in is ONE module that exposes one object satisfying the matching Protocol below:
 
     datasets/            DATASET     Dataset (with a DatasetMeta)
-    models/decision/     MODEL       DecisionModel (optional capability: hidden_states)
+    models/decision/     MODEL       OpenWeightDecisionModel | HostedDecisionModel (base DecisionModel)
     models/embedders/    EMBEDDER    Embedder (frozen)
     models/encoders/     ENCODER     LabelTrainedEncoder (fitted inside training partitions)
     models/predictors/   PREDICTOR   Predictor (structured inputs)
@@ -25,8 +25,10 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from types import MappingProxyType
+from typing import Any, ClassVar, Protocol, runtime_checkable
 
+#: Decision-model access routes, derived from the class (`DecisionModel.access`).
 KINDS = ("open_weight", "api")
 PREDICTOR_FAMILIES = ("main", "text")
 CATEGORY_INPUTS = ("dtype", "strings", None)
@@ -53,7 +55,17 @@ class Resources:
 
 @dataclass(frozen=True)
 class HostedBackend:
-    """A provider's client factory and guarded CLI. Empty arguments must run offline."""
+    """A provider's client factory and guarded CLI. Empty arguments must run offline.
+
+    `request_body(request)` builds the exact provider JSON body offline (no credential, no
+    network). `decode_response(request, response)` translates a provider response into the
+    common response envelope (`provider`, `model`, `version`, `settings_sha256`, `answers`,
+    `usage`) under `api_mapping_version`. A `native_schema` provider instead answers in the
+    shared Noul/Choice/Score schema of its request body (Jev, hosted Liquid): its replies are
+    validated against `request_body` and `decode_response` is `native_response`.
+    `release_check(settings, evidence)` optionally verifies release evidence a transport
+    attached to each reply (`response.release_evidence`) before the reply is admitted.
+    """
     name: str
     open_client: Callable[..., Any]
     campaign: Callable[[Sequence[str]], int]
@@ -61,6 +73,51 @@ class HostedBackend:
     decode_response: Callable[[Any, dict], dict] | None = None
     api_mapping_version: str | None = None
     preview: Callable[[Any], dict] | None = None  # Offline call shape and qualification status.
+    request_body: Callable[[Any], dict] | None = None
+    native_schema: bool = False
+    release_check: Callable[[dict, Any], bool] | None = None
+    # Mapping versions whose stored replies must pass `release_check` (default: all).
+    release_checked_mappings: tuple[str, ...] | None = None
+
+
+def native_response(request, response: dict) -> dict:
+    """`decode_response` of a provider that already answers in the shared answer schema."""
+    return response
+
+
+@dataclass(frozen=True)
+class CredentialSpec:
+    """Where a hosted model's API key may come from (resolution: `models.decision.hosted.credentials`).
+
+    `provider` names the standard variable `DECISIONLIFT_<PROVIDER>_API_KEY` and the key in
+    the user secrets file (`DECISIONLIFT_SECRETS_FILE`). `env_var` is an optional
+    provider-specific variable that takes precedence over the standard one (for example
+    `TYPESAFE_API_KEY`). `local_file` is an optional ignored JSON file `{"api_key": ...}`
+    relative to the checkout, read only off-cluster. The key itself is never stored here.
+    """
+
+    provider: str
+    env_var: str | None = None
+    local_file: str | None = None
+
+
+@dataclass(frozen=True)
+class Pricing:
+    """Published per-million-token prices in USD (None when unpriced) and their evidence."""
+
+    input_per_million_usd: float | None = None
+    output_per_million_usd: float | None = None
+    source: str | None = None
+    checked_on: str | None = None
+
+
+@dataclass(frozen=True)
+class RateLimits:
+    """Documented account limits; None means organisation-specific or unpublished."""
+
+    requests_per_second: float | None = None
+    input_tokens_per_second: float | None = None
+    max_request_bytes: int | None = None
 
 
 @dataclass
@@ -77,40 +134,297 @@ class Loaded:
     request_class: Any = None
 
 
-@runtime_checkable
-class DecisionModel(Protocol):
-    name: str  # Store key: provider ID in extractors.yaml, response stores and features.
-    kind: str  # open_weight | api
-    family: str  # Shared runtime family (`decisionlift/models/decision/_families.py`).
-    provider: str  # Publisher organisation (display only).
-    model: str  # Publisher model ID (extractors.yaml `model`).
-    version: str  # Pinned revision (open weights) or release (API).
-    resources: Resources
-    access: str  # open_weight | api
-    training: str  # zero_shot | label_trained
-    # Optional: `capabilities` (e.g. {"hidden_states"}) with a `hidden_states` declaration;
-    # a label-trained (adapted) decision model also defines `fit(dataset, fold)`.
+# -- decision models -----------------------------------------------------------------------
+#: Validation policies recorded with decoded responses (`features.questions.provider`). The
+#: historical default names are store identities; a model with other rounding overrides them.
+DEFAULT_PROBABILITY_POLICY = "jev-two-decimal-simplex-v1"
+DEFAULT_SCORE_POLICY = "jev-two-decimal-envelope-v1"
 
-    def counter(self) -> Any:
-        """The exact offline token counter whose identity the token audits recorded."""
 
-    def asset_urls(self) -> dict[str, str]:
-        """Pinned tokenizer/source assets (never weights)."""
+def _deprecated(old: str, new: str) -> None:
+    import warnings
 
-    def stage_tokenizer(self) -> None:
-        """Stage the pinned tokenizer/source assets; loads no weights."""
+    warnings.warn(f"DecisionModel.{old} is deprecated; use {new}", DeprecationWarning, stacklevel=3)
 
-    def load(self, folder, counter, candidate: dict, torch) -> Loaded:
-        """Load verified weights from `folder` on the allocated GPU."""
+
+class DecisionModel:
+    """Base of every decision model: given a row description, a question and its admissible
+    answers it returns a probability for each answer.
+
+    A plug-in file exports `MODEL`, an instance of one of the two concrete access routes:
+
+        DecisionModel                    name, model, revision, provider, order, task_types,
+        |                                probability_decimals, predict(), presentation hooks
+        +-- OpenWeightDecisionModel      access "open_weight": weights hosted on your GPU;
+        |                                revision = immutable checkpoint pin, resources,
+        |                                counter/load, optional hidden_states
+        +-- HostedDecisionModel          access "api": a provider's endpoint; backend
+                                         (client, request_body, decode_response,
+                                         api_mapping_version), credentials, pricing,
+                                         rate_limits, optional `serves` (the open-weight
+                                         model this API route serves)
+
+    `access` is derived from the class, never declared twice. `revision` is the one identity
+    field shared with every other component kind (`version` and `kind` remain read-only,
+    deprecated aliases). `name` is the store key of response stores and feature blocks.
+
+    `predict(client, payload, question)` turns one label-free request into the publisher
+    response (`answers` with the shared Noul/Choice/Score schema and `usage`); for an
+    open-weight model `client` holds what `load` returned. The probability readout is
+    `features.questions.provider.response_features`; `probability_decimals` declares a
+    documented/observed rounding precision (None: strict sum-to-one checks).
+
+    Presentation hooks replace name-keyed dispatch in the evaluations: `preview(request)`
+    (offline call shape), `native_input(counter, payload)` (digest of the exact model input
+    used by A2), `present_fields(client, payload)` and `present_fields_in_batch(...)` (A2
+    field-order intervention at the native interface), `packs_by_token_budget` (native
+    length-sorted micro-batching). The defaults state that a model has no such interface.
+    """
+
+    access: ClassVar[str] = ""
+    training: ClassVar[str] = "zero_shot"
+    capabilities: ClassVar[frozenset] = frozenset()
+    task_types: ClassVar[tuple[str, ...]] = (
+        "binary_classification", "multiclass_classification", "regression")
+    probability_policy: ClassVar[str] = DEFAULT_PROBABILITY_POLICY
+    score_policy: ClassVar[str] = DEFAULT_SCORE_POLICY
+    packs_by_token_budget: ClassVar[bool] = False
+    probability_decimals: int | None = None
+    provider: str = ""
+    family: str = ""
+    order: int = 1000
+    resources: Resources = Resources()
+
+    @property
+    def version(self) -> str:
+        """Deprecated alias of `revision`."""
+        _deprecated("version", "revision")
+        return self.revision
+
+    @property
+    def kind(self) -> str:
+        """Deprecated alias of `access` (derived from the class)."""
+        _deprecated("kind", "access")
+        return self.access
 
     def predict(self, client, payload: dict, question: dict) -> dict:
-        """One label-free request -> the publisher response (`answers`, `usage`, ...).
-
-        `client` holds what `load` returned (`client.model`, `client.decode`, ...).
-        """
+        raise NotImplementedError(f"{self.name} does not implement predict")
 
     def predict_many(self, client, payloads: list, questions: list, counts: list) -> list[dict]:
         """A verified batch; only called when `resources.max_batch > 1`."""
+        raise ValueError(f"{self.name} has no verified multi-input batch adapter")
+
+    # -- presentation hooks -------------------------------------------------------------------
+    def preview(self, request) -> dict:
+        """The documented offline call shape of one request (no credential, network or weights)."""
+        raise ValueError("Unknown extractor")
+
+    def native_input(self, counter, payload: dict) -> str:
+        """Digest of the exact native model input (A2 tokenizer-input observability)."""
+        from decisionlift.core.utils.serialization import digest
+
+        if hasattr(counter, "prepare"):
+            return digest(counter.prepare(payload)["ids"])
+        parts = counter.render_parts(payload)
+        return digest([counter.tokenizer(s, add_special_tokens=special, truncation=False)["input_ids"]
+                       for s, special in parts])
+
+    @property
+    def presents_fields(self) -> bool:
+        """Whether `present_fields` reaches the native ordered-state interface."""
+        return type(self).present_fields is not DecisionModel.present_fields
+
+    def present_fields(self, client, payload: dict):
+        """A `Presentation` that keeps the payload's field order at the native interface."""
+        raise ValueError(f"No explicit ordered-state interface for {self.name}")
+
+    def present_fields_in_batch(self, client, payloads, questions, counts, position, presentation):
+        """Raw publisher outputs of a batch whose `position` member is `presentation`."""
+        raise ValueError("Publisher has no verified ordered-field batch interface")
+
+
+class OpenWeightDecisionModel(DecisionModel):
+    """A decision model whose pinned weights you host (GPU by default).
+
+    Declare `revision` (the immutable checkpoint pin, e.g. a 40-hex Hugging Face commit),
+    `resources` (accelerator class, CPUs, tested PyTorch, verified batch size) and
+    `checkpoint_settings` (runtime/checkpoint settings: context limit, base model and runtime
+    revisions, calibration...) in the plug-in file. Implement `counter`, `asset_urls`,
+    `stage_tokenizer`, `load` and `predict`. Declare `capabilities={"hidden_states"}` with a
+    `HiddenStates` declaration when internal representations can be read.
+    """
+
+    access: ClassVar[str] = "open_weight"
+    resources: Resources = Resources(gpu="cuda")
+    hidden_states: Any = None
+    checkpoint_settings: Any = MappingProxyType({})
+
+    def counter(self) -> Any:
+        """The exact offline token counter whose identity the token audits recorded."""
+        raise NotImplementedError(f"{self.name} does not implement counter")
+
+    def asset_urls(self) -> dict[str, str]:
+        """Pinned tokenizer/source assets (never weights)."""
+        return {}
+
+    def stage_tokenizer(self) -> None:
+        """Stage the pinned tokenizer/source assets; loads no weights."""
+        return None
+
+    def load(self, folder, counter, candidate: dict, torch) -> Loaded:
+        """Load verified weights from `folder` on the allocated GPU."""
+        raise NotImplementedError(f"{self.name} does not implement load")
+
+
+class HostedDecisionModel(DecisionModel):
+    """A decision model called through a provider's API (no local weights).
+
+    `revision` is the provider's immutable release identifier. `backend` (a `HostedBackend`)
+    opens the guarded client, builds the offline request body and decodes responses under its
+    `api_mapping_version`. `credentials` (a `CredentialSpec`) says where the API key may come
+    from; `pricing` and `rate_limits` record the documented terms. `serves` names the
+    registered open-weight model this API route serves, if any, so results can be linked.
+    """
+
+    access: ClassVar[str] = "api"
+    resources: Resources = Resources(gpu=None, cpus=1)
+    backend: HostedBackend | None = None
+    credentials: CredentialSpec | None = None
+    pricing: Pricing | None = None
+    rate_limits: RateLimits | None = None
+    serves: str | None = None
+
+    @property
+    def api_mapping_version(self) -> str | None:
+        return getattr(self.backend, "api_mapping_version", None)
+
+    def decode_response(self, request, response: dict) -> dict:
+        decode = getattr(self.backend, "decode_response", None)
+        if not callable(decode):
+            raise ValueError(f"{self.name} has no response decoder")
+        return decode(request, response)
+
+    def preview(self, request) -> dict:
+        offline = getattr(self.backend, "preview", None)
+        if callable(offline):
+            return offline(request)
+        return super().preview(request)
+
+    def counter(self):
+        raise ValueError(f"{self.name}: the publisher tokenizer is not public; no exact counter")
+
+    def asset_urls(self):
+        return {}
+
+    def stage_tokenizer(self):
+        return None
+
+    def load(self, folder, counter, candidate, torch):
+        raise ValueError(f"{self.name} is an API model; use the hosted client")
+
+    def predict(self, client, payload, question):
+        raise ValueError(f"{self.name} is an API model; use the hosted client")
+
+
+DECISION_ACCESS = {"open_weight": OpenWeightDecisionModel, "api": HostedDecisionModel}
+
+#: Attributes the legacy adapter answers itself instead of forwarding.
+_ADAPTER_OWN = frozenset({"_wrapped", "_backend", "backend", "access", "kind", "version", "revision", "presents_fields",
+                          "__class__", "__dict__", "__repr__"})
+
+
+class _LegacyDecisionModel:
+    """Forward every attribute to an older duck-typed plug-in that declared `access`/`kind`."""
+
+    def __init__(self, plugin):
+        object.__setattr__(self, "_wrapped", plugin)
+
+    def __getattribute__(self, name):
+        if name in _ADAPTER_OWN or name.startswith("__"):
+            return object.__getattribute__(self, name)
+        wrapped = object.__getattribute__(self, "_wrapped")
+        try:
+            return getattr(wrapped, name)
+        except AttributeError:
+            return object.__getattribute__(self, name)
+
+    @property
+    def revision(self):
+        wrapped = object.__getattribute__(self, "_wrapped")
+        found = getattr(wrapped, "revision", None)
+        return found if found is not None else getattr(wrapped, "version", None)
+
+    @property
+    def version(self):
+        return self.revision
+
+    @property
+    def kind(self):
+        return self.access
+
+    @property
+    def backend(self):
+        found = getattr(object.__getattribute__(self, "_wrapped"), "backend", None)
+        return found if found is not None else self.__dict__.get("_backend")
+
+    @property
+    def presents_fields(self):
+        return callable(getattr(object.__getattribute__(self, "_wrapped"), "present_fields", None))
+
+    def __repr__(self):
+        return f"{type(self).__name__}({object.__getattribute__(self, '_wrapped')!r})"
+
+
+class LegacyOpenWeightDecisionModel(_LegacyDecisionModel, OpenWeightDecisionModel):
+    """Adapter of a pre-hierarchy open-weight plug-in (deprecated)."""
+
+
+class LegacyHostedDecisionModel(_LegacyDecisionModel, HostedDecisionModel):
+    """Adapter of a pre-hierarchy API plug-in (deprecated); its backend is the module's
+    `HOSTED_BACKEND` of the same name when it declares none."""
+
+
+def as_decision_model(plugin, *, origin: str = "a plug-in"):
+    """Return `plugin` when it subclasses `DecisionModel`; adapt an older duck-typed plug-in
+    that declared `access` (or `kind`) with a DeprecationWarning; refuse anything else."""
+    if isinstance(plugin, DecisionModel):
+        return plugin
+    access = getattr(plugin, "access", None) or getattr(plugin, "kind", None)
+    if access not in DECISION_ACCESS:
+        raise ValueError(f"{origin}: {getattr(plugin, 'name', plugin)!r} must subclass "
+                         "OpenWeightDecisionModel or HostedDecisionModel (or declare access)")
+    import warnings
+
+    warnings.warn(f"{origin}: decision model {getattr(plugin, 'name', plugin)!r} should subclass "
+                  f"{DECISION_ACCESS[access].__name__}; the access={access!r} adapter is deprecated",
+                  DeprecationWarning, stacklevel=2)
+    adapter = LegacyOpenWeightDecisionModel if access == "open_weight" else LegacyHostedDecisionModel
+    return adapter(plugin)
+
+
+def decision_problems(model) -> list[str]:
+    """Registration problems of a decision model (empty when it is well-formed)."""
+    name = getattr(model, "name", repr(model))
+    problems = []
+    revision = getattr(model, "revision", None)
+    if not isinstance(revision, str) or not revision.strip():
+        problems.append(f"{name}: declare a non-empty revision "
+                        + ("(the immutable checkpoint pin)" if model.access == "open_weight"
+                           else "(the provider's release)"))
+    if not callable(getattr(model, "predict", None)):
+        problems.append(f"{name}: missing predict")
+    if model.access == "api":
+        backend = getattr(model, "backend", None)
+        if backend is None:
+            problems.append(f"{name}: a hosted model needs a backend (HostedBackend)")
+        elif not callable(getattr(backend, "decode_response", None)):
+            problems.append(f"{name}: a hosted model's backend needs decode_response")
+        if backend is not None and getattr(backend, "name", name) != name:
+            problems.append(f"{name}: backend name {backend.name!r} differs from the model name")
+    unknown = set(getattr(model, "task_types", ()) or ()) - set(TASK_TYPES)
+    if unknown:
+        problems.append(f"{name}: unknown task types {sorted(unknown)}")
+    return problems
 
 
 class EmbeddingRuntime(Protocol):
@@ -139,9 +453,6 @@ class Embedder(Protocol):
 
     def open_encoder(self, settings: dict) -> EmbeddingRuntime: ...
 
-
-#: Compatibility alias for existing extensions. New code imports Embedder.
-Encoder = Embedder
 
 #: Sources a label-trained encoder can adapt. An adapted decision model may instead live in
 #: models/decision/ declaring `training: label_trained`; B3 selects both the same way.

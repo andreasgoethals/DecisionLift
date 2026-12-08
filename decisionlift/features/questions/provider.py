@@ -21,11 +21,21 @@ PROBABILITY_VALIDATION_VERSION = "jev-two-decimal-simplex-v1"
 LIQUID_ULTRA = "liquid_ultra"  # Hosted Liquid adapter: decisionlift.models.decision.runtimes.liquid_hosted.
 
 
-def probability_decimals(provider: str) -> int | None:
-    """The provider's documented output precision. Unspecified providers use strict validation."""
+def _decision_model(provider):
     from decisionlift.core.registry import discover
 
-    return getattr(discover("decision").get(provider), "probability_decimals", None)
+    return discover("decision").get(provider)
+
+
+def _hosted_backend(provider):
+    from decisionlift.core.registry import discover
+
+    return discover("hosted").get(provider)
+
+
+def probability_decimals(provider: str) -> int | None:
+    """The provider's documented output precision. Unspecified providers use strict validation."""
+    return getattr(_decision_model(provider), "probability_decimals", None)
 
 
 def _rounding_half_step(values, provider):
@@ -72,11 +82,8 @@ def probability_distribution(values, provider):
         if not math.isclose(math.fsum(normalized), 1, abs_tol=1e-10, rel_tol=0):
             raise ValueError("Probability rounding reconstruction failed.")
     return normalized, {
-        "policy": (
-            "strands-four-decimal-simplex-v1" if provider == "strands"
-            else "mammoth-six-decimal-simplex-v1" if provider == "mammoth"
-            else PROBABILITY_VALIDATION_VERSION
-        ),
+        # Declared by the model plug-in (`DecisionModel.probability_policy`).
+        "policy": getattr(_decision_model(provider), "probability_policy", PROBABILITY_VALIDATION_VERSION),
         "reported_sum": total,
         "normalization_applied": adjusted,
         "maximum_absolute_adjustment": max(
@@ -120,10 +127,7 @@ def score_consistency(score, values, provider):
     if not exact and not lower - 1e-8 <= score <= upper + 1e-8:
         raise ValueError("Regression score is inconsistent with its probabilities.")
     return {
-        "policy": (
-            "strands-four-decimal-envelope-v1" if provider == "strands"
-            else SCORE_VALIDATION_VERSION
-        ),
+        "policy": getattr(_decision_model(provider), "score_policy", SCORE_VALIDATION_VERSION),
         "reported_score": score,
         "probability_weighted_score": expected,
         "absolute_difference": abs(score - expected),
@@ -141,25 +145,29 @@ def pinned_jev_model(settings: dict) -> str:
 
 
 def api_preview(request: IntendedRequest) -> dict:
-    """Build a JSON body without sending it or reading a credential."""
+    """Build a JSON body without sending it or reading a credential.
+
+    The hosted backend of the request's provider builds it (`HostedBackend.request_body`, or
+    the `body` of its offline `preview`).
+    """
     payload = json.loads(request.payload_json)
     require_nonempty_text(payload)
     settings = json.loads(request.settings_json)
-    if settings.get("provider") == LIQUID_ULTRA:
-        from decisionlift.models.decision.runtimes.liquid_hosted import (
-            api_preview as liquid_preview,
-        )
+    backend = _hosted_backend(settings.get("provider"))
+    if callable(body := getattr(backend, "request_body", None)):
+        return body(request)
+    if callable(preview := getattr(backend, "preview", None)):
+        body = preview(request).get("body")
+        if isinstance(body, dict):
+            return body
+    raise ValueError("Hosted provider has no qualified request body preview")
 
-        return liquid_preview(request)
-    if settings.get("provider") != "jev":
-        from decisionlift.core.registry import discover
 
-        backend = discover("hosted").get(settings.get("provider"))
-        if callable(preview := getattr(backend, "preview", None)):
-            body = preview(request).get("body")
-            if isinstance(body, dict):
-                return body
-        raise ValueError("Hosted provider has no qualified request body preview")
+def typesafe_request_body(request: IntendedRequest) -> dict:
+    """The documented TypeSafe System One body of a Jev request (offline, no credential)."""
+    payload = json.loads(request.payload_json)
+    require_nonempty_text(payload)
+    settings = json.loads(request.settings_json)
     model = pinned_jev_model(settings)
     if settings.get("api_mapping_version") != MAPPING_VERSION:
         raise ValueError("Unknown provider mapping version.")
@@ -217,10 +225,13 @@ def response_features(request: IntendedRequest, response: dict) -> dict[str, flo
     """Decode responses with only provider-specific bounded rounding correction."""
     settings = json.loads(request.settings_json)
     provider = settings.get("provider", "jev")
-    if provider in {"jev", LIQUID_ULTRA}:
-        # Hosted Liquid shares the documented Noul/Choice/Score answer schema; its
-        # unknown rounding gets no envelope, so the strict sum/score checks apply.
+    backend = _hosted_backend(provider)
+    if getattr(backend, "native_schema", False):
+        # Native-schema providers (Jev, hosted Liquid) answer in the documented
+        # Noul/Choice/Score schema of the request body; unknown rounding gets no envelope.
         wire = api_preview(request)
+        if callable(decode := getattr(backend, "decode_response", None)):
+            response = decode(request, response)
     else:
         from decisionlift.core import registry
 
@@ -235,7 +246,7 @@ def response_features(request: IntendedRequest, response: dict) -> dict[str, flo
             decode = getattr(backend, "decode_response", None)
             if (not mapping or mapping != settings.get("api_mapping_version") or not callable(decode)
                     or plugin is None or settings.get("model") != plugin.model
-                    or settings.get("version") != plugin.version):
+                    or settings.get("version") != plugin.revision):
                 raise ValueError("Provider response decoder is not implemented for this mapping")
             response = decode(request, response)
         if settings.get("api_mapping_version") != mapping or not isinstance(response, dict):

@@ -27,12 +27,12 @@ def test_every_decision_model_implements_the_interface_and_matches_its_candidate
     assert set(models) == set(candidates)
     for name, model in models.items():
         assert isinstance(model, interfaces.DecisionModel), name
-        assert model.name == name and model.kind in interfaces.KINDS
+        assert model.name == name and model.access in interfaces.KINDS
         assert model.model == candidates[name]["model"], name
         pinned = candidates[name].get("revision") or candidates[name].get("version")
-        assert model.version == pinned, name
+        assert model.revision == pinned, name
         assert isinstance(model.resources, interfaces.Resources)
-        if model.kind == "api":
+        if model.access == "api":
             assert model.resources.gpu is None
         else:
             assert candidates[name]["delivery"] == "self_hosted" and model.resources.gpu == "cuda"
@@ -44,8 +44,8 @@ def test_the_catalogue_is_derived_from_the_open_weight_plug_ins():
         "liquid", "strands", "perplexity", "cloudflare", "intern", "h2o", "sii", "kev",
         "decision3", "nimble", "liquid_lfm3", "glide", "mammoth", "drex_max", "knowline", "sieve")
     assert catalog.ADDED == ("h2o", "sii", "kev", "decision3", "nimble")
-    assert {n: m.version for n, m in registry.decision_models("open_weight").items()} == catalog.PINS
-    assert "jev" not in catalog.SELF_HOSTED and registry.decision_model("jev").kind == "api"
+    assert {n: m.revision for n, m in registry.decision_models("open_weight").items()} == catalog.PINS
+    assert "jev" not in catalog.SELF_HOSTED and registry.decision_model("jev").access == "api"
 
 
 def test_declared_resources_reproduce_the_former_provider_sets():
@@ -126,7 +126,7 @@ class Toy(DecisionPlugin):
                 "usage": {"input_tokens": n, "output_tokens": 0}}
 
 
-MODEL = Toy(name="toy", model="toy/model", version="0" * 40, provider="Fixture", order=99,
+MODEL = Toy(name="toy", model="toy/model", revision="0" * 40, provider="Fixture", order=99,
             resources=Resources(max_batch=2))
 '''
 

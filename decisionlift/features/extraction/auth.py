@@ -1,53 +1,41 @@
-"""Load process credentials or the owner's ignored local file; never emit their value."""
+"""Jev credentials through the standard resolution of
+`decisionlift.models.decision.hosted.credentials`; never emit their value.
 
-import json
-import os
+`TYPESAFE_API_KEY` keeps precedence, then `DECISIONLIFT_JEV_API_KEY`, the
+`DECISIONLIFT_SECRETS_FILE` entry and finally the owner's ignored local file (off-cluster).
+"""
 
+from decisionlift.core.interfaces import CredentialSpec
 from decisionlift.core.utils import paths
+from decisionlift.models.decision.hosted import credentials as _credentials
+from decisionlift.models.decision.hosted.credentials import (  # noqa: F401 (public names)
+    CredentialFormatError,
+    CredentialMissingError,
+)
 
 LOCAL_CREDENTIAL_PATH = paths.REPO_ROOT / "secrets/typesafe.local.json"
-
-
-class CredentialFormatError(ValueError):
-    """A local paste/input problem, before authentication or inference."""
+JEV_CREDENTIALS = CredentialSpec(provider="jev", env_var="TYPESAFE_API_KEY",
+                                 local_file="secrets/typesafe.local.json")
 
 
 def credentials_available():
-    return credential_present("TYPESAFE_API_KEY", LOCAL_CREDENTIAL_PATH)
+    return _credentials.present(JEV_CREDENTIALS, local_path=LOCAL_CREDENTIAL_PATH)
 
 
-def credential_present(env_var, local_path):
+def credential_present(env_var, local_path, provider=None):
     """Presence only: the ignored file is checked for existence, never read."""
-    return env_var in os.environ or (not paths.on_vsc() and local_path.is_file())
+    spec = CredentialSpec(provider=provider or env_var.removesuffix("_API_KEY").lower(), env_var=env_var)
+    return _credentials.present(spec, local_path=local_path)
 
 
 def api_key():
-    return read_api_key("TYPESAFE_API_KEY", LOCAL_CREDENTIAL_PATH)
+    return _credentials.resolve_api_key(JEV_CREDENTIALS, local_path=LOCAL_CREDENTIAL_PATH)
 
 
-def read_api_key(env_var, local_path):
-    """Provider-neutral loader: env var first, then the local ignored file (never on VSC)."""
-    if env_var in os.environ:
-        value = os.environ[env_var]
-    elif not paths.on_vsc() and local_path.is_file():
-        try:
-            value = json.loads(local_path.read_text(encoding="utf-8-sig"))["api_key"]
-        except (OSError, ValueError, KeyError, TypeError):
-            raise CredentialFormatError(
-                "The local credential file must be a JSON object with an api_key string."
-            ) from None
-    else:
-        value = ""
-    if not isinstance(value, str):
-        raise CredentialFormatError("The configured API key must be a string.")
-    value = value.strip()
-    if not value or not value.isascii() or not value.isprintable() or " " in value:
-        raise CredentialFormatError(
-            "The API key is empty or contains whitespace/control/non-ASCII characters. "
-            "Copy only the key value. In classic PowerShell, use right-click or Shift+Insert "
-            "to paste into a hidden prompt, or use Read-Host -AsSecureString."
-        )
-    return value
+def read_api_key(env_var, local_path, provider=None):
+    """Provider-neutral loader with the standard resolution order (never the file on VSC)."""
+    spec = CredentialSpec(provider=provider or env_var.removesuffix("_API_KEY").lower(), env_var=env_var)
+    return _credentials.resolve_api_key(spec, local_path=local_path)
 
 
 def error_hint(exc):

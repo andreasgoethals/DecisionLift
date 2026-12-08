@@ -37,6 +37,10 @@ def conformance(kind: str, plugins=None) -> list[str]:
     problems = []
     for plugin in _plugins(kind, plugins):
         release_component = kind in {"predictors", "native", "encoders"}
+        if kind == "decision":
+            problems += [f"{kind}: {p}" for p in interfaces.decision_problems(plugin)]
+            if isinstance(plugin, interface):
+                continue
         if not isinstance(plugin, interface):
             missing = [a for a in _members(interface) if not hasattr(plugin, a)]
             if release_component and "revision" in missing:
@@ -48,7 +52,7 @@ def conformance(kind: str, plugins=None) -> list[str]:
                 registry.component_revision(plugin, required=True)
             except ValueError as exc:
                 problems.append(f"{kind}: {exc}")
-    allowed = {"decision": ("kind", interfaces.KINDS),
+    allowed = {"decision": ("access", interfaces.KINDS),
                "encoders": ("source", interfaces.ENCODER_SOURCES),
                "predictors": ("family", interfaces.PREDICTOR_FAMILIES),
                "native": ("family", interfaces.PREDICTOR_FAMILIES)}.get(kind)

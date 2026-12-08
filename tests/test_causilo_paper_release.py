@@ -68,7 +68,7 @@ def test_headline_needs_reviewed_controls_and_scores_even_after_method_qualified
                     headline={**release.headline, "strong_predictors": {"rule": "fixed", "structured_arm": "structured_only",
                                                                        "candidates": ["catboost"]}, "secondary": {}})
     label = DatasetRef(dataset, "1")
-    model = Component("decision", "liquid", registry.decision_model("liquid").version)
+    model = Component("decision", "liquid", registry.decision_model("liquid").revision)
     gate = record(evaluation="0", component=model, dataset=DatasetRef(store.ALL_DATASETS, "1"),
                   configurations=(Configuration(arm="qualification", predictor=None, feature_set=None, status="ok", metrics={"accepted": 1}),))
     baseline = record(component=Component("predictor", "catboost", "recipe"), dataset=label,

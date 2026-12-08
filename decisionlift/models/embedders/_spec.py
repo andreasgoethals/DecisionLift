@@ -30,6 +30,3 @@ class EmbedderPlugin:
 
         return E5Encoder(settings)
 
-
-#: Name before 4 December 2026.
-EncoderPlugin = EmbedderPlugin

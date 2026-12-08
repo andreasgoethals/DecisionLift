@@ -136,7 +136,7 @@ def test_cell_checks_owner_kind_revision_and_dataset_before_publication(tmp_path
     suite = suites.load()
     name = "liquid"
     dataset = suite.datasets[0]
-    revision = registry.decision_model(name).version
+    revision = registry.decision_model(name).revision
     dataset_revision = registry.dataset(dataset).meta.revision
     item = replace(record(), evaluation_version=1, component=Component("decision", name, revision),
                    dataset=DatasetRef(dataset, dataset_revision))

@@ -132,7 +132,7 @@ def test_public_records_can_be_verified_offline_and_a_changed_measurement_is_rej
     sample = record()
     name = sample.dataset.name
     model = registry.decision_model(sample.component.name)
-    sample = dataclasses.replace(sample, component=s.Component("decision", model.name, model.version),
+    sample = dataclasses.replace(sample, component=s.Component("decision", model.name, model.revision),
                                  dataset=s.DatasetRef(name, registry.dataset(name).meta.revision),
                                  evaluation_version=registry.evaluation("B1").version())
     path = sample.write(tmp_path)

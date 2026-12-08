@@ -8,12 +8,22 @@ counter IDs, settings and response identities are unchanged.
 
 from __future__ import annotations
 
+import functools
 import inspect
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
-from decisionlift.core.interfaces import Loaded, Resources
+from decisionlift.core.interfaces import (
+    DEFAULT_PROBABILITY_POLICY,
+    DEFAULT_SCORE_POLICY,
+    HostedBackend,
+    HostedDecisionModel,
+    Loaded,
+    OpenWeightDecisionModel,
+    Resources,
+)
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import canonical_json, file_sha256
 from decisionlift.features.questions.provider import QUESTION_ID, semantic_question
@@ -36,31 +46,31 @@ def _questions(payload, question):
 
 
 @dataclass(frozen=True)
-class DecisionPlugin:
-    """Metadata shared by every decision model; families add the runtime calls."""
+class DecisionPlugin(OpenWeightDecisionModel):
+    """Metadata shared by every built-in open-weight model; families add the runtime calls.
+
+    `revision` is the immutable checkpoint pin; `checkpoint_settings` hold the runtime and
+    checkpoint settings the paper configuration records for this model (`extractors.yaml`
+    must equal them; `tests/test_plugins.py` checks it).
+    """
 
     name: str
     model: str
-    version: str
+    revision: str
     provider: str
     order: int
     resources: Resources = field(default_factory=DecisionResources)
-    kind: str = "open_weight"
     family: str = ""
     probability_decimals: int | None = None
+    #: Names of the bounded rounding policies recorded with validated responses.
+    probability_policy: str = DEFAULT_PROBABILITY_POLICY
+    score_policy: str = DEFAULT_SCORE_POLICY
+    checkpoint_settings: dict = field(default_factory=dict, compare=False, hash=False)
     #: Capability flags (`decisionlift.core.capabilities`); class-level, so no recorded field
     #: of the plug-in changes. A label-trained (adapted) decision model overrides `training`.
     training: ClassVar[str] = "zero_shot"
     capabilities: ClassVar[frozenset] = frozenset()
     audit_runtime_assets: ClassVar[bool] = False
-
-    @property
-    def access(self) -> str:
-        """`open_weight` or `api` (the same value as `kind`)."""
-        return self.kind
-
-    def predict_many(self, client, payloads, questions, counts):
-        raise ValueError(f"{self.name} has no verified multi-input batch adapter")
 
 
 # ----------------------------------------------------------------- shared registry runtimes
@@ -344,24 +354,44 @@ class Strands(_RegistryAssets):
 
 # ------------------------------------------------------------------------------ API models
 @dataclass(frozen=True)
-class Hosted(DecisionPlugin):
-    """An API decision model: requests go through `decisionlift.features.extraction.hosted`."""
+class Hosted(HostedDecisionModel):
+    """A built-in API decision model: requests go through its `backend` and the shared
+    guarded dispatcher (`decisionlift.models.decision.hosted.client`)."""
 
-    kind: str = "api"
+    name: str
+    model: str
+    revision: str
+    provider: str
+    order: int
+    backend: HostedBackend | None = None
     family: str = "hosted"
+    probability_decimals: int | None = None
     resources: Resources = field(default_factory=lambda: Resources(gpu=None, cpus=1, torch=None))
+    credentials: object = None
+    pricing: object = None
+    rate_limits: object = None
+    serves: str | None = None
+    checkpoint_settings: dict = field(default_factory=dict, compare=False, hash=False)
+    training: ClassVar[str] = "zero_shot"
+    capabilities: ClassVar[frozenset] = frozenset()
 
-    def counter(self):
-        raise ValueError(f"{self.name}: the publisher tokenizer is not public; no exact counter")
 
-    def asset_urls(self):
-        return {}
+# ------------------------------------------------------------- deprecated `version=` keyword
+def _accept_version_keyword(cls):
+    """Let older plug-ins construct (or `dataclasses.replace`) a family with `version=`."""
+    init = cls.__init__
 
-    def stage_tokenizer(self):
-        return None
+    @functools.wraps(init)
+    def __init__(self, *args, version=None, **kwargs):
+        if version is not None:
+            warnings.warn("The `version=` keyword of decision models is deprecated; use `revision=`",
+                          DeprecationWarning, stacklevel=2)
+            kwargs["revision"] = version  # `replace(model, version=...)` also passes the old revision.
+        init(self, *args, **kwargs)
 
-    def load(self, folder, counter, candidate, torch):
-        raise ValueError(f"{self.name} is an API model; use the hosted client")
+    cls.__init__ = __init__
 
-    def predict(self, client, payload, question):
-        raise ValueError(f"{self.name} is an API model; use the hosted client")
+
+for _family in (DecisionPlugin, Arena, Frontier, Glide, Extended, Liquid, LiquidMean, Perplexity,
+                Open, Strands, Hosted):
+    _accept_version_keyword(_family)

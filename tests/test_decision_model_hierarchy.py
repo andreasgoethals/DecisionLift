@@ -1,0 +1,212 @@
+"""The decision-model class hierarchy, registration validation and API credential resolution."""
+
+from __future__ import annotations
+
+import json
+import textwrap
+import warnings
+
+import pytest
+
+from decisionlift.core import interfaces, registry
+from decisionlift.core.interfaces import (
+    CredentialSpec,
+    DecisionModel,
+    HostedBackend,
+    HostedDecisionModel,
+    OpenWeightDecisionModel,
+)
+from decisionlift.models.decision.hosted import credentials
+
+
+def test_every_built_in_model_is_on_the_right_branch_and_access_is_derived():
+    from decisionlift.cli import listing
+
+    models = registry.decision_models()
+    for name, model in models.items():
+        assert isinstance(model, DecisionModel)
+        expected = HostedDecisionModel if name == "jev" else OpenWeightDecisionModel
+        assert isinstance(model, expected), name
+        assert model.access == expected.access
+        assert "access" not in vars(model) and "kind" not in vars(model)
+    api = set(registry.select("decision", access="api"))
+    assert api == {n for n, m in models.items() if isinstance(m, HostedDecisionModel)} == {"jev"}
+    assert set(registry.decision_models("open_weight")) == set(models) - api
+    rows = {r["name"]: r for r in listing("decision")}
+    assert {n for n, r in rows.items() if r["route"] == "API"} == api
+    assert all("kind" not in r and "version" not in r for r in rows.values())
+
+
+def test_revision_is_the_one_identity_field_and_version_kind_are_deprecated_aliases():
+    model = registry.decision_model("liquid")
+    assert model.revision == "051bcc464b01b9f92942b364d9586b0ef5912432"
+    with pytest.warns(DeprecationWarning, match="revision"):
+        assert model.version == model.revision
+    with pytest.warns(DeprecationWarning, match="access"):
+        assert model.kind == "open_weight"
+    with pytest.raises(AttributeError):
+        model.version = "x"  # read-only alias
+    assert registry.component_revision(model) == model.revision
+    from dataclasses import replace
+
+    with pytest.warns(DeprecationWarning, match="revision="):
+        moved = replace(model, name="liquid_copy", version="1" * 40)
+    assert moved.revision == "1" * 40
+
+
+def test_open_weight_defaults_are_generic_and_hosted_has_no_gpu():
+    assert OpenWeightDecisionModel.resources.gpu == "cuda"
+    assert HostedDecisionModel.resources.gpu is None
+    for model in registry.decision_models("open_weight").values():
+        assert model.resources.gpu == "cuda"
+
+
+class _Hosted(HostedDecisionModel):
+    name, model, revision = "h", "h/1", "2026-01-01"
+
+
+class _Open(OpenWeightDecisionModel):
+    name, model = "o", "o/1"
+
+    def predict(self, client, payload, question):
+        return {}
+
+
+def test_registration_validation_names_the_problem():
+    assert any("needs a backend" in p for p in interfaces.decision_problems(_Hosted()))
+    no_decoder = type("NoDecoder", (_Hosted,), {"backend": HostedBackend("h", object, lambda a: 0)})()
+    assert any("decode_response" in p for p in interfaces.decision_problems(no_decoder))
+    ok = type("Ok", (_Hosted,), {"backend": HostedBackend("h", object, lambda a: 0,
+                                                          decode_response=interfaces.native_response)})()
+    assert not interfaces.decision_problems(ok)
+    unpinned = type("Unpinned", (_Open,), {"revision": ""})()
+    assert any("checkpoint pin" in p for p in interfaces.decision_problems(unpinned))
+    assert not interfaces.decision_problems(type("Pinned", (_Open,), {"revision": "a" * 40})())
+
+
+def test_registry_refuses_an_invalid_plugin_with_its_origin(tmp_path):
+    folder = tmp_path / "bad"
+    folder.mkdir()
+    (folder / "bad_api.py").write_text(textwrap.dedent('''
+        from decisionlift.api import HostedDecisionModel
+
+        class Bad(HostedDecisionModel):
+            name, model, revision = "bad_api", "bad/1", "r1"
+
+        MODEL = Bad()
+    '''), encoding="utf-8")
+    registry.include(folder)
+    try:
+        with pytest.raises(ValueError, match=r"include path .*bad_api.*needs a backend"):
+            registry.decision_models()
+    finally:
+        registry._INCLUDE.remove(folder.resolve())
+        registry.refresh()
+
+
+def test_legacy_access_only_plugin_is_adapted_with_a_deprecation_warning():
+    class Legacy:
+        name, model, version, access, provider, order = "legacy", "x/y", "0" * 40, "open_weight", "T", 5
+        training = "zero_shot"
+
+        def predict(self, client, payload, question):
+            return {"ok": True}
+
+    with pytest.warns(DeprecationWarning, match="OpenWeightDecisionModel"):
+        adapted = interfaces.as_decision_model(Legacy(), origin="test")
+    assert isinstance(adapted, OpenWeightDecisionModel) and adapted.access == "open_weight"
+    assert adapted.revision == "0" * 40 and adapted.order == 5 and adapted.predict(None, {}, {}) == {"ok": True}
+    assert not adapted.presents_fields and adapted.probability_policy == interfaces.DEFAULT_PROBABILITY_POLICY
+    with pytest.raises(ValueError, match="must subclass"):
+        interfaces.as_decision_model(type("Nothing", (), {"name": "n"})())
+
+
+def test_removed_aliases_are_gone():
+    import decisionlift.models.embedders._spec as embedders
+
+    assert not hasattr(interfaces, "Encoder")
+    assert not hasattr(embedders, "EncoderPlugin")
+    assert not hasattr(registry, "native_system")
+
+
+def test_hidden_states_can_be_declared_by_an_embedder():
+    from decisionlift.core.capabilities import CAPABILITIES, HiddenStates, validate
+
+    assert "embedder" in CAPABILITIES["hidden_states"]
+
+    class Wrapper:
+        name, access, training, dimension = "c1", "open_weight", "zero_shot", 8
+        capabilities = frozenset({"hidden_states"})
+        hidden_states = HiddenStates(layers="last", token="last", pooling="mean", dimension=8)
+        base = "liquid"
+
+    assert not validate(Wrapper(), "embedder")
+
+
+# -- credentials ---------------------------------------------------------------------------
+SPEC = CredentialSpec(provider="acme", env_var="ACME_KEY", local_file="secrets/acme.local.json")
+
+
+@pytest.fixture
+def clean(monkeypatch, tmp_path):
+    for name in ("ACME_KEY", "DECISIONLIFT_ACME_API_KEY", "DECISIONLIFT_SECRETS_FILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(credentials.paths, "on_vsc", lambda: False)
+    return tmp_path
+
+
+def test_resolution_order(clean, monkeypatch):
+    local = clean / "acme.local.json"
+    local.write_text(json.dumps({"api_key": "from-local"}), encoding="utf-8")
+    assert credentials.resolve_api_key(SPEC, local_path=local) == "from-local"
+    secrets = clean / "user-secrets.json"
+    secrets.write_text(json.dumps({"acme": {"api_key": "from-secrets"}}), encoding="utf-8")
+    monkeypatch.setenv("DECISIONLIFT_SECRETS_FILE", str(secrets))
+    assert credentials.resolve_api_key(SPEC, local_path=local) == "from-secrets"
+    monkeypatch.setenv("DECISIONLIFT_ACME_API_KEY", "from-standard")
+    assert credentials.resolve_api_key(SPEC, local_path=local) == "from-standard"
+    monkeypatch.setenv("ACME_KEY", "from-provider-env")
+    assert credentials.resolve_api_key(SPEC, local_path=local) == "from-provider-env"
+    assert credentials.source(SPEC, local_path=local) == "ACME_KEY"
+    assert credentials.resolve_api_key(SPEC, api_key=" explicit ", local_path=local) == "explicit"
+
+
+def test_jev_keeps_typesafe_precedence(clean, monkeypatch):
+    from decisionlift.features.extraction import auth
+
+    monkeypatch.setenv("DECISIONLIFT_JEV_API_KEY", "standard-jev")
+    assert auth.api_key() == "standard-jev"
+    monkeypatch.setenv("TYPESAFE_API_KEY", "typesafe-jev")
+    assert auth.api_key() == "typesafe-jev"
+    assert registry.decision_model("jev").credentials == auth.JEV_CREDENTIALS
+
+
+def test_missing_key_explains_every_option_and_never_leaks(clean, monkeypatch):
+    with pytest.raises(credentials.CredentialMissingError) as caught:
+        credentials.resolve_api_key(SPEC, local_path=clean / "absent.json")
+    text = str(caught.value)
+    for option in ("ACME_KEY", "DECISIONLIFT_ACME_API_KEY", "DECISIONLIFT_SECRETS_FILE", "secrets/acme.local.json"):
+        assert option in text
+    monkeypatch.setenv("ACME_KEY", "bad secret-value")
+    with pytest.raises(credentials.CredentialFormatError) as caught:
+        credentials.resolve_api_key(SPEC)
+    assert "secret-value" not in str(caught.value)
+    assert credentials.redact("token=abc123 again abc123", "abc123") == "token=<redacted> again <redacted>"
+
+
+def test_local_file_is_never_read_on_the_cluster(clean, monkeypatch):
+    local = clean / "acme.local.json"
+    local.write_text(json.dumps({"api_key": "laptop-only"}), encoding="utf-8")
+    monkeypatch.setattr(credentials.paths, "on_vsc", lambda: True)
+    assert not credentials.present(SPEC, local_path=local)
+    with pytest.raises(credentials.CredentialMissingError):
+        credentials.resolve_api_key(SPEC, local_path=local)
+
+
+def test_keys_never_enter_request_identities(clean, monkeypatch):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        model = registry.decision_model("jev")
+    assert "api_key" not in json.dumps(model.checkpoint_settings)
+    assert all(not isinstance(v, str) or "KEY" not in v for v in vars(model.credentials).values()
+               if v != model.credentials.env_var)

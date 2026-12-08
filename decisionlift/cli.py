@@ -48,6 +48,7 @@ from decisionlift.results.verification import checksum_problems as _checksum_pro
 
 LIST_KINDS = ("datasets", *registry.MODEL_KINDS, "hosted", "interventions", "evaluations", "suites")
 REEXECUTE_SHARE = 0.01
+ACCESS_ROUTES = {"open_weight": "open weights", "api": "API"}
 
 
 def _origin(kind: str, name: str) -> dict:
@@ -70,8 +71,13 @@ def listing(kind: str) -> list[dict]:
     rows = []
     for name, plugin in registry.discover(kind).items():
         row = {"name": name}
-        for field in ("access", "training", "kind", "family", "model", "revision", "version", "source", "base"):
+        if kind == "decision":
+            # The access route is the model's class: open weights you host, or a provider API.
+            row["route"] = ACCESS_ROUTES.get(plugin.access, plugin.access)
+        for field in ("access", "training", "family", "model", "revision", "serves", "source", "base"):
             value = getattr(plugin, field, None)
+            if field == "revision" and value is None:
+                value = getattr(plugin, "version", None)  # older non-decision plug-ins
             if isinstance(value, (str, int)):
                 row[field] = value
         rows.append({**row, **_origin(kind, name)})

@@ -8,6 +8,7 @@ from decisionlift.core.interfaces import (
     CellEvaluation,
     ClassMeaning,
     CommandEvaluation,
+    CredentialSpec,
     Dataset,
     DatasetMeta,
     DecisionModel,
@@ -16,14 +17,19 @@ from decisionlift.core.interfaces import (
     Evaluation,
     Executor,
     HostedBackend,
+    HostedDecisionModel,
     Intervention,
     LabelTrainedEncoder,
     Loaded,
     NativeTextSystem,
+    OpenWeightDecisionModel,
     Predictor,
+    Pricing,
+    RateLimits,
     ReexecutableEvaluation,
     ReexecutionUnavailable,
     Resources,
+    native_response,
 )
 from decisionlift.core.metadata import LoadedDataset, TaskMetadata
 from decisionlift.core.registry import discover, include, select
@@ -71,9 +77,9 @@ def publish_evidence(source, *, root, suite: str, name: str) -> dict[str, str]:
 
 __all__ = [
     "BatchCellExecutor", "CellEvaluation", "ClassMeaning", "CommandEvaluation", "Component", "Configuration",
-    "Cost", "Dataset", "DatasetMeta", "DatasetRef", "DecisionModel", "Embedder",
-    "EmbeddingRuntime", "Evaluation", "EvaluationSpec", "Selection", "Executor", "HiddenStates", "HostedBackend", "Intervention",
-    "LabelTrainedEncoder", "Loaded", "LoadedDataset", "TaskMetadata", "NativeTextSystem", "Predictor", "Provenance",
+    "Cost", "CredentialSpec", "Dataset", "DatasetMeta", "DatasetRef", "DecisionModel", "Embedder",
+    "EmbeddingRuntime", "Evaluation", "EvaluationSpec", "Selection", "Executor", "HiddenStates", "HostedBackend", "HostedDecisionModel", "Intervention",
+    "LabelTrainedEncoder", "Loaded", "LoadedDataset", "TaskMetadata", "NativeTextSystem", "OpenWeightDecisionModel", "Predictor", "Pricing", "Provenance", "RateLimits",
     "ReexecutableEvaluation", "ReexecutionUnavailable", "Resources", "ScoreRecord",
-    "collect", "discover", "include", "plan", "publish_evidence", "select", "verify",
+    "collect", "discover", "native_response", "include", "plan", "publish_evidence", "select", "verify",
 ]

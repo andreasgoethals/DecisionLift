@@ -164,7 +164,9 @@ def test_shipped_configuration_blocks_every_gate_without_network_or_key(monkeypa
     gates = liquid.readiness(cand, full=True)
     assert cand["enabled"] is False and cand["budget_authorised"] is False and cand["account_required"] is True
     assert not any(gates.values())
-    monkeypatch.setattr(liquid, "read_api_key", lambda *a: pytest.fail("key read"))
+    from decisionlift.models.decision.hosted import client as hosted_client
+
+    monkeypatch.setattr(hosted_client, "resolve_api_key", lambda *a, **k: pytest.fail("key read"))
     http = FakeHttp()
     with pytest.raises(RuntimeError, match="Network extraction is disabled"):
         liquid.LiquidTransport(cand, http=http)
