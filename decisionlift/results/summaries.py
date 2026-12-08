@@ -13,14 +13,18 @@
     cost             measured GPU-seconds per 1,000 requests with the recorded hardware, tokens
     models           every component of the suite with its registry identity and gate status
     site_per_dataset the compact per-dataset view of the results page
+    paired_gains     every headroom-normalised gain per model, predictor and dataset
+    metric_intervals every per-dataset interval stored in a record (estimand, unit, seed)
+    model_differences paired model-versus-model differences (utility, behaviour axes) with
+                     dataset bootstrap intervals that share one seed across pairs
 
 `sources.json` lists the checksum of every record read and the headline context (status,
 strong predictors and how they were chosen); `MANIFEST.json` checksums every table. There is no
 composite score: utility, behaviour and cost stay separate axes.
 
 Configurations whose `per_fold` entries carry a `source` key are lossless copies of the rows of
-an export (kept so the exporting notebook's numbers can be recomputed exactly); summaries read
-only the per-dataset configurations beside them.
+an export, written by records before the native Group A format (which keeps the export itself
+as checksummed evidence instead); summaries read only the per-dataset configurations.
 """
 
 from __future__ import annotations
@@ -35,7 +39,7 @@ from decisionlift.results import artifacts, headline, store
 from decisionlift.results.scoring import HEADLINE_METRICS
 
 TABLES = ("records", "per_dataset", "leaderboard", "predictor_matrix", "rank_agreement", "behaviour",
-          "cost", "models", "site_per_dataset", "paired_gains", "metric_intervals")
+          "cost", "models", "site_per_dataset", "paired_gains", "metric_intervals", "model_differences")
 
 
 def is_source_copy(configuration) -> bool:
@@ -122,14 +126,69 @@ def behaviour_table(per_dataset: pd.DataFrame, config: dict, components, *, data
                                                seed=int(interval.get("seed", 0)), level=float(interval.get("level", .95)))
                          if complete else (np.nan, np.nan))
             observed = data.mean() if len(data) else np.nan
+            companion = axis.get("companion") or {}
+            if companion:
+                # A second reading of the same measurement (e.g. the unbounded meaning-following
+                # ratio beside the bounded rate): its equal-dataset mean over the same datasets.
+                other = _axis_values(per_dataset, {**axis, "metric": companion["metric"]})
+                other = other[(other.component == component) & other.dataset.isin(data.index)].value
+                companion_value = float(other.mean()) if len(other) == len(data) and len(data) else np.nan
             rows.append({"component": component, "axis": name, "label": axis.get("label", name),
                          "better": axis.get("better", "higher"), "value": observed if complete else np.nan,
                          "observed_value": observed, "ci_low": low, "ci_high": high, "datasets": len(data),
                          "expected_datasets": len(expected),
                          "status": "measured" if complete else "partial" if len(data) else "not_measured",
-                         "source": f"{axis['evaluation']}/{axis['arm']}/{axis.get('feature_set') or '-'}/{axis['metric']}"})
-    return pd.DataFrame(rows, columns=["component", "axis", "label", "better", "value", "observed_value",
-                                       "ci_low", "ci_high", "datasets", "expected_datasets", "status", "source"])
+                         "source": f"{axis['evaluation']}/{axis['arm']}/{axis.get('feature_set') or '-'}/{axis['metric']}",
+                         "companion_metric": companion.get("metric"), "companion_label": companion.get("label"),
+                         "companion_value": companion_value if companion else np.nan})
+    return pd.DataFrame(rows, columns=BEHAVIOUR_COLUMNS)
+
+
+BEHAVIOUR_COLUMNS = ["component", "axis", "label", "better", "value", "observed_value", "ci_low", "ci_high",
+                     "datasets", "expected_datasets", "status", "source", "companion_metric", "companion_label",
+                     "companion_value"]
+
+
+def model_differences(per_dataset: pd.DataFrame, gains: pd.DataFrame, strong: list[str], config: dict,
+                      behaviour: pd.DataFrame, complete_utility) -> pd.DataFrame:
+    """Paired model-versus-model differences with percentile bootstrap intervals over datasets.
+
+    For each measure (utility on the strong predictors, each behaviour axis) and each pair of
+    components measured on the SAME complete dataset panel, the per-dataset difference
+    `a - b` is resampled over datasets; every pair uses the same seed, so intervals of
+    different pairs come from identical dataset draws. Only complete components take part.
+    """
+    from decisionlift.results.metrics import bootstrap_interval
+
+    columns = ["measure", "component_a", "component_b", "difference", "ci_low", "ci_high", "datasets",
+               "better", "resamples", "seed"]
+    panels = {}
+    if not gains.empty and strong:
+        matrix = gains[gains.predictor.isin(strong)].pivot(index=["component", "dataset"], columns="predictor",
+                                                           values="gain")
+        values = matrix.reindex(columns=strong).dropna().mean(axis=1).unstack("component")
+        keep = [c for c in values.columns if c in set(complete_utility)]
+        panels["utility"] = (values[keep], "higher", config.get("headline_interval", {}))
+    for name, axis in (config.get("axes") or {}).items():
+        measured = behaviour[(behaviour.axis == name) & (behaviour.status == "measured")].component
+        values = _axis_values(per_dataset, axis)
+        values = values[values.component.isin(set(measured))].pivot(index="dataset", columns="component",
+                                                                     values="value")
+        panels[name] = (values, axis.get("better", "higher"), config.get("interval", {}))
+    rows = []
+    for measure, (values, better, interval) in panels.items():
+        resamples, seed = int(interval.get("resamples", 2000)), int(interval.get("seed", 0))
+        names = sorted(values.columns)
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                pair = values[[a, b]].dropna()
+                diff = (pair[a] - pair[b]).to_numpy(float)
+                low, high = bootstrap_interval(diff, resamples=resamples, seed=seed)
+                rows.append({"measure": measure, "component_a": a, "component_b": b,
+                             "difference": float(diff.mean()) if len(diff) else np.nan, "ci_low": low,
+                             "ci_high": high, "datasets": len(diff), "better": better,
+                             "resamples": resamples, "seed": seed})
+    return pd.DataFrame(rows, columns=columns)
 
 
 def cost_table(records, config: dict) -> pd.DataFrame:
@@ -202,6 +261,15 @@ def models_table(records, gates, *, attestations=None) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=columns)
 
 
+def qualification(gates: pd.Series) -> str:
+    """One decision model's qualification from its component-gate statuses (worst first)."""
+    statuses = set(gates.dropna())
+    for status in ("not_accepted", "no_record", "self_reported"):
+        if status in statuses:
+            return status
+    return "verified" if statuses == {"accepted"} else "no_record"
+
+
 def site_per_dataset(per_dataset: pd.DataFrame, gains: pd.DataFrame, strong: list[str], behaviour_cfg: dict):
     """Compact per-dataset rows for the results page: the behaviour axes and the paired gain."""
     parts = []
@@ -262,20 +330,25 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
     leaderboard = pd.DataFrame({"component": pd.Series(decision_components, dtype=object)}).merge(
         table, on="component", how="left")
     if component_gates:
-        leaderboard["qualification"] = np.where(leaderboard.component.map(qualified).eq(True), "verified", "awaiting_review")
         gate_rows = models[models.kind.eq("decision")].set_index("component")[component_gates]
-        failed = gate_rows.eq("not_accepted").any(axis=1)
-        leaderboard.loc[leaderboard.component.isin(failed[failed].index), "qualification"] = "not_accepted"
+        leaderboard["qualification"] = leaderboard.component.map(gate_rows.apply(qualification, axis=1))
         if suite.headline:
-            leaderboard["observed_utility"] = leaderboard.component.map(observed.observed_utility)
-            leaderboard["score_review"] = np.where(leaderboard.component.map(reviewed).notna(), "verified",
-                np.where(leaderboard.observed_utility.notna(), "awaiting_review", "not_measured"))
-            waiting = leaderboard.utility.isna() & leaderboard.component.isin(observed.index)
-            for column in ("coverage_status", "datasets", "eligible_datasets"):
-                leaderboard.loc[waiting, column] = leaderboard.loc[waiting, "component"].map(observed[column])
-            leaderboard.loc[waiting, "strong_predictors_used"] = ""
-            show = leaderboard.qualification.eq("verified") & leaderboard.coverage_status.eq("complete")
-            leaderboard.loc[~show, "observed_utility"] = np.nan
+            # Coverage always describes the full observed panel (reviewed or not); only the
+            # ranked utility waits for review. A complete submission that passed its gates
+            # shows its observed utility labelled `pending_review`, never as `partial`.
+            for column in ("coverage_status", "datasets", "eligible_datasets", "observed_utility"):
+                leaderboard[column] = (leaderboard.component.map(observed[column]) if column in observed
+                                       else pd.Series(np.nan, index=leaderboard.index, dtype=object))
+            complete = leaderboard.coverage_status.eq("complete")
+            passing = leaderboard.qualification.isin(["verified", "self_reported"])
+            verified = leaderboard.component.map(reviewed).notna() & leaderboard.qualification.eq("verified")
+            leaderboard["score_review"] = np.select(
+                [verified & complete, complete & passing, complete, leaderboard.coverage_status.eq("partial")],
+                ["verified", "pending_review", "gate_not_passed", "partial"], "not_measured")
+            ranked = leaderboard.score_review.eq("verified")
+            leaderboard.loc[~ranked, ["utility", "ci_low", "ci_high"]] = np.nan
+            leaderboard.loc[~ranked, "strong_predictors_used"] = ""
+            leaderboard.loc[~leaderboard.score_review.isin(["verified", "pending_review"]), "observed_utility"] = np.nan
     axes = tuple((suite.behaviour.get("axes") or {}).keys())
     for axis in axes:
         values = behaviour[behaviour.axis == axis].set_index("component").value
@@ -302,6 +375,10 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
             "paired_gains": context["gains"], "metric_intervals": interval_table(records),
             "predictor_matrix": context["matrix"], "rank_agreement": context["rank_agreement"],
             "behaviour": behaviour, "cost": cost, "models": models,
+            "model_differences": model_differences(
+                per_dataset, context["gains"], context["strong_predictors"],
+                {**suite.behaviour, "headline_interval": suite.headline.get("interval", {})}, behaviour,
+                leaderboard.loc[leaderboard.utility.notna(), "component"]),
             "site_per_dataset": site_per_dataset(per_dataset, context["gains"], context["strong_predictors"],
                                                  suite.behaviour),
             "_sources": sources}
