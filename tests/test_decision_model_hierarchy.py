@@ -16,7 +16,7 @@ from decisionlift.core.interfaces import (
     HostedDecisionModel,
     OpenWeightDecisionModel,
 )
-from decisionlift.models.decision.hosted import credentials
+from decisionlift.models.decision.hosted import key_resolution as credentials
 
 
 def test_every_built_in_model_is_on_the_right_branch_and_access_is_derived():

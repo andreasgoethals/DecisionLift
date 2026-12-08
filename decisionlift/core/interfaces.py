@@ -108,7 +108,7 @@ def native_response(request, response: dict) -> dict:
 
 @dataclass(frozen=True)
 class CredentialSpec:
-    """Where a hosted model's API key may come from (resolution: `models.decision.hosted.credentials`).
+    """Where a hosted model's API key may come from (resolution: `models.decision.hosted.key_resolution`).
 
     `provider` names the standard variable `DECISIONLIFT_<PROVIDER>_API_KEY` and the key in
     the user secrets file (`DECISIONLIFT_SECRETS_FILE`). `env_var` is an optional

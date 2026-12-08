@@ -37,7 +37,7 @@ import urllib.request
 
 from decisionlift.core.interfaces import CredentialSpec
 from decisionlift.core.utils.serialization import canonical_json
-from decisionlift.models.decision.hosted.credentials import bearer_headers, resolve_api_key
+from decisionlift.models.decision.hosted.key_resolution import bearer_headers, resolve_api_key
 
 
 class HostedAPIError(RuntimeError):

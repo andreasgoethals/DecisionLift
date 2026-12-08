@@ -1,5 +1,5 @@
 """Jev credentials through the standard resolution of
-`decisionlift.models.decision.hosted.credentials`; never emit their value.
+`decisionlift.models.decision.hosted.key_resolution`; never emit their value.
 
 `TYPESAFE_API_KEY` keeps precedence, then `DECISIONLIFT_JEV_API_KEY`, the
 `DECISIONLIFT_SECRETS_FILE` entry and finally the owner's ignored local file (off-cluster).
@@ -7,8 +7,8 @@
 
 from decisionlift.core.interfaces import CredentialSpec
 from decisionlift.core.utils import paths
-from decisionlift.models.decision.hosted import credentials as _credentials
-from decisionlift.models.decision.hosted.credentials import (  # noqa: F401 (public names)
+from decisionlift.models.decision.hosted import key_resolution as _credentials
+from decisionlift.models.decision.hosted.key_resolution import (  # noqa: F401 (public names)
     CredentialFormatError,
     CredentialMissingError,
 )

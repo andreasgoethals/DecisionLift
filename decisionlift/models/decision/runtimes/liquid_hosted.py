@@ -36,7 +36,7 @@ from decisionlift.features.extraction.extraction import (
 from decisionlift.features.questions.provider import LIQUID_ULTRA, QUESTION_ID, semantic_question
 from decisionlift.features.questions.requests import IntendedRequest, require_nonempty_text
 from decisionlift.features.questions.templates import TEMPLATE_VERSION
-from decisionlift.models.decision.hosted import credentials as _credentials
+from decisionlift.models.decision.hosted import key_resolution as _credentials
 from decisionlift.models.decision.hosted.client import (  # noqa: F401 (historical names)
     HostedAPIError,
     HostedClient,

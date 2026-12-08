@@ -1,7 +1,7 @@
 """Jev 1.14.0 (Typesafe): hosted decision model `jev`, called through the TypeSafe API.
 
 Credentials: `TYPESAFE_API_KEY` takes precedence, then the standard resolution order of
-`decisionlift.models.decision.hosted.credentials` (the ignored `secrets/typesafe.local.json`
+`decisionlift.models.decision.hosted.key_resolution` (the ignored `secrets/typesafe.local.json`
 keeps working locally and is never transferred to VSC).
 """
 
