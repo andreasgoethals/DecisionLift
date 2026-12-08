@@ -38,13 +38,12 @@ def test_gate_migration_is_idempotent_keeps_values_and_installs_evidence(tmp_pat
     checksum = artifacts.sha256_file(receipt)
     monkeypatch.setattr(paths, "outputs_dir", lambda: outputs)
     suite = replace(suites.load(), name="toy", gates=("0",), evaluations=())
-    monkeypatch.setattr(suites, "load", lambda name=None: suite)
     root = tmp_path / "results"
     legacy = gate_record("toy", Provenance("unknown", {"0": 0}, "2026-10-30", ["1"],
                                            {"output/general/0/accepted_liquid.json": checksum}))
     store.write_record(legacy, root)
     lines = []
-    result = migrate.migrate("toy", root, collect=False, out=lines.append)
+    result = migrate.migrate(suite, root, collect=False, out=lines.append)
     assert result["statuses"] == {"superseded": 1} and not result["differing"]
     (path, migrated), = store.iter_records("toy", root)
     assert migrated.configurations == legacy.configurations
@@ -55,13 +54,13 @@ def test_gate_migration_is_idempotent_keeps_values_and_installs_evidence(tmp_pat
     assert (artifacts.evidence_dir("toy", root) / checksum).read_bytes() == receipt.read_bytes()
     assert not (root / "toy" / "superseded").exists()  # replaced files stay in Git history
     assert provenance_problems(migrated) == []
-    again = migrate.migrate("toy", root, collect=False, out=lines.append)
+    again = migrate.migrate(suite, root, collect=False, out=lines.append)
     assert again["statuses"] == {"unchanged": 1}
     # A missing original evidence file is reported and blocks the migration.
     store.write_record(legacy, root, supersede=True, archive=False)
     receipt.unlink()
     with pytest.raises(SystemExit, match="refused"):
-        migrate.migrate("toy", root, collect=False, out=lines.append)
+        migrate.migrate(suite, root, collect=False, out=lines.append)
 
 
 def test_numeric_identity_includes_renamed_and_moved_values():

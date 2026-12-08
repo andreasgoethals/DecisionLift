@@ -2,7 +2,7 @@
 
 A Group A experiment measures on the cluster and publishes one checksummed export per
 experiment (`study_export`). This module is the ONE writer of Group A score records: a fresh
-run and the migration of the historical exports (`decisionlift.results.migrate`) both call
+run and the migration of the historical exports (`decisionlift.results.migrate`, `decisionlift migrate`) both call
 `convert_a1`, `convert_a2` and `convert_a3`, so a rerun reproduces the committed records
 byte for byte apart from run-specific provenance.
 
@@ -517,4 +517,7 @@ def checked_export(converter):
             raise ValueError(f"Scientific export failed its score comparisons: {failed}")
         return records
 
+    # Local files behind the evidence keys of the records built (`{sha256: path}`), so the
+    # migration can install them in the suite bundle.
+    score.evidence = EVIDENCE
     return score

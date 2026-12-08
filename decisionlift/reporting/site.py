@@ -375,7 +375,7 @@ function drawProfile() {
         `${companion.companion_label || companion.companion_metric}: ${fmt(companion.companion_value, 3)}`);
   });
   const diffBody = document.getElementById("difference-body"); diffBody.innerHTML = "";
-  const diffs = D.model_differences.filter(r => r.component_a === model || r.component_b === model).map(r => {
+  const diffs = (D.model_differences || []).filter(r => r.component_a === model || r.component_b === model).map(r => {
     const flip = r.component_b === model;
     return { measure: r.measure, other: flip ? r.component_a : r.component_b, better: r.better, datasets: r.datasets,
       difference: flip ? -r.difference : r.difference, low: flip ? -r.ci_high : r.ci_low, high: flip ? -r.ci_low : r.ci_high };

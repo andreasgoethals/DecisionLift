@@ -427,6 +427,13 @@ def _collect(args) -> int:
     return 0
 
 
+def _migrate(args) -> int:
+    from decisionlift.results import migrate
+
+    migrate.migrate(suites.load(args.suite), Path(args.root), check=args.check, evidence_files=not args.no_evidence)
+    return 0
+
+
 def _fetch(args) -> int:
     from decisionlift.results import fetch
 
@@ -652,6 +659,11 @@ def parser() -> argparse.ArgumentParser:
     p = commands.add_parser("collect", help="rebuild summary tables from score records")
     p.add_argument("--suite", default=suites.DEFAULT)
     p.set_defaults(handler=_collect)
+    p = commands.add_parser("migrate", help="rewrite a suite's records into the native format (idempotent)")
+    p.add_argument("--suite", default=suites.DEFAULT)
+    p.add_argument("--check", action="store_true", help="compare and validate only; write nothing")
+    p.add_argument("--no-evidence", action="store_true", help="do not install evidence files in the bundle")
+    p.set_defaults(handler=_migrate)
     p = commands.add_parser("fetch", help="download and verify a published result bundle (huggingface_hub)")
     p.add_argument("--suite", default=suites.DEFAULT)
     p.add_argument("--artifacts", action="store_true", help="also fetch the content-addressed evidence and artifacts")

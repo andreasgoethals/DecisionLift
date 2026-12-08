@@ -35,7 +35,7 @@ Group A records are written by one native writer
 A2 and A3 export, together with the A2 meaning-swap receipts and request stores, is a checksummed
 evidence file. A1 consensus agreement is keyed by its fixed reference cohort
 (`consensus/<cohort>-<roster digest>`). Earlier records were converted by
-`python -m decisionlift.results.migrate --suite <suite>`. This command is idempotent and
+`python -m decisionlift migrate --suite <suite>`. This command is idempotent and
 refuses to write if any value differs. Git history keeps the replaced files.
 
 Metric ranges are declared in `decisionlift/results/metrics.py` (`METRIC_RANGES`) and checked

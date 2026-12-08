@@ -1,12 +1,14 @@
 """Rewrite the score records of a suite into the native record format, then rebuild summaries.
 
-    python -m decisionlift.results.migrate --suite decisionlift-v1 [--root results] [--check]
+    python -m decisionlift migrate --suite decisionlift-v1 [--check] [--no-evidence]
 
-What it does, in order:
+(The command lives in the CLI because `results` imports only `core`; evaluations are reached
+through the registry.) What it does, in order:
 
-1. Group A (A1, A2, A3): rebuilds every record with the ONE native writer
-   (`decisionlift.evaluations.A.score_exports`) from the verified exports, so a migrated
-   record is byte-for-byte what a fresh native conversion writes.
+1. Every evaluation with a `score_export` hook (Group A: A1, A2, A3) is rebuilt by its ONE
+   native writer (`decisionlift.evaluations.A.score_exports`) from the verified exports, so
+   a migrated record is exactly what a fresh native conversion writes. The hook lists the
+   local files behind its evidence keys in its `evidence` attribute.
 2. Every other record (gates, Group B): keeps its values; legacy `artifact_checksums` keys
    (`output/...` paths) become content-addressed bundle keys (`artifacts/evidence/sha256/<hash>`)
    once the file behind them is found with the recorded checksum. A gate record whose source
@@ -27,14 +29,11 @@ produce are reported and left in place. Group A needs the exports on this machin
 """
 from __future__ import annotations
 
-import argparse
 import math
 import re
-import sys
 from dataclasses import replace
 from pathlib import Path
 
-GROUP_A = ("A1", "A2", "A3")
 _HEX40 = re.compile(r"[0-9a-f]{40}")
 
 
@@ -164,26 +163,26 @@ def install_evidence(evidence: dict, suite: str, root: Path) -> int:
     return installed
 
 
-def migrate(suite_name: str, root: Path, *, check: bool = False, evidence_files: bool = True,
+def migrate(suite, root: Path, *, check: bool = False, evidence_files: bool = True,
             collect: bool = True, out=print) -> dict:
-    from decisionlift import suites
+    """Migrate the records of `suite` (a loaded `decisionlift.suites.Suite`) under `root`."""
     from decisionlift.core import registry
-    from decisionlift.evaluations.A import score_exports
     from decisionlift.results import store, summaries
     from decisionlift.results.schema import SchemaError, validate
 
-    suite = suites.load(suite_name)
     root = Path(root)
     current = dict(store.iter_records(suite.name, root))
     old = list(current.values())
     new, problems, evidence = [], [], {}
     for evaluation in (*suite.gates, *suite.evaluations):
         mine = [r for r in old if r.evaluation == evaluation]
-        if evaluation in GROUP_A and mine:
-            score_exports.EVIDENCE.clear()
-            built = registry.evaluation(evaluation).score_export(suite)
-            evidence.update(score_exports.EVIDENCE)
-            new.extend(built)
+        export = getattr(registry.evaluation(evaluation), "score_export", None)
+        if callable(export) and mine:
+            local = getattr(export, "evidence", None)
+            if local is not None:
+                local.clear()
+            new.extend(export(suite))
+            evidence.update(local or {})
         else:
             new.extend(convert_other(r, evidence, problems) for r in mine)
     for record in new:
@@ -217,19 +216,3 @@ def migrate(suite_name: str, root: Path, *, check: bool = False, evidence_files:
         out(f"summaries -> {summaries.collect(suite, root)}")
     return {**comparison, "statuses": statuses, "evidence": len(evidence), "stale": stale}
 
-
-def main(argv=None) -> int:
-    from decisionlift.results import store
-
-    parser = argparse.ArgumentParser(prog="python -m decisionlift.results.migrate", description=__doc__.split("\n")[0])
-    parser.add_argument("--suite", required=True)
-    parser.add_argument("--root", type=Path, default=None, help="score-record root (default: <checkout>/results)")
-    parser.add_argument("--check", action="store_true", help="compare and validate only; write nothing")
-    parser.add_argument("--no-evidence", action="store_true", help="do not install evidence files in the bundle")
-    args = parser.parse_args(argv)
-    migrate(args.suite, args.root or store.default_root(), check=args.check, evidence_files=not args.no_evidence)
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

@@ -200,7 +200,7 @@ const D = {models: [], behaviour: Object.keys(MEASURES).flatMap(axis => [
   {component:"b", axis, value:2, ci_low:1, ci_high:4}])};
 const document = {getElementById: () => ({value:"a"})};
 const fmt = String, label = String, color = () => "", extent = a => [Math.min(...a), Math.max(...a)];
-const scale = () => x => x, html = () => {};
+const scale = () => x => x, html = () => {}, note = () => {}, sortableTable = () => {};
 const el = (tag, attrs, parent, text) => {if (text) output.push(text); return {};};
 """
     result = subprocess.run([node, "-"], input=fixture + renderer + "\ndrawProfile(); console.log(JSON.stringify(output));",
