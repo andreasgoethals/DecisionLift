@@ -9,8 +9,15 @@ from decisionlift.core import registry
 from decisionlift.core.utils.paths import fold_predictions_dir
 
 
-def checksum_problems(record, cache: dict, *, required=False, evidence=None, checked_separately=()) -> tuple[list[str], int]:
-    """Verify installed evidence on DATA or PROJECT. Full suite verification requires it."""
+def checksum_problems(record, cache: dict, *, required=False, evidence=None, checked_separately=(),
+                      bundle=None) -> tuple[list[str], int]:
+    """Verify installed evidence. Full suite verification requires it.
+
+    A key under `artifacts/` is a path relative to the suite bundle (`bundle`, i.e.
+    `results/<suite>/`). Legacy `output/...` keys resolve against the output tier of this
+    checkout (DATA or PROJECT on the cluster). Any key whose file is absent falls back to
+    the content-addressed copy `evidence/<sha256>` when one is installed.
+    """
     from decisionlift.core.utils import paths
     from decisionlift.results import artifacts
 
@@ -18,7 +25,9 @@ def checksum_problems(record, cache: dict, *, required=False, evidence=None, che
     for name, expected in record.provenance.artifact_checksums.items():
         try:
             root = paths.REPO_ROOT
-            if paths.on_vsc() and isinstance(name, str) and name.startswith(paths.OUTPUT_DIR_NAME + "/"):
+            if isinstance(name, str) and name.startswith(artifacts.BUNDLE_ARTIFACTS + "/") and bundle is not None:
+                root = Path(bundle)
+            elif isinstance(name, str) and name.startswith(paths.OUTPUT_DIR_NAME + "/"):
                 # The signed records on DATA belong to the campaign, also when the job runs
                 # from a separately frozen worktree. Bulk output may live on PROJECT.
                 root = paths.outputs_dir().parent
@@ -135,7 +144,7 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
             record, cache, required=suite is not None,
             checked_separately={f["artifact"] for c in record.configurations if c.status == "ok"
                                 for f in c.per_fold if isinstance(f, dict) and "artifact" in f},
-            evidence=root / record.suite / "artifacts" / "evidence" / "sha256")
+            evidence=artifacts.evidence_dir(record.suite, root), bundle=store.suite_root(record.suite, root))
         problems += found
         checked += count
         spec = registry.evaluation(record.evaluation) if record.evaluation in evaluations else None

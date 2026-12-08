@@ -62,8 +62,9 @@ def verify(suite: str, *, root: Path, component: str | None = None,
     return verify_records(Path(root), suites.load(suite), component, artifacts, records_only=records_only)
 
 
-def publish_evidence(source, *, root, suite: str, name: str) -> dict[str, str]:
-    """Publish a file by its SHA-256 and return its score-record provenance mapping."""
+def publish_evidence(source, *, root, suite: str, name: str | None = None) -> dict[str, str]:
+    """Publish a file by its SHA-256 under `results/<suite>/artifacts/evidence/sha256/` and return
+    its score-record provenance mapping (key relative to the suite bundle)."""
     from decisionlift.results.artifacts import publish_evidence as publish
 
     return publish(source, root=root, suite=suite, name=name)

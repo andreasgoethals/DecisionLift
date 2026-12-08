@@ -329,12 +329,14 @@ def test_release_scores_append_verified_bias_and_preserve_originals(tmp_path, mo
         ScoreRecord,
     )
 
+    A, B = "a" * 64, "b" * 64
     old = ScoreRecord("A1", 1, "suite", Component("decision", "model", "frozen"), DatasetRef("D", "revision"),
                       (Configuration("profile", None, "joint", "ok", {"quality": 0.7}),), Cost(requests=20),
-                      Provenance("original-commit", {"run:A1": 1}, "original-date", ["first"], {"comparison.zip": "a"}))
+                      Provenance("original-commit", {"run:A1": 1}, "original-date", ["first"],
+                                 {f"artifacts/evidence/sha256/{A}": A}))
     all_data = replace(old, dataset=DatasetRef(store.ALL_DATASETS, "suite:fixture"))
     originals = [old, all_data]
-    comparison = {"decision_cohort": "open_weight", "sha256": "a"}
+    comparison = {"decision_cohort": "open_weight", "sha256": A}
     source = {"dataset_id": "D", "provider": "model"}
     fields = [{**source, "representation": "per_column", "group": group}
               for group in ("text_000", "text_001")]
@@ -348,7 +350,7 @@ def test_release_scores_append_verified_bias_and_preserve_originals(tmp_path, mo
         "coherence": pd.DataFrame([{**source, "representation": "joint", "group": "all_text",
                                     "coherence_inputs": 3, "mean_absolute_difference": 0.2}]),
     }
-    receipt = {"status": "verified_export", "comparison_sha256": "a", "sha256": "b", "schema": rb.SCHEMA,
+    receipt = {"status": "verified_export", "comparison_sha256": A, "sha256": B, "schema": rb.SCHEMA,
                "origin": "mindwell:12345", "path": str(tmp_path / "response_bias.zip"),
                "run": {"versions": {"A1": 1, rb.SECTION: config_version(rb.SECTION)}}}
     monkeypatch.setattr(rb, "read_export", lambda **_: ({}, {"status": "awaiting_export"}))
@@ -356,17 +358,19 @@ def test_release_scores_append_verified_bias_and_preserve_originals(tmp_path, mo
     monkeypatch.setattr(rb, "read_export", lambda **_: (tables, receipt))
     checks = []
     enriched, summary = _attach_a1_response_bias(originals, comparison, checks)
-    assert len(checks) == 4 and all(check["equal"] for check in checks)
+    assert len(checks) == 2 and all(check["equal"] for check in checks)
     assert summary is all_data and enriched.configurations[:1] == old.configurations
     assert old.merge(enriched) == enriched and enriched.cost == old.cost
     assert enriched.provenance.commit == old.provenance.commit and enriched.provenance.created == old.provenance.created
     assert enriched.provenance.job_ids == ["first", "12345"]
     assert enriched.provenance.versions[f"run:{rb.SECTION}"] == config_version(rb.SECTION)
-    assert set(enriched.provenance.artifact_checksums.values()) == {"a", "b"}
+    assert enriched.provenance.artifact_checksums == {f"artifacts/evidence/sha256/{A}": A,
+                                                      f"artifacts/evidence/sha256/{B}": B}
     metrics = {c.key: c.metrics for c in enriched.configurations}
     assert metrics["response_bias/calibration", None, "per_column"] == {"observed_rate": 0.5, "text_groups": 2}
-    assert metrics["response_bias/calibration/text_000", None, "per_column"]["rows"] == 99
-    assert metrics["response_bias/length_sensitivity/text_000", None, "per_column"]["spearman_length_scalar"] is None
+    # Per-field rows stay in the checksummed export; the record keeps only the summaries.
+    assert not any(arm.startswith("response_bias/calibration/") for arm, _, _ in metrics)
+    assert metrics["response_bias/length_sensitivity", None, "per_column"]["spearman_length_scalar"] == 0.3
     assert metrics["response_bias/coherence", None, "joint"]["coherence_inputs"] == 3
     with pytest.raises(ValueError, match="do not cover"):
         _attach_a1_response_bias([*originals, replace(old, dataset=DatasetRef("missing", "revision"))], comparison, [])

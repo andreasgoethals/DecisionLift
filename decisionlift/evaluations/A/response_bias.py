@@ -57,7 +57,7 @@ from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import digest, file_sha256
 from decisionlift.evaluations.common import study_export
 
-SCHEMA = "jevpfn.a1.response_bias.v1"
+SCHEMA = "decisionlift.a1.response_bias.v1"
 SECTION = "A1/response_bias"
 TABLES = ("inventory", "calibration", "length_sensitivity", "coherence")
 LEVELS = np.arange(-4, 5, dtype=float)
@@ -514,7 +514,7 @@ def analysis_identity(cfg: dict, section: dict) -> str:
     """Binds the A1 scope (roster, pins, cohort) and this section's settings and code."""
     from decisionlift.evaluations.A.comparison_report import analysis_identity as a1_identity
 
-    return digest({"schema": SCHEMA, "a1": a1_identity(cfg), "section": section,
+    return digest({"schema": study_export.identity_schema(SCHEMA), "a1": a1_identity(cfg), "section": section,
                    "analysis": versions("A1/response_bias")})
 
 

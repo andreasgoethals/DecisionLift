@@ -319,7 +319,7 @@ def _cell(args) -> int:
         records = _score_cells(evaluation, suite, names, args.dataset)
         if not records:
             raise SystemExit(f"No completed source measurements for {args.evaluation}/{args.component}/{args.dataset}")
-        _write_scores(records, evaluation, suite, names, args.dataset, Path(args.root), supersede=args.supersede)
+        _write_scores(records, evaluation, suite, names, args.dataset, Path(args.root), supersede=getattr(args, "supersede", False))
         return 0
     if (record.suite, record.evaluation, record.component.name, record.dataset.name) != (
         args.suite, args.evaluation, args.component, args.dataset
@@ -330,11 +330,13 @@ def _cell(args) -> int:
     if evaluation.group != "gates" and record.dataset.revision != registry.dataset(args.dataset).meta.revision:
         raise ValueError("The plug-in returned the wrong dataset revision")
     if any(c.status == "ok" for c in record.configurations):
-        evidence = Path(args.root) / suite.name / "artifacts" / "evidence" / "sha256"
-        problems, checked = _checksum_problems(record, {}, required=True, evidence=evidence)
+        from decisionlift.results.artifacts import evidence_dir
+
+        problems, checked = _checksum_problems(record, {}, required=True, evidence=evidence_dir(suite.name, Path(args.root)),
+                                               bundle=store.suite_root(suite.name, Path(args.root)))
         if problems or not checked:
             raise ValueError(f"Measured plug-in results need verifiable evidence: {problems}")
-    path, status = store.write_record(record, Path(args.root), supersede=args.supersede)
+    path, status = store.write_record(record, Path(args.root), supersede=getattr(args, "supersede", False))
     print(f"{status} {path}")
     return 0
 
@@ -407,7 +409,7 @@ def _score(args) -> int:
                 or record.dataset.name not in ((store.ALL_DATASETS,) if evaluation.group == "gates" else suite.datasets)):
             raise ValueError("The scorer returned a record outside the requested suite or evaluation")
     for record in records:
-        path, status = store.write_record(record, Path(args.root), supersede=args.supersede)
+        path, status = store.write_record(record, Path(args.root), supersede=getattr(args, "supersede", False))
         print(f"{status} {path}")
     print(f"{len(records)} score records from {source}")
     return 0
@@ -479,8 +481,12 @@ def _verify(args) -> int:
     if getattr(args, "responses", None):
         from decisionlift.results.response_release import verify_response_release
 
+        from decisionlift.results import store
+
+        if not args.suite:
+            raise SystemExit("Response verification requires --suite (its index is results/<suite>/response-index.json)")
         folder = Path(args.responses)
-        index = root / args.suite / "response-index.json" if args.suite else folder / "response-index.json"
+        index = store.response_index_path(args.suite, root)
         count = verify_response_release(index, folder)
         print(f"{count} response blocks verified against {index}")
         return 0

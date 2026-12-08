@@ -46,13 +46,17 @@ def verify_response_release(index: Path, directory: Path, *, components=None) ->
 
 
 def export_suite(suite, records: Path, destination: Path, databases: Path, *, components=None) -> dict:
-    """Append complete participants. Existing participants keep their released files and hashes."""
+    """Append complete participants. Existing participants keep their released files and hashes.
+
+    The index has ONE location, the tracked `results/<suite>/response-index.json` of the records
+    root; its folders are relative to `destination` (normally `results/<suite>/artifacts/responses`).
+    """
     components = None if components is None else set(components)
     if components == set():
         raise ValueError("Select at least one component to publish")
     destination = Path(destination).resolve()
-    index = destination / "response-index.json"
-    with file_lock(destination / ".locks" / "response-index.lock"):
+    index = store.response_index_path(suite.name, records)
+    with file_lock(store.lock_path(records, f"response-index-{suite.name}")):
         old = json.loads(index.read_text(encoding="utf-8")) if index.exists() else {}
         if old and (old.get("schema"), old.get("suite"), old.get("suite_version")) != (
                 "decisionlift.response-index/1", suite.name, suite.version):

@@ -22,7 +22,7 @@ from decisionlift.core.utils.serialization import digest, file_sha256
 from decisionlift.evaluations.A.geometry import check_geometry_cells
 from decisionlift.evaluations.common import study_export
 
-SCHEMA = "jevpfn.rq1c.export.v2"
+SCHEMA = "decisionlift.a3.geometry.v2"
 TABLES = ("sources", "comparisons", "encoder_references", "coverage")
 
 
@@ -73,7 +73,7 @@ def collect(root: Path, *, members=None) -> dict[str, pd.DataFrame]:
 def analysis_identity(cfg: dict, cohort=None) -> str:
     from decisionlift.evaluations.common.cohorts import cohort_record
 
-    return digest({"geometry": cfg, "schema": SCHEMA, **cohort_record(cohort), "code": versions("A3")})
+    return digest({"geometry": cfg, "schema": study_export.identity_schema(SCHEMA), **cohort_record(cohort), "code": versions("A3")})
 
 
 def check_export_coverage(tables, dataset_fields, cfg, members):

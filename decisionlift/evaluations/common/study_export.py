@@ -25,6 +25,27 @@ from decisionlift.core.utils.serialization import digest, file_sha256
 #: Well under the 200 MB transfer target; a larger export is refused, not truncated.
 MAX_EXPORT_BYTES = 150 * 1024 * 1024
 AWAITING = "awaiting_export"
+#: Export schemas written before the framework was named, mapped to their current names.
+#: Writers emit the current name; readers accept both, so historical exports stay readable.
+#: Configuration identities keep hashing the original label (`identity_schema`), so renaming
+#: never changes a scientific identity.
+SCHEMA_ALIASES = {
+    "jevpfn.rq1a.report.v2": "decisionlift.a1.report.v2",
+    "jevpfn.a1.response_bias.v1": "decisionlift.a1.response_bias.v1",
+    "jevpfn.rq1b.export.v5": "decisionlift.a2.robustness.v5",
+    "jevpfn.rq1c.export.v2": "decisionlift.a3.geometry.v2",
+}
+
+
+def canonical_schema(name):
+    """The current name of an export schema (legacy `jevpfn.*` names map to `decisionlift.*`)."""
+    return SCHEMA_ALIASES.get(name, name)
+
+
+def identity_schema(name: str) -> str:
+    """The label a configuration identity hashes: the original name of a renamed schema."""
+    legacy = {current: old for old, current in SCHEMA_ALIASES.items()}
+    return legacy.get(name, name)
 
 
 def require_mindwell_cpu(study: str) -> None:
@@ -82,7 +103,7 @@ def read_export(target, *, schema: str, tables, identity: str | None = None):
         meta = json.loads(archive.read("manifest.json"))
         found = {"path": str(target), **file_identity(target), "schema": meta.get("schema"),
                  "origin": meta.get("origin"), "created_utc": meta.get("created_utc")}
-        if meta.get("schema") != schema:
+        if canonical_schema(meta.get("schema")) != canonical_schema(schema):
             return {}, {**found, "status": "superseded_schema", "expected_schema": schema}
         receipt = meta.pop("receipt_sha256")
         names = ["manifest.json", *(f"{table}.parquet" for table in tables)]

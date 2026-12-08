@@ -1,18 +1,43 @@
-"""Score verified Group A exports, preserving their source tables and checking the reported numbers."""
+"""The native Group A score writer: score records from the verified A1, A2 and A3 exports.
+
+A Group A experiment measures on the cluster and publishes one checksummed export per
+experiment (`study_export`). This module is the ONE writer of Group A score records: a fresh
+run and the migration of the historical exports (`decisionlift.results.migrate`) both call
+`convert_a1`, `convert_a2` and `convert_a3`, so a rerun reproduces the committed records
+byte for byte apart from run-specific provenance.
+
+Native record format (evaluation version 1):
+
+* configurations hold per-dataset SUMMARIES only (one value per model, dataset and
+  configuration); the export rows they summarise stay in the export, identified by its
+  SHA-256 in `provenance.artifact_checksums` under its content-addressed bundle path
+  `artifacts/evidence/sha256/<digest>`;
+* `provenance.commit` is the 40-hex revision of the exporting job (for an export written
+  before jobs recorded it: the revision recovered in `historical_sources.yaml`, marked
+  `provenance.origin = historical_conversion`), `provenance.dirty` the job's recorded
+  working-tree state (absent when the job did not record it);
+* export schema names are the current `decisionlift.*` names (`study_export.canonical_schema`);
+* A1 consensus agreement is leave-one-out over a fixed cohort, so its configuration key
+  names that cohort and roster digest (`consensus/<cohort>-<digest>`): adding a model creates
+  a new configuration instead of silently changing the existing values;
+* per-dataset percentile-bootstrap intervals (`ci`) are computed from request-level data
+  where it is part of the evidence (A2 meaning swap); fixed seeds make them reproducible.
+"""
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from dataclasses import replace
-from math import sqrt
 from pathlib import Path
-from statistics import NormalDist
 
 import numpy as np
 import pandas as pd
 
 from decisionlift.core import registry
 from decisionlift.core.utils.serialization import digest
+from decisionlift.evaluations.common.study_export import canonical_schema
 from decisionlift.results import store
+from decisionlift.results.artifacts import evidence_key
 from decisionlift.results.schema import (
     Component,
     Configuration,
@@ -21,6 +46,12 @@ from decisionlift.results.schema import (
     Provenance,
     ScoreRecord,
 )
+
+#: Local files behind the evidence keys of the records built in this process
+#: (`{sha256: path}`), so a caller can install them in the suite bundle.
+EVIDENCE: dict[str, Path] = {}
+#: Fixed seed and draws of the per-dataset request bootstrap.
+INTERVAL = {"resamples": 2000, "seed": 0}
 
 
 def _num(value):
@@ -36,105 +67,15 @@ def _num(value):
     return None
 
 
-def _text(value):
-    if isinstance(value, np.ndarray):  # array-valued cells (A2 effects): NaN-safe float lists
-        return [None if not np.isfinite(v) else float(v) for v in value.astype(float)]
-    if value is None or (isinstance(value, float) and np.isnan(value)):
-        return None
-    if isinstance(value, (np.integer, np.floating, np.bool_)):
-        return value.item()
-    return value if isinstance(value, (str, int, float, bool)) else str(value)
-
-
 def _is_numeric(series: pd.Series) -> bool:
     return pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series)
 
 
-def flip_interval(table: str, metrics: dict) -> dict:
-    """Wilson interval for one variant's observed flip probability among unique-argmax requests."""
-    if table not in {"effects", "mode_effects"}:
-        return {}
-    n = metrics.get("unique_argmax_pairs")
-    rate = metrics.get("flip_rate")
-    if n in (None, 0) and rate is None:
-        return {}
-    if (n is None or n != int(n) or n <= 0 or rate is None or not 0 <= rate <= 1
-            or abs(n * rate - round(n * rate)) > 1e-6):
-        raise ValueError(f"{table}: flip rate and eligible request count disagree")
-    z = NormalDist().inv_cdf(0.975)
-    denominator = 1 + z * z / n
-    center = (rate + z * z / (2 * n)) / denominator
-    width = z * sqrt(rate * (1 - rate) / n + z * z / (4 * n * n)) / denominator
-    return {"flip_rate": {"lower": 0.0 if rate == 0 else max(0.0, center - width),
-                          "upper": 1.0 if rate == 1 else min(1.0, center + width),
-                          "level": 0.95, "method": "wilson", "unit": "eligible_request"}}
-
-
-class Codec:
-    """Bind each numeric measurement to an exact row of its checksummed source table."""
-
-    def __init__(self, table: str, component_column: str, dataset_column: str, arm, feature_set=None):
-        self.table, self.component_column, self.dataset_column = table, component_column, dataset_column
-        self.arm, self.feature_set = arm, feature_set
-
-    def encode(self, frame: pd.DataFrame):
-        frame = frame.reset_index(drop=True)
-        numeric = [c for c in frame.columns if _is_numeric(frame[c])]
-        for i, row in enumerate(frame.to_dict("records")):
-            source = {"table": self.table, "row": i,
-                      "sha256": digest({name: _text(value) for name, value in row.items()})}
-            metrics = {c: _num(row[c]) for c in numeric}
-            arm = self.arm(row)
-            feature_set = self.feature_set(row) if self.feature_set else None
-            yield (row[self.component_column], row[self.dataset_column]), Configuration(
-                arm=arm, predictor=None, feature_set=feature_set, status="ok", metrics=metrics,
-                source=source, ci=flip_interval(self.table, metrics))
-
-    def decode(self, records, source_frame: pd.DataFrame) -> pd.DataFrame:
-        columns, dtypes = source_frame.columns, source_frame.dtypes
-        source_rows = source_frame.to_dict("records")
-        numeric = [name for name in columns if _is_numeric(source_frame[name])]
-        rows = []
-        seen = set()
-        for record in records:
-            for c in record.configurations:
-                if c.source is not None and c.source["table"] == self.table:
-                    pos = c.source["row"]
-                    if pos in seen or not 0 <= pos < len(source_rows):
-                        raise ValueError(f"{self.table}: invalid or duplicate source row {pos}")
-                    seen.add(pos)
-                    original = source_rows[pos]
-                    if (digest({k: _text(v) for k, v in original.items()}) != c.source["sha256"]
-                            or (original[self.component_column], original[self.dataset_column]) !=
-                               (record.component.name, record.dataset.name)
-                            or c.arm != self.arm(original)
-                            or c.feature_set != (self.feature_set(original) if self.feature_set else None)
-                            or c.metrics != {name: _num(original[name]) for name in numeric}
-                            or (c.ci and c.ci != flip_interval(self.table, c.metrics))):
-                        raise ValueError(f"{self.table}: score or source row {pos} differs from its export")
-                    rows.append((pos, {**original, **c.metrics}))
-                    continue
-                if not c.per_fold or not isinstance(c.per_fold[0], dict) or c.per_fold[0].get("source") != self.table:
-                    continue
-                entry = dict(c.per_fold[0])
-                position, booleans, arrays = entry.pop("row"), entry.pop("_bool"), entry.pop("_array")
-                entry.pop("source")
-                row = {**entry, **c.metrics}
-                for name in booleans:
-                    row[name] = bool(row[name]) if row[name] is not None else None
-                for name in arrays:
-                    row[name] = np.array([np.nan if v is None else v for v in row[name]], dtype=float)
-                rows.append((position, row))
-        rows.sort(key=lambda item: item[0])
-        frame = pd.DataFrame([r for _, r in rows], columns=list(columns))
-        for column in columns:
-            if pd.api.types.is_bool_dtype(dtypes[column]):
-                frame[column] = frame[column].astype(bool)
-            elif _is_numeric(pd.Series(dtype=dtypes[column])):
-                frame[column] = pd.to_numeric(frame[column]).astype(dtypes[column]) \
-                    if pd.api.types.is_integer_dtype(dtypes[column]) and frame[column].notna().all() \
-                    else pd.to_numeric(frame[column])
-        return frame
+def _evidence(checksum: str, path) -> dict[str, str]:
+    """The `artifact_checksums` entry of one evidence file, remembering where it lives locally."""
+    if path is not None:
+        EVIDENCE[checksum] = Path(path)
+    return {evidence_key(checksum): checksum}
 
 
 def assert_equal(name: str, original, rebuilt, results: list) -> None:
@@ -160,39 +101,52 @@ def _sort(frame: pd.DataFrame) -> pd.DataFrame:
     return frame.sort_index() if not isinstance(frame.index, pd.RangeIndex) else frame
 
 
-# =============================================================================================
-# step: records (A1, A2, A3)
-# =============================================================================================
+def export_provenance(evaluation: str, receipt: dict, versions: dict) -> Provenance:
+    """Provenance of records converted from one verified export (never an unknown commit)."""
+    from decisionlift.core.utils.config import load_yaml
+
+    run = receipt.get("run") or {}
+    evidence = load_yaml("historical_sources")["exports"].get(receipt["sha256"], {})
+    if evidence and (evidence["evaluation"], evidence["origin"]) != (evaluation, receipt.get("origin")):
+        raise ValueError("Historical source evidence belongs to a different export job")
+    known_commit = evidence.get("export_commit") or evidence.get("dataset_compute_commit")
+    if known_commit and run.get("commit") not in (None, known_commit):
+        raise ValueError("Recorded Git revision differs from the native export evidence")
+    commit = str(run.get("commit") or known_commit or "")
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ValueError(f"{evaluation} export {receipt['sha256']} identifies no source commit; "
+                         "record it in config/general/4_synthesis/historical_sources.yaml")
+    source_versions = {key: evidence[key] for key in ("source_sha256", "dataset_compute_commit") if key in evidence}
+    return Provenance(
+        commit=commit,
+        versions={**versions, "export_schema": canonical_schema(receipt["schema"]), **source_versions,
+                  **{f"run:{k}": v for k, v in (run.get("versions") or {}).items()}},
+        created=receipt["created_utc"], job_ids=[str(receipt.get("origin", "")).rpartition(":")[2]],
+        artifact_checksums=_evidence(receipt["sha256"], receipt.get("path")),
+        dirty=run["dirty"] if isinstance(run.get("dirty"), bool) else None,
+        origin="historical_conversion" if evidence else "native")
+
+
 class Builder:
     """Collects configurations per (kind, component, dataset) and builds score records."""
 
-    def __init__(self, suite: str, evaluation: str, receipt: dict, export_relative: str):
+    def __init__(self, suite: str, evaluation: str, receipt: dict):
         self.suite, self.evaluation = suite, evaluation
         self.version = registry.evaluation(evaluation).version()
-        from decisionlift.core.utils.config import load_yaml
-
-        run = receipt.get("run") or {}
-        evidence = load_yaml("historical_sources")["exports"].get(receipt["sha256"], {})
-        if evidence and (evidence["evaluation"], evidence["origin"]) != (evaluation, receipt.get("origin")):
-            raise ValueError("Historical source evidence belongs to a different export job")
-        known_commit = evidence.get("export_commit")
-        if known_commit and run.get("commit") not in (None, known_commit):
-            raise ValueError("Recorded Git revision differs from the native export evidence")
-        source_versions = {key: evidence[key] for key in ("source_sha256", "dataset_compute_commit") if key in evidence}
-        self.provenance = Provenance(
-            commit=str(run.get("commit") or known_commit or "unknown"),
-            versions={evaluation: self.version, "export_schema": receipt["schema"], **source_versions,
-                      **{f"run:{k}": v for k, v in (run.get("versions") or {}).items()}},
-            created=receipt["created_utc"], job_ids=[str(receipt.get("origin", "")).rpartition(":")[2]],
-            artifact_checksums={export_relative: receipt["sha256"]})
+        self.provenance = export_provenance(evaluation, receipt, {evaluation: self.version})
         self.items: dict = defaultdict(list)
 
     def add(self, kind: str, component: str, dataset: str, configuration: Configuration) -> None:
         self.items[(kind, component, dataset)].append(configuration)
 
-    def add_codec(self, kind: str, codec: Codec, frame: pd.DataFrame) -> None:
-        for (component, dataset), configuration in codec.encode(frame):
-            self.add(kind, component, dataset, configuration)
+    def add_rows(self, kind, frame, arm, feature_set=None, *, component="provider", dataset="dataset_id", drop=()):
+        """One configuration per row of a table with one row per component and dataset (and key)."""
+        numeric = [c for c in frame.columns if _is_numeric(frame[c]) and c not in drop]
+        for row in frame.to_dict("records"):
+            self.add(kind, row[component], row[dataset], Configuration(
+                arm=arm(row) if callable(arm) else arm, predictor=None,
+                feature_set=feature_set(row) if callable(feature_set) else feature_set, status="ok",
+                metrics={c: _num(row[c]) for c in numeric}))
 
     def records(self, cost: dict | None = None) -> list[ScoreRecord]:
         datasets = registry.datasets()
@@ -216,16 +170,6 @@ class Builder:
         return out
 
 
-def export_relative(path: str) -> str:
-    from decisionlift.core.utils import paths
-
-    absolute = Path(path).resolve()
-    for base in (paths.outputs_dir().resolve().parent, paths.large_outputs_dir().resolve().parent, paths.REPO_ROOT):
-        if absolute.is_relative_to(base):
-            return absolute.relative_to(base).as_posix()
-    return absolute.as_posix()
-
-
 def _metric_configs(builder, frame, arm, feature_set, *, dataset_column="dataset_id", metric_column="metric",
                     value_column="value"):
     """Per-dataset summary configurations: one per (provider, dataset), metrics by name."""
@@ -237,13 +181,25 @@ def _metric_configs(builder, frame, arm, feature_set, *, dataset_column="dataset
                                                                  status="ok", metrics=metrics, per_fold=[], ci={}))
 
 
-def _records_by_component(records) -> dict:
-    return {(r.component.kind, r.component.name, r.dataset.name): r for r in records}
+def consensus_arm(receipt: dict) -> str:
+    """`consensus/<cohort>-<roster digest>`: the leave-one-out reference set of A1 agreement."""
+    return f"consensus/{receipt['decision_cohort']}-{digest(receipt['decision_model_versions'])[:16]}"
+
+
+def _stored(records, arm, feature_set=None, prefix=False):
+    """Long table (provider, dataset_id, arm, metric, value) of stored summary configurations."""
+    rows = [{"provider": r.component.name, "dataset_id": r.dataset.name, "arm": c.arm, "feature_set": c.feature_set,
+             "metric": m, "value": v}
+            for r in records for c in r.configurations
+            if (c.arm.startswith(arm) if prefix else c.arm == arm) and (feature_set is None or c.feature_set == feature_set)
+            for m, v in c.metrics.items()]
+    return pd.DataFrame(rows, columns=["provider", "dataset_id", "arm", "feature_set", "metric", "value"]).assign(
+        value=lambda t: pd.to_numeric(t.value))
 
 
 def convert_a1(suite, checks: list) -> list[ScoreRecord]:
     from decisionlift.evaluations.A import comparison_report as report
-    from decisionlift.evaluations.A import group_a, zero_shot
+    from decisionlift.evaluations.A import group_a
     from decisionlift.evaluations.common.cohorts import cohort_record
 
     roster = cohort_record()["decision_roster"]
@@ -252,13 +208,16 @@ def convert_a1(suite, checks: list) -> list[ScoreRecord]:
         raise SystemExit(f"A1 export is not verified: {receipt['status']}")
     shape, loo = result.table("output_shape"), result.table("loo_consensus")
     quality, reliability = result.table("quality"), result.table("reliability")
-    distributions, inventory, profile = result.table("distributions"), result.table("inventory"), result.table("model_profile")
-    builder = Builder(suite.name, "A1", receipt, export_relative(receipt["path"]))
+    distributions, profile = result.table("distributions"), result.table("model_profile")
+    builder = Builder(suite.name, "A1", receipt)
 
+    consensus = consensus_arm(receipt)
     values = group_a.a1_profile_values(shape, loo, quality, reliability)
-    _metric_configs(builder, values, "profile", "joint")
+    _metric_configs(builder, values[values.metric.ne("consensus_agreement")], "profile", "joint")
     per_column = group_a.a1_dataset_values(shape, loo, pd.DataFrame(), mode="per_column")
-    _metric_configs(builder, per_column, "profile", "per_column")
+    _metric_configs(builder, per_column[per_column.metric.ne("consensus_agreement")], "profile", "per_column")
+    for mode, table in (("joint", values), ("per_column", per_column)):
+        _metric_configs(builder, table[table.metric.eq("consensus_agreement")], consensus, mode)
     shift = group_a.mode_shift_by_dataset(shape).assign(metric="normalized_entropy_joint_minus_per_column")
     _metric_configs(builder, shift, "mode_shift", None)
     preference = group_a.answer_preference(distributions, shape)
@@ -268,12 +227,10 @@ def convert_a1(suite, checks: list) -> list[ScoreRecord]:
     calibration = pd.concat([descriptive[["provider", "dataset_id", "metric", "value"]],
                              overconfidence[["provider", "dataset_id", "metric", "value"]]], ignore_index=True)
     _metric_configs(builder, calibration, "calibration", "joint")
-    quality_codec = Codec("quality", "provider", "dataset_id", lambda r: f"quality/{r['metric']}")
-    builder.add_codec("decision", quality_codec, quality)
-    inventory_codec = Codec("inventory", "provider", "dataset_id", lambda r: "inventory", lambda r: r["representation"])
-    builder.add_codec("decision", inventory_codec, inventory)
-    profile_all = profile.assign(dataset_id=store.ALL_DATASETS)
-    builder.add_codec("decision", Codec("model_profile", "provider", "dataset_id", lambda r: "model_profile"), profile_all)
+    scored = quality[quality.status.eq("descriptive")]
+    if scored.duplicated(["provider", "dataset_id", "metric"]).any():
+        raise ValueError("A1 quality has several values for one model, dataset and metric")
+    _metric_configs(builder, scored, "quality", "joint")
     cost = {}
     for row in profile.to_dict("records"):
         hours = _num(row.get("successful_gpu_hours"))
@@ -292,55 +249,43 @@ def convert_a1(suite, checks: list) -> list[ScoreRecord]:
                                  "tokens": None, "hardware": row.get("hardware", "b200")}
     records = builder.records(cost)
 
-    # -- recompute every A1 headline number from the records -------------------------------
-    def summary_long(arm, feature_set):
-        rows = [{"provider": r.component.name, "dataset_id": r.dataset.name, "metric": m, "value": v}
-                for r in records for c in r.configurations if c.arm == arm and c.feature_set == feature_set
-                for m, v in c.metrics.items()]
-        return pd.DataFrame(rows).assign(value=lambda t: pd.to_numeric(t.value))
-
-    rebuilt_values = summary_long("profile", "joint")
+    # -- recompute every A1 headline number from the stored summaries ---------------------
     original = values.groupby(["provider", "metric"]).value.median().unstack("metric")
+    rebuilt_values = pd.concat([_stored(records, "profile", "joint"), _stored(records, consensus, "joint")])
     rebuilt = rebuilt_values.groupby(["provider", "metric"]).value.median().unstack("metric")
     assert_equal("A1 profile medians per model (section 3)", _sort(original), _sort(rebuilt), checks)
     original = shift.groupby("provider").value.median()
-    rebuilt = summary_long("mode_shift", None).groupby("provider").value.median()
+    rebuilt = _stored(records, "mode_shift").groupby("provider").value.median()
     assert_equal("A1 median joint minus per-column entropy (section 4)", original.sort_index(), rebuilt.sort_index(), checks)
     original = preference.pivot_table(index=["metric", "dataset_id"], columns="provider", values="value").round(3)
-    rebuilt = summary_long("answer_preference", "joint").pivot_table(index=["metric", "dataset_id"], columns="provider",
-                                                                     values="value").round(3)
+    rebuilt = _stored(records, "answer_preference", "joint").pivot_table(index=["metric", "dataset_id"],
+                                                                         columns="provider", values="value").round(3)
     assert_equal("A1 answer preference per dataset and model (section 4)", _sort(original), _sort(rebuilt), checks)
-    rebuilt_quality = quality_codec.decode(records, quality)
-    assert_equal("A1 quality table rebuilt row for row", quality.reset_index(drop=True), rebuilt_quality, checks)
-    assert_equal("A1 stand-alone score summary (section 5)", zero_shot.summary_table(quality),
-                 zero_shot.summary_table(rebuilt_quality), checks)
     assert_equal("A1 every stand-alone score (section 5)",
-                 quality.pivot_table(index=["dataset_id", "metric"], columns="provider", values="value").round(4),
-                 rebuilt_quality.pivot_table(index=["dataset_id", "metric"], columns="provider", values="value").round(4),
-                 checks)
+                 scored.pivot_table(index=["dataset_id", "metric"], columns="provider", values="value").round(4),
+                 _stored(records, "quality", "joint").pivot_table(index=["dataset_id", "metric"], columns="provider",
+                                                                  values="value").round(4), checks)
     gap = overconfidence.pivot_table(index="dataset_id", columns="provider", values="value").round(4)
-    calib = summary_long("calibration", "joint")
+    calib = _stored(records, "calibration", "joint")
     rebuilt_gap = calib[calib.metric.eq("overconfidence")].pivot_table(index="dataset_id", columns="provider",
                                                                        values="value").round(4)
     assert_equal("A1 mean confidence minus accuracy (section 5)", _sort(gap), _sort(rebuilt_gap), checks)
-    rebuilt_inventory = inventory_codec.decode(records, inventory)
-    assert_equal("A1 feature inventory rebuilt row for row", inventory.reset_index(drop=True), rebuilt_inventory, checks)
-
-    def blocks(table):
-        return (table.assign(available=table.status.eq("available")).groupby("provider", sort=True)["available"]
-                .agg(["sum", "size"]))
-    assert_equal("A1 complete feature blocks per model (section 1)", blocks(inventory), blocks(rebuilt_inventory), checks)
-    profile_codec = Codec("model_profile", "provider", "dataset_id", lambda r: "model_profile")
-    rebuilt_profile = profile_codec.decode(records, profile_all).drop(columns="dataset_id")
-    assert_equal("A1 model profile incl. GPU-hours per 1,000 requests (section 2)", profile.reset_index(drop=True),
-                 rebuilt_profile, checks)
+    stored_profile = pd.DataFrame([{"provider": r.component.name, **c.metrics} for r in records
+                                   for c in r.configurations if c.arm == "compute"]).set_index("provider")
+    assert_equal("A1 GPU-hours per 1,000 requests (section 2)",
+                 profile.set_index("provider").gpu_hours_per_1000_requests.sort_index().astype(float),
+                 stored_profile.gpu_hours_per_1000_requests.sort_index().astype(float), checks)
     missing = sorted(set(roster) - {r.component.name for r in records})
     checks.append({"check": "A1 cohort members with records", "equal": not missing, "missing": missing})
     return _attach_a1_response_bias(records, receipt, checks)
 
 
 def _attach_a1_response_bias(records, comparison, checks):
-    """Append verified native measurements to their existing model/dataset A1 records."""
+    """Append verified native response-bias summaries to their model/dataset A1 records.
+
+    Joint requests and the joint-versus-column coherence have one row per model and dataset;
+    per-column measurements give each available text field equal weight within a dataset.
+    """
     from decisionlift.core.provenance import config_version
     from decisionlift.evaluations.A import response_bias
     from decisionlift.evaluations.common.study_export import AWAITING
@@ -356,57 +301,63 @@ def _attach_a1_response_bias(records, comparison, checks):
             or run_versions.get(section) != config_version(section) or run_versions.get("A1") != config_version("A1")):
         raise ValueError("A1 response-bias measurements lack matching native, comparison and section provenance")
 
-    additions, codecs = defaultdict(list), {}
+    additions, covered = defaultdict(list), set()
     for table in response_bias.TABLES:
         frame = frames[table]
         name = f"response_bias/{table}"
-
-        def arm(row, name=name):
-            if row["representation"] == "per_column" and "group" in row:
-                return f"{name}/{row['group']}"
-            return name
-
-        codec = Codec(name, "provider", "dataset_id", arm, lambda row: row["representation"])
-        codecs[table] = codec
-        for key, configuration in codec.encode(frame):
-            additions[key].append(configuration)
-        if table in ("calibration", "length_sensitivity") and not frame.empty:
-            # Keep each field's raw rows and population counts above. Across fields the
-            # study gives each available field equal weight within a dataset and model.
-            measures = [c for c in frame if _is_numeric(frame[c]) and c not in {"rows", "unique_inputs"}]
-            columns = frame[frame.representation.eq("per_column")]
-            for key, fields in columns.groupby(["provider", "dataset_id"], sort=False):
-                means = {metric: _num(value) for metric, value in fields[measures].mean().items()}
-                additions[key].append(Configuration(arm=name, predictor=None, feature_set="per_column",
-                                                     status="ok", metrics={**means, "text_groups": len(fields)}))
+        covered |= set(zip(frame.provider, frame.dataset_id))
+        if table == "inventory" or frame.empty:
+            continue
+        measures = [c for c in frame if _is_numeric(frame[c])]
+        whole = frame[frame.representation.ne("per_column")]
+        if whole.duplicated(["provider", "dataset_id", "representation"]).any():
+            raise ValueError(f"A1 {name} has several rows for one model, dataset and request mode")
+        for row in whole.to_dict("records"):
+            additions[(row["provider"], row["dataset_id"])].append(Configuration(
+                arm=name, predictor=None, feature_set=row["representation"], status="ok",
+                metrics={m: _num(row[m]) for m in measures}))
+        columns = frame[frame.representation.eq("per_column")]
+        means = [m for m in measures if m not in {"rows", "unique_inputs"}]
+        for key, fields in columns.groupby(["provider", "dataset_id"], sort=False):
+            averaged = {metric: _num(value) for metric, value in fields[means].mean().items()}
+            additions[key].append(Configuration(arm=name, predictor=None, feature_set="per_column",
+                                                status="ok", metrics={**averaged, "text_groups": len(fields)}))
     expected = {(r.component.name, r.dataset.name) for r in records if r.dataset.name != store.ALL_DATASETS}
-    if set(additions) != expected:
+    if covered != expected:
         raise ValueError("A1 response-bias measurements do not cover the original model and dataset panel")
 
     result = []
-    artifact = export_relative(receipt["path"])
+    artifact = _evidence(receipt["sha256"], receipt.get("path"))
     for record in records:
         extra = additions.get((record.component.name, record.dataset.name))
         if extra:
             old = record.provenance
+            run = receipt.get("run") or {}
             provenance = replace(old, versions={**old.versions, f"run:{section}": run_versions[section],
-                                                f"{section}:export_schema": receipt["schema"],
-                                                **({f"{section}:commit": receipt["run"]["commit"]}
-                                                   if (receipt.get("run") or {}).get("commit") else {})},
+                                                f"{section}:export_schema": canonical_schema(receipt["schema"]),
+                                                **({f"{section}:commit": run["commit"]} if run.get("commit") else {})},
                                  job_ids=list(dict.fromkeys([*old.job_ids, job])),
-                                 artifact_checksums={**old.artifact_checksums, artifact: receipt["sha256"]})
+                                 artifact_checksums={**old.artifact_checksums, **artifact})
             record = replace(record, configurations=(*record.configurations, *extra), provenance=provenance)
         result.append(record)
-    for table, codec in codecs.items():
-        original = frames[table]
-        assert_equal(f"A1 response bias {table} rebuilt row for row", original.reset_index(drop=True),
-                     codec.decode(result, original), checks)
+    for table in ("calibration", "length_sensitivity"):
+        frame = frames[table]
+        if frame.empty:
+            continue
+        measures = [c for c in frame if _is_numeric(frame[c]) and c not in {"rows", "unique_inputs"}]
+        original = (frame[frame.representation.eq("per_column")].groupby(["provider", "dataset_id"])[measures]
+                    .mean().round(10).sort_index())
+        stored = _stored(result, f"response_bias/{table}", "per_column")
+        rebuilt = (stored[stored.metric.isin(measures)].pivot_table(index=["provider", "dataset_id"], columns="metric",
+                                                                    values="value", dropna=False)
+                   .reindex(columns=measures).round(10).sort_index())
+        rebuilt.columns.name = None
+        assert_equal(f"A1 response bias {table}: equal-field means per dataset", original, rebuilt, checks)
     return result
 
 
 def convert_a2(suite, checks: list) -> list[ScoreRecord]:
     from decisionlift.evaluations.A import group_a, study_reports
-    from decisionlift.evaluations.A.robustness import A2_VARIANT_FACTOR
     from decisionlift.evaluations.common.cohorts import cohort_record
 
     roster = cohort_record()["decision_roster"]
@@ -414,33 +365,7 @@ def convert_a2(suite, checks: list) -> list[ScoreRecord]:
     if not str(receipt.get("status", "")).startswith("verified"):
         raise SystemExit(f"A2 export is not verified: {receipt.get('status')}")
     frames = group_a.cohort_frames(frames, roster)
-    builder = Builder(suite.name, "A2", receipt, export_relative(receipt["path"]))
-
-    def study(variant):
-        return A2_VARIANT_FACTOR.get(variant, "replay" if str(variant).startswith("repeat") else "other")
-
-    codecs = {
-        "mode_effects": Codec("mode_effects", "provider", "dataset", lambda r: f"{study(r['variant'])}/{r['variant']}",
-                              lambda r: r["mode"]),
-        "effects": Codec("effects", "provider", "dataset", lambda r: f"{study(r['variant'])}/{r['variant']}",
-                         lambda r: "all_modes"),
-        "coverage": Codec("coverage", "provider", "dataset", lambda r: f"coverage/{r['variant']}", lambda r: r["status"]),
-        "wording_averaging": Codec("wording_averaging", "provider", "dataset", lambda r: "wording_averaging",
-                                   lambda r: r["mode"]),
-        "averaging_quality": Codec("averaging_quality", "provider", "dataset",
-                                   lambda r: f"averaging/{r['factor']}/{r['presentation']}", lambda r: r["metric"]),
-        "sources": Codec("sources", "provider", "dataset", lambda r: "source"),
-        "release_evidence": Codec("release_evidence", "provider", "dataset", lambda r: "release_evidence"),
-    }
-    for name, codec in codecs.items():
-        builder.add_codec("decision", codec, frames[name])
-    historical = frames["historical_0a"]
-    in_suite = historical[historical.dataset_id.isin(suite.datasets)]
-    hist_codec = Codec("historical_0a", "provider", "dataset_id", lambda r: f"historical_0a/{r['variant']}",
-                       lambda r: r["probe"])
-    builder.add_codec("decision", hist_codec, in_suite)
-    checks.append({"check": "A2 historical Experiment 0 probes stored (rows on suite datasets)", "equal": True,
-                   "rows": int(len(in_suite)), "rows_elsewhere": int(len(historical) - len(in_suite))})
+    builder = Builder(suite.name, "A2", receipt)
     excess = group_a.excess_by_dataset(frames["mode_effects"])
     for row in excess.to_dict("records"):
         builder.add("decision", row["provider"], row["dataset"], Configuration(
@@ -453,43 +378,12 @@ def convert_a2(suite, checks: list) -> list[ScoreRecord]:
         builder.add("decision", row["provider"], row["dataset"], Configuration(
             arm=f"averaging_skill/{row['factor']}", predictor=None, feature_set=row["contrast"], status="ok",
             metrics={"skill": _num(row["skill"])}, per_fold=[], ci={}))
+    builder.add_rows("decision", frames["wording_averaging"], "wording_averaging", lambda r: r["mode"],
+                     dataset="dataset")
+    builder.add_rows("decision", frames["sources"], "source", dataset="dataset")
     records = builder.records()
 
-    rebuilt = {name: codec.decode(records, frames[name]) for name, codec in codecs.items()}
-    for name in codecs:
-        assert_equal(f"A2 {name} rebuilt row for row", frames[name].reset_index(drop=True), rebuilt[name], checks)
-    assert_equal("A2 historical_0a rebuilt row for row", in_suite.reset_index(drop=True),
-                 hist_codec.decode(records, in_suite), checks)
-    effects, rebuilt_effects = frames["mode_effects"], rebuilt["mode_effects"]
-    assert_equal("A2 largest original-vs-replay distance (section 2)",
-                 float(effects.loc[effects.variant.str.startswith("repeat"), "mean_tv"].max()),
-                 float(rebuilt_effects.loc[rebuilt_effects.variant.str.startswith("repeat"), "mean_tv"].max()), checks)
-    assert_equal("A2 excess change over replay with dataset-bootstrap CI (section 2)", group_a.excess_summary(effects),
-                 group_a.excess_summary(rebuilt_effects), checks)
-    assert_equal("A2 excess change and flip rate per dataset (section 2)", group_a.excess_by_dataset(effects),
-                 group_a.excess_by_dataset(rebuilt_effects), checks)
-
-    def flips(table):
-        return group_a.flip_rate_by_dataset(table).groupby(["dataset", "factor"]).flip_rate.median().unstack("factor").round(4)
-    assert_equal("A2 median flip rate per dataset and factor (section 2)", flips(effects), flips(rebuilt_effects), checks)
-
-    def strands(table):
-        part = table.query("provider == 'strands'")
-        return part.groupby("variant", as_index=False).agg(
-            datasets=("dataset", "nunique"), presentations=("measured", "sum"),
-            mean_probability_distance=("mean_tv", "mean"), top_answer_change_rate=("flip_rate", "mean"))
-    assert_equal("A2 Strands robustness summary (section 2)", strands(frames["effects"]), strands(rebuilt["effects"]), checks)
-    quality, rebuilt_quality = frames["averaging_quality"], rebuilt["averaging_quality"]
-    assert_equal("A2 averaging skill with dataset-bootstrap CI (section 3)", group_a.averaging_skill_summary(quality),
-                 group_a.averaging_skill_summary(rebuilt_quality), checks)
-    assert_equal("A2 every averaging contrast and metric (section 3)", study_reports.averaging_quality_summary(quality),
-                 study_reports.averaging_quality_summary(rebuilt_quality), checks)
-    assert_equal("A2 wording averaging (section 3)", study_reports.wording_averaging_summary(frames["wording_averaging"]),
-                 study_reports.wording_averaging_summary(rebuilt["wording_averaging"]), checks)
-    denominators = ["dataset", "provider", "factor", "requests", "rows"]
-    assert_equal("A2 matched requests per factor (section 1)", quality[denominators].drop_duplicates(),
-                 rebuilt_quality[denominators].drop_duplicates(), checks)
-    # The per-dataset summary configurations equal the notebook's per-dataset functions.
+    effects = frames["mode_effects"]
     stored = pd.DataFrame([{"dataset": r.dataset.name, "provider": r.component.name, "mode": c.feature_set,
                             "factor": c.arm.split("/", 1)[1], **c.metrics}
                            for r in records for c in r.configurations if c.arm.startswith("stability/")])
@@ -497,13 +391,27 @@ def convert_a2(suite, checks: list) -> list[ScoreRecord]:
     assert_equal("A2 stored stability configurations = excess_by_dataset",
                  excess.sort_values(key).reset_index(drop=True)[stored.columns.tolist()],
                  stored.sort_values(key).reset_index(drop=True), checks)
+    ordered = stored.sort_values(key).reset_index(drop=True)
+    assert_equal("A2 excess change over replay with dataset-bootstrap CI (section 2)",
+                 group_a.summarize(excess.sort_values(key).reset_index(drop=True), ["provider", "mode", "factor"],
+                                   "excess_tv"),
+                 group_a.summarize(ordered, ["provider", "mode", "factor"], "excess_tv"), checks)
+    del effects
+    stored_skill = pd.DataFrame([{"dataset": r.dataset.name, "provider": r.component.name, "contrast": c.feature_set,
+                                  "factor": c.arm.split("/", 1)[1], "skill": c.metrics["skill"]}
+                                 for r in records for c in r.configurations if c.arm.startswith("averaging_skill/")])
+    columns = ["dataset", "provider", "factor", "contrast"]
+    assert_equal("A2 stored averaging skill = averaging_skill_by_dataset (section 3)",
+                 skill[[*columns, "skill"]].sort_values(columns).reset_index(drop=True).astype({"skill": float})
+                 .rename_axis(None, axis=1),
+                 stored_skill[[*columns, "skill"]].sort_values(columns).reset_index(drop=True).astype({"skill": float}),
+                 checks)
     return _attach_meaning_receipts(records, roster, suite.datasets)
 
 
 def _attach_meaning_receipts(records, roster, datasets):
     import json
 
-    from decisionlift.core.utils.serialization import digest
     from decisionlift.evaluations.A import meaning_swap
 
     tables, exported = meaning_swap.read_export()
@@ -511,7 +419,7 @@ def _attach_meaning_receipts(records, roster, datasets):
         return records
     if exported["status"] != "verified_export":
         raise ValueError(f"Unverified scientific meaning-swap export: {exported['status']}")
-    path = Path(export_relative(exported["path"]))
+    path = Path(exported["path"])
     paired = {(row.provider, row.dataset): row for row in tables["sources"].itertuples(index=False)
               if row.provider in roster and row.dataset in datasets}
     result = []
@@ -523,16 +431,19 @@ def _attach_meaning_receipts(records, roster, datasets):
                 raise ValueError("Meaning-swap source does not match the scored model and dataset revision")
             body = json.loads(row.receipt_json)
             source = path.parent / row.dataset / row.provider / digest(body["design"])
+            store_path = source.with_suffix(".sqlite3")
+            metrics, ci = meaning_swap.record_metrics(body["summary"], store_path, row.store_sha256,
+                                                      body.get("question_kind"), **INTERVAL)
             configuration = Configuration(arm="meaning_swap", predictor=None, feature_set="all_requests",
-                                          status="ok", metrics=body["summary"])
+                                          status="ok", metrics=metrics, ci=ci)
             versions = {**record.provenance.versions, **{f"run:{k}": v for k, v in body["run"]["versions"].items()},
                         "meaning_swap_export_schema": exported["schema"], "meaning_swap_commit": body["run"]["commit"]}
             jobs = dict.fromkeys([*record.provenance.job_ids, *body["native_jobs"], exported["origin"].split(":")[-1]])
             provenance = replace(record.provenance, versions=versions, created=exported["created_utc"], job_ids=list(jobs),
                                  artifact_checksums={**record.provenance.artifact_checksums,
-                                                     path.as_posix(): exported["sha256"],
-                                                     source.with_suffix(".json").as_posix(): row.receipt_sha256,
-                                                     source.with_suffix(".sqlite3").as_posix(): row.store_sha256})
+                                                     **_evidence(exported["sha256"], path),
+                                                     **_evidence(row.receipt_sha256, source.with_suffix(".json")),
+                                                     **_evidence(row.store_sha256, store_path)})
             record = replace(record, configurations=(*record.configurations, configuration), provenance=provenance)
         result.append(record)
     if paired:
@@ -549,41 +460,50 @@ def convert_a3(suite, checks: list) -> list[ScoreRecord]:
     if not str(receipt.get("status", "")).startswith("verified"):
         raise SystemExit(f"A3 export is not verified: {receipt.get('status')}")
     frames = group_a.cohort_frames(frames, roster)
-    builder = Builder(suite.name, "A3", receipt, export_relative(receipt["path"]))
+    builder = Builder(suite.name, "A3", receipt)
     comparisons, references = frames["comparisons"], frames["encoder_references"]
-    comparison_codec = Codec("comparisons", "provider", "dataset", lambda r: r["encoder"], lambda r: r["field"])
-    builder.add_codec("decision", comparison_codec, comparisons)
-    reference_codec = Codec("encoder_references", "left_encoder", "dataset", lambda r: r["right_encoder"],
-                            lambda r: r["field"])
-    builder.add_codec("embedder", reference_codec, references)
+    metrics = ("spearman", "null_mean", "neighbour_overlap", "chance_overlap", "fields", "undefined_fields")
     by_dataset = group_a.geometry_by_dataset(comparisons)
     for row in by_dataset.to_dict("records"):
         builder.add("decision", row["provider"], row["dataset"], Configuration(
             arm=f"geometry/{row['encoder']}", predictor=None, feature_set=None, status="ok",
-            metrics={k: _num(row[k]) for k in ("spearman", "null_mean", "neighbour_overlap", "chance_overlap",
-                                               "fields", "undefined_fields")}, per_fold=[], ci={}))
+            metrics={k: _num(row[k]) for k in metrics}, per_fold=[], ci={}))
+    # Encoder-encoder references live in the left encoder's record, fields averaged equally.
+    as_pairs = references.rename(columns={"left_encoder": "provider", "right_encoder": "encoder"})
+    reference_by_dataset = group_a.geometry_by_dataset(as_pairs)
+    for row in reference_by_dataset.to_dict("records"):
+        builder.add("embedder", row["provider"], row["dataset"], Configuration(
+            arm=f"geometry/{row['encoder']}", predictor=None, feature_set=None, status="ok",
+            metrics={k: _num(row[k]) for k in metrics}))
     records = builder.records()
 
-    rebuilt = comparison_codec.decode(records, comparisons)
-    rebuilt_references = reference_codec.decode(records, references)
-    assert_equal("A3 comparisons rebuilt row for row", comparisons.reset_index(drop=True), rebuilt, checks)
-    assert_equal("A3 encoder references rebuilt row for row", references.reset_index(drop=True), rebuilt_references, checks)
+    def stored(kind):
+        return pd.DataFrame([{"dataset": r.dataset.name, "provider": r.component.name,
+                              "encoder": c.arm.split("/", 1)[1], **c.metrics}
+                             for r in records if r.component.kind == kind for c in r.configurations])
+
+    keys = ["dataset", "provider", "encoder"]
+    rebuilt = stored("decision")
+    columns = [*keys, *metrics]
+    expected = by_dataset[columns].sort_values(keys).reset_index(drop=True)
+    assert_equal("A3 stored geometry = geometry_by_dataset", expected,
+                 rebuilt[columns].sort_values(keys).reset_index(drop=True), checks)
     for metric, section in (("spearman", "2"), ("neighbour_overlap", "3")):
         assert_equal(f"A3 {metric} per model and encoder with dataset-bootstrap CI (section {section})",
-                     group_a.geometry_summary(comparisons, metric), group_a.geometry_summary(rebuilt, metric), checks)
-    assert_equal("A3 encoder-encoder reference (section 2)", group_a.encoder_reference_summary(references),
-                 group_a.encoder_reference_summary(rebuilt_references), checks)
-
-    def per_dataset(table):
-        return group_a.geometry_by_dataset(table).pivot_table(index="dataset", columns="encoder", values="spearman",
-                                                              aggfunc="median").round(3)
-    assert_equal("A3 median distance correlation within each dataset (section 2)", per_dataset(comparisons),
-                 per_dataset(rebuilt), checks)
-    summary = group_a.geometry_summary(rebuilt, "spearman")
-    assert_equal("A3 printed range of mean distance correlations (section 2)",
-                 (round(group_a.geometry_summary(comparisons)["mean"].min(), 2),
-                  round(group_a.geometry_summary(comparisons)["mean"].max(), 2)),
-                 (round(summary["mean"].min(), 2), round(summary["mean"].max(), 2)), checks)
+                     group_a.summarize(expected, ["provider", "encoder"], metric),
+                     group_a.summarize(rebuilt[columns].sort_values(keys).reset_index(drop=True),
+                                       ["provider", "encoder"], metric), checks)
+    expected = reference_by_dataset[columns].sort_values(keys).reset_index(drop=True)
+    assert_equal("A3 stored encoder references = equal-field means per dataset", expected,
+                 stored("embedder")[columns].sort_values(keys).reset_index(drop=True), checks)
+    original = group_a.encoder_reference_summary(references).set_index(["left_encoder", "right_encoder"])["mean"]
+    rebuilt_references = expected.dropna(subset=["spearman"]).groupby(["provider", "encoder"]).spearman.mean()
+    assert_equal("A3 encoder-encoder reference (section 2)", original.round(12).to_numpy().tolist(),
+                 rebuilt_references.round(12).to_numpy().tolist(), checks)
+    per_dataset = by_dataset.pivot_table(index="dataset", columns="encoder", values="spearman", aggfunc="median").round(3)
+    assert_equal("A3 median distance correlation within each dataset (section 2)", per_dataset,
+                 rebuilt.pivot_table(index="dataset", columns="encoder", values="spearman", aggfunc="median").round(3),
+                 checks)
     return records
 
 
