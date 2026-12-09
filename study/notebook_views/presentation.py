@@ -110,7 +110,7 @@ def throughput_table(requests, tokens, cfg):
     review = cfg["throughput_review"]
     tps = review["account_input_tokens_per_second"]
     rps = review["account_requests_per_second"]
-    from decisionlift.core.utils.config import load_yaml
+    from decisionlift.api import load_yaml
 
     bound = load_yaml("0/jev_smoke")["documented_request_context_tokens"]
     return pd.DataFrame(

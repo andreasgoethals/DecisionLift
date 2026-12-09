@@ -19,7 +19,6 @@ import pytest  # noqa: E402
 sys.path.insert(0, str(Path(__file__).parent))
 import group_b_fixture as fx  # noqa: E402
 
-from decisionlift.evaluations.B import group_b_views as views  # noqa: E402
 from decisionlift.evaluations.common import data_efficiency
 from decisionlift.evaluations.common import gains as group_b
 from decisionlift.reporting import (
@@ -27,6 +26,7 @@ from decisionlift.reporting import (
     style,  # noqa: E402
 )
 from study import group_b_export as benchmark_export  # noqa: E402
+from study import group_b_views as views  # noqa: E402
 from study.notebook_views import group_b as figures  # noqa: E402
 from study.notebook_views import group_b_synthesis as synthesis  # noqa: E402
 from study.notebook_views import when_text_helps as b3  # noqa: E402

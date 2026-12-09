@@ -29,10 +29,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from decisionlift.core.provenance import run_identity, versions
-from decisionlift.core.utils import paths
-from decisionlift.core.utils.config import load_yaml
-from decisionlift.core.utils.serialization import digest, file_sha256
+from decisionlift.api import digest, file_sha256, load_yaml, paths, run_identity, versions
 from decisionlift.evaluations.common import gains as group_b
 from decisionlift.evaluations.common import study_export
 from decisionlift.evaluations.common.cohorts import (  # noqa: F401  (re-exported for callers)
@@ -264,7 +261,7 @@ def dataset_properties_and_redundancy(*, roster=None):
     """Label-free properties of every selected dataset and decision redundancy per model."""
     from sklearn.model_selection import KFold
 
-    from decisionlift.core.registry import load_catalog, load_dataset, selected_entries
+    from decisionlift.api import load_catalog, load_dataset, selected_entries
     from decisionlift.evaluations.common.moderators import dataset_covariates
     from decisionlift.evaluations.common.row_benefit import block_probabilities, load_decision_block
 
@@ -332,7 +329,7 @@ def b6_tables(gains, head, *, roster, properties, redundancy, group_a, measured,
     `group_a` holds the A1 comparison and A2 (``a2_*``) export tables; `measured` the
     row-benefit cohorts; `meaning` the optional A2/meaning_swap scores.
     """
-    from decisionlift.evaluations.B.group_b_views import row_cohort_cells
+    from study.group_b_views import row_cohort_cells
 
     cfg = load_yaml("B6") if cfg is None else cfg
     mod, rule = cfg["moderators"], cfg["predict_in_advance"]

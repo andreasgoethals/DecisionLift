@@ -5,12 +5,12 @@ import pandas as pd
 import pytest
 
 from decisionlift.evaluations.A import group_a
-from decisionlift.evaluations.B import complementarity, group_b_views
+from decisionlift.evaluations.B import complementarity
 from decisionlift.evaluations.common import data_efficiency, inference
 from decisionlift.evaluations.common import gains as group_b
 from decisionlift.evaluations.common.attribution import _representation
 from study import group_b_export as benchmark_export
-from study import learner_scores
+from study import group_b_views, learner_scores
 
 
 def folds(dataset="d", providers=("strands",), *, size=128, draws=1):

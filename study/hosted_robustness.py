@@ -1,4 +1,11 @@
-"""Owner-run A2 Jev transport with separate, bounded ledgers for fresh repeats."""
+"""Owner-run A2 Jev transport with separate, bounded ledgers for fresh repeats.
+
+Study code: the paper's separately funded local Jev replay of the A2 presentation factors,
+under the owner's cumulative allowance. The framework's A2 runner (`decisionlift.evaluations.A.
+robustness.run`) accepts any client that declares `hosted_replay = True`; this is the paper's.
+
+    python -m study.hosted_robustness --config CONFIG --dataset DATASET [--pilot] --execute
+"""
 
 import argparse
 import hashlib
@@ -8,10 +15,7 @@ from contextlib import closing, contextmanager
 from dataclasses import replace
 from pathlib import Path
 
-from decisionlift.core.utils import paths
-from decisionlift.core.utils.config import load_yaml
-from decisionlift.core.utils.locking import file_lock
-from decisionlift.core.utils.serialization import canonical_json, digest, write_json
+from decisionlift.api import canonical_json, digest, file_lock, load_yaml, paths, write_json
 from decisionlift.features.extraction.extraction import (
     DatasetExtractor,
     TypeSafeTransport,
@@ -38,6 +42,9 @@ VARIANTS = (
 
 
 class HostedReplay:
+    #: Marks a separately budgeted hosted replay client for the framework's A2 runner.
+    hosted_replay = True
+
     def __init__(self, cfg, dataset, *, pilot, transport_factory=TypeSafeTransport):
         review = cfg["live_extraction"]
         if (
@@ -80,7 +87,7 @@ class HostedReplay:
         return hashlib.sha256(wire).hexdigest()
 
     def start(self, design):
-        from decisionlift.core.utils.acceptance import reviewed_acceptance
+        from decisionlift.api import reviewed_acceptance
 
         self.design_verified = False
         pilot_review = reviewed_acceptance(

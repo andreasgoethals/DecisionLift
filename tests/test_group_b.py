@@ -879,8 +879,8 @@ def test_b3_stability_gives_wording_one_vote_per_dataset_before_averaging_datase
     assert summary.stability_excess_tv.item() == pytest.approx((0.3 + 0.5) / 2)
 
 def test_group_b_figures_render_at_a4_width():
-    from decisionlift.evaluations.B import group_b_views
     from decisionlift.reporting import style
+    from study import group_b_views
     from study.notebook_views import group_b as figures
 
     gains = group_b.dataset_gains(group_b.fold_gains(_folds()))

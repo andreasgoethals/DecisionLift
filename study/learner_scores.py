@@ -41,7 +41,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-from decisionlift.core.registry import semantics_catalog
+from decisionlift.api import semantics_catalog
 from decisionlift.evaluations.common import gains as group_b
 from decisionlift.evaluations.common.endpoints import HEADLINES
 
@@ -76,8 +76,7 @@ class Design:
 
 def planned_design(cohort=None) -> Design:
     """The configured datasets, complete selected decision-model cohort, and planned arms."""
-    from decisionlift.core.registry import load_catalog, selected_entries
-    from decisionlift.core.utils.config import load_yaml
+    from decisionlift.api import load_catalog, load_yaml, selected_entries
     from decisionlift.evaluations.common.cohorts import comparison_plan, decision_roster
 
     main = load_yaml("B1")
@@ -513,7 +512,7 @@ def rope_for(score_type: str, framework: dict):
 
 
 def framework_state(analysis: dict | None = None) -> dict:
-    from decisionlift.core.utils.config import load_yaml
+    from decisionlift.api import load_yaml
 
     analysis = analysis or load_yaml("synthesis/analysis")
     framework = analysis.get("framework") or {}
@@ -531,7 +530,7 @@ def run_application(name: str, frames: dict | None = None, *, analysis: dict | N
     Groups with fold tables also carry ``fold_level`` (`fold_level_tables`): descriptive, reported
     for stopped groups too, with their excluded incomplete (dataset, fold) cells counted.
     """
-    from decisionlift.core.utils.config import load_yaml
+    from decisionlift.api import load_yaml
     from decisionlift.evaluations.common.inference import compare_learners
 
     analysis = analysis or load_yaml("synthesis/analysis")
@@ -640,7 +639,7 @@ def summary_record(result: dict) -> dict:
 
 def applications_table(analysis: dict | None = None) -> pd.DataFrame:
     """Every framework application with its planned procedure and current gate."""
-    from decisionlift.core.utils.config import load_yaml
+    from decisionlift.api import load_yaml
 
     analysis = analysis or load_yaml("synthesis/analysis")
     framework = analysis.get("framework") or {}
@@ -674,7 +673,7 @@ def pooled_scores(frames_by_application: dict, design: Design | None = None) -> 
 
 def confirmatory_family_state(analysis: dict | None = None) -> dict:
     """What the declared confirmatory family contains and whether it may run (no tests run)."""
-    from decisionlift.core.utils.config import load_yaml
+    from decisionlift.api import load_yaml
     from decisionlift.evaluations.common.inference import POOLED_CONTRASTS
 
     analysis = analysis or load_yaml("synthesis/analysis")
@@ -737,7 +736,7 @@ def run_confirmatory_family(frames_by_application: dict | None = None, *, analys
     `inference.pooled_confirmatory_tests`, Holm over every declared contrast, and ``forest`` for
     `visualize.overview.confirmatory_forest`).
     """
-    from decisionlift.core.utils.config import load_yaml
+    from decisionlift.api import load_yaml
     from decisionlift.evaluations.common.design import incremental_cohort
     from decisionlift.evaluations.common.inference import pooled_confirmatory_tests
 
@@ -778,7 +777,7 @@ def run_confirmatory_family(frames_by_application: dict | None = None, *, analys
     if missing:
         return out | {"status": "awaiting_export", "missing": missing}
     try:
-        from decisionlift.evaluations.B.group_b_views import merged_heads
+        from study.group_b_views import merged_heads
 
         # Shared baseline and decision measurements in separately exported studies must agree.
         merged_heads(*(frames_by_application[n].get("folds") for n in names))
@@ -798,10 +797,7 @@ def run_confirmatory_family(frames_by_application: dict | None = None, *, analys
 
 def publish_confirmatory(result, *, target=None, analysis=None):
     """Archive a full primary family and its plot data under the exact decision roster."""
-    from decisionlift.core.provenance import run_identity
-    from decisionlift.core.utils import paths
-    from decisionlift.core.utils.config import load_yaml
-    from decisionlift.core.utils.serialization import digest
+    from decisionlift.api import digest, load_yaml, paths, run_identity
     from decisionlift.evaluations.common import study_export
     from decisionlift.evaluations.common.design import decision_providers, incremental_cohort
 

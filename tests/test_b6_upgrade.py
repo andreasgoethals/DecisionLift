@@ -7,10 +7,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from decisionlift.evaluations.B import group_b_views
 from decisionlift.evaluations.common import gains as group_b
 from decisionlift.evaluations.common import row_benefit
 from study import group_b_export as benchmark_export
+from study import group_b_views
 
 DATASETS = [f"d{i}" for i in range(10)]
 MODELS = [f"m{i}" for i in range(6)]

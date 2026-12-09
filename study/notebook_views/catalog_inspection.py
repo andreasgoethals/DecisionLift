@@ -6,9 +6,7 @@ import json
 
 import pandas as pd
 
-from decisionlift.core.provenance import version_label
-from decisionlift.core.registry import load_catalog, load_dataset, selected_entries
-from decisionlift.core.utils.serialization import text_value
+from decisionlift.api import load_catalog, load_dataset, selected_entries, text_value, version_label
 from decisionlift.features.extraction.alternatives import preview
 from decisionlift.features.questions.identity import bind_provider
 from decisionlift.features.questions.provider import semantic_question

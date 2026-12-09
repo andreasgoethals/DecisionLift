@@ -305,9 +305,9 @@ def test_owner_jev_replay_bypasses_other_variants_but_reuses_paid_attempts(
         file_sha256,
         write_json,
     )
-    from decisionlift.evaluations.A.hosted_robustness import VARIANTS, HostedReplay
     from decisionlift.features.extraction.spending import JEV_CEILING_USD, campaign_committed
     from decisionlift.features.questions.requests import IntendedRequest
+    from study.hosted_robustness import VARIANTS, HostedReplay
     from tests.test_spending_policy import request
 
     monkeypatch.delenv("VSC_DATA")

@@ -190,9 +190,66 @@ def test_reporting_imports_no_models_or_platform():
     assert not bad, "\n".join(sorted(bad))
 
 
+#: Compatibility paths left where executed notebooks or frozen job scripts still import a module
+#: that moved to the study. Each replaces itself by the study module and holds no code.
+STUDY_SHIMS = {
+    "evaluations/B/group_b_views.py": "study.group_b_views",
+}
+
+
 def test_nothing_in_the_framework_imports_the_study():
-    bad = [f"{_module_name(p)} -> {m}" for _r, p in _modules()
-           for m in set(_imports(p)) if m == "study" or m.startswith("study.")]
+    bad = [f"{_module_name(p)} -> {m}" for r, p in _modules()
+           for m in set(_imports(p)) if (m == "study" or m.startswith("study."))
+           and STUDY_SHIMS.get(r) != m]
+    assert not bad, "\n".join(sorted(bad))
+
+
+def test_study_shims_are_the_moved_modules():
+    for relative, target in STUDY_SHIMS.items():
+        tree = ast.parse((PACKAGE / relative).read_text(encoding="utf-8"))
+        assert not [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))], relative
+        shim = importlib.import_module(_module_name(PACKAGE / relative))
+        assert shim is importlib.import_module(target), relative
+
+
+#: The framework surface the paper's `study/` (including its notebook views) may use: the
+#: public facade `decisionlift.api` plus these documented public modules. Configuration, paths,
+#: checksums and run identities come through `decisionlift.api`, never `core` directly. Grow it
+#: only with a reviewed public module. `platform.vsc.compute_ledger` is the campaign audit's
+#: reading of the VSC job ledger (the study, unlike the framework, describes its VSC runs).
+STUDY_PUBLIC_MODULES = {
+    "decisionlift.api",
+    "decisionlift.datasets.support.field_types",
+    "decisionlift.evaluations.A", "decisionlift.evaluations.B", "decisionlift.evaluations.common",
+    *(f"decisionlift.evaluations.A.{m}" for m in (
+        "comparison_report", "diagnostic_reports", "geometry_export", "geometry_study", "group_a",
+        "meaning_swap", "model_properties", "replay_evidence", "response_bias", "robustness",
+        "robustness_export", "study_reports", "synthesis", "zero_shot")),
+    *(f"decisionlift.evaluations.B.{m}" for m in ("complementarity", "exports", "fold_wins")),
+    *(f"decisionlift.evaluations.common.{m}" for m in (
+        "acceptance", "campaign", "cohorts", "data_efficiency", "design", "endpoints", "features", "gains",
+        "inference", "moderators", "predictions", "qualification", "records", "results", "row_benefit",
+        "study_export")),
+    *(f"decisionlift.features.extraction.{m}" for m in (
+        "alternatives", "extraction", "hosted", "prefix_pilot", "spending", "token_audit")),
+    *(f"decisionlift.features.questions.{m}" for m in (
+        "identity", "provider", "question_bank", "requests", "templates")),
+    "decisionlift.features.stores.cache", "decisionlift.features.stores.portable_features",
+    "decisionlift.platform.vsc.compute_ledger",
+    "decisionlift.reporting", "decisionlift.reporting.layout", "decisionlift.reporting.notebook_display",
+    "decisionlift.reporting.notebook_report", "decisionlift.reporting.style",
+    "decisionlift.results.metrics",
+}
+
+
+def test_the_study_uses_only_the_api_and_the_listed_public_modules():
+    bad = []
+    for path in sorted((ROOT / "study").rglob("*.py")):
+        for module in set(_imports(path)):
+            if _group(module) is None or not _is_module(module) or module == "decisionlift":
+                continue
+            if module not in STUDY_PUBLIC_MODULES:
+                bad.append(f"{path.relative_to(ROOT).as_posix()} -> {module}")
     assert not bad, "\n".join(sorted(bad))
 
 

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from decisionlift.core.utils import structure
+from decisionlift.api import structure
 
 SCHEMA = "jevpfn.paper_figures.v1"
 CONFIG = "paper_figures"
@@ -26,7 +26,7 @@ _SAVED = re.compile(r"^\d+_(?P<stem>.+)\.pdf$")
 def load(raw: dict | None = None, registry: structure.Registry | None = None) -> dict:
     """The validated map; every notebook must be a registered notebook ID."""
     if raw is None:
-        from decisionlift.core.utils.config import load_yaml
+        from decisionlift.api import load_yaml
 
         raw = load_yaml(CONFIG)
     registry = registry or structure.registry()
@@ -65,7 +65,7 @@ def resolve(raw: dict | None = None, *, figures_root: Path | None = None) -> pd.
     """One row per planned figure with the matching saved files, or a pending status."""
     plan = load(raw)
     if figures_root is None:
-        from decisionlift.core.utils import paths
+        from decisionlift.api import paths
 
         figures_root = paths.figures_dir()
     rows = []

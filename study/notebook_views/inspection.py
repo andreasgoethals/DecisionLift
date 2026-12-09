@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import copy
 
-from decisionlift.core.provenance import version_label
-from decisionlift.core.registry import load_catalog, load_dataset, selected_entries
-from decisionlift.core.utils.config import load_yaml
+from decisionlift.api import load_catalog, load_dataset, load_yaml, selected_entries, version_label
 from decisionlift.features.questions.question_bank import (
     build_question_bank,
     compile_frozen_question,

@@ -6,9 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from decisionlift.core.registry import load_catalog
-from decisionlift.core.utils import paths
-from decisionlift.core.utils.config import load_yaml
+from decisionlift.api import load_catalog, load_yaml, paths
 from decisionlift.evaluations.common.campaign import benchmark_plan
 from decisionlift.evaluations.common.endpoints import HEADLINES
 from decisionlift.evaluations.common.features import DECISION_FEATURE_SETS
@@ -74,7 +72,7 @@ def headline_summary(folds):
 
 
 def artifact_coverage():
-    from decisionlift.core.registry import selected_entries
+    from decisionlift.api import selected_entries
     from decisionlift.features.stores.portable_features import notebook_inventory
 
     main = load_yaml("B1")
@@ -168,7 +166,7 @@ def _latest_fixture(reports):
 
 def _passing_profile_identities(folder):
     """Identify completed arms, preserving the evaluation and runtime that produced each."""
-    from decisionlift.core.utils.serialization import digest
+    from decisionlift.api import digest
 
     evidence = set()
     for path in folder.glob("profile_*.json"):
@@ -180,7 +178,7 @@ def _passing_profile_identities(folder):
 
 
 def predictor_evidence(*, cohort="open_weight"):
-    from decisionlift.core.utils.serialization import digest
+    from decisionlift.api import digest
     from decisionlift.evaluations.common.acceptance import evaluation_identity
     from decisionlift.evaluations.common.qualification import profile_plan
 
@@ -227,7 +225,7 @@ def profile_evidence(predictors=None, profiles=None, plan=None, *, cohort="open_
     identity and the predictor's contract runtime exists locally. The Kumo override profile
     (the widest Kumo arm, widened beyond 500 columns) is its own column.
     """
-    from decisionlift.core.utils.serialization import digest
+    from decisionlift.api import digest
     from decisionlift.evaluations.common.acceptance import evaluation_identity
     from decisionlift.evaluations.common.qualification import kumo_override_arm, profile_plan
     from study.study_audit import FEATURE_FAMILY

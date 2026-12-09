@@ -585,8 +585,8 @@ def test_cli_run_passes_arguments_after_the_separator(monkeypatch):
     assert cli.main(["run", "A2", "--", "--pilot", "--plan"]) == 0
     assert seen["c"][1:] == ["-m", "decisionlift.evaluations.A.robustness", "--pilot", "--plan"]
     seen.clear()
-    assert cli.main(["run", "A2", "--entry", "hosted_robustness", "--", "--pilot"]) == 0
-    assert seen["c"][2] == "decisionlift.evaluations.A.hosted_robustness"
+    assert cli.main(["run", "A2", "--entry", "meaning_swap", "--", "--pilot"]) == 0
+    assert seen["c"][2] == "decisionlift.evaluations.A.meaning_swap"
 
 
 def test_cli_collect_on_fresh_results_root(tmp_path):

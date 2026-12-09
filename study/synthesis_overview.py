@@ -77,7 +77,7 @@ def normalized_rows(frames_by_study: dict, *, arms=GLANCE_ARMS, n_boot=group_b.N
     The comparison set is every predictor x (glance arm present, no-text baseline); each arm's fold
     scores come from its own export (baseline from B1). Empty without the B1 fold table.
     """
-    from decisionlift.evaluations.B import group_b_views
+    from study import group_b_views
 
     b1 = frames_by_study.get("B1") or {}
     if b1.get("folds") is None or b1["folds"].empty:
