@@ -464,6 +464,30 @@ def test_wording_averaging_compares_averaged_pairs_with_single_versions():
     assert row.averaged_emd == 0 and row.single_emd == pytest.approx(0.5)
 
 
+def test_wording_averaging_follows_the_configured_pairs():
+    """The averaged pairs come from A2 `averaging.wording.averaged_pairs`, not a fixed count."""
+    rng = np.random.default_rng(7)
+    versions = ("original", "paraphrase_1", "paraphrase_2", "paraphrase_3", "paraphrase_4", "paraphrase_5")
+    trials = {n: {v: _measured(rng.dirichlet(np.ones(3))) for v in versions} for n in range(5)}
+    configured = robustness_export.wording_records(trials, regression=False)
+    explicit = robustness_export.wording_records(
+        trials, regression=False, pairs=[["original", "paraphrase_1"], ["paraphrase_2", "paraphrase_3"]])
+    pd.testing.assert_frame_equal(configured, explicit)
+    wider = robustness_export.wording_records(
+        trials, regression=False, pairs=[["original", "paraphrase_1", "paraphrase_2"],
+                                         ["paraphrase_3", "paraphrase_4", "paraphrase_5"]])
+    p = {v: np.asarray(trials[0][v]["probabilities"]) for v in versions}
+    left, right = versions[:3], versions[3:]
+    singles = [np.abs(p[a] - p[b]).sum() / 2 for a in left for b in right]
+    averaged = np.abs(sum(p[v] for v in left) / 3 - sum(p[v] for v in right) / 3).sum() / 2
+    assert wider.iloc[0].single_tv == pytest.approx(np.mean(singles))
+    assert wider.iloc[0].averaged_tv == pytest.approx(averaged)
+    shorter = robustness_export.wording_records(
+        {1: {v: trials[0][v] for v in versions[:3]}}, regression=False,
+        pairs=[["original", "paraphrase_1"], ["paraphrase_2"]])
+    assert shorter.input_no.tolist() == [1]
+
+
 def test_averaged_presentation_quality_uses_joint_rows_and_labels_only_for_scoring():
     trials = {}
     rng = np.random.default_rng(4)

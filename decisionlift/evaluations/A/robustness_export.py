@@ -76,6 +76,8 @@ COLLECTED = ("sources", "release_evidence", "effects", "coverage", "mode_effects
 #: The dated Experiment 0 sensitivity receipts (DATA manifests), so the notebook reads only this ZIP.
 HISTORICAL = ("historical_0a", "historical_0a_sources")
 TABLES = COLLECTED + HISTORICAL
+#: The study's wording versions (original plus three reviewed paraphrases); the averaged pairs
+#: themselves come from A2 `averaging.wording.averaged_pairs` (`wording_pairs`).
 WORDINGS = ("original", "paraphrase_1", "paraphrase_2", "paraphrase_3")
 
 
@@ -331,24 +333,38 @@ def _distance(p, q, regression):
     return {"tv": float(np.abs(p - q).sum() / 2), "emd": float(earth_movers(p, q)) if regression else np.nan}
 
 
-def wording_records(trials: dict[int, dict], regression: bool) -> pd.DataFrame:
-    """Per request: averaged-pair distance versus single-version distances, plus replay."""
+def wording_pairs() -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The two configured wording groups whose averages are compared (A2 `averaging`)."""
+    left, right = load_yaml("A2")["averaging"]["wording"]["averaged_pairs"]
+    return tuple(left), tuple(right)
+
+
+def wording_records(trials: dict[int, dict], regression: bool, *, pairs=None) -> pd.DataFrame:
+    """Per request: averaged-group distance versus single-version distances, plus replay.
+
+    `pairs` (default: the configured `averaged_pairs`) names two groups of wording versions;
+    single versions are compared across the groups, and the group means with each other.
+    """
     from decisionlift.evaluations.A.robustness import replay_names
 
+    left_names, right_names = (tuple(group) for group in (pairs or wording_pairs()))
+    if not left_names or not right_names:
+        raise ValueError("Wording averaging needs two nonempty groups of versions")
     controls = replay_names(v for trial in trials.values() for v in trial)
     rows = []
     for number, results in trials.items():
-        versions = [_probabilities(results, v) for v in WORDINGS]
-        if any(v is None for v in versions):
+        left = [_probabilities(results, v) for v in left_names]
+        right = [_probabilities(results, v) for v in right_names]
+        if any(v is None for v in (*left, *right)):
             continue
-        o, p1, p2, p3 = versions
-        singles = [_distance(a, b, regression) for a, b in product((o, p1), (p2, p3))]
-        averaged = _distance((o + p1) / 2, (p2 + p3) / 2, regression)
+        o = _probabilities(results, "original")
+        singles = [_distance(a, b, regression) for a, b in product(left, right)]
+        averaged = _distance(sum(left) / len(left), sum(right) / len(right), regression)
         record = {"input_no": number,
                   "single_tv": np.mean([s["tv"] for s in singles]), "averaged_tv": averaged["tv"],
                   "single_emd": np.mean([s["emd"] for s in singles]), "averaged_emd": averaged["emd"]}
         repeats = [_probabilities(results, v) for v in controls]
-        if repeats and all(r is not None for r in repeats):
+        if o is not None and repeats and all(r is not None for r in repeats):
             record["replay_tv"] = np.mean([_distance(o, r, regression)["tv"] for r in repeats])
         rows.append(record)
     return pd.DataFrame(rows, columns=["input_no", "single_tv", "averaged_tv", "single_emd",
