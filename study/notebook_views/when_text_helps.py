@@ -194,7 +194,7 @@ def cohort_benefits(table, *, name, what):
     """Equal-dataset mean row benefit per fixed label-free cohort, one row of panels per family."""
     if table is None or table.empty:
         return
-    from decisionlift.evaluations.B.group_b_views import COHORT_AXES
+    from study.group_b_views import COHORT_AXES
 
     families = [f for f in style.TASK_FAMILIES if f in set(table.task_family)]
     axes_names = [a for a in COHORT_AXES if a in set(table.axis)]

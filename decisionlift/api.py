@@ -34,6 +34,7 @@ from decisionlift.core.interfaces import (
 from decisionlift.core.metadata import LoadedDataset, TaskMetadata
 from decisionlift.core.registry import discover, include, select
 from decisionlift.core.spec import EvaluationSpec, Selection
+from decisionlift.core.utils import paths, structure
 from decisionlift.results.schema import (
     Component,
     Configuration,
@@ -42,6 +43,41 @@ from decisionlift.results.schema import (
     Provenance,
     ScoreRecord,
 )
+
+
+# Study-facing utilities: an analysis built on the framework (such as the paper's `study/`)
+# reads configuration, the dataset catalogue, layout paths, checksums and run identities
+# through these names. Each resolves its implementation at call time, so replacing the
+# implementation (a test double, a site override) reaches every caller.
+def _late(module: str, name: str):
+    from importlib import import_module
+
+    def call(*args, **kwargs):
+        return getattr(import_module(module), name)(*args, **kwargs)
+
+    call.__name__ = call.__qualname__ = name
+    call.__doc__ = f"`{module}.{name}`, resolved when called."
+    return call
+
+
+run_identity = _late("decisionlift.core.provenance", "run_identity")
+version_label = _late("decisionlift.core.provenance", "version_label")
+versions = _late("decisionlift.core.provenance", "versions")
+load_catalog = _late("decisionlift.core.registry", "load_catalog")
+load_dataset = _late("decisionlift.core.registry", "load_dataset")
+selected_entries = _late("decisionlift.core.registry", "selected_entries")
+semantics_catalog = _late("decisionlift.core.registry", "semantics_catalog")
+evidence_path = _late("decisionlift.core.utils.acceptance", "evidence_path")
+reviewed_acceptance = _late("decisionlift.core.utils.acceptance", "reviewed_acceptance")
+identity_view = _late("decisionlift.core.utils.config", "identity_view")
+load_config = _late("decisionlift.core.utils.config", "load_config")
+load_yaml = _late("decisionlift.core.utils.config", "load_yaml")
+file_lock = _late("decisionlift.core.utils.locking", "file_lock")
+canonical_json = _late("decisionlift.core.utils.serialization", "canonical_json")
+digest = _late("decisionlift.core.utils.serialization", "digest")
+file_sha256 = _late("decisionlift.core.utils.serialization", "file_sha256")
+text_value = _late("decisionlift.core.utils.serialization", "text_value")
+write_json = _late("decisionlift.core.utils.serialization", "write_json")
 
 
 def plan(evaluation: str, **options) -> dict:
@@ -83,4 +119,9 @@ __all__ = [
     "LabelTrainedEncoder", "Loaded", "LoadedDataset", "TaskMetadata", "NativeTextSystem", "OpenWeightDecisionModel", "Predictor", "Pricing", "Provenance", "RateLimits",
     "ReexecutableEvaluation", "ReexecutionUnavailable", "Resources", "ScoreRecord",
     "collect", "discover", "native_response", "include", "plan", "publish_evidence", "select", "verify",
+    # Study-facing utilities.
+    "canonical_json", "digest", "evidence_path", "file_lock", "file_sha256", "identity_view", "load_catalog",
+    "load_config", "load_dataset", "load_yaml", "paths", "reviewed_acceptance", "run_identity",
+    "selected_entries", "semantics_catalog", "structure", "text_value", "version_label", "versions",
+    "write_json",
 ]

@@ -150,7 +150,7 @@ def run(*, execute=False, recover=False, reviewed_by=None, providers=None):
             decision_gpu_jobs_per_runtime=settings.get("feature_jobs_per_provider", 2),
             steps=steps,
         )
-    if not paths.on_vsc() or os.environ.get("SLURM_JOB_ID"):
+    if not paths.on_cluster() or os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Run the open-weight campaign on VSC")
     frozen = check_if_present()
     if not frozen["frozen"]:

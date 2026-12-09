@@ -73,10 +73,10 @@ def _source_root(root: Path) -> Path:
 def tier_root(tier: str) -> Path:
     """The output root of one tier (its legacy root while that exists); VSC tiers need VSC."""
     if tier == "local":
-        if paths.on_vsc():
+        if paths.on_cluster():
             raise RuntimeError("--tier local is for the local computer")
         return _source_root(paths.notebook_outputs_dir())
-    if not paths.on_vsc():
+    if not paths.on_cluster():
         raise RuntimeError("DATA/PROJECT tiers resolve only in a VSC login shell; use --root to preview a copy")
     if tier == "data":
         return _source_root(paths.outputs_dir())
@@ -241,7 +241,7 @@ def _summary(result: dict) -> dict:
 def _require_stopped(writers_stopped: bool) -> None:
     if not writers_stopped:
         raise ValueError("Confirm every writer/consumer of this output tree has stopped")
-    if paths.on_vsc():
+    if paths.on_cluster():
         from decisionlift.platform.vsc.maintenance import require_idle_vsc
 
         require_idle_vsc(allow_current=True)

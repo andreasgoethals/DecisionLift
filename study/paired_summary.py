@@ -8,8 +8,7 @@ pre-registered confirmatory family of `config/general/4_synthesis/analysis.yaml`
 import argparse
 import json
 
-from decisionlift.core.utils import paths
-from decisionlift.core.utils.serialization import write_json
+from decisionlift.api import paths, write_json
 from decisionlift.evaluations.common.results import collect
 
 
@@ -23,7 +22,7 @@ def main():
     args = parser.parse_args()
     reports = None
     if args.infer:
-        from decisionlift.core.utils.config import load_yaml
+        from decisionlift.api import load_yaml
         from decisionlift.evaluations.common.inference import (
             POOLED_CONTRASTS,
             confirmatory_tests,

@@ -113,7 +113,7 @@ def isolated_output(tmp_path, monkeypatch, _isolate_routing_environment):
     """Point every resolved path at `tmp_path` for the duration of one test.
 
     Setting `VSC_DATA` and the staging override is how the cluster's own two-tier layout is
-    exercised off-cluster: `paths.on_vsc()` becomes true, so the test covers the branch that
+    exercised off-cluster: `paths.on_cluster()` becomes true, so the test covers the branch that
     only ever runs in production, which is otherwise the branch nobody tests.
     """
     from decisionlift.core.utils import paths
@@ -126,7 +126,7 @@ def isolated_output(tmp_path, monkeypatch, _isolate_routing_environment):
     # Tests may switch this fixture from VSC to local mode. Keep their compact
     # manifests local too, rather than reading the owner's real paid-call ledger.
     vsc_outputs = paths.outputs_dir
-    monkeypatch.setattr(paths, "outputs_dir", lambda: vsc_outputs() if paths.on_vsc() else paths.notebook_outputs_dir())
+    monkeypatch.setattr(paths, "outputs_dir", lambda: vsc_outputs() if paths.on_cluster() else paths.notebook_outputs_dir())
     return tmp_path
 
 

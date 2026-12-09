@@ -446,7 +446,7 @@ def run(dataset_id, encoder, *, outer_fold=None):
     from decisionlift.evaluations.common.protocol import shared_splits
     from decisionlift.features.extraction.text_embeddings import encoder_config, load
 
-    if paths.on_vsc() and not os.environ.get("SLURM_JOB_ID"):
+    if paths.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Probe preparation needs a CPU allocation")
     check_if_present()
     cfg = load_yaml("B3")

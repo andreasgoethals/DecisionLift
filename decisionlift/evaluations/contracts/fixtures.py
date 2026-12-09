@@ -17,6 +17,7 @@ import pandas as pd
 
 from decisionlift.core import registry
 from decisionlift.core.metadata import LoadedDataset, extract_metadata
+from decisionlift.core import platform as _platform
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import digest, text_value, write_json
@@ -279,7 +280,7 @@ def run(model, *, execute=False):
     cfg = load_yaml("0/debug")
     if not execute or not cfg["predictor_execution_enabled"]:
         raise RuntimeError("Enable bounded predictor tests explicitly before execution")
-    if paths.on_vsc() and not os.environ.get("SLURM_JOB_ID"):
+    if _platform.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Predictor tests belong in a compute allocation")
     settings = predictor_runtime_settings(model, load_yaml("B1/models")["models"])
     settings["threads"] = min(
@@ -418,7 +419,7 @@ def verify_published_fixtures(report):
         read_predictions,
         readonly,
     )
-    if paths.on_vsc() and paths.staging_override() != paths.durable_project_override():
+    if _platform.on_cluster() and paths.staging_override() != paths.durable_project_override():
         raise ValueError("Verify published B0 fixtures outside scratch on durable PROJECT")
     datasets = {(d.metadata.task_type, len(d.metadata.classes)): d for d in fixtures(report["model"])}
     for case in report["fixtures"]:

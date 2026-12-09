@@ -319,7 +319,7 @@ def checked_inputs(provider):
 
 
 def run(provider, *, execute=False):
-    if not execute or not paths.on_vsc() or not os.environ.get("SLURM_JOB_ID"):
+    if not execute or not paths.on_cluster() or not os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("GPU contracts require --execute inside a VSC GPU allocation")
     cfg = load_yaml("0/gpu_contracts")
     if provider not in cfg["providers"] or cfg["full_extraction_authorized"] is not False:

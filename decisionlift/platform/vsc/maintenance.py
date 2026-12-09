@@ -9,7 +9,7 @@ from decisionlift.platform.vsc.preflight import storage_policy_failures
 
 
 def require_idle_vsc(*, allow_current=False):
-    if not paths.on_vsc() or (os.environ.get("SLURM_JOB_ID") and not allow_current):
+    if not paths.on_cluster() or (os.environ.get("SLURM_JOB_ID") and not allow_current):
         raise RuntimeError("Run maintenance in the VSC login shell, outside a Slurm job")
     from decisionlift.platform.vsc.scheduling import cpu_cluster
 

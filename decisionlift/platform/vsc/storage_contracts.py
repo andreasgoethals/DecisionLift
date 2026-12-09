@@ -144,7 +144,7 @@ def remote_worker(command, *, run_id, expect_busy):
 
 
 def run(*, execute=False):
-    if not execute or not paths.on_vsc() or not os.environ.get("SLURM_JOB_ID"):
+    if not execute or not paths.on_cluster() or not os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Storage contracts require --execute in a two-node CPU allocation")
     if failures := storage_policy_failures(os.environ.get("SLURM_CLUSTER_NAME")):
         raise ValueError("; ".join(failures))
@@ -249,7 +249,7 @@ def main():
     parser.add_argument("--probe-id")
     args = parser.parse_args()
     if args.worker:
-        if not paths.on_vsc() or not os.environ.get("SLURM_JOB_ID"):
+        if not paths.on_cluster() or not os.environ.get("SLURM_JOB_ID"):
             parser.error("Worker requires the active Slurm test allocation")
         if not args.probe_id:
             parser.error("Worker requires its parent's unique --probe-id")

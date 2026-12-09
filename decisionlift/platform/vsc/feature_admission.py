@@ -444,7 +444,7 @@ def run(*, execute=False, expected_campaign=None, expected_source=None, reviewed
                 "encoder_jobs": 54, "max_resident_workspaces": settings["max_resident_workspaces"],
                 "scratch_working_set_gib": settings["scratch_working_set_gib"],
                 "embedding_stage_priority": "next_free_workspace", "total_steps": settings["max_active_jobs"]}
-    if not paths.on_vsc() or os.environ.get("SLURM_JOB_ID"):
+    if not paths.on_cluster() or os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Run the lightweight dispatcher on a VSC login node")
     if not all((expected_campaign, expected_source, reviewed_by)):
         raise ValueError("Explicit campaign, frozen source and named admission reviewer required")

@@ -90,7 +90,7 @@ def _submission_fixture(monkeypatch, tmp_path):
 
     monkeypatch.setattr(paths, "manifests_dir", lambda *a: tmp_path / "manifests")
     monkeypatch.setattr(paths, "logs_dir", lambda *a: tmp_path / "logs")
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
     monkeypatch.setattr(setup_extractors, "source_snapshot", lambda: {"sha": "unchanged"})
     monkeypatch.setattr(setup_extractors, "check_if_present", lambda: {"frozen": False})
     monkeypatch.setattr(setup_extractors, "require_idle_vsc", lambda: None)

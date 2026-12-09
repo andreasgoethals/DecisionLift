@@ -34,8 +34,23 @@ class Suite:
     cost: dict = field(default_factory=dict, compare=False)
     attestations: dict = field(default_factory=dict, compare=False)
     campaign_cohort: str = "registered"
+    #: Decision-model cohort names: `{"default": name, "record_keys": {name: stored key}}`.
+    cohorts: dict = field(default_factory=dict, compare=False)
+
+    def cohort_key(self, name: str | None = None) -> str:
+        """The stored key of a cohort name (`paper` -> `open_weight`); the default when None."""
+        name = name or self.cohorts.get("default") or self.campaign_cohort
+        return (self.cohorts.get("record_keys") or {}).get(name, name)
     #: Where the published result bundle lives (`{"dataset": "<owner>/<name>"}`; `decisionlift fetch`).
     hub: dict = field(default_factory=dict, compare=False)
+
+
+def cohort_key(name: str | None = None, suite: str = DEFAULT) -> str:
+    """A cohort name's stored key in `suite` (without validating the suite's registries)."""
+    raw = documents()[suite]
+    cohorts = raw.get("cohorts") or {}
+    name = name or cohorts.get("default") or raw.get("campaign_cohort", "registered")
+    return (cohorts.get("record_keys") or {}).get(name, name)
 
 
 def documents() -> dict[str, dict]:
@@ -58,7 +73,10 @@ def load(name: str = DEFAULT) -> Suite:
     # The installed suite owner controls attestations. A submission cannot supply its own.
     approval = SUITES_DIR / "attestations" / (name + ".json")
     attestations = json.loads(approval.read_text(encoding="utf-8")) if approval.is_file() else {}
-    suite = Suite(campaign_cohort=raw.get("campaign_cohort", "registered"), attestations=attestations, name=raw["name"], version=int(raw["version"]), schema=raw["schema"],
+    cohorts = dict(raw.get("cohorts") or {})
+    keys = cohorts.get("record_keys") or {}
+    campaign = keys.get(cohorts.get("default"), cohorts.get("default")) or raw.get("campaign_cohort", "registered")
+    suite = Suite(campaign_cohort=campaign, cohorts=cohorts, attestations=attestations, name=raw["name"], version=int(raw["version"]), schema=raw["schema"],
                   gates=tuple(str(g) for g in raw.get("gates", ())),
                   evaluations=tuple(str(e) for e in raw["evaluations"]),
                   datasets=tuple(raw["datasets"]), headline=dict(raw.get("headline") or {}),

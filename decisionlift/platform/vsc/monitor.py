@@ -66,7 +66,7 @@ def run(command, *, interval=10, host_step=False):
     if not command or interval < 1:
         raise ValueError("A command and positive sampling interval are required")
     job = os.environ.get("SLURM_JOB_ID")
-    if not job or not paths.on_vsc():
+    if not job or not paths.on_cluster():
         raise RuntimeError("Telemetry belongs inside a VSC allocation")
     phase = os.environ.get("DECISIONLIFT_PHASE", "0")
     from uuid import uuid4

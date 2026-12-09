@@ -585,8 +585,8 @@ def test_cli_run_passes_arguments_after_the_separator(monkeypatch):
     assert cli.main(["run", "A2", "--", "--pilot", "--plan"]) == 0
     assert seen["c"][1:] == ["-m", "decisionlift.evaluations.A.robustness", "--pilot", "--plan"]
     seen.clear()
-    assert cli.main(["run", "A2", "--entry", "hosted_robustness", "--", "--pilot"]) == 0
-    assert seen["c"][2] == "decisionlift.evaluations.A.hosted_robustness"
+    assert cli.main(["run", "A2", "--entry", "meaning_swap", "--", "--pilot"]) == 0
+    assert seen["c"][2] == "decisionlift.evaluations.A.meaning_swap"
 
 
 def test_cli_collect_on_fresh_results_root(tmp_path):
@@ -649,7 +649,7 @@ def test_component_plan_distinguishes_stale_failed_and_current_cells(tmp_path):
 
 
 def test_slurm_dependencies_use_the_numeric_id_of_the_selected_cluster():
-    from decisionlift.platform.executors import SlurmExecutor
+    from decisionlift.platform.vsc.executor import SlurmExecutor
 
     executor = SlurmExecutor()
     flags = executor.command(["run.slurm"], resources={"exclusive": False, "mem": None, "nice": 0})
@@ -661,12 +661,27 @@ def test_slurm_dependencies_use_the_numeric_id_of_the_selected_cluster():
 
 
 def test_vsc_custom_cell_uses_sealed_cpu_wrapper_and_preserves_args(tmp_path, monkeypatch):
-    from decisionlift.platform import executors
+    from decisionlift.platform.vsc import executor
 
-    monkeypatch.setattr(executors.paths, "outputs_dir", lambda: tmp_path)
-    argv, resources = executors.SlurmExecutor().cell_job(
+    monkeypatch.setattr(executor.paths, "outputs_dir", lambda: tmp_path)
+    argv, resources = executor.SlurmExecutor().cell_job(
         ["/container/internal/python", "-m", "decisionlift", "--root", "/folder with spaces", "cell"], "example")
     assert argv[0].endswith("framework_cell.slurm")
     assert argv[1:] == ["--root", "/folder with spaces", "cell"]
     assert resources["job_name"] == "example" and resources["output"].endswith("%x_%j.log")
     assert not list(tmp_path.iterdir())
+
+
+def test_the_suite_owns_the_cohorts_and_paper_keeps_the_open_weight_records(monkeypatch):
+    from decisionlift.evaluations.common import design
+
+    suite = suites.load()
+    assert suite.cohorts["default"] == "paper" and suite.cohort_key() == "open_weight"
+    assert suite.campaign_cohort == "open_weight"
+    monkeypatch.delenv("DECISIONLIFT_DECISION_COHORT", raising=False)
+    assert design.cohort_name() == design.cohort_name("paper") == design.cohort_name("open_weight") == "open_weight"
+    assert design.cohort_name("registered") == "registered" and design.cohort_name("all") == "all"
+    monkeypatch.setenv("DECISIONLIFT_DECISION_COHORT", "paper")
+    assert design.cohort_name() == "open_weight"
+    assert design.cohort_record("paper") == design.cohort_record("open_weight")
+    assert design.cohort_record("paper")["decision_models"] == 16

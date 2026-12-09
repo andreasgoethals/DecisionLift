@@ -63,7 +63,7 @@ def _group(arm: str) -> str:
 
 
 def _ladder_rows(summary):
-    from decisionlift.evaluations.B.group_b_views import LADDER
+    from study.group_b_views import LADDER
 
     present = set(summary.representation)
     rows = [r for r in LADDER if r in present]
@@ -363,7 +363,7 @@ def win_rate_matrix(pairwise, *, name, what):
     """Fold-level win rate of each row arm against each column arm, predictors pooled."""
     if pairwise is None or pairwise.empty:
         return
-    from decisionlift.evaluations.B.group_b_views import MAIN_ARMS
+    from study.group_b_views import MAIN_ARMS
 
     arms = [a for a in MAIN_ARMS if a in set(pairwise.learner) | set(pairwise.versus)]
     table = pairwise.pivot_table(index="learner", columns="versus", values="win_rate").reindex(

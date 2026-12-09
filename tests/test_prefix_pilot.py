@@ -38,7 +38,7 @@ def test_prefix_materialization_missingness_resume_and_full_data_rejection(isola
     save_question_bank(bank)
     prepared = prepare_dataset_inputs(dataset, bank, variant="accepted")
     identifier = dataset.metadata.dataset_id
-    monkeypatch.setattr(paths, "on_vsc", lambda: False)
+    monkeypatch.setattr(paths, "on_cluster", lambda: False)
     monkeypatch.setattr(hosted, "selected_inputs", lambda: [
         {"dataset_id": identifier, "input_set_id": prepared["input_set_id"]}
     ])

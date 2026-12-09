@@ -181,7 +181,7 @@ def test_hosted_receipt_explains_credit_stop_and_preserves_safe_restart(isolated
     save_question_bank(bank)
     prepared = prepare_dataset_inputs(dataset, bank, variant="accepted")
     identifier = dataset.metadata.dataset_id
-    monkeypatch.setattr(paths, "on_vsc", lambda: False)
+    monkeypatch.setattr(paths, "on_cluster", lambda: False)
     monkeypatch.setattr(hosted, "selected_inputs", lambda: [
         {"dataset_id": identifier, "input_set_id": prepared["input_set_id"]}
     ])
@@ -271,7 +271,7 @@ def test_allocated_budget_stops_can_continue_without_materializing_partial_datas
     for dataset in datasets:
         prepared = prepare_dataset_inputs(dataset, bank, variant="accepted")
         items.append({"dataset_id": dataset.metadata.dataset_id, "input_set_id": prepared["input_set_id"]})
-    monkeypatch.setattr(paths, "on_vsc", lambda: False)
+    monkeypatch.setattr(paths, "on_cluster", lambda: False)
     monkeypatch.setattr(hosted, "selected_inputs", lambda: items)
     monkeypatch.setattr(hosted, "reviewed_acceptance", lambda *a, **kw: {"accepted": True})
     cfg = load_config("feature_creation")

@@ -429,7 +429,7 @@ def test_hosted_driver_resumes_prepared_unique_inputs_without_network(isolated_o
             }
         ],
     )
-    monkeypatch.setattr(paths, "on_vsc", lambda: False)
+    monkeypatch.setattr(paths, "on_cluster", lambda: False)
     monkeypatch.setattr(paths, "dataset_question_path", lambda _: source)
     monkeypatch.setattr(paths, "dataset_cache_path", lambda _: isolated_output / "cache.sqlite3")
     monkeypatch.setattr(hosted, "RateGate", lambda _: SimpleNamespace(acquire=lambda: None))

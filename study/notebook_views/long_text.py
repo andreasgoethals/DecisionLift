@@ -58,7 +58,7 @@ def _draw(ax, rows, prefix, labels, fills=None):
 
 def context_windows():
     """Reference windows: frozen encoders and the smallest/hosted decision-model contexts."""
-    from decisionlift.core.utils.config import load_yaml
+    from decisionlift.api import load_yaml
 
     encoders = load_yaml("feature_creation/embedding_models")["models"]
     candidates = load_yaml("extractors")["candidates"]

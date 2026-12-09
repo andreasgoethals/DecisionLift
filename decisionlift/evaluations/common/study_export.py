@@ -11,7 +11,6 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import os
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -48,15 +47,22 @@ def identity_schema(name: str) -> str:
     return legacy.get(name, name)
 
 
-def require_mindwell_cpu(study: str) -> None:
+def require_export_allocation(study: str) -> None:
     """Exports read complete durable stores, so they run only on the platform's export allocation."""
-    from decisionlift.core.platform import require_export_allocation
+    from decisionlift.core import platform
 
-    require_export_allocation(study)
+    platform.require_export_allocation(study)
+
+
+#: Historical name, kept for sealed execution environments and frozen job scripts.
+require_mindwell_cpu = require_export_allocation
 
 
 def job_origin() -> str:
-    return f"mindwell:{os.environ['SLURM_JOB_ID']}"
+    """The selected platform's label of this job (the export `origin`)."""
+    from decisionlift.core import platform
+
+    return platform.job_origin()
 
 
 def write_export(target, tables: dict[str, pd.DataFrame], *, schema: str, identity: str,

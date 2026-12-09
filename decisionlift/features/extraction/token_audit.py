@@ -517,9 +517,9 @@ def main():
     if args.stage_only:
         stage_tokenizers(providers)
         return 0
-    if paths.on_vsc() and not os.environ.get("SLURM_JOB_ID") and not args.check_only:
+    if paths.on_cluster() and not os.environ.get("SLURM_JOB_ID") and not args.check_only:
         raise RuntimeError(
-            "Full token counting on VSC requires a CPU allocation; stage files on the login host separately"
+            "Full token counting on a cluster requires a CPU allocation; stage files on the login host separately"
         )
     if args.check_only:
         if args.stage_tokenizers:

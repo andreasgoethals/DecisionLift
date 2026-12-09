@@ -15,8 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from decisionlift.core.utils import paths
-from decisionlift.core.utils.config import load_yaml
+from decisionlift.api import load_yaml, paths
 from decisionlift.evaluations.common.endpoints import HEADLINES
 from decisionlift.features.extraction.spending import (
     JEV_CEILING_USD,
@@ -47,7 +46,7 @@ STATUSES = ("complete", "missing", "roster_gap", "excluded", "waiting")
 
 
 def _roster():
-    from decisionlift.core.registry import load_catalog, selected_entries
+    from decisionlift.api import load_catalog, selected_entries
 
     main = load_yaml("B1")
     datasets = [e["id"] for e in selected_entries(load_catalog(), main)]
@@ -482,8 +481,7 @@ def fit_seconds(folds: pd.DataFrame) -> pd.DataFrame:
 
 def _a0_replay_cells(tables, roster, datasets):
     """Replay qualification from the specific signed pilots or within-run receipts that supported A2."""
-    from decisionlift.core.utils.acceptance import evidence_path
-    from decisionlift.core.utils.serialization import file_sha256
+    from decisionlift.api import evidence_path, file_sha256
     from decisionlift.evaluations.A import replay_evidence
 
     sources = tables.get("sources", pd.DataFrame())
@@ -528,8 +526,7 @@ def _a0_replay_cells(tables, roster, datasets):
 
 def meaning_pilot_coverage(roster, sources):
     """Count current pilot receipts whose paired store and original runtime are available."""
-    from decisionlift.core.utils.config import identity_view
-    from decisionlift.core.utils.serialization import digest, file_sha256
+    from decisionlift.api import digest, file_sha256, identity_view
     from decisionlift.evaluations.A import meaning_swap
 
     cfg = meaning_swap.config()
@@ -565,8 +562,7 @@ def meaning_pilot_coverage(roster, sources):
 
 
 def _a0_status(exports):
-    from decisionlift.core.registry import load_catalog, selected_entries
-    from decisionlift.core.utils.serialization import digest
+    from decisionlift.api import digest, load_catalog, selected_entries
     from decisionlift.evaluations.A.geometry_study import check_pilot, geometry_protocol
     from decisionlift.evaluations.common.cohorts import cohort_key, decision_roster
     from study.notebook_views.overview import _export

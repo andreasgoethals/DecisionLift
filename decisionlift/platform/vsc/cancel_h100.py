@@ -29,7 +29,7 @@ def _inside(value, checkout):
 
 
 def inspect_jobs():
-    if not paths.on_vsc() or os.environ.get("SLURM_JOB_ID"):
+    if not paths.on_cluster() or os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Run from the VSC login shell, outside a Slurm job")
     user = getpass.getuser()
     checkout = paths.REPO_ROOT.resolve()

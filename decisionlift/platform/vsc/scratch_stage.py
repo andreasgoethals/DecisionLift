@@ -62,7 +62,7 @@ def roots(runtime):
         raise ValueError("Both native scratch and durable project allocations must exist")
     if scratch == durable or scratch.is_relative_to(durable) or durable.is_relative_to(scratch):
         raise ValueError("Scratch and durable roots must be separate allocations")
-    if paths.on_vsc() and (not str(scratch).startswith("/gpfs") or not any(
+    if paths.on_cluster() and (not str(scratch).startswith("/gpfs") or not any(
         str(durable).startswith(prefix) and "/project/" in str(durable)
         for prefix in ("/gpfs", "/lustre")
     )):
@@ -446,7 +446,7 @@ def _native_scratch_fallback(work, required):
     if job_root is None:
         return None  # WICE reaches Mindwell GPFS only through a cross-mount.
     scratch = work.parents[2]
-    if not str(scratch).startswith("/gpfs") and paths.on_vsc():
+    if not str(scratch).startswith("/gpfs") and paths.on_cluster():
         return None
     _retire_stale_fallbacks(job_root.parent)
     settings = load_yaml("0/scheduling")

@@ -16,7 +16,7 @@ from decisionlift.platform.vsc.preflight import storage_policy_failures
 
 
 def setup_storage(cluster):
-    if not paths.on_vsc():
+    if not paths.on_cluster():
         raise RuntimeError("Run storage setup from the VSC Open OnDemand login shell")
     failures = storage_policy_failures(cluster)
     if failures:

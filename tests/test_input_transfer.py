@@ -25,7 +25,7 @@ def bundle(isolated_output, monkeypatch):
     prepared = prepare_dataset_inputs(dataset, bank, variant="accepted")
     source = Path(prepared["path"])
     monkeypatch.setattr(transfer, "selected_ids", lambda: [dataset.metadata.dataset_id])
-    monkeypatch.setattr(paths, "on_vsc", lambda: False)
+    monkeypatch.setattr(paths, "on_cluster", lambda: False)
     destination = paths.large_outputs_dir() / "transfers" / "questions.zip"
     transfer.pack(destination)
     assert transfer.pack(destination) == destination  # Idempotent, unchanged bundle.

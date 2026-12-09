@@ -14,10 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from decisionlift.core.registry import semantics_catalog
-from decisionlift.core.utils import paths
-from decisionlift.core.utils.config import load_yaml
-from decisionlift.core.utils.serialization import file_sha256
+from decisionlift.api import file_sha256, load_yaml, paths, semantics_catalog
 
 
 def study_grid(plan):
@@ -184,7 +181,7 @@ def pilot_decision_outputs(cache_folder=None):
     plotted. Returns one row per cached payload/settings identity. This can include
     historical questions, model settings and production responses. No target is read.
     """
-    from decisionlift.core.utils.serialization import digest
+    from decisionlift.api import digest
     from decisionlift.features.questions.provider import response_features
     from decisionlift.features.questions.requests import IntendedRequest
 

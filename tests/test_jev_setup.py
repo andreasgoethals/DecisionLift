@@ -47,7 +47,7 @@ def test_currency_must_be_verified_even_with_a_usd_ceiling():
 
 def test_account_check_never_dispatches_an_inference(isolated_output, monkeypatch):
     pytest.importorskip("typesafe_sdk")  # Hosted Jev runs locally; the VSC CPU extra omits its SDK.
-    monkeypatch.setattr("decisionlift.features.extraction.setup_pilot.paths.on_vsc", lambda: False)
+    monkeypatch.setattr("decisionlift.features.extraction.setup_pilot.paths.on_cluster", lambda: False)
     monkeypatch.setenv("TYPESAFE_API_KEY", "synthetic-test-key")
     calls = []
 

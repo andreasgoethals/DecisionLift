@@ -76,6 +76,8 @@ ALLOWED = {
     # fixture runner stays as an alias of the framework module (frozen Slurm sources run it).
     ("decisionlift.evaluations.common.qualification", "decisionlift.evaluations.contracts"),
     ("decisionlift.evaluations.common.predictor_contracts", "decisionlift.evaluations.contracts"),
+    # The suite owns the cohort names and the default cohort.
+    ("decisionlift.evaluations.common.design", "decisionlift.suites"),
     # Evaluations read dataset preparation facts (field types, text reuse, dimensions).
     ("decisionlift.evaluations", "decisionlift.datasets.support"),
 }
@@ -199,10 +201,129 @@ def test_reporting_imports_no_models_or_platform():
     assert not bad, "\n".join(sorted(bad))
 
 
+#: Compatibility paths left where executed notebooks or frozen job scripts still import a module
+#: that moved to the study. Each replaces itself by the study module and holds no code.
+STUDY_SHIMS = {
+    "evaluations/B/group_b_views.py": "study.group_b_views",
+}
+
+
 def test_nothing_in_the_framework_imports_the_study():
-    bad = [f"{_module_name(p)} -> {m}" for _r, p in _modules()
-           for m in set(_imports(p)) if m == "study" or m.startswith("study.")]
+    bad = [f"{_module_name(p)} -> {m}" for r, p in _modules()
+           for m in set(_imports(p)) if (m == "study" or m.startswith("study."))
+           and STUDY_SHIMS.get(r) != m]
     assert not bad, "\n".join(sorted(bad))
+
+
+def test_study_shims_are_the_moved_modules():
+    for relative, target in STUDY_SHIMS.items():
+        tree = ast.parse((PACKAGE / relative).read_text(encoding="utf-8"))
+        assert not [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))], relative
+        shim = importlib.import_module(_module_name(PACKAGE / relative))
+        assert shim is importlib.import_module(target), relative
+
+
+#: The framework surface the paper's `study/` (including its notebook views) may use: the
+#: public facade `decisionlift.api` plus these documented public modules. Configuration, paths,
+#: checksums and run identities come through `decisionlift.api`, never `core` directly. Grow it
+#: only with a reviewed public module. `platform.vsc.compute_ledger` is the campaign audit's
+#: reading of the VSC job ledger (the study, unlike the framework, describes its VSC runs).
+STUDY_PUBLIC_MODULES = {
+    "decisionlift.api",
+    "decisionlift.datasets.support.field_types",
+    "decisionlift.evaluations.A", "decisionlift.evaluations.B", "decisionlift.evaluations.common",
+    *(f"decisionlift.evaluations.A.{m}" for m in (
+        "comparison_report", "diagnostic_reports", "geometry_export", "geometry_study", "group_a",
+        "meaning_swap", "model_properties", "replay_evidence", "response_bias", "robustness",
+        "robustness_export", "study_reports", "synthesis", "zero_shot")),
+    *(f"decisionlift.evaluations.B.{m}" for m in ("complementarity", "exports", "fold_wins")),
+    *(f"decisionlift.evaluations.common.{m}" for m in (
+        "acceptance", "campaign", "cohorts", "data_efficiency", "design", "endpoints", "features", "gains",
+        "inference", "moderators", "predictions", "qualification", "records", "results", "row_benefit",
+        "study_export")),
+    *(f"decisionlift.features.extraction.{m}" for m in (
+        "alternatives", "extraction", "hosted", "prefix_pilot", "spending", "token_audit")),
+    *(f"decisionlift.features.questions.{m}" for m in (
+        "identity", "provider", "question_bank", "requests", "templates")),
+    "decisionlift.features.stores.cache", "decisionlift.features.stores.portable_features",
+    "decisionlift.platform.vsc.compute_ledger",
+    "decisionlift.reporting", "decisionlift.reporting.layout", "decisionlift.reporting.notebook_display",
+    "decisionlift.reporting.notebook_report", "decisionlift.reporting.style",
+    "decisionlift.results.metrics",
+}
+
+
+def test_the_study_uses_only_the_api_and_the_listed_public_modules():
+    bad = []
+    for path in sorted((ROOT / "study").rglob("*.py")):
+        for module in set(_imports(path)):
+            if _group(module) is None or not _is_module(module) or module == "decisionlift":
+                continue
+            if module not in STUDY_PUBLIC_MODULES:
+                bad.append(f"{path.relative_to(ROOT).as_posix()} -> {module}")
+    assert not bad, "\n".join(sorted(bad))
+
+
+#: Files of the parallel qualification work (owned by another branch) that still name the VSC
+#: platform; fold them in after that branch merges. They may not grow.
+VSC_REFERENCE_PENDING = {
+    "evaluations/common/predictors.py", "evaluations/common/predictor_contracts.py",
+    "evaluations/common/qualification.py", "evaluations/gates/B0.py", "evaluations/gates/gate_0.py",
+}
+#: The hook registry and its compatibility names: the only framework code that names VSC.
+VSC_REFERENCE_REGISTRY = {
+    "platform/__init__.py",  # selects a bundled platform and unions their patterns
+    "core/utils/paths.py",  # `on_vsc`, the historical name of `on_cluster` for sealed jobs
+    "core/utils/check_libraries.py",  # the read-only `vsc-library` submodule's directory name
+}
+
+
+def _outside_vsc_platform():
+    for relative, path in _modules():
+        if not relative.startswith("platform/vsc/"):
+            yield relative, path
+
+
+def test_framework_modules_never_import_the_vsc_platform():
+    # Includes `from decisionlift.platform import vsc` and `import_module("...platform.vsc...")`;
+    # only the platform registry may name the bundled platform.
+    bad = [f"{relative} -> {m}" for relative, path in _outside_vsc_platform()
+           if relative not in VSC_REFERENCE_REGISTRY | VSC_REFERENCE_PENDING
+           for m in set(_imports(path)) if _within(m, "decisionlift.platform.vsc")]
+    assert not bad, "\n".join(sorted(bad))
+
+
+def _code_mentions_vsc(path) -> list[int]:
+    """Lines whose code (names, attributes or strings, not docstrings or comments) names VSC."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    docstrings = {id(node.body[0].value) for node in ast.walk(tree)
+                  if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+                  and node.body and isinstance(node.body[0], ast.Expr)
+                  and isinstance(node.body[0].value, ast.Constant)}
+    lines = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name):
+            text = node.id
+        elif isinstance(node, ast.Attribute):
+            text = node.attr
+        elif isinstance(node, ast.alias):
+            text = node.name
+        elif isinstance(node, ast.ImportFrom):
+            text = node.module or ""
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
+            text = node.value
+        else:
+            continue
+        if "vsc" in text.lower():
+            lines.add(getattr(node, "lineno", 0))
+    return sorted(lines)
+
+
+def test_framework_code_reaches_vsc_only_through_the_platform_hooks():
+    found = {relative: _code_mentions_vsc(path) for relative, path in _outside_vsc_platform()
+             if relative not in VSC_REFERENCE_REGISTRY | VSC_REFERENCE_PENDING}
+    found = {relative: lines for relative, lines in found.items() if lines}
+    assert not found, found
 
 
 def test_only_the_frozen_tokenizer_shim_imports_src():

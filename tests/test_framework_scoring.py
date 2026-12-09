@@ -116,7 +116,7 @@ def test_installed_evidence_mirror_is_verified_and_cannot_mask_changed_original(
     from decisionlift.core.utils import paths
 
     monkeypatch.setattr(paths, "REPO_ROOT", tmp_path)
-    monkeypatch.setattr(paths, "on_vsc", lambda: False)
+    monkeypatch.setattr(paths, "on_cluster", lambda: False)
     mirror = tmp_path / "mirror"
     mirror.mkdir()
     original = tmp_path / "pilot.json"
@@ -143,7 +143,7 @@ def test_frozen_native_checkout_uses_campaign_data_for_compact_receipts(tmp_path
     release = tmp_path / "source" / ("a" * 40)
     data = tmp_path / "data" / "DecisionLift" / "output"
     durable = tmp_path / "project" / "DecisionLift"
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
     monkeypatch.setattr(paths, "REPO_ROOT", release)
     monkeypatch.setattr(paths, "outputs_dir", lambda: data)
     monkeypatch.setattr(paths, "durable_project_override", lambda: durable)
@@ -194,3 +194,20 @@ def test_response_export_checks_source_atomically_and_preserves_existing_artifac
     with pytest.raises(FileExistsError, match="incomplete response"):
         artifacts.export_responses(source, output)
     assert (folder / "features.parquet").read_bytes() == b"damaged destination"
+
+
+def test_reference_gain_counts_its_datasets_and_needs_a_complete_panel():
+    reference = {"evaluation": "B2", "arm": "frozen"}
+    scores = pd.DataFrame([("B2", "predictor", "p", d, "frozen", "p", None, v)
+                           for d, v in (("one", .70), ("two", .80), ("three", .99))],
+                          columns=headline.SCORE_COLUMNS)
+    gains = pd.DataFrame([("m", "p", d, v) for d, v in (("one", .76), ("two", .84), ("three", .995))],
+                         columns=["component", "predictor", "dataset", "score"])
+    expected = ["one", "two", "three"]
+    table = headline.reference_gain(scores, gains, ["p"], reference, expected, counts=True)
+    assert table.loc["m", "datasets"] == 2 and table.loc["m", "near_ceiling_datasets"] == 1
+    assert table.loc["m", "gain"] == pytest.approx(np.mean([.06 / .30, .04 / .20]))
+    assert headline.reference_gain(scores, gains, ["p"], reference, expected)["m"] == table.loc["m", "gain"]
+    # A decision score missing on an expected dataset leaves no value, never a partial mean.
+    partial = headline.reference_gain(scores, gains[gains.dataset != "two"], ["p"], reference, expected)
+    assert "m" not in partial

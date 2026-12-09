@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
 
-from decisionlift.core.registry import load_catalog, semantics_catalog
+from decisionlift.api import load_catalog, semantics_catalog
 from decisionlift.reporting import layout, style
 
 

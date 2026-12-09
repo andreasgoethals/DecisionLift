@@ -6,9 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from decisionlift.core.registry import load_catalog
-from decisionlift.core.utils import paths
-from decisionlift.core.utils.config import load_yaml
+from decisionlift.api import load_catalog, load_yaml, paths
 from decisionlift.evaluations.common.campaign import benchmark_plan
 from decisionlift.evaluations.common.endpoints import HEADLINES
 from decisionlift.evaluations.common.features import DECISION_FEATURE_SETS
@@ -74,7 +72,7 @@ def headline_summary(folds):
 
 
 def artifact_coverage():
-    from decisionlift.core.registry import selected_entries
+    from decisionlift.api import selected_entries
     from decisionlift.features.stores.portable_features import notebook_inventory
 
     main = load_yaml("B1")
@@ -168,7 +166,7 @@ def _latest_fixture(reports):
 
 def _passing_profile_identities(folder):
     """Identify completed arms, preserving the evaluation and runtime that produced each."""
-    from decisionlift.core.utils.serialization import digest
+    from decisionlift.api import digest
 
     evidence = set()
     for path in folder.glob("profile_*.json"):
@@ -179,11 +177,13 @@ def _passing_profile_identities(folder):
     return evidence
 
 
-def predictor_evidence(*, cohort="open_weight"):
-    from decisionlift.core.utils.serialization import digest
+def predictor_evidence(*, cohort=None):
+    from decisionlift.api import digest
     from decisionlift.evaluations.common.acceptance import evaluation_identity
+    from decisionlift.evaluations.common.design import cohort_name
     from decisionlift.evaluations.common.qualification import profile_plan
 
+    cohort = cohort_name(cohort)
     current = evaluation_identity()
     catalog = load_yaml("B1/models")["models"]
     folder = paths.phase_path("B0", "manifests")
@@ -220,18 +220,20 @@ def predictor_evidence(*, cohort="open_weight"):
     return pd.DataFrame(rows)
 
 
-def profile_evidence(predictors=None, profiles=None, plan=None, *, cohort="open_weight"):
+def profile_evidence(predictors=None, profiles=None, plan=None, *, cohort=None):
     """B0 full-fold profiles per predictor and arm family: required versus passed.
 
     A profile passes when a ``full_fold_profile_passed`` record for the current evaluation
     identity and the predictor's contract runtime exists locally. The Kumo override profile
     (the widest Kumo arm, widened beyond 500 columns) is its own column.
     """
-    from decisionlift.core.utils.serialization import digest
+    from decisionlift.api import digest
     from decisionlift.evaluations.common.acceptance import evaluation_identity
+    from decisionlift.evaluations.common.design import cohort_name
     from decisionlift.evaluations.common.qualification import kumo_override_arm, profile_plan
     from study.study_audit import FEATURE_FAMILY
 
+    cohort = cohort_name(cohort)
     plan = profile_plan(cohort=cohort) if plan is None else plan
     predictors = predictor_evidence(cohort=cohort) if predictors is None else predictors
     if profiles is None:

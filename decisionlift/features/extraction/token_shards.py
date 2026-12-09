@@ -506,7 +506,7 @@ def main():
     action.add_argument("--merge", action="store_true")
     action.add_argument("--prepare", action="store_true")
     args = parser.parse_args()
-    if paths.on_vsc() and not os.environ.get("SLURM_JOB_ID"):
+    if paths.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Token partitions and merge require a CPU allocation")
     if failures := storage_policy_failures(os.environ.get("SLURM_CLUSTER_NAME")):
         raise ValueError("; ".join(failures))

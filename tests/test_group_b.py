@@ -808,8 +808,39 @@ def test_b5_size_gains_and_pooled_curve():
     assert sizes.draws.eq(3).all()
     pooled = data_efficiency.pooled_curve(sizes)
     assert pooled.set_index("training_size").pooled.round(4).to_dict() == {128: 0.011, 256: 0.001}
-    slopes = data_efficiency.gain_slopes(sizes)
-    assert slopes.slope_per_doubling.round(3).eq(-0.01).all()
+    slopes = data_efficiency.gain_slopes(sizes, planned=[128, 256])
+    assert slopes.slope_per_doubling.round(3).eq(-0.01).all() and slopes.complete.all()
+    # Against the configured curves (128 ... 2,048) these curves are incomplete: no slope, reported.
+    configured = data_efficiency.gain_slopes(sizes)
+    assert configured.slope_per_doubling.isna().all() and not configured.complete.any()
+    assert configured.missing_sizes.eq("512,1024,2048").all()
+    one_missing = sizes[~((sizes.dataset_id == "d0") & (sizes.training_size == 256))]
+    partial = data_efficiency.gain_slopes(one_missing, planned=[128, 256]).set_index("dataset_id")
+    assert np.isnan(partial.loc["d0", "slope_per_doubling"]) and partial.loc["d0", "missing_sizes"] == "256"
+    assert partial.drop(index="d0").complete.all()
+
+
+def test_b5_reports_dropped_sizes_instead_of_omitting_them():
+    cfg = {"draws": [{"max_size": 256, "draws": 3}],
+           "curves": {"main": {"datasets": ["d0", "d1"], "sizes": [128, 256]},
+                      "extended": {"datasets": [], "sizes": [128, 256, 512], "min_training_rows": 512}}}
+    rows = [dict(dataset_id=d, model_id="linear", representation="decision/both/m", training_size=s, draw=k)
+            for d in ("d0", "d1") for s in (128, 256) for k in range(3)]
+    per_draw = pd.DataFrame(rows)
+    assert data_efficiency.dropped_sizes(per_draw, cfg["curves"], cfg).empty
+    short = per_draw[~((per_draw.dataset_id == "d1") & (per_draw.training_size == 256) & (per_draw.draw == 2))]
+    dropped = data_efficiency.dropped_sizes(short, cfg["curves"], cfg)
+    assert set(zip(dropped.dataset_id, dropped.training_size, dropped.reason)) == {
+        ("d1", 256, "incomplete_draws"), ("d0", 256, "incomplete_curve_cohort")}
+    membership, omitted = data_efficiency.registered_membership(
+        [{"id": "small", "paper_summary": {"rows": 200}}, {"id": "large", "paper_summary": {"rows": 1000}}], cfg)
+    assert membership == {"small": [128], "large": [128, 256, 512]}
+    assert [(o["dataset_id"], o["training_size"]) for o in omitted] == [("small", 256)]
+    with pytest.warns(UserWarning, match="small:256"):
+        data_efficiency.data_efficiency_arms(
+            [{"id": "small", "paper_summary": {"rows": 200}}], ["linear"], [],
+            {**cfg, "arms": {"decision_feature_set": "x", "encoders": [], "pca": {"scope": "s", "components": 1},
+                             "probe": {"encoder": "e", "view": "v"}}}, registered=True)
 
 
 def test_b5_raw_pooling_never_mixes_auc_and_r2():
@@ -879,8 +910,8 @@ def test_b3_stability_gives_wording_one_vote_per_dataset_before_averaging_datase
     assert summary.stability_excess_tv.item() == pytest.approx((0.3 + 0.5) / 2)
 
 def test_group_b_figures_render_at_a4_width():
-    from decisionlift.evaluations.B import group_b_views
     from decisionlift.reporting import style
+    from study import group_b_views
     from study.notebook_views import group_b as figures
 
     gains = group_b.dataset_gains(group_b.fold_gains(_folds()))

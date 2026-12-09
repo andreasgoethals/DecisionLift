@@ -714,7 +714,7 @@ def table_schemas() -> pd.DataFrame:
                 "table": "Feature-build log / DATA manifest index",
                 "key": "artifact_id",
                 "content": "UTC progress, completion/failure, row counts, hashes and artifact location; no raw text",
-                "scope": "output/2. feature_creation; compact DATA records on VSC",
+                "scope": "output/2. feature_creation; compact DATA records on the cluster",
             },
             {
                 "table": "Experiment feature matrix",
@@ -743,7 +743,7 @@ def feature_summary(plan, totals, review_totals=None) -> str:
             "REFERENCE ONLY: logical nonempty slots BEFORE exact reuse; intended JSON, not the expected paid-call total:",
             totals.to_string(index=False),
             "5. Execution sequence",
-            "Design and local previews -> small approved local Jev test -> full local feature creation and validation -> experiment 0 on VSC -> experiment 1.",
+            "Design and local previews -> small approved local Jev test -> full local feature creation and validation -> experiment 0 on the cluster -> experiment 1.",
             "Context overflow, live API behaviour and experimental protocol still require review.",
         ]
     )

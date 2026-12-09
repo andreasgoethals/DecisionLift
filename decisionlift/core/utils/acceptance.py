@@ -23,7 +23,7 @@ def evidence_path(acceptance, item):
     # A copied native approval can contain absolute VSC paths. Resolve its signed
     # bytes on the desktop, retaining both versions when a local audit has the same name.
     remote = PurePosixPath(item["path"])
-    if found.is_file() or paths.on_vsc() or not remote.is_absolute() or ".." in remote.parts:
+    if found.is_file() or paths.on_cluster() or not remote.is_absolute() or ".." in remote.parts:
         return found
     output = next((p for p in path.resolve().parents if p.name == paths.OUTPUT_DIR_NAME), None)
     root_name = next((name for name in (paths.OUTPUT_DIR_NAME, LEGACY_OUTPUT_ROOT) if name in remote.parts), None)

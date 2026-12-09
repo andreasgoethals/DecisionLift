@@ -151,7 +151,7 @@ SPEC = CredentialSpec(provider="acme", env_var="ACME_KEY", local_file="secrets/a
 def clean(monkeypatch, tmp_path):
     for name in ("ACME_KEY", "DECISIONLIFT_ACME_API_KEY", "DECISIONLIFT_SECRETS_FILE"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(credentials.paths, "on_vsc", lambda: False)
+    monkeypatch.setattr(credentials.paths, "on_cluster", lambda: False)
     return tmp_path
 
 
@@ -197,7 +197,7 @@ def test_missing_key_explains_every_option_and_never_leaks(clean, monkeypatch):
 def test_local_file_is_never_read_on_the_cluster(clean, monkeypatch):
     local = clean / "acme.local.json"
     local.write_text(json.dumps({"api_key": "laptop-only"}), encoding="utf-8")
-    monkeypatch.setattr(credentials.paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(credentials.paths, "on_cluster", lambda: True)
     assert not credentials.present(SPEC, local_path=local)
     with pytest.raises(credentials.CredentialMissingError):
         credentials.resolve_api_key(SPEC, local_path=local)

@@ -20,7 +20,7 @@ from decisionlift.core.utils.serialization import digest, file_sha256, write_jso
 
 def _release_checkout():
     """An immutable, commit-named DATA worktree may run alongside the main checkout."""
-    if paths.on_vsc():
+    if paths.on_cluster():
         parent = (paths.outputs_dir() / "manifests" / "execution_sources").resolve()
         root = paths.REPO_ROOT.resolve()
         if root.parent == parent:
@@ -60,7 +60,7 @@ def runtime_pins():
     }
     # A private deployment pointer may change paths without changing tracked code.
     # Freeze the resolved authority, never the optional pointer's formatting.
-    if paths.on_vsc() and paths.durable_project_override():
+    if paths.on_cluster() and paths.durable_project_override():
         result["deployment/durable_root"] = str(paths.durable_project_override())
     return result
 
@@ -167,7 +167,7 @@ def finish_stage(*, reviewed_by, writers_stopped=False):
     """Keep the tested receipt before explicitly opening the next stage's setup window."""
     if not reviewed_by or not reviewed_by.strip() or not writers_stopped:
         raise ValueError("A named reviewer and stopped writers are required to finish a stage")
-    if paths.on_vsc():
+    if paths.on_cluster():
         from decisionlift.platform.vsc.maintenance import require_idle_vsc
 
         require_idle_vsc()

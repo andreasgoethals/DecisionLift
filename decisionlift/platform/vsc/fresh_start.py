@@ -39,11 +39,11 @@ def archive_directory(source, destination):
 
 def output_roots(*, local=False):
     if local:
-        if paths.on_vsc():
+        if paths.on_cluster():
             raise RuntimeError("--local is for the local computer, not a VSC shell")
         roots = {"LOCAL": paths.notebook_outputs_dir()}
     else:
-        if not paths.on_vsc():
+        if not paths.on_cluster():
             raise RuntimeError(
                 "Use --local on the local computer; otherwise use the VSC login shell"
             )

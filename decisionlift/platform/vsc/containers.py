@@ -141,7 +141,7 @@ def probe(python, sentinel=None):
 
 
 def seal(provider, *, wrapped_existing=False, profile=None):
-    if not paths.on_vsc() or not os.environ.get("SLURM_JOB_ID"):
+    if not paths.on_cluster() or not os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Seal a container in its VSC build allocation")
     profile = runtime_profiles.selected(profile)
     folder = reject_links(container_dir(provider, profile=profile))

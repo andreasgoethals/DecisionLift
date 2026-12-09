@@ -142,7 +142,7 @@ def run(site, *, execute=False, dataset_pilot=False, config="feature_creation/je
     }
     if not execute:
         return report
-    if (site == "vsc") != paths.on_vsc() or os.environ.get("SLURM_JOB_ID"):
+    if (site == "vsc") != paths.on_cluster() or os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Use the local laptop or VSC login shell matching --site")
     from decisionlift.platform.vsc.freeze import check_if_present, runtime_pins
 

@@ -198,8 +198,7 @@ def _export(exports, study):
     row = row.iloc[0]
     if str(row.status).startswith("verified"):
         if study == "A2":
-            from decisionlift.core.registry import load_catalog, selected_entries
-            from decisionlift.core.utils.config import load_yaml
+            from decisionlift.api import load_catalog, load_yaml, selected_entries
             from decisionlift.evaluations.common.cohorts import decision_roster
 
             expected = {(entry["id"], provider) for entry in selected_entries(load_catalog(), load_yaml("B1"))

@@ -126,7 +126,7 @@ def run(
     config="feature_creation/jev.local",
     round_id=None,
 ):
-    if not (execute or revalidate_only) or paths.on_vsc():
+    if not (execute or revalidate_only) or paths.on_cluster():
         raise RuntimeError("The bounded Jev smoke test requires --execute locally")
     if round_id is not None and not re.fullmatch(r"[0-9a-f]{64}", round_id):
         raise ValueError("Diagnostic round must be a frozen source SHA-256")

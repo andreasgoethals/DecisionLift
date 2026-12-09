@@ -43,6 +43,7 @@ from decisionlift import suites
 from decisionlift.core import registry
 from decisionlift.core.registry import component_kind as _component_kind
 from decisionlift.core.registry import component_revisions as _revisions
+from decisionlift.core.utils.paths import StudyConfigurationMissing
 from decisionlift.core.utils.paths import fold_predictions_dir as _default_artifacts
 from decisionlift.results.verification import checksum_problems as _checksum_problems
 
@@ -76,7 +77,14 @@ def listing(kind: str) -> list[dict]:
             row["route"] = ACCESS_ROUTES.get(plugin.access, plugin.access)
         for field in ("access", "training", "family", "model", "revision", "serves", "source", "base",
                       "weight_license"):
-            value = getattr(plugin, field, None)
+            try:
+                value = getattr(plugin, field, None)
+            except StudyConfigurationMissing:
+                # A study-pinned recipe (e.g. TAR's B3 settings): the released suite declares it.
+                value = registry.release_identity("component_revisions", name) if field == "revision" else None
+                if value is None:
+                    row.setdefault("needs_study_configuration", []).append(field)
+                    continue
             if field == "revision" and value is None:
                 value = getattr(plugin, "version", None)  # older non-decision plug-ins
             if isinstance(value, (str, int)):

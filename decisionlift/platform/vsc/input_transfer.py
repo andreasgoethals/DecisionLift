@@ -84,7 +84,7 @@ def copy_closed_input(source, destination):
 
 
 def pack(destination):
-    if paths.on_vsc():
+    if paths.on_cluster():
         raise RuntimeError("Build the input upload bundle on the local computer")
     destination = Path(destination).resolve()
     if destination.suffix != ".zip":

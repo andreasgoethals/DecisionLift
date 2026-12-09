@@ -49,7 +49,7 @@ def test_ambiguous_submission_retains_diagnostics_and_cannot_duplicate(isolated_
 
     settings = load_yaml("0/scheduling")
     monkeypatch.delenv("SLURM_JOB_ID", raising=False)
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
     monkeypatch.setattr(campaign, "check_if_present", lambda: {"frozen": True})
     monkeypatch.setattr(campaign, "runtime_pins", lambda: {})
     monkeypatch.setattr(campaign, "reviewed_acceptance", lambda *a, **k: {})
@@ -122,7 +122,7 @@ def test_recovery_reuses_completed_jobs_and_retries_only_terminal_failures(isola
 
     settings = load_yaml("0/scheduling")
     monkeypatch.delenv("SLURM_JOB_ID", raising=False)
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
     monkeypatch.setattr(campaign, "check_if_present", lambda: {"frozen": True})
     monkeypatch.setattr(campaign, "runtime_pins", lambda: {})
     monkeypatch.setattr(campaign, "reviewed_acceptance", lambda *a, **k: {})
@@ -167,7 +167,7 @@ def test_named_admission_ceiling_leaves_campaign_pending(isolated_output, monkey
 
     settings = load_yaml("0/scheduling")
     monkeypatch.delenv("SLURM_JOB_ID", raising=False)
-    monkeypatch.setattr(campaign.paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(campaign.paths, "on_cluster", lambda: True)
     monkeypatch.setattr(campaign, "check_if_present", lambda: {"frozen": True})
     monkeypatch.setattr(campaign, "runtime_pins", lambda: {})
     monkeypatch.setattr(campaign, "reviewed_acceptance", lambda *a, **k: {})

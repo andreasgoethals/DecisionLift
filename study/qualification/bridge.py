@@ -25,8 +25,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-from decisionlift.core.utils import paths
-from decisionlift.core.utils.serialization import digest
+from decisionlift.api import digest
 from decisionlift.evaluations.common.acceptance import (
     BRIDGE_SCHEMA,
     PREDICTOR_SCHEMA,
@@ -36,6 +35,8 @@ from decisionlift.evaluations.common.acceptance import (
 )
 
 BRIDGES = Path(__file__).with_name("bridges")
+#: The study checkout that holds this tool (study/qualification/bridge.py).
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 #: Runs inside the archive. Prints the captured body, the raw catalogue and the module path.
 CHILD = r"""
@@ -46,6 +47,7 @@ from decisionlift.evaluations.common import acceptance
 
 captured = []
 real = acceptance.digest
+
 def capture(value):
     captured.append(value)
     return real(value)
@@ -64,7 +66,7 @@ print(json.dumps({
 
 
 def _git(*args) -> str:
-    return subprocess.run(["git", *args], cwd=paths.REPO_ROOT, check=True, capture_output=True,
+    return subprocess.run(["git", *args], cwd=REPO_ROOT, check=True, capture_output=True,
                           text=True).stdout.strip()
 
 
@@ -133,7 +135,7 @@ def main():
         target = bridge_path(record)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(text.encode("utf-8"))
-        print(json.dumps({"path": target.relative_to(paths.REPO_ROOT).as_posix(),
+        print(json.dumps({"path": target.relative_to(REPO_ROOT).as_posix(),
                           "sha256": bridge_checksum(target)}))
     else:
         sys.stdout.write(text)

@@ -24,7 +24,7 @@ def test_key_normalization_is_only_at_the_edges(monkeypatch):
 def test_smoke_paste_error_explains_failure_without_creating_a_client(
     isolated_output, monkeypatch, capsys
 ):
-    monkeypatch.setattr(smoke.paths, "on_vsc", lambda: False)
+    monkeypatch.setattr(smoke.paths, "on_cluster", lambda: False)
     monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
     monkeypatch.setattr(smoke.getpass, "getpass", lambda _: "synthetic\x16paste")
     monkeypatch.setattr("sys.argv", ["smoke", "--execute"])
@@ -39,7 +39,7 @@ def test_smoke_paste_error_explains_failure_without_creating_a_client(
 
 
 def test_local_file_is_reloaded_without_prompt_and_environment_takes_precedence(monkeypatch):
-    monkeypatch.setattr(auth.paths, "on_vsc", lambda: False)
+    monkeypatch.setattr(auth.paths, "on_cluster", lambda: False)
     auth.LOCAL_CREDENTIAL_PATH.write_text(json.dumps({"api_key": "synthetic-file-key"}), encoding="utf-8-sig")
     assert auth.credentials_available()
     assert auth.api_key() == "synthetic-file-key"
@@ -54,7 +54,7 @@ def test_local_file_is_reloaded_without_prompt_and_environment_takes_precedence(
 
 @pytest.mark.parametrize("text", ["malformed synthetic-secret", "[]", "{}", '{"api_key": 7}'])
 def test_malformed_local_credentials_never_echo_their_content(monkeypatch, text):
-    monkeypatch.setattr(auth.paths, "on_vsc", lambda: False)
+    monkeypatch.setattr(auth.paths, "on_cluster", lambda: False)
     auth.LOCAL_CREDENTIAL_PATH.write_text(text)
     with pytest.raises(auth.CredentialFormatError) as caught:
         auth.api_key()
@@ -63,7 +63,7 @@ def test_malformed_local_credentials_never_echo_their_content(monkeypatch, text)
 
 def test_vsc_never_reads_the_laptop_credential_file(monkeypatch):
     auth.LOCAL_CREDENTIAL_PATH.write_text("unreadable credential syntax")
-    monkeypatch.setattr(auth.paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(auth.paths, "on_cluster", lambda: True)
     assert not auth.credentials_available()
     with pytest.raises(auth.CredentialFormatError, match="empty"):
         auth.api_key()
@@ -74,7 +74,7 @@ def test_account_command_uses_local_file_without_prompt_or_environment_mutation(
 
     from decisionlift.features.extraction import setup_pilot
 
-    monkeypatch.setattr(auth.paths, "on_vsc", lambda: False)
+    monkeypatch.setattr(auth.paths, "on_cluster", lambda: False)
     auth.LOCAL_CREDENTIAL_PATH.write_text(json.dumps({"api_key": "synthetic-file-key"}))
     monkeypatch.setattr(setup_pilot.getpass, "getpass", lambda _: pytest.fail("No prompt expected"))
     monkeypatch.setattr("sys.argv", ["setup_pilot", "--check-account"])

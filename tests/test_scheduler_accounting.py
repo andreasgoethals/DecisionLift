@@ -40,7 +40,7 @@ def test_watchers_preserve_jobs_during_outage_and_resume_without_duplicates(
     tmp_path, monkeypatch, site, timeout
 ):
     monkeypatch.delenv("SLURM_JOB_ID", raising=False)
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
     monkeypatch.setenv("DECISIONLIFT_DURABLE_ROOT", "/gpfs1/project/fixture")
     monkeypatch.setattr(paths, "manifests_dir", lambda *a: tmp_path / "manifests")
     monkeypatch.setattr(paths, "logs_dir", lambda *a: tmp_path / "logs")

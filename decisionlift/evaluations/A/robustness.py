@@ -259,13 +259,15 @@ def effect(reference, result, regression):
 def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=False):
     from decisionlift.core import registry
     from decisionlift.core.interfaces import HostedDecisionModel
-    from decisionlift.evaluations.A.hosted_robustness import HostedReplay
     from decisionlift.features.catalog import SELF_HOSTED
     from decisionlift.features.extraction.self_hosted import SelfHostedClient
 
+    # A hosted model is replayed only through a separately budgeted client that declares itself
+    # (`hosted_replay = True`, with `settings`, `input_signature`, `start` and `evaluate_trial`);
+    # the paper's Jev client is `study.hosted_robustness.HostedReplay`.
     hosted = (isinstance(registry.discover("decision").get(provider), HostedDecisionModel)
-              and isinstance(client, HostedReplay))
-    if archive_audit and (not pilot or acceptance is not None or provider != "strands" or not paths.on_vsc()):
+              and getattr(client, "hosted_replay", False) is True)
+    if archive_audit and (not pilot or acceptance is not None or provider != "strands" or not paths.on_cluster()):
         raise ValueError("A full archive audit requires a native Strands diagnostic")
     if provider not in SELF_HOSTED and not hosted:
         raise ValueError("Use a separately budgeted hosted protocol for Jev")
@@ -366,7 +368,7 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
         archive = None
         deviations = []
         if not hosted and (not pilot or archive_audit or provider in replay_batches.PROVIDERS
-                           or (pilot and isinstance(client, SelfHostedClient) and paths.on_vsc())):
+                           or (pilot and isinstance(client, SelfHostedClient) and paths.on_cluster())):
             archive = replay_evidence.Archive(stack, dataset, identity, client.settings)
         batches = (replay_batches.recover(archive, path, identity, dataset, trials, client.settings)
                    if provider in replay_batches.PROVIDERS else {})

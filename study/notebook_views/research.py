@@ -279,8 +279,7 @@ def robustness_matrix_figure(changes):
         return
     from matplotlib.colors import LinearSegmentedColormap
 
-    from decisionlift.core.registry import load_catalog
-    from decisionlift.core.utils.config import load_yaml
+    from decisionlift.api import load_catalog, load_yaml
 
     names = {entry["id"]: entry["name"] for entry in load_catalog()["datasets"]}
     candidates = load_yaml("extractors")["candidates"]
@@ -354,7 +353,7 @@ def prompt_sensitivity_figures(table):
         return
     from matplotlib.lines import Line2D
 
-    from decisionlift.core.registry import load_catalog
+    from decisionlift.api import load_catalog
 
     names = {entry["id"]: entry["name"] for entry in load_catalog()["datasets"]}
     tasks = {"BIN_": "binary_classification", "MUL_": "multiclass_classification",

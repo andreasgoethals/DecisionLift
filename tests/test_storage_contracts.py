@@ -56,7 +56,7 @@ def storage_run(isolated_output, monkeypatch, receipt_clock):
     monkeypatch.setenv("SLURMD_NODENAME", "node1")
     monkeypatch.setenv("SLURM_CLUSTER_NAME", "wice")
     monkeypatch.setattr(probe, "storage_backend", lambda _: "lustre")
-    monkeypatch.setattr(probe.paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(probe.paths, "on_cluster", lambda: True)
     monkeypatch.setattr(probe.paths, "require_project_output", Path)
     monkeypatch.setattr(
         probe.paths, "results_dir", lambda *args, **kw: isolated_output.joinpath(*args)
@@ -223,7 +223,7 @@ def test_storage_probe_refuses_preexisting_receipt(storage_run):
 
 
 def test_storage_probe_refuses_login_node(monkeypatch):
-    monkeypatch.setattr(probe.paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(probe.paths, "on_cluster", lambda: True)
     monkeypatch.delenv("SLURM_JOB_ID", raising=False)
     with pytest.raises(RuntimeError, match="allocation"):
         probe.run(execute=True)

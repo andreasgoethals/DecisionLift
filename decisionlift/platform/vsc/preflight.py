@@ -62,7 +62,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def storage_policy_failures(cluster: str | None = None) -> list[str]:
     """Check tier separation/native storage without writing to protected inputs."""
-    if not paths.on_vsc():
+    if not paths.on_cluster():
         return []
     failures = []
     project = paths.staging_root().resolve()
@@ -187,7 +187,7 @@ def _validate_artifacts(cfg: dict, report: dict) -> None:
 def contract_tests(run_id: str, *, phase: str = "0") -> dict:
     """Exercise synthetic tests only, preserving the exact test process outcome in DATA logs."""
     command = [sys.executable, "-m", "pytest", "-q"]
-    if paths.on_vsc():
+    if paths.on_cluster():
         command += ["-m", "not notebook"]
     result = subprocess.run(
         command,
@@ -204,7 +204,7 @@ def contract_tests(run_id: str, *, phase: str = "0") -> dict:
         "status": "passed" if result.returncode == 0 else "failed",
         "exit_code": result.returncode,
         "log": str(log),
-        "excluded_markers": ["notebook"] if paths.on_vsc() else [],
+        "excluded_markers": ["notebook"] if paths.on_cluster() else [],
         "scope": "Synthetic contracts; no evidence of real provider/model/cluster compatibility.",
     }
 
@@ -471,9 +471,9 @@ def run_preflight(
     predictor_imports: bool = False,
     config: str = "0/debug",
 ) -> dict:
-    if local and (paths.on_vsc() or os.environ.get("SLURM_JOB_ID")):
+    if local and (paths.on_cluster() or os.environ.get("SLURM_JOB_ID")):
         raise RuntimeError("--local must run off VSC; use a VSC compute allocation there.")
-    if not local and (not paths.on_vsc() or not os.environ.get("SLURM_JOB_ID")):
+    if not local and (not paths.on_cluster() or not os.environ.get("SLURM_JOB_ID")):
         raise RuntimeError("Experiment 0 must run inside a VSC compute allocation.")
     cfg = load_yaml(config)
     if stage not in cfg["stages"]:
@@ -664,7 +664,7 @@ def run_preflight(
 
 
 def main() -> int:
-    from decisionlift.evaluations.common.design import decision_scopes
+    from decisionlift.evaluations.common.design import cohort_name, decision_scopes
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -679,7 +679,7 @@ def main() -> int:
         "--verify-data", action="store_true", help="Read cached data; never download"
     )
     parser.add_argument("--tests", action="store_true", help="Run the deterministic pytest suite")
-    parser.add_argument("--cohort", choices=decision_scopes(), default="open_weight")
+    parser.add_argument("--cohort", choices=decision_scopes(), type=cohort_name, default=cohort_name())
     parser.add_argument(
         "--stage", choices=["before_extraction", "B0"], default="before_extraction"
     )
@@ -696,7 +696,7 @@ def main() -> int:
         parity = runtime_parity()
         print(json.dumps(parity, indent=2))
         return int(
-            not parity["packages_match"] or (paths.on_vsc() and not parity["matches_control"])
+            not parity["packages_match"] or (paths.on_cluster() and not parity["matches_control"])
         )
     report = run_preflight(
         network=args.network,

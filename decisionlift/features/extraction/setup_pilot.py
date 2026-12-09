@@ -59,7 +59,7 @@ def prompt_number(label, *, currency=False, integer=False, default=None):
 
 
 def account_check(client_factory=None):
-    if paths.on_vsc():
+    if paths.on_cluster():
         raise RuntimeError("The hosted account check runs locally")
     key = api_key()
     from typesafe_sdk import RetryPolicy, TypeSafeClient

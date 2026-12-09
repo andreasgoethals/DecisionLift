@@ -195,7 +195,7 @@ def test_telemetry_failure_preserves_diagnostics_without_changing_model_result(
 
     monkeypatch.setenv("SLURM_JOB_ID", "1234")
     monkeypatch.setenv("SLURM_JOB_GPUS", "3")
-    monkeypatch.setattr(monitor.paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(monitor.paths, "on_cluster", lambda: True)
     monkeypatch.setattr(monitor.paths, "logs_dir", lambda phase: tmp_path / "logs")
     monkeypatch.setattr(monitor.paths, "manifests_dir", lambda phase: tmp_path / "manifests")
 
@@ -229,7 +229,7 @@ def test_telemetry_preserves_child_failure_and_uses_separate_small_outputs(monke
     from decisionlift.platform.vsc import monitor
 
     monkeypatch.setenv("SLURM_JOB_ID", "1234")
-    monkeypatch.setattr(monitor.paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(monitor.paths, "on_cluster", lambda: True)
     monkeypatch.setattr(monitor.paths, "logs_dir", lambda phase: tmp_path / "logs")
     monkeypatch.setattr(monitor.paths, "manifests_dir", lambda phase: tmp_path / "manifests")
     monkeypatch.setattr(monitor, "gpu_sample", lambda: [])
@@ -249,7 +249,7 @@ def test_telemetry_host_step_preserves_wrapper_and_child_failure(monkeypatch, tm
     from decisionlift.platform.vsc import monitor
 
     monkeypatch.setenv("SLURM_JOB_ID", "1234")
-    monkeypatch.setattr(monitor.paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(monitor.paths, "on_cluster", lambda: True)
     monkeypatch.setattr(monitor.paths, "logs_dir", lambda phase: tmp_path / "logs")
     monkeypatch.setattr(monitor.paths, "manifests_dir", lambda phase: tmp_path / "manifests")
     monkeypatch.setattr(monitor, "gpu_sample", lambda: [])

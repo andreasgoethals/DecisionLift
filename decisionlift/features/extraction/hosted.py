@@ -116,7 +116,7 @@ def run(cfg, *, execute=False, full=False, dataset_ids=None, transport_factory=N
         prefix_policy=None):
     if not execute or not cfg["live_extraction"].get("enabled"):
         raise RuntimeError("Jev execution requires explicit opt-in and enabled live configuration")
-    if paths.on_vsc():
+    if paths.on_cluster():
         raise RuntimeError("The selected Jev workflow runs locally")
     from decisionlift.core.platform import check_if_present
 

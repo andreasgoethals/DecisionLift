@@ -9,7 +9,13 @@ schema: decisionlift.score/1
 gates: ["0", A0, B0]
 evaluations: [A1, A2, A3, B1, B2, B3, B4, B5, B6]
 components: registered
-campaign_cohort: open_weight  # Default study submissions; all registered methods can submit public records.
+# Decision-model cohorts. The suite names them and fixes the default; `registered` (every
+# installed decision model, selected by capability) is always available. `paper` is the 16-model
+# roster of the first paper (config/B/B1.yaml `initial_decision_providers`). Its records and
+# exports keep their historical key `open_weight`, which stays accepted as a name.
+cohorts:
+  default: paper
+  record_keys: {paper: open_weight}
 datasets:
   - BIN_TEXT_FAKE_JOB_POSTING
   - BIN_TEXT_JIGSAW_TOXICITY
@@ -81,3 +87,24 @@ cost:
   evaluation: A1
   arm: compute
   metrics: [gpu_seconds_per_1000_requests]
+
+# Release identities for an installed framework outside the study checkout. Evaluation
+# versions and the study-pinned recipes of these components (predictor settings in config/B/B1
+# `models`, the TAR recipe in config/B/B3) are declared by the study configuration, which the
+# wheel does not ship; verification falls back to these values only when that configuration is
+# absent. tests/test_packaging.py keeps them equal to the checkout.
+release_identities:
+  evaluation_versions: {A0: 1, B0: 1, A1: 1, A2: 1, A3: 1, B1: 1, B2: 1, B3: 1, B4: 1, B5: 1, B6: 1}
+  component_revisions:
+    e5_small_v2_tar: 1c3362494b72c79f0c11fb11bb2379dd607bb71b5b91b13baed0c1a48a570fbc
+    catboost: 2f4c9adad97e463fe42a5ece644c4300af6a79eed4159d3508c50c3cf9b7a490
+    tabpfn_3_5: e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874
+    tabicl_v2: 87f0bba9b05f407c52fdb794dd9a69c91ad1012deb8812f597cb3a722c073a65
+    limix_2: 9d8e7fc969768deac7e361061f0f4bbd5f20e2675387093b4f5afdce51080374
+    kumo_tabular: 13bcd76cb36155f33b8612a689fbcd179a98ff85e307b3f347fd03d4e73de615
+    linear: 39d6e260c8139a9011237d38e01ff14002d56e99ddeece7cc237b866f16902ea
+    lightgbm: 26fd9faa6288047b42860d2e5afd14afe6f6ede85a37a14a0127987d2d653443
+    causilo_1_5: a9dbe87e2025a0b0a134b39c8d30d601e7fb0ae304b8a33317606b867ab0f9c2
+    tabstar: 358f80299a1eb6f6f4bd28b8460acdab60944681f349b806b9bf7c4f768e29e4
+    contexttab: bc892cbca53bf9da417fe2d2e5423bae894649698a2738f983384cf06468423a
+    ag_mm: a69ca8d3e112eaa32292deb03bc663268520f25cfc3d5280cc3b5c7b9af55f64

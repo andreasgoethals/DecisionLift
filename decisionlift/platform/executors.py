@@ -1,4 +1,4 @@
-"""Executors behind `decisionlift.core.platform.executor`: Slurm on VSC, a subprocess locally.
+"""The local executor behind `decisionlift.core.platform.executor` (cluster executors live with their platform).
 
 Both only run what they are given. Submission authority, scheduling policy and receipts stay
 with the callers (feature admission, benchmark job plans); an ambiguous Slurm response is an
@@ -11,7 +11,6 @@ import subprocess
 import uuid
 
 from decisionlift.core.utils import paths
-from decisionlift.platform.vsc.executor import SlurmExecutor as SlurmExecutor
 
 
 class LocalExecutor:

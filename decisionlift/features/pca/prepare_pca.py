@@ -105,7 +105,7 @@ def run(dataset_id, encoder):
     from decisionlift.core.registry import selected_entries
     from decisionlift.core.utils import paths
 
-    if paths.on_vsc() and not os.environ.get("SLURM_JOB_ID"):
+    if paths.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("PCA preparation needs a CPU allocation")
     check_if_present()
     cfg = load_yaml("B2")

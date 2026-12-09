@@ -10,7 +10,7 @@ from decisionlift.reporting import layout, style
 def dataset_overview(audit):
     """Counts follow exact request equality within each named text column."""
     table = audit.summary.copy()
-    from decisionlift.core.utils.config import load_config
+    from decisionlift.api import load_config
 
     removed = set(load_config("feature_creation")["dataset_selection"]["exclude"])
     table["experiment_status"] = np.where(table.dataset_id.isin(removed), "REMOVED", "Included")
@@ -124,7 +124,7 @@ def audit_tables(audit):
 
 
 def _removed():
-    from decisionlift.core.utils.config import load_config
+    from decisionlift.api import load_config
 
     return set(load_config("feature_creation")["dataset_selection"]["exclude"])
 
@@ -139,8 +139,7 @@ def text_field_profile(entries=None):
     """
     import pandas as pd
 
-    from decisionlift.core.registry import load_catalog, load_dataset
-    from decisionlift.core.utils.serialization import text_value
+    from decisionlift.api import load_catalog, load_dataset, text_value
     from decisionlift.datasets.support.field_types import classify_text_column
     from decisionlift.evaluations.common.moderators import dataset_covariates
 

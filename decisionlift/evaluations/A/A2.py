@@ -47,8 +47,7 @@ EVALUATION = EvaluationSpec(
     group="A",
     title="A2: controlled presentation robustness",
     selects=(spec.DATASETS, spec.ZERO_SHOT_DECISION),
-    entry_points=("decisionlift.evaluations.A.robustness", "decisionlift.evaluations.A.hosted_robustness",
-                  "decisionlift.evaluations.A.meaning_swap"),
+    entry_points=("decisionlift.evaluations.A.robustness", "decisionlift.evaluations.A.meaning_swap"),
     order=12,
     planner=lambda: plan(),
 )
