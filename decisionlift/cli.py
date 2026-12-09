@@ -307,8 +307,11 @@ def _cell(args) -> int:
     if not any(args.component in members for role, members in roles.items() if role != "datasets"):
         raise ValueError("The component is outside the evaluation selection")
     if evaluation.group == "gates":
-        if args.dataset != store.ALL_DATASETS or getattr(evaluation, "gate_scope", "component") == "campaign":
-            raise ValueError("Invalid dataset for a component gate")
+        if getattr(evaluation, "gate_scope", "component") == "campaign":
+            raise ValueError(f"{args.evaluation} is a campaign gate with no per-component score cell; "
+                             "run its entry points instead")
+        if args.dataset != store.ALL_DATASETS:
+            raise ValueError(f"A component gate scores all datasets at once: use --dataset {store.ALL_DATASETS}")
     elif args.dataset not in suite.datasets:
         raise ValueError("Requested dataset is outside the suite")
     owners = getattr(evaluation, "record_owners", None)

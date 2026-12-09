@@ -164,6 +164,7 @@ def write_approval(tmp_path, bodies, **scope):
             "reviewed_by": "reviewer",
             "evaluation_identity": "current",
             "evidence": evidence,
+            "qualified_predictors": [*MAIN_MODELS, *TEXT_MODELS],
             **scope,
         },
     )

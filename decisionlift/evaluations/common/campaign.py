@@ -614,6 +614,22 @@ def reexecute_prediction(*, plan: dict):
     return run_arm(matching[0], allow_model_runs=True, outer_fold=plan["fold"], cohort=scope, replay=replay)
 
 
+def production_qualification(arms, *, cohort):
+    """B0 qualification of each planned phase, and the planned arms per pending predictor.
+
+    Group B runs only predictors a signed B0 acceptance qualifies. The others stay in the
+    plan, counted under `pending_qualification_arms`, so nothing is dropped silently.
+    """
+    from decisionlift.evaluations.common.qualification import predictor_qualification
+
+    status = {phase: predictor_qualification(phase, cohort=cohort) for phase in sorted({a["phase"] for a in arms})}
+    pending = {}
+    for arm in arms:
+        if arm["model"] not in status[arm["phase"]]["qualified"]:
+            pending[arm["model"]] = pending.get(arm["model"], 0) + 1
+    return status, dict(sorted(pending.items()))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset")
@@ -675,8 +691,10 @@ def main():
     if args.execute:
         if len(selected) != 1:
             parser.error("Execution requires exactly one dataset/model/feature-set/provider arm")
+        # After the freeze, run_arm's benchmark_evidence refuses a predictor pending B0 qualification.
         run_arm(selected[0], allow_model_runs=True, profile=args.profile_fold, cohort=args.cohort)
     else:
+        qualification, pending = production_qualification(selected, cohort=args.cohort)
         print(
             json.dumps(
                 {
@@ -703,6 +721,10 @@ def main():
                         "B1": 3, "B2": 3, "B3": 0,
                         "B4": 3, "B6": 3, "B5": 0},
                     "selected_arm_count": len(selected),
+                    # Unqualified candidates are listed, never dropped from the plan silently.
+                    "predictor_qualification": qualification,
+                    "executable_arm_count": len(selected) - sum(pending.values()),
+                    "pending_qualification_arms": pending,
                     "unsupported_width_arms": sum(
                         a["width_status"] == "unsupported_width" for a in selected
                     ),

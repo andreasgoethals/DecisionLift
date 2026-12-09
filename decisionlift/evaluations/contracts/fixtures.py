@@ -1,12 +1,15 @@
-"""Opt-in B0: real predictor fits on bounded synthetic task fixtures.
+"""Opt-in predictor contracts: real predictor fits on bounded synthetic task fixtures.
 
 These establish adapter/task compatibility, not full-dataset resource feasibility.
 Run each model in its separately prepared environment and allocated compute job.
+Any registered predictor (built in or plug-in) can run them; `scores` converts a finished
+report into `decisionlift.score/1` records. The study's B0 gate consumes the reports.
 """
 
 import argparse
 import json
 import os
+from pathlib import Path
 from uuid import uuid4
 
 import numpy as np
@@ -33,6 +36,48 @@ from decisionlift.features.pca.embedding_control import EmbeddingControl
 
 FIXTURE_CLASSES = {"binary": 2, "multiclass": 3, "wide_multiclass": 30, "regression": 0}
 CONTRACT_VERSION = 8
+PASSED = "predictor_contracts_passed_requires_full_fold_profile"
+
+
+def profile_storage_phase(report):
+    """The evaluation store of a contract or profile report (historical receipts used general/0)."""
+    phase = report.get("storage_phase", "0")
+    if phase not in {"0", "B0"}:
+        raise ValueError("Predictor qualification references a non-qualification store")
+    return phase
+
+
+def _identities(model):
+    """Roster-independent identities of this contract (absent for uncatalogued plug-ins)."""
+    from decisionlift.evaluations.common.acceptance import (
+        evaluation_identity,
+        predictor_identity,
+        protocol_identity,
+    )
+
+    try:
+        own = predictor_identity(model)
+    except ValueError:
+        own = None
+    return {"evaluation_identity": evaluation_identity(), "protocol_identity": protocol_identity(),
+            "predictor_identity": own}
+
+
+def outer_scores(records, task_type):
+    """Headline score of each saved outer-test fold (read back from its durable record)."""
+    from decisionlift.results.scoring import metric_name
+
+    metric = metric_name(task_type)
+    scores = []
+    for record in records:
+        body = json.loads(record.read_text())
+        meta = body["metadata"]
+        if meta.get("prediction_role") != "outer_test":
+            continue
+        value = (body.get("scores") or {}).get("metrics", {}).get(metric)
+        scores.append({"fold": meta["outer_fold"], "record": str(record), "rows": meta.get("n_test"),
+                       "metric": metric, "score": value})
+    return sorted(scores, key=lambda s: s["fold"])
 
 
 def embedding_fixture_recipes(cohort=None):
@@ -257,15 +302,13 @@ def run(model, *, execute=False):
         "cluster": os.environ.get("SLURM_CLUSTER_NAME"),
     }
     from decisionlift.core.platform import active_identity, current_identity
-    from decisionlift.evaluations.common.qualification import execution_runtime
+    from decisionlift.core.provenance import execution_runtime
 
     report["execution_container"] = active_identity() or {}
     report["runtime_identity"] = execution_runtime()
     report["settings_sha256"] = digest(settings)
     report["validation_identity"] = current_identity()
-    from decisionlift.evaluations.common.acceptance import evaluation_identity
-
-    report["evaluation_identity"] = evaluation_identity()
+    report.update(_identities(model))
     write_json(manifest, report)
     try:
         from types import SimpleNamespace
@@ -338,6 +381,8 @@ def run(model, *, execute=False):
                 raise RuntimeError("Completed predictor folds were not reused exactly on resume")
             report["fixtures"].append(
                 {
+                    "dataset_id": dataset.metadata.dataset_id,
+                    "data_identity": dataset.source["data_identity"],
                     "task_type": dataset.metadata.task_type,
                     "classes": len(dataset.metadata.classes),
                     "rows": len(features),
@@ -350,10 +395,11 @@ def run(model, *, execute=False):
                     "resume_without_refitting": True,
                     "partial_fold_resume_verified": partial_trial,
                     **({"interrupted_record_id": incomplete.key} if partial_trial else {}),
+                    "outer_scores": outer_scores(records, dataset.metadata.task_type),
                 }
             )
             write_json(manifest, report)
-        report["status"] = "predictor_contracts_passed_requires_full_fold_profile"
+        report["status"] = PASSED
     except BaseException as exc:
         report.update(status="failed", error_type=type(exc).__name__)
         raise
@@ -372,8 +418,6 @@ def verify_published_fixtures(report):
         read_predictions,
         readonly,
     )
-    from decisionlift.evaluations.common.qualification import profile_storage_phase
-
     if paths.on_vsc() and paths.staging_override() != paths.durable_project_override():
         raise ValueError("Verify published B0 fixtures outside scratch on durable PROJECT")
     datasets = {(d.metadata.task_type, len(d.metadata.classes)): d for d in fixtures(report["model"])}
@@ -457,9 +501,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, choices=tuple(registry.predictors()))
     parser.add_argument("--execute", action="store_true")
+    parser.add_argument("--scores", type=Path, metavar="DIR",
+                        help="Also write the passed contract as decisionlift.score/1 records under DIR")
+    parser.add_argument("--suite", default="contracts", help="Suite name of the written score records")
     args = parser.parse_args()
     if args.execute:
-        run(args.model, execute=True)
+        report = run(args.model, execute=True)
+        if args.scores:
+            from decisionlift.evaluations.contracts.scores import contract_score_records
+
+            for record in contract_score_records(report, suite=args.suite):
+                print(record.write(args.scores))
     else:
         print(
             "Disabled: four tasks; main predictors test non-text, per-column PCA32 and joint "
