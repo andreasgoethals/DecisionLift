@@ -912,7 +912,9 @@ def _lodo_inputs(outcome, properties, *, features, unit, value, on, sort=False):
         raise ValueError("Raw AUC and R² gains cannot be pooled by a LODO rule")
     data = (outcome[[*on, value]].merge(properties[[*on, *features]], on=on, validate="one_to_one")
             .replace([np.inf, -np.inf], np.nan).dropna())
-    data = (data.sort_values(on, kind="stable") if sort else data).reset_index(drop=True)
+    # The shuffle null reshapes the sorted rows into one block per unit: the unit sorts first.
+    order = [unit, *(key for key in on if key != unit)]
+    data = (data.sort_values(order, kind="stable") if sort else data).reset_index(drop=True)
     return data, data[list(features)].to_numpy(float), data[value].to_numpy(float), \
         pd.factorize(data[unit], sort=True)[0]
 
