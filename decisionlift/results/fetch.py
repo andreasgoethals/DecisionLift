@@ -45,8 +45,13 @@ def bundle_problems(bundle: Path, *, artifacts: bool) -> list[str]:
     if not (summaries / evidence.MANIFEST).is_file():
         return ["the bundle has no summaries/MANIFEST.json"]
     problems = [f"summaries: {p}" for p in evidence.verify_manifest(summaries)]
-    sources = json.loads((summaries / "sources.json").read_text(encoding="utf-8"))
-    listed = sources.get("record_sha256", {})
+    try:
+        sources = json.loads((summaries / "sources.json").read_text(encoding="utf-8"))
+        listed = sources.get("record_sha256", {}) if isinstance(sources, dict) else None
+        if not isinstance(listed, dict):
+            raise ValueError("record_sha256 is not a mapping")
+    except (OSError, ValueError) as exc:
+        return problems + [f"summaries/sources.json: unreadable ({exc})"]
     records = bundle / "records"
     present = {p.relative_to(records).as_posix(): p for p in records.rglob("*.json")} if records.is_dir() else {}
     for name in sorted(listed.keys() - present.keys()):
@@ -58,8 +63,16 @@ def bundle_problems(bundle: Path, *, artifacts: bool) -> list[str]:
         if sha256_file(present[name]) != listed[name]:
             problems.append(f"records/{name}: checksum differs from sources.json")
             continue
-        keys |= {k for k in ScoreRecord.read(present[name]).provenance.artifact_checksums
-                 if k.startswith(evidence.EVIDENCE + "/")}
+        try:
+            checksums = ScoreRecord.read(present[name]).provenance.artifact_checksums
+        except Exception as exc:  # noqa: BLE001 - any unreadable record is a verification problem
+            problems.append(f"records/{name}: unreadable record ({type(exc).__name__}: {exc})")
+            continue
+        for key, declared in checksums.items():
+            if key.startswith(evidence.EVIDENCE + "/"):
+                keys.add(key)
+                if key.rsplit("/", 1)[1] != declared:
+                    problems.append(f"records/{name}: {key} declares checksum {declared!r}, which differs from its key")
     if artifacts:
         folder = bundle / evidence.EVIDENCE
         stored = {p.name: p for p in folder.iterdir()} if folder.is_dir() else {}
