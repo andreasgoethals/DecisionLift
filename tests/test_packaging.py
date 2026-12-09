@@ -100,3 +100,27 @@ def test_an_installed_framework_reports_missing_study_configuration(monkeypatch)
     assert structure.registry() is structure.EMPTY
     with pytest.raises(paths.StudyConfigurationMissing, match="study configuration"):
         paths.config_path("B1")
+
+
+def _external_builder(task, settings, encoder, n_train):
+    return None
+
+
+def test_an_external_predictor_needs_no_study_catalogue(monkeypatch):
+    """Outside a study checkout an external predictor's own runtime settings identify and run it."""
+    from decisionlift.core.utils import structure
+    from decisionlift.evaluations.common import predictors
+    from decisionlift.models.predictors._spec import PredictorPlugin
+
+    plugin = PredictorPlugin(name="external_predictor", family="main", categories="strings",
+                             cpu_only=True, order=999, builder=_external_builder,
+                             runtime_settings={"threads": 2, "packages": {"numpy": "1"}})
+    monkeypatch.setattr(structure, "INSTALLED", True)
+    monkeypatch.setattr(structure, "REGISTRY", Path("absent") / "structure.yaml")
+    builtin = predictors.registry.predictor
+    monkeypatch.setattr(predictors.registry, "predictor",
+                        lambda name: plugin if name == plugin.name else builtin(name))
+    assert len(plugin.revision) == 64
+    assert predictors.predictor_runtime_settings("external_predictor")["threads"] == 2
+    with pytest.raises(paths.StudyConfigurationMissing):
+        predictors.predictor_runtime_settings("linear")

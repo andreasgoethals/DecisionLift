@@ -58,8 +58,15 @@ def predictor_runtime_settings(model: str, catalog: dict | None = None) -> dict:
     """Copy the caller’s configured recipe, or the plug-in recipe for an external predictor."""
     if catalog is None:
         from decisionlift.core.utils.config import load_yaml
+        from decisionlift.core.utils.paths import StudyConfigurationMissing
 
-        catalog = load_yaml("B1/models")["models"]
+        try:
+            catalog = load_yaml("B1/models")["models"]
+        except StudyConfigurationMissing:
+            # Outside a study checkout only a plug-in's own recipe can identify its runtime.
+            if getattr(registry.predictor(model), "runtime_settings", None) is None:
+                raise
+            catalog = {}
     declared = catalog.get(model)
     if declared is None:
         runtime = getattr(registry.predictor(model), "runtime_settings", None)
