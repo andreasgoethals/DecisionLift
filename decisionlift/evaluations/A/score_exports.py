@@ -202,8 +202,9 @@ def convert_a1(suite, checks: list) -> list[ScoreRecord]:
     from decisionlift.evaluations.A import group_a
     from decisionlift.evaluations.common.cohorts import cohort_record
 
-    roster = cohort_record()["decision_roster"]
-    result, receipt = report.read_report(report.report_config(), allow_previous_roster=True)
+    cohort = getattr(suite, "campaign_cohort", None)
+    roster = cohort_record(cohort)["decision_roster"]
+    result, receipt = report.read_report(report.report_config(cohort), allow_previous_roster=True)
     if not receipt["status"].startswith("verified"):
         raise SystemExit(f"A1 export is not verified: {receipt['status']}")
     shape, loo = result.table("output_shape"), result.table("loo_consensus")
@@ -296,8 +297,10 @@ def _attach_a1_response_bias(records, comparison, checks):
     section = response_bias.SECTION
     run_versions = (receipt.get("run") or {}).get("versions", {})
     site, _, job = str(receipt.get("origin", "")).partition(":")
+    # Native: measured by a job at the same site (`core.platform.job_origin`) as the A1 comparison.
+    native_site = str(comparison.get("origin", "")).partition(":")[0]
     if (receipt["status"] != "verified_export" or receipt.get("comparison_sha256") != comparison["sha256"]
-            or site != "mindwell" or not job.isdecimal()
+            or not site or site != native_site or not job
             or run_versions.get(section) != config_version(section) or run_versions.get("A1") != config_version("A1")):
         raise ValueError("A1 response-bias measurements lack matching native, comparison and section provenance")
 
@@ -360,8 +363,9 @@ def convert_a2(suite, checks: list) -> list[ScoreRecord]:
     from decisionlift.evaluations.A import group_a, study_reports
     from decisionlift.evaluations.common.cohorts import cohort_record
 
-    roster = cohort_record()["decision_roster"]
-    frames, receipt = study_reports.robustness_export_tables()
+    cohort = getattr(suite, "campaign_cohort", None)
+    roster = cohort_record(cohort)["decision_roster"]
+    frames, receipt = study_reports.robustness_export_tables(cohort=cohort)
     if not str(receipt.get("status", "")).startswith("verified"):
         raise SystemExit(f"A2 export is not verified: {receipt.get('status')}")
     frames = group_a.cohort_frames(frames, roster)
@@ -455,8 +459,9 @@ def convert_a3(suite, checks: list) -> list[ScoreRecord]:
     from decisionlift.evaluations.A import group_a, study_reports
     from decisionlift.evaluations.common.cohorts import cohort_record
 
-    roster = cohort_record()["decision_roster"]
-    frames, receipt = study_reports.geometry_export_tables()
+    cohort = getattr(suite, "campaign_cohort", None)
+    roster = cohort_record(cohort)["decision_roster"]
+    frames, receipt = study_reports.geometry_export_tables(cohort=cohort)
     if not str(receipt.get("status", "")).startswith("verified"):
         raise SystemExit(f"A3 export is not verified: {receipt.get('status')}")
     frames = group_a.cohort_frames(frames, roster)
