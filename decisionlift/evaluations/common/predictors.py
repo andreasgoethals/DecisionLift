@@ -269,8 +269,17 @@ class PredictorAdapter:
             cleanup()
 
     def predict(self, x):
+        """Regression values, or labels from `classes_` (never the backend's integer codes)."""
         if self.model_id != "limix_2":
-            return self.model_.predict(self._input(x))
+            output = self.model_.predict(self._input(x))
+            if self.metadata.task_type == "regression" or registry.predictor(self.model_id).family == "text":
+                return output
+            # Numeric-arm backends were fitted on codes 0..K-1 in the declared class order;
+            # some (CatBoost) return them as an (n, 1) column.
+            codes = np.asarray(output).reshape(-1)
+            if len(codes) != len(x) or not np.isin(codes, np.arange(len(self.classes_))).all():
+                raise ValueError("Backend predicted a code outside the encoded class vocabulary")
+            return self.classes_[codes.astype(int)]
         if self.metadata.task_type == "regression":
             return self._limix(x).reshape(-1)
         return self.classes_[self.predict_proba(x).argmax(axis=1)]
