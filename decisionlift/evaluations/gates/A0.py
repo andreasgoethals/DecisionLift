@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from decisionlift.evaluations.common import spec
 from decisionlift.evaluations.common.spec import EvaluationSpec
-from decisionlift.evaluations.gates import checks
+from decisionlift.evaluations.contracts import checks
 
 
 def checks_plan() -> dict:

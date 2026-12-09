@@ -2,9 +2,25 @@
 
 B0 reports this identity. Its reviewed acceptance must carry the same
 value when benchmarking starts. Printing it never grants approval or runs models.
+
+`evaluation_identity` digests one body that also contains the predictor roster, so adding a
+predictor changes it. Two projections of the same body separate the roster from the rest:
+
+* `protocol_identity`: the body without any roster field (`candidate_models`, `roster_note`,
+  the B4 native list and the model catalogue) and with only the core environment
+  (`requires-python`, core `dependencies`, `build-system`), not the optional extras;
+* `predictor_identity(model)`: that model's catalogue entry (`runtime`, `interface`,
+  `model_generation`), the pyproject extra(s) its catalogue `extra` installs, and the core
+  environment. `native_identity` is the same projection, restricted to native-text systems.
+
+Evidence made under an older evaluation identity stays admissible only through a reviewed,
+checksummed bridge record (`load_bridges`) that states the protocol and per-predictor
+identities computed at that older commit; the projections below are pure functions of the
+body, so a bridge tool can apply them to a body captured from an archived commit.
 """
 
 import json
+import tomllib
 
 from decisionlift.core.provenance import environment_identity, frozen_sources, source_hash, versions
 from decisionlift.core.registry import load_catalog, semantics_catalog
@@ -25,7 +41,23 @@ PIPELINE_VERSIONS = ("feature_creation", "feature_creation/text_embeddings", "B0
                      "B1/protocol", "B2", "B3", "B4", "B5", "B6")
 
 
+#: Roster fields: removed wherever they occur in the body by `protocol_body`.
+ROSTER_FIELDS = frozenset({"candidate_models", "roster_note"})
+#: Top-level body entries that only describe the roster or the full (extras) environment.
+ROSTER_ENTRIES = frozenset({"models", "native_models", "environment"})
+#: Catalogue fields of one predictor that enter the evaluation and predictor identities.
+CATALOG_FIELDS = ("runtime", "interface", "model_generation")
+PROTOCOL_SCHEMA = "decisionlift.protocol_identity/1"
+PREDICTOR_SCHEMA = "decisionlift.predictor_identity/1"
+BRIDGE_SCHEMA = "decisionlift.identity_bridge/1"
+
+
 def evaluation_identity():
+    return digest(evaluation_body())
+
+
+def evaluation_body():
+    """The digested body of `evaluation_identity` (unchanged since contract v3)."""
     main = load_yaml("B1")
     catalog = load_yaml("B1/models")["models"]
     phases = {"B1": main}
@@ -84,7 +116,128 @@ def evaluation_identity():
             for name, cfg in load_yaml("feature_creation/embedding_models")["models"].items()
         },
     }
-    return digest(body)
+    return body
+
+
+def _pyproject():
+    with (paths.REPO_ROOT / "pyproject.toml").open("rb") as stream:
+        return tomllib.load(stream)
+
+
+def core_environment(pyproject):
+    """Runtime pins every predictor shares: interpreter, core dependencies and build system."""
+    project = pyproject.get("project") or {}
+    return {"requires-python": project.get("requires-python"),
+            "dependencies": project.get("dependencies"),
+            "build-system": pyproject.get("build-system")}
+
+
+def _without_roster(value):
+    if isinstance(value, dict):
+        return {k: _without_roster(v) for k, v in value.items() if k not in ROSTER_FIELDS}
+    if isinstance(value, list):
+        return [_without_roster(v) for v in value]
+    return value
+
+
+def protocol_body(body, pyproject):
+    """`body` (an `evaluation_body`, possibly from an older commit) without its roster."""
+    return {
+        "schema": PROTOCOL_SCHEMA,
+        "evaluation": _without_roster({k: v for k, v in body.items() if k not in ROSTER_ENTRIES}),
+        "core_environment": core_environment(pyproject),
+    }
+
+
+def predictor_body(name, entry, pyproject):
+    """One catalogue entry (the raw `B1/models` mapping) with the extras it installs."""
+    extras = entry.get("extra")
+    extras = [extras] if isinstance(extras, str) else list(extras or [])
+    optional = (pyproject.get("project") or {}).get("optional-dependencies") or {}
+    missing = [extra for extra in extras if extra not in optional]
+    if missing:
+        raise ValueError(f"{name}: pyproject lacks the extra(s) {missing}")
+    return {
+        "schema": PREDICTOR_SCHEMA,
+        "model": name,
+        "catalog": {key: entry.get(key) for key in CATALOG_FIELDS},
+        "extras": {extra: optional[extra] for extra in extras},
+        "core_environment": core_environment(pyproject),
+    }
+
+
+def protocol_identity():
+    """Everything `evaluation_identity` binds except the predictor roster and its extras."""
+    return digest(protocol_body(evaluation_body(), _pyproject()))
+
+
+def predictor_identity(model):
+    """The setup of one catalogued predictor (or native system); independent of the roster."""
+    catalog = load_yaml("B1/models")["models"]
+    if model not in catalog:
+        raise ValueError(f"{model} has no catalogue entry in B1/models")
+    return digest(predictor_body(model, catalog[model], _pyproject()))
+
+
+def native_identity(model):
+    """`predictor_identity` of a B4 native-text system (same catalogue, same projection)."""
+    from decisionlift.core.registry import predictors
+
+    if model not in load_yaml("B4")["candidate_models"] and model not in predictors(family="text"):
+        raise ValueError(f"{model} is not a native-text system")
+    return predictor_identity(model)
+
+
+def bridge_identities(body, pyproject, catalog):
+    """Protocol and per-predictor identities of one captured body (bridge tools use this)."""
+    return {
+        "protocol_identity": digest(protocol_body(body, pyproject)),
+        "predictor_identities": {name: digest(predictor_body(name, entry, pyproject))
+                                 for name, entry in sorted(catalog.items())},
+    }
+
+
+def bridge_checksum(path):
+    """SHA-256 of a bridge file with CRLF read as LF, so checkouts on any OS agree."""
+    return source_hash(path)
+
+
+def load_bridges(references):
+    """`{old evaluation identity: bridge}` for checksummed bridge references.
+
+    Each reference is `{"path", "sha256"}`; a relative path is read from the repository root.
+    A bridge maps evidence recorded under an older evaluation identity onto the protocol and
+    predictor identities of that commit. It grants nothing alone: `qualification` admits a
+    report only when the bridged protocol identity equals the current one and the bridged
+    identity of the report's predictor equals its current identity.
+    """
+    from pathlib import Path
+
+    bridges = {}
+    if references is None:
+        return bridges
+    if not isinstance(references, list):
+        raise ValueError("B0 identity bridges must be a list of path/sha256 references")
+    for reference in references:
+        if not isinstance(reference, dict) or not reference.get("path") or not reference.get("sha256"):
+            raise ValueError("Each B0 identity bridge needs a path and its sha256")
+        path = Path(reference["path"])
+        path = path if path.is_absolute() else paths.REPO_ROOT / path
+        if not path.is_file() or bridge_checksum(path) != reference["sha256"]:
+            raise ValueError(f"B0 identity bridge is missing or changed: {reference['path']}")
+        body = json.loads(path.read_text(encoding="utf-8"))
+        if (body.get("schema") != BRIDGE_SCHEMA
+                or any(not isinstance(body.get(k), str) or len(body[k]) != 64
+                       for k in ("evaluation_identity", "protocol_identity"))
+                or not isinstance(body.get("source_commit"), str) or len(body["source_commit"]) != 40
+                or not isinstance(body.get("predictor_identities"), dict)
+                or not body["predictor_identities"]):
+            raise ValueError(f"B0 identity bridge has an invalid form: {reference['path']}")
+        old = body["evaluation_identity"]
+        if old in bridges and bridges[old] != body:
+            raise ValueError(f"Two different B0 identity bridges describe {old}")
+        bridges[old] = body
+    return bridges
 
 
 def decision_input_identity(providers):
@@ -105,4 +258,13 @@ def decision_input_identity(providers):
 
 
 if __name__ == "__main__":
-    print(json.dumps({"evaluation_identity": evaluation_identity()}))
+    import sys
+
+    if "--all" in sys.argv[1:]:
+        catalog = load_yaml("B1/models")["models"]
+        print(json.dumps({"evaluation_identity": evaluation_identity(),
+                          "protocol_identity": protocol_identity(),
+                          "predictor_identities": {name: predictor_identity(name) for name in sorted(catalog)}},
+                         indent=2))
+    else:
+        print(json.dumps({"evaluation_identity": evaluation_identity()}))

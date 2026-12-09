@@ -17,4 +17,4 @@ export DECISIONLIFT_CONDA_ENV="${2:?Pass the isolated predictor environment pref
 export DECISIONLIFT_STAGING_ROOT="${3:-${DECISIONLIFT_DURABLE_ROOT:-${DECISIONLIFT_PROJECT_ROOT:-${VSC_PROJECT_ROOT:-${DECISIONLIFT_PROJECT_ROOT:?Select the allocated durable PROJECT root}}}}}"
 case "$DECISIONLIFT_MODEL" in catboost|linear|lightgbm) ;; *) echo "Use the GPU predictor script for this model." >&2; exit 2 ;; esac
 source scripts/slurm/_activate_env.sh
-decisionlift_run "${DECISIONLIFT_MONITOR_PYTHON:?}" -m decisionlift.platform.vsc.monitor --host-step -- "${DECISIONLIFT_PYTHON:?}" -m decisionlift.evaluations.common.predictor_contracts --model "$DECISIONLIFT_MODEL" --execute
+decisionlift_run "${DECISIONLIFT_MONITOR_PYTHON:?}" -m decisionlift.platform.vsc.monitor --host-step -- "${DECISIONLIFT_PYTHON:?}" -m decisionlift.evaluations.contracts --model "$DECISIONLIFT_MODEL" --execute

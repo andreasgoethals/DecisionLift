@@ -5,7 +5,8 @@
     models        core
     features      core
     evaluations   core, features, models (through the registry), results
-                  A and B never import each other
+                  A and B never import each other; contracts (predictor contracts) and
+                  gates may import common, gates may import contracts
     reporting     never models or platform
     platform      core (and the framework it schedules), never evaluations.A/B or reporting
     anything      never `study` (the paper), never `src` (except the frozen-tokenizer shim)
@@ -36,7 +37,10 @@ MAY_IMPORT = {
     "models": {"core"},
     "features": {"core"},
     "evaluations.common": {"core", "features", "models", "results"},
-    "evaluations.gates": {"core", "features", "models", "results", "evaluations.common"},
+    # Predictor contracts: a framework evaluation any registered predictor can run.
+    "evaluations.contracts": {"core", "features", "models", "results", "evaluations.common"},
+    "evaluations.gates": {"core", "features", "models", "results", "evaluations.common",
+                          "evaluations.contracts"},
     "evaluations.A": {"core", "features", "models", "results", "evaluations.common"},
     "evaluations.B": {"core", "features", "models", "results", "evaluations.common"},
     "evaluations": {"core"},
@@ -68,6 +72,10 @@ ALLOWED = {
     # The named B cohort follows the public suite's pinned dataset list.
     ("decisionlift.evaluations.common.components", "decisionlift.suites"),
     ("decisionlift.evaluations.common.campaign", "decisionlift.suites"),
+    # B0 qualification consumes the predictor-contract reports; the old module path of the
+    # fixture runner stays as an alias of the framework module (frozen Slurm sources run it).
+    ("decisionlift.evaluations.common.qualification", "decisionlift.evaluations.contracts"),
+    ("decisionlift.evaluations.common.predictor_contracts", "decisionlift.evaluations.contracts"),
     # Evaluations read dataset preparation facts (field types, text reuse, dimensions).
     ("decisionlift.evaluations", "decisionlift.datasets.support"),
 }
@@ -130,7 +138,8 @@ def _group(module: str) -> str | None:
     if parts[1] == "evaluations":
         if len(parts) == 2 or parts[2] == "__init__":
             return "evaluations"
-        return f"evaluations.{parts[2]}" if parts[2] in {"A", "B", "common", "gates"} else "evaluations"
+        return (f"evaluations.{parts[2]}" if parts[2] in {"A", "B", "common", "gates", "contracts"}
+                else "evaluations")
     return parts[1]
 
 

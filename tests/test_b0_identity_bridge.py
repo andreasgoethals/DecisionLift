@@ -1,0 +1,296 @@
+"""Roster-independent B0 identities, the 46f99dc identity bridge and qualified predictors.
+
+Synthetic acceptances exercise the real gate code; they never stand in for VSC evidence.
+"""
+
+import copy
+import json
+from copy import deepcopy
+
+import pytest
+
+from decisionlift.core.utils import paths
+from decisionlift.core.utils.serialization import file_sha256, write_json
+from decisionlift.evaluations.common import acceptance
+from decisionlift.evaluations.common import qualification as q
+from decisionlift.evaluations.common.predictors import MAIN_MODELS, TEXT_MODELS
+from tests.test_benchmark_qualification import reports  # noqa: F401 (fixture)
+
+BRIDGE = (paths.REPO_ROOT / "study/qualification/bridges"
+          / "evaluation_identity_e6e3cfcfa0e45618730ed2117a5c50bcc3e018828c4fe322ec79894306a1cd09.json")
+#: Reviewed bridge checksum (CRLF read as LF); an edited bridge fails here and in `load_bridges`.
+BRIDGE_SHA256 = "1eee095c1c61a54e152952c66cc5994f419df4db128b3fa4c0f361d09fdd92a8"
+SHARED_PREDICTORS = ("linear", "catboost", "kumo_tabular", "tabpfn_3_5")
+NATIVE_SYSTEMS = ("tabstar", "contexttab", "ag_mm")
+REGISTERED_EXTENSIONS = ("tabicl_v2", "limix_2", "lightgbm")
+
+
+@pytest.fixture
+def configuration(monkeypatch):
+    original = acceptance.load_yaml
+    names = ["B1", "B1/models", "B1/protocol", "B2", "B3", "B4", "feature_creation/embedding_models",
+             "A2", "A3", "A0", "B0", *acceptance.GROUP_B_CONFIGS]
+    configs = {name: copy.deepcopy(original(name)) for name in names}
+    monkeypatch.setattr(acceptance, "load_yaml", lambda name: configs[name])
+    pyproject = copy.deepcopy(acceptance._pyproject())
+    monkeypatch.setattr(acceptance, "_pyproject", lambda: pyproject)
+    return configs, pyproject
+
+
+def test_evaluation_identity_is_unchanged_by_the_split():
+    assert acceptance.evaluation_identity() == "a546fd4cea47604e47c02a2e9811a14f8288c9b947d83869ca098a224ec3d5c2"
+
+
+def test_protocol_identity_ignores_roster_edits_but_not_protocol_edits(configuration):
+    configs, pyproject = configuration
+    evaluation, protocol = acceptance.evaluation_identity(), acceptance.protocol_identity()
+    for name in ("B1", "B2", "B3", *acceptance.GROUP_B_CONFIGS):
+        configs[name]["candidate_models"] = ["linear", "catboost"]
+        if "roster_note" in configs[name]:
+            configs[name]["roster_note"] = "edited"
+    configs["B4"]["candidate_models"] = ["tabstar"]
+    configs["B1/models"]["models"]["new_predictor"] = {"runtime": {"device": "cpu"}, "extra": "baselines"}
+    pyproject["project"]["optional-dependencies"]["new-extra"] = ["new-package==1.0"]
+    assert acceptance.evaluation_identity() != evaluation
+    assert acceptance.protocol_identity() == protocol
+    configs["B2"]["random_seed"] = 4
+    assert acceptance.protocol_identity() != protocol
+    configs["B2"]["random_seed"] = configuration[0]["B1"]["random_seed"]
+
+
+def test_protocol_identity_binds_the_core_environment(configuration):
+    _, pyproject = configuration
+    protocol = acceptance.protocol_identity()
+    pyproject["project"]["dependencies"] = [*pyproject["project"]["dependencies"], "extra-core==1"]
+    assert acceptance.protocol_identity() != protocol
+
+
+def test_predictor_identity_changes_only_for_the_edited_predictor(configuration):
+    configs, pyproject = configuration
+    catalog = configs["B1/models"]["models"]
+    before = {name: acceptance.predictor_identity(name) for name in catalog}
+    catalog["tabpfn_3_5"]["runtime"]["checkpoints"]["binary_classification"]["sha256"] = "different"
+    after = {name: acceptance.predictor_identity(name) for name in catalog}
+    assert {name for name in catalog if after[name] != before[name]} == {"tabpfn_3_5"}
+    # An extra installs every predictor that names it; Causilo's own extra moves only Causilo.
+    pyproject["project"]["optional-dependencies"]["causilo"] = ["causilo==9.9"]
+    changed = {name for name in catalog if acceptance.predictor_identity(name) != after[name]}
+    assert changed == {"causilo_1_5"}
+    # Catalogue fields outside runtime/interface/model_generation are descriptive only.
+    catalog["catboost"]["source"] = "https://example.invalid"
+    assert acceptance.predictor_identity("catboost") == before["catboost"]
+    with pytest.raises(ValueError, match="no catalogue entry"):
+        acceptance.predictor_identity("unknown_model")
+    assert acceptance.native_identity("tabstar") == acceptance.predictor_identity("tabstar")
+    with pytest.raises(ValueError, match="native-text"):
+        acceptance.native_identity("catboost")
+
+
+def test_the_46f99dc_bridge_matches_the_current_protocol_and_unchanged_predictors():
+    bridge = json.loads(BRIDGE.read_text(encoding="utf-8"))
+    assert acceptance.bridge_checksum(BRIDGE) == BRIDGE_SHA256
+    assert bridge["source_commit"] == "46f99dc6ccee5f532d8059b987f0dcc62cba99a2"
+    assert bridge["evaluation_identity"] != acceptance.evaluation_identity()
+    assert bridge["protocol_identity"] == acceptance.protocol_identity()
+    for model in (*SHARED_PREDICTORS, *REGISTERED_EXTENSIONS):
+        assert bridge["predictor_identities"][model] == acceptance.predictor_identity(model), model
+    for model in NATIVE_SYSTEMS:
+        assert bridge["predictor_identities"][model] == acceptance.native_identity(model), model
+    # Causilo had no setup at 46f99dc, so no historical evidence can stand in for it.
+    assert "causilo_1_5" not in bridge["predictor_identities"]
+    relative = BRIDGE.relative_to(paths.REPO_ROOT).as_posix()
+    assert acceptance.load_bridges([{"path": relative, "sha256": BRIDGE_SHA256}]) == {
+        bridge["evaluation_identity"]: bridge}
+    with pytest.raises(ValueError, match="missing or changed"):
+        acceptance.load_bridges([{"path": relative, "sha256": "0" * 64}])
+
+
+def test_the_bridge_record_is_the_projection_of_a_captured_body(monkeypatch):
+    """The study tool applies the current projection to an archived body; replay it on HEAD."""
+    from study.qualification import bridge as tool
+
+    body, pyproject = acceptance.evaluation_body(), acceptance._pyproject()
+    catalog = acceptance.load_yaml("B1/models")["models"]
+    captured = {"identity": acceptance.evaluation_identity(), "commit": "f" * 40,
+                "body": json.loads(json.dumps(body)), "pyproject": pyproject,
+                "catalog": json.loads(json.dumps(catalog))}
+    monkeypatch.setattr(tool, "capture", lambda commit: captured)
+    record = tool.bridge_record("HEAD")
+    assert record["protocol_identity"] == acceptance.protocol_identity()
+    assert record["predictor_identities"] == {m: acceptance.predictor_identity(m) for m in sorted(catalog)}
+    assert record["roster_at_source"]["paper_predictors"] == list(acceptance.load_yaml("B1")["candidate_models"])
+
+
+# ------------------------------------------------------------------ gate admission and roster
+
+def _write(tmp_path, bodies, *, identity="current", name="review.json", **scope):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    evidence = []
+    for i, body in enumerate(bodies):
+        path = tmp_path / f"{name}_report_{i}.json"
+        write_json(path, {"evaluation_identity": identity, "job_id": str(i + 1), **body})
+        evidence.append({"path": path.name, "sha256": file_sha256(path)})
+    accepted = tmp_path / name
+    write_json(accepted, {"accepted": True, "stage": "B0", "reviewed_by": "reviewer",
+                          "evaluation_identity": scope.pop("acceptance_identity", "current"),
+                          "evidence": evidence, **scope})
+    return accepted
+
+
+def _bridge(tmp_path, *, protocol="protocol", predictors=None):
+    record = {"schema": acceptance.BRIDGE_SCHEMA, "evaluation_identity": "a" * 64,
+              "source_commit": "b" * 40, "protocol_identity": protocol.ljust(64, "0"),
+              "predictor_identities": predictors or {m: f"id-{m}" for m in (*MAIN_MODELS, *TEXT_MODELS)}}
+    path = tmp_path / "bridge.json"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    return [{"path": str(path), "sha256": acceptance.bridge_checksum(path)}]
+
+
+@pytest.fixture
+def bridged_identities(monkeypatch):
+    monkeypatch.setattr(q, "protocol_identity", lambda: "protocol".ljust(64, "0"))
+    monkeypatch.setattr(q, "predictor_identity", lambda model: f"id-{model}")
+
+
+def test_evidence_under_an_old_identity_counts_only_through_a_matching_bridge(
+        tmp_path, reports, bridged_identities, monkeypatch):  # noqa: F811
+    arm, bodies = deepcopy(reports)
+    everyone = [*MAIN_MODELS, *TEXT_MODELS]
+    old = _write(tmp_path / "unbridged", bodies, identity="a" * 64, qualified_predictors=everyone)
+    with pytest.raises(ValueError, match="preflight"):
+        q.benchmark_evidence(old, arm)
+    signed = _write(tmp_path / "bridged", bodies, identity="a" * 64, qualified_predictors=everyone,
+                    identity_bridges=_bridge(tmp_path))
+    features, runtime = q.benchmark_evidence(signed, arm)
+    assert runtime == {"container_id": "seal"}
+    # A changed setup of the arm's predictor invalidates only that predictor's old evidence.
+    monkeypatch.setattr(q, "predictor_identity", lambda model: "changed" if model == arm["model"] else f"id-{model}")
+    with pytest.raises(ValueError, match="real predictor contracts"):
+        q.benchmark_evidence(signed, arm)
+    monkeypatch.setattr(q, "predictor_identity", lambda model: f"id-{model}")
+    monkeypatch.setattr(q, "protocol_identity", lambda: "other".ljust(64, "0"))
+    with pytest.raises(ValueError, match="preflight"):
+        q.benchmark_evidence(signed, arm)
+
+
+def test_only_signed_predictors_run_and_the_others_are_pending(tmp_path, reports):  # noqa: F811
+    arm, bodies = deepcopy(reports)
+    others = [m for m in (*MAIN_MODELS, *TEXT_MODELS) if m != arm["model"]]
+    # The base acceptance holds the preflight and the other predictors' contracts only.
+    contracts = [b for b in bodies if b.get("model") != arm["model"] and b.get("status") != "full_fold_profile_passed"]
+    signed = _write(tmp_path / "partial", contracts, qualified_predictors=others)
+    with pytest.raises(ValueError, match="pending qualification"):
+        q.benchmark_evidence(signed, arm)
+    with pytest.raises(ValueError, match="qualified_predictors"):
+        q.benchmark_evidence(_write(tmp_path / "unnamed", bodies), arm)
+    with pytest.raises(ValueError, match="outside the B1 and B4 candidate models"):
+        q.benchmark_evidence(_write(tmp_path / "foreign", bodies,
+                                    qualified_predictors=[*MAIN_MODELS, *TEXT_MODELS, "unknown"]), arm)
+    # A later acceptance adds the arm's predictor without re-signing the others.
+    added = [b for b in bodies if b.get("model") == arm["model"] or b.get("status") == "full_fold_profile_passed"]
+    extension = _write(tmp_path / "extension", added, name="extension.json", qualified_predictors=[arm["model"]],
+                       extends=[{"path": str(signed), "sha256": file_sha256(signed)}])
+    features, runtime = q.benchmark_evidence(extension, arm)
+    assert runtime == {"container_id": "seal"}
+    # The same chain given as a list of acceptance files.
+    plain = _write(tmp_path / "listed", added, name="listed.json", qualified_predictors=[arm["model"]])
+    q.benchmark_evidence((plain, signed), arm)
+    with pytest.raises(ValueError, match="extended B0 acceptance"):
+        q.benchmark_evidence(_write(tmp_path / "changed", added, name="changed.json",
+                                    qualified_predictors=[arm["model"]],
+                                    extends=[{"path": str(signed), "sha256": "0" * 64}]), arm)
+
+
+def test_plans_report_unqualified_candidates_as_pending(tmp_path, reports, monkeypatch):  # noqa: F811
+    arm, bodies = deepcopy(reports)
+    signed = _write(tmp_path, bodies, qualified_predictors=[arm["model"]])
+    monkeypatch.setattr(q, "acceptance_for", lambda setting, provider: signed)
+    status = q.predictor_qualification("B1", cohort="open_weight")
+    assert status["qualified"] == [arm["model"]]
+    assert status["pending_qualification"] == [m for m in MAIN_MODELS if m != arm["model"]]
+    monkeypatch.setattr(q, "acceptance_for", lambda setting, provider: None)
+    status = q.predictor_qualification("B4", cohort="open_weight")
+    assert status["qualified"] == [] and status["pending_qualification"] == list(TEXT_MODELS)
+    assert "no B0 acceptance" in status["note"]
+
+    from decisionlift.evaluations.common import campaign
+
+    monkeypatch.setattr(q, "acceptance_for", lambda setting, provider: signed)
+    planned = [{"phase": "B1", "model": m} for m in MAIN_MODELS] + [{"phase": "B4", "model": TEXT_MODELS[0]}]
+    phases, pending = campaign.production_qualification(planned, cohort="open_weight")
+    assert set(phases) == {"B1", "B4"}
+    assert pending == {m: 1 for m in (*MAIN_MODELS, TEXT_MODELS[0]) if m != arm["model"]}
+
+
+def test_sizing_reads_bridged_profiles_of_unchanged_predictors(tmp_path, bridged_identities, monkeypatch):
+    from decisionlift.evaluations.common import benchmark_sizing
+    from decisionlift.evaluations.common import predictions as store
+
+    monkeypatch.setattr(acceptance, "evaluation_identity", lambda: "current")
+    profile = dict(status="full_fold_profile_passed", cluster="mindwell", split_id="s", training_rows=8000,
+                   predictor_columns=4, arm={"phase": "B1", "model": "catboost", "dataset_id": "d"},
+                   roles=[{"role": "outer_test", "record_id": "0", "prediction_sha256": "prediction"}])
+    review = _write(tmp_path, [profile], identity="a" * 64, identity_bridges=_bridge(tmp_path))
+    body = dict(metadata=dict(model_id="catboost", dataset_id="d", prediction_role="outer_test", split_id="s",
+                              outer_fold=0, n_train=8000, representation_feature_count=4),
+                predictions={"sha256": "prediction"}, timing={"measured_wall_seconds": 100},
+                resources={"peak_rss_bytes": 1, "fit_job_id": "1", "fit_cluster": "mindwell"})
+    monkeypatch.setattr(store.RecordRef, "read_text", lambda self: json.dumps(body))
+    assert len(benchmark_sizing.profile_records("catboost", phase="B1", cluster="mindwell", acceptance=review)) == 1
+    monkeypatch.setattr(q, "predictor_identity", lambda model: "changed")
+    assert benchmark_sizing.profile_records("catboost", phase="B1", cluster="mindwell", acceptance=review) == []
+
+
+def test_contract_reports_become_score_records():
+    from decisionlift.evaluations.contracts import scores
+    from decisionlift.evaluations.contracts.fixtures import CONTRACT_VERSION, PASSED
+    from decisionlift.results.schema import ScoreRecord
+
+    folds = [{"fold": i, "record": f"store#r{i}", "rows": 36, "metric": "roc_auc", "score": 0.5 + i / 100}
+             for i in range(5)]
+    report = {"model": "linear", "status": PASSED, "contract_version": CONTRACT_VERSION, "job_id": 7,
+              "evaluation_identity": "e", "protocol_identity": "p", "predictor_identity": "l",
+              "settings": {"device": "cpu"},
+              "fixtures": [{"dataset_id": "EXP0_PREDICTOR_binary", "data_identity": "fixture", "feature_case": case,
+                            "outer_scores": folds} for case in ("non_text", "decision_joint")]}
+    record, = scores.contract_score_records(report, commit="c" * 40, dirty=False, created="2026-12-09T00:00:00+00:00")
+    assert ScoreRecord.from_dict(record.to_dict()) == record
+    assert record.evaluation == "contracts" and record.evaluation_version == CONTRACT_VERSION
+    assert record.component.kind == "predictor" and record.provenance.job_ids == ["7"]
+    assert [c.arm for c in record.configurations] == ["decision_joint", "non_text"]
+    assert record.configurations[0].metrics["roc_auc"] == pytest.approx(0.52)
+    with pytest.raises(ValueError, match="passed"):
+        scores.contract_score_records(report | {"status": "failed"}, commit="c" * 40)
+
+
+def test_null_dataset_selection_fields_keep_the_catalogue():
+    from decisionlift.core.registry import selected_entries
+
+    catalog = {"datasets": [{"id": "a"}, {"id": "b"}]}
+    for selection in (None, {"exclude": None}, {"include": None, "exclude": None}):
+        assert selected_entries(catalog, {"dataset_selection": selection}) == catalog["datasets"]
+    assert selected_entries(catalog, {"dataset_selection": {"include": None, "exclude": ["a"]}}) == [{"id": "b"}]
+    assert selected_entries(catalog, {"dataset_selection": {"include": []}}) == []
+
+
+def test_campaign_gate_cells_explain_their_scope(monkeypatch):
+    from types import SimpleNamespace
+
+    from decisionlift import cli
+    from decisionlift.core import registry
+
+    gate = SimpleNamespace(group="gates", gate_scope="campaign", components=lambda: {"predictors": ["linear"]})
+    monkeypatch.setattr(registry, "evaluation", lambda name: gate)
+    monkeypatch.setattr(cli.suites, "load", lambda name: SimpleNamespace(evaluations=(), gates=("B0",)))
+    args = SimpleNamespace(evaluation="B0", suite="s", component="linear", dataset="all")
+    with pytest.raises(ValueError, match="campaign gate"):
+        cli._cell(args)
+
+
+def test_old_contract_and_check_paths_are_the_framework_modules():
+    from decisionlift.evaluations.common import predictor_contracts
+    from decisionlift.evaluations.contracts import checks, fixtures
+    from decisionlift.evaluations.gates import checks as gate_checks
+
+    assert predictor_contracts is fixtures and gate_checks is checks
+    assert (paths.REPO_ROOT / "decisionlift/evaluations/contracts/__main__.py").is_file()

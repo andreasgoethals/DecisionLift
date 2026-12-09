@@ -1,4 +1,17 @@
-"""Require complete, current B0 evidence before a benchmark arm can fit."""
+"""Require complete, current B0 evidence before a benchmark arm can fit.
+
+This is the campaign side of B0 (full-fold profiles, the B200 Kumo width check, sizing
+inputs, preflight coverage and probe recovery, wired to `config/B/B0.yaml`). The reusable
+predictor contracts it consumes are `decisionlift.evaluations.contracts`.
+
+A signed acceptance names `qualified_predictors`, a subset of the B1 and B4 candidate
+models; only those predictors run in Group B, and every other candidate is reported as
+pending qualification (`predictor_qualification`). An acceptance may `extends:` earlier
+reviewed acceptances, so a predictor can be added later without re-signing the others. A
+report counts when it carries the current evaluation identity, or when a checksummed
+identity bridge cited by an acceptance maps its older identity onto the current protocol
+identity and the current identity of the report's predictor.
+"""
 
 import json
 import math
@@ -12,9 +25,21 @@ from decisionlift.core.registry import load_catalog, selected_entries, semantics
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.acceptance import evidence_path, reviewed_acceptance
 from decisionlift.core.utils.config import load_yaml
-from decisionlift.core.utils.serialization import digest, write_json
+from decisionlift.core.utils.serialization import digest, file_sha256, write_json
+from decisionlift.core.utils.structure import recorded_output_path
 from decisionlift.evaluations.common import components
-from decisionlift.evaluations.common.acceptance import evaluation_identity
+from decisionlift.evaluations.common.acceptance import (
+    evaluation_identity,
+    load_bridges,
+    predictor_identity,
+    protocol_identity,
+)
+from decisionlift.evaluations.contracts.fixtures import (
+    profile_storage_phase as profile_storage_phase,
+)
+
+#: How plans and summaries label a candidate predictor that no signed B0 acceptance qualifies.
+PENDING_QUALIFICATION = "pending qualification"
 
 PHASE_CONFIGS = {
     "B1": "B1",
@@ -495,9 +520,20 @@ def provider_scope(providers, main, *, declared=None):
 
 
 def acceptance_for(setting, provider):
-    """Route the arm to its configured receipt; benchmark_evidence verifies what it signed."""
+    """Route the arm to its configured receipt; benchmark_evidence verifies what it signed.
+
+    A receipt is one acceptance path or a list (primary first, then extended acceptances),
+    returned as a tuple so callers can cache and deduplicate it.
+    """
+    if isinstance(setting, list):
+        return tuple(setting)
     if not isinstance(setting, dict):
         return setting
+    routed = _acceptance_for(setting, provider)
+    return tuple(routed) if isinstance(routed, list) else routed
+
+
+def _acceptance_for(setting, provider):
     from decisionlift.evaluations.common.design import decision_scopes, incremental_cohort
 
     dedicated = setting.get("providers", {})
@@ -532,7 +568,7 @@ def feature_evidence(report):
         if report.get("decision_model_versions") != current:
             raise ValueError("B0 must record the exact registered model versions for this decision cohort")
         versions = {entry["provider"]: entry for entry in current}
-    selection = {**main.get("dataset_selection", {}), "include": components.dataset_scope(cohort)}
+    selection = {**(main.get("dataset_selection") or {}), "include": components.dataset_scope(cohort)}
     entries = selected_entries(load_catalog(), {**main, "dataset_selection": selection})
     datasets = {entry["id"] for entry in entries}
     if not datasets:
@@ -606,11 +642,132 @@ def feature_evidence(report):
     return data, decisions, embeddings
 
 
-def profile_storage_phase(report):
-    phase = report.get("storage_phase", "0")  # Historical receipts used general/0.
-    if phase not in {"0", "B0"}:
-        raise ValueError("Predictor qualification references a non-qualification store")
-    return phase
+def acceptance_chain(filename, *, current):
+    """The primary acceptance (signed for `current`) and every reviewed acceptance it extends.
+
+    `filename` is one acceptance or a list whose first entry is primary and whose further
+    entries are extended. `extends:` lists `{"path", "sha256"}` references, resolved like
+    evidence. Extended acceptances may carry an older evaluation identity: their reports
+    then count only through an identity bridge (`admitted_reports`).
+    """
+    names = list(filename) if isinstance(filename, list | tuple) else [filename]
+    if not names or not names[0]:
+        raise ValueError("A reviewed B0 acceptance file is required")
+    chain, seen = [], set()
+    queue = [(names[0], {"evaluation_identity": current}), *((n, None) for n in names[1:])]
+    while queue:
+        name, expected = queue.pop(0)
+        if not name:
+            raise ValueError("A reviewed B0 acceptance file is required")
+        key = file_sha256(recorded_output_path(name))
+        if key in seen:
+            continue
+        seen.add(key)
+        body = reviewed_acceptance(name, stage="B0", expected=expected)
+        chain.append((name, body))
+        extends = body.get("extends") or []
+        if not isinstance(extends, list):
+            raise ValueError("B0 extends must list path/sha256 references")
+        for item in extends:
+            if not isinstance(item, dict) or not item.get("path") or not item.get("sha256"):
+                raise ValueError("Each extended B0 acceptance needs a path and its sha256")
+            path = evidence_path(name, item)
+            if not path.is_file() or file_sha256(path) != item["sha256"]:
+                raise ValueError("An extended B0 acceptance is missing or changed")
+            queue.append((path, None))
+    return chain
+
+
+def admitted_reports(filename, current, *, chain=None):
+    """Evidence of the acceptance chain that is current or bridged onto the current setup."""
+    chain = chain if chain is not None else acceptance_chain(filename, current=current)
+    bridges = {}
+    for _, body in chain:
+        for old, bridge in load_bridges(body.get("identity_bridges")).items():
+            if bridges.setdefault(old, bridge) != bridge:
+                raise ValueError(f"Two different B0 identity bridges describe {old}")
+    reports, seen = [], set()
+    for name, body in chain:
+        for item in body["evidence"]:
+            if item["sha256"] not in seen:
+                seen.add(item["sha256"])
+                reports.append(json.loads(evidence_path(name, item).read_text(encoding="utf-8")))
+    protocol = cache(lambda: protocol_identity())
+    predictor = cache(lambda model: predictor_identity(model))
+
+    def admitted(report):
+        if not report.get("job_id"):
+            return False
+        identity = report.get("evaluation_identity")
+        if identity == current:
+            return True
+        bridge = bridges.get(identity)
+        if bridge is None or bridge["protocol_identity"] != protocol():
+            return False
+        model = report.get("model") or (report.get("arm") or {}).get("model")
+        if model is None:  # Protocol-only evidence (the preflight) needs no predictor identity.
+            return report.get("phase") == "preflight"
+        recorded = bridge["predictor_identities"].get(model)
+        try:
+            return recorded is not None and recorded == predictor(model)
+        except ValueError:
+            return False
+
+    return chain, [r for r in reports if admitted(r)]
+
+
+def qualified_predictor_list(chain, allowed=None):
+    """Union of the `qualified_predictors` each acceptance in the chain signs, in order."""
+    names = []
+    for _, body in chain:
+        listed = body.get("qualified_predictors")
+        if (not isinstance(listed, list) or not listed or len(set(listed)) != len(listed)
+                or any(not isinstance(m, str) or not m for m in listed)):
+            raise ValueError("Each B0 acceptance must name its qualified_predictors")
+        names += [m for m in listed if m not in names]
+    if allowed is not None and set(names) - set(allowed):
+        raise ValueError(f"B0 qualified_predictors outside the B1 and B4 candidate models: "
+                         f"{sorted(set(names) - set(allowed))}")
+    return names
+
+
+def candidate_predictors(phase=None, *, cohort="registered"):
+    """B1 (structured) or B4 (native) candidate models; the registered cohort adds plug-ins."""
+    phases = ("B1", "B4") if phase is None else ("B4",) if phase == "B4" else ("B1",)
+    names = []
+    for name in phases:
+        names += [m for m in load_yaml(name)["candidate_models"] if m not in names]
+        if cohort == "registered":
+            from decisionlift.core.registry import predictors
+
+            names += [m for m in predictors(family="text" if name == "B4" else "main") if m not in names]
+    return names
+
+
+def predictor_qualification(phase="B1", *, cohort="registered", provider=None):
+    """Qualified and pending candidates under the configured B0 acceptance of `phase`.
+
+    Reads the signed `qualified_predictors` (checksums and identity included) without the full
+    evidence review, which `benchmark_evidence` repeats before any fit. Without a configured
+    or currently valid acceptance every candidate is pending, and the reason is reported.
+    """
+    candidates = candidate_predictors(phase, cohort=cohort)
+    acceptance = acceptance_for(load_yaml(PHASE_CONFIGS[phase]).get("gate_acceptance"), provider)
+    qualified, note = [], None
+    if not acceptance:
+        note = "no B0 acceptance is configured"
+    else:
+        try:
+            qualified = qualified_predictor_list(acceptance_chain(acceptance, current=evaluation_identity()))
+        except (OSError, ValueError, KeyError) as exc:
+            note = f"the configured B0 acceptance does not qualify predictors ({exc})"
+    return {
+        "phase": phase,
+        "acceptance": str(acceptance) if acceptance else None,
+        "qualified": [m for m in candidates if m in qualified],
+        "pending_qualification": [m for m in candidates if m not in qualified],
+        **({"note": note} if note else {}),
+    }
 
 
 def verify_published_profile(report, *, dataset=None, specification=None):
@@ -676,20 +833,14 @@ def verify_published_profile(report, *, dataset=None, specification=None):
 def benchmark_evidence(filename, arm, *, verify_publication=False, required_cohort=None):
     """Checksums alone cannot make a partial or synthetic-only report into acceptance."""
     from decisionlift.evaluations.common.design import decision_scopes, incremental_cohort
-    from decisionlift.evaluations.common.predictor_contracts import (
+    from decisionlift.evaluations.contracts.fixtures import (
         CONTRACT_VERSION,
         required_fixture_cases,
     )
 
     current = evaluation_identity()
-    approval = reviewed_acceptance(
-        filename, stage="B0", expected={"evaluation_identity": current}
-    )
-    reports = [
-        json.loads(evidence_path(filename, item).read_text(encoding="utf-8"))
-        for item in approval["evidence"]
-    ]
-    live = [r for r in reports if r.get("evaluation_identity") == current and r.get("job_id")]
+    chain, live = admitted_reports(filename, current)
+    approval = chain[0][1]
     preflight = [
         r
         for r in live
@@ -732,27 +883,33 @@ def benchmark_evidence(filename, arm, *, verify_publication=False, required_coho
             or not arm.get("provider") and incremental_cohort(cohort)):
         raise ValueError("This arm is outside the signed B0 decision-provider cohort")
     features = feature_evidence(preflight[0])
-    predictors = {
-        r["model"]: r
-        for r in live
-        if (
-            r.get("status") == "predictor_contracts_passed_requires_full_fold_profile"
-            and r.get("contract_version") == CONTRACT_VERSION
-            and r.get("fixtures")
-            and all(f.get("resume_without_refitting") for f in r["fixtures"])
-        )
-    }
     if cohort == "registered":
         from decisionlift.core.registry import predictors as registered_predictors
 
         reviewed_models = set(registered_predictors())
     else:
         reviewed_models = set(main["candidate_models"]) | set(load_yaml("B4")["candidate_models"])
-    approved_contracts = [r for r in live if r.get("status") == "predictor_contracts_passed_requires_full_fold_profile"]
-    if len(approved_contracts) != len(predictors) or set(predictors) != reviewed_models:
-        raise ValueError(f"B0 requires passing real predictor contracts for all {len(reviewed_models)} models")
+    # The signed roster, not every candidate: other candidates stay pending qualification.
+    qualified = qualified_predictor_list(chain, reviewed_models)
+    if arm["model"] not in qualified:
+        raise ValueError(f"{arm['model']} is {PENDING_QUALIFICATION}: no signed B0 acceptance qualifies it")
+    predictors = {
+        r["model"]: r
+        for r in live
+        if (
+            r.get("status") == "predictor_contracts_passed_requires_full_fold_profile"
+            and r.get("model") in qualified
+            and r.get("contract_version") == CONTRACT_VERSION
+            and r.get("fixtures")
+            and all(f.get("resume_without_refitting") for f in r["fixtures"])
+        )
+    }
+    approved_contracts = [r for r in live if r.get("status") == "predictor_contracts_passed_requires_full_fold_profile"
+                          and r.get("model") in qualified]
+    if len(approved_contracts) != len(predictors) or set(predictors) != set(qualified):
+        raise ValueError(f"B0 requires passing real predictor contracts for all {len(qualified)} qualified predictors")
     for model, report in predictors.items():
-        from decisionlift.evaluations.common.predictor_contracts import rejected_class_counts
+        from decisionlift.evaluations.contracts.fixtures import rejected_class_counts
 
         if report.get("unsupported_class_counts", []) != rejected_class_counts(model):
             raise ValueError(f"B0 predictor class boundary checks are incomplete for {model}")
@@ -776,7 +933,7 @@ def benchmark_evidence(filename, arm, *, verify_publication=False, required_coho
                    and f["feature_case"] in {"original_text", "non_text"} for f in report["fixtures"]):
             raise ValueError(f"B0 lacks an interrupted fixture resume for {model}")
         if verify_publication:
-            from decisionlift.evaluations.common.predictor_contracts import (
+            from decisionlift.evaluations.contracts.fixtures import (
                 verify_published_fixtures,
             )
             verify_published_fixtures(report)
@@ -795,6 +952,9 @@ def benchmark_evidence(filename, arm, *, verify_publication=False, required_coho
         required = profile_plan(arms=historical_arms)
     else:
         required = profile_plan(cohort=cohort)
+    # Profiles are selected per predictor, so restricting the plan to the qualified roster
+    # leaves every qualified predictor's witnesses unchanged.
+    required = [a for a in required if a["model"] in qualified]
     wide = kumo_override_arm(required)
     previous_dataset, raw, parent, samples = None, None, None, {}
     for planned in sorted(required, key=lambda a: a["dataset_id"]):
@@ -918,7 +1078,8 @@ def main():
     from decisionlift.evaluations.common.design import decision_scopes, decision_versions
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--acceptance", type=Path)
+    parser.add_argument("--acceptance", type=Path, nargs="+",
+                        help="Primary B0 acceptance, then any further acceptances it extends")
     scopes = decision_scopes()
     parser.add_argument("--cohort", choices=scopes, default="open_weight")
     args = parser.parse_args()
@@ -927,13 +1088,25 @@ def main():
     if args.acceptance:
         if not release_arms:
             parser.error("This cohort contains no predictor arms to qualify")
-        benchmark_evidence(args.acceptance, release_arms[0], verify_publication=True, required_cohort=args.cohort)
-        print(json.dumps({"status": "reviewed_0b_evidence_valid", "required_profiles": len(arms)}))
+        chain = acceptance_chain(args.acceptance, current=evaluation_identity())
+        qualified = qualified_predictor_list(chain)
+        checked = [a for a in release_arms if a["model"] in qualified]
+        if not checked:
+            parser.error("The acceptance qualifies no predictor of this cohort")
+        benchmark_evidence(args.acceptance, checked[0], verify_publication=True, required_cohort=args.cohort)
+        candidates = candidate_predictors(cohort=args.cohort)
+        print(json.dumps({"status": "reviewed_0b_evidence_valid",
+                          "required_profiles": sum(a["model"] in qualified for a in arms),
+                          "qualified_predictors": [m for m in candidates if m in qualified],
+                          PENDING_QUALIFICATION.replace(" ", "_"): [m for m in candidates if m not in qualified]}))
     else:
         providers = list(scopes[args.cohort])
         print(json.dumps({"required_profiles": len(arms), "decision_cohort": args.cohort,
                           "qualified_decision_providers": providers,
-                          "decision_model_versions": decision_versions(providers), "arms": arms}, indent=2))
+                          "decision_model_versions": decision_versions(providers),
+                          "predictor_qualification": {phase: predictor_qualification(phase, cohort=args.cohort)
+                                                      for phase in ("B1", "B4")},
+                          "arms": arms}, indent=2))
 
 
 if __name__ == "__main__":

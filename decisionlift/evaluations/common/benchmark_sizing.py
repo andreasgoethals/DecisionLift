@@ -23,28 +23,28 @@ VRAM_HEADROOM = 0.85  # CUDA contexts, fragmentation and allocator caching.
 
 
 def profile_records(model, *, phase, cluster, acceptance):
-    """Use only current, reviewed full-fold receipts for the requested workload."""
-    from decisionlift.core.utils.acceptance import evidence_path, reviewed_acceptance
+    """Use only reviewed full-fold receipts for the requested workload.
+
+    A receipt counts when it carries the current evaluation identity, or when an identity
+    bridge cited by the acceptance chain covers it for the current protocol and for this
+    predictor's current setup (`qualification.admitted_reports`).
+    """
     from decisionlift.evaluations.common.acceptance import evaluation_identity
     from decisionlift.evaluations.common.predictions import RecordRef, database
     from decisionlift.evaluations.common.qualification import (
+        admitted_reports,
         profile_fold_number,
         profile_storage_phase,
     )
 
     if not acceptance:
         return []
-    current = evaluation_identity()
-    approval = reviewed_acceptance(
-        acceptance, stage="B0", expected={"evaluation_identity": current}
-    )
+    _, reports = admitted_reports(acceptance, evaluation_identity())
     folds = {}
-    for item in approval["evidence"]:
-        report = json.loads(evidence_path(acceptance, item).read_text(encoding="utf-8"))
+    for report in reports:
         arm = report.get("arm", {})
         if (
             report.get("status") != "full_fold_profile_passed"
-            or report.get("evaluation_identity") != current
             or report.get("cluster") != cluster
             or not report.get("job_id")
             or arm.get("model") != model
