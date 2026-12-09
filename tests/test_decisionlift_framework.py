@@ -724,3 +724,14 @@ def test_a_toy_embedder_enters_registered_b5_and_a3_and_keeps_its_own_combined_l
     row = {"feature_set": "non_text_plus_both_plus_frozen_e5", "provider": "m"}
     assert gains.representation({**row, "encoder": "e5_small_v2"}) == "decision+frozen/both/m"
     assert gains.representation({**row, "encoder": "toy_embedder"}) == "decision+frozen/both/toy_embedder/m"
+
+
+def test_only_an_evaluation_with_entry_points_is_a_command_evaluation():
+    from decisionlift.core.spec import EvaluationSpec
+
+    common = dict(name="X1", group="A", title="x", selects=(), config=None)
+    assert not isinstance(EvaluationSpec(**common), interfaces.CommandEvaluation)
+    assert isinstance(EvaluationSpec(**common, entry_points=("m",)), interfaces.CommandEvaluation)
+    assert isinstance(registry.evaluation("B1"), interfaces.CommandEvaluation)
+    assert not isinstance(EvaluationSpec(**common), interfaces.CellEvaluation)
+    assert isinstance(EvaluationSpec(**common, cell=lambda **kw: None), interfaces.CellEvaluation)
