@@ -42,8 +42,31 @@ def dataset_semantics(metadata, catalog):
     if "target_unit" in entry:
         definition["target_unit"] = entry["target_unit"]
     entry["documentary_definition"] = reviewed_definition(metadata, definition)
-    entry["semantics_version"] = catalog["version"]
+    entry["semantics_version"] = semantics_version(catalog, metadata.dataset_id)
     return entry
+
+
+def semantics_version(catalog, dataset_id):
+    """The documentary version of one dataset's meanings.
+
+    A single collection's catalogue carries its version at the top level; once further
+    collections or standalone datasets are registered, the merged catalogue keeps each
+    collection's version under `collections`.
+    """
+    if "version" in catalog:
+        return catalog["version"]
+    from decisionlift.core import registry
+
+    collection = getattr(getattr(registry.datasets().get(dataset_id), "collection", None), "name", None)
+    version = (catalog.get("collections") or {}).get(collection, {}).get("version")
+    if version is None:
+        raise ValueError(f"No documentary semantics version is registered for {dataset_id}")
+    return version
+
+
+def documented(entry):
+    """Whether a semantics entry carries source-backed documentary meanings."""
+    return "sources" in entry
 
 
 def documented_question(metadata, entry):

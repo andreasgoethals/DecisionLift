@@ -685,3 +685,24 @@ def test_the_suite_owns_the_cohorts_and_paper_keeps_the_open_weight_records(monk
     assert design.cohort_name() == "open_weight"
     assert design.cohort_record("paper") == design.cohort_record("open_weight")
     assert design.cohort_record("paper")["decision_models"] == 16
+
+
+def test_a_registered_standalone_dataset_keeps_the_built_in_question_semantics(plugin_folder):
+    from decisionlift.core.metadata import TaskMetadata
+    from decisionlift.datasets import multabench
+    from decisionlift.features.questions.question_bank import build_question_bank
+
+    before = registry.semantics_catalog()
+    plugin_folder("datasets", "toy_reviews", TOY_DATASET)
+    catalog = registry.semantics_catalog()
+    entries = {e["id"]: e for e in registry.load_catalog()["datasets"]}
+    key = next(iter(before["datasets"]))
+    item = catalog["datasets"][key]
+    builtin = TaskMetadata(key, entries[key]["name"], item["raw_target"], item["task_type"],
+                           tuple(c["value"] for c in item["classes"]), tuple(entries[key]["text_columns"]), ())
+    toy = TaskMetadata("BIN_TEXT_TOY_REVIEWS", "Toy reviews", "label", "binary_classification", (0, 1),
+                       ("review",), ())
+    bank = build_question_bank([builtin, toy], load_yaml("question_design"))
+    assert bank["datasets"][key]["semantics"]["semantics_version"] == multabench.semantics_catalog()["version"]
+    # A dataset without source-backed meanings simply has no documented variant.
+    assert "documented" not in bank["datasets"]["BIN_TEXT_TOY_REVIEWS"]["variants"]
