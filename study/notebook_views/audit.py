@@ -13,6 +13,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from decisionlift.reporting import layout, style
+from study import notebook_views as paper
 from study.notebook_views.study import _ordered_datasets
 
 STATUS_COLORS = {
@@ -94,7 +95,7 @@ def completeness_figure(table, studies=None):
         part = table[table.study.eq(study)]
         families = [f for f in FAMILY_ORDER if f in set(part.family)]
         columns += [(study, f) for f in families]
-    predictors = [m for m in (*style.MAIN_PREDICTORS, *style.NATIVE_COLORS) if m in set(table.model_id)]
+    predictors = [m for m in (*paper.MAIN_PREDICTORS, *style.NATIVE_COLORS) if m in set(table.model_id)]
     lookup = {(r.study, r.family, r.model_id, r.dataset_id): r.status for r in table.itertuples()}
     codes = []
     for d in datasets:
@@ -265,7 +266,7 @@ def runtime_figure(fits):
     """Fit seconds against input columns, one panel per predictor, colour by arm family."""
     if fits is None or fits.empty:
         return None
-    predictors = [m for m in style.MAIN_PREDICTORS if m in set(fits.model_id)]
+    predictors = [m for m in paper.MAIN_PREDICTORS if m in set(fits.model_id)]
     if not predictors:
         return None
     family_colors = {"no text": style.NON_TEXT_COLOR, "decision": style.MODE_COLORS["both"],

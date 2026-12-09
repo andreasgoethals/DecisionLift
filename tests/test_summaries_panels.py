@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from decisionlift.results import headline, summaries
+from decisionlift.results import summaries
 
 
 def _rows(metric, values, component="x"):

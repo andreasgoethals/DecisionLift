@@ -6,6 +6,7 @@ from matplotlib.lines import Line2D
 
 from decisionlift.api import load_catalog, semantics_catalog
 from decisionlift.reporting import layout, style
+from study import notebook_views as paper
 
 
 def _names():
@@ -174,7 +175,7 @@ def qualification_figure(table, profiles=None):
     ax.axvline(len(columns) - 1.5, color=style.MEDIAN_COLOR, lw=0.6)
     ax.axhline(len(rows) - 1.5, color=style.MEDIAN_COLOR, lw=0.6)
     if "contract_passed" in table and len(models) > 1:
-        native = [i for i, m in enumerate(models) if m not in style.MAIN_PREDICTORS]
+        native = [i for i, m in enumerate(models) if m not in paper.MAIN_PREDICTORS]
         if native and native[0] > 0:
             ax.axhline(native[0] - 0.5, color=style.GRID_COLOR, lw=1.2)
     ax.set_xlim(-0.5, len(columns) - 0.5)
