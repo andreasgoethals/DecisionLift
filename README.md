@@ -50,12 +50,23 @@ The results have three layers. Bulk evidence stays on project storage. The small
 | [`decisionlift/evaluations`](decisionlift/evaluations) | `A/` (A1-A3), `B/` (B1-B6), `gates/` (0, A0, B0), `common/` (shared protocol). One `EVALUATION` per gate or experiment. |
 | [`decisionlift/results`](decisionlift/results) | Prediction artifacts, versioned score records, scoring, verification and aggregate tables. |
 | [`decisionlift/reporting`](decisionlift/reporting) | Public summary charts, the static site, shared figure style and notebook execution. |
-| [`decisionlift/platform`](decisionlift/platform) | Executors: `local.py` and `vsc/` (Slurm, storage, containers, staging). |
+| [`decisionlift/platform`](decisionlift/platform) | Platform modules behind the hooks of `decisionlift.core.platform`: `local.py` (default) and `vsc/` (the one VSC module: Slurm, storage, containers, staging), selected by `DECISIONLIFT_PLATFORM`. |
 | [`decisionlift/suites`](decisionlift/suites) | Named, versioned suites (`decisionlift-v1.yaml`). |
-| [`study/`](study) | Study-specific audits, analysis and notebook panels for this benchmark. The installable framework can be used independently. |
+| [`study/`](study) | This paper's audits, exports, analysis and notebook panels. It uses `decisionlift.api` and a short list of public modules; nothing in `decisionlift` imports it. |
+| [`config/`](config) | The paper's study configuration (rosters, experiment settings, layout registry). It is not part of the installed package. |
 | [`src/jev`](src/jev) | The two byte-frozen tokenizers only. |
 
 [`tests/test_import_boundaries.py`](tests/test_import_boundaries.py) enforces the dependency rules. [`config/structure.yaml`](config/structure.yaml) (layout v6) maps every gate and experiment to its config, notebook and output folder.
+
+### Framework and study
+
+The wheel holds the framework only: its packaged suites, the score schema and plug-in defaults. Installed outside a checkout, `decisionlift list` and `decisionlift verify --records-only` work without `config/`. The suite's `release_identities` supply the evaluation versions and study-pinned recipe revisions. A step that needs study settings raises `StudyConfigurationMissing`. `tests/test_packaging.py` builds the package tree and checks it.
+
+Framework code never names a platform. Cluster-specific behaviour, such as export allocations, job origins, path redaction and imported-copy tags, goes through `decisionlift.core.platform` hooks that the selected platform module implements. The boundary tests reject `decisionlift.platform.vsc` imports and VSC references outside that module.
+
+The suite owns the decision-model cohorts. `paper`, the 16-model roster of this study and the suite default, keeps its recorded key `open_weight`, and that name stays accepted. `registered` selects every installed decision model by capability.
+
+`study/` imports `decisionlift.api` and the modules listed in `STUDY_PUBLIC_MODULES` of the boundary tests. Modules moved from the framework into `study/` keep a forwarding shim at the old path while frozen Slurm scripts or notebooks still import it (`STUDY_SHIMS`).
 
 ## Adding a component
 
