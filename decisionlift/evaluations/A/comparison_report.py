@@ -55,7 +55,9 @@ def report_config(cohort=None):
     cfg = load_config("A1")
     selected = cohort_record(cohort)
     configured = cfg["comparison"]["providers"]
-    if set(selected["decision_roster"]) - set(configured):
+    # A release cohort must stay within the reviewed A1 roster; the `registered` cohort selects
+    # every installed decision model by capability, extension plug-ins included.
+    if selected["decision_cohort"] != "registered" and set(selected["decision_roster"]) - set(configured):
         raise ValueError("A1 and the selected decision-model roster disagree")
     cfg["comparison"]["providers"] = selected["decision_roster"]
     cfg["decision_cohort"] = selected["decision_cohort"]

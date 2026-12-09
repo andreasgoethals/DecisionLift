@@ -715,3 +715,13 @@ def test_a_registered_dataset_leaves_the_meaning_swap_export_identity_unchanged(
     plugin_folder("datasets", "toy_reviews", TOY_DATASET.replace("selected=False", "selected=True"))
     assert "BIN_TEXT_TOY_REVIEWS" in registry.datasets(selected=True)
     assert meaning_swap._export_identity() == before
+
+
+def test_the_registered_a1_cohort_accepts_an_external_decision_model(plugin_folder):
+    from decisionlift.evaluations.A import comparison_report
+
+    plugin_folder("decision", "toy_decider", TOY_DECISION_MODEL)
+    cfg = comparison_report.report_config("registered")
+    assert "toy_decider" in cfg["comparison"]["providers"]
+    released = comparison_report.report_config("open_weight")
+    assert "toy_decider" not in released["comparison"]["providers"]
