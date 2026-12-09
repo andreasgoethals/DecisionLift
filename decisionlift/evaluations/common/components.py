@@ -47,6 +47,16 @@ def embedders() -> list[str]:
     return list(registry.select("embedders", training="zero_shot"))
 
 
+def frozen_encoders(configured, cohort=None) -> list[str]:
+    """The frozen embedders of an evaluation: its configured list in a release cohort, every
+    zero-shot embedder (built in or plug-in, declared order) in the `registered` cohort."""
+    from decisionlift.evaluations.common.design import cohort_name
+
+    if cohort_name(cohort) == "registered":
+        return embedders()
+    return list(configured)
+
+
 def representation_width(name: str, dataset_id: str | None = None) -> int:
     """Number of output coordinates per text field before fold-fitted PCA."""
     plugin = registry.component(name, *LABEL_TRAINED_KINDS)

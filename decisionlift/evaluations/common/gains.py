@@ -67,7 +67,10 @@ def representation(row) -> str:
     if fs == "non_text_plus_frozen_e5":
         return f"frozen/{row.get('encoder')}/{row.get('pca_scope')}{int(row.get('pca_components'))}"
     if fs == "non_text_plus_both_plus_frozen_e5":
-        return f"decision+frozen/both/{provider}"
+        encoder = row.get("encoder")
+        # Keep the published E5-small arm identity; another embedder gets its own label.
+        published = pd.isna(encoder) or encoder == "e5_small_v2"
+        return f"decision+frozen/{'both' if published else f'both/{encoder}'}/{provider}"
     if fs == "non_text_plus_tar_plus_both":
         encoder = row.get("encoder")
         # Keep the published E5 arm identity. Additional TAR backbones have separate panels.

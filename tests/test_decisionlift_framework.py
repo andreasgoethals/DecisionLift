@@ -702,3 +702,25 @@ def test_an_embedder_plugin_carries_its_own_embedding_settings(monkeypatch):
     monkeypatch.setattr(registry, "embedder", lambda name: plugin)
     cfg = text_embeddings.encoder_config("external_embedder")
     assert cfg["max_tokens"] == 128 and cfg["dimensions"] == 8 and cfg["encoder_id"] == "external_embedder"
+
+
+def test_a_toy_embedder_enters_registered_b5_and_a3_and_keeps_its_own_combined_label(plugin_folder):
+    plugin_folder("embedders", "toy_embedder", TOY_EMBEDDER)
+    from decisionlift.evaluations.A.geometry_study import geometry_config
+    from decisionlift.evaluations.common import components, gains
+    from decisionlift.evaluations.common.campaign import benchmark_plan
+
+    assert "toy_embedder" in components.frozen_encoders(["e5_small_v2"], "registered")
+    assert components.frozen_encoders(["e5_small_v2"], "open_weight") == ["e5_small_v2"]
+    assert "toy_embedder" in geometry_config("registered")["encoders"]
+    assert geometry_config("open_weight")["encoders"] == load_yaml("A3")["encoders"]
+
+    def b5_encoders(cohort):
+        return {a.get("encoder") for a in benchmark_plan(cohort=cohort)
+                if a["phase"] == "B5" and a["feature_set"] == "non_text_plus_frozen_e5"}
+
+    assert "toy_embedder" in b5_encoders("registered")
+    assert b5_encoders("open_weight") == set(load_yaml("B5")["arms"]["encoders"])
+    row = {"feature_set": "non_text_plus_both_plus_frozen_e5", "provider": "m"}
+    assert gains.representation({**row, "encoder": "e5_small_v2"}) == "decision+frozen/both/m"
+    assert gains.representation({**row, "encoder": "toy_embedder"}) == "decision+frozen/both/toy_embedder/m"

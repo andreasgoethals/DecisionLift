@@ -113,7 +113,9 @@ def rejected_class_counts(model):
     return sorted({n for n in (limit + 1, 30) if n > limit}) if limit is not None else []
 
 
-def required_fixture_cases(model):
+def required_fixture_cases(model, cohort=None):
+    """The fixture cases a passed contract holds; embedding widths follow the cohort's
+    embedders (`embedding_fixture_recipes`; default `DECISIONLIFT_DECISION_COHORT`)."""
     native = registry.predictor(model).family == "text"
     cases = (
         ("original_text",)
@@ -123,7 +125,7 @@ def required_fixture_cases(model):
             "decision_per_column",
             "decision_joint",
             "decision_both",
-            *(case for case, *_ in embedding_fixture_recipes()),
+            *(case for case, *_ in embedding_fixture_recipes(cohort)),
         )
     )
     return {

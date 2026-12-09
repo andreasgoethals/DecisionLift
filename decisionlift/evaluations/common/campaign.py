@@ -180,7 +180,9 @@ def benchmark_plan(main=None, text=None, *, cohort="registered"):
     # B5: training-size curves (explicit, recorded subsamples; see data_efficiency).
     from decisionlift.evaluations.common.data_efficiency import data_efficiency_arms
 
-    rows.extend(data_efficiency_arms(selected, main_models, providers, registered=cohort == "registered"))
+    registered = cohort == "registered"
+    rows.extend(data_efficiency_arms(selected, main_models, providers, registered=registered,
+                                     encoders=frozen if registered else None))
     if incremental_cohort(cohort):
         rows = [row for row in rows if row["phase"] in GROUP_B_PHASES and row.get("provider") in providers]
     for arm in rows:
@@ -634,8 +636,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset")
     parser.add_argument("--suite", help="Limit planned and executable arms to a registered suite")
-    parser.add_argument("--cohort", metavar="COHORT", default="open_weight",
-                      help="Plan a registered full release, or use its <name>_added scope for new fits only.")
+    parser.add_argument("--cohort", metavar="COHORT",
+                      help="Plan a registered full release, or use its <name>_added scope for new fits only "
+                           "(default: the suite's default cohort; suite names such as paper resolve to "
+                           "their stored keys).")
     parser.add_argument("--phase", choices=tuple(GROUP_B_PHASES))
     parser.add_argument("--encoder")
     parser.add_argument("--pca-components", type=int)
@@ -659,13 +663,20 @@ def main():
         help="B0: full first outer fold, no row cap",
     )
     args = parser.parse_args()
-    plan = benchmark_plan(cohort=args.cohort)
+    from decisionlift.evaluations.common.design import cohort_name
+
+    suite = None
     if args.suite:
         from decisionlift import suites
 
+        # Resolve the suite before planning: its default cohort selects the planned components.
         suite = suites.load(args.suite)
         if args.phase and args.phase not in suite.evaluations:
             parser.error(f"{args.phase} is outside suite {suite.name}")
+    resolve = getattr(suite, "cohort_key", None)
+    args.cohort = resolve(args.cohort) if callable(resolve) else cohort_name(args.cohort)
+    plan = benchmark_plan(cohort=args.cohort)
+    if suite is not None:
         plan = [a for a in plan if a["phase"] in suite.evaluations and a["dataset_id"] in suite.datasets]
     selected = [
         a

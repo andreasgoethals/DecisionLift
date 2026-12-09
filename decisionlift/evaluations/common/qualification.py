@@ -924,7 +924,7 @@ def benchmark_evidence(filename, arm, *, verify_publication=False, required_coho
             raise ValueError(f"B0 predictor fixtures for {model} lack their saved fold records")
         if (
             len(cases) != len(report["fixtures"])
-            or cases != required_fixture_cases(model)
+            or cases != required_fixture_cases(model, cohort)
             or not report.get("runtime_identity", {}).get("container_id")
         ):
             raise ValueError(f"B0 predictor fixtures or sealed runtime are incomplete for {model}")
