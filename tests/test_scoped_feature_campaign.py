@@ -55,7 +55,7 @@ def ready_scope(monkeypatch):
     cfg["full_feature_creation_enabled"] = True
     cfg["accepted_before_extraction_manifests"]["glide"] = "glide-reviewed.json"
     monkeypatch.setattr(campaign, "load_yaml", lambda name: cfg if name == "0/self_hosted" else original_load(name))
-    monkeypatch.setattr(campaign.paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(campaign.paths, "on_cluster", lambda: True)
     monkeypatch.setattr(campaign, "check_if_present", lambda: {"frozen": True, "source_sha256": "frozen-source"})
     monkeypatch.setattr(campaign, "runtime_pins", lambda: {"glide": "sealed-image"})
     monkeypatch.setattr(campaign, "scheduler_state", lambda *a, **k: None)

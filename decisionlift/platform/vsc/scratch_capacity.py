@@ -188,7 +188,7 @@ def _scheduler_read(command):
 
 def require_runtime_idle(runtime):
     """Protect queued consumers too: file leases alone only protect running workers."""
-    if not paths.on_vsc():
+    if not paths.on_cluster():
         return
     from decisionlift.platform.vsc.containers import RUNTIMES
 
@@ -434,7 +434,7 @@ def main():
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
     require_cpu_staging()
-    if args.apply and paths.on_vsc() and not os.environ.get("SLURM_JOB_ID"):
+    if args.apply and paths.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Publish/release large working sets in a CPU allocation")
     for runtime in RUNTIMES if args.all else [args.runtime]:
         try:

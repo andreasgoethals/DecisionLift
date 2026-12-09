@@ -44,7 +44,7 @@ def verified_links(source, destination, records):
 
 
 def prepare(provider, canonical):
-    if provider not in MODELS or not paths.on_vsc() or not os.environ.get("SLURM_JOB_ID"):
+    if provider not in MODELS or not paths.on_cluster() or not os.environ.get("SLURM_JOB_ID"):
         raise ValueError("Native qualification requires a selected provider and CPU allocation")
     from decisionlift.features.extraction.checkpoints import checkpoint_files
     from decisionlift.platform.vsc.preflight import storage_policy_failures

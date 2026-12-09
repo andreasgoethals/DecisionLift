@@ -17,7 +17,40 @@ HOOKS = (
     "check_if_present", "storage_policy_failures", "validate_accelerator",
     "require_cpu_staging", "cpu_cluster", "active_identity", "current_identity",
     "staging_environment", "control_runtime_marker", "require_export_allocation", "executor",
+    "job_origin", "redact_paths",
 )
+
+
+def on_cluster() -> bool:
+    """True on a node of the selected cluster platform (never on a workstation)."""
+    return bool(platform_module().on_cluster())
+
+
+def job_origin() -> str:
+    """Label of the current job recorded as the `origin` of a published export."""
+    return platform_module().job_origin()
+
+
+def redact_paths(text: str) -> str:
+    """Replace site-specific personal storage paths in saved text by their variable names.
+
+    Every bundled platform contributes its patterns, so notebooks executed on a workstation
+    still redact cluster paths that appear in records copied from the cluster.
+    """
+    from decisionlift.core.utils.paths import platform_registry
+
+    return platform_registry().redact_paths(text)
+
+
+def imported_copy_tag() -> str:
+    """Regular expression of the file-name tag that validated cross-site imports append.
+
+    Copies imported from any bundled platform keep their tag on every machine, so this is the
+    union over the bundled platforms, not only the selected one.
+    """
+    from decisionlift.core.utils.paths import platform_registry
+
+    return platform_registry().imported_copy_tag()
 
 
 def check_if_present():

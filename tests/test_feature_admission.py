@@ -46,7 +46,7 @@ def campaign(isolated_output, monkeypatch):
             step.update(status="completed", job_id=step["name"] + "_job")
     path = paths.manifests_dir("feature_creation") / "open_weight_campaign.json"
     write_json(path, report)
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
     monkeypatch.delenv("SLURM_JOB_ID", raising=False)
     monkeypatch.setattr(dispatch, "check_if_present", lambda: frozen)
     monkeypatch.setattr(dispatch, "runtime_pins", lambda: {})

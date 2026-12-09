@@ -201,7 +201,7 @@ def test_release_refuses_running_workspace_lease(roots):
 def test_queued_consumers_are_protected_and_other_runtime_does_not_block(
     monkeypatch, owner, blocked
 ):
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
 
     def output(argv, **kwargs):
         if argv[0] == "squeue":
@@ -227,7 +227,7 @@ def test_release_defers_when_slurm_cannot_verify_idle(roots, monkeypatch, failin
     durable, work = roots
     copied_assets(durable, work)
     monkeypatch.setattr(stage, "roots", lambda runtime: (durable, work))
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
     monkeypatch.setattr(scheduling, "require_cpu_staging", lambda: None)
     monkeypatch.setenv("SLURM_JOB_ID", "456")
     monkeypatch.setattr("sys.argv", ["scratch_capacity", "--runtime", "intern", "--apply"])
@@ -348,7 +348,7 @@ def test_graph_bounds_residency_through_queue_wait_and_releases_after_failure():
 @pytest.mark.parametrize("entrypoint", ["0_cpu.slurm", "B0_predictor_cpu.slurm",
                                       "prepare_tar.slurm", "prepare_tar_pca.slurm"])
 def test_independent_job_does_not_block_runtime_release(monkeypatch, entrypoint):
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
     monkeypatch.setattr(
         cap.subprocess,
         "check_output",
@@ -471,7 +471,7 @@ def test_release_lists_array_tasks_and_defers_on_active_consumers(monkeypatch):
             return "12345_7|decisionlift-benchmark|/data/DecisionLift\n" if "mindwell" in command[1] else ""
         return "JobId=12345 Command=/data/DecisionLift/scripts/slurm/benchmark_array.slurm"
 
-    monkeypatch.setattr(capacity.paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(capacity.paths, "on_cluster", lambda: True)
     monkeypatch.setattr(capacity, "_scheduler_read", scheduler)
     with pytest.raises(capacity.ScratchConsumerActive):
         capacity.require_runtime_idle("kev")

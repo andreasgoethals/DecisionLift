@@ -32,7 +32,7 @@ def checksum_problems(record, cache: dict, *, required=False, evidence=None, che
                 # from a separately frozen worktree. Bulk output may live on PROJECT.
                 root = paths.outputs_dir().parent
             path = artifacts.relative_member(root, name)
-            if not path.is_file() and paths.on_vsc() and (durable := paths.durable_project_override()):
+            if not path.is_file() and paths.on_cluster() and (durable := paths.durable_project_override()):
                 path = artifacts.relative_member(paths._under(durable), name)
             if (not path.is_file() and evidence is not None and isinstance(expected, str)
                     and len(expected) == 64 and all(c in "0123456789abcdef" for c in expected)):

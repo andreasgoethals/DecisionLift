@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import re
 import sys
 import threading
 import time
@@ -15,6 +14,7 @@ from jupyter_client import AsyncKernelManager
 from jupyter_client.kernelspec import KernelSpec, KernelSpecManager
 from nbclient import NotebookClient
 
+from decisionlift.core import platform
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.files import atomic_text
 
@@ -29,9 +29,7 @@ def portable_outputs(notebook, root, account):
     def display(text):
         for prefix, alias in replacements.items():
             text = text.replace(prefix, alias)
-        text = re.sub(r"/(?:vsc-hard-mounts/leuven-data|data/leuven)/\d+/vsc\d+(?=/|\b)", "$VSC_DATA", text)
-        text = re.sub(r"/(?:gpfs1|lustre1)/project/(?:prj|stg)_\d+(?=/|\b)", "$VSC_PROJECT", text)
-        text = re.sub(r"/(?:gpfs1|lustre1)/scratch/\d+/vsc\d+(?=/|\b)", "$VSC_SCRATCH", text)
+        text = platform.redact_paths(text)
         return text.replace(account, "$SLURM_JOB_ACCOUNT") if account else text
 
     for cell in notebook.cells:

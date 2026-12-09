@@ -124,7 +124,7 @@ def test_direct_inference_rejects_a100_before_any_model_loading(monkeypatch):
     monkeypatch.setenv("SLURM_CLUSTER_NAME", "wice")
     monkeypatch.setenv("SLURM_JOB_PARTITION", "gpu_a100")
     monkeypatch.setenv("SLURM_JOB_ID", "123")
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
     for invoke in (
         lambda: E5Encoder({}),
         lambda: SelfHostedClient("cloudflare", allow_model_runs=True),

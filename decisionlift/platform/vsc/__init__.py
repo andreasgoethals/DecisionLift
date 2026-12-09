@@ -163,7 +163,7 @@ def require_export_allocation(study: str) -> None:
     from decisionlift.core.utils import paths
 
     if (
-        not paths.on_vsc()
+        not paths.on_cluster()
         or os.environ.get("SLURM_CLUSTER_NAME") != "mindwell"
         or not os.environ.get("SLURM_JOB_ID")
         or not paths.native_gpfs_project(paths.durable_project_override())
@@ -174,9 +174,34 @@ def require_export_allocation(study: str) -> None:
         )
 
 
+def job_origin() -> str:
+    """The export origin recorded by a Mindwell job (`mindwell:<Slurm job ID>`)."""
+    return f"mindwell:{os.environ['SLURM_JOB_ID']}"
+
+
+#: File-name tag of a validated import from VSC (`transfer`: `<stem>__vsc_<sha12><suffix>`).
+IMPORTED_COPY_TAG = r"__vsc_[0-9a-f]{12}"
+
+#: Personal VSC storage paths and the variable each is written as in saved notebook output.
+PATH_REDACTIONS = (
+    (r"/(?:vsc-hard-mounts/leuven-data|data/leuven)/\d+/vsc\d+(?=/|\b)", "$VSC_DATA"),
+    (r"/(?:gpfs1|lustre1)/project/(?:prj|stg)_\d+(?=/|\b)", "$VSC_PROJECT"),
+    (r"/(?:gpfs1|lustre1)/scratch/\d+/vsc\d+(?=/|\b)", "$VSC_SCRATCH"),
+)
+
+
+def redact_paths(text: str) -> str:
+    import re
+
+    for pattern, variable in PATH_REDACTIONS:
+        text = re.sub(pattern, variable, text)
+    return text
+
+
 def executor(kind: str = "batch"):
     """`batch`: Slurm submission (`sbatch --parsable`); `local`: a subprocess on this host."""
-    from decisionlift.platform.executors import LocalExecutor, SlurmExecutor
+    from decisionlift.platform.executors import LocalExecutor
+    from decisionlift.platform.vsc.executor import SlurmExecutor
 
     if kind == "batch":
         return SlurmExecutor()

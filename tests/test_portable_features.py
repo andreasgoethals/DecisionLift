@@ -38,7 +38,7 @@ def bundle(tmp_path, provider, version="first", *, feature_bytes=b"x"):
 
 def test_portable_import_can_add_a_verified_provider_without_dropping_or_mixing_versions(tmp_path, monkeypatch):
     root = tmp_path / "installed"
-    monkeypatch.setattr(portable_features.paths, "on_vsc", lambda: False)
+    monkeypatch.setattr(portable_features.paths, "on_cluster", lambda: False)
     monkeypatch.setattr(portable_features.paths, "jev_cache_path", lambda _: root)
     monkeypatch.setattr(portable_features, "load_catalog", lambda: None)
     monkeypatch.setattr(portable_features, "load_yaml", lambda _: None)

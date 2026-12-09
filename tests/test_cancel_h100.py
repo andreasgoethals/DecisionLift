@@ -8,7 +8,7 @@ from decisionlift.platform.vsc import cancel_h100
 
 
 def fixture(monkeypatch):
-    monkeypatch.setattr(cancel_h100.paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(cancel_h100.paths, "on_cluster", lambda: True)
     monkeypatch.delenv("SLURM_JOB_ID", raising=False)
     monkeypatch.setattr(cancel_h100.getpass, "getuser", lambda: "vsc_user")
     monkeypatch.setattr(cancel_h100.paths, "REPO_ROOT", Path("/data/user/DecisionLift"))

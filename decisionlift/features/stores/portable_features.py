@@ -73,11 +73,11 @@ def _include_previous_blocks(candidate, previous):
 
 def import_bundle(bundle, expected_sha256, *, add_providers=False):
     """Verify a complete snapshot before publishing its per-dataset notebook stores."""
-    if paths.on_vsc():
+    if paths.on_cluster():
         raise RuntimeError("Portable decision feature import is for the local notebooks")
     bundle = Path(bundle)
     if file_sha256(bundle) != expected_sha256:
-        raise ValueError("Feature bundle checksum differs from the VSC export receipt")
+        raise ValueError("Feature bundle checksum differs from the cluster export receipt")
     expected = {
         e["id"] for e in selected_entries(load_catalog(), load_yaml("feature_creation"))
     }

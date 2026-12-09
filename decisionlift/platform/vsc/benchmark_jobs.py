@@ -88,7 +88,7 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
     excluded = [a for a in candidates if not eligible_arm(a)]
     if not arms:
         raise ValueError("No supported arms for this phase/model")
-    if profile_summary is None and not profile_fold and paths.on_vsc():
+    if profile_summary is None and not profile_fold and paths.on_cluster():
         from decisionlift.evaluations.common.qualification import PHASE_CONFIGS, acceptance_for
 
         acceptance = load_yaml(PHASE_CONFIGS[phase]).get("gate_acceptance")
@@ -234,7 +234,7 @@ def write_plan(body):
             mib_per_cpu = sizing.MINDWELL_GPU_MIB_PER_CORE if body["gpu"] else sizing.MINDWELL_CPU_MIB_PER_CORE
             cpus = max(cpus, (request["mem_mib"] + mib_per_cpu - 1) // mib_per_cpu)
         export = project_export(route.get("durable_root", route["staging_root"]))
-        if paths.on_vsc() and paths.REPO_ROOT.name == frozen.get("git_head"):
+        if paths.on_cluster() and paths.REPO_ROOT.name == frozen.get("git_head"):
             export += f",DECISIONLIFT_EXECUTION_ROOT={paths.REPO_ROOT}"
         command = [
             "sbatch",
@@ -275,7 +275,7 @@ def write_plan(body):
 def array_item(path, expected, index):
     from decisionlift.platform.vsc.freeze import check_if_present
 
-    if not paths.on_vsc() or not os.environ.get("SLURM_JOB_ID"):
+    if not paths.on_cluster() or not os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Benchmark arrays require a compute allocation")
     body = json.loads(Path(path).read_text(encoding="utf-8"))
     if digest(body) != expected or body["frozen"] != check_if_present():

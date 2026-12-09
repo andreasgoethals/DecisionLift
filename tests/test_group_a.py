@@ -371,7 +371,9 @@ def test_partial_extraction_keeps_measured_inference_with_no_whole_workload_rate
 
 # ---------------------------------------------------------------- exports
 
-def test_study_export_waiting_roundtrip_tamper_and_superseded(tmp_path):
+def test_study_export_waiting_roundtrip_tamper_and_superseded(tmp_path, monkeypatch):
+    for name in ("DECISIONLIFT_DURABLE_ROOT", "DECISIONLIFT_PROJECT_ROOT", "DECISIONLIFT_PLATFORM"):
+        monkeypatch.delenv(name, raising=False)
     target = tmp_path / "x.zip"
     frames, receipt = study_export.read_export(target, schema="s.v1", tables=("a",))
     assert frames == {} and receipt["status"] == study_export.AWAITING
@@ -394,8 +396,20 @@ def test_study_export_waiting_roundtrip_tamper_and_superseded(tmp_path):
     with pytest.raises(ValueError, match="limit"):
         study_export.write_export(tmp_path / "big.zip", {"a": pd.DataFrame({"v": range(10)})}, schema="s",
                                   identity="i", origin="o", max_bytes=10)
-    with pytest.raises(RuntimeError, match="Mindwell"):
+    with pytest.raises(RuntimeError, match="complete stores"):
         study_export.require_mindwell_cpu("test")
+
+
+def test_local_exports_need_a_configured_durable_root_and_carry_a_local_origin(monkeypatch, tmp_path):
+    from decisionlift.platform import local
+
+    for name in ("DECISIONLIFT_DURABLE_ROOT", "DECISIONLIFT_PROJECT_ROOT"):
+        monkeypatch.delenv(name, raising=False)
+    with pytest.raises(RuntimeError, match="DECISIONLIFT_DURABLE_ROOT"):
+        local.require_export_allocation("test")
+    monkeypatch.setenv("DECISIONLIFT_DURABLE_ROOT", str(tmp_path))
+    assert local.require_export_allocation("test") is None
+    assert local.job_origin().startswith("local:")
 
 
 def test_previous_a1_schema_is_identified_not_read(tmp_path):

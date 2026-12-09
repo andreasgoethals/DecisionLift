@@ -41,7 +41,7 @@ class HostedReplay:
     def __init__(self, cfg, dataset, *, pilot, transport_factory=TypeSafeTransport):
         review = cfg["live_extraction"]
         if (
-            paths.on_vsc()
+            paths.on_cluster()
             or review.get("purpose") != "rq1b_controlled_replays"
             or review.get("workers") != 1
             or not review.get("enabled")

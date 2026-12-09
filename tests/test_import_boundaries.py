@@ -196,6 +196,68 @@ def test_nothing_in_the_framework_imports_the_study():
     assert not bad, "\n".join(sorted(bad))
 
 
+#: Files of the parallel qualification work (owned by another branch) that still name the VSC
+#: platform; fold them in after that branch merges. They may not grow.
+VSC_REFERENCE_PENDING = {
+    "evaluations/common/predictors.py", "evaluations/common/predictor_contracts.py",
+    "evaluations/common/qualification.py", "evaluations/gates/B0.py", "evaluations/gates/gate_0.py",
+}
+#: The hook registry and its compatibility names: the only framework code that names VSC.
+VSC_REFERENCE_REGISTRY = {
+    "platform/__init__.py",  # selects a bundled platform and unions their patterns
+    "core/utils/paths.py",  # `on_vsc`, the historical name of `on_cluster` for sealed jobs
+    "core/utils/check_libraries.py",  # the read-only `vsc-library` submodule's directory name
+}
+
+
+def _outside_vsc_platform():
+    for relative, path in _modules():
+        if not relative.startswith("platform/vsc/"):
+            yield relative, path
+
+
+def test_framework_modules_never_import_the_vsc_platform():
+    # Includes `from decisionlift.platform import vsc` and `import_module("...platform.vsc...")`;
+    # only the platform registry may name the bundled platform.
+    bad = [f"{relative} -> {m}" for relative, path in _outside_vsc_platform()
+           if relative not in VSC_REFERENCE_REGISTRY | VSC_REFERENCE_PENDING
+           for m in set(_imports(path)) if _within(m, "decisionlift.platform.vsc")]
+    assert not bad, "\n".join(sorted(bad))
+
+
+def _code_mentions_vsc(path) -> list[int]:
+    """Lines whose code (names, attributes or strings, not docstrings or comments) names VSC."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    docstrings = {id(node.body[0].value) for node in ast.walk(tree)
+                  if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+                  and node.body and isinstance(node.body[0], ast.Expr)
+                  and isinstance(node.body[0].value, ast.Constant)}
+    lines = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name):
+            text = node.id
+        elif isinstance(node, ast.Attribute):
+            text = node.attr
+        elif isinstance(node, ast.alias):
+            text = node.name
+        elif isinstance(node, ast.ImportFrom):
+            text = node.module or ""
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
+            text = node.value
+        else:
+            continue
+        if "vsc" in text.lower():
+            lines.add(getattr(node, "lineno", 0))
+    return sorted(lines)
+
+
+def test_framework_code_reaches_vsc_only_through_the_platform_hooks():
+    found = {relative: _code_mentions_vsc(path) for relative, path in _outside_vsc_platform()
+             if relative not in VSC_REFERENCE_REGISTRY | VSC_REFERENCE_PENDING}
+    found = {relative: lines for relative, lines in found.items() if lines}
+    assert not found, found
+
+
 def test_only_the_frozen_tokenizer_shim_imports_src():
     roots = [ROOT / "decisionlift", ROOT / "study", ROOT / "src", ROOT / "tests", ROOT / "scripts"]
     bad = []

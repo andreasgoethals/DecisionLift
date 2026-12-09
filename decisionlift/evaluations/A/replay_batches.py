@@ -8,7 +8,7 @@ from copy import copy
 from dataclasses import dataclass
 from functools import partial
 
-from decisionlift.core import registry
+from decisionlift.core import platform, registry
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import canonical_json, digest
@@ -33,7 +33,8 @@ def packs_by_token_budget(provider) -> bool:
 
 
 
-_JOURNAL_SUFFIX = r"(?:__vsc_[0-9a-f]{12})?\.sqlite3"
+#: A journal file name may carry the checksum tag that a platform's validated import adds.
+_JOURNAL_SUFFIX = f"(?:{platform.imported_copy_tag()})?" + r"\.sqlite3"
 # Both the publisher release and the extraction configuration pinned this value at launch.
 GLIDE_TOKEN_BUDGET = 16384
 

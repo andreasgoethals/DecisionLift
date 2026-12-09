@@ -40,7 +40,7 @@ def test_full_archive_audit_measures_drift_without_publishing_a2(preparation, tm
     monkeypatch.setattr(robustness.paths, "dataset_question_path", lambda name: bank)
     monkeypatch.setattr(robustness.paths, "manifests_dir", lambda phase: tmp_path / phase / "manifests")
     monkeypatch.setattr(robustness.paths, "results_dir", lambda *p, phase: tmp_path.joinpath(phase, "results", *p))
-    monkeypatch.setattr(robustness.paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(robustness.paths, "on_cluster", lambda: True)
     monkeypatch.setattr(robustness, "model_input", lambda _, payload: digest(payload))
     plan = robustness.sample(bank, ds, robustness.load_yaml("A2")["requests_per_dataset"])[2]
     archive = SimpleNamespace(compare=lambda *args: .03, fingerprint="archived", changes=[])

@@ -80,7 +80,20 @@ def control_runtime_marker() -> str:
 
 
 def require_export_allocation(study: str) -> None:
-    raise RuntimeError(f"{study} requires the configured Mindwell CPU allocation to read the full research stores")
+    """One machine has no export allocation: exports read the configured durable root itself."""
+    if configured_root() is None:
+        raise RuntimeError(f"Build the {study} export against complete stores: set DECISIONLIFT_DURABLE_ROOT "
+                           "or select the platform that holds them (DECISIONLIFT_PLATFORM)")
+
+
+def job_origin() -> str:
+    import socket
+
+    return f"local:{socket.gethostname()}"
+
+
+def redact_paths(text: str) -> str:
+    return text
 
 
 def executor(kind: str = "batch"):

@@ -24,7 +24,7 @@ def test_off_cluster_everything_collapses_into_the_repo(monkeypatch) -> None:
     """No cluster, no overrides: one tree, inside the repository."""
     for var in ("VSC_DATA", "VSC_SCRATCH", "VSC_PROJECT_LUSTRE1", *paths.STAGING_ENV_VARS):
         monkeypatch.delenv(var, raising=False)
-    assert paths.on_vsc() is False
+    assert paths.on_cluster() is False
     assert paths.outputs_dir() == paths.REPO_ROOT / "output"
     # results/ is a plain subdirectory locally; the tier split is invisible off-cluster.
     assert paths.results_dir() == paths.notebook_cache_dir("exploration", "results")
@@ -37,7 +37,7 @@ def test_on_cluster_output_splits_across_two_tiers(tmp_path, monkeypatch) -> Non
     monkeypatch.setenv("VSC_DATA", str(tmp_path / "data"))
     monkeypatch.setenv(paths.STAGING_ENV_VARS[0], str(tmp_path / "staging"))
 
-    assert paths.on_vsc() is True
+    assert paths.on_cluster() is True
     assert paths.outputs_dir() == tmp_path / "data" / paths.PROJECT_NAME / "output"
     assert (
         paths.results_dir(phase="B1")
@@ -75,7 +75,7 @@ def test_staging_override_works_off_cluster(tmp_path, monkeypatch) -> None:
     off the repository disk, and it is how these tests reach the staging branch at all."""
     monkeypatch.delenv("VSC_DATA", raising=False)
     monkeypatch.setenv(paths.STAGING_ENV_VARS[0], str(tmp_path / "external"))
-    assert paths.on_vsc() is False
+    assert paths.on_cluster() is False
     assert paths.checkpoints_dir().is_relative_to(tmp_path / "external")
 
 
@@ -171,7 +171,7 @@ def test_ensure_creates_the_parent_for_a_file_path(tmp_path) -> None:
 def test_describe_reports_every_root() -> None:
     """Logged at job start, so a run records where it actually wrote."""
     info = paths.describe()
-    for key in ("project", "on_vsc", "repo_root", "staging_root", "outputs_dir", "results_dir"):
+    for key in ("project", "on_cluster", "repo_root", "staging_root", "outputs_dir", "results_dir"):
         assert key in info and info[key]
 
 

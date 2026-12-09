@@ -216,7 +216,7 @@ def _run(providers, *, execute=False, restart=False):
         report["prior_attempts"] = previous["prior_attempts"]
     if not execute:
         return report
-    if not paths.on_vsc() or os.environ.get("SLURM_JOB_ID"):
+    if not paths.on_cluster() or os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Submit from the VSC login terminal")
     if check_if_present()["frozen"]:
         raise ValueError("Runtime setup must precede the final frozen Experiment 0 campaign")

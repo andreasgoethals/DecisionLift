@@ -40,12 +40,22 @@ def _env_path(name: str) -> Path | None:
 
 def platform_module():
     """Resolve the hardware adapter at use time, including external deployment modules."""
-    return import_module("decisionlift.platform").selected()
+    return platform_registry().selected()
+
+
+def platform_registry():
+    """The platform namespace: the one place that names every bundled platform."""
+    return import_module("decisionlift.platform")
+
+
+def on_cluster() -> bool:
+    """True on a cluster node of the selected platform (never on a workstation)."""
+    return bool(platform_module().on_cluster())
 
 
 def on_vsc() -> bool:
-    """True on a cluster node of the selected platform (VSC: `$VSC_DATA` is set)."""
-    return bool(platform_module().on_cluster())
+    """Historical name of `on_cluster`, kept for sealed execution environments."""
+    return on_cluster()
 
 
 def staging_override() -> Path | None:
@@ -58,7 +68,7 @@ def staging_override() -> Path | None:
     # durable root takes priority over older PROJECT aliases, as activation does.
     if p := _env_path("DECISIONLIFT_STAGING_ROOT"):
         return p
-    if (on_vsc() or os.environ.get("DECISIONLIFT_DURABLE_ROOT")) and (p := durable_project_override()):
+    if (on_cluster() or os.environ.get("DECISIONLIFT_DURABLE_ROOT")) and (p := durable_project_override()):
         return p
     for var in (*STAGING_ENV_VARS[1:], *getattr(platform_module(), "STAGING_ALIASES", ())):
         p = _env_path(var)
@@ -80,7 +90,7 @@ def native_gpfs_project(root: Path | None) -> bool:
 
 def _use_staging() -> bool:
     """Should big files go to project storage rather than into the repo?"""
-    return on_vsc() or staging_override() is not None
+    return on_cluster() or staging_override() is not None
 
 
 # ---------------------------------------------------------------------------
@@ -93,7 +103,7 @@ def staging_root() -> Path:
     override = staging_override()
     if override:
         return override
-    if on_vsc():
+    if on_cluster():
         raise ValueError("Select the allocated durable PROJECT root explicitly; no filesystem fallback")
     return REPO_ROOT
 
@@ -247,7 +257,7 @@ def results_dir(*parts: str, phase: str | None = None) -> Path:
     selected = phase_name(phase)
     if selected in {"exploration", "feature_creation"}:
         return notebook_cache_dir(selected, "results", *parts)
-    if selected in {"A0", "A1", "A2", "A3", "B6"} and on_vsc():
+    if selected in {"A0", "A1", "A2", "A3", "B6"} and on_cluster():
         durable = durable_project_override()
         if durable is None:
             raise ValueError("Research study results require an allocated durable PROJECT root")
@@ -261,7 +271,7 @@ def results_dir(*parts: str, phase: str | None = None) -> Path:
 
 def fold_predictions_dir(phase: str) -> Path:
     """Immutable per-fold publications live on GPFS PROJECT independently of mutable worker scratch."""
-    if on_vsc():
+    if on_cluster():
         root = durable_project_override()
         if not platform_module().supports_publication_root(root):
             raise ValueError("Public prediction artifacts require the platform's allocated durable PROJECT")
@@ -271,7 +281,7 @@ def fold_predictions_dir(phase: str) -> Path:
 
 def tar_results_dir(*parts: str) -> Path:
     """Immutable fold vectors and sealed PCA are shared from native GPFS PROJECT."""
-    if on_vsc():
+    if on_cluster():
         root = durable_project_override()
         if not platform_module().supports_publication_root(root):
             raise ValueError("TAR requires an allocated native publication root (native GPFS PROJECT at VSC)")
@@ -430,7 +440,7 @@ def _resolved_storage_path(value: Path) -> Path:
 def require_project_output(folder: Path) -> Path:
     """Prevent explicit large-output overrides from filling DATA on VSC."""
     folder = _resolved_storage_path(folder)
-    if on_vsc() and folder.is_relative_to(_resolved_storage_path(data_root())):
+    if on_cluster() and folder.is_relative_to(_resolved_storage_path(data_root())):
         raise ValueError(
             "Large outputs must use project storage outside personal DATA, including when the PROJECT root is misconfigured"
         )
@@ -631,7 +641,7 @@ def describe() -> dict[str, str]:
     months later on a tier that has since been reorganised."""
     return {
         "project": PROJECT_NAME,
-        "on_vsc": str(on_vsc()),
+        "on_cluster": str(on_cluster()),
         "repo_root": str(REPO_ROOT),
         "staging_root": str(staging_root()),
         "data_root": str(data_root()),

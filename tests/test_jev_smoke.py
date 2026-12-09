@@ -46,7 +46,7 @@ class Client:
 
 @pytest.fixture
 def local(isolated_output, monkeypatch):
-    monkeypatch.setattr(paths, "on_vsc", lambda: False)
+    monkeypatch.setattr(paths, "on_cluster", lambda: False)
     monkeypatch.setenv("TYPESAFE_API_KEY", "synthetic-key")
     return isolated_output
 
@@ -130,7 +130,7 @@ def test_timeout_or_version_drift_stops_without_retry(local, wrong_model):
 def test_no_implicit_paid_execution_or_vsc_calls(local, monkeypatch):
     with pytest.raises(RuntimeError):
         smoke.run(client_factory=lambda: pytest.fail("Must not connect"))
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
     with pytest.raises(RuntimeError):
         smoke.run(execute=True, client_factory=lambda: pytest.fail("Must not connect"))
 

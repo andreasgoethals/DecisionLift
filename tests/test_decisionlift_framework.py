@@ -649,7 +649,7 @@ def test_component_plan_distinguishes_stale_failed_and_current_cells(tmp_path):
 
 
 def test_slurm_dependencies_use_the_numeric_id_of_the_selected_cluster():
-    from decisionlift.platform.executors import SlurmExecutor
+    from decisionlift.platform.vsc.executor import SlurmExecutor
 
     executor = SlurmExecutor()
     flags = executor.command(["run.slurm"], resources={"exclusive": False, "mem": None, "nice": 0})
@@ -661,10 +661,10 @@ def test_slurm_dependencies_use_the_numeric_id_of_the_selected_cluster():
 
 
 def test_vsc_custom_cell_uses_sealed_cpu_wrapper_and_preserves_args(tmp_path, monkeypatch):
-    from decisionlift.platform import executors
+    from decisionlift.platform.vsc import executor
 
-    monkeypatch.setattr(executors.paths, "outputs_dir", lambda: tmp_path)
-    argv, resources = executors.SlurmExecutor().cell_job(
+    monkeypatch.setattr(executor.paths, "outputs_dir", lambda: tmp_path)
+    argv, resources = executor.SlurmExecutor().cell_job(
         ["/container/internal/python", "-m", "decisionlift", "--root", "/folder with spaces", "cell"], "example")
     assert argv[0].endswith("framework_cell.slurm")
     assert argv[1:] == ["--root", "/folder with spaces", "cell"]

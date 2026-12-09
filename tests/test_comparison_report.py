@@ -62,7 +62,7 @@ def test_cpu_publication_binds_large_rows_to_report(tmp_path, monkeypatch):
     result.add("row_diagnostics", {"status": "missing_text"})
     root = tmp_path / "gpfs"
     target = root / "comparison.zip"
-    monkeypatch.setattr(reports.paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(reports.paths, "on_cluster", lambda: True)
     monkeypatch.setattr(reports.paths, "native_gpfs_project", lambda p: p == root)
     monkeypatch.setattr(reports.paths, "staging_root", lambda: root)
     monkeypatch.setattr(reports.paths, "durable_project_override", lambda: root)

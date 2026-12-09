@@ -15,7 +15,7 @@ from decisionlift.platform.vsc.storage_migration import same_science
 
 def test_shared_immutable_paths_keep_mutable_stores_isolated(tmp_path, monkeypatch):
     durable, native = tmp_path / "allocated", tmp_path / "scratch/runtime"
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
     monkeypatch.setenv("DECISIONLIFT_DURABLE_ROOT", str(durable))
     monkeypatch.setenv("DECISIONLIFT_STAGING_ROOT", str(native))
     monkeypatch.setenv("DECISIONLIFT_SHARED_IMMUTABLES", "1")
@@ -134,7 +134,7 @@ def test_wice_publication_never_falls_back_to_cross_mounted_scratch(tmp_path, mo
 
 
 def test_explicit_durable_authority_wins_over_old_project_alias(tmp_path, monkeypatch):
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
     monkeypatch.setenv("DECISIONLIFT_PROJECT_ROOT", str(tmp_path / "old"))
     monkeypatch.setenv("DECISIONLIFT_DURABLE_ROOT", str(tmp_path / "new"))
     assert paths.staging_root() == tmp_path / "new"
@@ -168,7 +168,7 @@ def test_historical_cuda_field_uses_only_its_exact_pinned_wheel_and_profile():
 
 
 def test_missing_private_authority_never_infers_a_project(monkeypatch, tmp_path):
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
     for name in ("DECISIONLIFT_STAGING_ROOT", "DECISIONLIFT_DURABLE_ROOT", "DECISIONLIFT_PROJECT_ROOT", "VSC_PROJECT_ROOT"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("DECISIONLIFT_STORAGE_CONFIG", str(tmp_path / "absent.json"))

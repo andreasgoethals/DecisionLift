@@ -116,7 +116,7 @@ def test_installed_evidence_mirror_is_verified_and_cannot_mask_changed_original(
     from decisionlift.core.utils import paths
 
     monkeypatch.setattr(paths, "REPO_ROOT", tmp_path)
-    monkeypatch.setattr(paths, "on_vsc", lambda: False)
+    monkeypatch.setattr(paths, "on_cluster", lambda: False)
     mirror = tmp_path / "mirror"
     mirror.mkdir()
     original = tmp_path / "pilot.json"
@@ -143,7 +143,7 @@ def test_frozen_native_checkout_uses_campaign_data_for_compact_receipts(tmp_path
     release = tmp_path / "source" / ("a" * 40)
     data = tmp_path / "data" / "DecisionLift" / "output"
     durable = tmp_path / "project" / "DecisionLift"
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
     monkeypatch.setattr(paths, "REPO_ROOT", release)
     monkeypatch.setattr(paths, "outputs_dir", lambda: data)
     monkeypatch.setattr(paths, "durable_project_override", lambda: durable)

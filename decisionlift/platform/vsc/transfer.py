@@ -41,7 +41,7 @@ def _safe_relative(value):
 
 def export_bundle(*, include_token_counts=True) -> Path:
     """Run after writers finish. Bundle is large, so it always lives on PROJECT on VSC."""
-    if paths.on_vsc():
+    if paths.on_cluster():
         from decisionlift.platform.vsc.preflight import storage_policy_failures
 
         failures = storage_policy_failures()
@@ -220,7 +220,7 @@ def import_bundle(bundle: Path) -> dict:
     A failure after earlier datasets committed is safe to resume: repeat this command.
     The original bundle and per-dataset pre-merge backups remain available.
     """
-    if paths.on_vsc():
+    if paths.on_cluster():
         raise RuntimeError("Bundle import is for the local repository, not VSC")
     root = transfer_dir()
     root.mkdir(parents=True, exist_ok=True)

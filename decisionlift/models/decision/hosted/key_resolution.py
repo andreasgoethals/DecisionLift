@@ -98,7 +98,7 @@ def source(spec: CredentialSpec, *, api_key: str | None = None, local_path=None)
         if present:
             return SECRETS_FILE_ENV
     path = _local_path(spec, local_path)
-    if path is not None and not paths.on_vsc() and path.is_file():
+    if path is not None and not paths.on_cluster() and path.is_file():
         return str(path)
     return None
 
@@ -113,7 +113,7 @@ def present(spec: CredentialSpec, *, local_path=None) -> bool:
     except CredentialFormatError:
         return True  # Configured but malformed: resolution reports the problem.
     path = _local_path(spec, local_path)
-    return path is not None and not paths.on_vsc() and path.is_file()
+    return path is not None and not paths.on_cluster() and path.is_file()
 
 
 def options(spec: CredentialSpec) -> str:
@@ -138,7 +138,7 @@ def resolve_api_key(spec: CredentialSpec, *, api_key: str | None = None, local_p
         value, found = _secrets_entry(spec)
     if not found:
         path = _local_path(spec, local_path)
-        if path is not None and not paths.on_vsc() and path.is_file():
+        if path is not None and not paths.on_cluster() and path.is_file():
             value, found = _local_file_value(path), True
     if not found:
         raise CredentialMissingError(

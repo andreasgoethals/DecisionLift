@@ -31,7 +31,7 @@ REPORT_NAMES = structure.REPORT_NAMES
 
 
 def selected_roots(tier="auto"):
-    local = not paths.on_vsc()
+    local = not paths.on_cluster()
     if local and tier not in {"auto", "local"}:
         raise ValueError("DATA/PROJECT selections require a VSC login shell; use --tier local")
     if not local and tier == "local":
@@ -216,14 +216,14 @@ def run(*, apply=False, writers_stopped=False, **selection):
         return report
     if not writers_stopped:
         raise ValueError("Stop notebook/manual writers, then pass --writers-stopped")
-    if paths.on_vsc():
+    if paths.on_cluster():
         require_idle_vsc()
     # The lock is outside output, so even a full wipe cannot unlink a held lock.
     lock_root = next(iter(roots.values())).parent
     with file_lock(lock_root / ".maintenance.lock", timeout=1):
         roots, targets, files = plan(**selection)
         updates = figure_manifest_updates(targets, files)
-        if not paths.on_vsc():
+        if not paths.on_cluster():
             from decisionlift.features.extraction.smoke import preserve_smoke_state
 
             preserve_smoke_state()
@@ -243,7 +243,7 @@ def run(*, apply=False, writers_stopped=False, **selection):
                     if os.name == "nt":
                         folder.chmod(folder.stat().st_mode | stat.S_IWRITE)
                     folder.rmdir()
-        if paths.on_vsc():
+        if paths.on_cluster():
             paths.logs_dir("0").mkdir(parents=True, exist_ok=True)
     report.update(status="deleted", files=files, file_count=len(files), bytes=sum(f["bytes"] for f in files),
                   caption_manifests_updated=[str(p) for p in updates])

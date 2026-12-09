@@ -82,7 +82,7 @@ def test_linear_array_uses_the_qualified_sealed_image(two_datasets, tmp_path, mo
     submission = benchmark_jobs.write_plan(body)["submissions"][0]
     args = shlex.split(submission["submission_command"])
     expected_hash = args[-4]
-    monkeypatch.setattr(benchmark_jobs.paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(benchmark_jobs.paths, "on_cluster", lambda: True)
     monkeypatch.setenv("SLURM_JOB_ID", "1")
     monkeypatch.setenv("SLURM_CLUSTER_NAME", "mindwell")
     with pytest.raises(ValueError, match="recorded sealed"):
@@ -93,7 +93,7 @@ def test_linear_array_uses_the_qualified_sealed_image(two_datasets, tmp_path, mo
     monkeypatch.setenv("DECISIONLIFT_CONTROL_IMAGE", str(image))
     manifest, _ = benchmark_jobs.array_item(submission["manifest"], expected_hash, 0)
     assert manifest["control_container_id"] == "controller-seal"
-    monkeypatch.setattr(benchmark_jobs.paths, "on_vsc", lambda: False)
+    monkeypatch.setattr(benchmark_jobs.paths, "on_cluster", lambda: False)
     body["profile_runtime"] = "linear"
     assert environment() == "linear"
     marker.unlink()

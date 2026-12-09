@@ -231,8 +231,8 @@ class LiquidTransport(HostedClient):
         if allow_network is not True:
             raise RuntimeError("Network extraction is disabled")
         require_ready(cand)
-        if paths.on_vsc():
-            raise RuntimeError("Hosted Liquid runs locally; credentials never go to VSC")
+        if paths.on_cluster():
+            raise RuntimeError("Hosted Liquid runs locally; credentials never go to the cluster")
         super().__init__(allow_network=allow_network, http=http)
         self.model, self.version = cand["model"], cand["version"]
         self.endpoint, self.models_endpoint = cand["endpoint"], cand["models_endpoint"]
@@ -298,7 +298,7 @@ def run(catalog=None, *, execute=False, full=False, dataset_ids=None, transport_
     if not execute:
         raise RuntimeError("Liquid execution requires explicit --execute")
     limits = require_ready(cand, full=full)
-    if paths.on_vsc():
+    if paths.on_cluster():
         raise RuntimeError("Hosted Liquid runs locally")
     from decisionlift.core.platform import check_if_present
     from decisionlift.core.utils.acceptance import reviewed_acceptance

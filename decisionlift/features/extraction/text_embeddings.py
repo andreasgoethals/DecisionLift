@@ -258,8 +258,8 @@ class E5Encoder:
             "files": _files(folder),
         }:
             raise ValueError("Embedding checkpoint differs from its pinned manifest")
-        if paths.on_vsc() and not os.environ.get("SLURM_JOB_ID"):
-            raise RuntimeError("Embedding inference on VSC requires a compute allocation")
+        if paths.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
+            raise RuntimeError("Embedding inference on a cluster requires a compute allocation")
         _validate_encoder_recipe(cfg, json.loads((folder / "config.json").read_text(encoding="utf-8")))
         self.cfg, self.torch = cfg, torch
         self.tokenizer = AutoTokenizer.from_pretrained(folder, local_files_only=True)

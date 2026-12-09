@@ -57,9 +57,9 @@ def inference_environment():
 
 class SelfHostedClient:
     def __init__(self, provider, *, allow_model_runs=False):
-        if not allow_model_runs or not paths.on_vsc() or not os.environ.get("SLURM_JOB_ID"):
+        if not allow_model_runs or not paths.on_cluster() or not os.environ.get("SLURM_JOB_ID"):
             raise RuntimeError(
-                "Self-hosted inference requires explicit execution and a VSC compute allocation"
+                "Self-hosted inference requires explicit execution and a cluster compute allocation"
             )
         from decisionlift.core.platform import storage_policy_failures, validate_accelerator
 
@@ -344,7 +344,7 @@ def token_evidence(provider, counter):
     except FileNotFoundError:
         raise ValueError(
             f"Exact token audit report is missing: {path}. "
-            "From the VSC checkout, run sbatch scripts/slurm/0_tokens.slurm "
+            "From the cluster checkout, run sbatch scripts/slurm/0_tokens.slurm "
             "and wait for COMPLETED 0:0 before retrying GPU inference. "
             "The CPU audit reuses matching counts still on PROJECT, or recounts if absent. "
             "Do not rebuild the container or bypass this check."
@@ -420,8 +420,8 @@ def run(provider, *, execute=False, full=False, continue_on_error=False, retry_f
     if provider not in cfg["providers"]:
         raise ValueError("Provider is not selected for this pilot")
     batch_size = batch_size_for(provider)
-    if not paths.on_vsc() or not os.environ.get("SLURM_JOB_ID"):
-        raise RuntimeError("GPU extraction must run in a VSC compute allocation")
+    if not paths.on_cluster() or not os.environ.get("SLURM_JOB_ID"):
+        raise RuntimeError("GPU extraction must run in a cluster compute allocation")
     accepted_file = cfg.get("accepted_before_extraction_manifests", {}).get(provider) or cfg.get(
         "accepted_before_extraction_manifest"
     )

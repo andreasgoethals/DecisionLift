@@ -42,7 +42,7 @@ def test_frozen_b200_identity_uses_durable_pins_not_staged_subset(tmp_path, monk
     monkeypatch.setenv("DECISIONLIFT_DURABLE_ROOT", str(durable))
     monkeypatch.setenv("DECISIONLIFT_STORAGE_MODE", "scratch_mirror")
     monkeypatch.setenv("DECISIONLIFT_STAGING_ROOT", str(native))
-    monkeypatch.setattr(paths, "on_vsc", lambda: True)
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
     pin = durable / "DecisionLift/containers/blackwell-cu130/liquid/_JEVPFN_CONTAINER.json"
     pin.parent.mkdir(parents=True)
     pin.write_text('{"identity":"durable"}')
