@@ -177,11 +177,13 @@ def _passing_profile_identities(folder):
     return evidence
 
 
-def predictor_evidence(*, cohort="open_weight"):
+def predictor_evidence(*, cohort=None):
     from decisionlift.api import digest
     from decisionlift.evaluations.common.acceptance import evaluation_identity
+    from decisionlift.evaluations.common.design import cohort_name
     from decisionlift.evaluations.common.qualification import profile_plan
 
+    cohort = cohort_name(cohort)
     current = evaluation_identity()
     catalog = load_yaml("B1/models")["models"]
     folder = paths.phase_path("B0", "manifests")
@@ -218,7 +220,7 @@ def predictor_evidence(*, cohort="open_weight"):
     return pd.DataFrame(rows)
 
 
-def profile_evidence(predictors=None, profiles=None, plan=None, *, cohort="open_weight"):
+def profile_evidence(predictors=None, profiles=None, plan=None, *, cohort=None):
     """B0 full-fold profiles per predictor and arm family: required versus passed.
 
     A profile passes when a ``full_fold_profile_passed`` record for the current evaluation
@@ -227,9 +229,11 @@ def profile_evidence(predictors=None, profiles=None, plan=None, *, cohort="open_
     """
     from decisionlift.api import digest
     from decisionlift.evaluations.common.acceptance import evaluation_identity
+    from decisionlift.evaluations.common.design import cohort_name
     from decisionlift.evaluations.common.qualification import kumo_override_arm, profile_plan
     from study.study_audit import FEATURE_FAMILY
 
+    cohort = cohort_name(cohort)
     plan = profile_plan(cohort=cohort) if plan is None else plan
     predictors = predictor_evidence(cohort=cohort) if predictors is None else predictors
     if profiles is None:

@@ -26,6 +26,7 @@ from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import digest, write_json
 from decisionlift.evaluations.common import benchmark_sizing as sizing
 from decisionlift.evaluations.common.campaign import benchmark_plan, run_arm, task_cache
+from decisionlift.evaluations.common.design import cohort_name
 from decisionlift.evaluations.common.predictors import predictor_runtime_settings
 
 THREAD_VARIABLES = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
@@ -427,7 +428,7 @@ def execute(path, expected, index, worker=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--phase")
-    parser.add_argument("--cohort", metavar="COHORT", default="open_weight")
+    parser.add_argument("--cohort", metavar="COHORT", type=cohort_name, default=None)
     parser.add_argument("--model")
     parser.add_argument("--profile", default=None)
     parser.add_argument("--concurrency", type=int, default=8)

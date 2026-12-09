@@ -9,7 +9,13 @@ schema: decisionlift.score/1
 gates: ["0", A0, B0]
 evaluations: [A1, A2, A3, B1, B2, B3, B4, B5, B6]
 components: registered
-campaign_cohort: open_weight  # Default study submissions; all registered methods can submit public records.
+# Decision-model cohorts. The suite names them and fixes the default; `registered` (every
+# installed decision model, selected by capability) is always available. `paper` is the 16-model
+# roster of the first paper (config/B/B1.yaml `initial_decision_providers`). Its records and
+# exports keep their historical key `open_weight`, which stays accepted as a name.
+cohorts:
+  default: paper
+  record_keys: {paper: open_weight}
 datasets:
   - BIN_TEXT_FAKE_JOB_POSTING
   - BIN_TEXT_JIGSAW_TOXICITY

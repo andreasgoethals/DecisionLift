@@ -49,7 +49,14 @@ def test_rq1a_shares_production_recovery_selection_and_refuses_login_execution(m
         == load_yaml("B1")["dataset_feature_artifacts"]
     )
     monkeypatch.delenv("SLURM_JOB_ID", raising=False)
+    monkeypatch.setenv("DECISIONLIFT_PLATFORM", "decisionlift.platform.vsc")
     with pytest.raises(RuntimeError, match="Mindwell CPU allocation"):
+        reports.build()
+    # A workstation refuses too, unless it is pointed at the complete durable stores.
+    monkeypatch.setenv("DECISIONLIFT_PLATFORM", "decisionlift.platform.local")
+    for name in ("DECISIONLIFT_DURABLE_ROOT", "DECISIONLIFT_PROJECT_ROOT"):
+        monkeypatch.delenv(name, raising=False)
+    with pytest.raises(RuntimeError, match="complete stores"):
         reports.build()
 
 

@@ -19,6 +19,7 @@ from decisionlift.evaluations.common.decision_diagnostics import (
     inspect_cases,
     peer_majority_agreement,
 )
+from decisionlift.evaluations.common.design import cohort_name
 from decisionlift.features.stores.portable_features import notebook_inventory
 
 TABLES = tuple(t for t in report.TABLES if t != "model_profile") + ("row_diagnostics",)
@@ -115,7 +116,8 @@ def main():
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--index", type=int)
     group.add_argument("--merge", action="store_true")
-    parser.add_argument("--cohort", default="open_weight")
+    parser.add_argument("--cohort", metavar="COHORT", type=cohort_name, default=None,
+                        help="decision-model cohort (default: the suite's default)")
     args = parser.parse_args()
     study_export.require_mindwell_cpu("A1 dataset comparisons")
     cfg = report.report_config(args.cohort)

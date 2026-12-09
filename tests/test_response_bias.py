@@ -189,7 +189,9 @@ def test_select_artifact_follows_the_a1_pin_rule():
     assert rb.select_artifact(inventory, "D", "m", "per_column", {}) is None
 
 
-def test_build_requires_mindwell_cpu():
+def test_build_requires_mindwell_cpu(monkeypatch):
+    monkeypatch.setenv("DECISIONLIFT_PLATFORM", "decisionlift.platform.vsc")
+    monkeypatch.delenv("SLURM_JOB_ID", raising=False)
     with pytest.raises(RuntimeError, match="Mindwell CPU"):
         rb.build()
 

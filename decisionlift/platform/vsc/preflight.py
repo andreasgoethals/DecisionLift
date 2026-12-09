@@ -664,7 +664,7 @@ def run_preflight(
 
 
 def main() -> int:
-    from decisionlift.evaluations.common.design import decision_scopes
+    from decisionlift.evaluations.common.design import cohort_name, decision_scopes
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -679,7 +679,7 @@ def main() -> int:
         "--verify-data", action="store_true", help="Read cached data; never download"
     )
     parser.add_argument("--tests", action="store_true", help="Run the deterministic pytest suite")
-    parser.add_argument("--cohort", choices=decision_scopes(), default="open_weight")
+    parser.add_argument("--cohort", choices=decision_scopes(), type=cohort_name, default=cohort_name())
     parser.add_argument(
         "--stage", choices=["before_extraction", "B0"], default="before_extraction"
     )

@@ -68,6 +68,8 @@ ALLOWED = {
     # The named B cohort follows the public suite's pinned dataset list.
     ("decisionlift.evaluations.common.components", "decisionlift.suites"),
     ("decisionlift.evaluations.common.campaign", "decisionlift.suites"),
+    # The suite owns the cohort names and the default cohort.
+    ("decisionlift.evaluations.common.design", "decisionlift.suites"),
     # Evaluations read dataset preparation facts (field types, text reuse, dimensions).
     ("decisionlift.evaluations", "decisionlift.datasets.support"),
 }

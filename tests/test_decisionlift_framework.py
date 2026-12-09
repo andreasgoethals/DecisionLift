@@ -670,3 +670,18 @@ def test_vsc_custom_cell_uses_sealed_cpu_wrapper_and_preserves_args(tmp_path, mo
     assert argv[1:] == ["--root", "/folder with spaces", "cell"]
     assert resources["job_name"] == "example" and resources["output"].endswith("%x_%j.log")
     assert not list(tmp_path.iterdir())
+
+
+def test_the_suite_owns_the_cohorts_and_paper_keeps_the_open_weight_records(monkeypatch):
+    from decisionlift.evaluations.common import design
+
+    suite = suites.load()
+    assert suite.cohorts["default"] == "paper" and suite.cohort_key() == "open_weight"
+    assert suite.campaign_cohort == "open_weight"
+    monkeypatch.delenv("DECISIONLIFT_DECISION_COHORT", raising=False)
+    assert design.cohort_name() == design.cohort_name("paper") == design.cohort_name("open_weight") == "open_weight"
+    assert design.cohort_name("registered") == "registered" and design.cohort_name("all") == "all"
+    monkeypatch.setenv("DECISIONLIFT_DECISION_COHORT", "paper")
+    assert design.cohort_name() == "open_weight"
+    assert design.cohort_record("paper") == design.cohort_record("open_weight")
+    assert design.cohort_record("paper")["decision_models"] == 16

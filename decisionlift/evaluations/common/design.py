@@ -131,7 +131,12 @@ def decision_versions(providers):
 
 
 def cohort_name(cohort=None):
-    return cohort or os.environ.get("DECISIONLIFT_DECISION_COHORT") or "open_weight"
+    """The stored key of the selected cohort: argument, then `DECISIONLIFT_DECISION_COHORT`,
+    then the default suite's default cohort. Suite names map to their record keys
+    (`paper` -> `open_weight`), so a renamed cohort keeps its recorded identities."""
+    from decisionlift import suites
+
+    return suites.cohort_key(cohort or os.environ.get("DECISIONLIFT_DECISION_COHORT"))
 
 
 def cohort_record(cohort=None, *, main=None):
