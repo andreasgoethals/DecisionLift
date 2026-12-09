@@ -174,3 +174,13 @@ def test_frozen_question_materialization_matches_cached_request(isolated_output,
     pd.testing.assert_frame_equal(block.values, load_block(save_block(block)).values)
     with pytest.raises(ValueError, match="Missing verified response"):
         materialize_cached_block(dataset, cfg, cache)
+
+
+def test_numeric_class_vocabularies_keep_their_numeric_order():
+    frame = pd.DataFrame({"t": [10, 2, 1, 2, -3], "text": list("abcde")})
+    official = {"target": "t", "task_type": "cls"}
+    meta = extract_metadata(frame, official, dataset_id="x", dataset_name="X", text_columns=["text"])
+    assert meta.classes == (-3, 1, 2, 10)
+    strings = pd.DataFrame({"t": ["10-15", "3-6", "0-3"], "text": list("abc")})
+    meta = extract_metadata(strings, official, dataset_id="x", dataset_name="X", text_columns=["text"])
+    assert meta.classes == ("0-3", "10-15", "3-6")  # Text labels keep their documented order.

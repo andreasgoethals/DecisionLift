@@ -72,7 +72,10 @@ def extract_metadata(
         labels = [scalar(v) for v in frame[target].dropna().unique()]
         if any(v is None for v in labels):
             raise ValueError("Classification labels cannot be nonfinite.")
-        classes = tuple(sorted(labels, key=canonical_json))
+        # Numeric vocabularies sort by value (2 before 10); every other vocabulary keeps the
+        # canonical-JSON order its dataset module documents.
+        numeric = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in labels)
+        classes = tuple(sorted(labels, key=(lambda v: (v, canonical_json(v))) if numeric else canonical_json))
         if len(classes) < 2:
             raise ValueError("Classification requires at least two distinct labels.")
         if official.get("num_classes", len(classes)) != len(classes):
