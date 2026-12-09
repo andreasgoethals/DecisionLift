@@ -83,11 +83,19 @@ class EvaluationSpec:
             return self.release_version
         if self.config is None:
             return 0
-        if self.config:
-            return provenance.config_version(self.config)
+        from decisionlift.core.utils.paths import StudyConfigurationMissing
+
         try:
-            return provenance.config_version(self.name)
+            return provenance.config_version(self.config or self.name)
+        except StudyConfigurationMissing:
+            # An installed framework outside the study: the released suite declares the version.
+            released = registry.release_identity("evaluation_versions", self.name)
+            if released is None:
+                raise
+            return released
         except FileNotFoundError:
+            if self.config:
+                raise
             from decisionlift.core.utils import paths
 
             if any(e.id == self.name and e.config for e in paths.layout().entries):

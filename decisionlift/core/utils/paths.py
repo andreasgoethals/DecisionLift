@@ -139,7 +139,9 @@ OUTPUT_DIR_NAME = "output"
 PHASES = structure.PHASES
 
 #: Phase -> config directory of its home entry (`config/general/<folder>/` or `config/<group>/`).
-CONFIG_GROUPS = {phase: structure.registry().home_entry(phase).config_dir for phase in PHASES}
+CONFIG_GROUPS = {phase: entry.config_dir for phase in PHASES
+                 if (entry := next((e for e in structure.registry().entries
+                                    if phase in e.phases or phase in e.nested), None))}
 #: Notebook ID -> internal phase.
 NOTEBOOK_PHASES = {n.id: n.phase for n in structure.registry().notebooks}
 
@@ -540,10 +542,21 @@ def config_path(name: str) -> Path:
     """
     stem = name[:-5] if name.endswith(".yaml") else name
     root = structure.config_directory(REPO_ROOT).resolve()
+    if structure.INSTALLED and not structure.REGISTRY.is_file():
+        raise StudyConfigurationMissing(name)
     path = (root / f"{structure.config_relative(stem)}.yaml").resolve()
     if not path.is_relative_to(root):
         raise ValueError("Configuration must remain under config/.")
     return path
+
+
+class StudyConfigurationMissing(FileNotFoundError):
+    """A study configuration key was read by an installed framework outside a study checkout."""
+
+    def __init__(self, name: str):
+        super().__init__(f"{name!r} is study configuration: the installed framework ships none. "
+                         "Run from a study checkout (a directory with config/structure.yaml).")
+        self.name = name
 
 
 def config_section(name: str) -> str | None:
@@ -572,7 +585,7 @@ def jev_cache_path(relative: str = "jev_cache") -> Path:
 
 
 def source_snapshot_path(commit: str, filename: str) -> Path:
-    package = Path(__file__).resolve().parents[2] if structure.REGISTRY.parent.name == "_config" else REPO_ROOT / "decisionlift"
+    package = structure.PACKAGE_ROOT if structure.INSTALLED else REPO_ROOT / "decisionlift"
     return package / "datasets" / "upstream" / commit / filename
 
 

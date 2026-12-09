@@ -168,8 +168,7 @@ FROZEN_TREES = {
 
 def frozen_sources() -> dict[str, str]:
     """Content checksums of frozen third-party code (vendored TAR, data-source snapshots)."""
-    root = (Path(__file__).resolve().parents[2] if paths.structure.REGISTRY.parent.name == "_config"
-            else paths.REPO_ROOT)
+    root = paths.structure.PACKAGE_ROOT.parent if paths.structure.INSTALLED else paths.REPO_ROOT
     found = {}
     for name, location in FROZEN_TREES.items():
         tree = root / location

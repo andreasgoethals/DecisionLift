@@ -331,10 +331,30 @@ def select(*kinds: str, **flags) -> dict:
     return selected
 
 
+def release_identity(section: str, name: str):
+    """A suite's declared release identity (`release_identities: {section: {name: value}}`).
+
+    Used only when the study configuration that normally declares it is absent (an installed
+    framework outside a study checkout). Suites that declare different values fail loudly.
+    """
+    values = {doc.get("release_identities", {}).get(section, {}).get(name)
+              for doc in suite_documents().values()} - {None}
+    if len(values) > 1:
+        raise ValueError(f"Suites declare different release {section} for {name}: {sorted(map(str, values))}")
+    return values.pop() if values else None
+
+
 def component_revision(plugin, *, required: bool = False) -> str:
     """The release identity used by both the prediction producer and the scorer."""
+    from decisionlift.core.utils.paths import StudyConfigurationMissing
+
     # Older non-decision plug-ins publish the same identity as `version`.
-    revision = getattr(plugin, "revision", None) or getattr(plugin, "version", None)
+    try:
+        revision = getattr(plugin, "revision", None) or getattr(plugin, "version", None)
+    except StudyConfigurationMissing:
+        revision = release_identity("component_revisions", plugin.name)
+        if revision is None:
+            raise
     if revision is None:
         revision = ""
     if not isinstance(revision, str) or (required and not revision.strip()):
@@ -573,12 +593,21 @@ def component_kind(name: str) -> str:
     return kinds[0]
 
 
-def component_revisions() -> dict[str, str]:
-    """Publish the component revision used for score identity and verification."""
+def component_revisions() -> dict[str, str | None]:
+    """Publish the component revision used for score identity and verification.
+
+    A component whose revision is a study-pinned recipe (TAR reads the study's B3 settings) has
+    no revision in an installed framework outside a study checkout: it maps to None.
+    """
+    from decisionlift.core.utils.paths import StudyConfigurationMissing
+
     found = {}
     for kind in MODEL_KINDS:
         for name, plugin in discover(kind).items():
             if name in found:
                 raise ValueError(f"Ambiguous component name {name!r} in multiple component kinds")
-            found[name] = component_revision(plugin)
+            try:
+                found[name] = component_revision(plugin)
+            except StudyConfigurationMissing:
+                found[name] = None
     return found

@@ -33,12 +33,17 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
-_PACKAGED_CONFIG = Path(__file__).resolve().parents[2] / "suites" / "_config"
-REPO_ROOT = Path.cwd() if (_PACKAGED_CONFIG / "structure.yaml").is_file() else Path(__file__).resolve().parents[3]
+#: The installed package directory (`decisionlift/`) and the checkout that may contain it.
+PACKAGE_ROOT = Path(__file__).resolve().parents[2]
+_CHECKOUT = PACKAGE_ROOT.parent
+#: An installed framework (a wheel) ships no study configuration. It works in the current
+#: directory, which is a study checkout when that directory holds `config/structure.yaml`.
+INSTALLED = not (_CHECKOUT / "config" / "structure.yaml").is_file()
+REPO_ROOT = Path.cwd() if INSTALLED else _CHECKOUT
 
 
 def config_directory(checkout: Path) -> Path:
-    return _PACKAGED_CONFIG if (_PACKAGED_CONFIG / "structure.yaml").is_file() else checkout / "config"
+    return checkout / "config"
 
 
 REGISTRY = config_directory(REPO_ROOT) / "structure.yaml"
@@ -350,7 +355,13 @@ def _cached(path: str, mtime: float) -> Registry:
     return _load(Path(path))
 
 
+#: The layout of an installed framework outside a study checkout: no study folders.
+EMPTY = Registry((), {}, ALL_GROUPS)
+
+
 def registry(path: Path | None = None) -> Registry:
+    if path is None and INSTALLED and not REGISTRY.is_file():
+        return EMPTY
     path = Path(path or REGISTRY)
     return _cached(str(path), path.stat().st_mtime)
 

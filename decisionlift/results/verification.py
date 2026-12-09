@@ -148,7 +148,9 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
             else:
                 if registry.component_kind(record.component.name) != record.component.kind:
                     problems.append("component kind differs from its registered plug-in")
-                if revisions[record.component.name] != record.component.revision:
+                if revisions[record.component.name] is None:
+                    problems.append("component revision is a study-pinned recipe: verify from the study checkout")
+                elif revisions[record.component.name] != record.component.revision:
                     problems.append(f"component revision differs from the registered {revisions[record.component.name]!r}")
             if any(c.status == "ok" for c in record.configurations) and not record.provenance.artifact_checksums:
                 problems.append("a measured result requires checksummed evidence")
