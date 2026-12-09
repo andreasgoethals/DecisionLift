@@ -317,8 +317,8 @@ class PredictorAdapter:
 def estimator_factory(model_id, metadata, settings, *, allow_model_runs=False):
     if allow_model_runs is not True:
         raise RuntimeError("Predictor execution is disabled")
-    if paths.on_vsc() and not os.environ.get("SLURM_JOB_ID"):
-        raise RuntimeError("Predictor execution on VSC requires a compute allocation")
+    if paths.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
+        raise RuntimeError("Predictor execution on a cluster requires a compute allocation")
     if settings.get("device", "cpu").startswith("cuda"):
         from decisionlift.core.platform import validate_accelerator
 

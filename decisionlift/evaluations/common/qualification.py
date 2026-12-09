@@ -779,7 +779,7 @@ def verify_published_profile(report, *, dataset=None, specification=None):
         readonly,
     )
 
-    if paths.on_vsc() and paths.staging_override() != paths.durable_project_override():
+    if paths.on_cluster() and paths.staging_override() != paths.durable_project_override():
         raise ValueError("Verify published B0 profiles against durable PROJECT, outside scratch")
     db = database(report["arm"]["dataset_id"], profile_storage_phase(report))
     with readonly(db) as connection:

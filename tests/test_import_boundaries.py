@@ -265,7 +265,7 @@ def test_the_study_uses_only_the_api_and_the_listed_public_modules():
 #: Files of the parallel qualification work (owned by another branch) that still name the VSC
 #: platform; fold them in after that branch merges. They may not grow.
 VSC_REFERENCE_PENDING = {
-    "evaluations/common/predictors.py", "evaluations/common/predictor_contracts.py",
+    "evaluations/common/predictor_contracts.py",
     "evaluations/common/qualification.py", "evaluations/gates/B0.py", "evaluations/gates/gate_0.py",
 }
 #: The hook registry and its compatibility names: the only framework code that names VSC.
