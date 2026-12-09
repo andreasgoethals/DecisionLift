@@ -48,7 +48,25 @@ def test_native_batch_preserves_per_input_probabilities_and_counts(provider):
         for p in (0.2, 0.8)
     ]
     client.model.prepare.side_effect = lambda rows: SimpleNamespace(input_tokens=12 * len(rows))
-    client.model.predict.return_value = [[0.8, 0.2], [0.2, 0.8]]
+    # The pinned Perplexity publisher pads one batch and runs its backbone once; the
+    # runtime counts real tokens from that forward's attention mask through a pre-hook.
+    hooks, mask_counts = [], [12, 12]
+
+    class Mask(list):
+        def sum(self, axis):
+            return SimpleNamespace(tolist=lambda: list(self))
+
+    def register(hook):
+        hooks.append(hook)
+        return SimpleNamespace(remove=lambda: hooks.remove(hook))
+
+    def forward(rows, batch_size):
+        for hook in list(hooks):
+            hook(None, (SimpleNamespace(inputs={"attention_mask": Mask(mask_counts)}),))
+        return [[0.8, 0.2], [0.2, 0.8]]
+
+    client.model.register_forward_pre_hook.side_effect = register
+    client.model.predict.side_effect = forward
     client.decode = lambda q, v: {"type": "noul", "noul": v[1]}
     results = client.evaluate_many(requests)
     assert [response_features(r, raw)["p_positive"] for r, raw in zip(requests, results)] == [
@@ -57,7 +75,7 @@ def test_native_batch_preserves_per_input_probabilities_and_counts(provider):
     ]
     assert [r["usage"]["input_tokens"] for r in results] == [12, 12]
     if provider == "perplexity":
-        client.model.prepare.side_effect = [SimpleNamespace(input_tokens=11), SimpleNamespace(input_tokens=13)]
+        mask_counts[:] = [11, 13]
         with pytest.raises(ValueError, match="Per-request inference token count"):
             client.evaluate_many(requests)
     client.counter.return_value = 21
