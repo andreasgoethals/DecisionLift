@@ -556,7 +556,8 @@ def size_slopes(head: pd.DataFrame, *, roster, representations, max_size=2048, o
     by = ["dataset_id", "model_id", "representation"]
     sizes = sizes[sizes.training_size.isin(required)]
     sizes = sizes[sizes.groupby(by).training_size.transform("nunique").eq(len(required))]
-    slopes = data_efficiency.gain_slopes(sizes, outcome=outcome)
+    slopes = data_efficiency.gain_slopes(sizes, outcome=outcome, planned=required)
+    slopes = slopes[slopes.complete] if not slopes.empty else slopes
     if slopes.empty:
         return pd.DataFrame()
     paper_models = _paper_predictors()

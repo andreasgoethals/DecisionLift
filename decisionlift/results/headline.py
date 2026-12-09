@@ -26,7 +26,7 @@ import importlib
 import numpy as np
 import pandas as pd
 
-from decisionlift.results.metrics import MINIMUM_HEADROOM, headroom_share
+from decisionlift.results.metrics import headroom_eligible, headroom_share
 from decisionlift.results.scoring import HEADLINE_METRICS
 
 SCORE_COLUMNS = ["evaluation", "kind", "component", "dataset", "arm", "predictor", "variant", "score"]
@@ -34,7 +34,11 @@ PROPOSED = "proposed_pending_owner_confirmation"
 
 
 def bootstrap_ci(values, *, resamples: int = 2000, seed: int = 0, level: float = 0.95):
-    """Percentile interval of the mean over resampled datasets (NaN below two values)."""
+    """Percentile interval of the mean over resampled datasets (NaN below two values).
+
+    The suite's `headline.interval` fixes `resamples` and `seed` (0) for public leaderboards, a
+    seed separate from the study's Group B `gains.SEED`; both are part of the released recipe.
+    """
     from decisionlift.results.metrics import dataset_bootstrap
 
     return dataset_bootstrap(values, resamples=resamples, seed=seed, level=level)
@@ -178,23 +182,42 @@ def beats_best_structured(scores: pd.DataFrame, config: dict) -> pd.Series:
 
 
 def reference_gain(scores: pd.DataFrame, gains: pd.DataFrame, strong: list[str], reference: dict,
-                   expected=None) -> pd.Series:
-    """Gain of the decision arm over a reference arm (e.g. frozen embeddings), strong predictors."""
+                   expected=None, *, counts: bool = False):
+    """Gain of the decision arm over a reference arm (e.g. frozen embeddings), strong predictors.
+
+    Per dataset: the mean over the strong predictors of the headroom share that the decision arm
+    closes over the reference arm; then the equal-dataset mean. A dataset whose reference leaves
+    less than the minimum headroom on a strong predictor is excluded by the released rule
+    (`metrics.near_ceiling`) and counted, never dropped silently. With `expected`, a component
+    lacking a decision or reference score on an expected dataset has no value.
+    `counts=True` returns a frame with the gain, the datasets used and the near-ceiling exclusions.
+    """
+    from decisionlift.results.metrics import near_ceiling
+
     ref = _arm(scores, reference["evaluation"], reference["arm"], reference.get("variant"),
                reference.get("component"))[["predictor", "dataset", "score"]]
     part = gains[gains.predictor.isin(strong)]
+    columns = ["gain", "datasets", "near_ceiling_datasets"]
     if ref.empty or part.empty:
-        return pd.Series(dtype=float)
+        return pd.DataFrame(columns=columns, dtype=float) if counts else pd.Series(dtype=float)
     merged = part.merge(ref.rename(columns={"score": "reference"}), on=["predictor", "dataset"], validate="many_to_one")
     merged["over"] = headroom_share(merged.score.to_numpy(), merged.reference.to_numpy())
-    result = {}
+    rows = {}
     for component, group in merged.groupby("component"):
         observed = group.pivot(index="dataset", columns="predictor", values="reference").reindex(columns=strong)
-        if expected and observed.reindex(expected).isna().any().any():
-            continue
-        panel = group.pivot(index="dataset", columns="predictor", values="over").reindex(columns=strong)
-        result[component] = panel.dropna().mean(axis=1).mean()
-    return pd.Series(result, dtype=float)
+        decided = group.pivot(index="dataset", columns="predictor", values="score").reindex(columns=strong)
+        if expected:
+            observed, decided = observed.reindex(expected), decided.reindex(expected)
+            if observed.isna().any().any() or decided.isna().any().any():
+                continue
+        ceiling = near_ceiling(observed).any(axis=1)
+        panel = group.pivot(index="dataset", columns="predictor", values="over").reindex(
+            index=observed.index, columns=strong)
+        used = panel.loc[~ceiling].dropna()
+        rows[component] = {"gain": used.mean(axis=1).mean() if len(used) else np.nan,
+                           "datasets": len(used), "near_ceiling_datasets": int(ceiling.sum())}
+    table = pd.DataFrame.from_dict(rows, orient="index", columns=columns)
+    return table if counts else table["gain"].astype(float)
 
 
 def tar_share(scores: pd.DataFrame, gains: pd.DataFrame, strong: list[str], reference: dict,
@@ -242,7 +265,7 @@ def utility_panel(scores, gains, strong, config):
         controls = base.pivot(index="dataset", columns="predictor", values="score").reindex(
             index=expected, columns=strong)
         known = controls.notna().all().all()
-        eligible = controls.le(1.0 - MINIMUM_HEADROOM).all(axis=1)
+        eligible = headroom_eligible(controls).all(axis=1)
         table["eligible_datasets"] = int(eligible.sum()) if known else np.nan
         table["observed_utility"] = table.utility
         complete = table.datasets.eq(int(eligible.sum())) & bool(known) & table.datasets.gt(0)
@@ -272,7 +295,7 @@ def leaderboard(scores: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, dict]
     if expected and not matrix.empty:
         controls = _arm(scores, config["evaluation"], config["baseline_arm"])
         controls = controls.pivot(index="dataset", columns="predictor", values="score").reindex(expected)
-        needed = controls.le(1.0 - MINIMUM_HEADROOM).sum().where(controls.notna().all())
+        needed = headroom_eligible(controls).sum().where(controls.notna().all())
         matrix = matrix[matrix.datasets.eq(matrix.predictor.map(needed))]
     if "coverage_status" in table:
         # Robustness views compare complete submissions only, like the ranked utility.

@@ -61,7 +61,7 @@ EXTRA_TABLES = {
            "dataset_model_associations", "column_importance", "row_cohorts", "lodo_predictions",
            "lodo", "lodo_contrast_predictions", "lodo_contrasts", "lodo_per_model_predictions",
            "lodo_per_model"),
-    "B5": ("size_gains", "pooled_raw", "pooled_share", "slopes"),
+    "B5": ("size_gains", "pooled_raw", "pooled_share", "slopes", "dropped_sizes"),
     "B4": (),
 }
 #: B5's grid is large: only the headline and one proper score travel; all metrics stay on PROJECT.
@@ -416,7 +416,8 @@ def build_tables(study, folds, *, cohort=None) -> dict[str, pd.DataFrame]:
             if not curves.empty else curves,
             size_gains=sizes, pooled_raw=data_efficiency.pooled_curve_by_family(curves),
             pooled_share=data_efficiency.pooled_curve(curves, outcome="headroom_share"),
-            slopes=data_efficiency.gain_slopes(sizes))
+            slopes=data_efficiency.gain_slopes(sizes),
+            dropped_sizes=data_efficiency.dropped_sizes(gains))
         return tables
     paired, gains = _gains(head)
     if study == "B6":  # refit arms enter only the column importance

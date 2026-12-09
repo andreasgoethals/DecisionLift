@@ -70,9 +70,27 @@ def interval_entry(low, high, *, unit: str, resamples: int, seed: int, level: fl
             "unit": unit, "resamples": int(resamples), "seed": int(seed)}
 
 
+def headroom_eligible(baseline):
+    """THE near-ceiling rule: a finite baseline with at least `MINIMUM_HEADROOM` below 1.
+
+    Every headroom-normalised gain (score records, leaderboard panels, Group B gains, B6 and the
+    study's learner scores) uses this predicate or its complement `near_ceiling`, so a dataset is
+    eligible in one table exactly when it is eligible in every other. Works on scalars, arrays,
+    Series and DataFrames (a missing baseline is neither eligible nor near the ceiling).
+    """
+    values = baseline.astype(float) if hasattr(baseline, "astype") else np.asarray(baseline, float)
+    return np.isfinite(values) & (values <= 1.0 - MINIMUM_HEADROOM)
+
+
+def near_ceiling(baseline):
+    """A finite baseline with less than `MINIMUM_HEADROOM` left (the complement of eligibility)."""
+    values = baseline.astype(float) if hasattr(baseline, "astype") else np.asarray(baseline, float)
+    return np.isfinite(values) & (values > 1.0 - MINIMUM_HEADROOM)
+
+
 def headroom_share(augmented, baseline):
     """Report the fraction of available improvement only with at least 0.02 headroom."""
     augmented, baseline = np.broadcast_arrays(np.asarray(augmented, float), np.asarray(baseline, float))
     result = np.full(baseline.shape, np.nan)
-    eligible = np.isfinite(augmented) & np.isfinite(baseline) & (baseline <= 1.0 - MINIMUM_HEADROOM)
+    eligible = np.isfinite(augmented) & headroom_eligible(baseline)
     return np.divide(augmented - baseline, 1.0 - baseline, out=result, where=eligible)

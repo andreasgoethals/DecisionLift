@@ -33,7 +33,14 @@ from decisionlift.evaluations.common.endpoints import HEADLINES
 
 #: |raw gain| at or below this (headline-metric units) counts as a tie. Fixed before results.
 TIE_TOLERANCE = 0.001
+#: Bootstrap resamples over datasets for every Group B interval (`summarize`, contrasts).
 N_BOOT = 2000
+#: The one Group B random seed, fixed before results (20 November 2026). Every bootstrap,
+#: permutation test, LODO shuffle and pilot row draw in this module takes it as its default,
+#: so a table is reproducible from its inputs alone. B5 subsamples use the same value from
+#: `config/B/B5.yaml` (`sampling_seed`), mixed with the draw and outer-fold numbers
+#: (`data_efficiency.subsample_specification`), so draws and folds are distinct but reproducible.
+#: Changing either value changes reported intervals and p-values: bump the owning version.
 SEED = 20261120
 
 MODE_LABELS = {"non_text_plus_joint": "joint", "non_text_plus_per_column": "per_column",
@@ -608,13 +615,13 @@ def model_level_properties(properties, redundancy, dataset_diagnostics, *, roste
 
 def near_ceiling_controls(data: pd.DataFrame) -> pd.DataFrame:
     """Identify ineligible controls without interpreting a missing outcome as a ceiling."""
-    from decisionlift.results.metrics import MINIMUM_HEADROOM
+    from decisionlift.results.metrics import near_ceiling
 
     keys = ["model_id", "dataset_id"]
     if "baseline" not in data:
         return pd.DataFrame(columns=keys)
     controls = data.loc[np.isfinite(data.baseline), keys + ["baseline"]].copy()
-    controls["near_ceiling"] = controls.baseline.gt(1 - MINIMUM_HEADROOM)
+    controls["near_ceiling"] = near_ceiling(controls.baseline)
     flags = controls.groupby(keys).near_ceiling
     if flags.nunique().gt(1).any():
         raise ValueError("The structured control disagrees about headroom eligibility within a predictor and dataset")

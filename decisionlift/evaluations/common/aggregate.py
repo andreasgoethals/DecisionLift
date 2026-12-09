@@ -61,11 +61,11 @@ def _representation(row):
 
 def _headroom(baseline, eps):
     room = 1.0 - baseline
-    from decisionlift.results.metrics import MINIMUM_HEADROOM
+    from decisionlift.results.metrics import headroom_eligible
 
     if eps is not None:
         raise ValueError("The released headroom rule excludes near-ceiling baselines; clipping is unsupported")
-    return room.where(baseline <= 1.0 - MINIMUM_HEADROOM)
+    return room.where(headroom_eligible(baseline))
 
 
 def dataset_gains(paired, *, eps=None, roster=None):

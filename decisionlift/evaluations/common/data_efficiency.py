@@ -143,21 +143,45 @@ def subsample_specification(parent, labels, size, draw, *, seed, classes=None):
     return {**body, "split_id": digest(body)}
 
 
+def registered_membership(entries, cfg=None):
+    """`({dataset_id: feasible sizes}, dropped)` for the registered cohort's datasets.
+
+    External datasets may be smaller than the release curves. A size that some outer-training
+    fold cannot supply is never planned; `dropped` lists every such (dataset, size) with the
+    rows available, so the omission is reported rather than silent.
+    """
+    cfg = cfg or config()
+    membership, dropped = {}, []
+    extended = cfg["curves"]["extended"]
+    for entry in entries:
+        count = entry["paper_summary"]["rows"]
+        if count is None:
+            membership[entry["id"]] = []
+            dropped.append({"dataset_id": entry["id"], "training_size": None, "available_rows": None,
+                            "reason": "unknown_row_count"})
+            continue
+        available = min_training_rows(count)
+        sizes = extended["sizes"] if available >= extended["min_training_rows"] else cfg["curves"]["main"]["sizes"]
+        membership[entry["id"]] = [size for size in sizes if size <= available]
+        dropped.extend({"dataset_id": entry["id"], "training_size": size, "available_rows": available,
+                        "reason": "exceeds_smallest_outer_training_fold"} for size in sizes if size > available)
+    return membership, dropped
+
+
 def data_efficiency_arms(entries, models, providers, cfg=None, *, registered=False):
-    """Plan rows of the B5 grid (one row = dataset x predictor x arm x size x draw)."""
+    """Plan rows of the B5 grid (one row = dataset x predictor x arm x size x draw).
+
+    In the registered cohort, sizes a dataset cannot supply are left out and reported with a
+    warning (`registered_membership` returns them for tables and receipts).
+    """
     cfg = cfg or config()
     if registered:
-        # External datasets may have different sizes. Include only feasible training budgets.
-        membership = {}
-        for entry in entries:
-            count = entry["paper_summary"]["rows"]
-            if count is None:
-                membership[entry["id"]] = []
-                continue
-            available = min_training_rows(count)
-            extended = cfg["curves"]["extended"]
-            sizes = extended["sizes"] if available >= extended["min_training_rows"] else cfg["curves"]["main"]["sizes"]
-            membership[entry["id"]] = [size for size in sizes if size <= available]
+        membership, dropped = registered_membership(entries, cfg)
+        if dropped:
+            import warnings
+
+            listed = ", ".join(f"{d['dataset_id']}:{d['training_size']}" for d in dropped)
+            warnings.warn(f"B5 omits training sizes the datasets cannot supply: {listed}", stacklevel=2)
     else:
         membership = curve_membership(entries, cfg)
     arms_cfg = cfg["arms"]
@@ -215,6 +239,44 @@ def over_draws(per_draw, cfg=None):
     out.loc[out.share_draws.ne(out.draws), ["headroom_share", "headroom_share_draw_variance"]] = np.nan
     out["log2_size"] = np.log2(out.training_size.astype(float))
     return out.drop(columns=["draw_min", "draw_max", "share_draws"])
+
+
+def dropped_sizes(per_draw, curves=None, cfg=None):
+    """Every (dataset, predictor, arm, size) cell that `over_draws` or `cohort_gains` leaves out.
+
+    ``incomplete_draws``: fewer than the planned draws (or non-consecutive draw IDs); the size is
+    absent from `over_draws`. ``incomplete_curve_cohort``: a complete size whose fixed curve
+    lacks another dataset at that size, so `cohort_gains` leaves the whole cell out of that curve.
+    """
+    cfg = cfg or config()
+    columns = ["dataset_id", "model_id", "representation", "training_size", "curve", "reason",
+               "draws", "planned_draws", "curve_datasets", "expected_datasets"]
+    if per_draw.empty:
+        return pd.DataFrame(columns=columns)
+    keys = ["dataset_id", "model_id", "representation", "training_size"]
+    counts = per_draw.groupby(keys, as_index=False).agg(
+        draws=("draw", "size"), draw_min=("draw", "min"), draw_max=("draw", "max"))
+    counts["planned_draws"] = counts.training_size.map(lambda s: draws_for(int(s), cfg))
+    full = (counts.draws.eq(counts.planned_draws) & counts.draw_min.eq(0)
+            & counts.draw_max.eq(counts.draws - 1))
+    rows = [counts.loc[~full, [*keys, "draws", "planned_draws"]].assign(reason="incomplete_draws", curve=None)]
+    curves = curves if curves is not None else cfg["curves"]
+    complete = counts.loc[full, keys]
+    for name in ("main", "extended"):
+        spec = curves[name]
+        expected = spec["datasets"]
+        if expected == "all_selected":
+            from decisionlift.core.registry import load_catalog, selected_entries
+
+            expected = [e["id"] for e in selected_entries(load_catalog(), load_yaml("B1"))]
+        cells = complete[complete.training_size.isin(spec["sizes"]) & complete.dataset_id.isin(expected)]
+        present = cells.groupby(["model_id", "representation", "training_size"]).dataset_id.transform("nunique")
+        short = cells[present.lt(len(expected))]
+        rows.append(short.assign(reason="incomplete_curve_cohort", curve=name,
+                                 curve_datasets=present[present.lt(len(expected))].to_numpy(),
+                                 expected_datasets=len(expected)))
+    out = pd.concat([r for r in rows if not r.empty], ignore_index=True) if any(not r.empty for r in rows) else None
+    return pd.DataFrame(columns=columns) if out is None else out.reindex(columns=columns)
 
 
 def size_gains(headline, *, cfg=None):
@@ -309,8 +371,24 @@ def pooled_curve_by_family(gains, *, outcome="raw_gain"):
     return pd.concat(parts, ignore_index=True)
 
 
-def gain_slopes(gains, *, outcome="raw_gain"):
-    """Per dataset x predictor x arm: least-squares slope of gain on log2(size)."""
+def planned_sizes(dataset_id, curve=None, cfg=None):
+    """The training sizes a dataset's learning curve is planned at (its fixed curve, or its own)."""
+    cfg = cfg or config()
+    curves = cfg["curves"]
+    if curve is not None:
+        return list(curves[curve]["sizes"])
+    return list(curves["extended"]["sizes"] if dataset_id in curves["extended"]["datasets"]
+                else curves["main"]["sizes"])
+
+
+def gain_slopes(gains, *, outcome="raw_gain", planned=None, cfg=None):
+    """Per dataset x predictor x arm: least-squares slope of gain on log2(size).
+
+    A slope needs the complete planned curve: every planned size with a finite outcome.
+    `planned` is a list of sizes for every curve, or None for each dataset's configured curve
+    (`planned_sizes`). Incomplete curves stay in the table with ``complete`` False, the missing
+    sizes listed and no slope, so a partial curve is never compared with complete ones.
+    """
     rows = []
     keys = ["dataset_id", "task_type", "model_id", "representation"]
     if "curve" in gains:
@@ -318,10 +396,15 @@ def gain_slopes(gains, *, outcome="raw_gain"):
     for key, group in gains.groupby(keys):
         if group.training_size.duplicated().any():
             raise ValueError("Duplicate training size in one learning curve")
+        fields = dict(zip(keys, key))
+        expected = sorted(planned if planned is not None
+                          else planned_sizes(fields["dataset_id"], fields.get("curve"), cfg))
         group = group.loc[np.isfinite(group[outcome]) & np.isfinite(group.log2_size)]
-        if group.training_size.nunique() < 2:
-            continue
-        slope = np.polyfit(group.log2_size, group[outcome], 1)[0]
-        rows.append(dict(zip(keys, key),
-                         slope_per_doubling=float(slope), sizes=int(group.training_size.nunique())))
+        group = group[group.training_size.isin(expected)]
+        missing = sorted(set(expected) - set(group.training_size))
+        complete = not missing and len(expected) >= 2
+        slope = float(np.polyfit(group.log2_size, group[outcome], 1)[0]) if complete else np.nan
+        rows.append(fields | dict(slope_per_doubling=slope, sizes=int(group.training_size.nunique()),
+                                  planned_sizes=len(expected), complete=complete,
+                                  missing_sizes=",".join(map(str, missing))))
     return pd.DataFrame(rows)
