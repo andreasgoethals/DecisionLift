@@ -547,9 +547,9 @@ def model_dataset_diagnostics(quality=None, output_shape=None, consensus=None, s
         stability = stability[stability["mode"].eq("joint")]
     if stability is not None and not stability.empty and "excess_tv" in stability:
         if "variant" in stability:
-            from decisionlift.evaluations.A.robustness import A2_VARIANT_FACTOR
+            from decisionlift.evaluations.common.a2_factors import variant_factors
 
-            stability = (stability.assign(factor=stability.variant.map(A2_VARIANT_FACTOR))
+            stability = (stability.assign(factor=stability.variant.map(variant_factors()))
                          .groupby(["provider", "dataset", "factor"], as_index=False).excess_tv.mean())
         per_cell(stability, "excess_tv", "stability_excess_tv", dataset="dataset")
     if meaning is not None and not meaning.empty:

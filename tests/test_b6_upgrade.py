@@ -275,3 +275,12 @@ def test_combined_arms_get_decision_modes_and_row_cohorts_in_their_own_phase():
                                                        "non_text_plus_tar_plus_both": "decision+tar"}
     assert cells.decision_models.eq(2).all() and len(cells) == 3  # the B1 copy of a B3 arm is not used
     assert len(group_b_views.cohort_benefits(cells)) <= 1  # only the B1 view enters the summary
+
+
+def test_shared_a2_factors_match_the_validated_robustness_factors():
+    from decisionlift.evaluations.A import robustness
+    from decisionlift.evaluations.common.a2_factors import presentation_factors, variant_factors
+
+    assert variant_factors() == robustness.variant_factors() == robustness.A2_VARIANT_FACTOR
+    studies = robustness.a2_studies()
+    assert presentation_factors(studies) == robustness.presentation_factors(studies)
