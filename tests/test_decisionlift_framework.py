@@ -725,3 +725,27 @@ def test_the_registered_a1_cohort_accepts_an_external_decision_model(plugin_fold
     assert "toy_decider" in cfg["comparison"]["providers"]
     released = comparison_report.report_config("open_weight")
     assert "toy_decider" not in released["comparison"]["providers"]
+
+
+def test_group_a_model_tables_keep_an_external_decision_model(plugin_folder):
+    """A registered model without static properties appears with missing properties."""
+    import pandas as pd
+
+    from decisionlift.evaluations.A import group_a, model_properties, synthesis
+
+    plugin_folder("decision", "toy_decider", TOY_DECISION_MODEL)
+    properties = model_properties.profile_table()
+    compute = pd.DataFrame([{"provider": p, "gpu_hours_per_1000_requests": 1.0, "compute_status": "measured"}
+                            for p in ("liquid", "toy_decider")])
+    profile = model_properties.profile_table(compute)
+    assert list(profile.provider) == [*properties.provider, "toy_decider"]
+    assert profile.set_index("provider").loc["toy_decider"].isna()["parameters_billion"]
+    a1 = pd.DataFrame([{"provider": p, "dataset_id": "D", "task": "classification", "metric": "classification_auc",
+                        "value": 0.7}
+                       for p in ("liquid", "toy_decider", "not_a_model")])
+    table = group_a.model_map_table(a1, pd.DataFrame(), properties)
+    assert list(table.provider) == [*properties.provider, "toy_decider"]
+    assert table.set_index("provider").classification_auc["toy_decider"] == 0.7
+    measures = synthesis.model_measures(a1, pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), properties)
+    assert list(measures.provider) == [*properties.provider, "toy_decider"]
+    assert measures.set_index("provider").classification_auc["toy_decider"] == 0.7

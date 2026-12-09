@@ -385,14 +385,17 @@ def model_map_table(a1_values: pd.DataFrame, excess: pd.DataFrame, properties: p
     """
     columns = ["provider", "architecture_family", "readout_type", "parameters_billion",
                *A1_METRICS, "wording_excess_joint", "wording_excess_datasets"]
-    providers = list(dict.fromkeys([*properties.provider] if not properties.empty else []))
+    from decisionlift.evaluations.A.model_properties import decision_providers
+
+    providers = decision_providers(properties, a1_values, excess)
+    indexed = properties.set_index("provider") if not properties.empty else pd.DataFrame()
     medians = (a1_values.groupby(["provider", "metric"]).value.median().unstack("metric")
                if not a1_values.empty else pd.DataFrame())
     wording = excess[excess["mode"].eq("joint") & excess.factor.eq("wording")].set_index("provider") \
         if not excess.empty else pd.DataFrame()
     rows = []
     for provider in providers:
-        props = properties.set_index("provider").loc[provider]
+        props = indexed.loc[provider] if provider in indexed.index else pd.Series(dtype=object)
         row = {"provider": provider, "architecture_family": props.get("architecture_family"),
                "readout_type": props.get("readout_type"),
                "parameters_billion": pd.to_numeric(props.get("parameters_billion"), errors="coerce")}

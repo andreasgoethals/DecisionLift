@@ -118,7 +118,9 @@ def model_measures(a1_values: pd.DataFrame, quality: pd.DataFrame, mode_effects:
     encoder-averaged Spearman correlation. Columns ``n_<measure>`` count the datasets behind each
     value. Missing measurements stay missing (a model absent from an export has NaN).
     """
-    providers = list(dict.fromkeys(properties.provider)) if not properties.empty else []
+    from decisionlift.evaluations.A.model_properties import decision_providers
+
+    providers = decision_providers(properties, a1_values, quality, mode_effects, comparisons)
     out = pd.DataFrame({"provider": providers})
     props = properties.set_index("provider") if not properties.empty else pd.DataFrame()
     out["architecture_family"] = out.provider.map(props.get("architecture_family", pd.Series(dtype=object)))
