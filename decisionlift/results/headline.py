@@ -301,13 +301,14 @@ def leaderboard(scores: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, dict]
         # Robustness views compare complete submissions only, like the ranked utility.
         matrix = matrix[matrix.component.isin(table.loc[table.coverage_status.eq("complete"), "component"])]
     agreement = rank_agreement(matrix)
+    secondary = config.get("secondary") or {}
     extra = {
         "beats_best_structured_rate": beats_best_structured(scores, config),
         "gain_over_frozen_embeddings": reference_gain(scores, gains, strong,
-                                                      config.get("secondary", {}).get("frozen_embeddings", {}), expected)
-        if config.get("secondary", {}).get("frozen_embeddings") else pd.Series(dtype=float),
-        "tar_gain_share": tar_share(scores, gains, strong, config["secondary"]["tar"], config)
-        if config.get("secondary", {}).get("tar") else pd.Series(dtype=float),
+                                                      secondary.get("frozen_embeddings") or {}, expected)
+        if secondary.get("frozen_embeddings") else pd.Series(dtype=float),
+        "tar_gain_share": tar_share(scores, gains, strong, secondary["tar"], config)
+        if secondary.get("tar") else pd.Series(dtype=float),
     }
     for name, series in extra.items():
         table[name] = table.component.map(series) if not table.empty else pd.Series(dtype=float)
