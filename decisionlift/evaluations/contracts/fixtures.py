@@ -75,8 +75,10 @@ def outer_scores(records, task_type):
         meta = body["metadata"]
         if meta.get("prediction_role") != "outer_test":
             continue
-        value = (body.get("scores") or {}).get("metrics", {}).get(metric)
-        scores.append({"fold": meta["outer_fold"], "record": str(record), "rows": meta.get("n_test"),
+        scored = body.get("scores") or {}
+        value = scored.get("metrics", {}).get(metric)
+        # `save_evaluation` records the held-out count as `scores.n_observations`.
+        scores.append({"fold": meta["outer_fold"], "record": str(record), "rows": scored.get("n_observations"),
                        "metric": metric, "score": value})
     return sorted(scores, key=lambda s: s["fold"])
 
