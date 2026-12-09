@@ -68,6 +68,17 @@ def _arm(scores, evaluation, arm, variant=None, component=None):
     return part if component is None else part[part.component == component]
 
 
+def _wide(frame, values, index="dataset", columns="predictor"):
+    """`frame.pivot`, but a repeated (index, column) pair is a clear error, never aggregated."""
+    repeated = frame[frame.duplicated([index, columns], keep=False)]
+    if not repeated.empty:
+        pairs = sorted({(str(a), str(b)) for a, b in zip(repeated[index], repeated[columns])})
+        shown = ", ".join(f"({a}, {b})" for a, b in pairs[:10]) + (" ..." if len(pairs) > 10 else "")
+        raise ValueError(f"Duplicate {values} rows for ({index}, {columns}): {shown}; "
+                         "each pair must come from exactly one score record")
+    return frame.pivot(index=index, columns=columns, values=values)
+
+
 def paired_gains(scores: pd.DataFrame, config: dict) -> pd.DataFrame:
     """Per decision model, predictor and dataset: headroom-normalised gain over the baseline."""
     columns = ["component", "predictor", "dataset", "score", "baseline", "raw_gain", "gain"]
@@ -101,7 +112,7 @@ def strong_predictors(scores: pd.DataFrame, config: dict) -> tuple[list[str], st
     structured = _arm(scores, config["evaluation"], rule["structured_arm"])
     if structured.empty:
         return list(rule["candidates"]), "declared_candidates"
-    panel = structured.pivot(index="dataset", columns="predictor", values="score")
+    panel = _wide(structured, "score")
     # Keep the declared candidates until every candidate predictor has a common comparison panel.
     required = config.get("expected_datasets")
     if required:
@@ -121,7 +132,7 @@ def primary_utility(gains: pd.DataFrame, strong: list[str], interval: dict) -> p
     rows = []
     for component, group in part.groupby("component", sort=True):
         # A partial predictor grid otherwise changes the estimand as results arrive.
-        per_dataset = group.pivot(index="dataset", columns="predictor", values="gain").reindex(
+        per_dataset = _wide(group, "gain").reindex(
             columns=strong).dropna().mean(axis=1)
         low, high = bootstrap_ci(per_dataset.to_numpy(), resamples=int(interval.get("resamples", 2000)),
                                  seed=int(interval.get("seed", 0)), level=float(interval.get("level", 0.95)))
@@ -146,7 +157,7 @@ def rank_agreement(matrix: pd.DataFrame) -> pd.DataFrame:
     columns = ["predictor_a", "predictor_b", "kendall_tau", "models"]
     if matrix.empty:
         return pd.DataFrame(columns=columns)
-    wide = matrix.pivot(index="component", columns="predictor", values="gain")
+    wide = _wide(matrix, "gain", index="component")
     rows = []
     names = list(wide.columns)
     for i, a in enumerate(names):
@@ -166,7 +177,7 @@ def beats_best_structured(scores: pd.DataFrame, config: dict) -> pd.Series:
         return pd.Series(dtype=float)
     predictors = config["strong_predictors"]["candidates"]
     expected = config.get("expected_datasets")
-    base = structured.pivot(index="dataset", columns="predictor", values="score").reindex(columns=predictors)
+    base = _wide(structured, "score").reindex(columns=predictors)
     if expected:
         base = base.reindex(expected)
     if base.empty or base.isna().any().any():
@@ -174,7 +185,7 @@ def beats_best_structured(scores: pd.DataFrame, config: dict) -> pd.Series:
     best = base.max(axis=1)
     result = {}
     for component, group in decision.groupby("component"):
-        panel = group.pivot(index="dataset", columns="predictor", values="score").reindex(
+        panel = _wide(group, "score").reindex(
             index=best.index, columns=predictors)
         if panel.notna().all().all():
             result[component] = float((panel.max(axis=1) > best).mean())
@@ -204,14 +215,14 @@ def reference_gain(scores: pd.DataFrame, gains: pd.DataFrame, strong: list[str],
     merged["over"] = headroom_share(merged.score.to_numpy(), merged.reference.to_numpy())
     rows = {}
     for component, group in merged.groupby("component"):
-        observed = group.pivot(index="dataset", columns="predictor", values="reference").reindex(columns=strong)
-        decided = group.pivot(index="dataset", columns="predictor", values="score").reindex(columns=strong)
+        observed = _wide(group, "reference").reindex(columns=strong)
+        decided = _wide(group, "score").reindex(columns=strong)
         if expected:
             observed, decided = observed.reindex(expected), decided.reindex(expected)
             if observed.isna().any().any() or decided.isna().any().any():
                 continue
         ceiling = near_ceiling(observed).any(axis=1)
-        panel = group.pivot(index="dataset", columns="predictor", values="over").reindex(
+        panel = _wide(group, "over").reindex(
             index=observed.index, columns=strong)
         used = panel.loc[~ceiling].dropna()
         rows[component] = {"gain": used.mean(axis=1).mean() if len(used) else np.nan,
@@ -234,8 +245,8 @@ def tar_share(scores: pd.DataFrame, gains: pd.DataFrame, strong: list[str], refe
     merged = part.merge(tar[["predictor", "dataset", "tar_gain"]], on=["predictor", "dataset"])
     out = {}
     for component, group in merged.groupby("component"):
-        raw = group.pivot(index="dataset", columns="predictor", values="raw_gain").reindex(columns=strong)
-        reference_gain = group.pivot(index="dataset", columns="predictor", values="tar_gain").reindex(columns=strong)
+        raw = _wide(group, "raw_gain").reindex(columns=strong)
+        reference_gain = _wide(group, "tar_gain").reindex(columns=strong)
         expected = config.get("expected_datasets")
         if expected and (raw.reindex(expected).isna().any().any() or reference_gain.reindex(expected).isna().any().any()):
             continue
@@ -262,7 +273,7 @@ def utility_panel(scores, gains, strong, config):
         # The comparison panel depends only on the structured controls. A submission cannot
         # gain a rank by returning predictions for its easiest datasets first.
         base = _arm(scores, config["evaluation"], config["baseline_arm"])
-        controls = base.pivot(index="dataset", columns="predictor", values="score").reindex(
+        controls = _wide(base, "score").reindex(
             index=expected, columns=strong)
         known = controls.notna().all().all()
         eligible = headroom_eligible(controls).all(axis=1)
@@ -294,7 +305,7 @@ def leaderboard(scores: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, dict]
     matrix = predictor_matrix(gains)
     if expected and not matrix.empty:
         controls = _arm(scores, config["evaluation"], config["baseline_arm"])
-        controls = controls.pivot(index="dataset", columns="predictor", values="score").reindex(expected)
+        controls = _wide(controls, "score").reindex(expected)
         needed = headroom_eligible(controls).sum().where(controls.notna().all())
         matrix = matrix[matrix.datasets.eq(matrix.predictor.map(needed))]
     if "coverage_status" in table:
