@@ -389,3 +389,13 @@ def test_joint_pca_applies_reduction_to_the_same_cached_vectors(
         model,
         scope="joint",
     )
+
+
+def test_merge_into_itself_is_rejected(isolated_output, tmp_path, recipe):
+    source = tmp_path / "source.sqlite3"
+    embeddings.build(fixture_data(), recipe, Encoder(), destination=source)
+    before = source.read_bytes()
+    for alias in (source, tmp_path / "." / "source.sqlite3"):
+        with pytest.raises(ValueError, match="into itself"):
+            embeddings.merge(alias, source)
+    assert source.read_bytes() == before
