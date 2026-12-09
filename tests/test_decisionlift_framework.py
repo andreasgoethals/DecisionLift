@@ -706,3 +706,12 @@ def test_a_registered_standalone_dataset_keeps_the_built_in_question_semantics(p
     assert bank["datasets"][key]["semantics"]["semantics_version"] == multabench.semantics_catalog()["version"]
     # A dataset without source-backed meanings simply has no documented variant.
     assert "documented" not in bank["datasets"]["BIN_TEXT_TOY_REVIEWS"]["variants"]
+
+
+def test_a_registered_dataset_leaves_the_meaning_swap_export_identity_unchanged(plugin_folder):
+    from decisionlift.evaluations.A import meaning_swap
+
+    before = meaning_swap._export_identity()
+    plugin_folder("datasets", "toy_reviews", TOY_DATASET.replace("selected=False", "selected=True"))
+    assert "BIN_TEXT_TOY_REVIEWS" in registry.datasets(selected=True)
+    assert meaning_swap._export_identity() == before
