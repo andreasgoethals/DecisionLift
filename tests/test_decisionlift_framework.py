@@ -685,3 +685,20 @@ def test_the_suite_owns_the_cohorts_and_paper_keeps_the_open_weight_records(monk
     assert design.cohort_name() == "open_weight"
     assert design.cohort_record("paper") == design.cohort_record("open_weight")
     assert design.cohort_record("paper")["decision_models"] == 16
+
+
+def test_an_embedder_plugin_carries_its_own_embedding_settings(monkeypatch):
+    """`encoder_config` reads `settings` from an uncatalogued embedder; the record declares it."""
+    from decisionlift.features.extraction import text_embeddings
+    from decisionlift.models.embedders._spec import EmbedderPlugin
+
+    settings = {"max_tokens": 128, "batch_size": 4, "prefix": "", "pooling": "mean",
+                "long_text": "chunk_mean", "normalization": "l2"}
+    plugin = EmbedderPlugin(name="external_embedder", model="tests/external", revision="0" * 40,
+                            dimension=8, pooling="mean", order=999, settings=settings)
+    assert hash(plugin) == hash(EmbedderPlugin(name="external_embedder", model="tests/external",
+                                               revision="0" * 40, dimension=8, pooling="mean", order=999))
+    assert registry.embedder("e5_small_v2").settings is None
+    monkeypatch.setattr(registry, "embedder", lambda name: plugin)
+    cfg = text_embeddings.encoder_config("external_embedder")
+    assert cfg["max_tokens"] == 128 and cfg["dimensions"] == 8 and cfg["encoder_id"] == "external_embedder"
