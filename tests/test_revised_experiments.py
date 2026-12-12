@@ -12,18 +12,26 @@ from decisionlift.features.pca.embedding_control import EmbeddingControl
 
 def test_primary_grid_and_widths():
     plan = benchmark_plan(cohort="with_jev")
+    # Four paper predictors since 9 December 2026 (four fifths of the earlier grid; B4 unchanged).
     assert Counter(a["phase"] for a in plan) == {
-        "B1": 4770,  # B1: (2 + 17 x 3) x 5 x 18, incl. structured_only
-        "B2": 2070,
-        "B3": 2250,  # B3: (2 TAR + 6 probes + 17 TAR + both) x 5 x 18
+        "B1": 3816,  # B1: (2 + 17 x 3) x 4 x 18, incl. structured_only
+        "B2": 1656,
+        "B3": 1800,  # B3: (2 TAR + 6 probes + 17 TAR + both) x 4 x 18
         "B4": 54,
-        "B6": 6630,
-        "B5": 43890,
+        "B6": 5304,
+        "B5": 35112,
     }
     assert all(a["provider"] is None for a in plan
                if (a["phase"] in ("B3", "B4") and a["feature_set"] != "non_text_plus_tar_plus_both")
                or a["feature_set"] in ("non_text_plus_frozen_e5", "structured_only"))
     assert all(a["width_status"] == "within_known_width_limit" for a in plan)
+    assert not any(a.get("kumo_max_columns_override") for a in plan)
+    # KumoTabular is registered outside the paper roster; re-adding it restores the widened arms.
+    from decisionlift.core.utils.config import load_yaml
+
+    main = load_yaml("B1")
+    plan = benchmark_plan(main={**main, "candidate_models": [*main["candidate_models"], "kumo_tabular"]},
+                          cohort="with_jev")
     widened = [a for a in plan if a.get("kumo_max_columns_override")]
     assert {(a["model"], a["dataset_id"]) for a in widened} == {
         ("kumo_tabular", "REG_TEXT_ROTTEN_TOMATOES")}

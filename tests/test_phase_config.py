@@ -76,7 +76,6 @@ def test_shared_experiment_proposals_preserve_validation_boundary_and_catalog():
         "catboost",
         "linear",
         "causilo_1_5",
-        "kumo_tabular",
     }
     assert "tabm" not in models and "tabfm" not in models
 

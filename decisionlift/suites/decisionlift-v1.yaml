@@ -51,7 +51,7 @@ headline:
   strong_predictors:
     rule: fixed
     structured_arm: structured_only
-    candidates: [linear, catboost, causilo_1_5, kumo_tabular, tabpfn_3_5]
+    candidates: [linear, catboost, causilo_1_5, tabpfn_3_5]  # owner roster of 9 December 2026
   aggregate: mean_over_strong_predictors_then_equal_dataset_weight
   interval: {method: percentile_bootstrap_over_datasets, level: 0.95, resamples: 2000, seed: 0}
   robustness: [predictor_matrix, kendall_tau_b, beats_best_structured_rate]

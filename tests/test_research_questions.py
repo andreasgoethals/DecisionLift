@@ -33,7 +33,7 @@ def test_removed_readout_is_absent_from_benchmark_and_qualification():
     from decisionlift.evaluations.common.qualification import PHASE_CONFIGS
     plan = benchmark_plan(cohort="open_weight")
     # Group B grid (B1-B6, incl. the 2-12-2026 structured-only and decision + TAR arms).
-    assert len(plan) == 56829
+    assert len(plan) == 45474  # four paper predictors since 9 December 2026
     assert {a["phase"] for a in plan} == set(PHASE_CONFIGS) == {"B1", "B2", "B3", "B4", "B6", "B5"}
     assert all(a["phase"] != "regression_readout" for a in profile_plan())
     widths = regression_width_table().set_index("dataset_id")

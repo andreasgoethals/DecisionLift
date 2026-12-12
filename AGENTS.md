@@ -35,7 +35,7 @@ Start with the [README](README.md) and [study configuration](config/). When work
   Compute full-store A1 reports on native Mindwell CPU and render their compact tables locally.
   Do not add grouped sensitivity,
   lexical baselines or selected-winner combinations. Microsoft remains excluded.
-- The paper uses linear/logistic regression, CatBoost, Causilo 1.5, KumoTabular and TabPFN-3.5 throughout its structured comparisons. B4 retains three native-text references. Other predictors participate through the framework registry. B0 acceptance must describe the roster actually qualified.
+- The paper uses linear/logistic regression, CatBoost, Causilo 1.5 and TabPFN-3.5 throughout its structured comparisons (owner decision 9 December 2026; KumoTabular, LightGBM, TabICL and LimiX remain registered plug-ins, and re-adding one is a `candidate_models` edit in `config/B/B1.yaml`). B4 retains three native-text references. Other predictors participate through the framework registry. Unqualified roster members are reported as pending qualification, never dropped. B0 acceptance must describe the roster actually qualified.
 - Decision requests are deterministic and label-free: no generated questions, non-text
   row values, true row targets, class frequencies, target statistics or model feedback.
   Keep original class vocabularies and sourced meanings in each `decisionlift/datasets/` module.

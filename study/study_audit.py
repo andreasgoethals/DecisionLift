@@ -651,7 +651,7 @@ def study_status(exports=None):
         missing = [m.split("_")[0] for m in result.get("missing") or []]
         return "waiting", "waiting for " + ", ".join(missing) if missing else str(result["status"])
 
-    readers = {"0": runtime, "FC": features, "A0": lambda: _a0_status(exports), "B0": b0, "15": confirmatory}
+    readers = {"0": runtime, "FC": features, "A0": lambda: _a0_status(exports), "B0": b0, "12": confirmatory}
     rows = []
     for group, stage, role, notebook in STAGES:
         status, evidence = _read(readers[stage]) if stage in readers else _export(exports, stage)
