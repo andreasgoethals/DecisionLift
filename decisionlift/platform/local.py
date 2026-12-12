@@ -86,6 +86,11 @@ def require_export_allocation(study: str) -> None:
                            "or select the platform that holds them (DECISIONLIFT_PLATFORM)")
 
 
+def job_context() -> dict:
+    """No scheduler: a workstation process has no cluster or job identifier."""
+    return {"cluster": None, "job_id": None}
+
+
 def job_origin() -> str:
     import socket
 

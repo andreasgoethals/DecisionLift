@@ -18,6 +18,7 @@ from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import canonical_json, digest, file_sha256, write_json
 from decisionlift.features.questions.provider import semantic_question
 from decisionlift.features.questions.requests import require_nonempty_text
+from decisionlift.models.decision.runtimes import frozen_tokenizers
 from decisionlift.models.decision.runtimes.frozen_tokenizers import (
     ExactCounter as HistoricalCounter,
 )
@@ -155,7 +156,7 @@ class Counter(HistoricalCounter):
             renderer_version="liquid-lfm3-single-text-v1",
             context_limit=self.limit,
             implementation_sha256=IMPLEMENTATION_SHA256,
-            inherited_counter_sha256=file_sha256(paths.REPO_ROOT / "src/jev/tokenization.py"),
+            inherited_counter_sha256=file_sha256(frozen_tokenizers.TOKENIZATION_FILE),
         )
         self.identity["counter_id"] = digest(self.identity)
         self._question = lru_cache(maxsize=256)(self._question)

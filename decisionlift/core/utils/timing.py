@@ -8,7 +8,6 @@ These client/batch durations include input preparation, not just GPU kernel exec
 from __future__ import annotations
 
 import math
-import os
 import sqlite3
 import time
 from contextlib import closing, contextmanager
@@ -25,11 +24,9 @@ class TimingJournal:
         self.phase = paths.phase_name(phase)
         self.run_id = paths.output_component(run_id or uuid4().hex)
         self.name = paths.output_component(name)
-        self.context = {
-            "cluster": os.environ.get("SLURM_CLUSTER_NAME"),
-            "job_id": os.environ.get("SLURM_JOB_ID"),
-            **(context or {}),
-        }
+        from decisionlift.core.platform import job_context
+
+        self.context = {**job_context(), **(context or {})}
         self._pending, self._lock = [], Lock()
         self.path = paths.require_project_output(
             paths.large_outputs_dir() / paths.result_relative(self.phase) / "timings"

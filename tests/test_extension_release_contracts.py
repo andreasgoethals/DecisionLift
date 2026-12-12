@@ -286,7 +286,7 @@ def test_publisher_sources_match_the_reviewed_git_snapshot(directory, expected):
 
 
 def test_default_reexecution_records_the_seed_and_slurm_receipts_can_be_chained(tmp_path):
-    from decisionlift.platform.vsc.executor import SlurmExecutor
+    from decisionlift.platform.vsc.cell_executor import SlurmExecutor
 
     plan = cli.reexecution_plan(tmp_path, "empty", None, None)
     assert type(plan["seed"]) is int

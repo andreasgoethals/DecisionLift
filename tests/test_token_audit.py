@@ -411,3 +411,47 @@ def test_completed_worker_report_survives_other_worker_failure(isolated_output, 
         (paths.manifests_dir("0") / "before_extraction/token_audit.json").read_text()
     )
     assert saved["self_hosted"] == [{"provider": "liquid", "status": "counted_all_inputs"}]
+
+
+def test_prepared_token_providers_are_selected_by_capability_not_cohort(inputs, monkeypatch):
+    """A prepared-token runtime keeps its cache and coverage check outside the paper cohort."""
+    from decisionlift.features import catalog
+    from decisionlift.features.extraction import token_preparation as tp
+    from decisionlift.models.decision.runtimes import registry as runtimes
+
+    class Counter:
+        identity = {"counter_id": "capability-fixture"}
+        limit = 100
+
+        def attach_cache(self, db, *, writable):
+            self.cache_db = db
+            db.execute("CREATE TABLE IF NOT EXISTS prepared_tokens "
+                       "(payload_sha256 TEXT PRIMARY KEY, prepared_sha256 TEXT, content BLOB)")
+            db.commit()
+
+        def prepare(self, payload):
+            return {"ids": list(range(len(payload["state"]["text"]["text"]))), "keys": ["false", "true"]}
+
+        def count_many(self, payloads):
+            return [len(self.prepare(p)["ids"]) for p in payloads]
+
+    counter = Counter()
+
+    class Executor:
+        def __init__(self, **kwargs):
+            monkeypatch.setattr(tp, "_counter", counter)
+
+        def map(self, fn, batches):
+            return map(fn, batches)
+
+        def shutdown(self, **kwargs):
+            pass
+
+    pool_type = tp.PreparedTokenPool
+    monkeypatch.setattr(tp, "PreparedTokenPool", lambda p, c, n: pool_type(p, c, n, executor_factory=Executor))
+    monkeypatch.setattr(catalog, "ADDED", (), raising=False)  # e.g. a cohort without this model
+    monkeypatch.setattr(catalog, "prepares_tokens", lambda provider: provider == "h2o")
+    checked = []
+    monkeypatch.setattr(runtimes, "require_prepared_coverage", lambda db: checked.append(db))
+    report = token_audit.audit_provider("h2o", inputs, counter=counter, batch_size=2, preparation_workers=2)
+    assert report["unique_inputs"] == 3 and len(checked) == 1

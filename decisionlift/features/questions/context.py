@@ -21,10 +21,17 @@ from decisionlift.core.utils.serialization import canonical_json, write_json
 from decisionlift.features.questions.provider import QUESTION_ID, semantic_question
 from decisionlift.features.stores.inputs import _read_set, input_origins, iter_prepared_inputs
 
-CONTEXT_LIMITS = {
-    provider: candidate["context_tokens"]
-    for provider, candidate in load_yaml("extractors")["candidates"].items()
-}
+
+def context_limits() -> dict:
+    """Declared context window per study extractor (read on use, never at import)."""
+    return {provider: candidate["context_tokens"]
+            for provider, candidate in load_yaml("extractors")["candidates"].items()}
+
+
+def __getattr__(name):
+    if name == "CONTEXT_LIMITS":
+        return context_limits()
+    raise AttributeError(name)
 
 
 def shared_wire(payload):
@@ -61,8 +68,9 @@ def screen_prepared(folder=None, *, progress=print):
     from decisionlift.core.registry import load_catalog, selected_entries
 
     entries = selected_entries(load_catalog(), load_yaml("feature_creation"))
-    limits = {p: n for p, n in CONTEXT_LIMITS.items() if n is not None}
-    unknown = sorted(set(CONTEXT_LIMITS) - set(limits))
+    declared = context_limits()
+    limits = {p: n for p, n in declared.items() if n is not None}
+    unknown = sorted(set(declared) - set(limits))
     datasets = []
     for entry in entries:
         path = folder / f"{entry['id']}.sqlite3"
@@ -186,7 +194,7 @@ def saved_screen_tables():
             }
             for ratio, counts in report["overflow_proxy_counts"].items()
             for provider, count in counts.items()
-            if provider in CONTEXT_LIMITS
+            if provider in context_limits()
         ]
     )
     return (

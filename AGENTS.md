@@ -127,8 +127,9 @@ provenance, utilities; imports nothing else), `datasets` (one file per dataset w
 decision model, embedder, label-trained encoder, predictor and native system), `features`
 (questions, requests, stores, extraction, PCA), `evaluations` (`A`, `B` and `gates` modules
 that never import across A/B, plus `common`), `results` (score schema), `reporting` (all
-figures; no models or platform), `platform` (`local.py`, `vsc/`: Slurm, storage, containers,
-staging, ledger, admission) and `suites`. Discovery is by registry only (built-in packages,
+figures; no models or platform), `platform` (adapters behind `core.platform`: `local.py`,
+generic `slurm.py`, `vsc/`: Slurm, storage, containers, staging, ledger, admission; see
+`decisionlift/platform/README.md`) and `suites`. Code outside `platform/` never names a cluster. Discovery is by registry only (built-in packages,
 `decisionlift.plugins` entry points, `--include`/`DECISIONLIFT_PLUGINS` directories; name
 collisions fail), so other projects extend DecisionLift without forking it. Every component
 declares `access`, `training` and optional capabilities. The `registered` cohort selects by
@@ -136,7 +137,8 @@ capability. Versioned release cohorts further restrict components to the reviewe
 Keep component lists in the release configuration. Fit B3 representations inside outer training partitions. The study analysis lives in `study/`. It selects and arranges standard
 reporting panels and holds the campaign audit; nothing in `decisionlift` imports it. `src/`
 holds only the frozen tokenizers in `src/jev/`, imported solely through
-`decisionlift/models/decision/runtimes/frozen_tokenizers.py`. Run modules as
+`decisionlift/models/decision/runtimes/frozen_tokenizers.py` (wheels carry byte-identical copies
+under `decisionlift/_frozen/`). Moving them needs a new layout-alias version first. Run modules as
 `python -m decisionlift...` from the checkout root; never use PYTHONPATH or name a top-level
 package after a standard-library module.
 `config/structure.yaml` is the one layout registry (v6, 4 December 2026, after v5 of 3 December

@@ -100,3 +100,43 @@ def test_an_installed_framework_reports_missing_study_configuration(monkeypatch)
     assert structure.registry() is structure.EMPTY
     with pytest.raises(paths.StudyConfigurationMissing, match="study configuration"):
         paths.config_path("B1")
+
+
+@pytest.mark.slow
+def test_the_installed_framework_imports_study_readers_lazily_and_finds_its_frozen_sources(built_package, tmp_path):
+    """Modules that read the study roster do so on use; runtimes hash the packaged tokenizers."""
+    environment = {**os.environ, "PYTHONPATH": str(built_package)}
+    environment.pop("DECISIONLIFT_PLATFORM", None)
+    script = "\n".join((
+        "import hashlib, json",
+        "import decisionlift.features.extraction.token_audit as audit",
+        "import decisionlift.features.questions.context as context",
+        "import decisionlift.features.extraction.hosted",
+        "from decisionlift.core.utils.paths import StudyConfigurationMissing",
+        "from decisionlift.models.decision.runtimes import frozen_tokenizers as frozen",
+        "from decisionlift.models.decision.runtimes._packaged_counters import CHECKSUMS",
+        "missing = []",
+        "for read in (lambda: audit.HOSTED_UNAVAILABLE, lambda: context.CONTEXT_LIMITS):",
+        "    try:",
+        "        read()",
+        "    except StudyConfigurationMissing:",
+        "        missing.append(True)",
+        "data = frozen.TOKENIZATION_FILE.read_bytes().replace(b'\\r\\n', b'\\n')",
+        "print(json.dumps({'file': str(frozen.TOKENIZATION_FILE), 'missing': missing,",
+        "                  'ok': hashlib.sha256(data).hexdigest() == CHECKSUMS['tokenization']}))",
+    ))
+    result = subprocess.run([sys.executable, "-c", script], cwd=tmp_path, env=environment,
+                            capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr[-3000:]
+    found = json.loads(result.stdout.strip().splitlines()[-1])
+    assert found["ok"] and found["missing"] == [True, True]
+    assert Path(found["file"]).resolve().is_relative_to(built_package.resolve())
+
+
+def test_the_wheel_ships_the_generic_platform_adapters():
+    from decisionlift import platform
+
+    assert set(platform.BUNDLED) == {"local", "slurm", "vsc"}
+    for module in platform.BUNDLED.values():
+        assert (ROOT / (module.replace(".", "/") + ".py")).is_file() or (
+            ROOT / module.replace(".", "/") / "__init__.py").is_file()

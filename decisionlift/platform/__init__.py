@@ -1,17 +1,39 @@
-"""Executors and hardware platforms behind `core.platform` (`local`, `vsc`).
+"""Platform adapters behind `decisionlift.core.platform` (`local`, `slurm`, `vsc`; see README.md).
 
 The framework reaches a platform only through the hooks of `decisionlift.core.platform`,
-resolved by name (`DECISIONLIFT_PLATFORM`). Workstations default to local execution.
+resolved by `DECISIONLIFT_PLATFORM`: a bundled short name (`local`, `slurm`, `vsc`), the name of
+an entry point in the `decisionlift.platforms` group, or an importable module path. Without
+it, the VSC adapter is selected when its environment is detected, otherwise `local`.
 """
 
 import importlib
 import os
 
+#: Bundled adapters by short name.
+BUNDLED = {"local": "decisionlift.platform.local", "slurm": "decisionlift.platform.slurm",
+           "vsc": "decisionlift.platform.vsc"}
+#: Entry-point group through which another package registers its adapter.
+ENTRY_POINT_GROUP = "decisionlift.platforms"
+
+
+def resolve(name: str):
+    """The adapter named `name` (short name, entry point or module path)."""
+    if name in BUNDLED:
+        return importlib.import_module(BUNDLED[name])
+    from importlib.metadata import entry_points
+
+    found = [ep for ep in entry_points(group=ENTRY_POINT_GROUP) if ep.name == name]
+    if len(found) > 1:
+        raise ValueError(f"Several installed packages register the platform {name!r}")
+    if found:
+        return found[0].load()
+    return importlib.import_module(name)
+
 
 def selected():
     """Resolve the configured deployment or detect a bundled cluster from its environment."""
     if name := os.environ.get("DECISIONLIFT_PLATFORM"):
-        return importlib.import_module(name)
+        return resolve(name)
     from decisionlift.platform import local, vsc
 
     return vsc if vsc.matches_environment(os.environ) else local
@@ -32,6 +54,6 @@ def redact_paths(text: str) -> str:
     platforms = {local, vsc}
     if os.environ.get("DECISIONLIFT_PLATFORM"):
         platforms.add(selected())
-    for platform in sorted(platforms, key=lambda m: m.__name__):
+    for platform in sorted(platforms, key=lambda m: getattr(m, "__name__", repr(m))):
         text = platform.redact_paths(text)
     return text

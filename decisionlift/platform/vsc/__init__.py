@@ -174,6 +174,11 @@ def require_export_allocation(study: str) -> None:
         )
 
 
+def job_context() -> dict:
+    """The Slurm cluster and job of the current process (None outside a job)."""
+    return {"cluster": os.environ.get("SLURM_CLUSTER_NAME"), "job_id": os.environ.get("SLURM_JOB_ID")}
+
+
 def job_origin() -> str:
     """The export origin recorded by a Mindwell job (`mindwell:<Slurm job ID>`)."""
     return f"mindwell:{os.environ['SLURM_JOB_ID']}"
@@ -199,9 +204,13 @@ def redact_paths(text: str) -> str:
 
 
 def executor(kind: str = "batch"):
-    """`batch`: Slurm submission (`sbatch --parsable`); `local`: a subprocess on this host."""
+    """`batch`: Slurm submission (`sbatch --parsable`); `local`: a subprocess on this host.
+
+    The class lives in `cell_executor`, not in a sub-module named `executor`: importing such a
+    sub-module would rebind this package attribute and replace the hook by the module.
+    """
     from decisionlift.platform.executors import LocalExecutor
-    from decisionlift.platform.vsc.executor import SlurmExecutor
+    from decisionlift.platform.vsc.cell_executor import SlurmExecutor
 
     if kind == "batch":
         return SlurmExecutor()

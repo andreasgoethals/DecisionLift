@@ -29,18 +29,25 @@ from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import canonical_json, digest, file_sha256, write_json
 from decisionlift.features import catalog
 from decisionlift.features.catalog import (
-    HOSTED_UNAVAILABLE,
     ExactCounter,
     stage_tokenizers,
 )
 from decisionlift.features.stores.inputs import _read_set, input_origins, iter_prepared_inputs
 
+
 # Keep the fingerprinted tokenizer implementations stable while filtering the active roster.
-HOSTED_UNAVAILABLE = {
-    provider: reason
-    for provider, reason in HOSTED_UNAVAILABLE.items()
-    if provider in load_yaml("extractors")["candidates"]
-}
+def hosted_unavailable() -> dict:
+    """Hosted providers of the study roster without an exact public tokenizer (read on use)."""
+    candidates = load_yaml("extractors")["candidates"]
+    return {provider: reason for provider, reason in catalog.HOSTED_UNAVAILABLE.items()
+            if provider in candidates}
+
+
+def __getattr__(name):
+    # `HOSTED_UNAVAILABLE` reads the study roster, so it is resolved on use, never at import.
+    if name == "HOSTED_UNAVAILABLE":
+        return hosted_unavailable()
+    raise AttributeError(name)
 
 
 @contextmanager
@@ -156,7 +163,7 @@ def saved_exact_token_tables():
         "dataset_ids": sorted(current),
         "evidence_files": sources,
         "complete_publisher_prompt_included": True,
-        "hosted_unverified": HOSTED_UNAVAILABLE,
+        "hosted_unverified": hosted_unavailable(),
         "pending_self_hosted": sorted(
             set(catalog.SELF_HOSTED) - {r["provider"] for r in reports}
         ),
@@ -254,7 +261,7 @@ def audit_provider(
         if preparation_workers > 1:
             from decisionlift.features.extraction.token_preparation import PreparedTokenPool
 
-            if provider not in catalog.ADDED or not hasattr(counter, "cache_db"):
+            if not catalog.prepares_tokens(provider) or not hasattr(counter, "cache_db"):
                 raise ValueError("Parallel preparation requires a publisher prepared-token cache")
             pool = workers.enter_context(PreparedTokenPool(provider, counter, preparation_workers))
             count_many = pool.count_many
@@ -369,7 +376,7 @@ def audit_provider(
             progress(
                 f"{provider} / {dataset_id}: complete; max={summary['max_tokens']:,}; {len(overflows):,} overflowing inputs / {len(affected_rows):,} rows"
             )
-        if provider in catalog.ADDED:
+        if catalog.prepares_tokens(provider):
             from decisionlift.models.decision.runtimes.registry import require_prepared_coverage
 
             require_prepared_coverage(db)
@@ -470,7 +477,7 @@ def save_reports(reports):
                 "created_utc": datetime.now(UTC).isoformat(),
                 "stage": "0_before_extraction",
                 "self_hosted": list(retained.values()),
-                "hosted_unverified": HOSTED_UNAVAILABLE,
+                "hosted_unverified": hosted_unavailable(),
                 "all_selected_models_verified": False,
                 "rows_removed": False,
             },
@@ -543,7 +550,7 @@ def _count_selected(providers):
     if len(providers) == 1:
         provider = providers[0]
         workers = (
-            min(8, int(os.environ.get("SLURM_CPUS_PER_TASK", "1"))) if provider in catalog.ADDED else 1
+            min(8, int(os.environ.get("SLURM_CPUS_PER_TASK", "1"))) if catalog.prepares_tokens(provider) else 1
         )
         report = audit_provider(provider, inputs, preparation_workers=workers)
         save_reports([report])
@@ -609,7 +616,7 @@ def _count_selected(providers):
                     }
                     for r in reports
                 ],
-                "hosted_unverified": HOSTED_UNAVAILABLE,
+                "hosted_unverified": hosted_unavailable(),
             },
             indent=2,
         ),

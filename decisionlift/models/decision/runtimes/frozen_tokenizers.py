@@ -18,5 +18,10 @@ else:
     from src.jev import decision_tokenization, tokenization
 
 ExactCounter = tokenization.ExactCounter
+#: The loaded frozen source files (checkout `src/jev/` or the wheel's `_frozen/src/jev/`).
+#: Runtimes hash these, never a checkout-relative path, so counters also work when installed.
+TOKENIZATION_FILE = Path(tokenization.__file__).resolve()
+DECISION_TOKENIZATION_FILE = Path(decision_tokenization.__file__).resolve()
 
-__all__ = ["ExactCounter", "decision_tokenization", "tokenization"]
+__all__ = ["DECISION_TOKENIZATION_FILE", "TOKENIZATION_FILE", "ExactCounter", "decision_tokenization",
+           "tokenization"]
