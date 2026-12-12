@@ -1,15 +1,78 @@
-"""The small interface through which the benchmark reaches hardware-specific behaviour.
+"""The platform adapter interface: how the framework reaches hardware-specific behaviour.
 
-The benchmark never imports a platform package. Every hook below resolves, at call time, the
-platform module named by `DECISIONLIFT_PLATFORM` (local on workstations and VSC on the cluster). Another site supplies a package with
-the same hook names: storage roots, execution-source checks, accelerator policy, container
-identity and job execution. Hooks are thin so that tests can replace either side.
+The framework (datasets, models, features, evaluations, results, reporting) never imports a
+platform package. It calls the functions below, and each resolves, at call time, the adapter
+selected by `DECISIONLIFT_PLATFORM` (`decisionlift.platform.selected`):
+
+* `local` (default on a workstation): one machine, outputs under the checkout, subprocesses;
+* `slurm`: any Slurm cluster with a shared file system (local storage, `sbatch` cells);
+* `vsc`: the KU Leuven VSC deployment (storage tiers, sealed containers, Mindwell Slurm);
+* any other name: an entry point in the `decisionlift.platforms` group or a module path.
+
+An adapter is a module (or object) providing every name in `HOOKS` with the signatures of
+`Platform`; `OPTIONAL_HOOKS` fall back to the defaults below when absent. The contract and a
+worked example are in `decisionlift/platform/README.md`. Hooks are thin so that tests can
+replace either side.
 """
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
+from pathlib import Path
+from typing import Protocol, runtime_checkable
+
 from decisionlift.core.interfaces import Executor  # noqa: F401  (the platform interface)
 from decisionlift.core.utils.paths import platform_module
+
+
+@runtime_checkable
+class Platform(Protocol):
+    """The hooks a platform adapter implements (module-level functions in the bundled ones)."""
+
+    # -- where data lives
+    def on_cluster(self) -> bool:
+        """True when the adapter's storage tiers apply (durable roots are then required)."""
+    def data_root(self) -> Path | None:
+        """Personal/home storage holding the checkout and compact outputs; None = the checkout."""
+    def scratch_root(self) -> Path | None:
+        """Purgeable native scratch for temporary working sets, or None."""
+    def configured_root(self) -> Path | None:
+        """The configured durable root for large outputs, or None."""
+    def supports_publication_root(self, root: Path | None) -> bool:
+        """Whether `root` may hold immutable public prediction artifacts."""
+    def storage_policy_failures(self, cluster: str | None = None) -> list[str]:
+        """Storage-tier violations for scientific I/O here (empty when compliant)."""
+    def staging_environment(self, root) -> AbstractContextManager:
+        """Context directing large I/O to a native working set under `root`."""
+
+    # -- what may run here
+    def check_if_present(self):
+        """Refuse to run when a frozen execution-source receipt exists and the checkout differs."""
+    def validate_accelerator(self) -> None:
+        """Apply the site's hardware policy before a model loads (raise to refuse)."""
+    def require_cpu_staging(self) -> None:
+        """Allow weight staging only where the site permits it (raise to refuse)."""
+    def cpu_cluster(self) -> str:
+        """Name of the CPU cluster native to the selected storage."""
+    def require_export_allocation(self, study: str) -> None:
+        """Refuse a full-store export outside an allocation that can read the complete stores."""
+
+    # -- identities and provenance
+    def active_identity(self) -> dict | None:
+        """The verified execution-container identity, or None outside a container."""
+    def current_identity(self) -> dict:
+        """Code, configuration and runtime identity of a live hardware check."""
+    def control_runtime_marker(self) -> str:
+        """File name marking a sealed CPU control runtime."""
+    def job_origin(self) -> str:
+        """Label of the current job, recorded as the `origin` of a published export."""
+    def redact_paths(self, text: str) -> str:
+        """Replace site-specific personal storage paths in saved text by variable names."""
+
+    # -- execution
+    def executor(self, kind: str = "batch") -> Executor:
+        """`batch`: the site's scheduler (or local subprocesses); `local`: this host."""
+
 
 #: Hook names a platform package must provide (checked by tests/test_import_boundaries.py).
 HOOKS = (
@@ -19,6 +82,15 @@ HOOKS = (
     "staging_environment", "control_runtime_marker", "require_export_allocation", "executor",
     "job_origin", "redact_paths",
 )
+#: Hooks with a framework default when an adapter omits them.
+OPTIONAL_HOOKS = ("representation_inputs", "job_context")
+
+
+def job_context() -> dict:
+    """`{"cluster", "job_id"}` of the current scheduler job (both None when there is none)."""
+    hook = getattr(platform_module(), "job_context", None)
+    context = hook() if hook else {}
+    return {"cluster": context.get("cluster"), "job_id": context.get("job_id")}
 
 
 def on_cluster() -> bool:

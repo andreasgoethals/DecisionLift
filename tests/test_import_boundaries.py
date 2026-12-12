@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import ast
 import importlib
+import re
 
 import pytest
 
@@ -414,3 +415,75 @@ def test_every_module_imports(relative):
     if path.name == "__main__.py":
         pytest.skip("__main__ runs the CLI on import")
     importlib.import_module(_module_name(path))
+
+
+#: Cluster-specific names: the VSC site, its clusters, partitions, account and storage, and the
+#: Slurm environment. Only the platform adapters (`decisionlift/platform/`) may use them in code
+#: (names, attributes and strings; docstrings and comments may describe a deployment).
+CLUSTER_NAMES = re.compile(r"mindwell|vsc|slurm_|gpfs|graniterapids|gpu_b200|lp_verbekelab", re.IGNORECASE)
+#: Reviewed framework references kept for compatibility: the hook registry's historical names.
+CLUSTER_REFERENCE_REGISTRY = {
+    "core/utils/paths.py": 4,  # `on_vsc`, `native_gpfs_project` (historical names) and a TAR error message
+    "core/utils/check_libraries.py": 1,  # the read-only `vsc-library` submodule's directory name
+}
+#: Remaining hits in modules owned by other work (file -> lines with a hit on 9 December 2026).
+#: Each should move behind a `decisionlift.core.platform` hook (`job_context`, `job_origin`,
+#: `cpu_cluster`, ...). The counts may shrink, never grow.
+CLUSTER_REFERENCE_PENDING = {
+    "evaluations/A/comparison_report.py": 2, "evaluations/A/comparison_shards.py": 1,
+    "evaluations/A/geometry_export.py": 1, "evaluations/A/meaning_swap.py": 6,
+    "evaluations/A/response_bias.py": 2, "evaluations/A/robustness_export.py": 1,
+    "evaluations/A/score_exports.py": 1, "evaluations/common/benchmark_sizing.py": 4,
+    "evaluations/common/campaign.py": 1, "evaluations/common/label_probe.py": 1,
+    "evaluations/common/predictors.py": 2, "evaluations/common/qualification.py": 3,
+    "evaluations/common/records.py": 2, "evaluations/common/study_export.py": 1,
+    "evaluations/contracts/fixtures.py": 4, "evaluations/gates/B0.py": 1, "evaluations/gates/gate_0.py": 1,
+    "features/extraction/checkpoints.py": 1, "features/extraction/self_hosted.py": 4,
+    "features/extraction/text_embeddings.py": 1, "features/extraction/token_audit.py": 4,
+    "features/extraction/token_shards.py": 3, "features/pca/prepare_pca.py": 1,
+    "models/encoders/tar.py": 3, "models/native/ag_mm_backend.py": 1, "models/native/tabstar.py": 1,
+    "models/predictors/checkpoint_paths.py": 4,
+    "reporting/execute_notebook.py": 1, "reporting/run_notebooks.py": 2,
+}
+
+
+def _cluster_lines(path) -> set[int]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    docstrings = {id(node.body[0].value) for node in ast.walk(tree)
+                  if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+                  and node.body and isinstance(node.body[0], ast.Expr)
+                  and isinstance(node.body[0].value, ast.Constant)}
+    lines = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name):
+            text = node.id
+        elif isinstance(node, (ast.Attribute,)):
+            text = node.attr
+        elif isinstance(node, ast.alias):
+            text = node.name
+        elif isinstance(node, ast.ImportFrom):
+            text = node.module or ""
+        elif isinstance(node, ast.arg):
+            text = node.arg
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            text = node.name
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
+            text = node.value
+        else:
+            continue
+        if CLUSTER_NAMES.search(text):
+            lines.add(node.lineno)
+    return lines
+
+
+def test_framework_code_outside_the_platform_adapters_names_no_cluster():
+    allowed = {**CLUSTER_REFERENCE_REGISTRY, **CLUSTER_REFERENCE_PENDING}
+    found = {}
+    for relative, path in _modules():
+        if relative.startswith("platform/"):
+            continue
+        lines = _cluster_lines(path)
+        if len(lines) > allowed.get(relative, 0):
+            found[relative] = sorted(lines)
+    assert not found, ("Reach the cluster through decisionlift.core.platform hooks instead: "
+                       f"{found}")
