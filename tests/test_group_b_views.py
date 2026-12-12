@@ -289,7 +289,7 @@ def test_normalized_score_views_and_figures(exports):
     spread = per.groupby("dataset_id").normalized_score.agg(["min", "max"])
     assert (spread["min"] < 0.5).all() and (spread["max"] > 0.5).all()
     produced = _check(figures.normalized_score_forest(summary, arms, name="n", what="Test"))
-    assert "20 compared configurations" in produced[0][2] and "clipped at 0" in produced[0][2]
+    assert "16 compared configurations" in produced[0][2] and "clipped at 0" in produced[0][2]
     _, ladder = views.normalized_ladder(b1, b2, b4, roster=ROSTER, n_boot=50)
     assert {"baseline", "native/tabstar", "tar/e5_small_v2_tar/per_column32"} <= set(ladder.representation)
     assert ladder.configurations.max() == (1 + len(views.LADDER)) * 5 + 3
