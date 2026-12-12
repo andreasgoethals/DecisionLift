@@ -1,0 +1,53 @@
+# Platform adapters
+
+The framework runs on any hardware through one interface, [`decisionlift.core.platform`](../core/platform.py). Framework code calls its functions, such as `executor()`, `configured_root()`, `validate_accelerator()` and `job_context()`. Each call goes to the adapter selected when the call is made. Framework code never imports an adapter.
+
+## Selecting an adapter
+
+`DECISIONLIFT_PLATFORM` names the adapter in one of three ways:
+
+| Value | Adapter |
+|---|---|
+| `local` | [`local.py`](local.py): one machine, outputs under the working directory (or `DECISIONLIFT_DURABLE_ROOT`), commands run as subprocesses |
+| `slurm` | [`slurm.py`](slurm.py): any Slurm cluster with a shared file system. Storage behaves as with `local`, and each cell is submitted with `sbatch --wrap`. `DECISIONLIFT_SLURM_ACCOUNT`, `_PARTITION` and `_CLUSTERS` set site defaults |
+| `vsc` | [`vsc/`](vsc): the KU Leuven VSC deployment used for the paper |
+| another name | an entry point of that name in the `decisionlift.platforms` group, else an importable module path |
+
+When the variable is unset, the VSC adapter is chosen if its environment is detected and `local` otherwise. `decisionlift run --component X` shows each missing cell with the submission the selected adapter would make. `--submit` hands the cells to that adapter's executor.
+
+## The interface
+
+An adapter is a module, or any object, that provides every name in `core.platform.HOOKS` with the signature of the `Platform` protocol:
+
+- **Storage:** `on_cluster`, `data_root`, `scratch_root`, `configured_root`, `supports_publication_root`, `storage_policy_failures`, `staging_environment`.
+- **Policy:** `check_if_present` (frozen execution sources), `validate_accelerator`, `require_cpu_staging`, `cpu_cluster`, `require_export_allocation`.
+- **Identity:** `active_identity` (container), `current_identity`, `control_runtime_marker`, `job_origin`, `redact_paths`.
+- **Execution:** `executor(kind)` returns a `core.interfaces.Executor` with `submit(command, resources=, dependencies=)`. Batch executors also implement `BatchCellExecutor` (`cell_job`, `command`) so that suite cells can be planned and displayed.
+
+`OPTIONAL_HOOKS` (`representation_inputs`, `job_context`) fall back to framework defaults when an adapter omits them. Executors only run what they are given. Submission authority, scheduling policy and receipts stay with the callers. An ambiguous scheduler response is an error, not a reason to resubmit.
+
+## Adding a cluster
+
+1. Start from `slurm.py` if the site needs only batch submission. Otherwise start from `local.py` and replace the storage and policy hooks the site requires.
+2. Subclass `slurm.SlurmExecutor` to add site defaults or a wrapper script (override `cell_job`), or write an executor for another scheduler.
+3. Register it from your own package:
+
+   ```toml
+   [project.entry-points."decisionlift.platforms"]
+   mysite = "mysite_decisionlift.platform"
+   ```
+
+   Then set `DECISIONLIFT_PLATFORM=mysite`.
+4. Check the adapter with `tests/test_import_boundaries.py::test_every_platform_provides_every_benchmark_hook`, using your module, and with `tests/test_framework_portability.py`.
+
+## Worked example: VSC
+
+[`vsc/__init__.py`](vsc/__init__.py) implements every hook for the KU Leuven deployment:
+
+- Durable storage is GPFS PROJECT (`storage_config`), with DATA and native scratch beside it (`scratch_stage`).
+- `check_if_present` refuses to run unless the job uses its frozen execution-source worktree (`freeze`).
+- `validate_accelerator` rejects A100 allocations (`scheduling`).
+- `active_identity` returns the sealed container (`containers`).
+- `executor("batch")` returns [`cell_executor.SlurmExecutor`](vsc/cell_executor.py). It is the generic `sbatch` executor plus the Mindwell cell runner `scripts/slurm/framework_cell.slurm`.
+
+The other modules in `vsc/` support the paper's campaign through the same adapter: feature admission, job graphs, ledgers, staging, transfer and migrations. The study's operational procedure is in `docs/VSC.md`.
