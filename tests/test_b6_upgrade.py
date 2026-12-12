@@ -228,6 +228,23 @@ def test_per_model_lodo_holds_out_every_model_of_a_dataset_and_needs_a_complete_
     assert summary.excluded_datasets.item() == "d0" and summary.datasets.item() == len(DATASETS) - 1
 
 
+def test_per_model_lodo_shuffle_null_does_not_depend_on_the_key_order():
+    """The shuffle null groups rows by dataset whatever position `unit` has in `on`."""
+    gains = _gains()
+    cells = gains[gains.representation.str.startswith("decision/both/")].copy()
+    cells["provider"] = cells.representation.str.split("/").str[2]
+    props = _properties().merge(pd.DataFrame({"provider": MODELS}), how="cross")
+    props["decision_redundancy_r2"] += np.tile(np.linspace(0, 0.05, len(MODELS)), len(DATASETS))
+    results = []
+    for on in (("dataset_id", "provider"), ("provider", "dataset_id")):
+        rows = group_b.lodo_predictions(cells, props, features=["decision_redundancy_r2"],
+                                        value="headroom_share", on=on)
+        results.append(group_b.lodo_evaluation(
+            rows.sort_values(["dataset_id", "provider"]).reset_index(drop=True), n_shuffles=20, seed=8,
+            outcome=cells, properties=props, features=["decision_redundancy_r2"], value="headroom_share", on=on))
+    assert results[0] == results[1]
+
+
 def test_a1_dataset_properties_need_every_roster_model():
     per_dataset = pd.DataFrame({"provider": ["a", "b", "c", "a", "b"], "dataset_id": ["x", "x", "x", "y", "y"],
                                 "consensus_agreement": [0.1, 0.5, 0.9, 0.2, 0.4],
@@ -258,3 +275,12 @@ def test_combined_arms_get_decision_modes_and_row_cohorts_in_their_own_phase():
                                                        "non_text_plus_tar_plus_both": "decision+tar"}
     assert cells.decision_models.eq(2).all() and len(cells) == 3  # the B1 copy of a B3 arm is not used
     assert len(group_b_views.cohort_benefits(cells)) <= 1  # only the B1 view enters the summary
+
+
+def test_shared_a2_factors_match_the_validated_robustness_factors():
+    from decisionlift.evaluations.A import robustness
+    from decisionlift.evaluations.common.a2_factors import presentation_factors, variant_factors
+
+    assert variant_factors() == robustness.variant_factors() == robustness.A2_VARIANT_FACTOR
+    studies = robustness.a2_studies()
+    assert presentation_factors(studies) == robustness.presentation_factors(studies)

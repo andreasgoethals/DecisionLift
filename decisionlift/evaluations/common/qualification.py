@@ -779,7 +779,7 @@ def verify_published_profile(report, *, dataset=None, specification=None):
         readonly,
     )
 
-    if paths.on_vsc() and paths.staging_override() != paths.durable_project_override():
+    if paths.on_cluster() and paths.staging_override() != paths.durable_project_override():
         raise ValueError("Verify published B0 profiles against durable PROJECT, outside scratch")
     db = database(report["arm"]["dataset_id"], profile_storage_phase(report))
     with readonly(db) as connection:
@@ -924,7 +924,7 @@ def benchmark_evidence(filename, arm, *, verify_publication=False, required_coho
             raise ValueError(f"B0 predictor fixtures for {model} lack their saved fold records")
         if (
             len(cases) != len(report["fixtures"])
-            or cases != required_fixture_cases(model)
+            or cases != required_fixture_cases(model, cohort)
             or not report.get("runtime_identity", {}).get("container_id")
         ):
             raise ValueError(f"B0 predictor fixtures or sealed runtime are incomplete for {model}")

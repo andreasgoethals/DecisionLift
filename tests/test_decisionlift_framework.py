@@ -749,3 +749,53 @@ def test_group_a_model_tables_keep_an_external_decision_model(plugin_folder):
     measures = synthesis.model_measures(a1, pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), properties)
     assert list(measures.provider) == [*properties.provider, "toy_decider"]
     assert measures.set_index("provider").classification_auc["toy_decider"] == 0.7
+
+
+def test_an_embedder_plugin_carries_its_own_embedding_settings(monkeypatch):
+    """`encoder_config` reads `settings` from an uncatalogued embedder; the record declares it."""
+    from decisionlift.features.extraction import text_embeddings
+    from decisionlift.models.embedders._spec import EmbedderPlugin
+
+    settings = {"max_tokens": 128, "batch_size": 4, "prefix": "", "pooling": "mean",
+                "long_text": "chunk_mean", "normalization": "l2"}
+    plugin = EmbedderPlugin(name="external_embedder", model="tests/external", revision="0" * 40,
+                            dimension=8, pooling="mean", order=999, settings=settings)
+    assert hash(plugin) == hash(EmbedderPlugin(name="external_embedder", model="tests/external",
+                                               revision="0" * 40, dimension=8, pooling="mean", order=999))
+    assert registry.embedder("e5_small_v2").settings is None
+    monkeypatch.setattr(registry, "embedder", lambda name: plugin)
+    cfg = text_embeddings.encoder_config("external_embedder")
+    assert cfg["max_tokens"] == 128 and cfg["dimensions"] == 8 and cfg["encoder_id"] == "external_embedder"
+
+
+def test_a_toy_embedder_enters_registered_b5_and_a3_and_keeps_its_own_combined_label(plugin_folder):
+    plugin_folder("embedders", "toy_embedder", TOY_EMBEDDER)
+    from decisionlift.evaluations.A.geometry_study import geometry_config
+    from decisionlift.evaluations.common import components, gains
+    from decisionlift.evaluations.common.campaign import benchmark_plan
+
+    assert "toy_embedder" in components.frozen_encoders(["e5_small_v2"], "registered")
+    assert components.frozen_encoders(["e5_small_v2"], "open_weight") == ["e5_small_v2"]
+    assert "toy_embedder" in geometry_config("registered")["encoders"]
+    assert geometry_config("open_weight")["encoders"] == load_yaml("A3")["encoders"]
+
+    def b5_encoders(cohort):
+        return {a.get("encoder") for a in benchmark_plan(cohort=cohort)
+                if a["phase"] == "B5" and a["feature_set"] == "non_text_plus_frozen_e5"}
+
+    assert "toy_embedder" in b5_encoders("registered")
+    assert b5_encoders("open_weight") == set(load_yaml("B5")["arms"]["encoders"])
+    row = {"feature_set": "non_text_plus_both_plus_frozen_e5", "provider": "m"}
+    assert gains.representation({**row, "encoder": "e5_small_v2"}) == "decision+frozen/both/m"
+    assert gains.representation({**row, "encoder": "toy_embedder"}) == "decision+frozen/both/toy_embedder/m"
+
+
+def test_only_an_evaluation_with_entry_points_is_a_command_evaluation():
+    from decisionlift.core.spec import EvaluationSpec
+
+    common = dict(name="X1", group="A", title="x", selects=(), config=None)
+    assert not isinstance(EvaluationSpec(**common), interfaces.CommandEvaluation)
+    assert isinstance(EvaluationSpec(**common, entry_points=("m",)), interfaces.CommandEvaluation)
+    assert isinstance(registry.evaluation("B1"), interfaces.CommandEvaluation)
+    assert not isinstance(EvaluationSpec(**common), interfaces.CellEvaluation)
+    assert isinstance(EvaluationSpec(**common, cell=lambda **kw: None), interfaces.CellEvaluation)

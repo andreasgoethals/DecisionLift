@@ -13,7 +13,9 @@ from decisionlift.evaluations.common.spec import EvaluationSpec
 
 def record_owners(component):
     """Unordered encoder references live in the left encoder's record; decisions own their scores."""
-    encoders = load_yaml("A3")["encoders"]
+    from decisionlift.evaluations.common.components import frozen_encoders
+
+    encoders = frozen_encoders(load_yaml("A3")["encoders"])
     if component not in encoders:
         return (component,)
     if len(encoders) == 1:  # Its decision comparisons are the only available geometry evidence.

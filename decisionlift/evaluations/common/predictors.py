@@ -58,8 +58,15 @@ def predictor_runtime_settings(model: str, catalog: dict | None = None) -> dict:
     """Copy the caller’s configured recipe, or the plug-in recipe for an external predictor."""
     if catalog is None:
         from decisionlift.core.utils.config import load_yaml
+        from decisionlift.core.utils.paths import StudyConfigurationMissing
 
-        catalog = load_yaml("B1/models")["models"]
+        try:
+            catalog = load_yaml("B1/models")["models"]
+        except StudyConfigurationMissing:
+            # Outside a study checkout only a plug-in's own recipe can identify its runtime.
+            if getattr(registry.predictor(model), "runtime_settings", None) is None:
+                raise
+            catalog = {}
     declared = catalog.get(model)
     if declared is None:
         runtime = getattr(registry.predictor(model), "runtime_settings", None)
@@ -293,8 +300,17 @@ class PredictorAdapter:
             cleanup()
 
     def predict(self, x):
+        """Regression values, or labels from `classes_` (never the backend's integer codes)."""
         if self.model_id != "limix_2":
-            return self.model_.predict(self._input(x))
+            output = self.model_.predict(self._input(x))
+            if self.metadata.task_type == "regression" or registry.predictor(self.model_id).family == "text":
+                return output
+            # Numeric-arm backends were fitted on codes 0..K-1 in the declared class order;
+            # some (CatBoost) return them as an (n, 1) column.
+            codes = np.asarray(output).reshape(-1)
+            if len(codes) != len(x) or not np.isin(codes, np.arange(len(self.classes_))).all():
+                raise ValueError("Backend predicted a code outside the encoded class vocabulary")
+            return self.classes_[codes.astype(int)]
         if self.metadata.task_type == "regression":
             return self._limix(x).reshape(-1)
         return self.classes_[self.predict_proba(x).argmax(axis=1)]
@@ -325,8 +341,8 @@ class PredictorAdapter:
 def estimator_factory(model_id, metadata, settings, *, allow_model_runs=False):
     if allow_model_runs is not True:
         raise RuntimeError("Predictor execution is disabled")
-    if paths.on_vsc() and not os.environ.get("SLURM_JOB_ID"):
-        raise RuntimeError("Predictor execution on VSC requires a compute allocation")
+    if paths.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
+        raise RuntimeError("Predictor execution on a cluster requires a compute allocation")
     if settings.get("device", "cpu").startswith("cuda"):
         from decisionlift.core.platform import validate_accelerator
 

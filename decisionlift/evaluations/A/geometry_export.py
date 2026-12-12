@@ -41,7 +41,7 @@ def _flatten(rows):
     return frame
 
 
-def collect(root: Path, *, members=None) -> dict[str, pd.DataFrame]:
+def collect(root: Path, *, members=None, cohort=None) -> dict[str, pd.DataFrame]:
     sources, comparisons, references, coverage = [], [], [], []
     for file in sorted(Path(root).glob("*.json")):
         body = json.loads(file.read_text(encoding="utf-8"))
@@ -49,11 +49,12 @@ def collect(root: Path, *, members=None) -> dict[str, pd.DataFrame]:
             continue
         if members is not None:
             from decisionlift.evaluations.A.geometry_study import (
+                geometry_config,
                 geometry_protocol,
                 matches_geometry_protocol,
             )
 
-            expected = geometry_protocol(body["dataset"], body["data_identity"], load_yaml("A3"),
+            expected = geometry_protocol(body["dataset"], body["data_identity"], geometry_config(cohort),
                                          load_yaml("B1"), members)
             if (file.name != f"{body['dataset']}.json" or
                     not matches_geometry_protocol(body.get("protocol"), expected) or body["missing_providers"]
@@ -68,6 +69,12 @@ def collect(root: Path, *, members=None) -> dict[str, pd.DataFrame]:
                      for s in body["samples"]]
     return {"sources": pd.DataFrame(sources), "comparisons": _flatten(comparisons),
             "encoder_references": _flatten(references), "coverage": pd.DataFrame(coverage)}
+
+
+def _config(cohort=None):
+    from decisionlift.evaluations.A.geometry_study import geometry_config
+
+    return geometry_config(cohort)
 
 
 def analysis_identity(cfg: dict, cohort=None) -> str:
@@ -115,7 +122,7 @@ def _check_release(tables, cfg, members):
 def read_export(target=None, *, cohort=None):
     from decisionlift.evaluations.common.cohorts import cohort_record
 
-    cfg = load_yaml("A3")
+    cfg = _config(cohort)
     tables, receipt = study_export.read_export(target or export_path(cohort), schema=SCHEMA, tables=TABLES,
                                               identity=analysis_identity(cfg, cohort))
     if tables:
@@ -127,10 +134,10 @@ def build(cohort=None):
     from decisionlift.evaluations.common.cohorts import cohort_record
 
     study_export.require_mindwell_cpu("A3 geometry")
-    cfg = load_yaml("A3")
+    cfg = _config(cohort)
     record = cohort_record(cohort)
     target_path = export_path(cohort)
-    tables = collect(target_path.parent, members=record["decision_roster"])
+    tables = collect(target_path.parent, members=record["decision_roster"], cohort=cohort)
     _check_release(tables, cfg, record["decision_roster"])
     bodies = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(target_path.parent.glob("*.json"))]
     target = study_export.write_export(target_path, tables, schema=SCHEMA, extra=record,

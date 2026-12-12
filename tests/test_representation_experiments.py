@@ -274,3 +274,17 @@ def test_all_encoder_caches_transfer_without_namespace_collision(
     assert len(report["embedding_caches"]) == 3
     for cfg in recipes:
         assert text_embeddings.load(fixture_data(), cfg).shape == (4, 6)
+
+
+def test_tar_reads_its_width_folds_base_model_and_runtime_from_configuration():
+    from decisionlift.core import registry
+    from decisionlift.core.utils.config import load_yaml
+    from decisionlift.models.encoders import tar
+
+    base = registry.embedder(load_yaml("B3")["base_encoder"])
+    assert tar.dimension() == base.dimension == tar.ENCODER.output_dimension("any")
+    assert tar.outer_folds() == load_yaml("B1/protocol")["evaluation"]["outer_folds"]
+    arm = {"encoder": tar.ENCODER_ID, "pca_scope": "per_column", "pca_components": 32}
+    cfg = {"text_input": "t", "text_length_policy": "l"}
+    assert tar.ENCODER.representation(arm, cfg)["model"] == base.model == "intfloat/e5-small-v2"
+    assert tar.ENCODER.container_provider == "e5_tar"

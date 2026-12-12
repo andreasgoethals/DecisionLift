@@ -141,10 +141,18 @@ def check_pilot(prior, dataset_id, fields, protocol, cfg, members):
                          cfg["encoders"], members, prior["comparisons"], prior["encoder_references"])
 
 
+def geometry_config(cohort=None):
+    """The A3 configuration with the cohort's encoders (`components.frozen_encoders`)."""
+    from decisionlift.evaluations.common.components import frozen_encoders
+
+    cfg = load_yaml("A3")
+    return {**cfg, "encoders": frozen_encoders(cfg["encoders"], cohort)}
+
+
 def run(dataset_id, *, pilot=False, cohort=None):
     from decisionlift.evaluations.common.cohorts import cohort_key, cohort_record
 
-    cfg = load_yaml("A3")
+    cfg = geometry_config(cohort)
     main = load_yaml("B1")
     members = cohort_record(cohort, main=main)["decision_roster"]
     folder = cohort_key(cohort, main=main)

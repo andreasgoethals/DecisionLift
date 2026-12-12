@@ -44,7 +44,8 @@ class PredictorPlugin:
         from decisionlift.core.utils.config import load_yaml
         from decisionlift.core.utils.serialization import digest
 
-        entry = load_yaml("B1/models")["models"].get(self.name, {})
+        entry = study_catalog().get(self.name, {}) if self.runtime_settings else (
+            load_yaml("B1/models")["models"].get(self.name, {}))
         runtime = entry.get("runtime")
         if not entry and self.runtime_settings:
             import inspect
@@ -70,6 +71,18 @@ class PredictorPlugin:
 
     def build(self, task, settings, encoder, n_train):
         return self.builder(task, settings, encoder, n_train)
+
+
+def study_catalog() -> dict:
+    """The study's predictor catalogue (`B1/models`); empty outside a study checkout, where an
+    external predictor is identified and run from its own `runtime_settings`."""
+    from decisionlift.core.utils.config import load_yaml
+    from decisionlift.core.utils.paths import StudyConfigurationMissing
+
+    try:
+        return load_yaml("B1/models")["models"]
+    except StudyConfigurationMissing:
+        return {}
 
 
 def common(task, settings):

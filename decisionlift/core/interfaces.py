@@ -634,8 +634,19 @@ class ReexecutableEvaluation(Evaluation, Protocol):
     def reexecute(self, *, plan: dict) -> Any: ...
 
 
+class _CommandCheck(type(Protocol)):
+    """`isinstance` additionally requires at least one entry point.
+
+    A runtime protocol checks only that data members exist, and every `EvaluationSpec` has
+    `entry_points` (empty by default), so without this every evaluation would qualify.
+    """
+
+    def __instancecheck__(cls, instance):
+        return super().__instancecheck__(instance) and bool(getattr(instance, "entry_points", ()))
+
+
 @runtime_checkable
-class CommandEvaluation(Evaluation, Protocol):
+class CommandEvaluation(Evaluation, Protocol, metaclass=_CommandCheck):
     """Default module and arguments for evaluations that expose a production command."""
 
     entry_points: tuple[str, ...]

@@ -356,3 +356,26 @@ def test_structured_only_empty_input_reports_actual_fit_width(dataset):
     adapter = PredictorAdapter("linear", dataset.metadata, {}, backend_loader=lambda *args: Backend())
     adapter.fit(x, dataset.frame.target)
     assert adapter.output_feature_count_ == 1
+
+
+@pytest.mark.parametrize("shape", ["flat", "column"])
+def test_main_classifier_predict_returns_declared_labels_not_codes(dataset, shape):
+    """`predict` follows `classes_` (CatBoost returns codes as an (n, 1) column)."""
+    dataset.frame["target"] = ["a", "b", "c"]
+    dataset.metadata = replace(dataset.metadata, task_type="multiclass_classification",
+                               classes=("a", "b", "c"))
+
+    class Backend:
+        def fit(self, x, y):
+            assert sorted(y.tolist()) == [0, 1, 2]
+
+        def predict(self, x):
+            codes = np.array([2, 0, 1])
+            return codes.reshape(-1, 1) if shape == "column" else codes
+
+    features = original_features(dataset).drop(columns="text")
+    adapter = PredictorAdapter("catboost", dataset.metadata, {}, backend_loader=lambda *args: Backend())
+    adapter.fit(features, dataset.frame.target)
+    predicted = adapter.predict(features)
+    assert predicted.shape == (3,)
+    assert predicted.tolist() == ["c", "a", "b"]

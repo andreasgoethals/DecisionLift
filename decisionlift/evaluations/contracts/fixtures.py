@@ -75,8 +75,10 @@ def outer_scores(records, task_type):
         meta = body["metadata"]
         if meta.get("prediction_role") != "outer_test":
             continue
-        value = (body.get("scores") or {}).get("metrics", {}).get(metric)
-        scores.append({"fold": meta["outer_fold"], "record": str(record), "rows": meta.get("n_test"),
+        scored = body.get("scores") or {}
+        value = scored.get("metrics", {}).get(metric)
+        # `save_evaluation` records the held-out count as `scores.n_observations`.
+        scores.append({"fold": meta["outer_fold"], "record": str(record), "rows": scored.get("n_observations"),
                        "metric": metric, "score": value})
     return sorted(scores, key=lambda s: s["fold"])
 
@@ -111,7 +113,9 @@ def rejected_class_counts(model):
     return sorted({n for n in (limit + 1, 30) if n > limit}) if limit is not None else []
 
 
-def required_fixture_cases(model):
+def required_fixture_cases(model, cohort=None):
+    """The fixture cases a passed contract holds; embedding widths follow the cohort's
+    embedders (`embedding_fixture_recipes`; default `DECISIONLIFT_DECISION_COHORT`)."""
     native = registry.predictor(model).family == "text"
     cases = (
         ("original_text",)
@@ -121,7 +125,7 @@ def required_fixture_cases(model):
             "decision_per_column",
             "decision_joint",
             "decision_both",
-            *(case for case, *_ in embedding_fixture_recipes()),
+            *(case for case, *_ in embedding_fixture_recipes(cohort)),
         )
     )
     return {

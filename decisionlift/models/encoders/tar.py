@@ -31,6 +31,16 @@ VENDOR = Path(__file__).parent / "vendor"
 ADAPTER_SOURCE = "754667ff8eb832a5b3031a8aee797b6281217351b3b084d7aafd298afed8631c"
 
 
+def outer_folds() -> int:
+    """The shared outer-fold count (`B1/protocol`); every TAR bundle belongs to one outer fold."""
+    return load_yaml("B1/protocol")["evaluation"]["outer_folds"]
+
+
+def dimension() -> int:
+    """Vector width of the configured TAR base encoder (its registered checkpoint pin)."""
+    return encoder_config(load_yaml("B3")["base_encoder"])["dimensions"]
+
+
 def upstream():
     """Check every copied byte before importing the isolated upstream namespace."""
     receipt = json.loads((VENDOR / "SOURCE.json").read_text())
@@ -110,7 +120,7 @@ def read_bundle(dataset, split, fold):
             raise ValueError("TAR file missing, changed or outside its bundle")
     for number, _ in enumerate(dataset.metadata.text_columns):
         values = np.load(folder / f"text_{number}.npy", mmap_mode="r", allow_pickle=False)
-        if (values.shape != (len(dataset.frame), 384) or not np.isfinite(values).all()
+        if (values.shape != (len(dataset.frame), dimension()) or not np.isfinite(values).all()
                 or not np.allclose(np.linalg.norm(values, axis=1), 1, atol=1e-4)):
             raise ValueError("TAR vectors have invalid row coverage, shape or values")
     return body
@@ -154,13 +164,14 @@ def prepare(dataset, fold, *, execute=False):
 
     check_if_present()
     runtime = execution_runtime()
-    if (not runtime.get("container_id") or os.environ.get("DECISIONLIFT_CONTAINER_PROVIDER") != "e5_tar"
+    provider = ENCODER.container_provider
+    if (not runtime.get("container_id") or os.environ.get("DECISIONLIFT_CONTAINER_PROVIDER") != provider
             or not os.environ.get("SLURM_JOB_ID") or os.environ.get("SLURM_CLUSTER_NAME") != "mindwell"):
         raise RuntimeError("TAR training requires the reviewed Mindwell allocation")
-    runtime["provider"] = "e5_tar"
+    runtime["provider"] = provider
     from decisionlift.core.splits import shared_splits
 
-    split = shared_splits(dataset, seed=cfg["random_seed"], folds=5)
+    split = shared_splits(dataset, seed=cfg["random_seed"], folds=outer_folds())
     folder = paths.require_project_output(directory(dataset.metadata.dataset_id, fold))
     folder.parent.mkdir(parents=True, exist_ok=True)
     with file_lock(folder.with_suffix(".lock"), timeout=1):
@@ -247,7 +258,7 @@ def vector_frame(dataset, fold, indices):
     folder = directory(dataset.metadata.dataset_id, fold)
     groups, arrays = [], []
     for i, _ in enumerate(dataset.metadata.text_columns):
-        groups.append([f"tar__{i:03d}__{j:03d}" for j in range(384)])
+        groups.append([f"tar__{i:03d}__{j:03d}" for j in range(dimension())])
         arrays.append(np.load(folder / f"text_{i}.npy", mmap_mode="r", allow_pickle=False)[indices])
     frame = pd.DataFrame(np.concatenate(arrays, axis=1), index=[f"csv:{i}" for i in indices],
                          columns=[c for group in groups for c in group])
@@ -262,7 +273,7 @@ def prepare_pca(dataset, fold):
     from decisionlift.core.splits import shared_splits
     from decisionlift.features.pca import pca_grid
 
-    split = shared_splits(dataset, seed=load_yaml("B3")["random_seed"], folds=5)
+    split = shared_splits(dataset, seed=load_yaml("B3")["random_seed"], folds=outer_folds())
     body = read_bundle(dataset, split, fold)
     vectors, groups = vector_frame(dataset, fold, split["folds"][fold]["train"])
     for scope, components in pca_grid():
@@ -278,18 +289,19 @@ def validate_dataset(dataset, *, fold_number=None):
     from decisionlift.core.splits import shared_splits
     from decisionlift.features.pca import pca_cache, pca_grid
 
-    split = shared_splits(dataset, seed=load_yaml("B3")["random_seed"], folds=5)
+    split = shared_splits(dataset, seed=load_yaml("B3")["random_seed"], folds=outer_folds())
     artifacts, keys = [], []
-    if fold_number is not None and (type(fold_number) is not int or fold_number not in range(5)):
+    folds = outer_folds()
+    if fold_number is not None and (type(fold_number) is not int or fold_number not in range(folds)):
         raise ValueError("Invalid TAR verification fold")
-    for fold in range(5):
+    for fold in range(folds):
         if fold_number is not None and fold_number != fold:
             continue
         body = read_bundle(dataset, split, fold)
         if not body.get("job_id") or not body.get("runtime", {}).get("container_id") or body.get("adapter_roundtrip_checked") is not True:
             raise ValueError("TAR requires sealed runtime and real training evidence")
-        if body["runtime"].get("provider") != "e5_tar":
-            raise ValueError("TAR requires its dedicated e5_tar runtime")
+        if body["runtime"].get("provider") != ENCODER.container_provider:
+            raise ValueError(f"TAR requires its dedicated {ENCODER.container_provider} runtime")
         replay = body.get("adapter_replay", {})
         if set(replay) != set(dataset.metadata.text_columns) or any(
             not v.get("rows") or v.get("batch_order_checked") is not True
@@ -304,7 +316,7 @@ def validate_dataset(dataset, *, fold_number=None):
         optimizer, validation = body["optimizer_rows"], body["early_stopping_rows"]
         if set(optimizer) & set(validation) or sorted(optimizer + validation) != sorted(train):
             raise ValueError("TAR early stopping rows escape or overlap the training partition")
-        groups = [[f"tar__{i:03d}__{j:03d}" for j in range(384)]
+        groups = [[f"tar__{i:03d}__{j:03d}" for j in range(dimension())]
                   for i in range(len(dataset.metadata.text_columns))]
         rows = pd.DataFrame(index=[f"csv:{i}" for i in train])
         for scope, components in pca_grid():
@@ -392,6 +404,8 @@ class TarEncoder:
     order: int = 1
     access: str = "open_weight"
     training: str = "label_trained"
+    #: The sealed container image (`DECISIONLIFT_CONTAINER_PROVIDER`) its bundles are trained in.
+    container_provider: str = "e5_tar"
 
     @cached_property
     def revision(self) -> str:
@@ -405,6 +419,11 @@ class TarEncoder:
         return digest({"contract": "decisionlift.tar.v1", "adapter": ADAPTER_SOURCE,
                        "checkpoint": encoder_config(cfg["base_encoder"])["revision"],
                        "recipe_version": config_version("B3"), "training": {key: cfg[key] for key in keys}})
+
+    def _base_model(self) -> str:
+        from decisionlift.core.registry import embedder
+
+        return embedder(self.base).model
 
     def output_dimension(self, dataset_id: str) -> int:
         from decisionlift.core.registry import embedder
@@ -425,7 +444,7 @@ class TarEncoder:
 
     def representation(self, arm, cfg):
         return {
-            "encoder_id": arm["encoder"], "model": "intfloat/e5-small-v2",
+            "encoder_id": arm["encoder"], "model": self._base_model(),
             "pca_scope": arm["pca_scope"], "pca_components_per_column": arm["pca_components"],
             "training": "multabench_lora_outer_partition_only",
             "input_policy": cfg["text_input"], "length_policy": cfg["text_length_policy"],
@@ -439,7 +458,7 @@ def main():
     from decisionlift.core.registry import load_catalog, load_dataset
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", required=True)
-    parser.add_argument("--fold", type=int, choices=range(5), required=True)
+    parser.add_argument("--fold", type=int, choices=range(outer_folds()), required=True)
     parser.add_argument("--pca", action="store_true")
     parser.add_argument("--execute", action="store_true")
     args = parser.parse_args()

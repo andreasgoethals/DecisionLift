@@ -375,3 +375,26 @@ def test_external_evaluation_without_yaml_has_an_unversioned_preview():
     assert replace(plugin, release_version=7).version() == 7
     with pytest.raises(FileNotFoundError):
         replace(plugin, config="missing_explicit_yaml").version()
+
+
+def test_the_campaign_cli_resolves_suite_cohort_names_before_planning(monkeypatch):
+    import sys
+
+    from decisionlift.evaluations.common import campaign
+
+    arm = {"phase": "B1", "dataset_id": "one", "model": "linear", "feature_set": "structured_only"}
+    planned, executed = [], []
+    monkeypatch.setattr(campaign, "benchmark_plan", lambda **kw: planned.append(kw["cohort"]) or [arm])
+    monkeypatch.setattr(campaign, "run_arm", lambda arm, **kw: executed.append(kw["cohort"]))
+    monkeypatch.delenv("DECISIONLIFT_DECISION_COHORT", raising=False)
+    for given, key in ((["--cohort", "paper"], "open_weight"), ([], "open_weight"),
+                       (["--cohort", "registered"], "registered")):
+        monkeypatch.setattr(sys, "argv", ["campaign", *given, "--execute"])
+        campaign.main()
+        assert planned[-1] == executed[-1] == key
+    suite = SimpleNamespace(name="custom", datasets=("one",), evaluations=("B1",), gates=(),
+                            cohort_key=lambda name=None: name or "registered")
+    monkeypatch.setattr(suites, "load", lambda name: suite)
+    monkeypatch.setattr(sys, "argv", ["campaign", "--suite", "custom", "--execute"])
+    campaign.main()
+    assert planned[-1] == executed[-1] == "registered"

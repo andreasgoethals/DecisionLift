@@ -294,3 +294,22 @@ def test_old_contract_and_check_paths_are_the_framework_modules():
 
     assert predictor_contracts is fixtures and gate_checks is checks
     assert (paths.REPO_ROOT / "decisionlift/evaluations/contracts/__main__.py").is_file()
+
+
+def test_contract_outer_scores_record_the_held_out_row_count(tmp_path):
+    """Records store the held-out count as `scores.n_observations`, not `metadata.n_test`."""
+    from decisionlift.evaluations.contracts.fixtures import outer_scores
+
+    paths = []
+    for fold in (1, 0):
+        path = tmp_path / f"fold{fold}.json"
+        path.write_text(json.dumps({
+            "metadata": {"prediction_role": "outer_test", "outer_fold": fold},
+            "scores": {"n_observations": 36 + fold, "metrics": {"r2": 0.5}}}))
+        paths.append(path)
+    inner = tmp_path / "inner.json"
+    inner.write_text(json.dumps({"metadata": {"prediction_role": "inner_validation", "outer_fold": 0},
+                                 "scores": {"n_observations": 9, "metrics": {}}}))
+    scores = outer_scores([*paths, inner], "regression")
+    assert [(s["fold"], s["rows"], s["metric"], s["score"]) for s in scores] == [
+        (0, 36, "r2", 0.5), (1, 37, "r2", 0.5)]

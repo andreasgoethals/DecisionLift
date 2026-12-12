@@ -67,7 +67,10 @@ def representation(row) -> str:
     if fs == "non_text_plus_frozen_e5":
         return f"frozen/{row.get('encoder')}/{row.get('pca_scope')}{int(row.get('pca_components'))}"
     if fs == "non_text_plus_both_plus_frozen_e5":
-        return f"decision+frozen/both/{provider}"
+        encoder = row.get("encoder")
+        # Keep the published E5-small arm identity; another embedder gets its own label.
+        published = pd.isna(encoder) or encoder == "e5_small_v2"
+        return f"decision+frozen/{'both' if published else f'both/{encoder}'}/{provider}"
     if fs == "non_text_plus_tar_plus_both":
         encoder = row.get("encoder")
         # Keep the published E5 arm identity. Additional TAR backbones have separate panels.
@@ -547,9 +550,9 @@ def model_dataset_diagnostics(quality=None, output_shape=None, consensus=None, s
         stability = stability[stability["mode"].eq("joint")]
     if stability is not None and not stability.empty and "excess_tv" in stability:
         if "variant" in stability:
-            from decisionlift.evaluations.A.robustness import A2_VARIANT_FACTOR
+            from decisionlift.evaluations.common.a2_factors import variant_factors
 
-            stability = (stability.assign(factor=stability.variant.map(A2_VARIANT_FACTOR))
+            stability = (stability.assign(factor=stability.variant.map(variant_factors()))
                          .groupby(["provider", "dataset", "factor"], as_index=False).excess_tv.mean())
         per_cell(stability, "excess_tv", "stability_excess_tv", dataset="dataset")
     if meaning is not None and not meaning.empty:
@@ -912,7 +915,9 @@ def _lodo_inputs(outcome, properties, *, features, unit, value, on, sort=False):
         raise ValueError("Raw AUC and R² gains cannot be pooled by a LODO rule")
     data = (outcome[[*on, value]].merge(properties[[*on, *features]], on=on, validate="one_to_one")
             .replace([np.inf, -np.inf], np.nan).dropna())
-    data = (data.sort_values(on, kind="stable") if sort else data).reset_index(drop=True)
+    # The shuffle null reshapes the sorted rows into one block per unit: the unit sorts first.
+    order = [unit, *(key for key in on if key != unit)]
+    data = (data.sort_values(order, kind="stable") if sort else data).reset_index(drop=True)
     return data, data[list(features)].to_numpy(float), data[value].to_numpy(float), \
         pd.factorize(data[unit], sort=True)[0]
 

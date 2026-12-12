@@ -168,11 +168,12 @@ def registered_membership(entries, cfg=None):
     return membership, dropped
 
 
-def data_efficiency_arms(entries, models, providers, cfg=None, *, registered=False):
+def data_efficiency_arms(entries, models, providers, cfg=None, *, registered=False, encoders=None):
     """Plan rows of the B5 grid (one row = dataset x predictor x arm x size x draw).
 
     In the registered cohort, sizes a dataset cannot supply are left out and reported with a
-    warning (`registered_membership` returns them for tables and receipts).
+    warning (`registered_membership` returns them for tables and receipts). `encoders` replaces
+    the configured frozen-embedding arms (the registered cohort passes every zero-shot embedder).
     """
     cfg = cfg or config()
     if registered:
@@ -196,7 +197,7 @@ def data_efficiency_arms(entries, models, providers, cfg=None, *, registered=Fal
                     for provider in providers:
                         rows.append({**base, "feature_set": arms_cfg["decision_feature_set"],
                                      "provider": provider})
-                    for encoder in arms_cfg["encoders"]:
+                    for encoder in (arms_cfg["encoders"] if encoders is None else encoders):
                         rows.append({**base, "feature_set": "non_text_plus_frozen_e5", "provider": None,
                                      "encoder": encoder, "pca_scope": arms_cfg["pca"]["scope"],
                                      "pca_components": arms_cfg["pca"]["components"]})
