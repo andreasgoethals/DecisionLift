@@ -3,11 +3,11 @@
     list [KIND] [--json]                registered datasets, models, evaluations and suites
     run EVALUATION [--plan] [-- ARGS]   print the registry plan, or run the evaluation's entry
                                         point (arguments after `--` pass to it unchanged)
-    run --component X [--suite S] [--evaluation E] [--submit]
+    run --component X [--suite S] [--evaluation E] [--submit] [--artifacts DIR]
                                         plan the missing score records (cells) of one component
                                         and print them with the active platform's submission;
                                         `--submit` hands them to the platform executor
-    cell --suite S --evaluation E --component X --dataset D
+    cell --suite S --evaluation E --component X --dataset D [--artifacts DIR]
                                         compute one cell with the evaluation's local cell runner
     score --suite S --evaluation E [--artifacts DIR]
                                         score records from out-of-fold prediction artifacts
@@ -44,12 +44,28 @@ from decisionlift.core import registry
 from decisionlift.core.registry import component_kind as _component_kind
 from decisionlift.core.registry import component_revisions as _revisions
 from decisionlift.core.utils.paths import StudyConfigurationMissing
-from decisionlift.core.utils.paths import fold_predictions_dir as _default_artifacts
+from decisionlift.core.utils.paths import fold_predictions_dir as _study_artifacts
 from decisionlift.results.verification import checksum_problems as _checksum_problems
 
 LIST_KINDS = ("datasets", *registry.MODEL_KINDS, "hosted", "interventions", "evaluations", "suites")
 REEXECUTE_SHARE = 0.01
 ACCESS_ROUTES = {"open_weight": "open weights", "api": "API"}
+
+
+def _default_artifacts(evaluation: str, explicit=None) -> Path:
+    """The prediction-artifact root: `--artifacts`, else the study layout's fold folder.
+
+    Outside a study checkout (an installed framework without `config/structure.yaml`) there is
+    no layout folder for an evaluation, so the caller must name the artifacts explicitly.
+    """
+    if explicit:
+        return Path(explicit)
+    from decisionlift.core.utils import paths
+
+    if not paths.layout().entries:
+        raise SystemExit(f"{evaluation}: no study layout here to locate its prediction artifacts; "
+                         "pass --artifacts DIR")
+    return _study_artifacts(evaluation)
 
 
 def _origin(kind: str, name: str) -> dict:
@@ -182,12 +198,13 @@ def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | No
     return cells
 
 
-def cell_command(cell: dict, suite_name: str, root: Path, includes) -> list[str]:
+def cell_command(cell: dict, suite_name: str, root: Path, includes, artifacts=None) -> list[str]:
     command = [sys.executable, "-m", "decisionlift"]
     for directory in includes:
         command += ["--include", str(Path(directory).resolve())]
-    return [*command, "--root", str(root.resolve()), "cell", "--suite", suite_name, "--evaluation", cell["evaluation"],
-            "--component", cell["component"], "--dataset", cell["dataset"]]
+    command = [*command, "--root", str(root.resolve()), "cell", "--suite", suite_name, "--evaluation",
+               cell["evaluation"], "--component", cell["component"], "--dataset", cell["dataset"]]
+    return [*command, "--artifacts", str(Path(artifacts).resolve())] if artifacts else command
 
 
 def submission(command: list[str], cell: dict, suite_name: str):
@@ -214,7 +231,7 @@ def _run_cells(args) -> int:
     missing = [c for c in cells if not c["present"]]
     planned = []
     for cell in missing:
-        command = cell_command(cell, suite_name, root, args.include)
+        command = cell_command(cell, suite_name, root, args.include, getattr(args, "artifacts", None))
         executor, argv, resources = submission(command, cell, suite_name)
         shown = executor.command(argv, resources=resources) if resources is not None else argv
         planned.append({**cell, "platform": executor.name, "submission": shown})
@@ -243,13 +260,13 @@ def _run_cells(args) -> int:
                     exports[name] = export(suite)
                 records = [r for r in exports[name] if r.component.name in owners and r.dataset.name == dataset]
             else:
-                records = _score_cells(evaluation, suite, owners, dataset)
+                records = _score_cells(evaluation, suite, owners, dataset, getattr(args, "artifacts", None))
             if not records:
                 pending.append((name, dataset, "awaiting completed source measurements"))
                 continue
             _write_scores(records, evaluation, suite, owners, dataset, root)
             continue
-        command = cell_command(cell, suite_name, root, args.include)
+        command = cell_command(cell, suite_name, root, args.include, getattr(args, "artifacts", None))
         executor, argv, resources = submission(command, cell, suite_name)
         receipt = executor.submit(argv, resources=resources)
         print(f"submitted {name}/{args.component}/{dataset}: {receipt}")
@@ -334,7 +351,7 @@ def _cell(args) -> int:
             kwargs["root"] = Path(args.root)
         record = evaluation.cell(**kwargs)
     else:
-        records = _score_cells(evaluation, suite, names, args.dataset)
+        records = _score_cells(evaluation, suite, names, args.dataset, getattr(args, "artifacts", None))
         if not records:
             raise SystemExit(f"No completed source measurements for {args.evaluation}/{args.component}/{args.dataset}")
         _write_scores(records, evaluation, suite, names, args.dataset, Path(args.root), supersede=getattr(args, "supersede", False))
@@ -372,7 +389,7 @@ def _write_scores(records, evaluation, suite, owners, dataset, root, *, supersed
         print(f"{status} {path}")
 
 
-def _score_cells(evaluation, suite, owners, dataset):
+def _score_cells(evaluation, suite, owners, dataset, artifacts=None):
     """Materialize scores from the scientific exports or completed held-out prediction folds."""
     from decisionlift.core.provenance import git_state
     from decisionlift.results import scoring, store
@@ -386,7 +403,7 @@ def _score_cells(evaluation, suite, owners, dataset):
         return []
     commit, dirty = git_state()
     return scoring.score_artifacts(
-        _default_artifacts(evaluation.name), suite=suite.name, evaluation=evaluation.name,
+        _default_artifacts(evaluation.name, artifacts), suite=suite.name, evaluation=evaluation.name,
         evaluation_version=evaluation.version(), revisions=_revisions(),
         dataset_revisions={dataset: registry.dataset(dataset).meta.revision},
         selection={(owner, dataset) for owner in owners}, test_folds=evaluation.test_folds,
@@ -410,7 +427,7 @@ def _score(args) -> int:
         records = export(suite)
         source = "verified scientific export"
     else:
-        root = Path(args.artifacts) if args.artifacts else _default_artifacts(args.evaluation)
+        root = _default_artifacts(args.evaluation, args.artifacts)
         records = scoring.score_artifacts(
             root, suite=suite.name, evaluation=args.evaluation,
             evaluation_version=evaluation.version(), revisions=_revisions(),
@@ -499,7 +516,7 @@ def reexecution_plan(root: Path, suite_name: str, component: str | None, artifac
     rng = np.random.default_rng(seed)
     evaluation, component_name, dataset, arm, variant, predictor, fold, relative, checksum = \
         candidates[int(rng.integers(len(candidates)))]
-    root_ = artifacts_root or _default_artifacts(evaluation)
+    root_ = _default_artifacts(evaluation, artifacts_root)
     path = artifacts.relative_member(Path(root_), relative)
     if path.is_file() and (not checksum or artifacts.sha256_file(path) != checksum):
         raise ValueError("The sampled prediction artifact differs from its score record")
@@ -660,12 +677,15 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--entry", help="choose the runner by module or short name")
     p.add_argument("--evaluation", dest="evaluation_filter", default=None, help=argparse.SUPPRESS)
     mode.add_argument("--submit", action="store_true", help="hand the planned cells to the platform executor")
+    p.add_argument("--artifacts", default=None,
+                   help="prediction artifact root for --component cells (default: the study layout)")
     p.set_defaults(handler=_run)
     p = commands.add_parser("cell", help="compute one cell with the evaluation's local runner")
     for flag in ("--suite", "--evaluation", "--component", "--dataset"):
         p.add_argument(flag, required=True)
     p.add_argument("--supersede", action="store_true",
                    help="replace a stored record that cannot merge (e.g. a rerun at a new commit)")
+    p.add_argument("--artifacts", default=None, help="prediction artifact root (default: the study layout)")
     p.set_defaults(handler=_cell)
     p = commands.add_parser("score", help="score records from out-of-fold prediction artifacts")
     p.add_argument("--suite", default=suites.DEFAULT)
@@ -732,6 +752,8 @@ def main(argv: list[str] | None = None) -> int:
         args.evaluation = args.evaluation_filter or args.evaluation
         if args.submit and not args.component:
             raise SystemExit("--submit needs a component; use the evaluation entry point to launch a campaign")
+        if args.artifacts and not args.component:
+            raise SystemExit("--artifacts applies to --component cells; pass entry-point options after --")
     if args.include:
         registry.include(*args.include)
     return args.handler(args)

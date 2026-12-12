@@ -90,9 +90,17 @@ class EvaluationSpec:
         except StudyConfigurationMissing:
             # An installed framework outside the study: the released suite declares the version.
             released = registry.release_identity("evaluation_versions", self.name)
-            if released is None:
+            if released is not None:
+                return released
+            # A plug-in evaluation with only an optional same-name config has no study version;
+            # a required config or a built-in evaluation must come from the study checkout.
+            try:
+                built_in = registry.origin("evaluations", self.name).startswith("built in")
+            except KeyError:  # constructed, not discovered: an external evaluation
+                built_in = False
+            if self.config or built_in:
                 raise
-            return released
+            return 0
         except FileNotFoundError:
             if self.config:
                 raise
