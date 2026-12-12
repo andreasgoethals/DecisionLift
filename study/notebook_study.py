@@ -181,10 +181,16 @@ def predictor_evidence(*, cohort=None):
     from decisionlift.api import digest
     from decisionlift.evaluations.common.acceptance import evaluation_identity
     from decisionlift.evaluations.common.design import cohort_name
-    from decisionlift.evaluations.common.qualification import profile_plan
+    from decisionlift.evaluations.common.qualification import (
+        PENDING_QUALIFICATION,
+        predictor_qualification,
+        profile_plan,
+    )
 
     cohort = cohort_name(cohort)
     current = evaluation_identity()
+    # The signed B0 roster, as the acceptance check reports it: unqualified members are shown.
+    signed = {m for phase in ("B1", "B4") for m in predictor_qualification(phase, cohort=cohort)["qualified"]}
     catalog = load_yaml("B1/models")["models"]
     folder = paths.phase_path("B0", "manifests")
     required = profile_plan(cohort=cohort)
@@ -206,6 +212,7 @@ def predictor_evidence(*, cohort=None):
         passed = sum((key, runtime) in profiles for key in needed) if contract_passed else 0
         rows.append({
             "model": model,
+            "qualification": "qualified" if model in signed else PENDING_QUALIFICATION,
             "decision_cohort": cohort,
             "configured_packages": json.dumps(catalog[model]["runtime"]["packages"]),
             "contract_status": body.get("status", "not found locally"),

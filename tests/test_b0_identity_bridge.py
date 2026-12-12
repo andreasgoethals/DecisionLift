@@ -20,9 +20,16 @@ BRIDGE = (paths.REPO_ROOT / "study/qualification/bridges"
           / "evaluation_identity_e6e3cfcfa0e45618730ed2117a5c50bcc3e018828c4fe322ec79894306a1cd09.json")
 #: Reviewed bridge checksum (CRLF read as LF); an edited bridge fails here and in `load_bridges`.
 BRIDGE_SHA256 = "1eee095c1c61a54e152952c66cc5994f419df4db128b3fa4c0f361d09fdd92a8"
-SHARED_PREDICTORS = ("linear", "catboost", "kumo_tabular", "tabpfn_3_5")
+#: The 81d689f bridge: the five-predictor roster before KumoTabular left it (9 December 2026).
+BRIDGE_81D689F = (paths.REPO_ROOT / "study/qualification/bridges"
+                  / "evaluation_identity_a546fd4cea47604e47c02a2e9811a14f8288c9b947d83869ca098a224ec3d5c2.json")
+BRIDGE_81D689F_SHA256 = "b75cd2fcb46fa67e17ea2f1f50ef7c3ee3374f5c7a6a0fd4ff7dd3a7278048ab"
+#: Evaluation identity of the four-predictor paper roster (owner decision 9 December 2026).
+EVALUATION_IDENTITY = "075114a7e0ce47d6394df50e0cca899c60ea23e9d130899cf5425ae8eefd3fd3"
+PAPER_PREDICTORS = ("linear", "catboost", "causilo_1_5", "tabpfn_3_5")
+SHARED_PREDICTORS = ("linear", "catboost", "tabpfn_3_5")
 NATIVE_SYSTEMS = ("tabstar", "contexttab", "ag_mm")
-REGISTERED_EXTENSIONS = ("tabicl_v2", "limix_2", "lightgbm")
+REGISTERED_EXTENSIONS = ("kumo_tabular", "tabicl_v2", "limix_2", "lightgbm")
 
 
 @pytest.fixture
@@ -37,7 +44,34 @@ def configuration(monkeypatch):
     return configs, pyproject
 
 
-def test_evaluation_identity_is_unchanged_by_the_split():
+def test_evaluation_identity_of_the_four_predictor_roster():
+    assert tuple(acceptance.load_yaml("B1")["candidate_models"]) == PAPER_PREDICTORS
+    assert tuple(acceptance.load_yaml("B4")["candidate_models"]) == NATIVE_SYSTEMS
+    assert acceptance.evaluation_identity() == EVALUATION_IDENTITY
+    # Only the roster changed on 9 December 2026: the protocol of both earlier bridges holds.
+    assert acceptance.protocol_identity() == "645d1eae0c8220edca8691d291e840cec27f6c397e1cbb468ac94595bcd38e62"
+
+
+def test_re_adding_kumo_is_a_configuration_change(configuration):
+    """KumoTabular keeps its catalogue entry and plug-in; one roster edit restores its arms."""
+    from decisionlift.core.registry import predictors
+    from decisionlift.evaluations.common.campaign import benchmark_plan
+
+    configs, _ = configuration
+    assert "kumo_tabular" in predictors(family="main")
+    assert "kumo_tabular" in configs["B1/models"]["models"]
+    before = acceptance.predictor_identity("kumo_tabular")
+    main = copy.deepcopy(configs["B1"])
+    main["candidate_models"] = [*main["candidate_models"], "kumo_tabular"]
+    arms = benchmark_plan(main=main, cohort="open_weight")
+    paper = benchmark_plan(cohort="open_weight")
+    kumo = [a for a in arms if a["model"] == "kumo_tabular"]
+    assert len(kumo) == sum(a["model"] == "linear" for a in paper) and len(arms) == len(paper) + len(kumo)
+    assert not any(a["model"] == "kumo_tabular" for a in paper)
+    # Phases inheriting the B1 roster see the same edit; the result is the 81d689f identity.
+    for name in ("B1", "B2", "B3", *acceptance.GROUP_B_CONFIGS):
+        configs[name]["candidate_models"] = ["linear", "catboost", "causilo_1_5", "kumo_tabular", "tabpfn_3_5"]
+    assert acceptance.predictor_identity("kumo_tabular") == before
     assert acceptance.evaluation_identity() == "a546fd4cea47604e47c02a2e9811a14f8288c9b947d83869ca098a224ec3d5c2"
 
 
@@ -104,6 +138,20 @@ def test_the_46f99dc_bridge_matches_the_current_protocol_and_unchanged_predictor
     with pytest.raises(ValueError, match="missing or changed"):
         acceptance.load_bridges([{"path": relative, "sha256": "0" * 64}])
 
+
+
+def test_the_81d689f_bridge_admits_five_predictor_evidence_under_the_four_predictor_roster():
+    bridge = json.loads(BRIDGE_81D689F.read_text(encoding="utf-8"))
+    assert acceptance.bridge_checksum(BRIDGE_81D689F) == BRIDGE_81D689F_SHA256
+    assert bridge["source_commit"] == "81d689fc633ef25066c4c808f5aaf9529c597951"
+    assert bridge["evaluation_identity"] != acceptance.evaluation_identity()
+    assert bridge["protocol_identity"] == acceptance.protocol_identity()
+    assert bridge["roster_at_source"]["paper_predictors"] == [*PAPER_PREDICTORS[:3], "kumo_tabular", "tabpfn_3_5"]
+    for model in (*PAPER_PREDICTORS, *REGISTERED_EXTENSIONS, *NATIVE_SYSTEMS):
+        assert bridge["predictor_identities"][model] == acceptance.predictor_identity(model), model
+    relative = BRIDGE_81D689F.relative_to(paths.REPO_ROOT).as_posix()
+    assert acceptance.load_bridges([{"path": relative, "sha256": BRIDGE_81D689F_SHA256}]) == {
+        bridge["evaluation_identity"]: bridge}
 
 def test_the_bridge_record_is_the_projection_of_a_captured_body(monkeypatch):
     """The study tool applies the current projection to an archived body; replay it on HEAD."""
@@ -294,3 +342,36 @@ def test_old_contract_and_check_paths_are_the_framework_modules():
 
     assert predictor_contracts is fixtures and gate_checks is checks
     assert (paths.REPO_ROOT / "decisionlift/evaluations/contracts/__main__.py").is_file()
+
+
+def test_group_b_planners_label_unqualified_roster_members_as_pending(monkeypatch):
+    """Each B1-B6 plan lists every roster member as qualified or pending; no arm disappears."""
+    from decisionlift.evaluations.B import B1, B4, B6
+
+    def status(phase, *, cohort="registered", provider=None):
+        candidates = q.candidate_predictors(phase, cohort=cohort)
+        qualified = [m for m in candidates if m != "causilo_1_5"]
+        return {"phase": phase, "acceptance": "review.json", "qualified": qualified,
+                "pending_qualification": [m for m in candidates if m not in qualified]}
+
+    monkeypatch.setattr(q, "predictor_qualification", status)
+    plan = B1.plan(cohort="open_weight")
+    roster = plan["predictor_qualification"]["roster"]
+    assert list(roster) == list(PAPER_PREDICTORS)
+    assert roster["causilo_1_5"]["qualification"] == q.PENDING_QUALIFICATION
+    causilo = sum(a["model"] == "causilo_1_5" for a in plan["arms"])
+    assert causilo == roster["causilo_1_5"]["planned_arms"] > 0
+    assert plan["pending_qualification_arm_count"] == causilo
+    assert plan["executable_arm_count"] == len(plan["arms"]) - causilo
+    assert {row["qualification"] for m, row in roster.items() if m != "causilo_1_5"} == {"qualified"}
+    assert B6.plan(cohort="open_weight")["predictor_qualification"]["roster"]["causilo_1_5"]["qualification"] \
+        == q.PENDING_QUALIFICATION
+    native = B4.plan(cohort="open_weight")
+    assert native["pending_qualification_arm_count"] == 0 and list(native["predictor_qualification"]["roster"]) == list(
+        NATIVE_SYSTEMS)
+    # Without any acceptance every member is pending, with the reason.
+    monkeypatch.undo()
+    monkeypatch.setattr(q, "acceptance_for", lambda setting, provider: None)
+    plan = B1.plan(cohort="open_weight")
+    assert plan["executable_arm_count"] == 0 and plan["pending_qualification_arm_count"] == len(plan["arms"])
+    assert "no B0 acceptance" in plan["predictor_qualification"]["note"]

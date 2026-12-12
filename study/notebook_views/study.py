@@ -181,7 +181,9 @@ def qualification_figure(table, profiles=None):
     ax.set_ylim(len(rows) - 0.5, -0.5)
     ax.set_xticks(range(len(columns)), columns, fontsize=7, rotation=30, ha="left")
     ax.xaxis.tick_top()
-    ax.set_yticks(range(len(rows)), [style.PREDICTOR_LABELS.get(m, m) for m in rows], fontsize=7)
+    pending = set(table.model[table.qualification.ne("qualified")]) if "qualification" in table else set()
+    ax.set_yticks(range(len(rows)), [style.PREDICTOR_LABELS.get(m, m) + (" (pending qualification)" if m in pending else "")
+                                     for m in rows], fontsize=7)
     for tick in (ax.get_yticklabels()[-1], ax.get_xticklabels()[-1]):
         tick.set_fontweight("semibold")
     ax.tick_params(length=0)
@@ -197,8 +199,10 @@ def qualification_figure(table, profiles=None):
         "for the current evaluation identity. The first column records the VSC fixture outcome. "
         "A red cell marks a verified failure. "
         "Other columns: passed over required one-outer-fold profiles on real data per arm family, with "
-        "the same runtime as the contract; the green fill is the passed share. The Kumo override column "
-        "is the widest Kumo arm, whose 500-column default recipe is widened (owner-approved 23-11-2026). "
+        "the same runtime as the contract; the green fill is the passed share. A Kumo override column, "
+        "present only while KumoTabular is in the roster, is the widest Kumo arm, whose 500-column default "
+        "recipe is widened (owner-approved 23-11-2026). Roster members that no signed B0 acceptance "
+        "qualifies are labelled pending qualification. "
         "The last column and row total the profiles per predictor and per arm family (contracts counted "
         "once per predictor). Profiles qualify runtimes; they are not results."
     )
