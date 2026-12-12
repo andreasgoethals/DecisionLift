@@ -428,8 +428,9 @@ def test_a1_merge_requires_all_shards_and_preserves_catalog_row_order(tmp_path, 
 
 def test_group_analysis_uses_the_complete_provider_roster(monkeypatch):
     """With complete_providers_only, consensus must judge completeness against the ready roster."""
-    import decisionlift.evaluations.common.decision_comparison as comparison
     from types import SimpleNamespace
+
+    import decisionlift.evaluations.common.decision_comparison as comparison
 
     seen = []
     monkeypatch.setattr(comparison, "analyze_group", lambda groups, context, cfg, result: seen.append(cfg))
