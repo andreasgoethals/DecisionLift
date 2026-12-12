@@ -12,10 +12,11 @@ from decisionlift.evaluations.common.spec import EvaluationSpec
 
 def plan(cohort: str = "registered") -> dict:
     """Registered components plus the B3 arms of the campaign plan (configs only)."""
-    from decisionlift.evaluations.common.campaign import benchmark_plan
+    from decisionlift.evaluations.common.campaign import benchmark_plan, phase_qualification
 
     arms = [arm for arm in benchmark_plan(cohort=cohort) if arm["phase"] == "B3"]
-    return {**EVALUATION.components(), "cohort": cohort, "arms": arms}
+    qualification = phase_qualification("B3", arms, cohort=cohort)
+    return {**EVALUATION.components(), "cohort": cohort, **qualification, "arms": arms}
 
 
 EVALUATION = EvaluationSpec(

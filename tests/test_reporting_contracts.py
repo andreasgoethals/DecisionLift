@@ -369,7 +369,7 @@ def test_paid_comparisons_include_saved_controls_without_planning_new_control_fi
     from decisionlift.evaluations.common.campaign import benchmark_plan
 
     pending_fits = benchmark_plan(cohort="paid")
-    assert len(pending_fits) == 2835 and {arm["provider"] for arm in pending_fits} == {"jev"}
+    assert len(pending_fits) == 2268 and {arm["provider"] for arm in pending_fits} == {"jev"}
     design = learner_scores.planned_design("paid")
     plan = design.plan
     assert design.roster == ("jev",) and len(design.datasets) == 18
@@ -423,7 +423,7 @@ def test_pooled_inference_cli_reads_verified_exports_without_the_raw_fold_store(
     monkeypatch.setattr(results, "collect", lambda: pytest.fail("Pooled inference should read compact exports"))
     monkeypatch.setattr(sys, "argv", ["results", "--infer", "--cohort", "all"])
     results.main()
-    assert calls == [(15, "all")] and "family_tests" in capsys.readouterr().out
+    assert calls == [(12, "all")] and "family_tests" in capsys.readouterr().out
 
 
 def test_all_paper_contrasts_run_with_identical_procedure_before_and_after_paid_extension(tmp_path):
@@ -461,12 +461,12 @@ def test_all_paper_contrasts_run_with_identical_procedure_before_and_after_paid_
         result = learner_scores.run_confirmatory_family(inputs, cohort=cohort, n_boot=10)
         assert result["status"] == "compared"
         tests = result["results"]
-        assert len(tests) == 15 and tests.datasets.eq(18).all()
+        assert len(tests) == 12 and tests.datasets.eq(18).all()
         assert tests.p_holm.tolist() == pytest.approx(inference.holm(tests.p_raw))
         assert tests.decision_models.eq(len(benchmark_export.decision_roster(cohort))).all()
         path = tmp_path / (benchmark_export.cohort_key(cohort) + ".zip")
         learner_scores.publish_confirmatory(result, target=path)
         tables, receipt = study_export.read_export(path, schema="jevpfn.confirmatory_family.v1", tables=("results", "forest"))
-        assert len(tables["results"]) == len(tables["forest"]) == receipt["contrasts"] == 15
+        assert len(tables["results"]) == len(tables["forest"]) == receipt["contrasts"] == 12
         archives.append(path)
     assert len(set(archives)) == 2 and all(p.is_file() for p in archives)

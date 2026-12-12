@@ -633,6 +633,34 @@ def production_qualification(arms, *, cohort):
     return status, dict(sorted(pending.items()))
 
 
+def phase_qualification(phase, arms, *, cohort):
+    """Plan fields of one Group B phase: qualified and pending roster members, arms per state.
+
+    Every candidate of the phase's roster appears, labelled `qualified` or `pending
+    qualification`, including members without any planned arm; pending arms stay in the plan.
+    """
+    from decisionlift.evaluations.common.qualification import (
+        PENDING_QUALIFICATION,
+        candidate_predictors,
+        predictor_qualification,
+    )
+
+    status = predictor_qualification(phase, cohort=cohort)
+    planned = {}
+    for arm in arms:
+        planned[arm["model"]] = planned.get(arm["model"], 0) + 1
+    listed = {*status["qualified"], *status["pending_qualification"]}
+    members = [m for m in candidate_predictors(phase, cohort=cohort) if m in listed]
+    members += [m for m in (*status["qualified"], *status["pending_qualification"]) if m not in members]
+    members += [m for m in planned if m not in members]
+    roster = {m: {"qualification": "qualified" if m in status["qualified"] else PENDING_QUALIFICATION,
+                  "planned_arms": planned.get(m, 0)} for m in members}
+    pending = sum(row["planned_arms"] for row in roster.values() if row["qualification"] != "qualified")
+    return {"predictor_qualification": {**status, "roster": roster},
+            "executable_arm_count": len(arms) - pending,
+            "pending_qualification_arm_count": pending}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset")

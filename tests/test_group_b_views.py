@@ -56,8 +56,8 @@ def _check(generator, *, width=style.WIDTH_FULL, count=1):
 def test_fixture_has_the_real_shape_and_reads_back_verified(exports):
     b1 = exports["B1"]
     gains = b1["dataset_gains"]
-    assert gains.dataset_id.nunique() == 18 and gains.model_id.nunique() == 5
-    combinations = 5 * (3 * len(ROSTER) + 1)  # three decision views per model + structured_only
+    assert gains.dataset_id.nunique() == 18 and gains.model_id.nunique() == 4
+    combinations = 4 * (3 * len(ROSTER) + 1)  # three decision views per model + structured_only
     assert gains.task_type.value_counts().to_dict() == {
         "regression": 9 * combinations, "multiclass_classification": 6 * combinations,
         "binary_classification": 3 * combinations}
@@ -75,7 +75,7 @@ def test_b1_model_tables_rank_every_model_and_never_mix_units(exports):
     assert set(family[family.task_family.ne("all")].datasets) == {9}
     assert set(family[family.task_family.eq("all")].datasets) == {18}
     agreement = views.predictor_rank_agreement(gains, roster=ROSTER)
-    assert len(agreement) == 25 and agreement.tau_b.between(-1, 1).all()
+    assert len(agreement) == 16 and agreement.tau_b.between(-1, 1).all()
     contrasts = views.view_contrasts(gains, roster=ROSTER, text_columns=views.text_column_counts())
     assert contrasts.dataset_id.nunique() == 16  # one-text datasets are identical by construction
 
@@ -90,7 +90,7 @@ def test_fold_win_rates_pool_predictors_as_cells_of_the_same_dataset(exports):
     head = pd.concat([head, views.median_fold_scores(head, roster=ROSTER)], ignore_index=True)
     rates = views.fold_win_rates(head, ["decision/both/median"], resamples=100)
     pooled = rates[rates.model_id.eq("all")].iloc[0]
-    assert pooled.fold_cells == 18 * 5 * 5 and pooled.datasets == 18
+    assert pooled.fold_cells == 18 * 5 * 4 and pooled.datasets == 18
     assert set(rates.model_id) == {*paper.MAIN_PREDICTORS, "all"}
     assert (rates[rates.model_id.ne("all")].fold_cells == 90).all()
 
@@ -179,7 +179,7 @@ def test_synthesis_combines_every_experiment_on_the_headline_estimand(exports):
     assert counts[counts.model_id.ne("median")].datasets.eq(18).all()
     _check(synthesis.win_tie_loss(counts, arms, name="c", what="Test"))
     ranks, tau = views.arm_rank_stability(ladder, arms)
-    assert len(tau) == 10 and tau.tau_b.between(-1, 1).all()
+    assert len(tau) == 6 and tau.tau_b.between(-1, 1).all()
     assert not ranks.representation.str.startswith("native/").any()
     assert ranks.groupby("model_id")["rank"].min().eq(1).all()
     _check(synthesis.rank_stability(ranks, tau, arms, name="d", what="Test"))
@@ -281,19 +281,19 @@ def test_normalized_score_views_and_figures(exports):
     arms = ["baseline", "decision/per_column/median", "decision/joint/median", "decision/both/median"]
     per, summary = views.normalized_view(views.fold_long(b1["folds"]), arms, roster=ROSTER, n_boot=50)
     assert per.normalized_score.between(0, 1).all() and per.dataset_id.nunique() == 18
-    assert set(per.representation) == set(arms) and per.model_id.nunique() == 5
+    assert set(per.representation) == set(arms) and per.model_id.nunique() == 4
     pooled = summary[summary.task_family.eq("all")]
-    assert pooled.datasets.eq(18).all() and pooled.configurations.eq(20).all()
+    assert pooled.datasets.eq(18).all() and pooled.configurations.eq(16).all()
     assert set(summary[summary.task_family.ne("all")].datasets) == {9}
     # Per dataset and fold the best configuration scores 1 and the worst 0, so every dataset's
     # fold-mean scores span at most [0, 1] and someone is near each end.
     spread = per.groupby("dataset_id").normalized_score.agg(["min", "max"])
     assert (spread["min"] < 0.5).all() and (spread["max"] > 0.5).all()
     produced = _check(figures.normalized_score_forest(summary, arms, name="n", what="Test"))
-    assert "20 compared configurations" in produced[0][2] and "clipped at 0" in produced[0][2]
+    assert "16 compared configurations" in produced[0][2] and "clipped at 0" in produced[0][2]
     _, ladder = views.normalized_ladder(b1, b2, b4, roster=ROSTER, n_boot=50)
     assert {"baseline", "native/tabstar", "tar/e5_small_v2_tar/per_column32"} <= set(ladder.representation)
-    assert ladder.configurations.max() == (1 + len(views.LADDER)) * 5 + 3
+    assert ladder.configurations.max() == (1 + len(views.LADDER)) * 4 + 3
     _check(synthesis.normalized_ladder(ladder, name="l", what="Test"))
     assert list(figures.normalized_score_forest(pd.DataFrame(), arms, name="x", what="x")) == []
     assert all(t.empty for t in views.normalized_view(pd.DataFrame(), arms, roster=ROSTER))
@@ -331,7 +331,7 @@ def test_confirmatory_family_runs_on_the_declared_contrasts(exports):
     result = learner_scores.run_confirmatory_family(frames, n_boot=100)
     assert result["status"] == "compared", result.get("reason")
     results, forest = result["results"], result["forest"]
-    assert len(results) == len(forest) == 15 and results.holm_family_size.eq(15).all()
+    assert len(results) == len(forest) == 12 and results.holm_family_size.eq(12).all()
     # Only Wine Review is outside LimiX's native class capacity.
     assert results.datasets.eq(18).all()
     assert forest.datasets.tolist() == results.datasets.tolist()

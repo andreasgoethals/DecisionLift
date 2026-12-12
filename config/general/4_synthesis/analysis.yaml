@@ -5,13 +5,13 @@
 # superseded-schema RQ1A output description, not a predictor comparison).
 version: 2  # Run-identity version (decisionlift/core/provenance.py); bump on a scientific code change.
 approved_before_results: true
-reviewed_by: Andreas Goethals (owner approval in chat, 24-11-2026; roster amended by owner on 7 December 2026 after operational B0 profiles had produced held-out scores, before production Group B comparisons)
+reviewed_by: Andreas Goethals (owner approval in chat, 24-11-2026; roster amended by owner on 7 December 2026 after operational B0 profiles had produced held-out scores, before production Group B comparisons; KumoTabular removed from the roster by owner decision on 9 December 2026, before any production Group B comparison)
 unit: per_dataset_mean_of_five_paired_outer_fold_differences
 fold_sd: descriptive_only
 test: two_sided_wilcoxon_signed_rank
 correction: holm_across_all_predeclared_contrasts
-# The confirmatory family (Holm over all 15): the proposal's three primary contrasts, each per
-# predictor (5), on the pooled headroom-normalised gain of all 18 datasets, run by
+# The confirmatory family (Holm over all 12): the proposal's three primary contrasts, each per
+# predictor (4), on the pooled headroom-normalised gain of all 18 datasets, run by
 # `inference.pooled_confirmatory_tests` on `learner_scores.pooled_scores`. Decision features are
 # the both-view median over the complete, explicitly recorded cohort of decision models;
 # the frozen and TAR references are the prespecified matched recipes (E5-small, per-column
@@ -46,8 +46,6 @@ contrasts:
    datasets: *all_18_datasets}
 - {type: pooled_normalised_gain, application: B1_decision_features, group: causilo_1_5, learner: decision/both/median, versus: baseline, direction: 1,
    datasets: *all_18_datasets}
-- {type: pooled_normalised_gain, application: B1_decision_features, group: kumo_tabular, learner: decision/both/median, versus: baseline, direction: 1,
-   datasets: *all_18_datasets}
 - {type: pooled_normalised_gain, application: B1_decision_features, group: linear, learner: decision/both/median, versus: baseline, direction: 1,
    datasets: *all_18_datasets}
 # decision_features_vs_frozen_embeddings: decision/both/median vs frozen/e5_small_v2/per_column32, per predictor
@@ -57,8 +55,6 @@ contrasts:
    datasets: *all_18_datasets}
 - {type: pooled_normalised_gain, application: B2_frozen_embeddings, group: causilo_1_5, learner: decision/both/median, versus: frozen/e5_small_v2/per_column32, direction: 1,
    datasets: *all_18_datasets}
-- {type: pooled_normalised_gain, application: B2_frozen_embeddings, group: kumo_tabular, learner: decision/both/median, versus: frozen/e5_small_v2/per_column32, direction: 1,
-   datasets: *all_18_datasets}
 - {type: pooled_normalised_gain, application: B2_frozen_embeddings, group: linear, learner: decision/both/median, versus: frozen/e5_small_v2/per_column32, direction: 1,
    datasets: *all_18_datasets}
 # decision_features_vs_tar: decision/both/median vs tar/e5_small_v2_tar/per_column32, per predictor
@@ -67,8 +63,6 @@ contrasts:
 - {type: pooled_normalised_gain, application: B3_label_trained, group: tabpfn_3_5, learner: decision/both/median, versus: tar/e5_small_v2_tar/per_column32, direction: 1,
    datasets: *all_18_datasets}
 - {type: pooled_normalised_gain, application: B3_label_trained, group: causilo_1_5, learner: decision/both/median, versus: tar/e5_small_v2_tar/per_column32, direction: 1,
-   datasets: *all_18_datasets}
-- {type: pooled_normalised_gain, application: B3_label_trained, group: kumo_tabular, learner: decision/both/median, versus: tar/e5_small_v2_tar/per_column32, direction: 1,
    datasets: *all_18_datasets}
 - {type: pooled_normalised_gain, application: B3_label_trained, group: linear, learner: decision/both/median, versus: tar/e5_small_v2_tar/per_column32, direction: 1,
    datasets: *all_18_datasets}
@@ -110,7 +104,9 @@ proposal:
 # shared by both tasks (Demsar 2006: differences must be commensurable). Task-specific
 # metrics (AUC, R^2, log loss, RPS) have N = 9 and are descriptive: with N = 9 the
 # smallest exact two-sided Wilcoxon p is 2/2^9 = 0.0039, which Holm over 13+ contrasts
-# can never bring below 0.05.
+# can never bring below 0.05. Since 9 December 2026 the family has 12 contrasts (12 x 0.0039 =
+# 0.047), so this is no longer an arithmetic bound; the task-specific metrics stay descriptive
+# by the 24-11-2026 design, not because of it.
 # Approved by the owner on 24-11-2026 together with the contrasts above.
 # Descriptive companion (not inference): the MulTaBench-style normalised score
 # (`group_b.normalized_scores`, Arazi et al. 2026) pools AUC and R^2 on one 0-1 scale by
@@ -121,7 +117,7 @@ framework:
   unit: per_dataset_mean_of_five_outer_folds_all_18_datasets
   confirmatory_scores: {B: headroom_normalised_gain, A2: proper_score_skill}
   # The initial release uses open_weight. The optional expanded release uses all.
-  # Each release applies Holm to its own complete 15 contrasts on the same 18 datasets.
+  # Each release applies Holm to its own complete 12 contrasts on the same 18 datasets.
   primary_holm_family: all_declared_contrasts_for_one_recorded_complete_decision_cohort
   omnibus_several_learners: friedman_with_iman_davenport_f_tie_corrected
   ranks_and_cd_diagram: descriptive_nemenyi_critical_difference

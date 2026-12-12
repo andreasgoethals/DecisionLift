@@ -179,7 +179,7 @@ STAGES = (
     ("RQ2 · Group B", "B4", "Native-text reference systems", "B/B4"),
     ("RQ2 · Group B", "B5", "Amount of labelled training data", "B/B5"),
     ("RQ2 · Group B", "B6", "When decision features help", "B/B6"),
-    ("RQ2 · Group B", "15", "Confirmatory family: 15 primary contrasts", "general/4_synthesis"),
+    ("RQ2 · Group B", "12", "Confirmatory family: 12 primary contrasts", "general/4_synthesis"),
 )
 
 
@@ -225,6 +225,10 @@ def _b0_status(predictors, profiles):
     failures = int((current & predictors.contract_status.eq("failed")).sum())
     if failures:
         evidence += f" · {failures} failed"
+    if "qualification" in predictors:
+        pending = predictors.model[predictors.qualification.ne("qualified")].tolist()
+        if pending:
+            evidence += f" · pending qualification: {', '.join(pending)}"
     if required and passed == required and contracts == len(predictors) and contracts:
         return "verified", evidence
     if earlier:

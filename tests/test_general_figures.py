@@ -390,7 +390,7 @@ def test_glance_table_keeps_task_families_apart_and_pools_only_the_share():
     assert set(table.scope) == {"pooled", "classification", "regression"}
     assert table[table.scope.eq("pooled")].datasets.eq(18).all()
     assert table[table.scope.ne("pooled")].datasets.eq(9).all()
-    assert table.predictors.eq(5).all()
+    assert table.predictors.eq(len(PREDICTORS)).all()
     fig, name, _ = study_at_a_glance(table)
     assert name == "study_at_a_glance"
     plt.close(fig)
@@ -408,7 +408,7 @@ def test_glance_coverage_counts_only_defined_headroom_without_losing_raw_gains()
     table = glance_table(frames, arms=[arm], n_boot=10)
     pooled = table[table.scope.eq("pooled")]
     assert pooled.datasets.eq(17).all()
-    assert pooled.predictors.eq(4).all() and pooled.predictors_max.eq(5).all()
+    assert pooled.predictors.eq(3).all() and pooled.predictors_max.eq(4).all()
     assert table[~table.scope.eq("pooled")].datasets.eq(9).all()
 
 
@@ -470,10 +470,14 @@ def test_confirmatory_forest_and_qualification_matrix_draw():
     assert name == "confirmatory_family"
     plt.close(fig)
     predictors, profiles = fixture_profiles()
-    assert "Kumo override" in set(profiles.family)
+    # KumoTabular left the paper roster on 9 December 2026: no override profile is planned.
+    assert "Kumo override" not in set(profiles.family)
+    predictors["qualification"] = ["pending qualification" if m == "causilo_1_5" else "qualified"
+                                   for m in predictors.model]
     fig, name, caption = qualification_figure(predictors, profiles)
-    assert name == "predictor_qualification" and "500" in caption
-    assert {"column refit", "training size", "Kumo override"} <= {tick.get_text() for tick in fig.axes[0].get_xticklabels()}
+    assert name == "predictor_qualification" and "500" in caption and "pending qualification" in caption
+    assert {"column refit", "training size"} <= {tick.get_text() for tick in fig.axes[0].get_xticklabels()}
+    assert "Causilo 1.5 (pending qualification)" in {tick.get_text() for tick in fig.axes[0].get_yticklabels()}
     plt.close(fig)
 
 
@@ -484,7 +488,7 @@ def test_feature_design_wording_is_current():
 
     fig, _, caption = input_design_figure()
     plt.close(fig)
-    assert "five fixed predictors" in caption
+    assert "four fixed predictors" in caption
     summary = pd.DataFrame([{"dataset_id": d, "dataset": d, "task_type": t} for d, t in roster()[1].items()])
     fig, _, caption = predictor_width_figure(pd.DataFrame(benchmark_plan(cohort="open_weight")), summary)
     plt.close(fig)
