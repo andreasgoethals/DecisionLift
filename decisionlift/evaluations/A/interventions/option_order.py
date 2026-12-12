@@ -23,8 +23,8 @@ class OptionOrder:
         return payload
 
     def align(self, probabilities):
-        probabilities.reverse()
-        return probabilities
+        # A reversed copy: the caller's sequence (list, tuple or array) is never mutated.
+        return list(probabilities)[::-1]
 
 
 INTERVENTION = OptionOrder()

@@ -188,6 +188,21 @@ def compute_per_thousand(ledger: dict | None, token_audit: dict | None, provider
     return frame
 
 
+def decision_providers(properties: pd.DataFrame, *frames: pd.DataFrame) -> list[str]:
+    """Providers of `properties`, then registered decision models measured only in `frames`.
+
+    The static property file describes the study's models. A registered extension model has
+    no row there, yet must appear (with missing properties) rather than vanish from a table.
+    """
+    from decisionlift.core import registry
+
+    known = list(dict.fromkeys(properties.provider)) if not properties.empty else []
+    registered = registry.discover("decision")
+    extra = [p for frame in frames if frame is not None and not frame.empty and "provider" in frame
+             for p in frame.provider if p in registered and p not in known]
+    return [*known, *dict.fromkeys(extra)]
+
+
 def profile_table(compute: pd.DataFrame | None = None, raw: dict | None = None) -> pd.DataFrame:
     """A1 model profile: size, readout, architecture family and compute per 1,000 requests."""
     raw = load() if raw is None else raw
@@ -198,4 +213,8 @@ def profile_table(compute: pd.DataFrame | None = None, raw: dict | None = None) 
         frame["gpu_hours_per_1000_requests"] = float("nan")
         frame["compute_status"] = "waiting for export"
         return frame
-    return frame.merge(compute, on="provider", how="left")
+    merged = frame.merge(compute, on="provider", how="left")
+    extra = decision_providers(frame, compute)[len(frame):]
+    if not extra:
+        return merged
+    return pd.concat([merged, compute[compute.provider.isin(extra)]], ignore_index=True)

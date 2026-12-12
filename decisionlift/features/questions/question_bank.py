@@ -21,6 +21,7 @@ from decisionlift.features.questions.requests import IntendedRequest
 from decisionlift.features.questions.semantics import (
     DOCUMENTED_VERSION,
     dataset_semantics,
+    documented,
     documented_question,
 )
 from decisionlift.features.questions.templates import TEMPLATE_VERSION, make_question
@@ -73,7 +74,7 @@ def build_question_bank(metadata, design_cfg):
                 },
             },
         }
-        if semantics and meta.dataset_id in semantics["datasets"]:
+        if semantics and documented(semantics["datasets"].get(meta.dataset_id, {})):
             entry = dataset_semantics(meta, semantics)
             records[meta.dataset_id]["semantics"] = entry
             records[meta.dataset_id]["variants"]["documented"] = {

@@ -424,3 +424,25 @@ def test_a1_merge_requires_all_shards_and_preserves_catalog_row_order(tmp_path, 
             assert not captured
     shards.merge({}, entries, folder, target)
     assert captured["pairs"].dataset_id.tolist() == captured["rows"].dataset_id.tolist() == ["b", "a"]
+
+
+def test_group_analysis_uses_the_complete_provider_roster(monkeypatch):
+    """With complete_providers_only, consensus must judge completeness against the ready roster."""
+    from types import SimpleNamespace
+
+    import decisionlift.evaluations.common.decision_comparison as comparison
+
+    seen = []
+    monkeypatch.setattr(comparison, "analyze_group", lambda groups, context, cfg, result: seen.append(cfg))
+    monkeypatch.setattr(comparison, "load_block", lambda path, artifact_id: SimpleNamespace(
+        manifest={"identity": {"dataset_id": "fixture"}, "text_columns": ["text"]},
+        requests=pd.DataFrame({"request_key": []})))
+    monkeypatch.setattr(comparison, "payload_hashes", lambda path, block: {})
+    monkeypatch.setattr(comparison, "normalize_group", lambda block, group, hashes: block)
+    inventory = pd.DataFrame([
+        {"provider": p, "representation": "joint", "artifact_id": f"{p}-1", "feature_store": "x",
+         "portable": False} for p in ("jev", "liquid")])
+    opts = {**options(("jev", "liquid", "strands")), "representations": ["joint"], "artifacts": {}}
+    ready = {**opts, "providers": ["jev", "liquid"]}
+    comparison._compare_dataset({"id": "fixture"}, inventory, options=opts, comparison_options=ready)
+    assert [cfg["providers"] for cfg in seen] == [["jev", "liquid"]]

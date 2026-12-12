@@ -279,12 +279,16 @@ def _raw_receipts(roster, datasets=None):
 
 
 def _scope():
-    from decisionlift.core.registry import datasets
+    from decisionlift.core.registry import dataset
     from decisionlift.evaluations.common.cohorts import cohort_record
+    from decisionlift.evaluations.common.components import dataset_scope
 
+    # The study export pins one cohort: its decision roster AND its dataset list, so a
+    # registered extension dataset never changes the identity of the published export.
+    cohort = "open_weight"
     eligible = config()["eligible_tasks"]
-    dataset_ids = sorted(n for n, d in datasets(selected=True).items() if d.meta.task_type in eligible)
-    return cohort_record("open_weight")["decision_roster"], dataset_ids
+    dataset_ids = sorted(n for n in dataset_scope(cohort) if dataset(n).meta.task_type in eligible)
+    return cohort_record(cohort)["decision_roster"], dataset_ids
 
 
 def export_path():
@@ -730,9 +734,8 @@ def build_export():
     from decisionlift.core.registry import dataset as dataset_plugin
     from decisionlift.evaluations.common import study_export
 
+    # The platform hook owns the site, allocation and storage-route checks.
     study_export.require_mindwell_cpu("A2 meaning reversal")
-    if os.environ.get("SLURM_JOB_PARTITION") != "batch_graniterapids":
-        raise ValueError("Verify the meaning-swap export on the native GPFS CPU route")
     roster, datasets = _scope()
     expected = {(p, d) for p in roster for d in datasets}
     found = {(b["design"]["provider"], b["design"]["dataset"]): (path, b) for path, b in _raw_receipts(roster, datasets)}

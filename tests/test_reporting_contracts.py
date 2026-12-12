@@ -316,7 +316,8 @@ def test_moderator_properties_read_verified_current_and_legacy_a1_archives(tmp_p
     from zipfile import ZipFile
 
     from decisionlift.evaluations.A import comparison_report
-    from decisionlift.evaluations.common import moderators, study_export
+    from decisionlift.evaluations.A import moderator_inputs as moderators
+    from decisionlift.evaluations.common import study_export
     from decisionlift.evaluations.common.decision_comparison import Comparison
 
     report = Comparison()

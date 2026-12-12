@@ -685,3 +685,67 @@ def test_the_suite_owns_the_cohorts_and_paper_keeps_the_open_weight_records(monk
     assert design.cohort_name() == "open_weight"
     assert design.cohort_record("paper") == design.cohort_record("open_weight")
     assert design.cohort_record("paper")["decision_models"] == 16
+
+
+def test_a_registered_standalone_dataset_keeps_the_built_in_question_semantics(plugin_folder):
+    from decisionlift.core.metadata import TaskMetadata
+    from decisionlift.datasets import multabench
+    from decisionlift.features.questions.question_bank import build_question_bank
+
+    before = registry.semantics_catalog()
+    plugin_folder("datasets", "toy_reviews", TOY_DATASET)
+    catalog = registry.semantics_catalog()
+    entries = {e["id"]: e for e in registry.load_catalog()["datasets"]}
+    key = next(iter(before["datasets"]))
+    item = catalog["datasets"][key]
+    builtin = TaskMetadata(key, entries[key]["name"], item["raw_target"], item["task_type"],
+                           tuple(c["value"] for c in item["classes"]), tuple(entries[key]["text_columns"]), ())
+    toy = TaskMetadata("BIN_TEXT_TOY_REVIEWS", "Toy reviews", "label", "binary_classification", (0, 1),
+                       ("review",), ())
+    bank = build_question_bank([builtin, toy], load_yaml("question_design"))
+    assert bank["datasets"][key]["semantics"]["semantics_version"] == multabench.semantics_catalog()["version"]
+    # A dataset without source-backed meanings simply has no documented variant.
+    assert "documented" not in bank["datasets"]["BIN_TEXT_TOY_REVIEWS"]["variants"]
+
+
+def test_a_registered_dataset_leaves_the_meaning_swap_export_identity_unchanged(plugin_folder):
+    from decisionlift.evaluations.A import meaning_swap
+
+    before = meaning_swap._export_identity()
+    plugin_folder("datasets", "toy_reviews", TOY_DATASET.replace("selected=False", "selected=True"))
+    assert "BIN_TEXT_TOY_REVIEWS" in registry.datasets(selected=True)
+    assert meaning_swap._export_identity() == before
+
+
+def test_the_registered_a1_cohort_accepts_an_external_decision_model(plugin_folder):
+    from decisionlift.evaluations.A import comparison_report
+
+    plugin_folder("decision", "toy_decider", TOY_DECISION_MODEL)
+    cfg = comparison_report.report_config("registered")
+    assert "toy_decider" in cfg["comparison"]["providers"]
+    released = comparison_report.report_config("open_weight")
+    assert "toy_decider" not in released["comparison"]["providers"]
+
+
+def test_group_a_model_tables_keep_an_external_decision_model(plugin_folder):
+    """A registered model without static properties appears with missing properties."""
+    import pandas as pd
+
+    from decisionlift.evaluations.A import group_a, model_properties, synthesis
+
+    plugin_folder("decision", "toy_decider", TOY_DECISION_MODEL)
+    properties = model_properties.profile_table()
+    compute = pd.DataFrame([{"provider": p, "gpu_hours_per_1000_requests": 1.0, "compute_status": "measured"}
+                            for p in ("liquid", "toy_decider")])
+    profile = model_properties.profile_table(compute)
+    assert list(profile.provider) == [*properties.provider, "toy_decider"]
+    assert profile.set_index("provider").loc["toy_decider"].isna()["parameters_billion"]
+    a1 = pd.DataFrame([{"provider": p, "dataset_id": "D", "task": "classification", "metric": "classification_auc",
+                        "value": 0.7}
+                       for p in ("liquid", "toy_decider", "not_a_model")])
+    table = group_a.model_map_table(a1, pd.DataFrame(), properties)
+    assert list(table.provider) == [*properties.provider, "toy_decider"]
+    assert table.set_index("provider").classification_auc["toy_decider"] == 0.7
+    measures = synthesis.model_measures(a1, pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), properties)
+    assert list(measures.provider) == [*properties.provider, "toy_decider"]
+    assert measures.set_index("provider").classification_auc["toy_decider"] == 0.7

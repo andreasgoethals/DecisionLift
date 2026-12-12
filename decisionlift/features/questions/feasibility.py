@@ -21,7 +21,9 @@ def comparison_feasibility(estimates, catalog, cfg=None):
     records = []
     for name, candidate in catalog["candidates"].items():
         price = candidate.get("input_price_per_million_usd")
-        if cfg is not None and _hosted(name):  # The configured hosted request price.
+        # The configured request price belongs to the hosted model the configuration describes
+        # (its own `<name>:` section); every other hosted model keeps its catalogued price.
+        if cfg is not None and name in cfg and _hosted(name):
             price = cfg["cost"]["input_price_per_million"]
         ceiling = candidate["context_tokens"]
         above = (

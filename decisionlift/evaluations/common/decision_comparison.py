@@ -722,7 +722,7 @@ def _compare_dataset(entry, inventory, *, options, comparison_options):
                     "group": group,
                     "text_column": title,
                 },
-                options,
+                comparison_options,
                 result,
             )
     return result

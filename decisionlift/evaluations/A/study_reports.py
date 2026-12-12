@@ -16,8 +16,9 @@ def robustness_tables():
     return frames.get("effects", pd.DataFrame()), frames.get("coverage", pd.DataFrame())
 
 
-def geometry_export_tables():
-    return geometry_export.read_export()
+def geometry_export_tables(*, cohort=None):
+    """All A3 tables and the export receipt of one decision-model cohort."""
+    return geometry_export.read_export(cohort=cohort)
 
 
 def geometry_tables():

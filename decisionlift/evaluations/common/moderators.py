@@ -25,6 +25,10 @@ normalisation divides by headroom, so normalised gain against ``baseline_headroo
 partly mechanical, while raw gain against headroom shows the ceiling effect directly.
 Prespecified primary moderators, FDR control, meta-analysis and partial correlations live
 in ``moderator_statistics``.
+
+This shared module never imports Group A: the A1/A2 exports and the model-property file are
+read by `decisionlift.evaluations.A.moderator_inputs`, which passes its readers in
+(``read_a1``, ``reader``) or the tables themselves; without them the inputs stay pending.
 """
 
 from __future__ import annotations
@@ -109,17 +113,19 @@ def dataset_covariates(dataset) -> dict:
     return row
 
 
-def decision_properties(tables: Path | None = None, *, cohort=None):
+def decision_properties(tables: Path | None = None, *, cohort=None, read_a1=None):
     """Per dataset and provider from the verified A1 export or an explicit legacy CSV folder.
 
-    Row-weighted joint-text summaries only. Missing or superseded archives give a pending
-    status. Archive integrity failures propagate, including for an explicitly supplied ZIP.
+    Row-weighted joint-text summaries only. ``read_a1(tables, cohort) -> (frames, receipt)``
+    reads the A1 export (`evaluations.A.moderator_inputs.read_a1_tables`). Missing or
+    superseded archives, or no reader, give a pending status. Archive integrity failures
+    propagate, including for an explicitly supplied ZIP.
     """
     columns = ["dataset_id", "provider", *DECISION_PROPERTIES]
     if tables is None or Path(tables).suffix.lower() == ".zip":
-        from decisionlift.evaluations.A import comparison_report
-
-        frames, receipt = comparison_report.read_tables(comparison_report.report_config(cohort), tables, cohort=cohort)
+        if read_a1 is None:
+            return pd.DataFrame(columns=columns), "pending: no A1 export reader supplied"
+        frames, receipt = read_a1(tables, cohort)
         tables = receipt["path"]
         if receipt["status"] != "verified_snapshot":
             return pd.DataFrame(columns=columns), f"pending: {receipt['status']} ({tables})"
@@ -154,7 +160,7 @@ def decision_properties(tables: Path | None = None, *, cohort=None):
     return table[columns], f"available: {tables}"
 
 
-def dataset_moderators(datasets=None, *, gains=None, decision_tables=None, cohort=None):
+def dataset_moderators(datasets=None, *, gains=None, decision_tables=None, cohort=None, read_a1=None):
     """One row per dataset (or dataset × predictor when ``gains`` supplies headroom).
 
     ``datasets`` are loaded datasets (default: the Experiment 1 selection, read locally).
@@ -169,7 +175,7 @@ def dataset_moderators(datasets=None, *, gains=None, decision_tables=None, cohor
         entries = selected_entries(load_catalog(), load_yaml("B1"))
         datasets = (load_dataset(e, allow_download=False) for e in entries)
     table = pd.DataFrame([dataset_covariates(d) for d in datasets])
-    properties, status = decision_properties(decision_tables, cohort=cohort)
+    properties, status = decision_properties(decision_tables, cohort=cohort, read_a1=read_a1)
     if properties.empty:
         for column in DECISION_PROPERTIES:
             table[column] = np.nan
@@ -265,17 +271,18 @@ def moderator_associations(gains, moderators, *, n_boot=2000, seed=0, min_datase
     return pd.DataFrame(records, columns=ASSOCIATION_COLUMNS)
 
 
-def model_covariates(properties=None):
+def model_covariates(properties=None, *, reader=None):
     """Verified model-level covariates per decision provider, or an empty pending table.
 
+    ``reader(properties)`` builds the covariates (`evaluations.A.model_properties.covariates`).
     Returns ``(table, status)`` with columns ``provider`` and ``MODEL_COVARIATES``; an
     unverified value is missing, never estimated.
     """
     columns = ["provider", *MODEL_COVARIATES]
+    if reader is None:
+        return pd.DataFrame(columns=columns), "pending: no model-property reader supplied"
     try:
-        from decisionlift.evaluations.A.model_properties import covariates
-
-        table = covariates(properties)
+        table = reader(properties)
     except (FileNotFoundError, KeyError, ValueError) as error:
         return pd.DataFrame(columns=columns), f"pending: {error}"
     return table[columns], "available"
@@ -299,13 +306,6 @@ def model_robustness(effects=None):
     Returns ``(table, status)``.
     """
     columns = ["provider", *ROBUSTNESS_COVARIATES, "robustness_datasets"]
-    if effects is None:
-        from decisionlift.evaluations.A.study_reports import robustness_tables
-
-        try:
-            effects, _ = robustness_tables()
-        except (OSError, ValueError, KeyError) as error:
-            return pd.DataFrame(columns=columns), f"pending: {error}"
     if effects is None or effects.empty or not {"dataset", "provider", "variant"} <= set(effects):
         return pd.DataFrame(columns=columns), "pending: no completed A2 robustness summaries"
     unchanged = effects.variant.str.fullmatch(r"repeat_[1-9][0-9]*")

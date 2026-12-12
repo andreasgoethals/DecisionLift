@@ -390,8 +390,11 @@ def _collect_audit(cfg, catalog, identity, folder, *, refresh):
             dataset = load_dataset(entry, allow_download=cfg["allow_download"])
             table, detail = audit_dataset(dataset, cfg)
             # Full values remain in the protected raw CSV; do not persist duplicate text files.
+            # A standalone registered dataset has no numbered collection folder: name its source.
+            source = (str(paths.dataset_file(entry["directory"], "data.csv")) if "directory" in entry
+                      else entry.get("source"))
             for example in detail["longest_text_examples"].values():
-                example["source_csv"] = str(paths.dataset_file(entry["directory"], "data.csv"))
+                example["source_csv"] = source
             _save_lengths(length_path, request_lengths(dataset))
             write_json(marker, {"tables": table, "details": detail})
         details[entry["id"]] = detail

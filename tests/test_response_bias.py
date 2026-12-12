@@ -338,7 +338,7 @@ def test_release_scores_append_verified_bias_and_preserve_originals(tmp_path, mo
                                  {f"artifacts/evidence/sha256/{A}": A}))
     all_data = replace(old, dataset=DatasetRef(store.ALL_DATASETS, "suite:fixture"))
     originals = [old, all_data]
-    comparison = {"decision_cohort": "open_weight", "sha256": A}
+    comparison = {"decision_cohort": "open_weight", "sha256": A, "origin": "mindwell:11924008"}
     source = {"dataset_id": "D", "provider": "model"}
     fields = [{**source, "representation": "per_column", "group": group}
               for group in ("text_000", "text_001")]

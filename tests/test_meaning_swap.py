@@ -279,3 +279,15 @@ def test_section_leaves_the_registered_a2_identity_unchanged():
     assert section["requests_per_dataset"] == top["requests_per_dataset"]
     assert digest(top) == digest(load_yaml("A2"))
     assert canonical_json(section)
+
+
+def test_meaning_swap_export_route_is_the_platform_allocation_hook(monkeypatch):
+    """Site and partition checks belong to `core.platform.require_export_allocation`."""
+    from decisionlift.evaluations.A import meaning_swap as swap
+    from decisionlift.evaluations.common import study_export
+
+    monkeypatch.setattr(study_export, "require_mindwell_cpu", lambda study: None)
+    monkeypatch.delenv("SLURM_JOB_PARTITION", raising=False)
+    monkeypatch.setattr(swap, "_raw_receipts", lambda roster, datasets: iter(()))
+    with pytest.raises(ValueError, match="Require every registered meaning-swap cell"):
+        swap.build_export()

@@ -111,7 +111,11 @@ def test_model_level_associations_relate_size_and_architecture_to_gain():
 
 
 def test_model_covariates_are_optional():
-    table, status = m.model_covariates()
+    from decisionlift.evaluations.A import moderator_inputs
+
+    table, status = moderator_inputs.model_covariates()
     assert status == "available" and len(table) == 17
-    empty, pending = m.model_covariates({"schema": "missing"})
+    empty, pending = moderator_inputs.model_covariates({"schema": "missing"})
+    assert empty.empty and pending.startswith("pending")
+    empty, pending = m.model_covariates()  # The shared module reads no Group A file itself.
     assert empty.empty and pending.startswith("pending")

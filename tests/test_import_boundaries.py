@@ -66,9 +66,7 @@ ALLOWED = {
     # PCA and extraction read shared protocol constants (folds, B2 grid, admission views).
     ("decisionlift.features", "decisionlift.evaluations.common"),
     # The shared gains table reuses the A2 robustness factors (one definition of the factors);
-    # B6 moderators read A1/A2 compact exports as covariates, so they live in common, not B.
     ("decisionlift.evaluations.common.gains", "decisionlift.evaluations.A"),
-    ("decisionlift.evaluations.common.moderators", "decisionlift.evaluations.A"),
     # The named B cohort follows the public suite's pinned dataset list.
     ("decisionlift.evaluations.common.components", "decisionlift.suites"),
     ("decisionlift.evaluations.common.campaign", "decisionlift.suites"),

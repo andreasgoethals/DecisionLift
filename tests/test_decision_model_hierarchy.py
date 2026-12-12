@@ -268,3 +268,14 @@ def test_a2_built_in_interventions_are_ordinary_plugins():
     assert payload["question"]["allowed_answers"] == ["x", "y", "z"]  # The original is never mutated.
     assert found["option_order"].align([0.1, 0.2, 0.7]) == [0.7, 0.2, 0.1]
     assert found["meaning_swap"].align([0.25, 0.75]) == [0.75, 0.25]
+
+
+def test_option_order_alignment_neither_mutates_nor_requires_a_list():
+    import numpy as np
+
+    found = registry.discover("interventions")
+    original = [0.1, 0.2, 0.7]
+    assert found["option_order"].align(original) == [0.7, 0.2, 0.1]
+    assert original == [0.1, 0.2, 0.7]
+    assert found["option_order"].align((0.1, 0.9)) == [0.9, 0.1]
+    assert found["option_order"].align(np.array([0.1, 0.2, 0.7])) == [0.7, 0.2, 0.1]
