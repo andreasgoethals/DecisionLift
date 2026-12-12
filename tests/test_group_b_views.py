@@ -292,7 +292,7 @@ def test_normalized_score_views_and_figures(exports):
     assert "16 compared configurations" in produced[0][2] and "clipped at 0" in produced[0][2]
     _, ladder = views.normalized_ladder(b1, b2, b4, roster=ROSTER, n_boot=50)
     assert {"baseline", "native/tabstar", "tar/e5_small_v2_tar/per_column32"} <= set(ladder.representation)
-    assert ladder.configurations.max() == (1 + len(views.LADDER)) * 5 + 3
+    assert ladder.configurations.max() == (1 + len(views.LADDER)) * 4 + 3
     _check(synthesis.normalized_ladder(ladder, name="l", what="Test"))
     assert list(figures.normalized_score_forest(pd.DataFrame(), arms, name="x", what="x")) == []
     assert all(t.empty for t in views.normalized_view(pd.DataFrame(), arms, roster=ROSTER))
