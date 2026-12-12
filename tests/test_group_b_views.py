@@ -27,6 +27,7 @@ from decisionlift.reporting import (
 )
 from study import group_b_export as benchmark_export  # noqa: E402
 from study import group_b_views as views  # noqa: E402
+from study import notebook_views as paper  # noqa: E402
 from study.notebook_views import group_b as figures  # noqa: E402
 from study.notebook_views import group_b_synthesis as synthesis  # noqa: E402
 from study.notebook_views import when_text_helps as b3  # noqa: E402
@@ -90,7 +91,7 @@ def test_fold_win_rates_pool_predictors_as_cells_of_the_same_dataset(exports):
     rates = views.fold_win_rates(head, ["decision/both/median"], resamples=100)
     pooled = rates[rates.model_id.eq("all")].iloc[0]
     assert pooled.fold_cells == 18 * 5 * 5 and pooled.datasets == 18
-    assert set(rates.model_id) == {*style.MAIN_PREDICTORS, "all"}
+    assert set(rates.model_id) == {*paper.MAIN_PREDICTORS, "all"}
     assert (rates[rates.model_id.ne("all")].fold_cells == 90).all()
 
 

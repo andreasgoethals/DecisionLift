@@ -7,11 +7,7 @@ settings from this module.
 
 from __future__ import annotations
 
-from functools import cache
-
 import matplotlib as mpl
-
-from decisionlift.core.utils.config import load_yaml
 
 # ---------------------------------------------------------------------------
 # DEFAULT FIGURE SIZES — final A4 print dimensions.
@@ -394,17 +390,6 @@ SYNTH_DATASET_SIZE = (WIDTH_FULL, MAX_HEIGHT)
 # === end A_synthesis additions ===
 # === B additions ===
 # === end B additions ===
-
-
-@cache
-def __getattr__(name: str):
-    """Load paper-only style settings when a study notebook requests them."""
-    if name not in ("MAIN_PREDICTORS", "PREDICTOR_MARKERS"):
-        raise AttributeError(name)
-    predictors = tuple(load_yaml("B1")["candidate_models"])
-    if name == "MAIN_PREDICTORS":
-        return predictors
-    return dict(zip(predictors, ("o", "s", "D", "^", "v", "P", "X")))
 
 
 def apply() -> None:

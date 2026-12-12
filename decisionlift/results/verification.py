@@ -16,13 +16,17 @@ def checksum_problems(record, cache: dict, *, required=False, evidence=None, che
     A key under `artifacts/` is a path relative to the suite bundle (`bundle`, i.e.
     `results/<suite>/`). Legacy `output/...` keys resolve against the output tier of this
     checkout (DATA or PROJECT on the cluster). Any key whose file is absent falls back to
-    the content-addressed copy `evidence/<sha256>` when one is installed.
+    the content-addressed copy `evidence/<sha256>` when one is installed. A content-addressed
+    key (`artifacts/evidence/sha256/<digest>`) must name the digest its record declares.
     """
     from decisionlift.core.utils import paths
     from decisionlift.results import artifacts
 
     problems, checked = [], 0
     for name, expected in record.provenance.artifact_checksums.items():
+        if isinstance(name, str) and name.startswith(artifacts.EVIDENCE + "/") and name.rsplit("/", 1)[1] != expected:
+            problems.append(f"{name}: content address differs from the declared checksum {expected!r}")
+            continue
         try:
             root = paths.REPO_ROOT
             if isinstance(name, str) and name.startswith(artifacts.BUNDLE_ARTIFACTS + "/") and bundle is not None:

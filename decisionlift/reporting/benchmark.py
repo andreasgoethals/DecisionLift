@@ -25,6 +25,9 @@ import pandas as pd
 from decisionlift.reporting import style
 
 NOTEBOOK = "general/5_framework_results"
+#: `figures/<FALLBACK_FOLDER>/` under the notebook output root when no study layout registers
+#: `NOTEBOOK` (an installed wheel run outside a study checkout).
+FALLBACK_FOLDER = "framework_results"
 
 
 def labels(summaries: dict) -> dict:
@@ -278,20 +281,34 @@ def text_summary(summaries: dict) -> str:
     return "\n".join(lines)
 
 
-def report(suite, root: Path | None = None, *, site: Path | None = None, save=None, display: bool = False) -> str:
-    """Save the standard figures (PDF via FigureSaver) and return the text summary.
+def _saver(out: Path | None):
+    """The figure saver: `out` if given, else the framework notebook's folder, else a fallback."""
+    from decisionlift.core.utils import paths
+    from decisionlift.reporting import figures as figure_saving
 
-    `save` is a `FigureSaver` (default: one for the framework results notebook); `site`
-    additionally writes the static results page there.
+    if out is not None:
+        return figure_saving.DirectorySaver(Path(out))
+    if paths.layout().notebook(NOTEBOOK) is not None:
+        return figure_saving.FigureSaver(NOTEBOOK)
+    return figure_saving.DirectorySaver(paths.figures_dir() / FALLBACK_FOLDER)
+
+
+def report(suite, root: Path | None = None, *, site: Path | None = None, save=None, display: bool = False,
+           out: Path | None = None) -> str:
+    """Save the standard figures (PDF) and return the text summary.
+
+    `save` is a figure saver. By default figures go to `out` when given, else to the framework
+    results notebook's `FigureSaver` folder in a study checkout, else (an installed wheel with no
+    study layout) to `figures/framework_results/` under the notebook output root. `site`
+    additionally writes the static results page there, linked to the suite's `hub`.
     """
     import matplotlib.pyplot as plt
 
-    from decisionlift.reporting import figures as figure_saving
     from decisionlift.results import summaries as summary_tables
 
     tables = summary_tables.load(suite.name, root)
     style.apply()
-    save = save if save is not None else figure_saving.FigureSaver(NOTEBOOK)
+    save = save if save is not None else _saver(out)
     drawn = []
     for fig, name, caption in figures(tables):
         save(fig, name, caption=caption)
@@ -303,9 +320,11 @@ def report(suite, root: Path | None = None, *, site: Path | None = None, save=No
         drawn.append(name)
     text = text_summary(tables)
     text += f"\nFigures: {', '.join(drawn) if drawn else 'none (no measured view)'}."
+    if drawn and getattr(save, "folder", None) is not None:
+        text += f"\nFigure folder: {save.folder}"
     if site is not None:
         from decisionlift.reporting import site as site_page
 
-        index = site_page.build(tables, Path(site))
+        index = site_page.build(tables, Path(site), hub=getattr(suite, "hub", None))
         text += f"\nSite: {index}"
     return text

@@ -107,15 +107,24 @@ def _axis_values(per_dataset: pd.DataFrame, axis: dict) -> pd.DataFrame:
     return part[["component", "dataset", "value"]]
 
 
+def _axis_datasets(axis: dict, dataset_types: dict) -> set:
+    """The prespecified panel of one behaviour axis: suite datasets of the axis task types."""
+    tasks = axis.get("task_types")
+    return {d for d, task in dataset_types.items() if not tasks or task in tasks}
+
+
+def _panel_values(per_dataset: pd.DataFrame, axis: dict, dataset_types: dict | None) -> pd.DataFrame:
+    values = _axis_values(per_dataset, axis)
+    return values if dataset_types is None else values[values.dataset.isin(_axis_datasets(axis, dataset_types))]
+
+
 def behaviour_table(per_dataset: pd.DataFrame, config: dict, components, *, dataset_types: dict) -> pd.DataFrame:
     """Rank a component only when its measurements cover the prespecified datasets for that axis."""
     interval = config.get("interval", {})
     rows = []
     for name, axis in (config.get("axes") or {}).items():
-        tasks = axis.get("task_types")
-        expected = {d for d, task in dataset_types.items() if not tasks or task in tasks}
-        values = _axis_values(per_dataset, axis)
-        values = values[values.dataset.isin(expected)]
+        expected = _axis_datasets(axis, dataset_types)
+        values = _panel_values(per_dataset, axis, dataset_types)
         if values.duplicated(["component", "dataset"]).any():
             raise ValueError(f"Duplicate measurement for the {name} behaviour axis")
         for component in components:
@@ -131,8 +140,11 @@ def behaviour_table(per_dataset: pd.DataFrame, config: dict, components, *, data
                 # A second reading of the same measurement (e.g. the unbounded meaning-following
                 # ratio beside the bounded rate): its equal-dataset mean over the same datasets.
                 other = _axis_values(per_dataset, {**axis, "metric": companion["metric"]})
-                other = other[(other.component == component) & other.dataset.isin(data.index)].value
-                companion_value = float(other.mean()) if len(other) == len(data) and len(data) else np.nan
+                other = other[(other.component == component) & other.dataset.isin(data.index)]
+                other = other[np.isfinite(other.value.astype(float))]
+                paired = (len(data) and not other.dataset.duplicated().any()
+                          and set(other.dataset) == set(data.index))
+                companion_value = float(other.value.mean()) if paired else np.nan
             rows.append({"component": component, "axis": name, "label": axis.get("label", name),
                          "better": axis.get("better", "higher"), "value": observed if complete else np.nan,
                          "observed_value": observed, "ci_low": low, "ci_high": high, "datasets": len(data),
@@ -150,13 +162,15 @@ BEHAVIOUR_COLUMNS = ["component", "axis", "label", "better", "value", "observed_
 
 
 def model_differences(per_dataset: pd.DataFrame, gains: pd.DataFrame, strong: list[str], config: dict,
-                      behaviour: pd.DataFrame, complete_utility) -> pd.DataFrame:
+                      behaviour: pd.DataFrame, complete_utility, *, dataset_types: dict | None = None) -> pd.DataFrame:
     """Paired model-versus-model differences with percentile bootstrap intervals over datasets.
 
     For each measure (utility on the strong predictors, each behaviour axis) and each pair of
     components measured on the SAME complete dataset panel, the per-dataset difference
     `a - b` is resampled over datasets; every pair uses the same seed, so intervals of
     different pairs come from identical dataset draws. Only complete components take part.
+    `dataset_types` (suite dataset -> task type) restricts each behaviour axis to the same panel
+    as `behaviour_table`.
     """
     from decisionlift.results.metrics import bootstrap_interval
 
@@ -171,7 +185,7 @@ def model_differences(per_dataset: pd.DataFrame, gains: pd.DataFrame, strong: li
         panels["utility"] = (values[keep], "higher", config.get("headline_interval", {}))
     for name, axis in (config.get("axes") or {}).items():
         measured = behaviour[(behaviour.axis == name) & (behaviour.status == "measured")].component
-        values = _axis_values(per_dataset, axis)
+        values = _panel_values(per_dataset, axis, dataset_types)
         values = values[values.component.isin(set(measured))].pivot(index="dataset", columns="component",
                                                                      values="value")
         panels[name] = (values, axis.get("better", "higher"), config.get("interval", {}))
@@ -270,11 +284,12 @@ def qualification(gates: pd.Series) -> str:
     return "verified" if statuses == {"accepted"} else "no_record"
 
 
-def site_per_dataset(per_dataset: pd.DataFrame, gains: pd.DataFrame, strong: list[str], behaviour_cfg: dict):
+def site_per_dataset(per_dataset: pd.DataFrame, gains: pd.DataFrame, strong: list[str], behaviour_cfg: dict,
+                     *, dataset_types: dict | None = None):
     """Compact per-dataset rows for the results page: the behaviour axes and the paired gain."""
     parts = []
     for name, axis in (behaviour_cfg.get("axes") or {}).items():
-        parts.append(_axis_values(per_dataset, axis).assign(measure=name))
+        parts.append(_panel_values(per_dataset, axis, dataset_types).assign(measure=name))
     if not gains.empty:
         matrix = gains.pivot(index=["component", "dataset"], columns="predictor", values="gain")
         strong_gains = matrix.reindex(columns=strong).dropna().mean(axis=1)
@@ -304,8 +319,8 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
     config = {**suite.headline, "expected_datasets": list(suite.datasets)}
     scores = headline.headline_scores(records, task_types)
     decision_components = sorted({r.component.name for r in records if r.component.kind == "decision"})
-    behaviour = behaviour_table(per_dataset, suite.behaviour, decision_components,
-                                dataset_types={d: task_types.get(d) for d in suite.datasets})
+    suite_types = {d: task_types.get(d) for d in suite.datasets}
+    behaviour = behaviour_table(per_dataset, suite.behaviour, decision_components, dataset_types=suite_types)
     cost = cost_table(records, suite.cost)
     models = models_table(records, suite.gates, attestations=getattr(suite, "attestations", {}))
     component_gates = [f"gate_{gate}" for gate in suite.gates
@@ -320,7 +335,7 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
 
         observed = panel_values(scores)
         reviews = getattr(suite, "attestations", {})
-        relevant = {config["evaluation"], *(r["evaluation"] for r in config.get("secondary", {}).values())}
+        relevant = {config["evaluation"], *(r["evaluation"] for r in (config.get("secondary") or {}).values())}
         checked = [r for r in records if r.evaluation in relevant and _independently_reviewed(r, reviews)]
         scores = headline.headline_scores(checked, task_types)
         reviewed = panel_values(scores).utility
@@ -378,9 +393,9 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
             "model_differences": model_differences(
                 per_dataset, context["gains"], context["strong_predictors"],
                 {**suite.behaviour, "headline_interval": suite.headline.get("interval", {})}, behaviour,
-                leaderboard.loc[leaderboard.utility.notna(), "component"]),
+                leaderboard.loc[leaderboard.utility.notna(), "component"], dataset_types=suite_types),
             "site_per_dataset": site_per_dataset(per_dataset, context["gains"], context["strong_predictors"],
-                                                 suite.behaviour),
+                                                 suite.behaviour, dataset_types=suite_types),
             "_sources": sources}
 
 

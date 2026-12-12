@@ -154,6 +154,37 @@ class FigureSaver:
         return "\n".join(lines)
 
 
+class DirectorySaver:
+    """`FigureSaver` for an explicit folder outside the study layout (e.g. an installed wheel).
+
+    Writes the same `<NN>_<name>.pdf` files and `_figures.json` captions. It never clears the
+    folder: a caller-chosen directory may hold files this saver did not write, so a re-run
+    overwrites figures of the same number and name and leaves everything else alone.
+    """
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = Path(folder)
+        if self.folder.is_symlink():
+            raise ValueError(f"Linked figure output folder is not allowed: {self.folder}")
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.entries: list[dict] = []
+
+    def __call__(self, fig: plt.Figure, name: str, caption: str = "", **kwargs) -> Path:
+        return self.save(fig, name, caption=caption, **kwargs)
+
+    def save(self, fig: plt.Figure, name: str, *, caption: str = "") -> Path:
+        if not caption.strip():
+            raise ValueError("Every figure requires a descriptive caption.")
+        index = len(self.entries) + 1
+        stem = f"{index:02d}_{_slug(name)}"
+        path = self.folder / f"{stem}.pdf"
+        _guard(path, self.folder)
+        fig.savefig(path, format="pdf", dpi=DPI)
+        self.entries.append({"index": index, "stem": stem, "name": name, "caption": caption.strip()})
+        atomic_text(self.folder / MANIFEST, json.dumps(self.entries, indent=2))
+        return path
+
+
 def _slug(name: str) -> str:
     """A filename-safe version of a figure name. Keeps it readable, not opaque."""
     keep = [c if (c.isalnum() or c in "-_") else "_" for c in name.strip().lower()]

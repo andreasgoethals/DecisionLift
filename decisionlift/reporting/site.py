@@ -53,6 +53,32 @@ def payload(summaries: dict, labels: dict) -> dict:
             **{name: _records(summaries[name]) for name in TABLES}}
 
 
+def repository_url() -> str | None:
+    """The `Repository` project URL of the installed `decisionlift` distribution, if declared."""
+    from importlib import metadata
+
+    try:
+        urls = metadata.metadata("decisionlift").get_all("Project-URL") or []
+    except metadata.PackageNotFoundError:
+        return None
+    for entry in urls:
+        label, _, url = entry.partition(",")
+        if label.strip().lower() in {"repository", "source", "source code"} and url.strip():
+            return url.strip().rstrip("/")
+    return None
+
+
+def _code_links(hub: dict | None) -> str:
+    """Licence and catalogue sentence; links come from the suite `hub.repository` or package metadata."""
+    repository = ((hub or {}).get("repository") or repository_url() or "").rstrip("/")
+    licence = f"([MIT licence]({repository}/blob/main/LICENSE))" if repository else "(MIT licence)"
+    catalogue = (f"The [DecisionLift catalogue]({repository}/tree/main/decisionlift/datasets)" if repository
+                 else "The DecisionLift catalogue (`decisionlift/datasets/`)")
+    return (f"The `license: mit` above covers the DecisionLift code and this page only {licence}; "
+            "the data are not relicensed. The dataset table below identifies the sources used by this suite. "
+            f"{catalogue} documents the bundled datasets. ")
+
+
 def front_matter(summaries: dict, hub: dict | None = None) -> str:
     """Card front matter: the code licence, tags and the datasets behind the page."""
     published = (hub or {}).get("dataset")
@@ -87,11 +113,7 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
         front_matter(summaries, hub) + "# DecisionLift\n\n"
         "Compare decision-model behaviour, predictive utility and measured feature-extraction cost. "
         "The downloadable tables identify the evaluation suite and measured coverage.\n\n"
-        "The `license: mit` above covers the DecisionLift code and this page only "
-        "([MIT licence](https://github.com/andreasgoethals/DecisionLift/blob/main/LICENSE)); "
-        "the data are not relicensed. "
-        "The dataset table below identifies the sources used by this suite. The [DecisionLift catalogue]"
-        "(https://github.com/andreasgoethals/DecisionLift/tree/main/decisionlift/datasets) documents the bundled datasets. "
+        + _code_links(hub) +
         "Source datasets and model weights retain their publishers' licences.\n", encoding="utf-8", newline="\n")
     if labels is None:
         models = summaries["models"]

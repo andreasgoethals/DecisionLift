@@ -20,9 +20,10 @@ from decisionlift.core.registry import semantics_catalog
 from decisionlift.core.utils.config import load_yaml  # noqa: E402
 from decisionlift.evaluations.common.endpoints import HEADLINES  # noqa: E402
 from decisionlift.reporting import style  # noqa: E402
+from study import notebook_views as paper  # noqa: E402
 from study import study_audit  # noqa: E402
 
-PREDICTORS = list(style.MAIN_PREDICTORS)
+PREDICTORS = list(paper.MAIN_PREDICTORS)
 
 
 def test_behaviour_panel_labels_fit_at_print_size():

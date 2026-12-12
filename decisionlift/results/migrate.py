@@ -147,14 +147,14 @@ def compare(old, new) -> dict:
 
 
 def install_evidence(evidence: dict, suite: str, root: Path) -> int:
-    """Copy each referenced evidence file into the bundle (skips copies already installed)."""
+    """Copy each referenced evidence file into the bundle (skips verified copies already installed)."""
     from decisionlift.results import artifacts
 
     folder = artifacts.evidence_dir(suite, root)
     installed = 0
     for checksum, path in sorted(evidence.items()):
         final = folder / checksum
-        if final.is_file() and final.stat().st_size == Path(path).stat().st_size:
+        if final.is_file() and artifacts.sha256_file(final) == checksum:
             continue
         entry = artifacts.publish_evidence(Path(path), root=root, suite=suite)
         if entry != {artifacts.evidence_key(checksum): checksum}:

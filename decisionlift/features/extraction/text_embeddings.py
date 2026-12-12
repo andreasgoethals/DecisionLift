@@ -594,6 +594,8 @@ def merge(source, destination):
     """Merge compatible partial stores transactionally; conflicting vectors are never replaced."""
     recipe = validate(source)
     destination = Path(destination)
+    if Path(source).resolve() == destination.resolve():
+        raise ValueError("Cannot merge an embedding store into itself")
     if destination.is_symlink():
         raise ValueError("Embedding import destination must not be a symlink")
     destination.parent.mkdir(parents=True, exist_ok=True)

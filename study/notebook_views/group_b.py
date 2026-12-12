@@ -20,12 +20,13 @@ from matplotlib.ticker import MaxNLocator
 
 from decisionlift.evaluations.common.gains import TIE_TOLERANCE
 from decisionlift.reporting import layout, style
+from study import notebook_views as paper
 
-PREDICTORS = style.MAIN_PREDICTORS
+PREDICTORS = paper.MAIN_PREDICTORS
 # Per-predictor colours of the descriptive predictor panels; most Group B figures use one ink.
 PREDICTOR_COLORS = dict(zip(PREDICTORS, ("#4E79A7", "#F28E2B", "#59A14F", "#B07AA1", "#9C755F",
                                          "#76B7B2", "#E15759")))
-MARKERS = style.PREDICTOR_MARKERS
+MARKERS = paper.PREDICTOR_MARKERS
 NATIVE_MARKER = "*"
 FAMILY_LABELS = {
     "decision/joint/median": "Decision, joint (median model)",
