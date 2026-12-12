@@ -77,6 +77,27 @@ def predictor_settings_identity(settings):
     return digest({key: value for key, value in settings.items() if key != "output_phase"})
 
 
+# Exact Python types whose equal values always share one typed JSON (unlike 0.0 and -0.0).
+_MEMO_TYPES = (str, bool, int, type(None))
+
+
+def _typed_json(missing_as_none=False):
+    """A function returning `canonical_json(scalar(v))` (None for missing `v` if
+    `missing_as_none`), computed once per distinct (type, value) of the exact types above."""
+    memo = {}
+
+    def convert(v):
+        kind = type(v)
+        if kind in _MEMO_TYPES:
+            key = (kind, v)
+            if key not in memo:
+                memo[key] = None if missing_as_none and pd.isna(v) else canonical_json(scalar(v))
+            return memo[key]
+        return None if missing_as_none and pd.isna(v) else canonical_json(scalar(v))
+
+    return convert
+
+
 class FoldInput:
     """Train-only category vocabulary; no target encoding or text detection.
 
@@ -99,10 +120,11 @@ class FoldInput:
             )
         ]
         self.categorical_ = [c for c in x if c not in self.numeric_]
+        convert = _typed_json()
         self.vocabulary_ = {
             c: {
                 v: i
-                for i, v in enumerate(sorted({canonical_json(scalar(v)) for v in x[c].dropna()}))
+                for i, v in enumerate(sorted({convert(v) for v in x[c].dropna()}))
             }
             for c in self.categorical_
         }
@@ -128,19 +150,20 @@ class FoldInput:
                 out[c] = out[c].replace([np.inf, -np.inf], np.nan)
             elif strings:
                 # Typed JSON preserves the distinction between literal strings and missingness.
-                out[c] = x[c].map(lambda v: canonical_json(scalar(v)))
+                out[c] = x[c].map(_typed_json())
             elif categories:
                 vocabulary = list(self.vocabulary_[c])
-                values = x[c].map(lambda v: None if pd.isna(v) else canonical_json(scalar(v)))
+                values = x[c].map(_typed_json(missing_as_none=True))
                 out[c] = pd.Categorical(
                     values.where(values.isin(vocabulary)), categories=vocabulary
                 )
             else:
+                convert = _typed_json()
                 out[c] = (
                     x[c]
                     .map(
-                        lambda v, column=c: self.vocabulary_[column].get(
-                            canonical_json(scalar(v)), np.nan
+                        lambda v, column=c, convert=convert: self.vocabulary_[column].get(
+                            convert(v), np.nan
                         )
                     )
                     .astype(float)
@@ -220,7 +243,8 @@ class PredictorAdapter:
             encoded_y = y.to_numpy(dtype=float)
         else:
             mapping = {canonical_json(c): i for i, c in enumerate(self.metadata.classes)}
-            encoded_y = np.array([mapping[canonical_json(scalar(v))] for v in y])
+            convert = _typed_json()
+            encoded_y = np.array([mapping[convert(v)] for v in y])
             if set(encoded_y) != set(range(len(mapping))):
                 raise ValueError("Every class must be present in this training partition")
         self.model_ = self.backend_loader(self.model_id, task, self.settings, self.encoder_, len(x))

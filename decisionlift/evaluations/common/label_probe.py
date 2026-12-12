@@ -29,6 +29,7 @@ probe inline on the sampled rows. Numeric arrays only, no pickle.
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import io
 import json
@@ -58,6 +59,10 @@ REGRESSION_BINS = 9
 MAX_ITER = 10000  # L-BFGS stops earlier when it meets the convergence criterion.
 SOLVER_TOL = 1e-4
 VIEWS = ("per_column", "joint")
+# The last fitted block, keyed by every input its computation reads. With one text column the
+# joint block repeats the per-column block exactly (same rows, matrix, labels and stream), so
+# preparing both views in one process fits it once. Holds probabilities and one model only.
+_BLOCK_MEMO = {}
 
 
 def output_width(task_type, classes):
@@ -107,14 +112,30 @@ class _Prior:
         return np.tile(self.p, (len(x), 1))
 
 
-def _fit(x, labels, n_outputs, c, seed, convergence=None):
+def _prepare(x, seed):
+    """The pipeline's imputer and scaler fitted on `x`, with `x` transformed exactly as
+    `Pipeline.fit` passes it to the classifier. Both steps are independent of C."""
+    steps = _pipeline(C_GRID[0], seed)[:-1]
+    return steps, steps.fit_transform(x)
+
+
+def _fit(x, labels, n_outputs, c, seed, convergence=None, prepared=None):
+    """`prepared` (from `_prepare` on these rows) reuses the C-independent preprocessing
+    across a C grid; the classifier then receives the identical transformed matrix."""
     if len(np.unique(labels)) < 2:
         return _Prior(labels, n_outputs)
     started = time.monotonic()
+    if prepared is not None:
+        x = prepared[1]
     with warnings.catch_warnings():
         warnings.simplefilter("error", ConvergenceWarning)
         try:
-            model = _pipeline(c, seed).fit(x, labels)
+            if prepared is None:
+                model = _pipeline(c, seed).fit(x, labels)
+            else:
+                model = _pipeline(c, seed)
+                model.steps[:-1] = prepared[0].steps
+                model[-1].fit(x, labels)
         except ConvergenceWarning as exc:
             raise RuntimeError(
                 f"Supervised probe failed to converge (C={c}, {len(labels)} training rows, "
@@ -129,11 +150,12 @@ def _fit(x, labels, n_outputs, c, seed, convergence=None):
     return model
 
 
-def _predict(model, x, n_outputs):
+def _predict(model, x, n_outputs, *, transformed=False):
+    """`transformed`: `x` already passed through the model's fitted imputer and scaler."""
     if isinstance(model, _Prior):
         return model.predict(x)
     full = np.zeros((len(x), n_outputs))
-    full[:, model.classes_] = model.predict_proba(x)
+    full[:, model.classes_] = (model[-1] if transformed else model).predict_proba(x)
     return full
 
 
@@ -184,13 +206,41 @@ class SupervisedProbe:
             else:
                 fit_labels, validation_labels = labels[a], labels[t]
             partitions.append((a, t, fit_labels, validation_labels))
+        # Partition-major order: the C-independent imputer/scaler of each inner partition is
+        # fitted once and reused for every C (identical classifier inputs and scores).
+        scores = {c: [] for c in self.c_grid}
+        for a, t, fit_labels, validation_labels in partitions:
+            prepared = validation = None
+            if len(np.unique(fit_labels)) >= 2:
+                prepared = _prepare(matrix[a], self.seed)
+                validation = prepared[0].transform(matrix[t])
+            for c in self.c_grid:
+                model = _fit(matrix[a] if prepared is None else None, fit_labels, self.n_outputs, c,
+                             self.seed, convergence, prepared=prepared)
+                predicted = (_predict(model, matrix[t], self.n_outputs) if prepared is None
+                             else _predict(model, validation, self.n_outputs, transformed=True))
+                scores[c].append(_log_loss(validation_labels, predicted))
         for c in self.c_grid:
-            scores = []
-            for a, t, fit_labels, validation_labels in partitions:
-                model = _fit(matrix[a], fit_labels, self.n_outputs, c, self.seed, convergence)
-                scores.append(_log_loss(validation_labels, _predict(model, matrix[t], self.n_outputs)))
-            losses[c] = float(np.mean(scores))
+            losses[c] = float(np.mean(scores[c]))
         return min(self.c_grid, key=lambda c: (losses[c], c)), losses
+
+    def _block_key(self, matrix, present, targets, stream):
+        """Digest of everything a fitted block depends on (not its name or row labels)."""
+        if self.task_type == "regression":
+            target_values = np.asarray(targets, dtype=float)
+        else:
+            target_values = np.asarray(encode_target(targets, self.task_type, self.classes), dtype=np.int64)
+        h = hashlib.sha256()
+        h.update(canonical_json({
+            "shape": list(matrix.shape), "dtype": str(matrix.dtype), "stream": stream,
+            "seed": self.seed, "task_type": self.task_type, "n_outputs": self.n_outputs,
+            "classes": [canonical_json(scalar(c)) for c in self.classes], "c_grid": list(self.c_grid),
+            "inner_folds": self.inner_folds, "crossfit_folds": self.crossfit_folds,
+            "regression_bins": REGRESSION_BINS, "max_iter": MAX_ITER, "tol": SOLVER_TOL,
+        }).encode("utf-8"))
+        for array in (present, target_values, matrix):
+            h.update(np.ascontiguousarray(array).tobytes())
+        return h.hexdigest()
 
     def fit_transform(self, x, y, *, block_index=None):
         """Cross-fitted features for the training rows; keeps full-training models."""
@@ -214,6 +264,14 @@ class SupervisedProbe:
                     values[present] = model.predict(matrix)
                 self.models_.append(model)
                 diagnostic["selected_C"] = None
+            elif (reused := _BLOCK_MEMO.get(
+                    key := self._block_key(matrix, present, targets, self.seed + 7919 * b))) is not None:
+                crossfit, model, evidence = reused
+                logging.getLogger(__name__).info("block %s repeats the previous fitted block", name)
+                values[present] = crossfit
+                self.models_.append(model)
+                diagnostic = copy.deepcopy(evidence)
+                diagnostic["block"] = name
             else:
                 stream = self.seed + 7919 * b
                 edges = regression_bins(targets) if self.task_type == "regression" else None
@@ -241,6 +299,8 @@ class SupervisedProbe:
                 self.models_.append(_fit(matrix, labels, self.n_outputs, chosen, self.seed, convergence))
                 diagnostic.update(selected_C=chosen, inner_log_loss={str(k): v for k, v in losses.items()},
                                   crossfit_selected_C=part_c)
+                _BLOCK_MEMO.clear()
+                _BLOCK_MEMO[key] = (crossfit, self.models_[-1], copy.deepcopy(diagnostic))
             self.diagnostics_.append(diagnostic)
             out.update(self._output(name, values))
         self.training_rows_ = set(x.index)
