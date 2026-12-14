@@ -184,6 +184,21 @@ def model_profile(cfg):
     return profile[profile.provider.isin(cfg["comparison"]["providers"])].reset_index(drop=True)
 
 
+def require_complete_roster(result, cfg):
+    """Publish only when every configured model has every block, as the shard path requires.
+
+    `complete_providers_only` lets the comparison drop incomplete models, so consensus would
+    cover the ready subset while the export records the whole cohort (`_cohort_metadata`).
+    """
+    inventory = result.table("inventory")
+    status = inventory.get("status", pd.Series(dtype=object))
+    provider = inventory.get("provider", pd.Series(dtype=object))
+    incomplete = set(provider[status.ne("available")]) | (
+        set(cfg["comparison"]["providers"]) - set(provider[status.eq("available")]))
+    if incomplete:
+        raise ValueError(f"A1 publication needs the complete roster; incomplete: {sorted(incomplete)}")
+
+
 def build(*, cohort=None):
     study_export.require_mindwell_cpu("A1 outputs")
     cfg = report_config(cohort)
@@ -193,6 +208,7 @@ def build(*, cohort=None):
         result = compare_saved_features(cfg, workers=int(os.environ.get("SLURM_CPUS_PER_TASK", 1)))
         if result.table("pairs").empty:
             raise ValueError("At least two complete published providers are required for A1")
+        require_complete_roster(result, cfg)
         inspect_cases(result)
         result.frames["peer_majority"] = [peer_majority_agreement(result)]
         quality, reliability = direct_scores(cfg=cfg)

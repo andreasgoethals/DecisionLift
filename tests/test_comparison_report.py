@@ -67,6 +67,8 @@ def test_cpu_publication_binds_large_rows_to_report(tmp_path, monkeypatch):
     result = Comparison()
     result.add("pairs", {"agreement": 1.0})
     result.add("row_diagnostics", {"status": "missing_text"})
+    for provider in cfg["comparison"]["providers"]:
+        result.add("inventory", {"provider": provider, "status": "available"})
     root = tmp_path / "gpfs"
     target = root / "comparison.zip"
     monkeypatch.setattr(reports.paths, "on_cluster", lambda: True)
@@ -153,3 +155,22 @@ def test_a1_identity_uses_only_the_selected_model_versions(tmp_path, monkeypatch
     _, meta = reports.read_report(first, target)
     assert meta["decision_model_versions"] == first["decision_model_versions"]
     assert meta["roster_sha256"] == digest(first["decision_model_versions"])
+
+
+def test_non_sharded_publication_refuses_a_reduced_roster(tmp_path, monkeypatch):
+    """Consensus over the ready subset must not be published under the full cohort's metadata."""
+    cfg = reports.report_config()
+    providers = cfg["comparison"]["providers"]
+    result = Comparison()
+    result.add("pairs", {"agreement": 1.0})
+    for i, provider in enumerate(providers):
+        result.add("inventory", {"dataset_id": "d", "provider": provider, "representation": "joint",
+                                 "status": "provider_incomplete" if i == 0 else "available"})
+    target = tmp_path / "comparison.zip"
+    monkeypatch.setattr(reports.study_export, "require_mindwell_cpu", lambda _: None)
+    monkeypatch.setattr(reports, "report_path", lambda *a: target)
+    monkeypatch.setattr(reports, "compare_saved_features", lambda cfg, workers: result)
+    monkeypatch.setattr(reports, "direct_scores", lambda **_: pytest.fail("Published a reduced roster"))
+    with pytest.raises(ValueError, match=f"incomplete.*{providers[0]}"):
+        reports.build()
+    assert not target.exists()
