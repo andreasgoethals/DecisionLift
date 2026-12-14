@@ -411,6 +411,7 @@ def export_responses(store: Path, out_dir: Path, *, components=None, limit: int 
     `identity.json` (the stored manifest) and `MANIFEST.json`. Returns one row per export.
     """
     wanted = set(components) if components is not None else None
+    pinned = (release or {}).get("indexed_blocks")
     exported = []
     if limit is not None and limit < 0:
         raise ValueError("The export limit must be nonnegative")
@@ -420,6 +421,8 @@ def export_responses(store: Path, out_dir: Path, *, components=None, limit: int 
             return []
         rows = db.execute("SELECT artifact_id, manifest_json FROM feature_artifacts ORDER BY artifact_id")
         for artifact_id, manifest in rows:
+            if pinned is not None and artifact_id not in pinned:
+                continue
             identity = json.loads(manifest).get("identity", {})
             provider = identity.get("provider")
             if wanted is not None and provider not in wanted:
@@ -442,10 +445,14 @@ def export_responses(store: Path, out_dir: Path, *, components=None, limit: int 
                     pd.read_parquet(io.BytesIO(payload))
             folder = (Path(out_dir) / _part(provider, "component") / _part(identity["dataset_id"], "dataset")
                       / f"{_part(identity.get('representation') or 'all', 'representation')}__{_part(artifact_id, 'artifact')[:16]}")
+            row = {"artifact_id": artifact_id, "component": provider, "dataset": identity["dataset_id"],
+                   "representation": identity.get("representation"), "folder": str(folder),
+                   "revision": identity.get("version"), "rows": source.get("row_count"),
+                   "features_sha256": source["sha256"]["features.parquet"],
+                   "requests_sha256": source["sha256"]["requests.parquet"]}
+            if pinned is not None and {**row, "folder": folder.relative_to(out_dir).as_posix()} != pinned[artifact_id]:
+                raise ValueError(f"{artifact_id}: source differs from the published identity")
+            relative_member(out_dir, folder.relative_to(out_dir).as_posix())
             _publish_response(folder, source, tables, Path(out_dir))
-            exported.append({"artifact_id": artifact_id, "component": provider, "dataset": identity["dataset_id"],
-                             "representation": identity.get("representation"), "folder": str(folder),
-                             "revision": identity.get("version"), "rows": source.get("row_count"),
-                             "features_sha256": source["sha256"]["features.parquet"],
-                             "requests_sha256": source["sha256"]["requests.parquet"]})
+            exported.append(row)
     return exported

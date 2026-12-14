@@ -116,6 +116,26 @@ def test_response_release_extends_one_model_without_rewriting_the_first(tmp_path
     assert not (out / "response-index.json").exists()
     assert all(p.parent == out / ".locks" for p in out.rglob("*.lock"))
     assert response_release.verify_response_release(store.response_index_path("toy", tmp_path), out) == 4
+    # A clean checkout has the tracked index but no bulky Parquet files. Recreate only
+    # the participant requested, without rewriting the index or running a model.
+    index = store.response_index_path("toy", tmp_path)
+    original = index.read_bytes()
+    copy = tmp_path / "second-machine"
+    response_release.export_suite(suite, tmp_path, copy, tmp_path, components=["first"])
+    assert index.read_bytes() == original and not (copy / "extra").exists()
+    selection = dict(component="first", dataset="dataset", representation="joint")
+    frame = response_release.load_features(index, copy, row_ids=["r"], **selection)
+    assert frame.loc["r", "p"] == .35 and frame.attrs["decisionlift"]["revision"] == "v1"
+    for bad in (["other"], ["r", "r"], []):
+        with pytest.raises(ValueError, match="row_ids"):
+            response_release.load_features(index, copy, row_ids=bad, **selection)
+    block = next(copy.rglob("joint__*/features.parquet"))
+    block.write_bytes(b"damaged")
+    with pytest.raises(ValueError, match="invalid response"):
+        response_release.export_suite(suite, tmp_path, copy, tmp_path, components=["first"])
+    assert block.read_bytes() == b"damaged"
+    with pytest.raises(ValueError, match="invalid response"):
+        response_release.load_features(index, copy, **selection)
     with sqlite3.connect(database) as db:
         db.execute("DELETE FROM feature_artifacts WHERE artifact_id=?", (artifacts.sha256_bytes(b"firstjoint"),))
     with pytest.raises(ValueError, match="source differs"):
@@ -354,6 +374,7 @@ def test_publisher_modules_can_import_siblings_without_changing_sys_path(tmp_pat
 
 def test_external_predictor_identity_covers_builder_and_runtime():
     from dataclasses import replace
+
     from decisionlift.models.predictors import linear
     from decisionlift.models.predictors._spec import PredictorPlugin
 
@@ -368,6 +389,7 @@ def test_external_predictor_identity_covers_builder_and_runtime():
 
 def test_external_evaluation_without_yaml_has_an_unversioned_preview():
     from dataclasses import replace
+
     from decisionlift.core.spec import EvaluationSpec
 
     plugin = EvaluationSpec(name="example_external_no_yaml", group="B", title="Example", selects=())

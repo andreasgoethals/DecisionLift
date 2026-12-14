@@ -8,35 +8,86 @@ from decisionlift.core.utils.locking import file_lock
 from decisionlift.results import artifacts, store
 
 
-def verify_response_release(index: Path, directory: Path, *, components=None) -> int:
-    """Verify every file against the portable index without SQLite, model weights or raw rows."""
+def _index(index):
     doc = json.loads(Path(index).read_text(encoding="utf-8"))
     if doc.get("schema") != "decisionlift.response-index/1":
         raise ValueError("Unknown response index schema")
+    return doc
+
+
+def _verified_block(suite, root, row):
+    key = row["component"], row["dataset"], row["representation"]
+    folder = artifacts.relative_member(root, row["folder"])
+    required = {artifacts.MANIFEST, "features.parquet", "requests.parquet", "identity.json"}
+    if (key[2] not in {"joint", "per_column"} or not folder.is_dir()
+            or {f.name for f in folder.iterdir()} != required
+            or any((folder / f).is_symlink() for f in required)
+            or artifacts.verify_manifest(folder)):
+        raise ValueError(f"{key}: incomplete or invalid response directory")
+    meta = json.loads((folder / "identity.json").read_text(encoding="utf-8"))
+    if (meta["schema"] != "decisionlift.responses/1" or meta["suite"] != suite
+            or (meta["component"], meta["dataset"], meta["representation"]) != key
+            or (meta["artifact_id"], meta["revision"], meta["row_count"]) !=
+               (row["artifact_id"], row["revision"], row["rows"])):
+        raise ValueError(f"{key}: source identity differs from the release index")
+    # verify_manifest just hashed the files. Bind those hashes to the independent release.
+    manifest = json.loads((folder / artifacts.MANIFEST).read_text(encoding="utf-8"))
+    for table in ("features", "requests"):
+        filename = table + ".parquet"
+        if not (meta["sha256"][filename] == row[table + "_sha256"] == manifest["files"][filename]["sha256"]):
+            raise ValueError(f"{key}: {table} checksum differs from the release index")
+    return folder, meta
+
+
+def load_features(index: Path, directory: Path, *, component: str, dataset: str,
+                  representation: str, row_ids=None):
+    """Read one verified block as a DataFrame keyed by row_id, without any inference.
+
+    Only this block needs to be installed. If provided, row_ids must be an exact permutation
+    of the released identifiers. Missing text stays missing. The portable identity, including
+    class order and model revision, is available in frame.attrs["decisionlift"].
+    """
+    import pandas as pd
+
+    doc = _index(index)
+    rows = [r for r in doc["artifacts"] if (r["component"], r["dataset"], r["representation"])
+            == (component, dataset, representation)]
+    if len(rows) != 1:
+        raise ValueError("Expected one indexed response block for the selected component, dataset and view")
+    folder, meta = _verified_block(doc["suite"], directory, rows[0])
+    frame = pd.read_parquet(folder / "features.parquet")
+    if (list(frame.columns) != ["row_id", *meta["feature_columns"]] or len(frame) != meta["row_count"]
+            or not frame.columns.is_unique or frame["row_id"].isna().any()
+            or any(not pd.api.types.is_numeric_dtype(frame[c]) for c in meta["feature_columns"])):
+        raise ValueError("Released feature schema or row identities differ from the manifest")
+    frame = frame.set_index("row_id", verify_integrity=True)
+    if row_ids is not None:
+        requested = pd.Index(row_ids, name="row_id")
+        if (not requested.is_unique or len(requested) != len(frame)
+                or not requested.isin(frame.index).all()):
+            raise ValueError("row_ids must match the released rows exactly, without duplicates")
+        frame = frame.loc[requested]
+    frame.attrs["decisionlift"] = meta
+    return frame
+
+
+def verify_response_release(index: Path, directory: Path, *, components=None) -> int:
+    """Verify every file against the portable index without SQLite, model weights or raw rows."""
+    doc = _index(index)
     components = None if components is None else set(components)
     if components == set():
-        return 0
+        raise ValueError("Select at least one component to verify")
     root = Path(directory).resolve()
-    seen = set()
+    seen, revisions, counts = set(), {}, {}
     for row in doc["artifacts"]:
         if components and row["component"] not in components:
             continue
         key = row["component"], row["dataset"], row["representation"]
-        folder = (root / row["folder"]).resolve()
-        if (key in seen or key[2] not in {"joint", "per_column"} or not folder.is_relative_to(root)
-                or not folder.is_dir() or artifacts.verify_manifest(folder)):
-            raise ValueError(f"{key}: incomplete, repeated or invalid response directory")
+        if (key in seen or revisions.setdefault(key[0], row["revision"]) != row["revision"]
+                or counts.setdefault(key[1], row["rows"]) != row["rows"]):
+            raise ValueError(f"{key}: repeated or inconsistent response block")
+        _verified_block(doc["suite"], root, row)
         seen.add(key)
-        meta = json.loads((folder / "identity.json").read_text(encoding="utf-8"))
-        if (meta["schema"] != "decisionlift.responses/1" or meta["suite"] != doc["suite"]
-                or (meta["component"], meta["dataset"], meta["representation"]) != key
-                or (meta["artifact_id"], meta["revision"], meta["row_count"]) !=
-                   (row["artifact_id"], row["revision"], row["rows"])):
-            raise ValueError(f"{key}: source identity differs from the release index")
-        for table in ("features", "requests"):
-            filename = table + ".parquet"
-            if not (meta["sha256"][filename] == row[table + "_sha256"] == artifacts.sha256_file(folder / filename)):
-                raise ValueError(f"{key}: {table} checksum differs from the release index")
     models, datasets = {k[0] for k in seen}, {k[1] for k in seen}
     if (len(models), len(datasets)) != (len(components) if components else doc["models"], doc["datasets"]) or (
         not seen or len(seen) != len(models) * len(datasets) * 2
@@ -95,7 +146,18 @@ def export_suite(suite, records: Path, destination: Path, databases: Path, *, co
         if retained:
             for dataset in suite.datasets:
                 db = Path(databases) / (dataset + ".sqlite3")
+                # Git carries the index, while new checkouts have no bulk Parquet files.
+                # Reconstruct only absent blocks, using the exact indexed IDs and hashes.
+                # A damaged or changed existing block must fail verification, never be replaced.
+                absent = {}
+                for model in retained:
+                    for view in ("joint", "per_column"):
+                        row = prior[model][dataset, view]
+                        if not artifacts.relative_member(destination, row["folder"]).exists():
+                            absent[row["artifact_id"]] = row
                 if not db.is_file():
+                    if absent:
+                        raise FileNotFoundError(f"Missing indexed blocks and source store: {db}")
                     continue
                 identities = {(r["provider"], r["representation"], r["artifact_id"], r["version"])
                               for r in artifacts.response_artifacts(db) if r["dataset"] == dataset}
@@ -104,9 +166,13 @@ def export_suite(suite, records: Path, destination: Path, databases: Path, *, co
                         row = prior[model][dataset, view]
                         if (model, view, row["artifact_id"], row["revision"]) not in identities:
                             raise ValueError(f"{model}/{dataset}/{view}: source differs from the published identity")
+                if absent:
+                    artifacts.export_responses(db, destination, components=retained, release={
+                        "suite": suite.name, "dataset": dataset, "revisions": revisions,
+                        "indexed_blocks": absent})
+            verify_response_release(index, destination, components=retained)
         new = expected.keys() - prior.keys()
         if not new:
-            verify_response_release(index, destination, components=wanted or set(expected))
             return old
         for dataset in suite.datasets:
             db = Path(databases) / (dataset + ".sqlite3")
