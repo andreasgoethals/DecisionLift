@@ -573,7 +573,8 @@ def _write_prediction_artifact(spec, outer, metadata, phase, model_id, fold, pos
         root, frame, evaluation=spec.get("evaluation", phase), component=spec["component"],
         component_kind=spec["component_kind"], dataset=metadata.dataset_id, arm=spec["arm"],
         predictor=model_id, fold=fold, task_type=metadata.task_type, class_order=list(metadata.classes),
-        positive_class=positive, variant=spec.get("variant"), extra=provenance, exist_ok=True)
+        positive_class=positive, variant=spec.get("variant"), extra=provenance, exist_ok=True,
+        packed=paths.on_cluster())
 
 
 def _attribution_predict(task_type, classes):

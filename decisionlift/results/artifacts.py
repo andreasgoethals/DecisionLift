@@ -7,6 +7,9 @@ computed (`decisionlift.results.scoring`), so a published prediction never carri
     <root>/<evaluation>/<component>/<dataset>/<arm>[__<variant>]/<predictor>/fold_<k>.parquet
     <root>/<evaluation>/<component>/<dataset>/<arm>[__<variant>]/<predictor>/MANIFEST.json
 
+Cluster runs store these same Parquet bytes and hashes in `predictions.sqlite3` at the dataset
+level. All readers use logical fold paths. `export_prediction_cell` materializes standalone files.
+
 Columns: `row_id`, then `prediction` (regression) or `p_c000`, `p_c001`, ... in the recorded
 class order. The Parquet schema metadata (`decisionlift`) records the evaluation, component,
 dataset, arm, variant, predictor, fold, task type, class order and positive class.
@@ -34,6 +37,7 @@ import pandas as pd
 from decisionlift.core.utils.files import atomic_replace, atomic_text
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest
+from decisionlift.results import packed_predictions as packs
 
 MANIFEST = "MANIFEST.json"
 MANIFEST_SCHEMA = "decisionlift.artifact-manifest/1"
@@ -306,8 +310,8 @@ def relative_member(root, name):
 def write_predictions(root: Path, frame: pd.DataFrame, *, evaluation: str, component: str,
                       component_kind: str, dataset: str, arm: str, predictor: str, fold: int,
                       task_type: str, class_order=(), positive_class=None, variant: str | None = None,
-                      extra: dict | None = None, exist_ok: bool = False) -> Path:
-    """Write one fold's out-of-fold predictions (no labels) and refresh the folder manifest.
+                      extra: dict | None = None, exist_ok: bool = False, packed: bool = False) -> Path:
+    """Publish label-free predictions and return their logical path in either storage layout.
 
     Artifacts are immutable: an existing file is accepted only with `exist_ok` and only when it
     holds exactly the same rows and predictions (a resumed fold); anything else is refused.
@@ -347,18 +351,26 @@ def write_predictions(root: Path, frame: pd.DataFrame, *, evaluation: str, compo
     table = pa.Table.from_pandas(frame, preserve_index=False)
     table = table.replace_schema_metadata({**(table.schema.metadata or {}),
                                            METADATA_KEY: json.dumps(metadata, sort_keys=True).encode()})
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # One hidden lock folder per artifact root keeps lock files out of the published cells.
-    relative = path.parent.relative_to(Path(root)).as_posix()
+    # Both layouts share a lock. Concurrent predictors can publish into the same cell.
+    relative = path.parents[2].relative_to(Path(root)).as_posix()
     lock = Path(root) / ".locks" / (hashlib.sha256(relative.encode()).hexdigest() + ".lock")
     with file_lock(lock):
-        if path.exists():
+        compact = packs.get(path, resuming=packed)
+        if path.exists() or compact is not None:
             stored, recorded = read_predictions(path)
             # Preserve the checksum of an older, identical publication without execution metadata.
             compare = metadata if "execution" in recorded else {k: v for k, v in metadata.items() if k != "execution"}
             if not (exist_ok and recorded == compare and stored.equals(frame.reset_index(drop=True))):
                 raise FileExistsError(f"Immutable prediction artifact already exists: {path}")
+            if compact is not None:
+                return path
+        elif packed:
+            data = io.BytesIO()
+            pq.write_table(table, data)
+            packs.put(path, data.getvalue())
+            return path
         else:
+            path.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".pending", delete=False) as handle:
                 temporary = Path(handle.name)
             try:
@@ -371,10 +383,20 @@ def write_predictions(root: Path, frame: pd.DataFrame, *, evaluation: str, compo
     return path
 
 
+def prediction_bytes(path: Path) -> bytes:
+    path = Path(path)
+    data = packs.get(path)
+    return path.read_bytes() if data is None else data
+
+
+def prediction_checksum(path: Path) -> str:
+    return sha256_bytes(prediction_bytes(path))
+
+
 def read_predictions(path: Path) -> tuple[pd.DataFrame, dict]:
     import pyarrow.parquet as pq
 
-    table = pq.ParquetFile(path).read()
+    table = pq.ParquetFile(io.BytesIO(prediction_bytes(path))).read()
     raw = (table.schema.metadata or {}).get(METADATA_KEY)
     if raw is None:
         raise ValueError(f"{path} is not a DecisionLift prediction artifact")
@@ -389,7 +411,43 @@ def read_predictions(path: Path) -> tuple[pd.DataFrame, dict]:
 
 
 def prediction_files(root: Path) -> list[Path]:
-    return sorted(Path(root).rglob("fold_*.parquet")) if Path(root).is_dir() else []
+    root = Path(root)
+    files = set(root.rglob("fold_*.parquet"))
+    for db in root.rglob(packs.NAME):
+        for path in packs.members(db):
+            if path in files:
+                raise ValueError(f"Duplicate loose and packed prediction: {path}")
+            files.add(path)
+    return sorted(files)
+
+
+def export_prediction_cell(root: Path, destination: Path, *, evaluation: str, component: str, dataset: str) -> Path:
+    """Materialize one completed cell as ordinary Parquet files under a fresh destination cell."""
+    cell = prediction_cell(root, evaluation, component, dataset)
+    target = prediction_cell(destination, evaluation, component, dataset)
+    if target.exists():
+        raise FileExistsError(target)
+    files = prediction_files(cell)
+    if not files:
+        raise FileNotFoundError(cell)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        staged = Path(tmp) / "cell"
+        folders = set()
+        for path in files:
+            if path.parents[2] != cell or path.is_symlink() or not path.resolve().is_relative_to(cell.resolve()):
+                raise ValueError(f"Unexpected prediction layout: {path}")
+            out = staged / path.relative_to(cell)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(prediction_bytes(path))
+            _, metadata = read_predictions(out)
+            if (metadata["evaluation"], metadata["component"], metadata["dataset"]) != (evaluation, component, dataset):
+                raise ValueError(f"Unexpected prediction identity: {path}")
+            folders.add(out.parent)
+        for folder in folders:
+            write_manifest(folder)
+        staged.rename(target)
+    return target
 
 
 def _jsonable(value):

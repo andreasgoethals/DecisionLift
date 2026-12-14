@@ -188,7 +188,7 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
                 raise ValueError(f"{path}: class order differs from the dataset")
             kinds.add(metadata["component_kind"])
             relative = path.relative_to(root).as_posix()
-            checksum = artifacts.sha256_file(path)
+            checksum = artifacts.prediction_checksum(path)
             checksums[relative] = checksum
             executions[metadata.get("fold_recipe_id") or relative] = metadata.get("execution") or {}
             value = score(frame, y, metadata)
@@ -258,7 +258,7 @@ def recompute(record: ScoreRecord, root: Path, *, labels=dataset_labels, test_fo
             for fold in configuration.per_fold:
                 name = fold["artifact"]
                 path = artifacts.relative_member(root, name)
-                checksum = artifacts.sha256_file(path)
+                checksum = artifacts.prediction_checksum(path)
                 if checksum != fold["sha256"] or checksum != record.provenance.artifact_checksums.get(name):
                     raise ValueError("artifact checksum differs")
                 frame, meta = artifacts.read_predictions(path)

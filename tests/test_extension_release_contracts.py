@@ -289,18 +289,45 @@ def test_portable_evidence_verifies_after_moving_only_the_bundle(tmp_path, monke
     assert cli._checksum_problems(record, {}, required=True, evidence=evidence) == ([], 1)
 
 
-def test_variant_names_never_overwrite_another_recipe(tmp_path):
+@pytest.mark.parametrize("packed", [False, True])
+def test_variant_names_never_overwrite_another_recipe(tmp_path, packed):
     frame = pd.DataFrame({"row_id": ["r"], "prediction": [.3]})
     common = dict(evaluation="B1", component="d", component_kind="decision", dataset="set",
                   predictor="p", fold=0, task_type="regression")
     keys = [("joint", "per_column/32"), ("joint", "per_column-32"), ("joint__x", None), ("joint", "x"), ("Joint", None), ("joint", None)]
-    files = [artifacts.write_predictions(tmp_path, frame, arm=a, variant=v, **common) for a, v in keys]
+    files = [artifacts.write_predictions(tmp_path, frame, arm=a, variant=v, packed=packed, **common) for a, v in keys]
     assert len({str(p).casefold() for p in files}) == len(keys)
     for (arm, variant), path in zip(keys, files, strict=True):
         stored, meta = artifacts.read_predictions(path)
         assert meta["schema"] == artifacts.PREDICTION_SCHEMA
         assert (meta["arm"], meta["variant"]) == (arm, variant)
         np.testing.assert_equal(stored.prediction.to_numpy(), frame.prediction.to_numpy())
+
+
+def test_mixed_legacy_and_compact_predictions_share_one_logical_inventory(tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    frame = pd.DataFrame({"row_id": ["r"], "prediction": [.3]})
+    common = dict(evaluation="B1", component="d", component_kind="decision", dataset="set",
+                  arm="joint", predictor="p", task_type="regression")
+    loose = artifacts.write_predictions(tmp_path, frame, fold=0, **common)
+    assert artifacts.write_predictions(tmp_path, frame, fold=0, packed=True, exist_ok=True, **common) == loose
+    (loose.parents[2] / "predictions.sqlite3").touch()  # Killed before the first transaction committed.
+    member = artifacts.write_predictions(tmp_path, frame, fold=1, packed=True, **common)
+    assert artifacts.write_predictions(tmp_path, frame, fold=1, exist_ok=True, **common) == member
+    assert artifacts.prediction_files(tmp_path) == [loose, member]
+    assert len(list(tmp_path.rglob("*.lock"))) == 1
+    member.write_bytes(artifacts.prediction_bytes(member))
+    with pytest.raises(ValueError, match="Duplicate"):
+        artifacts.prediction_files(tmp_path)
+    with pytest.raises(ValueError, match="Duplicate"):
+        artifacts.read_predictions(member)
+    member.unlink()
+    with closing(sqlite3.connect(member.parents[2] / "predictions.sqlite3")) as db, db:
+        db.execute("UPDATE folds SET member='../escape/fold_1.parquet'")
+    with pytest.raises(ValueError, match="Invalid prediction member"):
+        artifacts.prediction_files(tmp_path)
 
 
 def test_an_external_a2_intervention_changes_only_its_declared_field(monkeypatch):

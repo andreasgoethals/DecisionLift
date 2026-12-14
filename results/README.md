@@ -27,10 +27,13 @@ block = load_features(
     dataset="BIN_TEXT_FAKE_JOB_POSTING",
     representation="joint",
 )
-print(block.shape, block.attrs["decisionlift"]["class_labels"])
+study_inputs = block.loc[:, [c for c in block if c.rsplit("__", 1)[-1].startswith("p_")]]
+print(study_inputs.shape, block.attrs["decisionlift"]["class_labels"])
 ```
 
 `features.parquet` stores numerical features indexed by `row_id`. `requests.parquet` maps each row and field group to a request key and status. Repeated inputs can share an answer. Missing text remains missing. `identity.json` records the input fingerprint, class order, feature columns, model revision and settings digest. `MANIFEST.json` checks the directory contents. The trusted index independently checks both Parquet payloads and the metadata.
+
+The reader returns the complete stored block. The primary study uses the probability columns selected above. Each binary request contributes one probability, each multiclass request one per class and each regression request nine probabilities on the ordered scale. Multiclass and regression blocks also retain confidence. Regression blocks retain the expected direction. These extra columns support diagnostics and stay outside the primary input view.
 
 When joining a verified dataset, pass `data_identity=dataset.source["data_identity"]` and `row_ids` with the complete original row IDs in the desired order. A reordered view must carry its original IDs. Row positions recreated after sorting cannot be validated by matching counts. The loader rejects different fingerprints, missing IDs and duplicates. Older indices without a metadata digest cannot establish a dataset fingerprint.
 
@@ -58,9 +61,31 @@ The storage adapter resolves the durable root. On VSC, use the project's GPFS PR
 | `checkpoints/predictors/` | Task-specific predictor checkpoints under the registered recipe |
 | `output/B/<phase>/results/evaluation/<dataset>.sqlite3` | Fold recipes, completion markers, metrics and prediction payloads |
 
-Stage weights once on a connected CPU host with `python -m decisionlift.features.extraction.checkpoints --provider NAME`. Add `--verify` for an offline check of installed files, base revision, tokenizer and runtime assets. The staging lock serialises concurrent requests. A sealed checkpoint is verified before reuse. A mismatched revision needs a separate versioned installation. Preserve the old checkpoint for any active or reproducible run. Hosted models pin their service version and need no local weights.
+Stage weights once on a connected CPU host with `python -m decisionlift.features.extraction.checkpoints --provider NAME`. Add `--verify` for an offline check of installed files, base revision, tokenizer and runtime assets. The staging lock serialises concurrent requests. A sealed checkpoint is verified before reuse. Original adapter manifests pin the base by its exact revision and all file digests. New manifests also record its model name. A mismatched revision needs a separate versioned installation. Preserve the old checkpoint for any active or reproducible run. Hosted models pin their service version and need no local weights.
 
-Share the index and approved numeric blocks, not the working databases. Working stores may contain input text, outcomes, local paths and run history. The portable response format excludes raw text, outcomes and structured predictors. Check dataset and model terms before distributing derived features. Keep credentials, caches and weights outside the bundle. A collaborator can use a reviewed block directly or obtain the pinned weights under the applicable licence to repeat inference.
+Share the index and approved numeric blocks. Keep working databases private. Working stores may contain input text, outcomes, local paths and run history. The portable response format excludes raw text, outcomes and structured predictors. Check dataset and model terms before distributing derived features. Keep credentials, caches and weights outside the bundle. A collaborator can use a reviewed block directly or obtain the pinned weights under the applicable licence to repeat inference.
+
+## Reusing held-out predictions
+
+The private evaluation store includes outcomes. For scoring and exchange, each outer fold also produces a label-free Parquet table with the original row ID, predictions, class order, split identity and recipe metadata. A score record names the logical path and the SHA-256 of those exact Parquet bytes.
+
+On VSC the path starts at `output/B/<phase>/results/predictions/` on GPFS PROJECT. For each evaluation, component and dataset, `predictions.sqlite3` contains the Parquet bytes and checksums for all arms, predictors and folds. This keeps the file count manageable. Local runs can keep loose Parquet files. The same readers handle both layouts and reject conflicting copies.
+
+To share one completed, verified cell, supply its three identifiers from the score record. The destination must be fresh. This writes standalone Parquet files and checksum manifests without running a model.
+
+```python
+from pathlib import Path
+from decisionlift.core.utils.paths import fold_predictions_dir
+from decisionlift.results.artifacts import export_prediction_cell
+
+export_prediction_cell(
+    fold_predictions_dir(record.evaluation), Path("share"),
+    evaluation=record.evaluation, component=record.component.name,
+    dataset=record.dataset.name,
+)
+```
+
+Include the matching score record and check the dataset terms. To recompute a metric, collaborators join their own matching labels by row ID. A subset can reproduce only the comparisons for which it has all required folds and arms.
 
 ## Records
 

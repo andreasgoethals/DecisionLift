@@ -37,7 +37,8 @@ def test_scores_follow_class_identity(classes, values):
     assert scoring.score(frame, pd.Series(values, index=ids).iloc[::-1], meta) == 1
 
 
-def test_concurrent_publication_resume_and_fail_closed_scoring(tmp_path):
+@pytest.mark.parametrize("packed", [False, True])
+def test_concurrent_publication_resume_and_fail_closed_scoring(tmp_path, packed):
     root, records = tmp_path / "pred", tmp_path / "scores"
     ids = [f"csv:{i}" for i in range(10)]
     labels = pd.Series(np.arange(10.), index=ids)
@@ -48,7 +49,7 @@ def test_concurrent_publication_resume_and_fail_closed_scoring(tmp_path):
         frame = pd.DataFrame({"row_id": ids[2*i:2*i+2], "prediction": [float(2*i), float(2*i+1)]})
         provenance = {"component_revision": "v1", "dataset_revision": "v1", "evaluation_version": 1,
                       **kwargs.pop("extra", {})}
-        return artifacts.write_predictions(root, frame, fold=i, **meta, extra=provenance, **kwargs)
+        return artifacts.write_predictions(root, frame, fold=i, **meta, extra=provenance, packed=packed, **kwargs)
     def score(folds=partitions):
         return scoring.score_artifacts(root, suite="toy", evaluation="B1", evaluation_version=1,
                                        revisions={"toy": "v1"}, dataset_revisions={"example": "v1"},
@@ -81,7 +82,23 @@ def test_concurrent_publication_resume_and_fail_closed_scoring(tmp_path):
     cfg = row.configurations[0]
     bad = replace(row, configurations=(replace(cfg, metrics={**cfg.metrics, "r2": 0.1}),))
     assert scoring.recompute(bad, root, labels=lambda _: labels, test_folds=lambda _: partitions)
-    path.write_bytes(b"damaged fixture")
+    exported = tmp_path / "standalone"
+    cell = dict(evaluation="B1", component="toy", dataset="example")
+    folder = artifacts.export_prediction_cell(root, exported, **cell)
+    with pytest.raises(FileExistsError):
+        artifacts.export_prediction_cell(root, exported, **cell)
+    assert len(artifacts.prediction_files(folder)) == 5
+    assert not artifacts.verify_manifest(folder / "decision" / "linear")
+    assert not scoring.recompute(row, exported, labels=lambda _: labels, test_folds=lambda _: partitions)
+    if packed:
+        import sqlite3
+        from contextlib import closing
+
+        assert not path.parent.exists()
+        with closing(sqlite3.connect(path.parents[2] / "predictions.sqlite3")) as db, db:
+            db.execute("UPDATE folds SET parquet=? WHERE member LIKE '%fold_4.parquet'", (b"damaged",))
+    else:
+        path.write_bytes(b"damaged fixture")
     assert scoring.recompute(row, root, labels=lambda _: labels, test_folds=lambda _: partitions)
 
 

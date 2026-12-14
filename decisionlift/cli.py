@@ -547,9 +547,14 @@ def reexecution_plan(root: Path, suite_name: str, component: str | None, artifac
         candidates[int(rng.integers(len(candidates)))]
     root_ = _default_artifacts(evaluation, artifacts_root)
     path = artifacts.relative_member(Path(root_), relative)
-    if path.is_file() and (not checksum or artifacts.sha256_file(path) != checksum):
-        raise ValueError("The sampled prediction artifact differs from its score record")
-    row_ids = sorted(artifacts.read_predictions(path)[0].row_id) if path.is_file() else []
+    try:
+        actual = artifacts.prediction_checksum(path)
+    except FileNotFoundError:
+        row_ids = []
+    else:
+        if not checksum or actual != checksum:
+            raise ValueError("The sampled prediction artifact differs from its score record")
+        row_ids = sorted(artifacts.read_predictions(path)[0].row_id)
     size = max(1, math.ceil(share * len(row_ids))) if row_ids else 0
     picked = sorted(rng.choice(row_ids, size=size, replace=False).tolist()) if size else []
     return {"seed": seed, "share": share, "evaluation": evaluation, "component": component_name,
