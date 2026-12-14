@@ -166,6 +166,6 @@ VSC uses DATA for Git and compact records, GPFS PROJECT for persistent inputs, s
 
 Prior work evaluates typed decisions on full table rows, and tab-jev already feeds Jev outputs to tabular predictors. This study isolates the contribution of text-derived decisions within fixed downstream predictors and examines how those decisions behave on common inputs. MulTaBench selected datasets on which supervised text adaptation added signal. The results describe this selected population. [Typed Decision Models on Tabular Data](https://arxiv.org/abs/2610.19536) · [tab-jev](https://github.com/edamame-labs/tab-jev) · [MulTaBench](https://arxiv.org/abs/2605.10616v3)
 
-The pinned [decision-model](dm-library/SYNTHESIS.md) and [tabular-model](tfm-library/SYNTHESIS.md) libraries document the research sources. Cite the software using [CITATION.cff](CITATION.cff). The [MIT licence](LICENSE) covers project code. Datasets, weights and vendored code retain their own licences.
+The optional research submodules contain study notes in `dm-library/SYNTHESIS.md` and `tfm-library/SYNTHESIS.md`. A standalone checkout runs without them. Cite the software using [CITATION.cff](CITATION.cff). The [MIT licence](LICENSE) covers project code. Datasets, weights and vendored code retain their own licences.
 
 DecisionLift follows the [research project template](https://github.com/andreasgoethals/0.-Template).

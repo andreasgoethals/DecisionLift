@@ -96,6 +96,8 @@ def test_public_readme_links_resolve_without_private_manuals():
 
 def test_sensitive_and_large_artifacts_are_ignored():
     examples = [
+        "AGENTS.md",
+        "CLAUDE.md",
         "docs/TEMPLATE.md",
         "docs/nested/new-manual.md",
         "data/raw/dataset/data.csv",

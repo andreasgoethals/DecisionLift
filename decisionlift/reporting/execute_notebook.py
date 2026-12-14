@@ -9,11 +9,6 @@ import time
 import traceback
 from pathlib import Path
 
-import nbformat
-from jupyter_client import AsyncKernelManager
-from jupyter_client.kernelspec import KernelSpec, KernelSpecManager
-from nbclient import NotebookClient
-
 from decisionlift.core import platform
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.files import atomic_text
@@ -32,30 +27,33 @@ def portable_outputs(notebook, root, account):
         text = platform.redact_paths(text)
         return text.replace(account, "$SLURM_JOB_ACCOUNT") if account else text
 
-    for cell in notebook.cells:
+    for cell in notebook["cells"]:
         for output in cell.get("outputs", []):
-            if output.output_type == "stream":
-                output.text = display(output.text)
-            if output.output_type == "error":
-                output.traceback = [display(line) for line in output.traceback]
-                output.evalue = display(output.evalue)
+            if output["output_type"] == "stream":
+                output["text"] = display(output["text"])
+            if output["output_type"] == "error":
+                output["traceback"] = [display(line) for line in output["traceback"]]
+                output["evalue"] = display(output["evalue"])
             for mime, value in output.get("data", {}).items():
                 if mime.startswith("text/") and isinstance(value, str):
-                    output.data[mime] = display(value)
-
-
-class LocalKernelSpecs(KernelSpecManager):
-    """Use the active venv, without depending on a separately registered kernel."""
-
-    def get_kernel_spec(self, kernel_name):
-        return KernelSpec(
-            argv=[sys.executable, "-m", "ipykernel_launcher", "-f", "{connection_file}"],
-            display_name="DecisionLift",
-            language="python",
-        )
+                    output["data"][mime] = display(value)
 
 
 def execute(path: Path, *, root: Path, capture: Path, backup: Path, timeout: int) -> None:
+    """Run in the active interpreter. Compute-only installations do not need Jupyter."""
+    import nbformat
+    from jupyter_client import AsyncKernelManager
+    from jupyter_client.kernelspec import KernelSpec, KernelSpecManager
+    from nbclient import NotebookClient
+
+    class LocalKernelSpecs(KernelSpecManager):
+        def get_kernel_spec(self, kernel_name):
+            return KernelSpec(
+                argv=[sys.executable, "-m", "ipykernel_launcher", "-f", "{connection_file}"],
+                display_name="DecisionLift",
+                language="python",
+            )
+
     original = path.read_bytes()
     atomic_text(backup, original.decode("utf-8"))
     notebook = nbformat.reads(original.decode("utf-8"), as_version=4)

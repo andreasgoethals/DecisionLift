@@ -81,7 +81,8 @@ def source_snapshot():
                 directory == "config" and ".local." in path.name
             ):
                 files[path.relative_to(root).as_posix()] = source_hash(path)
-    for name in ("pyproject.toml", "AGENTS.md", ".gitignore", ".gitattributes"):
+    # Private workstation instructions are absent from clean execution checkouts.
+    for name in ("pyproject.toml", ".gitignore", ".gitattributes"):
         if (root / name).is_file():
             files[name] = source_hash(root / name)
     for path in sorted((root / "notebooks").rglob("*.ipynb")):

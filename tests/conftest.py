@@ -34,6 +34,8 @@ def _isolate_routing_environment(tmp_path, monkeypatch):
         "DECISIONLIFT_PLATFORM",
         "DECISIONLIFT_PHASE",
         "DECISIONLIFT_DECISION_COHORT",
+        "DECISIONLIFT_B0_WORKERS",
+        "DECISIONLIFT_EXECUTION_ROOT",
         "DECISIONLIFT_STAGING_ROOT",
         "DECISIONLIFT_PROJECT_ROOT",
         "VSC_PROJECT_ROOT",

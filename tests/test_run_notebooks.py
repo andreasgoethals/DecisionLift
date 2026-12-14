@@ -265,24 +265,19 @@ def test_cell_failure_saves_partial_outputs_and_error(isolated_output, monkeypat
 
 
 def test_portable_outputs_preserve_figures_numbers_and_source(tmp_path):
-    import nbformat
-
     from decisionlift.reporting.execute_notebook import portable_outputs
 
-    notebook = nbformat.v4.new_notebook()
-    cell = nbformat.v4.new_code_cell("print(result_path)")
-    cell.outputs = [
-        nbformat.v4.new_output("stream", name="stdout", text=f"{tmp_path}/result: 0.73"),
-        nbformat.v4.new_output("display_data", data={
+    cell = {"source": "print(result_path)", "outputs": [
+        {"output_type": "stream", "name": "stdout", "text": f"{tmp_path}/result: 0.73"},
+        {"output_type": "display_data", "data": {
             "text/html": "<p>/data/leuven/999/vsc99999/report on lp_example</p>",
             "image/png": "aW1hZ2U=",
-        }),
-    ]
-    notebook.cells = [cell]
-    portable_outputs(notebook, tmp_path, "lp_example")
-    assert cell.source == "print(result_path)"
-    assert cell.outputs[0].text == "./result: 0.73"
-    assert cell.outputs[1].data == {
+        }},
+    ]}
+    portable_outputs({"cells": [cell]}, tmp_path, "lp_example")
+    assert cell["source"] == "print(result_path)"
+    assert cell["outputs"][0]["text"] == "./result: 0.73"
+    assert cell["outputs"][1]["data"] == {
         "text/html": "<p>$VSC_DATA/report on $SLURM_JOB_ACCOUNT</p>",
         "image/png": "aW1hZ2U=",
     }
