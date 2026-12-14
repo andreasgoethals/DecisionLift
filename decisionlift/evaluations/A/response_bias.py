@@ -580,7 +580,8 @@ def _check_coverage(tables, reference, modes):
 
 def read_export(cfg=None, target=None, *, cohort=None):
     """Verified tables, or an explicit waiting/superseded state. Nothing is recomputed."""
-    from decisionlift.core.registry import load_catalog, selected_entries
+    from decisionlift.core.registry import load_catalog
+    from decisionlift.evaluations.common.components import analysis_entries
     from decisionlift.evaluations.A.comparison_report import _cohort_metadata, report_config
 
     section = section_config()
@@ -589,7 +590,7 @@ def read_export(cfg=None, target=None, *, cohort=None):
     if meta["status"] == "verified_export":
         if meta.get("config_sha256") != analysis_identity(cfg, section):
             return {}, {**meta, "status": "superseded_configuration"}
-        entries = selected_entries(load_catalog(cfg["catalog"]), cfg)
+        entries = analysis_entries(cfg, cfg.get("decision_cohort"), load_catalog(cfg["catalog"]))
         reference, receipt, _ = _reference(cfg, entries, section["representations"])
         if (any(meta.get(k) != v for k, v in _cohort_metadata(cfg).items())
                 or meta.get("comparison_sha256") != receipt["sha256"]
@@ -600,7 +601,8 @@ def read_export(cfg=None, target=None, *, cohort=None):
 
 
 def build(*, cohort=None, workers: int | None = None):
-    from decisionlift.core.registry import load_catalog, selected_entries
+    from decisionlift.core.registry import load_catalog
+    from decisionlift.evaluations.common.components import analysis_entries
     from decisionlift.evaluations.A.comparison_report import _cohort_metadata, report_config
 
     study_export.require_mindwell_cpu("A1 response bias")
@@ -609,7 +611,7 @@ def build(*, cohort=None, workers: int | None = None):
         raise ValueError("A1 response bias uses target labels for scoring only")
     cfg = report_config(cohort)
     options = cfg["comparison"]
-    entries = selected_entries(load_catalog(cfg["catalog"]), cfg)
+    entries = analysis_entries(cfg, cfg.get("decision_cohort"), load_catalog(cfg["catalog"]))
     representations = section.get("representations", options["representations"])
     providers = list(options["providers"])
     reference, receipt, pins = _reference(cfg, entries, representations)

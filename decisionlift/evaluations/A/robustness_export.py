@@ -603,7 +603,7 @@ def read_export(target=None, *, cohort=None):
 
 
 def build(*, cohort=None):
-    from decisionlift.core.registry import load_catalog, selected_entries
+    from decisionlift.evaluations.common.components import analysis_entries
     from decisionlift.evaluations.common.cohorts import cohort_record
 
     study_export.require_mindwell_cpu("A2 stability")
@@ -616,7 +616,7 @@ def build(*, cohort=None):
     review = None
     if policy["provider"] in pins:
         review = dict(policy=policy, pin=pins[policy["provider"]],
-                      datasets=[e["id"] for e in selected_entries(load_catalog(), load_yaml("B1"))],
+                      datasets=[e["id"] for e in analysis_entries(load_yaml("B1"), cohort)],
                       review_path=paths.manifests_dir("A2") / policy["verification"],
                       manifests=paths.manifests_dir("A0") / "robustness_archive_audit",
                       stores=paths.results_dir("robustness_archive_audit", phase="A0"))

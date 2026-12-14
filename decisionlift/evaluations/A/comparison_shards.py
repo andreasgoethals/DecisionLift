@@ -7,7 +7,8 @@ import tempfile
 from contextlib import closing, contextmanager
 from pathlib import Path
 
-from decisionlift.core.registry import load_catalog, selected_entries
+from decisionlift.core.registry import load_catalog
+from decisionlift.evaluations.common.components import analysis_entries
 from decisionlift.core.utils.files import atomic_replace
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256
@@ -122,7 +123,7 @@ def main():
     args = parser.parse_args()
     study_export.require_mindwell_cpu("A1 dataset comparisons")
     cfg = report.report_config(args.cohort)
-    entries = selected_entries(load_catalog(cfg["catalog"]), cfg)
+    entries = analysis_entries(cfg, args.cohort, load_catalog(cfg["catalog"]))
     target = report.report_path(args.cohort)
     folder = target.parent / "dataset_shards"
     if args.merge:

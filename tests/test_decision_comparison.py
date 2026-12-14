@@ -276,6 +276,10 @@ def test_real_sqlite_contract_and_ambiguous_versions(isolated_output, monkeypatc
     monkeypatch.setattr(
         comparison, "load_catalog", lambda _: {"datasets": [{"id": "fixture", "name": "Fixture"}]}
     )
+    # The fixture stands in for a release dataset: analyses stay within the cohort's datasets.
+    import decisionlift.evaluations.common.components as components
+
+    monkeypatch.setattr(components, "dataset_scope", lambda cohort=None: ("fixture",))
     path = paths.dataset_cache_path("fixture")
     cache = ResponseCache(path, "fixture")
     artifact_ids = {}

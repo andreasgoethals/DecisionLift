@@ -18,7 +18,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from decisionlift.core.registry import load_catalog, selected_entries
+from decisionlift.core.registry import load_catalog
+from decisionlift.evaluations.common.components import analysis_entries
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import canonical_json, digest, write_json
 from decisionlift.features.questions.provider import probability_decimals
@@ -617,7 +618,7 @@ def compare_saved_features(cfg: dict, *, progress=print, workers=1) -> Compariso
     ):
         raise ValueError("Invalid comparison configuration")
     result = Comparison()
-    entries = selected_entries(load_catalog(cfg["catalog"]), cfg)
+    entries = analysis_entries(cfg, cfg.get("decision_cohort"), load_catalog(cfg["catalog"]))
     inventories = {e["id"]: notebook_inventory(e["id"]) for e in entries}
     ready_providers = set(options["providers"])
     if options.get("complete_providers_only"):

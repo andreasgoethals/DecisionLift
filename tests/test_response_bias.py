@@ -254,6 +254,9 @@ def test_native_entry_points_bind_the_measured_sources(isolated_output, monkeypa
     monkeypatch.setattr(registry, "load_dataset", lambda *args, **kwargs: dataset)
     monkeypatch.setattr(registry, "load_catalog", lambda _: {"datasets": entries})
     monkeypatch.setattr(compare, "load_catalog", lambda _: {"datasets": entries})
+    import decisionlift.evaluations.common.components as components
+
+    monkeypatch.setattr(components, "dataset_scope", lambda cohort=None: tuple(e["id"] for e in entries))
     monkeypatch.setattr(comparison_report, "report_config", lambda cohort=None: cfg)
     measured = compare.compare_saved_features(cfg, progress=None)
     comparison_report.write_report(measured, cfg, comparison_report.report_path(), origin="fixture", joint_rows={})

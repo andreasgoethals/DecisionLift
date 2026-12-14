@@ -15,7 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 from decisionlift.core.provenance import run_identity, versions
-from decisionlift.core.registry import load_catalog, selected_entries
+from decisionlift.evaluations.common.components import analysis_entries
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import digest, file_sha256
@@ -110,8 +110,8 @@ def check_export_coverage(tables, dataset_fields, cfg, members):
                              comparisons.get(dataset, []), references.get(dataset, []))
 
 
-def _check_release(tables, cfg, members):
-    entries = selected_entries(load_catalog(), load_yaml("B1"))
+def _check_release(tables, cfg, members, cohort=None):
+    entries = analysis_entries(load_yaml("B1"), cohort)
     check_export_coverage(tables, {entry["id"]: entry["text_columns"] for entry in entries}, cfg, members)
     identities = {entry["id"]: digest(entry["sha256"]) for entry in entries}
     sources = tables["sources"]
@@ -126,7 +126,7 @@ def read_export(target=None, *, cohort=None):
     tables, receipt = study_export.read_export(target or export_path(cohort), schema=SCHEMA, tables=TABLES,
                                               identity=analysis_identity(cfg, cohort))
     if tables:
-        _check_release(tables, cfg, cohort_record(cohort)["decision_roster"])
+        _check_release(tables, cfg, cohort_record(cohort)["decision_roster"], cohort)
     return tables, receipt
 
 
@@ -138,7 +138,7 @@ def build(cohort=None):
     record = cohort_record(cohort)
     target_path = export_path(cohort)
     tables = collect(target_path.parent, members=record["decision_roster"], cohort=cohort)
-    _check_release(tables, cfg, record["decision_roster"])
+    _check_release(tables, cfg, record["decision_roster"], cohort)
     bodies = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(target_path.parent.glob("*.json"))]
     target = study_export.write_export(target_path, tables, schema=SCHEMA, extra=record,
                                        identity=analysis_identity(cfg, cohort), origin=study_export.job_origin(),
