@@ -474,15 +474,19 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
         from decisionlift.evaluations.common import label_probe
 
         base_factory = factory
+        warm_start = label_probe.warm_start_setting()
         with _representation_storage():
-            probe_cache = None if subsampled else label_probe.cache_path(entry["id"], arm["encoder"])
+            probe_cache = None if subsampled else label_probe.cache_path(entry["id"], arm["encoder"],
+                                                                         warm_start=warm_start)
         representation["probe"] = {
-            "version": label_probe.VERSION, "view": arm["probe_view"], "encoder_id": arm["encoder"],
+            "version": label_probe.probe_version(warm_start), "view": arm["probe_view"], "encoder_id": arm["encoder"],
             "c_grid": list(label_probe.C_GRID), "inner_folds": label_probe.INNER_FOLDS,
             "crossfit_folds": label_probe.CROSSFIT_FOLDS,
             "regression_bins": label_probe.REGRESSION_BINS,
             "fitted_on": "sampled_training_rows_inline" if subsampled else "cpu_prepared_outer_training",
         }
+        if warm_start:  # Absent by default: v5 arm identities stay unchanged.
+            representation["probe"]["warm_start_c_path"] = True
         representation["embedding"] = {"encoder_id": arm["encoder"], "probe_view": arm["probe_view"]}
 
         def factory():
@@ -490,7 +494,7 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
                 base_factory(), features.attrs["embedding_groups"], view=arm["probe_view"],
                 task_type=dataset.metadata.task_type, classes=list(dataset.metadata.classes),
                 seed=cfg["random_seed"], prepared_cache=probe_cache,
-                embedding_artifacts=embedding_artifacts,
+                embedding_artifacts=embedding_artifacts, warm_start=warm_start,
             )
     elif embedding_cfg:
         from decisionlift.features.pca.embedding_control import EmbeddingControl

@@ -216,3 +216,125 @@ def test_multi_text_joint_view_is_not_taken_from_the_memo():
     fresh = _probe_run(x, y, groups, "joint", "binary_classification", classes)
     pd.testing.assert_frame_equal(joint[0], fresh[0], check_exact=True)
     assert joint[2] == fresh[2]
+
+
+# ----------------------------------------------------------------- parallel probe views
+
+
+def _stored(cache):
+    import sqlite3
+    from contextlib import closing
+
+    with closing(sqlite3.connect(cache)) as db:
+        return sorted(db.execute("SELECT key, sha256 FROM features").fetchall())
+
+
+@pytest.mark.parametrize("task", ["multiclass_classification", "regression"])
+def test_parallel_views_store_bit_identical_probe_features(task, tmp_path):
+    x, groups, latent = _embeddings(160, 2, 8, seed=12)
+    y, classes = _targets(task, latent, seed=13)
+    train = x.iloc[:120]
+    options = dict(task_type=task, classes=classes, seed=7, embedding_artifacts=["fixture"], warm_start=False)
+    stored = {}
+    for processes in (1, 2):
+        cache = tmp_path / f"probe_{processes}.sqlite3"
+        tasks = [(train, y.iloc[:120], x, groups, view, {**options, "prepared_cache": cache})
+                 for view in label_probe.VIEWS]
+        label_probe._BLOCK_MEMO.clear()
+        assert label_probe.run_views(label_probe.prepare_view, tasks, processes=processes,
+                                     threads=1) == list(label_probe.VIEWS)
+        stored[processes] = cache
+    # Same keys and the same payload checksums (values, row/column order, diagnostics).
+    assert _stored(stored[1]) == _stored(stored[2]) and len(_stored(stored[1])) == 2
+    for view in label_probe.VIEWS:
+        key = label_probe.identity(train.index, y.iloc[:120], groups, view, task, 7, ["fixture"],
+                                   classes=classes, warm_start=False)
+        serial, parallel = label_probe.read(stored[1], key), label_probe.read(stored[2], key)
+        pd.testing.assert_frame_equal(serial[0], parallel[0], check_exact=True)
+        assert serial[1] == parallel[1]
+
+
+def test_view_plan_splits_the_allocation_and_keeps_fit_threads_fixed():
+    two, one = [["a"], ["b"]], [["a"]]
+    assert label_probe.view_plan(two, 8) == (2, 4)
+    assert label_probe.view_plan(one, 8) == (1, 4)  # joint repeats per-column: one process, memo
+    assert label_probe.view_plan(two, 1) == (1, 1)
+    assert label_probe.view_plan(two, 5) == (2, 2)
+
+
+def test_allocated_cpus_comes_from_the_platform(monkeypatch):
+    from decisionlift.core import platform
+    from decisionlift.platform import slurm
+
+    monkeypatch.setenv("SLURM_CPUS_PER_TASK", "8")
+    assert slurm.allocated_cpus() == 8
+    monkeypatch.delenv("SLURM_CPUS_PER_TASK")
+    assert slurm.allocated_cpus() is None
+    assert platform.allocated_cpus() >= 1
+
+
+# ----------------------------------------------------------------- warm-start option
+
+
+def test_warm_start_is_off_and_leaves_every_v5_identity_unchanged(tmp_path):
+    from decisionlift.core.utils.serialization import digest
+    from decisionlift.evaluations.common import acceptance
+
+    assert label_probe.warm_start_setting() is False
+    assert label_probe.probe_version() == label_probe.VERSION == "supervised-probe-v5"
+    assert label_probe.cache_path("D", "e").parent.parent.name == label_probe.VERSION
+    args = (pd.Index(["csv:0", "csv:1"]), pd.Series([0, 1]), [["a"]], "joint", "binary_classification", 1, ["x"])
+    off = label_probe.identity(*args, classes=[0, 1])
+    assert off == label_probe.identity(*args, classes=[0, 1], warm_start=False)
+    import sklearn
+
+    from decisionlift.core.provenance import versions
+
+    v5 = digest({  # the identity body before the option existed
+        "version": "supervised-probe-v5", "sklearn": sklearn.__version__, "implementation": versions("B3"),
+        "training_rows": ["csv:0", "csv:1"], "targets_sha256": digest([canonical_json(scalar(v)) for v in [0, 1]]),
+        "columns": [["a"]], "view": "joint", "task_type": "binary_classification", "seed": 1,
+        "class_order": [0, 1], "c_grid": list(label_probe.C_GRID), "inner_folds": label_probe.INNER_FOLDS,
+        "crossfit_folds": label_probe.CROSSFIT_FOLDS,
+        "solver": {"name": "lbfgs", "max_iter": label_probe.MAX_ITER, "tol": label_probe.SOLVER_TOL,
+                   "require_convergence": True},
+        "embedding_artifacts": ["x"],
+    })
+    assert off == v5
+    on = label_probe.identity(*args, classes=[0, 1], warm_start=True)
+    assert on != off
+    assert label_probe.probe_version(True) == label_probe.WARM_START_VERSION != label_probe.VERSION
+    assert label_probe.cache_path("D", "e", warm_start=True) != label_probe.cache_path("D", "e")
+    assert "supervised_probe" not in acceptance.evaluation_body()
+    assert digest(acceptance.evaluation_body()) == acceptance.evaluation_identity()
+
+
+def test_turning_warm_start_on_moves_the_evaluation_identity(monkeypatch):
+    from decisionlift.evaluations.common import acceptance
+
+    before = acceptance.evaluation_identity()
+    original = acceptance.load_yaml
+    monkeypatch.setattr(acceptance, "load_yaml", lambda name: {"warm_start_c_path": True}
+                        if name == "B3/supervised_probe" else original(name))
+    assert acceptance.evaluation_body()["supervised_probe"] == {"warm_start_c_path": True}
+    assert acceptance.evaluation_identity() != before
+
+
+@pytest.mark.parametrize("task", ["binary_classification", "multiclass_classification", "regression"])
+def test_warm_start_path_gives_valid_close_probe_outputs(task):
+    x, groups, latent = _embeddings(200, 2, 12, seed=14)
+    y, classes = _targets(task, latent, seed=15)
+    runs = {}
+    for warm in (False, True):
+        label_probe._BLOCK_MEMO.clear()
+        probe = label_probe.SupervisedProbe(groups, view="per_column", task_type=task, classes=classes,
+                                            seed=7, warm_start=warm)
+        runs[warm] = (probe.fit_transform(x.iloc[:150], y.iloc[:150]), probe.transform(x.iloc[150:]),
+                      probe.diagnostics_)
+    for cold, warm in zip(runs[False][:2], runs[True][:2]):
+        assert list(cold.columns) == list(warm.columns)
+        assert np.array_equal(np.isnan(cold.to_numpy()), np.isnan(warm.to_numpy()))
+        assert np.nanmax(np.abs(cold.to_numpy() - warm.to_numpy())) < 0.05
+    for cold, warm in zip(runs[False][2], runs[True][2]):
+        assert set(cold["inner_log_loss"]) == set(warm["inner_log_loss"])
+        assert warm["convergence"]["fits"] == cold["convergence"]["fits"]

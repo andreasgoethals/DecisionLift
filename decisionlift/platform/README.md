@@ -24,7 +24,7 @@ An adapter is a module, or any object, that provides every name in `core.platfor
 - **Identity:** `active_identity` (container), `current_identity`, `control_runtime_marker`, `job_origin`, `redact_paths`.
 - **Execution:** `executor(kind)` returns a `core.interfaces.Executor` with `submit(command, resources=, dependencies=)`. Batch executors also implement `BatchCellExecutor` (`cell_job`, `command`) so that suite cells can be planned and displayed.
 
-`OPTIONAL_HOOKS` (`representation_inputs`, `job_context`) fall back to framework defaults when an adapter omits them. Executors only run what they are given. Submission authority, scheduling policy and receipts stay with the callers. An ambiguous scheduler response is an error, not a reason to resubmit.
+`OPTIONAL_HOOKS` (`representation_inputs`, `job_context`, `allocated_cpus`) fall back to framework defaults when an adapter omits them (`allocated_cpus`: the process affinity mask). Executors only run what they are given. Submission authority, scheduling policy and receipts stay with the callers. An ambiguous scheduler response is an error, not a reason to resubmit.
 
 ## Adding a cluster
 
