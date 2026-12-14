@@ -261,8 +261,7 @@ def dataset_properties_and_redundancy(*, roster=None):
     """Label-free properties of every selected dataset and decision redundancy per model."""
     from sklearn.model_selection import KFold
 
-    from decisionlift.api import load_dataset
-    from decisionlift.evaluations.common.components import analysis_entries
+    from decisionlift.api import analysis_entries, load_dataset
     from decisionlift.evaluations.common.moderators import dataset_covariates
     from decisionlift.evaluations.common.row_benefit import block_probabilities, load_decision_block
 

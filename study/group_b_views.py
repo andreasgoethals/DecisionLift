@@ -46,8 +46,7 @@ def _paper_predictors() -> tuple[str, ...]:
 
 def text_column_counts() -> dict[str, int]:
     """Text columns per selected dataset (catalog metadata; label-free)."""
-    from decisionlift.api import load_yaml
-    from decisionlift.evaluations.common.components import analysis_entries
+    from decisionlift.api import analysis_entries, load_yaml
 
     return {e["id"]: int(e["paper_summary"]["text_columns"])
             for e in analysis_entries(load_yaml("B1"))}
@@ -55,8 +54,7 @@ def text_column_counts() -> dict[str, int]:
 
 def dataset_rows() -> dict[str, int]:
     """Rows per selected dataset (catalog metadata)."""
-    from decisionlift.api import load_yaml
-    from decisionlift.evaluations.common.components import analysis_entries
+    from decisionlift.api import analysis_entries, load_yaml
 
     return {e["id"]: int(e["paper_summary"]["rows"])
             for e in analysis_entries(load_yaml("B1"))}

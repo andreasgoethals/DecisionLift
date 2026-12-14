@@ -46,7 +46,7 @@ STATUSES = ("complete", "missing", "roster_gap", "excluded", "waiting")
 
 
 def _roster():
-    from decisionlift.evaluations.common.components import analysis_entries
+    from decisionlift.api import analysis_entries
 
     main = load_yaml("B1")
     datasets = [e["id"] for e in analysis_entries(main)]
@@ -562,10 +562,9 @@ def meaning_pilot_coverage(roster, sources):
 
 
 def _a0_status(exports):
-    from decisionlift.api import digest
+    from decisionlift.api import analysis_entries, digest
     from decisionlift.evaluations.A.geometry_study import check_pilot, geometry_protocol
     from decisionlift.evaluations.common.cohorts import cohort_key, decision_roster
-    from decisionlift.evaluations.common.components import analysis_entries
     from study.notebook_views.overview import _export
 
     cfg, main = load_yaml("A3"), load_yaml("B1")

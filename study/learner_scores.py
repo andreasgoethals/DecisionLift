@@ -76,9 +76,8 @@ class Design:
 
 def planned_design(cohort=None) -> Design:
     """The configured datasets, complete selected decision-model cohort, and planned arms."""
-    from decisionlift.api import load_yaml
+    from decisionlift.api import analysis_entries, load_yaml
     from decisionlift.evaluations.common.cohorts import comparison_plan, decision_roster
-    from decisionlift.evaluations.common.components import analysis_entries
 
     main = load_yaml("B1")
     semantics = semantics_catalog()["datasets"]

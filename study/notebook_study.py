@@ -72,7 +72,7 @@ def headline_summary(folds):
 
 
 def artifact_coverage():
-    from decisionlift.evaluations.common.components import analysis_entries
+    from decisionlift.api import analysis_entries
     from decisionlift.features.stores.portable_features import notebook_inventory
 
     main = load_yaml("B1")
