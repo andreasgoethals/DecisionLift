@@ -269,3 +269,35 @@ def test_identical_configuration_cost_merge_preserves_both_measurements_or_rejec
     assert left.merge(right).cost == right.merge(left).cost == s.Cost(gpu_seconds=3, requests=4)
     with pytest.raises(s.MergeError):
         left.merge(dataclasses.replace(left, cost=s.Cost(gpu_seconds=4)))
+
+
+def test_a1_suite_wide_compute_record_is_a_declared_scope(tmp_path, monkeypatch):
+    """A1 writes per-dataset records plus one `_all` compute record; score, plan and cell accept both."""
+    from decisionlift.core import registry
+    from decisionlift.results import store
+
+    revision = cli._revisions()["liquid"]
+    name = "BIN_TEXT_FAKE_JOB_POSTING"
+    per_dataset = record(evaluation="A1", evaluation_version=registry.evaluation("A1").version(),
+                         component=s.Component("decision", "liquid", revision),
+                         dataset=s.DatasetRef(name, registry.dataset(name).meta.revision))
+    compute = dataclasses.replace(per_dataset, dataset=s.DatasetRef(store.ALL_DATASETS, "suite:decisionlift-v1"),
+                                  configurations=(s.Configuration(arm="compute", predictor=None, feature_set=None,
+                                                                  status="ok", metrics={"successful_gpu_hours": 1.0},
+                                                                  per_fold=[], ci={}),))
+    get = registry.evaluation
+    a1 = dataclasses.replace(get("A1"), score_export=lambda suite: [per_dataset, compute])
+    monkeypatch.setattr(registry, "evaluation", lambda n: a1 if n == "A1" else get(n))
+    assert cli.main(["--root", str(tmp_path), "score", "--suite", "decisionlift-v1", "--evaluation", "A1"]) == 0
+    assert (tmp_path / "decisionlift-v1" / "A1" / "liquid" / "_all.json").is_file()
+    cells = {c["dataset"]: c for c in cli.plan_cells("decisionlift-v1", "liquid", tmp_path, "A1")}
+    assert cells[store.ALL_DATASETS]["present"] and cells[name]["present"]
+    (tmp_path / "decisionlift-v1" / "A1" / "liquid" / "_all.json").unlink()
+    assert cli.main(["--root", str(tmp_path), "cell", "--suite", "decisionlift-v1", "--evaluation", "A1",
+                     "--component", "liquid", "--dataset", store.ALL_DATASETS]) == 0
+    assert (tmp_path / "decisionlift-v1" / "A1" / "liquid" / "_all.json").is_file()
+    # An evaluation that does not declare the suite-wide scope still rejects it.
+    a3 = dataclasses.replace(get("A3"), score_export=lambda suite: [dataclasses.replace(compute, evaluation="A3")])
+    monkeypatch.setattr(registry, "evaluation", lambda n: a3 if n == "A3" else get(n))
+    with pytest.raises(ValueError, match="outside the requested suite"):
+        cli.main(["--root", str(tmp_path), "score", "--suite", "decisionlift-v1", "--evaluation", "A3"])

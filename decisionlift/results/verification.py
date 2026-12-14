@@ -142,6 +142,10 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
                 problems.append(f"evaluation {record.evaluation} is not part of {suite.name}")
             if record.dataset.name != store.ALL_DATASETS and record.dataset.name not in suite.datasets:
                 problems.append(f"dataset {record.dataset.name} is not part of {suite.name}")
+            scoped = evaluations.get(record.evaluation)
+            if (record.dataset.name == store.ALL_DATASETS and scoped is not None and scoped.group != "gates"
+                    and not getattr(scoped, "suite_record", False)):
+                problems.append(f"{record.evaluation} declares no suite-wide ({store.ALL_DATASETS}) record")
             if versions.get(record.evaluation) != record.evaluation_version:
                 problems.append(f"evaluation version {record.evaluation_version} != registered "
                                 f"{versions.get(record.evaluation)} (supersede the stale record)")

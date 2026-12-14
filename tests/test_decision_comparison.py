@@ -446,3 +446,35 @@ def test_group_analysis_uses_the_complete_provider_roster(monkeypatch):
     ready = {**opts, "providers": ["jev", "liquid"]}
     comparison._compare_dataset({"id": "fixture"}, inventory, options=opts, comparison_options=ready)
     assert [cfg["providers"] for cfg in seen] == [["jev", "liquid"]]
+
+
+def test_a1_selection_rejects_an_older_extraction_of_the_declared_model(monkeypatch):
+    """A unique artifact must still match the declared model recipe before A1 measures it."""
+    from decisionlift.evaluations.A import comparison_report, comparison_shards, zero_shot
+    from decisionlift.evaluations.common import decision_comparison as comparison
+    from decisionlift.evaluations.common.design import decision_versions
+
+    cfg = comparison_report.report_config()
+    provider, dataset = "liquid", "fixture"
+    recipe = cfg["comparison"]["feature_selectors"][provider]
+    current, = decision_versions([provider])
+    assert recipe["version"] == current["version"]
+    row = {"artifact_id": "old", "dataset_id": dataset, "provider": provider, "representation": "joint",
+           "feature_store": "x", "portable": False,
+           **{k: v for k, v in recipe.items() if k != "settings_sha256_by_dataset"}, "version": "0" * 40}
+    inventory = pd.DataFrame([row])
+    options = {**cfg["comparison"], "providers": [provider], "representations": ["joint"], "artifacts": {}}
+    assert comparison.artifact_matches(inventory, dataset, provider, "joint", options).empty
+    assert len(comparison.artifact_matches(inventory.assign(version=current["version"]), dataset, provider,
+                                           "joint", options)) == 1
+    # Every A1 lookup applies it: the shard selection, the comparison and the stand-alone scores.
+    monkeypatch.setattr(comparison_shards, "notebook_inventory", lambda _: inventory)
+    with pytest.raises(ValueError, match="one qualified block"):
+        comparison_shards.selection({**cfg, "comparison": options}, dataset)
+    monkeypatch.setattr(comparison, "load_block", lambda *a, **k: pytest.fail("Loaded an older extraction"))
+    result = comparison._compare_dataset({"id": dataset}, inventory, options=options, comparison_options=options)
+    assert result.table("inventory").status.tolist() == ["not_created"]
+    import decisionlift.features.stores.portable_features as portable
+    monkeypatch.setattr(portable, "notebook_inventory", lambda _: inventory)
+    load = zero_shot.inventory_loader({}, selectors=options["feature_selectors"])
+    assert load(dataset, provider) == (None, "artifact_not_found")

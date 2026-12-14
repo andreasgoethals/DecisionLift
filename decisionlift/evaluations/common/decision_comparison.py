@@ -646,27 +646,44 @@ def compare_saved_features(cfg: dict, *, progress=print, workers=1) -> Compariso
     return result
 
 
+def artifact_matches(inventory, dataset_id, provider, representation, options):
+    """Candidate artifacts of one A1 cell, using the same selector rules as Group B and A3.
+
+    With `feature_selectors` (set by `comparison_report.report_config` from B1), a candidate
+    must match the provider's recipe (model, version, question bank, settings checksum;
+    `qualification.decision_selector`), or for a provider without a recipe at least its
+    registered model and version, so an older extraction is never measured under the
+    declared revision. An explicit pin (`artifacts`) then selects one publication.
+    """
+    matches = inventory[inventory.provider.eq(provider) & inventory.representation.eq(representation)]
+    selectors = options.get("feature_selectors")
+    if selectors is not None:
+        if selectors.get(provider) is not None:
+            from decisionlift.evaluations.common.qualification import decision_selector
+
+            selector = decision_selector({"feature_selectors": selectors}, provider, dataset_id)
+        else:
+            from decisionlift.evaluations.common.design import decision_versions
+
+            registered, = decision_versions([provider])
+            selector = {"model": registered["model"], "version": registered["version"]}
+        for key, value in selector.items():
+            matches = matches[matches[key].isna() if value is None else matches[key].eq(value)]
+    pinned = options.get("artifacts", {}).get(dataset_id, {}).get(provider, {}).get(representation)
+    if pinned and not matches.empty:
+        matches = matches[matches.artifact_id.eq(pinned)]
+        if len(matches) != 1:
+            raise ValueError(f"Pinned artifact absent: {dataset_id}/{provider}/{representation}")
+    return matches
+
+
 def _compare_dataset(entry, inventory, *, options, comparison_options):
     result = Comparison()
     dataset_id = entry["id"]
     for representation in options["representations"]:
         blocks, hash_maps = [], []
         for provider in options["providers"]:
-            matches = inventory[
-                inventory.provider.eq(provider) & inventory.representation.eq(representation)
-            ]
-            pinned = (
-                options.get("artifacts", {})
-                .get(dataset_id, {})
-                .get(provider, {})
-                .get(representation)
-            )
-            if pinned and not matches.empty:
-                matches = matches[matches.artifact_id.eq(pinned)]
-                if len(matches) != 1:
-                    raise ValueError(
-                        f"Pinned artifact absent: {dataset_id}/{provider}/{representation}"
-                    )
+            matches = artifact_matches(inventory, dataset_id, provider, representation, options)
             if len(matches) > 1:
                 raise ValueError(
                     f"Multiple versions: pin comparison.artifacts for {dataset_id}/{provider}/{representation}"

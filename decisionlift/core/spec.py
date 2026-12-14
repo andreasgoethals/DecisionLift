@@ -61,6 +61,10 @@ class EvaluationSpec:
     # Arguments required when the default module serves multiple evaluations, e.g. A0 and A3.
     entry_args: tuple[str, ...] = ()
 
+    # Also one suite-wide record (`_all`) per component beside its per-dataset records,
+    # e.g. the A1 compute profile. Planning, `score` and `cell` accept that scope only when declared.
+    suite_record: bool = False
+
     # Optional component record owners when a comparison is stored once for multiple participants.
     record_owners: Callable[[str], tuple[str, ...]] | None = field(default=None, compare=False, repr=False)
 

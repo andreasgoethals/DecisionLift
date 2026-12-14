@@ -14,7 +14,11 @@ from decisionlift.core.utils.serialization import digest, file_sha256
 from decisionlift.evaluations.A import comparison_report as report
 from decisionlift.evaluations.A.zero_shot import direct_scores
 from decisionlift.evaluations.common import study_export
-from decisionlift.evaluations.common.decision_comparison import Comparison, _compare_dataset
+from decisionlift.evaluations.common.decision_comparison import (
+    Comparison,
+    _compare_dataset,
+    artifact_matches,
+)
 from decisionlift.evaluations.common.decision_diagnostics import (
     inspect_cases,
     peer_majority_agreement,
@@ -32,10 +36,7 @@ def selection(cfg, dataset):
     chosen = []
     for provider in options["providers"]:
         for mode in options["representations"]:
-            matches = inv[inv.provider.eq(provider) & inv.representation.eq(mode)]
-            pin = options["artifacts"].get(dataset, {}).get(provider, {}).get(mode)
-            if pin:
-                matches = matches[matches.artifact_id.eq(pin)]
+            matches = artifact_matches(inv, dataset, provider, mode, options)
             if len(matches) != 1:
                 raise ValueError(f"A1 requires one qualified block for {dataset}/{provider}/{mode}")
             chosen.append((provider, mode, matches.artifact_id.iloc[0]))

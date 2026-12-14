@@ -137,7 +137,8 @@ def _list(args) -> int:
 def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | None = None, *, cohort=None) -> list[dict]:
     """Every (evaluation, dataset) cell of one component in a suite, with its record status.
 
-    Gates have one component-level cell (`_all`); experiments one per suite dataset. An
+    Gates have one component-level cell (`_all`); experiments one per suite dataset, plus `_all`
+    when they declare a suite-wide record (`record_datasets`). An
     evaluation can declare multiple record owners for jointly measured participants.
     """
     from decisionlift.results import ScoreRecord, store
@@ -163,7 +164,7 @@ def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | No
         owners = hook(component) if hook else (component,)
         kinds = {owner: _component_kind(owner) for owner in owners}
         version = spec.version()
-        datasets = (store.ALL_DATASETS,) if spec.group == "gates" else suite.datasets
+        datasets = record_datasets(spec, suite)
         panel = getattr(spec, "cohort_cells", None)
         if callable(panel):
             if panel not in panels:
@@ -337,7 +338,7 @@ def _cell(args) -> int:
                              "run its entry points instead")
         if args.dataset != store.ALL_DATASETS:
             raise ValueError(f"A component gate scores all datasets at once: use --dataset {store.ALL_DATASETS}")
-    elif args.dataset not in suite.datasets:
+    elif args.dataset not in record_datasets(evaluation, suite):
         raise ValueError("Requested dataset is outside the suite")
     owners = getattr(evaluation, "record_owners", None)
     names = owners(args.component) if owners else (args.component,)
@@ -362,7 +363,8 @@ def _cell(args) -> int:
         raise ValueError("The plug-in returned a result for a different planned cell or evaluation version")
     if record.component.kind != _component_kind(args.component) or record.component.revision != revision:
         raise ValueError("The plug-in returned the wrong component kind or revision")
-    if evaluation.group != "gates" and record.dataset.revision != registry.dataset(args.dataset).meta.revision:
+    if (args.dataset != store.ALL_DATASETS
+            and record.dataset.revision != registry.dataset(args.dataset).meta.revision):
         raise ValueError("The plug-in returned the wrong dataset revision")
     if any(c.status == "ok" for c in record.configurations):
         from decisionlift.results.artifacts import evidence_dir
@@ -377,6 +379,16 @@ def _cell(args) -> int:
 
 
 # -- score, collect, verify ------------------------------------------------------------------
+def record_datasets(evaluation, suite) -> tuple[str, ...]:
+    """The record scopes an evaluation writes: `_all` for a gate; else the suite datasets, plus
+    `_all` when the evaluation declares a suite-wide record (`EvaluationSpec.suite_record`)."""
+    from decisionlift.results import store
+
+    if evaluation.group == "gates":
+        return (store.ALL_DATASETS,)
+    return (*suite.datasets, *((store.ALL_DATASETS,) if getattr(evaluation, "suite_record", False) else ()))
+
+
 def _write_scores(records, evaluation, suite, owners, dataset, root, *, supersede=False):
     from decisionlift.results import store
 
@@ -394,7 +406,7 @@ def _score_cells(evaluation, suite, owners, dataset, artifacts=None):
     from decisionlift.core.provenance import git_state
     from decisionlift.results import scoring, store
 
-    if dataset not in suite.datasets and not (evaluation.group == "gates" and dataset == store.ALL_DATASETS):
+    if dataset not in record_datasets(evaluation, suite):
         return []
     export = getattr(evaluation, "score_export", None)
     if callable(export):
@@ -441,7 +453,7 @@ def _score(args) -> int:
     for record in records:
         if ((record.suite, record.evaluation, record.evaluation_version) !=
                 (suite.name, evaluation.name, evaluation.version())
-                or record.dataset.name not in ((store.ALL_DATASETS,) if evaluation.group == "gates" else suite.datasets)):
+                or record.dataset.name not in record_datasets(evaluation, suite)):
             raise ValueError("The scorer returned a record outside the requested suite or evaluation")
     for record in records:
         path, status = store.write_record(record, Path(args.root), supersede=getattr(args, "supersede", False))

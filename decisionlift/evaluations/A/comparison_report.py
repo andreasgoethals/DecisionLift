@@ -62,7 +62,14 @@ def report_config(cohort=None):
     cfg["comparison"]["providers"] = selected["decision_roster"]
     cfg["decision_cohort"] = selected["decision_cohort"]
     cfg["decision_model_versions"] = selected["decision_model_versions"]
-    pins = load_yaml("B1")["dataset_feature_artifacts"]
+    from decisionlift.evaluations.common.design import feature_selector_recipe
+
+    b1 = load_yaml("B1")
+    # The shared Group B selector recipes (`decision_comparison.artifact_matches`); they guard
+    # artifact choice and are not part of the analysis identity.
+    cfg["comparison"]["feature_selectors"] = {
+        p: feature_selector_recipe(b1, p) for p in selected["decision_roster"]}
+    pins = b1["dataset_feature_artifacts"]
     for dataset, providers in pins.items():
         for provider, modes in providers.items():
             if provider not in selected["decision_roster"]:
@@ -99,6 +106,7 @@ def analysis_identity(cfg):
     # API prices and notebook-only settings do not change label-free comparisons.
 
     comparison = dict(cfg.get("comparison") or {})
+    comparison.pop("feature_selectors", None)
     if "artifacts" in comparison and "providers" in comparison:
         included = set(comparison["providers"])
         chosen = {d: {p: v for p, v in pins.items() if p in included} for d, pins in comparison["artifacts"].items()}
@@ -184,6 +192,21 @@ def model_profile(cfg):
     return profile[profile.provider.isin(cfg["comparison"]["providers"])].reset_index(drop=True)
 
 
+def require_complete_roster(result, cfg):
+    """Publish only when every configured model has every block, as the shard path requires.
+
+    `complete_providers_only` lets the comparison drop incomplete models, so consensus would
+    cover the ready subset while the export records the whole cohort (`_cohort_metadata`).
+    """
+    inventory = result.table("inventory")
+    status = inventory.get("status", pd.Series(dtype=object))
+    provider = inventory.get("provider", pd.Series(dtype=object))
+    incomplete = set(provider[status.ne("available")]) | (
+        set(cfg["comparison"]["providers"]) - set(provider[status.eq("available")]))
+    if incomplete:
+        raise ValueError(f"A1 publication needs the complete roster; incomplete: {sorted(incomplete)}")
+
+
 def build(*, cohort=None):
     study_export.require_mindwell_cpu("A1 outputs")
     cfg = report_config(cohort)
@@ -193,6 +216,7 @@ def build(*, cohort=None):
         result = compare_saved_features(cfg, workers=int(os.environ.get("SLURM_CPUS_PER_TASK", 1)))
         if result.table("pairs").empty:
             raise ValueError("At least two complete published providers are required for A1")
+        require_complete_roster(result, cfg)
         inspect_cases(result)
         result.frames["peer_majority"] = [peer_majority_agreement(result)]
         quality, reliability = direct_scores(cfg=cfg)
