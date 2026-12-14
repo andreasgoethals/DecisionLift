@@ -48,13 +48,18 @@ def verify_checkpoint(provider):
     for name in getattr(model, "required_tokenizer_files", ("tokenizer.json", "tokenizer_config.json", "chat_template.jinja")):
         if file_sha256(folder / name) != file_sha256(paths.tokenizer_dir(provider) / name):
             raise ValueError("Inference checkpoint and audited tokenizer differ")
+    if "base" in manifest and not candidate.get("base_model"):
+        raise ValueError("Unexpected base checkpoint for a standalone model")
     if candidate.get("base_model"):
         base = paths.checkpoints_dir("decision_models", provider + "_base")
         expected = manifest.get("base")
+        # Legacy adapter manifests record just the base commit and every file
+        # hash. Keep their signed bytes unchanged. New ones also bind the name.
         if (
-            not expected
-            or expected.get("model") != candidate["base_model"]
-            or expected["revision"] != candidate["base_model_revision"]
+            not isinstance(expected, dict)
+            or (set(expected) != {"revision", "files"} and expected.get("model") != candidate["base_model"])
+            or expected.get("revision") != candidate["base_model_revision"]
+            or not expected.get("files")
             or checkpoint_files(base) != expected["files"]
         ):
             raise ValueError("Separate base checkpoint differs from the staged identity")
@@ -133,6 +138,7 @@ def _download(provider, candidate, folder):
                 else:
                     link.symlink_to(file.resolve())
         manifest["base"] = {
+            "model": candidate["base_model"],
             "revision": candidate["base_model_revision"],
             "files": checkpoint_files(base),
         }

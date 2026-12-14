@@ -66,14 +66,13 @@ def test_new_container_avoids_conflicting_historical_tokenizer_extra():
     deps = tomllib.loads((paths.REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]
     assert "transformers==5.19.0" in deps["liquid-lfm3"]
     assert "tokenizers==0.23.3" in deps["liquid-lfm3"]
-    script = (paths.REPO_ROOT / "scripts/build_decision_container.sh").read_text(encoding="utf-8")
-    import re
-    match = re.search(r"elif provider in \{[^\n]*'liquid_lfm3'[^\n]*\}:\n(.*?)\nelse:", script, re.S)
-    assert match is not None
-    branch = match.group(1)
-    assert "token-audit" not in branch and ".[dev,{extra}]" in branch
+    from decisionlift.platform.vsc.runtime_profiles import checked_image_recipe, token_runtime
+
+    recipe = checked_image_recipe("liquid_lfm3", paths.REPO_ROOT)
+    assert recipe["extras"] == ["dev", "liquid-lfm3"]
+    assert token_runtime("liquid_lfm3") == "liquid_lfm3"
     audit = (paths.REPO_ROOT / "scripts/slurm/0_tokens.slurm").read_text(encoding="utf-8")
-    assert 'if [[ "${2:-}" == liquid_lfm3 ]]' in audit
+    assert '--token-runtime --provider "$2"' in audit
     assert "source scripts/activate_runtime.sh" in audit
 
 

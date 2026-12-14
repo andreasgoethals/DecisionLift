@@ -50,6 +50,12 @@ An adapter is a module, or any object, that provides every name in `core.platfor
 - `active_identity` returns the sealed container (`containers`).
 - `executor("batch")` returns [`cell_executor.SlurmExecutor`](vsc/cell_executor.py). It is the generic `sbatch` executor plus the Mindwell cell runner `scripts/slurm/framework_cell.slurm`.
 
+## Building a decision runtime
+
+The [runtime recipe](vsc/runtime_profiles.py) resolves the registered model, package extra and exact torch and torchvision pairing. The wheel check and the image builder consume the same recipe. The selected checkout must contain the extra. A new model's token jobs depend on its image build and use that image. Existing models with archived token audits keep the original controller or model environment. Runtime activation verifies the container seal through the registry.
+
+The build job checks the deployment status on the main checkout, then resolves the model, checkpoint and final seal from the selected execution checkout. An image build is a preparation step. Native contracts still determine whether the runtime can be used.
+
 ## Planning a study run
 
 The planner fixes the cohort, arm list, hardware requirements and frozen source in a checksummed manifest. To measure a qualification fold, use `--profile-fold`. To plan a production comparison, pass an absolute path to the immutable B0 review that authorizes it. For example, on a configured Mindwell CPU worker, use

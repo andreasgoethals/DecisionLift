@@ -21,46 +21,49 @@ case "$DECISIONLIFT_RUNTIME_PROFILE" in
     *) echo 'Unknown runtime profile.' >&2; return 2 ;;
 esac
 unset DECISIONLIFT_CONTAINER_PROVIDER DECISIONLIFT_CONTAINER_ID DECISIONLIFT_MONITOR_PYTHON DECISIONLIFT_NVIDIA_SMI
-case "$DECISIONLIFT_RUNTIME_NAME" in
-    cloudflare|intern|liquid|liquid_lfm3|strands|perplexity|h2o|sii|kev|decision3|nimble|glide|mammoth|drex_max|knowline|sieve|catboost|causilo_1_5|tabpfn_3_5|tabicl_v2|limix_2|kumo_tabular|linear|lightgbm|tabstar|contexttab|ag_mm|e5_tar)
-        if [[ "$DECISIONLIFT_REQUESTED_ENV" == "$DECISIONLIFT_RUNTIME_NAME" ]]; then
-            DECISIONLIFT_REQUESTED_ENV="$DECISIONLIFT_RUNTIME_BASE/environments/$DECISIONLIFT_RUNTIME_NAME"
-            export DECISIONLIFT_CONDA_ENV="$DECISIONLIFT_REQUESTED_ENV"
+# A staged runtime still has to pass the controller's registry and seal checks.
+# The shared controller and custom prefixes retain their usual activation path.
+if [[ "$DECISIONLIFT_RUNTIME_NAME" =~ ^[a-z][a-z0-9_-]*$ ]] &&
+   [[ "$DECISIONLIFT_REQUESTED_ENV" == "$DECISIONLIFT_RUNTIME_NAME" ||
+      "$DECISIONLIFT_REQUESTED_ENV" == "$DECISIONLIFT_RUNTIME_BASE/environments/$DECISIONLIFT_RUNTIME_NAME" ||
+      "$DECISIONLIFT_REQUESTED_ENV" == "$DECISIONLIFT_PACKED_ENV" ]]; then
+    if [[ "$DECISIONLIFT_REQUESTED_ENV" == "$DECISIONLIFT_RUNTIME_NAME" ]]; then
+        DECISIONLIFT_REQUESTED_ENV="$DECISIONLIFT_RUNTIME_BASE/environments/$DECISIONLIFT_RUNTIME_NAME"
+        export DECISIONLIFT_CONDA_ENV="$DECISIONLIFT_REQUESTED_ENV"
+    fi
+    if [[ -f "$DECISIONLIFT_PACKED_ENV/_JEVPFN_CONTAINER.json" ]]; then
+        export DECISIONLIFT_CONDA_ENV=DecisionLift
+        source scripts/activate_conda.sh || return
+        DECISIONLIFT_RUNTIME_EXPORTS="$("${DECISIONLIFT_PYTHON:?}" -m decisionlift.platform.vsc.containers verify "$DECISIONLIFT_RUNTIME_NAME" --shell)" || return
+        eval "$DECISIONLIFT_RUNTIME_EXPORTS"
+        # Keep telemetry in the CPU controller, separate from the model interpreter.
+        export DECISIONLIFT_MONITOR_PYTHON="$DECISIONLIFT_PYTHON"
+        export DECISIONLIFT_NVIDIA_SMI="$(type -P nvidia-smi || true)"
+        export DECISIONLIFT_CONDA_ENV="$DECISIONLIFT_REQUESTED_ENV"
+        # Clear the WHOLE host activation stack before the image initializes Conda.
+        # Leaving CONDA_SHLVL=2 without CONDA_PREFIX makes its activator dereference None.
+        for DECISIONLIFT_HOST_CONDA_VARIABLE in ${!CONDA_@} ${!_CONDA_@}; do
+            unset "$DECISIONLIFT_HOST_CONDA_VARIABLE"
+        done
+        unset _CE_M _CE_CONDA
+        unset -f conda __conda_activate __conda_exe __conda_reactivate __conda_hashr
+        export PATH="$DECISIONLIFT_PACKED_ENV/bin:$PATH"
+        export DECISIONLIFT_PYTHON="$DECISIONLIFT_PACKED_ENV/bin/python"
+        if [[ "${SLURM_GPUS_ON_NODE:-0}" != 0 || "${SLURM_JOB_PARTITION:-}" == gpu* ]]; then
+            export APPTAINER_NV=1 SINGULARITY_NV=1
         fi
-        if [[ ( "$DECISIONLIFT_REQUESTED_ENV" == "$DECISIONLIFT_RUNTIME_BASE/environments/$DECISIONLIFT_RUNTIME_NAME" || "$DECISIONLIFT_REQUESTED_ENV" == "$DECISIONLIFT_PACKED_ENV" ) && -f "$DECISIONLIFT_PACKED_ENV/_JEVPFN_CONTAINER.json" ]]; then
-            export DECISIONLIFT_CONDA_ENV=DecisionLift
-            source scripts/activate_conda.sh || return
-            DECISIONLIFT_RUNTIME_EXPORTS="$("${DECISIONLIFT_PYTHON:?}" -m decisionlift.platform.vsc.containers verify "$DECISIONLIFT_RUNTIME_NAME" --shell)" || return
-            eval "$DECISIONLIFT_RUNTIME_EXPORTS"
-            # Keep telemetry in the CPU controller, separate from the model interpreter.
-            export DECISIONLIFT_MONITOR_PYTHON="$DECISIONLIFT_PYTHON"
-            export DECISIONLIFT_NVIDIA_SMI="$(type -P nvidia-smi || true)"
-            export DECISIONLIFT_CONDA_ENV="$DECISIONLIFT_REQUESTED_ENV"
-            # Clear the WHOLE host activation stack before the image initializes Conda.
-            # Leaving CONDA_SHLVL=2 without CONDA_PREFIX makes its activator dereference None.
-            for DECISIONLIFT_HOST_CONDA_VARIABLE in ${!CONDA_@} ${!_CONDA_@}; do
-                unset "$DECISIONLIFT_HOST_CONDA_VARIABLE"
-            done
-            unset _CE_M _CE_CONDA
-            unset -f conda __conda_activate __conda_exe __conda_reactivate __conda_hashr
-            export PATH="$DECISIONLIFT_PACKED_ENV/bin:$PATH"
-            export DECISIONLIFT_PYTHON="$DECISIONLIFT_PACKED_ENV/bin/python"
-            if [[ "${SLURM_GPUS_ON_NODE:-0}" != 0 || "${SLURM_JOB_PARTITION:-}" == gpu* ]]; then
-                export APPTAINER_NV=1 SINGULARITY_NV=1
-            fi
-            hash -r
-            "$DECISIONLIFT_PYTHON" -I -c 'import sys; assert sys.version_info[:2] == (3,12); print("DecisionLift packed Python:", sys.executable)' || return
-            if [[ "${SLURM_CLUSTER_NAME:-}" == mindwell && "${SLURM_JOB_PARTITION:-}" == gpu* ]]; then
-                "$DECISIONLIFT_PYTHON" -m decisionlift.platform.vsc.runtime_profiles --check-gpu || return
-            fi
-            return
+        hash -r
+        "$DECISIONLIFT_PYTHON" -I -c 'import sys; assert sys.version_info[:2] == (3,12); print("DecisionLift packed Python:", sys.executable)' || return
+        if [[ "${SLURM_CLUSTER_NAME:-}" == mindwell && "${SLURM_JOB_PARTITION:-}" == gpu* ]]; then
+            "$DECISIONLIFT_PYTHON" -m decisionlift.platform.vsc.runtime_profiles --check-gpu || return
         fi
-        if [[ "$DECISIONLIFT_RUNTIME_PROFILE" == blackwell-cu130 ]]; then
-            echo "No sealed Blackwell runtime: $DECISIONLIFT_PACKED_ENV. Build or stage it before submission." >&2
-            return 2
-        fi
-        ;;
-esac
+        return
+    fi
+    if [[ "$DECISIONLIFT_RUNTIME_PROFILE" == blackwell-cu130 ]]; then
+        echo "No sealed Blackwell runtime: $DECISIONLIFT_PACKED_ENV. Build or stage it before submission." >&2
+        return 2
+    fi
+fi
 source scripts/activate_conda.sh || return
 export DECISIONLIFT_MONITOR_PYTHON="$DECISIONLIFT_PYTHON"
 export DECISIONLIFT_NVIDIA_SMI="$(type -P nvidia-smi || true)"

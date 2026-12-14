@@ -122,7 +122,24 @@ model-versus-model differences in `model_differences`.
 - `artifacts/predictions/`: label-free out-of-fold predictions (Group B).
 - `artifacts/responses/`: the portable response bundle.
 
-## Fetching a published bundle\n\nSupply `--repo OWNER/NAME --revision COMMIT` for an external release. These examples assume a publisher has configured the suite.
+### Restore and verify a local evidence bundle
+
+A clean checkout can verify record structure with `python -m decisionlift verify --suite decisionlift-v1 --records-only`. Full verification also needs the files that support the numbers. If you have the original exports, restore the missing files from their exact bytes. For the open-weight release, run this from the checkout root.
+
+```bash
+python -m decisionlift restore-evidence --suite decisionlift-v1 \
+  --from output/general/0/manifests/before_extraction \
+  --from output/A/A1/results/outputs --from output/A/A1/results/response_bias \
+  --from output/A/A2/results/robustness --from output/A/A2/results/meaning_swap \
+  --from output/A/A3/results/geometry
+python -m decisionlift verify --suite decisionlift-v1
+```
+
+Repeat `--from` for the files or directories you want to search. The command matches SHA-256 values from the records, so a renamed file still works. It refuses to overwrite a changed object and leaves scores, source files and summaries untouched. An absent digest means the exact source still needs to be recovered. The command never fits a model. Keep the full evidence bundle private until the contents have been reviewed for sharing. A feature consumer can use the much smaller [block and index](#reuse-a-feature-block) independently.
+
+## Fetching a published bundle
+
+Supply `--repo OWNER/NAME --revision COMMIT` for an external release. These examples assume a publisher has configured the suite.
 
 ```bash
 pip install huggingface_hub          # optional; only `fetch` uses it

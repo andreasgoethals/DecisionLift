@@ -85,3 +85,39 @@ def test_install_evidence_verifies_same_size_copy(tmp_path):
         migrate.install_evidence({checksum: source}, "toy", tmp_path / "root")
     installed.write_bytes(source.read_bytes())
     assert migrate.install_evidence({checksum: source}, "toy", tmp_path / "root") == 0
+
+
+def test_restore_evidence_uses_content_and_preserves_records(tmp_path):
+    from decisionlift.cli import main
+    from decisionlift.results import store
+
+    _bundle(tmp_path)
+    root = tmp_path / "local"
+    original = {f: f.read_bytes() for f in store.record_files("toy", root)}
+    (target,) = artifacts.evidence_dir("toy", root).iterdir()
+    data = target.read_bytes()
+    target.unlink()
+    src = tmp_path / "sources"
+    src.mkdir()
+    (src / target.name).write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="Unable to locate"):
+        artifacts.restore_evidence("toy", root, [src])
+    assert not target.exists()
+    (src / "renamed").write_bytes(data)
+    assert main(["--root", str(root), "restore-evidence", "--suite", "toy", "--from", str(src)]) == 0
+    assert target.read_bytes() == data
+    assert artifacts.restore_evidence("toy", root, [src]) == 0
+    assert original == {f: f.read_bytes() for f in store.record_files("toy", root)}
+    target.write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="corrupt"):
+        artifacts.restore_evidence("toy", root, [src])
+    assert target.read_bytes() == b"wrong"
+
+
+def test_recovery_rechecks_content_before_install(tmp_path):
+    source = tmp_path / "receipt"
+    source.write_bytes(b"changed")
+    root = tmp_path / "bundle"
+    with pytest.raises(ValueError, match="changed"):
+        artifacts.publish_evidence(source, root=root, suite="toy", expected_sha256="b" * 64)
+    assert not list(artifacts.evidence_dir("toy", root).iterdir())

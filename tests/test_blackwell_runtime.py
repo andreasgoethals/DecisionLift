@@ -262,3 +262,42 @@ bash Miniforge_inst.sh
     )
     assert result.returncode != 0 and "fixture download attempted" in result.stderr
     assert not (tmp_path / "must_not_exist").exists()
+
+
+def test_all_registered_builds_resolve_their_reviewed_extra_and_runtime():
+    from decisionlift.core.utils import paths
+
+    for name in containers.RUNTIMES:
+        recipe = rp.checked_image_recipe(name, paths.REPO_ROOT)
+        assert recipe["torchvision"] == rp.TORCHVISION[recipe["torch"]]
+        assert recipe["decision"] == (name in containers.SELF_HOSTED)
+        if recipe["decision"]:
+            assert ("token-audit" in recipe["extras"]) == (rp.token_runtime(name) == "DecisionLift")
+        else:
+            assert "token-audit" not in recipe["extras"]
+    assert rp.image_recipe("causilo_1_5")["torch"] == "2.14.0"
+    assert rp.image_recipe("cloudflare")["extras"] == ["dev", "token-audit", "clef"]
+    assert rp.image_recipe("perplexity")["extras"] == ["dev", "token-audit"]
+    with pytest.raises(ValueError, match="open-weight"):
+        rp.image_recipe("jev")
+    with pytest.raises(ValueError, match="Invalid runtime"):
+        rp.image_recipe("../example")
+
+
+def test_new_adapter_uses_one_isolated_counter_and_build_contract(monkeypatch, tmp_path):
+    name = "new_adapter"
+    entry = SimpleNamespace(resources=SimpleNamespace(torch="2.14.0"))
+    monkeypatch.setattr(rp.registry, "decision_models", lambda access: {name: entry} if access == "open_weight" else {})
+    monkeypatch.setattr(rp.registry, "decision_model", lambda key: {name: entry}[key])
+    assert rp.token_runtime(name) == name
+    config = tmp_path / "pyproject.toml"
+    config.write_text("[project.optional-dependencies]\ndev = []\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="missing runtime extras"):
+        rp.checked_image_recipe(name, tmp_path)
+    config.write_text(config.read_text(encoding="utf-8") + "new-adapter = []\n", encoding="utf-8")
+    assert rp.checked_image_recipe(name, tmp_path) == {
+        "torch": "2.14.0", "torchvision": "0.29.0", "decision": True, "extras": ["dev", "new-adapter"],
+    }
+    entry.resources.torch = "0.1.0"
+    with pytest.raises(ValueError, match="Unreviewed"):
+        rp.image_recipe(name)

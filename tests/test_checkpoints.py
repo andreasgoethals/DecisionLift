@@ -1,5 +1,6 @@
 """Staging/identity contracts using tiny fake weights, without network or GPU imports."""
 
+import json
 import os
 import sys
 from types import SimpleNamespace
@@ -69,3 +70,53 @@ def test_publisher_import_does_not_mutate_pinned_checkpoint(isolated_output, mon
     assert module.ANSWER == 42
     assert not (folder / "__pycache__").exists()
     assert checkpoints.checkpoint_files(folder) == before
+
+def test_adapter_staging_binds_the_base_and_reuses_original_manifests(isolated_output, monkeypatch, tmp_path):
+    for name in ("HF_HOME", "HF_HUB_CACHE", "HF_XET_CACHE"):
+        monkeypatch.setenv(name, "unused")
+    monkeypatch.delenv("SLURM_JOB_ID", raising=False)
+    pin = dict(model="tiny/adapter", revision="a" * 40, base_model="tiny/base", base_model_revision="b" * 40)
+    monkeypatch.setattr(checkpoints, "checkpoint_settings", lambda _: pin)
+    stub = SimpleNamespace(required_tokenizer_files=(), audit_runtime_assets=False)
+    monkeypatch.setattr(checkpoints.registry, "decision_model", lambda _: stub)
+    monkeypatch.setattr(checkpoints, "stage_tokenizers", lambda _: None)
+    base = paths.checkpoints_dir("decision_models", "strands_base")
+    base.mkdir(parents=True)
+    source = tmp_path / "hub"
+    source.mkdir()
+    # Pre-existing identical files also exercise Windows hosts without symlink privileges.
+    for directory in (source, base):
+        (directory / "weights").write_bytes(b"base")
+
+    def download(repo, *, revision, cache_dir, local_dir=None):
+        if repo == "tiny/base":
+            assert revision == pin["base_model_revision"]
+            return source
+        assert repo == "tiny/adapter" and revision == pin["revision"]
+        local_dir.mkdir(parents=True)
+        (local_dir / "weights").write_bytes(b"adapter")
+
+    monkeypatch.setitem(sys.modules, "huggingface_hub", SimpleNamespace(snapshot_download=download))
+    checkpoints.stage("strands")
+    folder, _ = checkpoints.verify_checkpoint("strands")
+    marker = folder / "_JEVPFN_CHECKPOINT.json"
+    manifest = json.loads(marker.read_bytes())
+    assert manifest["base"]["model"] == pin["base_model"]
+    manifest["base"]["model"] = "wrong/base"
+    marker.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="base checkpoint"):
+        checkpoints.verify_checkpoint("strands")
+    del manifest["base"]["model"]
+    marker.write_text(json.dumps(manifest), encoding="utf-8")
+    before = marker.read_bytes()
+    monkeypatch.setattr(checkpoints, "_download", lambda *_: pytest.fail("Redundant download"))
+    checkpoints.stage("strands")
+    assert marker.read_bytes() == before
+    manifest["base"]["revision"] = "c" * 40
+    marker.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="base checkpoint"):
+        checkpoints.verify_checkpoint("strands")
+    marker.write_bytes(before)
+    (base / "weights").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="base checkpoint"):
+        checkpoints.verify_checkpoint("strands")

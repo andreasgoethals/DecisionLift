@@ -639,6 +639,14 @@ def _report(args) -> int:
     return 0
 
 
+def _restore_evidence(args) -> int:
+    from decisionlift.results import artifacts
+
+    count = artifacts.restore_evidence(args.suite, Path(args.root), args.sources)
+    print(f"Restored {count} missing evidence files for {args.suite}")
+    return 0
+
+
 def _export(args) -> int:
     from decisionlift.core.utils import paths
     from decisionlift.results import artifacts
@@ -758,6 +766,11 @@ def parser() -> argparse.ArgumentParser:
     mode.add_argument("--site", default=None, help="write the static results page into this folder")
     mode.add_argument("--notebooks", action="store_true", help="execute the notebooks instead")
     p.set_defaults(handler=_report)
+    p = commands.add_parser("restore-evidence", help="restore only missing evidence named by local score records")
+    p.add_argument("--suite", required=True)
+    p.add_argument("--from", dest="sources", type=Path, action="append", required=True, metavar="PATH",
+                   help="local file or directory to search by checksum (repeatable)")
+    p.set_defaults(handler=_restore_evidence)
     p = commands.add_parser("export", help="Parquet exports of protected stores (read-only)")
     p.add_argument("what", choices=["responses"])
     scope = p.add_mutually_exclusive_group(required=True)

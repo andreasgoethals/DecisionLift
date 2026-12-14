@@ -26,6 +26,7 @@ from decisionlift.features.extraction.token_shards import plan as token_plan
 from decisionlift.platform.vsc.freeze import check_if_present, source_snapshot
 from decisionlift.platform.vsc.job_graph import advance
 from decisionlift.platform.vsc.maintenance import require_idle_vsc
+from decisionlift.platform.vsc.runtime_profiles import token_runtime
 from decisionlift.platform.vsc.scheduling import cpu_cluster, gpu_profile, project_export
 
 
@@ -90,7 +91,7 @@ def plan(providers, *, reuse=()):
             )
             ready = provider + "_build"
         token_dependencies = [provider + "_stage"]
-        if provider in {"liquid_lfm3", "glide", "mammoth", "drex_max", "knowline", "sieve"}:
+        if token_runtime(provider) == provider:
             token_dependencies = list(dict.fromkeys([*token_dependencies, ready]))
         steps.extend(token_plan(provider, root, dependencies=token_dependencies, cluster=cpu_cluster()))
         steps.append(

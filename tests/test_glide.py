@@ -84,11 +84,14 @@ def test_container_pins_do_not_mix_historical_tokenizer_requirements():
 
     deps = tomllib.loads((paths.REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]
     assert {"torch==2.14.0", "transformers==5.17.0", "tokenizers==0.23.2", "flash-linear-attention==0.5.2"} <= set(deps["glide"])
-    script = (paths.REPO_ROOT / "scripts/build_decision_container.sh").read_text(encoding="utf-8")
-    branch = next(block.split("elif ")[0] for block in script.split("elif provider in ")[1:] if "'glide'" in block.splitlines()[0])
-    assert ".[dev,{extra}]" in branch and "token-audit" not in branch
+    from decisionlift.platform.vsc.runtime_profiles import checked_image_recipe, token_runtime
+
+    recipe = checked_image_recipe("glide", paths.REPO_ROOT)
+    assert recipe["extras"] == ["dev", "glide"]
+    assert token_runtime("glide") == "glide"
     audit = (paths.REPO_ROOT / "scripts/slurm/0_tokens.slurm").read_text(encoding="utf-8")
-    assert 'elif [[ "${2:-}" == glide ||' in audit
+    assert '--token-runtime --provider "$2"' in audit
+    assert "source scripts/activate_runtime.sh" in audit
 
 
 @pytest.mark.parametrize("kind", ["binary_probability", "choice", "ordered_choice"])

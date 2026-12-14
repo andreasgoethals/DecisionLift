@@ -1,8 +1,11 @@
 """Cross the public prediction, verification, reporting and storage boundaries."""
 import json
+import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -165,6 +168,40 @@ def test_frozen_native_checkout_uses_campaign_data_for_compact_receipts(tmp_path
     assert "unavailable" in cli._checksum_problems(record, {}, required=True)[0][0]
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows extended path prefix")
+def test_export_resolves_again_if_another_writer_creates_a_parent(tmp_path, monkeypatch):
+    folder = tmp_path / "new" / "block"
+    resolve = Path.resolve
+    raced = False
+
+    def during_publication(path, *args, **kwargs):
+        nonlocal raced
+        if path == folder and not raced:
+            raced = True
+            path.parent.mkdir()
+            # Simulate the extended prefix that Windows can retain when a
+            # path-not-found becomes file-not-found during Path.resolve().
+            return Path("\\\\?\\" + str(path))
+        return resolve(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", during_publication)
+    assert artifacts.relative_member(tmp_path, "new/block") == folder
+    assert raced
+
+
+def test_export_rejects_a_persistent_path_outside_the_root(tmp_path, monkeypatch):
+    root, outside = tmp_path / "root", tmp_path / "outside"
+    root.mkdir()
+    resolve = Path.resolve
+
+    def redirected(path, *args, **kwargs):
+        return outside if path == root / "member" else resolve(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", redirected)
+    with pytest.raises(ValueError, match="leaves its root"):
+        artifacts.relative_member(root, "member")
+
+
 def test_response_export_checks_source_atomically_and_preserves_existing_artifacts(tmp_path):
     source, output = tmp_path / "store.sqlite3", tmp_path / "public"
     block = pd.DataFrame({"row_id": ["r0"], "p": [0.2]}).to_parquet(index=False)
@@ -173,7 +210,7 @@ def test_response_export_checks_source_atomically_and_preserves_existing_artifac
     identity = {"artifact_id": artifact, "identity": {"provider": "p", "dataset_id": "d", "representation": "joint"},
                 "sha256": {name: artifacts.sha256_bytes(data) for name, data in
                            (("features.parquet", block), ("requests.parquet", links))}}
-    with sqlite3.connect(source) as db:
+    with closing(sqlite3.connect(source)) as db, db:
         db.execute("CREATE TABLE feature_artifacts (artifact_id TEXT, manifest_json TEXT, "
                    "features_parquet BLOB, requests_parquet BLOB)")
         db.execute("INSERT INTO feature_artifacts VALUES (?, ?, ?, ?)", (artifact, json.dumps(identity), block, links))
@@ -183,12 +220,12 @@ def test_response_export_checks_source_atomically_and_preserves_existing_artifac
     assert a == b
     folder = output / "p" / "d" / ("joint__" + artifact[:16])
     assert artifacts.verify_manifest(folder) == []
-    with sqlite3.connect(source) as db:
+    with closing(sqlite3.connect(source)) as db, db:
         db.execute("UPDATE feature_artifacts SET features_parquet=?", (links,))
     with pytest.raises(ValueError, match="Source checksum"):
         artifacts.export_responses(source, output)
     assert (folder / "features.parquet").read_bytes() == block
-    with sqlite3.connect(source) as db:
+    with closing(sqlite3.connect(source)) as db, db:
         db.execute("UPDATE feature_artifacts SET features_parquet=?", (block,))
     (folder / "features.parquet").write_bytes(b"damaged destination")
     with pytest.raises(FileExistsError, match="incomplete response"):

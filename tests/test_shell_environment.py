@@ -88,17 +88,18 @@ def test_new_conda_container_cannot_inherit_host_environment_directory(tmp_path)
     assert '--pre-install "$DECISIONLIFT_BUILD_REPO/scripts/container_conda_pre_install.sh"' in source
 
 
+@pytest.mark.parametrize("provider", ["cloudflare", "future_adapter"])
 @pytest.mark.parametrize("selection", ["packed", "corrupt", "native"])
-def test_compact_runtime_selection_is_verified_before_activation(tmp_path, selection):
+def test_compact_runtime_selection_is_verified_before_activation(tmp_path, selection, provider):
     repo = tmp_path / "repo"
     (repo / "scripts").mkdir(parents=True)
     stage = tmp_path / "project"
-    packed = stage / "DecisionLift/containers/cloudflare"
+    packed = stage / "DecisionLift/containers" / provider
     (packed / "bin").mkdir(parents=True)
     (packed / "_JEVPFN_CONTAINER.json").write_text("fixture")
     host = tmp_path / "host_python"
     host.write_text(
-        '#!/bin/bash\n[[ "$TEST_CASE" != corrupt ]] || exit 9\nprintf "export DECISIONLIFT_CONTAINER_PROVIDER=cloudflare\\nexport DECISIONLIFT_CONTAINER_ID=verified\\n"\n'
+        '#!/bin/bash\n[[ "$TEST_CASE" != corrupt ]] || exit 9\nprintf "export DECISIONLIFT_CONTAINER_PROVIDER=$TEST_PROVIDER\\nexport DECISIONLIFT_CONTAINER_ID=verified\\n"\n'
     )
     host.chmod(0o755)
     wrapper = packed / "bin/python"
@@ -121,7 +122,7 @@ def test_compact_runtime_selection_is_verified_before_activation(tmp_path, selec
         '  TEST_HOST="$(cygpath -u "$TEST_HOST")"\n'
         '  DECISIONLIFT_STAGING_ROOT="$(cygpath -u "$DECISIONLIFT_STAGING_ROOT")"\nfi\n'
         'export TEST_HOST DECISIONLIFT_STAGING_ROOT DECISIONLIFT_DURABLE_ROOT="$DECISIONLIFT_STAGING_ROOT"\ncd "$TEST_REPO"\n'
-        'export DECISIONLIFT_CONDA_ENV="$DECISIONLIFT_STAGING_ROOT/DecisionLift/environments/cloudflare"\n'
+        'export DECISIONLIFT_CONDA_ENV="$DECISIONLIFT_STAGING_ROOT/DecisionLift/environments/$TEST_PROVIDER"\n'
         "export CONDA_SHLVL=2 CONDA_PREFIX=/host/env CONDA_PREFIX_1=/host/base\n"
         "export CONDA_DEFAULT_ENV=DecisionLift CONDA_EXE=/host/conda _CONDA_ROOT=/host/base\n"
         "export _CE_M=m _CE_CONDA=conda CUDA_VISIBLE_DEVICES=3 SLURM_JOB_GPUS=3\n"
@@ -134,6 +135,7 @@ def test_compact_runtime_selection_is_verified_before_activation(tmp_path, selec
     env = dict(
         os.environ,
         TEST_CASE=selection,
+        TEST_PROVIDER=provider,
         TEST_REPO=repo.as_posix(),
         TEST_HOST=host.as_posix(),
         DECISIONLIFT_STAGING_ROOT=stage.as_posix(),
@@ -147,7 +149,7 @@ def test_compact_runtime_selection_is_verified_before_activation(tmp_path, selec
     else:
         assert result.returncode == 0, result.stderr
         assert (
-            f"selected-provider={'cloudflare' if selection == 'packed' else 'none'}"
+            f"selected-provider={provider if selection == 'packed' else 'none'}"
             in result.stdout
         )
 

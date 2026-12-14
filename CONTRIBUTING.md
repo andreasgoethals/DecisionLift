@@ -105,7 +105,7 @@ class ExampleDecider(OpenWeightDecisionModel):
     model = "example/decider-1b"
     revision = "0123456789abcdef0123456789abcdef01234567"  # Immutable checkpoint commit.
     provider = "Example Lab"
-    resources = Resources(gpu="cuda", cpus=4, max_batch=1)  # No verified batch adapter.
+    resources = Resources(gpu="cuda", cpus=4, torch="2.14.0", max_batch=1)  # No verified batch adapter.
     checkpoint_settings = {"model": "example/decider-1b",
                            "revision": "0123456789abcdef0123456789abcdef01234567",
                            "context_tokens": 8192, "license": "Apache-2.0"}
@@ -129,6 +129,8 @@ MODEL = ExampleDecider()
 ```
 
 The example sketches a plug-in. Replace its placeholder imports with the publisher's runtime. Implement `asset_urls()` and `stage_tokenizer()` when the model needs audited assets. The weight loader receives the verified directory. It must not change any pinned runtime identity. Keep `resources.max_batch=1` until `predict_many` has been checked against the single-request path.
+
+The execution environment is separate from the model API. For a sealed image built by the included [VSC adapter](decisionlift/platform/README.md), declare a reviewed PyTorch release in `resources.torch`. Add the pinned dependencies to a project extra named after the adapter with underscores replaced by hyphens, for example `example-decider`. Make the plug-in discoverable in the controller and image. The builder checks the extra before installation. New models run the offline token counter and inference in that same image. Shared environments for the original token audits keep their historical versions.
 
 For the built-in study only, [the frozen extraction configuration](config/general/2_feature_creation/extractors.yaml) records the release pins. Tests compare them with the declarations in the plug-ins. External models need no change to the paper roster or the framework. See the [weight and feature storage contract](results/README.md#weights-and-working-stores).
 

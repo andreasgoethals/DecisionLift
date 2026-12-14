@@ -21,16 +21,74 @@ PROFILES = (LEGACY, BLACKWELL)
 TORCHVISION = {"2.14.0": "0.29.0", "2.12.1": "0.27.1"}
 
 
+# These counters predate isolated model images. Their audited package versions
+# must stay unchanged. New models always run the counter in their own image.
+_SHARED_COUNTERS = frozenset({
+    "cloudflare", "intern", "liquid", "strands", "perplexity", "h2o", "sii", "kev", "decision3", "nimble",
+})
+# Existing extras whose names differ from the normalized plug-in name.
+_EXTRA_ALIASES = {
+    "cloudflare": "clef", "perplexity": "token-audit",
+    "h2o": "decision-open", "sii": "decision-open", "kev": "decision-open",
+    "decision3": "decision-open", "nimble": "decision-open",
+    "knowline": "arena-decisions", "sieve": "arena-decisions",
+    "e5_tar": "tar", "catboost": "baselines", "linear": "baselines", "lightgbm": "baselines",
+    "causilo_1_5": "causilo", "tabpfn_3_5": "models", "tabicl_v2": "tabicl",
+    "limix_2": "limix", "kumo_tabular": "kumo",
+}
+
+
+def token_runtime(provider: str) -> str:
+    """One routing decision for the dependency graph and the CPU audit job."""
+    if provider not in registry.decision_models("open_weight"):
+        raise ValueError(f"No open-weight counter registered for {provider!r}")
+    return "DecisionLift" if provider in _SHARED_COUNTERS else provider
+
+
+def image_recipe(provider: str) -> dict:
+    """Resolve the same package and CUDA pins for the wheel check and the image."""
+    from decisionlift.platform.vsc.containers import PREDICTORS
+
+    if not re.fullmatch(r"[a-z][a-z0-9_-]*", provider):
+        raise ValueError("Invalid runtime name")
+    if provider in (*PREDICTORS, "e5_tar"):
+        decision = False
+        torch = "2.14.0" if provider == "causilo_1_5" else "2.12.1"
+    else:
+        decision = True
+        token_runtime(provider)  # Reject hosted or unknown models before staging.
+        torch = registry.decision_model(provider).resources.torch
+    if torch not in TORCHVISION:
+        raise ValueError(f"Unreviewed torch and torchvision pairing for {provider}")
+    extra = _EXTRA_ALIASES.get(provider, provider.replace("_", "-"))
+    extras = ["dev"]
+    if decision and provider in _SHARED_COUNTERS and extra != "token-audit":
+        extras.append("token-audit")
+    extras.append(extra)
+    return {"decision": decision, "torch": torch, "torchvision": TORCHVISION[torch], "extras": extras}
+
+
+def checked_image_recipe(provider, repo):
+    """Reject missing extras explicitly. Pip otherwise issues only a warning."""
+    import tomllib
+    from pathlib import Path
+
+    recipe = image_recipe(provider)
+    with (Path(repo) / "pyproject.toml").open("rb") as stream:
+        groups = tomllib.load(stream)["project"]["optional-dependencies"]
+    unknown = set(recipe["extras"]) - set(groups)
+    if unknown:
+        raise ValueError(f"{provider}: missing runtime extras {sorted(unknown)} in the selected checkout")
+    return recipe
+
+
 def check_wheels(provider, profile=None):
     """Resolve exact wheel presence before an image build, without downloading wheels."""
     profile = selected(profile)
     suffix = "cu130" if profile == BLACKWELL else "cu126"
-    from decisionlift.platform.vsc.containers import PREDICTORS
+    recipe = image_recipe(provider)
+    versions = {key: recipe[key] for key in ("torch", "torchvision")}
 
-    torch = "2.12.1" if provider in (*PREDICTORS, "e5_tar") else registry.decision_model(provider).resources.torch
-    if provider == "causilo_1_5":
-        torch = "2.14.0"  # Causilo 1.5.1 requires PyTorch >=2.13.
-    versions = {"torch": torch, "torchvision": TORCHVISION[torch]}
     for package, version in versions.items():
         url = f"https://download.pytorch.org/whl/{suffix}/{package}/"
         with urlopen(url, timeout=30) as response:
@@ -134,9 +192,13 @@ def main():
     parser.add_argument("--check-gpu", action="store_true")
     parser.add_argument("--check-wheels", action="store_true")
     parser.add_argument("--provider", default="liquid")
+    parser.add_argument("--token-runtime", action="store_true")
     args = parser.parse_args()
-    if args.check_gpu and args.check_wheels:
+    if sum((args.check_gpu, args.check_wheels, args.token_runtime)) > 1:
         parser.error("Select one runtime check")
+    if args.token_runtime:
+        print(token_runtime(args.provider))
+        return
     result = (
         gpu_check()
         if args.check_gpu

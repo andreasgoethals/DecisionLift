@@ -13,12 +13,6 @@ case "$DECISIONLIFT_RUNTIME_PROFILE" in
         ;;
     *) echo 'Unknown runtime profile.' >&2; exit 2 ;;
 esac
-case "$DECISIONLIFT_BUILD_PROVIDER" in
-    cloudflare|intern|liquid|liquid_lfm3|strands|perplexity|h2o|sii|kev|decision3|nimble|glide|mammoth|drex_max|knowline|sieve) DECISIONLIFT_BUILD_DECISION=1 ;;
-    tabstar|e5_tar|catboost|causilo_1_5|linear|lightgbm|tabpfn_3_5|tabicl_v2|limix_2|kumo_tabular|contexttab|ag_mm)
-        DECISIONLIFT_BUILD_DECISION=0 ;;
-    *) exit 2 ;;
-esac
 case "$DECISIONLIFT_BUILD_MODE" in wrap|new) ;; *) echo 'Mode must be wrap or new.' >&2; exit 2 ;; esac
 [[ -n "${SLURM_JOB_ID:-}" ]] || { echo 'Build in a compute allocation.' >&2; exit 2; }
 DECISIONLIFT_BUILD_REPO="${VSC_DATA:?}/DecisionLift"
@@ -35,6 +29,22 @@ source scripts/check_container_tools.sh
 # verified controller by absolute path for helper calls, not as the build shell.
 source scripts/container_build_path.sh
 "$DECISIONLIFT_BUILD_PYTHON" -c 'from decisionlift.platform.vsc.freeze import check_if_present; assert not check_if_present()["frozen"], "Runtime builds belong before the final frozen validation"'
+# The guard applies to the deployment checkout. The registry, build inputs
+# and final seal must all come from the selected execution checkout.
+cd "$DECISIONLIFT_PACKAGE_REPO"
+DECISIONLIFT_BUILD_DECISION="$("$DECISIONLIFT_BUILD_PYTHON" - "$DECISIONLIFT_BUILD_PROVIDER" <<'PY'
+import sys
+from pathlib import Path
+from decisionlift.core.utils import paths
+from decisionlift.platform.vsc.freeze import receipt_path
+from decisionlift.platform.vsc.runtime_profiles import checked_image_recipe
+if not paths.REPO_ROOT.samefile(Path.cwd()):
+    raise ValueError("Build controller imported a different DecisionLift checkout")
+if receipt_path().exists():
+    raise ValueError("Runtime builds require an unfrozen execution checkout")
+print(int(checked_image_recipe(sys.argv[1], Path.cwd())["decision"]))
+PY
+)"
 if [[ "$DECISIONLIFT_BUILD_DECISION" == 1 ]]; then
     "$DECISIONLIFT_BUILD_PYTHON" -c 'import sys; from decisionlift.features.extraction.checkpoints import verify_checkpoint; verify_checkpoint(sys.argv[1]); print("Pinned checkpoint verified")' "$DECISIONLIFT_BUILD_PROVIDER"
 fi
@@ -121,29 +131,25 @@ from pathlib import Path
 work,repo,provider,root,index,profile=sys.argv[1:]
 q=shlex.quote
 Path(work,'environment.yaml').write_text('channels: [conda-forge]\ndependencies: [python=3.12, pip]\n',encoding='utf-8')
-extra={'cloudflare':'clef','intern':'intern','liquid':'liquid','liquid_lfm3':'liquid-lfm3','strands':'strands','perplexity':'token-audit','h2o':'decision-open','sii':'decision-open','kev':'decision-open','decision3':'decision-open','nimble':'decision-open','glide':'glide','mammoth':'mammoth','drex_max':'drex-max','knowline':'arena-decisions','sieve':'arena-decisions','tabstar':'tabstar','e5_tar':'tar','catboost':'baselines','causilo_1_5':'causilo','linear':'baselines','lightgbm':'baselines','tabpfn_3_5':'models','tabicl_v2':'tabicl','limix_2':'limix','kumo_tabular':'kumo','contexttab':'contexttab','ag_mm':'ag-mm'}[provider]
+from decisionlift.platform.vsc.runtime_profiles import checked_image_recipe
+recipe=checked_image_recipe(provider,repo)
 prefix_check='import os,sys; from pathlib import Path; expected=Path(os.environ["env_root"]).resolve(); actual=Path(sys.prefix).resolve(); print(f"Image interpreter: {actual}; expected: {expected}"); assert actual==expected, "Conda escaped the container installation root"; assert sys.version_info[:2]==(3,12), "Expected Python 3.12"'
 lines=['set -euo pipefail','export PYTHONNOUSERSITE=1',f'python -I -c {q(prefix_check)}', f'cd {q(repo)}',
        f'export DECISIONLIFT_STAGING_ROOT={q(root)}', f'export VSC_DATA={q(os.environ["VSC_DATA"])}',
        f'export DECISIONLIFT_RUNTIME_PROFILE={q(profile)}']
+lines += [f"python -m pip install torch=={recipe['torch']} torchvision=={recipe['torchvision']} --index-url {q(index)}"]
+spec = q(".[" + ",".join(recipe['extras']) + "]")
 if provider=='perplexity':
     requirements=Path(root,'DecisionLift/checkpoints/decision_models/perplexity/requirements.txt')
-    lines+=[f'python -m pip install torch==2.14.0 torchvision==0.29.0 --index-url {q(index)}',
-            f'python -m pip install -r {q(str(requirements))} -e {q(".[dev,token-audit]")}']
-elif provider in {'causilo_1_5', 'glide', 'mammoth', 'drex_max', 'knowline', 'sieve'}:
-    lines+=[f'python -m pip install torch==2.14.0 torchvision==0.29.0 --index-url {q(index)}',
-            f'python -m pip install -e {q(f".[dev,{extra}]")}']
-elif provider in {'tabstar', 'liquid_lfm3', 'e5_tar', 'catboost', 'linear', 'lightgbm', 'tabpfn_3_5', 'tabicl_v2', 'limix_2', 'kumo_tabular', 'contexttab', 'ag_mm'}:
-    lines+=[f'python -m pip install torch==2.12.1 torchvision==0.27.1 --index-url {q(index)}',
-            f'python -m pip install -e {q(f".[dev,{extra}]")}']
+    lines += [f'python -m pip install -r {q(str(requirements))} -e {spec}']
 else:
-    lines+=[f'python -m pip install torch==2.12.1 torchvision==0.27.1 --index-url {q(index)}',
-            f'python -m pip install -e {q(f".[dev,token-audit,{extra}]")}']
+    lines += [f'python -m pip install -e {spec}']
+
 lines+=['python -m pip check',
         "python -c 'import torch; from decisionlift.platform.vsc.runtime_profiles import validate_build; validate_build(dict(torch_cuda=torch.version.cuda))'"]
 if provider=='e5_tar':
     lines += ["python -c 'from decisionlift.models.encoders.tar import upstream; upstream(); from multabench.encoders.e5.e5_finetune import finetune_e5; print(\"TAR upstream imports passed\")'"]
-elif provider not in {'tabstar', 'causilo_1_5', 'catboost', 'linear', 'lightgbm', 'tabpfn_3_5', 'tabicl_v2', 'limix_2', 'kumo_tabular', 'contexttab', 'ag_mm'}:
+elif recipe['decision']:
     lines += [f'python -m decisionlift.features.extraction.token_audit --check-only --provider {q(provider)}']
 else:
     lines += [f"python -c 'from decisionlift.core.utils.config import load_yaml; from decisionlift.evaluations.common.predictors import verify_runtime; verify_runtime(load_yaml(\"B1/models\")[\"models\"][\"{provider}\"][\"runtime\"])'"]
@@ -168,12 +174,10 @@ print('Private Conda template: explicit image prefix for creation and activation
 PY
     decisionlift_assemble_image "$DECISIONLIFT_PRIVATE_WRAPPER/frontends/conda-containerize" new --prefix "$DECISIONLIFT_BUILD_DEST" --pre-install "$DECISIONLIFT_BUILD_REPO/scripts/container_conda_pre_install.sh" --post-install "$DECISIONLIFT_BUILD_WORK/post_install.sh" "$DECISIONLIFT_BUILD_WORK/environment.yaml"
 fi
-cd "$DECISIONLIFT_BUILD_REPO"
+cd "$DECISIONLIFT_PACKAGE_REPO"
 if [[ "$DECISIONLIFT_BUILD_MODE" == wrap ]]; then
     "$DECISIONLIFT_BUILD_PYTHON" -m decisionlift.platform.vsc.containers seal "$DECISIONLIFT_BUILD_PROVIDER" --wrapped-existing
 else
-    # The isolated interpreter must resolve the checkout used to install the image.
-    cd "$DECISIONLIFT_PACKAGE_REPO"
     "$DECISIONLIFT_BUILD_PYTHON" -m decisionlift.platform.vsc.containers seal "$DECISIONLIFT_BUILD_PROVIDER"
 fi
 echo 'Container sealed. No source environment was deleted. Run GPU contracts next.'

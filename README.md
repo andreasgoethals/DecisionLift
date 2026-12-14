@@ -10,6 +10,8 @@ The [extractor registry](config/general/2_feature_creation/extractors.yaml) free
 
 ## Running and verifying a release
 
+The repository includes compact results. If you have original measurement files, [restore the exact supporting evidence](results/README.md#restore-and-verify-a-local-evidence-bundle) before running full verification. Score records, numerical feature blocks and model checkpoints can be used independently.
+
 From a checkout, install the evaluation and notebook extras with `python -m pip install -e ".[evaluation,notebooks]"`. Use the same environment for these commands.
 
 ```bash

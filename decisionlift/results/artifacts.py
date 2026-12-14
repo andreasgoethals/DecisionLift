@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import re
 import sqlite3
 import tempfile
@@ -106,7 +107,62 @@ def evidence_key(checksum: str) -> str:
     return f"{EVIDENCE}/{checksum}"
 
 
-def publish_evidence(source: Path, *, root: Path, suite: str, name: str | None = None) -> dict[str, str]:
+def restore_evidence(suite: str, root: Path, sources: list[Path]) -> int:
+    """Recover missing content-addressed evidence from explicitly named local sources.
+
+    Discover by hash, never by file name. Check all existing files and locate
+    all missing objects before installing any. Do not edit the score records.
+    """
+    from decisionlift.results import store
+
+    root = Path(root).resolve()
+    folder = evidence_dir(suite, root)
+    if folder.resolve() != folder:
+        raise ValueError("Evidence destination must not be redirected")
+    expected = set()
+    for path, record in store.iter_records(suite, root):
+        if record.suite != suite:
+            raise ValueError(f"{path}: score record belongs to a different suite")
+        for key, checksum in record.provenance.artifact_checksums.items():
+            if key.startswith(EVIDENCE + "/"):
+                if key != evidence_key(checksum):
+                    raise ValueError(f"{path}: evidence address differs from its declared checksum")
+                expected.add(checksum)
+    if not expected:
+        raise ValueError("No content-addressed evidence in this suite's score records")
+    missing = set()
+    for checksum in expected:
+        target = folder / checksum
+        if target.is_symlink() or (target.exists() and (not target.is_file() or sha256_file(target) != checksum)):
+            raise ValueError(f"Existing evidence is corrupt or redirected: {target}")
+        if not target.is_file():
+            missing.add(checksum)
+    found = {}
+    for source in sources:
+        if not missing:
+            break
+        source = Path(source)
+        if source.is_symlink() or not (source.is_file() or source.is_dir()):
+            raise ValueError(f"Expected a local evidence file or directory: {source}")
+        parent = source.resolve()
+        for candidate in source.rglob("*") if source.is_dir() else [source]:
+            if candidate.is_symlink() or not candidate.is_file() or not candidate.resolve().is_relative_to(parent):
+                continue
+            checksum = sha256_file(candidate)
+            if checksum in missing:
+                found[checksum] = candidate
+                missing.remove(checksum)
+                if not missing:
+                    break
+    if missing:
+        raise ValueError(f"Unable to locate {len(missing)} evidence files, including {min(missing)}")
+    for checksum, source in found.items():
+        publish_evidence(source, suite=suite, root=root, expected_sha256=checksum)
+    return len(found)
+
+
+def publish_evidence(source: Path, *, root: Path, suite: str, name: str | None = None,
+                     expected_sha256: str | None = None) -> dict[str, str]:
     """Install an immutable evidence file in the suite bundle; returns its `artifact_checksums` entry.
 
     The copy lives at `results/<suite>/artifacts/evidence/sha256/<digest>` and the returned
@@ -124,6 +180,8 @@ def publish_evidence(source: Path, *, root: Path, suite: str, name: str | None =
         with Path(source).open("rb") as incoming, temp.open("wb") as target:
             shutil.copyfileobj(incoming, target)
         checksum = sha256_file(temp)
+        if expected_sha256 is not None and checksum != expected_sha256:
+            raise ValueError("Evidence changed before installation")
         final = folder / checksum
         with file_lock(Path(root) / ".locks" / "evidence" / (checksum + ".lock")):
             if final.exists():
@@ -231,8 +289,15 @@ def relative_member(root, name):
         part in {"", ".", ".."} for part in name.split("/")
     ):
         raise ValueError(f"Invalid relative artifact reference: {name!r}")
-    root = Path(root).resolve()
+    original = Path(root)
+    root = original.resolve()
     member = (root / name).resolve()
+    # Windows can leave an extended path prefix on only one side when a
+    # concurrent writer creates a missing parent mid-resolution. Resolve both
+    # again against the original paths, then enforce the same containment test.
+    if os.name == "nt" and not member.is_relative_to(root):
+        root = original.resolve()
+        member = (root / name).resolve()
     if not member.is_relative_to(root):
         raise ValueError(f"Artifact reference leaves its root: {name!r}")
     return member
