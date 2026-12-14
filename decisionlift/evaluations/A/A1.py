@@ -10,6 +10,7 @@ from decisionlift.evaluations.common.spec import EvaluationSpec
 EVALUATION = EvaluationSpec(
     name="A1",
     score_export=checked_export(convert_a1),
+    suite_record=True,  # the `_all` compute record of each decision model
     group="A",
     title="A1: decision outputs and context",
     selects=(spec.DATASETS, spec.ZERO_SHOT_DECISION),
