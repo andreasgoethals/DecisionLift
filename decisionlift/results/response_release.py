@@ -5,6 +5,7 @@ from pathlib import Path
 
 from decisionlift.core.utils.files import atomic_text
 from decisionlift.core.utils.locking import file_lock
+from decisionlift.core.utils.serialization import digest
 from decisionlift.results import artifacts, store
 
 
@@ -25,6 +26,8 @@ def _verified_block(suite, root, row):
             or artifacts.verify_manifest(folder)):
         raise ValueError(f"{key}: incomplete or invalid response directory")
     meta = json.loads((folder / "identity.json").read_text(encoding="utf-8"))
+    if "identity_sha256" in row and digest(meta) != row["identity_sha256"]:
+        raise ValueError(f"{key}: response metadata differs from the release index")
     if (meta["schema"] != "decisionlift.responses/1" or meta["suite"] != suite
             or (meta["component"], meta["dataset"], meta["representation"]) != key
             or (meta["artifact_id"], meta["revision"], meta["row_count"]) !=
@@ -40,11 +43,13 @@ def _verified_block(suite, root, row):
 
 
 def load_features(index: Path, directory: Path, *, component: str, dataset: str,
-                  representation: str, row_ids=None):
+                  representation: str, row_ids=None, data_identity=None):
     """Read one verified block as a DataFrame keyed by row_id, without any inference.
 
     Only this block needs to be installed. If provided, row_ids must be an exact permutation
-    of the released identifiers. Missing text stays missing. The portable identity, including
+    of the released identifiers. Pass the original data_identity to reject a different
+    dataset revision even if the row numbers were reused. Missing text stays missing.
+    The portable identity, including
     class order and model revision, is available in frame.attrs["decisionlift"].
     """
     import pandas as pd
@@ -55,6 +60,9 @@ def load_features(index: Path, directory: Path, *, component: str, dataset: str,
     if len(rows) != 1:
         raise ValueError("Expected one indexed response block for the selected component, dataset and view")
     folder, meta = _verified_block(doc["suite"], directory, rows[0])
+    if data_identity is not None and (not rows[0].get("identity_sha256")
+                                      or meta["data_identity"] != data_identity):
+        raise ValueError("The release index does not establish this data_identity")
     frame = pd.read_parquet(folder / "features.parquet")
     if (list(frame.columns) != ["row_id", *meta["feature_columns"]] or len(frame) != meta["row_count"]
             or not frame.columns.is_unique or frame["row_id"].isna().any()

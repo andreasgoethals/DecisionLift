@@ -8,14 +8,21 @@ An installed `decisionlift` carries the framework without this paper's `config/`
 
 A frozen text encoder supplies `open_encoder(settings)`. The returned runtime implements `embed(texts)` and records its checkpoint identity. For a Transformer with mean or last-token pooling, the bundled encoder checks the declared width and token limit against the pinned checkpoint. A model with a different pooling procedure can implement its own runtime.
 
-Use the `decisionlift.plugins` package entry-point group or pass a plug-in directory. The first command checks discovery and the second previews the missing cells.
+Use the `decisionlift.plugins` package entry-point group or pass a plug-in directory. These commands discover the adapter, check its contract offline and preview the missing measurements.
 
 ```sh
 decisionlift --include ./my_plugins list --json
+decisionlift --include ./my_plugins check-model my_decider
 decisionlift --include ./my_plugins run --component my_decider --suite decisionlift-v1 --evaluation B1 --plan -- --cohort registered
 ```
 
 Cohorts come from the suite. `--cohort paper` (the default, recorded as `open_weight`) is the paper's 16 decision models, and `--cohort registered` selects every installed model by capability. Use `decisionlift run B1 --plan` to preview all installed predictors. With `--suite decisionlift-v1`, the paper grid uses linear/logistic regression, CatBoost, Causilo 1.5 and TabPFN-3.5. B4 has three native-text references. Other predictors, including KumoTabular, LightGBM, TabICL and LimiX, remain available in the registered cohort. A new structured predictor supplies a builder, a reproducible revision and its class/column limits. It can participate in another suite independently of the paper. A model listed only for future implementation cannot produce a score. A dataset declares its task, source, revision, text fields and class meanings through `DatasetMeta`. Supply row counts and structured column names when requesting cluster sizing.
+
+## One contract for decision models
+
+Export one `MODEL` instance under a unique name. The registry resolves the instance. Its access type selects the transport. Every model receives the same frozen request and must produce probabilities aligned with the documented answer order. Keep provider-specific payloads and decoding inside the adapter. The shared extractor validates the response, records provenance and reuses a saved answer for the same request and settings. Avoid adding model-name branches to evaluators, runners or notebooks.
+
+Use `decisionlift check-model NAME` or `decisionlift.api.check_decision_model(MODEL)` before staging. This checks declarations, resources, revision and method signatures without downloading weights or contacting a service. Test the actual adapter on its declared hardware, including class order, token limits, replay and any batch path. A batch is an ordered collection of the same single-request contract. A failed component remains visible as unqualified. Adding it to an existing study requires an explicit roster change and the corresponding evidence.
 
 ## Adding an API decision model
 
@@ -121,7 +128,9 @@ class ExampleDecider(OpenWeightDecisionModel):
 MODEL = ExampleDecider()
 ```
 
-`decisionlift list` shows it with route `open weights`. A built-in open-weight model keeps an identical copy of its checkpoint block in `config/extractors.yaml`, which the evaluation identity hashes. `tests/test_decision_model_hierarchy.py` checks that the two agree.
+The example sketches a plug-in. Replace its placeholder imports with the publisher's runtime. Implement `asset_urls()` and `stage_tokenizer()` when the model needs audited assets. The weight loader receives the verified directory. It must not change any pinned runtime identity. Keep `resources.max_batch=1` until `predict_many` has been checked against the single-request path.
+
+For the built-in study only, [the frozen extraction configuration](config/general/2_feature_creation/extractors.yaml) records the release pins. Tests compare them with the declarations in the plug-ins. External models need no change to the paper roster or the framework. See the [weight and feature storage contract](results/README.md#weights-and-working-stores).
 
 ## Publish and verify
 

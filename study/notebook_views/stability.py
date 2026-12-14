@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import PercentFormatter
@@ -28,6 +29,98 @@ MODE_NAMES = {"per_column": "Per-column requests", "joint": "Joint requests"}
 def _model_axis(ax, names):
     model_ticks(ax, names)
     ax.set_ylim(len(names) - 0.5, -0.5)
+
+
+def meaning_profile(tables, roster):
+    """Keep the original denominators of the two A2 interventions, including undefined cells."""
+    if any(" A2/" in change for change in tables.get("_stale", [])):
+        raise ValueError("Collect the current score records before comparing the two A2 interventions")
+    data = tables["per_dataset"]
+    a2 = data.loc[data.evaluation.eq("A2") & data.component.isin(roster)]
+    swap = a2.loc[a2.arm.eq("meaning_swap") & a2.variant.eq("all_requests")]
+    rate = "meaning_following_rate"
+    metrics = [rate, "informative_rate", "informative_requests", "measured"]
+    if swap.empty:
+        return pd.DataFrame()
+    cells = swap.loc[swap.metric.isin(metrics)].pivot(
+        index=["component", "dataset"], columns="metric", values="value"
+    )
+    wording = a2.loc[a2.arm.eq("stability/wording") & a2.variant.eq("joint") & a2.metric.eq("excess_tv")]
+    distances = wording.pivot(index="component", columns="dataset", values="value")
+    expected = {item["id"] for item in tables.get("_sources", {}).get("datasets", [])}
+    if (set(cells.index.get_level_values("component")) != set(roster) or set(distances.index) != set(roster)
+            or (expected and set(distances.columns) != expected)
+            or not set(metrics).issubset(cells) or not np.isfinite(distances.to_numpy()).all()
+            or not set(cells.index.get_level_values("dataset")).issubset(distances.columns)
+            or not np.isfinite(cells[["measured", "informative_requests"]].to_numpy()).all()
+            or (cells.measured <= 0).any() or not np.allclose(
+                cells.informative_rate, cells.informative_requests / cells.measured)
+            or not cells[rate].notna().equals(cells.informative_requests.gt(0))
+            or not cells[rate].dropna().between(0, 1).all()):
+        raise ValueError("Incomplete A2 release or inconsistent reversal denominators")
+    eligible = cells.informative_rate.unstack("dataset")
+    following = cells[rate].unstack("dataset")
+    if eligible.isna().any().any() or not eligible.stack().between(0, 1).all():
+        raise ValueError("Each model needs a reversal record for every eligible dataset")
+    # Resample whole datasets with identical draws for all models on the same panel.
+    # No interval or full-panel estimate is imputed for a partial panel.
+    profile = pd.DataFrame(index=distances.index)
+    for metric, matrix in (("wording", distances), ("informative", eligible), ("following", following)):
+        matrix = matrix.reindex(profile.index)
+        profile[metric] = matrix.mean(axis=1)
+        profile[metric + "_n"] = matrix.count(axis=1)
+        k = matrix.shape[1]
+        profile[metric + "_total"] = k
+        draws = np.random.default_rng(0).integers(k, size=(2000, k))
+        estimates = matrix.to_numpy(dtype=float, na_value=np.nan)[:, draws].mean(axis=-1)
+        profile[metric + "_lo"], profile[metric + "_hi"] = np.quantile(estimates, [.025, .975], axis=1)
+    return profile.sort_values("wording", ascending=False, kind="stable").reset_index()
+
+
+def meaning_figure(profile):
+    """Wording sensitivity, the fraction eligible for testing and conditional meaning following."""
+    if profile.empty:
+        return
+    names = profile.component.tolist()
+    n_word = int(profile.wording_total.iloc[0])
+    n_swap = int(profile.following_total.iloc[0])
+    fig, axes = plt.subplots(1, 3, sharey=True, figsize=style.SYNTH_FINGERPRINT_SIZE)
+    panels = [("wording", "a   Rewording", "Excess TV × 100"),
+              ("informative", "b   Informative", "Requests (%)"),
+              ("following", "c   Follows meaning", "Conditional rate (%)")]
+    for ax, (metric, title, xlabel), color in zip(axes, panels, style.A2_DIAGNOSTIC_COLORS, strict=True):
+        ax.set_title(title, fontsize=8, loc="left", fontweight="semibold")
+        for i, row in profile.reset_index(drop=True).iterrows():
+            if i % 2 == 0:
+                ax.axhspan(i - .5, i + .5, color=style.ROW_BAND, linewidth=0, zorder=-2)
+            value, lo, hi = (100 * row[metric + tail] for tail in ("", "_lo", "_hi"))
+            complete = row[metric + "_n"] == row[metric + "_total"]
+            if complete:
+                ax.hlines(i, lo, hi, color=color, lw=1.1)
+            if np.isfinite(value):
+                ax.scatter(value, i, s=17, facecolor=color if complete else "white",
+                           edgecolor=color, lw=.95, zorder=3)
+            if metric == "following" and not complete:
+                ax.text(1.02, i, f"{int(row.following_n)}/{n_swap}", fontsize=7, va="center",
+                        color=style.TEXT_COLOR, transform=ax.get_yaxis_transform())
+        if metric == "wording":
+            ax.set_xlim(min(0, 104 * profile.wording_lo.min()), max(.1, 104 * profile.wording_hi.max()))
+        else:
+            ax.set_xlim(-4, 104)
+            ax.set_xticks([0, 25, 50, 75, 100])
+        ax.set_xlabel(xlabel, fontsize=7.5)
+        ax.tick_params(axis="both", labelsize=7, length=0)
+        layout.light_grid(ax)
+    _model_axis(axes[0], names)
+    caption = (
+        f"Rewording changes are measured against unchanged replay for joint requests on {n_word} datasets. "
+        f"The reversal test uses both request types on {n_swap} binary and regression datasets. "
+        "It counts a request when reversing the original probabilities moves them by at least 0.10 in "
+        "total variation. A response closer to the reversed distribution earns one point and a tie earns "
+        "half. Points average datasets equally. Lines show 95% intervals from 2,000 dataset resamples. "
+        "Open points average only the indicated datasets with informative requests."
+    )
+    return fig, "wording_and_meaning", caption
 
 
 def _datasets_per_factor(summary):

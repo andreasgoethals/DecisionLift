@@ -250,8 +250,42 @@ def test_only_signed_predictors_run_and_the_others_are_pending(tmp_path, reports
                                     extends=[{"path": str(signed), "sha256": "0" * 64}]), arm)
 
 
+def test_production_manifest_pins_release_scope_without_changing_defaults(tmp_path, reports, monkeypatch):  # noqa: F811
+    from decisionlift.core import platform
+    from decisionlift.evaluations.common import campaign
+    from decisionlift.platform.vsc import benchmark_jobs
+
+    arm, bodies = deepcopy(reports)
+    signed = _write(tmp_path, bodies, qualified_predictors=[arm["model"]],
+                    decision_cohort="open_weight", production_phases=["B1"], qualified_decision_providers=["intern"])
+    ref = {"path": str(signed), "sha256": file_sha256(signed)}
+    example = {"phase": "B1", "model": arm["model"], "cohort": "open_weight", "b0_release": ref}
+    assert benchmark_jobs._review(example) == str(signed)
+    members = [{"provider": None}, {"provider": "intern"}]
+    assert benchmark_jobs._review({**example, "arms": members}) == str(signed)
+    with pytest.raises(ValueError, match="Provider absent"):
+        benchmark_jobs._review({**example, "arms": [*members, {"provider": "alien"}]})
+    for changed in ({"cohort": "paid"}, {"phase": "B2"}, {"model": "other"}, {"profile_fold": True}):
+        with pytest.raises(ValueError):
+            benchmark_jobs._review({**example, **changed})
+    monkeypatch.setattr(campaign, "load_yaml", lambda *a: {"enabled": False})
+    monkeypatch.setattr(platform, "check_if_present", lambda: {"frozen": True})
+    with pytest.raises(RuntimeError, match="disabled"):
+        campaign.run_arm(example, b0_release=ref)
+    with pytest.raises(RuntimeError, match="disabled"):
+        campaign.run_arm(example, allow_model_runs=True)
+    proof = next(tmp_path.glob("review.json_report_*.json"))
+    proof.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="evidence is missing or changed"):
+        campaign.run_arm(example, allow_model_runs=True, cohort="open_weight", b0_release=ref)
+    signed.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="missing or changed"):
+        benchmark_jobs._review(example)
+
+
 def test_plans_report_unqualified_candidates_as_pending(tmp_path, reports, monkeypatch):  # noqa: F811
     arm, bodies = deepcopy(reports)
+    monkeypatch.setattr(q, "release_path", lambda name: tmp_path / (name + ".json"))
     signed = _write(tmp_path, bodies, qualified_predictors=[arm["model"]])
     monkeypatch.setattr(q, "acceptance_for", lambda setting, provider: signed)
     status = q.predictor_qualification("B1", cohort="open_weight")

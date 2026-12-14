@@ -67,6 +67,7 @@ class PredictorPlugin:
         if not entry and self.runtime_settings:
             import inspect
             from pathlib import Path
+
             from decisionlift.core.provenance import source_hash
 
             # A package list alone cannot identify two different estimators.

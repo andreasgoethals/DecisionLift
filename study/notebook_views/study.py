@@ -196,16 +196,11 @@ def qualification_figure(table, profiles=None):
               Patch(facecolor=style.EVIDENCE_MARKS["not_applicable"], label="not required")]
     fig.legend(handles=legend, loc="outside lower center", ncols=4, fontsize=7, frameon=False)
     return fig, "predictor_qualification", (
-        "B0 evidence per predictor (rows; native-text systems below the rule), read from local records "
-        "for the current evaluation identity. The first column records the VSC fixture outcome. "
-        "A red cell marks a verified failure. "
-        "Other columns: passed over required one-outer-fold profiles on real data per arm family, with "
-        "the same runtime as the contract; the green fill is the passed share. A Kumo override column, "
-        "present only while KumoTabular is in the roster, is the widest Kumo arm, whose 500-column default "
-        "recipe is widened (owner-approved 23-11-2026). Roster members that no signed B0 acceptance "
-        "qualifies are labelled pending qualification. "
-        "The last column and row total the profiles per predictor and per arm family (contracts counted "
-        "once per predictor). Profiles qualify runtimes; they are not results."
+        "The first column shows whether each predictor passed its runtime checks. Green bars show "
+        "the share of required one-fold runs with matching inputs and runtime. Earlier runs count "
+        "only when the protocol and predictor still match. The line separates structured predictors "
+        "from native-text systems. Formal approval also requires checking the stored predictions. "
+        "These counts measure readiness for Group B."
     )
 
 

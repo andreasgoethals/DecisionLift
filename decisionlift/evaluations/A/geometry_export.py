@@ -15,12 +15,12 @@ from pathlib import Path
 import pandas as pd
 
 from decisionlift.core.provenance import run_identity, versions
-from decisionlift.evaluations.common.components import analysis_entries
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import digest, file_sha256
 from decisionlift.evaluations.A.geometry import check_geometry_cells
 from decisionlift.evaluations.common import study_export
+from decisionlift.evaluations.common.components import analysis_entries
 
 SCHEMA = "decisionlift.a3.geometry.v2"
 TABLES = ("sources", "comparisons", "encoder_references", "coverage")

@@ -1,6 +1,7 @@
 """`python -m decisionlift {list,run,cell,score,collect,verify,report,export}`.
 
     list [KIND] [--json]                registered datasets, models, evaluations and suites
+    check-model NAME                   validate a decision adapter without inference
     run EVALUATION [--plan] [-- ARGS]   print the registry plan, or run the evaluation's entry
                                         point (arguments after `--` pass to it unchanged)
     run --component X [--suite S] [--evaluation E] [--submit] [--artifacts DIR]
@@ -107,6 +108,14 @@ def listing(kind: str) -> list[dict]:
                 row[field] = value
         rows.append({**row, **_origin(kind, name)})
     return rows
+
+
+def _check_model(args) -> int:
+    from decisionlift.core.interfaces import check_decision_model
+
+    report = check_decision_model(registry.decision_model(args.name))
+    print(json.dumps(report, indent=2))
+    return 0
 
 
 def _hosted(args) -> int:
@@ -682,6 +691,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("kind", nargs="?", choices=LIST_KINDS)
     p.add_argument("--json", action="store_true")
     p.set_defaults(handler=_list)
+    p = commands.add_parser("check-model", help="check the decision adapter offline without inference")
+    p.add_argument("name")
+    p.set_defaults(handler=_check_model)
     p = commands.add_parser("hosted", help="inspect a hosted provider or execute its guarded campaign")
     p.add_argument("provider")
     p.add_argument("--execute", action="store_true")

@@ -42,6 +42,8 @@ def test_staging_redirects_download_caches_and_detects_changed_weights(
     folder, identity = checkpoints.verify_checkpoint("liquid")
     assert len(calls) == 1 and len(identity) == 64
     # Re-staging a verified checkpoint is a no-op: no second download that could add files.
+    monkeypatch.setattr(checkpoints, "stage_tokenizers", lambda _: pytest.fail("Tokenizer restaged"))
+    monkeypatch.setitem(sys.modules, "huggingface_hub", None)
     checkpoints.stage("liquid")
     assert len(calls) == 1
     (folder / "model.safetensors").write_bytes(b"changed")

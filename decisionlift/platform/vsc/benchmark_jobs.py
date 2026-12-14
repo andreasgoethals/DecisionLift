@@ -23,7 +23,7 @@ from pathlib import Path
 from decisionlift.core.registry import predictor as registered_predictor
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
-from decisionlift.core.utils.serialization import digest, write_json
+from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.evaluations.common import benchmark_sizing as sizing
 from decisionlift.evaluations.common.campaign import benchmark_plan, run_arm, task_cache
 from decisionlift.evaluations.common.design import cohort_name
@@ -52,13 +52,27 @@ def _dataset_rows():
     return rows
 
 
+def _review(body):
+    from decisionlift.evaluations.common.qualification import release_file
+
+    if body.get("profile_fold"):
+        raise ValueError("A production release cannot be used for B0 profiling")
+    return release_file(body["b0_release"], phase=body["phase"], cohort=body["cohort"], model=body["model"],
+                        providers={arm.get("provider") for arm in body.get("arms", ())})
+
+
 def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, workers=None,
-         profile_summary=None, cohort="all", profile_runtime=None, gpus_per_node=1):
+         profile_summary=None, cohort="all", profile_runtime=None, gpus_per_node=1, b0_release=None):
     from decisionlift.evaluations.common.design import cohort_record
     from decisionlift.platform.vsc.scheduling import gpu_profile
 
     if type(concurrency) is not int or concurrency < 1:
         raise ValueError("Positive array concurrency required")
+    release = {}
+    if b0_release is not None:
+        path = Path(b0_release).resolve(strict=True)
+        release["b0_release"] = {"path": str(path), "sha256": file_sha256(path)}
+        _review({**release, "phase": phase, "cohort": cohort, "model": model, "profile_fold": profile_fold})
     if profile_runtime is not None and (
         model != "linear" or not profile_fold or profile_runtime not in {"DecisionLift", "linear"}
     ):
@@ -92,7 +106,7 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
     if profile_summary is None and not profile_fold and paths.on_cluster():
         from decisionlift.evaluations.common.qualification import PHASE_CONFIGS, acceptance_for
 
-        acceptance = load_yaml(PHASE_CONFIGS[phase]).get("gate_acceptance")
+        acceptance = str(path) if release else load_yaml(PHASE_CONFIGS[phase]).get("gate_acceptance")
         receipts = {acceptance_for(acceptance, provider) for provider in {a.get("provider") for a in arms}}
         profile_summary = sizing.summarize([row for path in receipts for row in sizing.profile_records(
             model, phase=phase, cluster=route["cluster"], acceptance=path)])
@@ -141,6 +155,7 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
     roster = cohort_record(cohort)
     return {
         "version": 2,
+        **release,
         "phase": phase,
         "cohort": cohort,
         "decision_model_versions": roster["decision_model_versions"],
@@ -159,13 +174,16 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
     }
 
 
-def _tiers(tasks):
-    """Tasks with an identical Slurm request share one array, smallest requests first."""
+def _tiers(tasks, max_tasks=1000):
+    """Keep resource tiers separate and indices below Mindwell's MaxArraySize (1001)."""
+    if type(max_tasks) is not int or not 1 <= max_tasks <= 1001:
+        raise ValueError("Invalid array length for Mindwell")
     tiers = {}
     for task in tasks:
         r = task["resources"]
         tiers.setdefault((r["time_hours"], r["cpus"], r["mem_mib"] or 0, task.get("gpus", 1)), []).append(task)
-    return [tiers[key] for key in sorted(tiers)]
+    return [tiers[key][start:start + max_tasks] for key in sorted(tiers)
+            for start in range(0, len(tiers[key]), max_tasks)]
 
 
 def write_plan(body):
@@ -193,15 +211,22 @@ def write_plan(body):
             benchmark_evidence,
         )
 
-        setting = load_yaml(PHASE_CONFIGS[body["phase"]]).get("gate_acceptance")
+        setting = (_review(body) if "b0_release" in body
+                   else load_yaml(PHASE_CONFIGS[body["phase"]]).get("gate_acceptance"))
         reviews = {}
         for arm in body["arms"]:
             reviews.setdefault(arm.get("provider"), arm)
         linear_ids = set()
         qualified_images = set()
         largest = max((t.get("gpus", 1) for t in body["tasks"]), default=1)
+        # A pinned cohort was checked for every provider in _review above. Its
+        # evidence, runtime and full roster are shared. Configured paths can
+        # route different providers to different receipts and need separate checks.
+        if "b0_release" in body:
+            reviews = dict([next(iter(reviews.items()))])
         for provider, arm in reviews.items():
-            evidence = benchmark_evidence(acceptance_for(setting, provider), arm)
+            scope = {"required_cohort": body["cohort"]} if "b0_release" in body else {}
+            evidence = benchmark_evidence(acceptance_for(setting, provider), arm, **scope)
             if largest > 1:
                 qualified_images.add(evidence[1]["container_id"])
             if body["model"] == "linear":
@@ -281,6 +306,8 @@ def array_item(path, expected, index):
     body = json.loads(Path(path).read_text(encoding="utf-8"))
     if digest(body) != expected or body["frozen"] != check_if_present():
         raise ValueError("Array manifest or frozen source changed")
+    if "b0_release" in body:
+        _review(body)
     if os.environ.get("SLURM_CLUSTER_NAME") != body["route"]["cluster"]:
         raise ValueError("Array launched on a different cluster")
     if body.get("predictor_environment") == "DecisionLift":
@@ -380,6 +407,8 @@ def run_arms(body, task, worker=0):
         for arm in mine:
             try:
                 scope = {"outer_fold": task["outer_fold"]} if "outer_fold" in task else {}
+                if "b0_release" in body:
+                    scope["b0_release"] = body["b0_release"]
                 run_arm(arm, allow_model_runs=True, profile=body["profile_fold"],
                         **({"cohort": body["cohort"]} if "cohort" in body else {}), **scope)
             except Exception as exc:  # run_arm already wrote the failure manifest.
@@ -437,6 +466,8 @@ def main():
     parser.add_argument("--workers", type=int, default=None,
                         help="Cap workers per task below the resource-based limit")
     parser.add_argument("--profile-fold", action="store_true")
+    parser.add_argument("--b0-release", type=Path,
+                        help="Pin a reviewed B0 production release to this manifest without editing study defaults")
     parser.add_argument("--profile-runtime", choices=("DecisionLift", "linear"),
                         help="Select the sealed controller or model image for a linear fold profile")
     parser.add_argument("--write", action="store_true")
@@ -462,6 +493,7 @@ def main():
         profile=args.profile,
         concurrency=args.concurrency,
         profile_fold=args.profile_fold,
+        b0_release=args.b0_release,
         profile_runtime=args.profile_runtime,
         workers=args.workers,
         gpus_per_node=args.gpus_per_node,

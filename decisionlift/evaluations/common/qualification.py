@@ -692,20 +692,24 @@ def admitted_reports(filename, current, *, chain=None):
             if item["sha256"] not in seen:
                 seen.add(item["sha256"])
                 reports.append(json.loads(evidence_path(name, item).read_text(encoding="utf-8")))
+    compatible = identity_matcher(current, bridges)
+    return chain, [r for r in reports if r.get("job_id") and compatible(r)]
+
+
+def identity_matcher(current, bridges):
+    """Match scientific identities only. Admission also needs a signed, checked evidence chain."""
     protocol = cache(lambda: protocol_identity())
     predictor = cache(lambda model: predictor_identity(model))
 
-    def admitted(report):
-        if not report.get("job_id"):
-            return False
+    def compatible(report):
         identity = report.get("evaluation_identity")
         if identity == current:
             return True
         bridge = bridges.get(identity)
-        if bridge is None or bridge["protocol_identity"] != protocol():
+        if not bridge or not report.get("job_id") or bridge["protocol_identity"] != protocol():
             return False
         model = report.get("model") or (report.get("arm") or {}).get("model")
-        if model is None:  # Protocol-only evidence (the preflight) needs no predictor identity.
+        if model is None:
             return report.get("phase") == "preflight"
         recorded = bridge["predictor_identities"].get(model)
         try:
@@ -713,7 +717,7 @@ def admitted_reports(filename, current, *, chain=None):
         except ValueError:
             return False
 
-    return chain, [r for r in reports if admitted(r)]
+    return compatible
 
 
 def qualified_predictor_list(chain, allowed=None):
@@ -744,6 +748,41 @@ def candidate_predictors(phase=None, *, cohort="registered"):
     return names
 
 
+def release_path(cohort):
+    """Local copy of a reviewed cohort. Its presence alone never enables any run."""
+    return paths.phase_path("B0", "manifests", "accepted", paths.output_component(cohort) + ".json")
+
+
+def release_file(reference, *, phase, cohort, model, providers=()):
+    """Bind this explicit launch to an immutable B0 review and its permitted scope.
+
+    The full evidence, runtime and feature checks still run before a fit. The small
+    check here also runs at array dispatch, before loading data or any model.
+    """
+    path = Path(reference["path"])
+    if not path.is_absolute() or not path.is_file() or file_sha256(path) != reference["sha256"]:
+        raise ValueError("The reviewed B0 release is missing or changed")
+    review = json.loads(path.read_text(encoding="utf-8"))
+    if (review.get("stage") != "B0" or review.get("accepted") is not True
+            or not review.get("reviewed_by") or not review.get("evidence")
+            or not cohort or review.get("decision_cohort") != cohort
+            or not isinstance(review.get("production_phases"), list)
+            or phase not in PHASE_CONFIGS or phase not in review["production_phases"]
+            or not isinstance(review.get("qualified_predictors"), list)
+            or model not in review["qualified_predictors"]):
+        raise ValueError("Group B launch falls outside the reviewed release")
+    # A pinned review covers exactly one cohort. Check *each* requested provider,
+    # even when reusing one expensive full review across a bundled task.
+    from decisionlift.evaluations.common.design import incremental_cohort
+
+    signed = review.get("qualified_decision_providers", [])
+    if not isinstance(signed, list) or any(
+        p not in signed if p is not None else incremental_cohort(cohort) for p in providers
+    ):
+        raise ValueError("Provider absent from the reviewed B0 release")
+    return str(path)
+
+
 def predictor_qualification(phase="B1", *, cohort="registered", provider=None):
     """Qualified and pending candidates under the configured B0 acceptance of `phase`.
 
@@ -753,12 +792,17 @@ def predictor_qualification(phase="B1", *, cohort="registered", provider=None):
     """
     candidates = candidate_predictors(phase, cohort=cohort)
     acceptance = acceptance_for(load_yaml(PHASE_CONFIGS[phase]).get("gate_acceptance"), provider)
+    if not acceptance and release_path(cohort).is_file():
+        acceptance = str(release_path(cohort))
     qualified, note = [], None
     if not acceptance:
         note = "no B0 acceptance is configured"
     else:
         try:
-            qualified = qualified_predictor_list(acceptance_chain(acceptance, current=evaluation_identity()))
+            chain = acceptance_chain(acceptance, current=evaluation_identity())
+            if chain[0][1].get("decision_cohort", cohort) != cohort and cohort != "registered":
+                raise ValueError("B0 review belongs to a different cohort")
+            qualified = qualified_predictor_list(chain)
         except (OSError, ValueError, KeyError) as exc:
             note = f"the configured B0 acceptance does not qualify predictors ({exc})"
     return {

@@ -1,18 +1,66 @@
 # Results bundles
 
-Every suite has one bundle. In the repository it is `results/<suite>/`; the published copy
-on Hugging Face is a dataset with the same three parts.
+The versioned suite separates small, reviewable results from the larger files needed to reuse or reproduce them. The repository holds the records, summaries and response index. A downloadable dataset is an optional distribution channel. The current suite has no published Hub repository configured.
 
-| Part | Repository | Published dataset | Tracked in Git |
+| Content | Under `results/<suite>/` | When shared under `<suite>/` | Tracked |
 | --- | --- | --- | --- |
-| Records | `results/<suite>/<evaluation>/<component>/<dataset>.json` | `<suite>/records/<evaluation>/<component>/<dataset>.json` | yes |
-| Summaries | `results/<suite>/summaries/` (CSV, Parquet, `sources.json`, `MANIFEST.json`) | `<suite>/summaries/` | yes |
-| Artifacts | `results/<suite>/artifacts/` | `<suite>/artifacts/` | no (published separately) |
+| Score records | `<evaluation>/<component>/<dataset>.json` | `records/<evaluation>/<component>/<dataset>.json` | Yes |
+| Tables and checksums | `summaries/` | `summaries/` | Yes |
+| Portable block inventory | `response-index.json` | `response-index.json` | Yes |
+| Responses, evidence and predictions | `artifacts/` | `artifacts/` | No |
 
-`results/<suite>/response-index.json` is the one checksum index of a portable response
-bundle (`decisionlift export responses --suite`). Superseded records move to
-`results/<suite>/superseded/`. Lock files live in the ignored `results/.locks/`, never inside a
-bundle.
+Previous score records live under `superseded/`. Locks stay outside the release. The [framework notebook](../notebooks/general/5_framework_results.ipynb) reads the published tables on a CPU.
+
+## Reuse a feature block
+
+Select a component, dataset and view in the [index](decisionlift-v1/response-index.json). Copy its `folder` without renaming it under `artifacts/responses/`. That one directory and the trusted index are enough. No extraction service or model weights are needed.
+
+```python
+from pathlib import Path
+from decisionlift.api import load_features
+
+release = Path("results/decisionlift-v1")
+block = load_features(
+    release / "response-index.json",
+    release / "artifacts/responses",
+    component="cloudflare",
+    dataset="BIN_TEXT_FAKE_JOB_POSTING",
+    representation="joint",
+)
+print(block.shape, block.attrs["decisionlift"]["class_labels"])
+```
+
+`features.parquet` stores numerical features indexed by `row_id`. `requests.parquet` maps each row and field group to a request key and status. Repeated inputs can share an answer. Missing text remains missing. `identity.json` records the input fingerprint, class order, feature columns, model revision and settings digest. `MANIFEST.json` checks the directory contents. The trusted index independently checks both Parquet payloads and the metadata.
+
+When joining a verified dataset, pass `data_identity=dataset.source["data_identity"]` and `row_ids` with the complete original row IDs in the desired order. A reordered view must carry its original IDs. Row positions recreated after sorting cannot be validated by matching counts. The loader rejects different fingerprints, missing IDs and duplicates. Older indices without a metadata digest cannot establish a dataset fingerprint.
+
+A complete local release contains 576 blocks for 16 models, 18 datasets and two views. The combined view is assembled from the joint and per-column blocks. It requires no additional inference. To restore missing portable files from the exact stored artifacts in `data/decision_features/<dataset>.sqlite3`, run the following in a study checkout.
+
+```sh
+python -m decisionlift export responses --suite decisionlift-v1 --out results/decisionlift-v1/artifacts/responses
+python -m decisionlift verify --suite decisionlift-v1 --responses results/decisionlift-v1/artifacts/responses
+```
+
+The exporter matches the recorded artifact ID and checksums. It refuses to overwrite a changed block. If neither source blocks nor a portable copy are available, the index alone cannot reconstruct probabilities. A changed input, question, model revision or inference setting requires its own compatible response.
+
+## Weights and working stores
+
+The storage adapter resolves the durable root. On VSC, use the project's GPFS PROJECT directory. Every path below is relative to that root.
+
+| Path | Purpose |
+| --- | --- |
+| `data/decision_inputs/<dataset>.sqlite3` | Questions, exact distinct inputs and row map |
+| `data/jev_cache/<dataset>.sqlite3` | Resumable extraction responses, provenance, failures and materialised features |
+| `data/decision_features/<dataset>.sqlite3` | Verified feature snapshots for the study and export |
+| `data/text_embeddings/` | Frozen vectors shared across predictors and folds |
+| `checkpoints/decision_models/<provider>/` | One pinned open-weight checkpoint with `_JEVPFN_CHECKPOINT.json` |
+| `checkpoints/decision_models/<provider>_base/` | An adapter's base snapshot, with links to the shared cache where supported |
+| `checkpoints/predictors/` | Task-specific predictor checkpoints under the registered recipe |
+| `output/B/<phase>/results/evaluation/<dataset>.sqlite3` | Fold recipes, completion markers, metrics and prediction payloads |
+
+Stage weights once on a connected CPU host with `python -m decisionlift.features.extraction.checkpoints --provider NAME`. Add `--verify` for an offline check of installed files, base revision, tokenizer and runtime assets. The staging lock serialises concurrent requests. A sealed checkpoint is verified before reuse. A mismatched revision needs a separate versioned installation. Preserve the old checkpoint for any active or reproducible run. Hosted models pin their service version and need no local weights.
+
+Share the index and approved numeric blocks, not the working databases. Working stores may contain input text, outcomes, local paths and run history. The portable response format excludes raw text, outcomes and structured predictors. Check dataset and model terms before distributing derived features. Keep credentials, caches and weights outside the bundle. A collaborator can use a reviewed block directly or obtain the pinned weights under the applicable licence to repeat inference.
 
 ## Records
 
@@ -74,7 +122,7 @@ model-versus-model differences in `model_differences`.
 - `artifacts/predictions/`: label-free out-of-fold predictions (Group B).
 - `artifacts/responses/`: the portable response bundle.
 
-## Fetching a published bundle
+## Fetching a published bundle\n\nSupply `--repo OWNER/NAME --revision COMMIT` for an external release. These examples assume a publisher has configured the suite.
 
 ```bash
 pip install huggingface_hub          # optional; only `fetch` uses it
@@ -82,7 +130,7 @@ decisionlift fetch --suite decisionlift-v1               # records and summaries
 decisionlift fetch --suite decisionlift-v1 --artifacts   # plus evidence and artifacts
 ```
 
-The suite YAML names the dataset (`hub: {dataset: <owner>/<name>}`; `--repo` overrides it).
+A publisher can configure the suite YAML with the dataset (`hub: {dataset: <owner>/<name>}`; `--repo` overrides it).
 Nothing is installed unless the summary manifest, every record checksum in `sources.json` and,
 with `--artifacts`, every evidence file and every evidence key named by a record all check
 out. `decisionlift.results.fetch.stage` arranges a local bundle in the published layout

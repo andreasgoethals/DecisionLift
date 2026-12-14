@@ -164,7 +164,18 @@ def _latest_fixture(reports):
     return max(reports, key=lambda item: (item[0].stat().st_mtime_ns, item[0].name))
 
 
-def _passing_profile_identities(folder):
+def _compatible_identity(current):
+    """The study's recorded protocol comparisons support an inventory, never admission."""
+    from decisionlift.evaluations.common.acceptance import bridge_checksum, load_bridges
+    from decisionlift.evaluations.common.qualification import identity_matcher
+
+    folder = Path(__file__).parent / "qualification" / "bridges"
+    references = [{"path": str(path.resolve()), "sha256": bridge_checksum(path)}
+                  for path in sorted(folder.glob("evaluation_identity_*.json"))]
+    return identity_matcher(current, load_bridges(references))
+
+
+def _passing_profile_identities(folder, compatible):
     """Identify completed arms, preserving the evaluation and runtime that produced each."""
     from decisionlift.api import digest
 
@@ -173,11 +184,12 @@ def _passing_profile_identities(folder):
         body = json.loads(path.read_text(encoding="utf-8"))
         if (body.get("evaluation_identity") and body.get("runtime_identity")
                 and body.get("status") == "full_fold_profile_passed"):
-            evidence.add((digest(body["arm"]), body["evaluation_identity"], digest(body["runtime_identity"])))
+            evidence.add((digest(body["arm"]), body["evaluation_identity"],
+                          digest(body["runtime_identity"]), compatible(body)))
     return evidence
 
 
-def predictor_evidence(*, cohort=None):
+def predictor_evidence(*, cohort=None, plan=None):
     from decisionlift.api import digest
     from decisionlift.evaluations.common.acceptance import evaluation_identity
     from decisionlift.evaluations.common.design import cohort_name
@@ -193,10 +205,12 @@ def predictor_evidence(*, cohort=None):
     signed = {m for phase in ("B1", "B4") for m in predictor_qualification(phase, cohort=cohort)["qualified"]}
     catalog = load_yaml("B1/models")["models"]
     folder = paths.phase_path("B0", "manifests")
-    required = profile_plan(cohort=cohort)
-    evidence = _passing_profile_identities(folder)
-    profiles = {(arm, runtime) for arm, revision, runtime in evidence if revision == current}
-    earlier = {arm for arm, revision, _ in evidence if revision != current}
+    required = profile_plan(cohort=cohort) if plan is None else plan
+    compatible = _compatible_identity(current)
+    evidence = _passing_profile_identities(folder, compatible)
+    profiles = {(arm, runtime) for arm, _, runtime, matches in evidence if matches}
+    earlier = {arm for arm, revision, _, _ in evidence if revision != current}
+    current_profiles = {(arm, runtime) for arm, revision, runtime, _ in evidence if revision == current}
     rows = []
     for model in (*load_yaml("B1")["candidate_models"],
                   *load_yaml("B4")["candidate_models"]):
@@ -204,9 +218,10 @@ def predictor_evidence(*, cohort=None):
         for filename in folder.glob(f"predictor_{model}_*.json"):
             body = json.loads(filename.read_text(encoding="utf-8"))
             reports.append((filename, body))
-        matching = [(p, b) for p, b in reports if b.get("evaluation_identity") == current]
+        matching = [(p, b) for p, b in reports if b.get("model") == model and compatible(b)]
         path, body = _latest_fixture(matching or reports)
-        contract_passed = bool(matching) and body.get("status") == "predictor_contracts_passed_requires_full_fold_profile"
+        contract_passed = bool(matching and body.get("runtime_identity")) and (
+            body.get("status") == "predictor_contracts_passed_requires_full_fold_profile")
         needed = {digest(arm) for arm in required if arm["model"] == model}
         runtime = digest(body.get("runtime_identity"))
         passed = sum((key, runtime) in profiles for key in needed) if contract_passed else 0
@@ -219,6 +234,8 @@ def predictor_evidence(*, cohort=None):
             "current_evaluation_identity": body.get("evaluation_identity") == current if body else None,
             "contract_passed": contract_passed,
             "profiles_passed": passed,
+            "profiles_via_bridge": (passed - sum((key, runtime) in current_profiles for key in needed)
+                                    if contract_passed else 0),
             "matching_profiles_from_earlier_versions": len(needed & earlier),
             "profiles_required": len(needed),
             "full_fold_profile": bool(needed) and passed == len(needed),
@@ -230,9 +247,8 @@ def predictor_evidence(*, cohort=None):
 def profile_evidence(predictors=None, profiles=None, plan=None, *, cohort=None):
     """B0 full-fold profiles per predictor and arm family: required versus passed.
 
-    A profile passes when a ``full_fold_profile_passed`` record for the current evaluation
-    identity and the predictor's contract runtime exists locally. The Kumo override profile
-    (the widest Kumo arm, widened beyond 500 columns) is its own column.
+    A profile needs the exact arm and fixture runtime, with a matching evaluation or
+    compatible protocol and predictor identities. This does not sign off on the predictions.
     """
     from decisionlift.api import digest
     from decisionlift.evaluations.common.acceptance import evaluation_identity
@@ -245,8 +261,8 @@ def profile_evidence(predictors=None, profiles=None, plan=None, *, cohort=None):
     predictors = predictor_evidence(cohort=cohort) if predictors is None else predictors
     if profiles is None:
         current = evaluation_identity()
-        evidence = {(arm, runtime) for arm, revision, runtime in
-                    _passing_profile_identities(paths.phase_path("B0", "manifests")) if revision == current}
+        receipts = _passing_profile_identities(paths.phase_path("B0", "manifests"), _compatible_identity(current))
+        evidence = {(arm, runtime) for arm, _, runtime, matches in receipts if matches}
     else:
         evidence = {(key, digest(body["runtime_identity"])) for key, body in profiles.items()
                     if body.get("runtime_identity")}

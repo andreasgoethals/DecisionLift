@@ -333,27 +333,39 @@ def experiment_versions(arm):
     return None if name == PREDICTOR_EXPERIMENT else versions(name)
 
 
-def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, cohort=None, replay=None):
+def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, cohort=None, replay=None,
+            b0_release=None):
     if outer_fold is not None and (profile or type(outer_fold) is not int or outer_fold not in range(5)):
         raise ValueError("A scientific fold must be 0 through 4 and cannot override a profile")
     cfg = load_yaml(ARM_CONFIGS.get(arm["phase"], arm["phase"]))
     enabled = (
         load_yaml("0/debug")["full_fold_profile_enabled"] if profile else cfg["enabled"]
     )
-    if allow_model_runs is not True or enabled is not True:
+    if allow_model_runs is not True or (enabled is not True and b0_release is None):
         raise RuntimeError("Benchmark execution is disabled; plan only")
+    if b0_release is not None and (profile or replay is not None):
+        raise ValueError("A production release is only valid for a scientific benchmark arm")
     from decisionlift.core.platform import check_if_present
 
     frozen = check_if_present()
     if not profile:
         if not frozen["frozen"]:
             raise ValueError("Freeze the reviewed source before executing a production benchmark arm")
-        from decisionlift.evaluations.common.qualification import acceptance_for, benchmark_evidence
+        from decisionlift.evaluations.common.qualification import (
+            acceptance_for,
+            benchmark_evidence,
+            release_file,
+        )
 
         acceptance = acceptance_for(cfg.get("gate_acceptance"), arm.get("provider"))
+        scope_key = arm.get("provider")
+        if b0_release is not None:
+            acceptance = release_file(b0_release, phase=arm["phase"], cohort=cohort, model=arm["model"],
+                                      providers=(arm.get("provider"),))
+            scope_key = (cohort, b0_release["sha256"])
         qualified = _cached(
-            ("evidence", acceptance, arm["phase"], arm.get("model"), arm.get("provider")),
-            lambda: benchmark_evidence(acceptance, arm),
+            ("evidence", acceptance, arm["phase"], arm.get("model"), scope_key),
+            lambda: benchmark_evidence(acceptance, arm, required_cohort=cohort if b0_release else None),
             copy_result=False,
         )
     scope = cohort or os.environ.get("DECISIONLIFT_DECISION_COHORT") or "registered"

@@ -603,8 +603,8 @@ def read_export(target=None, *, cohort=None):
 
 
 def build(*, cohort=None):
-    from decisionlift.evaluations.common.components import analysis_entries
     from decisionlift.evaluations.common.cohorts import cohort_record
+    from decisionlift.evaluations.common.components import analysis_entries
 
     study_export.require_mindwell_cpu("A2 stability")
     cfg = load_yaml("A2")

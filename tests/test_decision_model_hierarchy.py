@@ -84,6 +84,35 @@ def test_registration_validation_names_the_problem():
     assert not interfaces.decision_problems(type("Pinned", (_Open,), {"revision": "a" * 40})())
 
 
+def test_offline_adapter_check_distinguishes_catalogue_from_execution():
+    from decisionlift.api import check_decision_model
+
+    for model in registry.decision_models().values():
+        report = check_decision_model(model)
+        assert report["name"] == model.name and report["inference_tested"] is False
+
+    class Incomplete(_Open):
+        revision = "a" * 40
+        resources = interfaces.Resources(max_batch=2)
+
+        def load(self, folder):
+            raise AssertionError("The offline check must never load a model")
+
+    with pytest.raises(ValueError, match=r"implement counter.*load must accept 4.*implement predict_many"):
+        check_decision_model(Incomplete())
+
+
+def test_adapter_settings_cannot_replace_the_checkpoint_or_counter():
+    from decisionlift.features.extraction.self_hosted import _runtime_settings
+
+    pinned = {"checkpoint_sha256": "a", "counter_id": "b"}
+    for key in pinned:
+        with pytest.raises(ValueError, match=key):
+            _runtime_settings(pinned, interfaces.Loaded(None, {key: "changed"}))
+    added = _runtime_settings(pinned, interfaces.Loaded(None, {"readout": "native"}))
+    assert added == {**pinned, "readout": "native"} and "readout" not in pinned
+
+
 def test_registry_refuses_an_invalid_plugin_with_its_origin(tmp_path):
     folder = tmp_path / "bad"
     folder.mkdir()

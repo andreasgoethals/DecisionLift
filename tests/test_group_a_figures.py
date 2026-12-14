@@ -62,6 +62,31 @@ def _check(figures, names):
         plt.close(fig)
 
 
+def test_meaning_figure_separates_undefined_from_low_following():
+    from study.notebook_views.stability import meaning_figure, meaning_profile
+
+    rows = []
+    for dataset, count in (("x", 0), ("y", 1)):
+        base = dict(component="kev", evaluation="A2", dataset=dataset)
+        rows.append(dict(base, arm="stability/wording", variant="joint", metric="excess_tv", value=0.1))
+        for key, value in {"informative_requests": count, "informative_rate": count / 2,
+                           "measured": 2, "meaning_following_rate": .75 if count else np.nan}.items():
+            rows.append(dict(base, arm="meaning_swap", variant="all_requests", metric=key, value=value))
+    tables = {"per_dataset": pd.DataFrame(rows), "_stale": ["added B1/file.json"]}
+    profile = meaning_profile(tables, ["kev"])
+    row = profile.iloc[0]
+    assert row.following == .75 and row.following_n == 1 and np.isnan(row.following_lo)
+    assert row.informative == .25 and row.informative_n == 2
+    fig, name, caption = meaning_figure(profile)
+    assert [t.get_text() for t in fig.axes[-1].texts] == ["1/2"]
+    _check([(fig, name, caption)], ["wording_and_meaning"])
+    with pytest.raises(ValueError, match="current score"):
+        meaning_profile(dict(tables, _stale=["changed A2/file.json"]), ["kev"])
+    tables["per_dataset"].loc[3, "value"] = 0
+    with pytest.raises(ValueError, match="denominators"):
+        meaning_profile(tables, ["kev"])
+
+
 def test_bootstrap_summary_is_equal_dataset_and_reproducible():
     frame = pd.DataFrame({"k": ["a"] * 4 + ["b"], "v": [0.0, 1.0, 2.0, 3.0, 5.0]})
     out = group_a.summarize(frame, ["k"], "v").set_index("k")

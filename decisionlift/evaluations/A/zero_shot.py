@@ -222,8 +222,8 @@ def inventory_loader(pins: dict | None = None, *, selectors: dict | None = None)
 def direct_scores(entries=None, cfg=None, *, providers=None, loader=None, datasets=None, bins=None):
     """Stand-alone scores and reliability bins for every selected dataset and decision model."""
     from decisionlift.core.registry import load_catalog, load_dataset
-    from decisionlift.evaluations.common.components import analysis_entries
     from decisionlift.evaluations.A.comparison_report import report_config
+    from decisionlift.evaluations.common.components import analysis_entries
 
     cfg = cfg or report_config()
     options = cfg["comparison"]

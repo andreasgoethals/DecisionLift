@@ -22,6 +22,7 @@ from itertools import islice
 from uuid import uuid4
 
 from decisionlift.core import registry
+from decisionlift.core.interfaces import Loaded, check_decision_model
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.acceptance import reviewed_acceptance
 from decisionlift.core.utils.config import load_config, load_yaml
@@ -55,6 +56,16 @@ def inference_environment():
     os.environ["TORCH_HOME"] = str(paths.checkpoints_dir("torch"))
 
 
+def _runtime_settings(pinned, loaded):
+    """The adapter can extend provenance but cannot substitute weights or settings."""
+    if not isinstance(loaded, Loaded) or not isinstance(loaded.settings, dict):
+        raise ValueError("load must return Loaded(model, settings)")
+    conflicts = sorted(pinned.keys() & loaded.settings.keys())
+    if conflicts:
+        raise ValueError(f"Adapter cannot replace pinned runtime fields: {conflicts}")
+    return {**pinned, **loaded.settings}
+
+
 class SelfHostedClient:
     def __init__(self, provider, *, allow_model_runs=False):
         if not allow_model_runs or not paths.on_cluster() or not os.environ.get("SLURM_JOB_ID"):
@@ -73,6 +84,8 @@ class SelfHostedClient:
         from decisionlift.core.platform import check_if_present
 
         check_if_present()
+        plugin = registry.decision_model(provider)
+        check_decision_model(plugin)
         inference_environment()
         self.counter = ExactCounter(provider)
         folder, checkpoint_id = verify_checkpoint(provider)
@@ -112,9 +125,11 @@ class SelfHostedClient:
         self.settings["request_configuration"]["inference_adapter_sha256"] = INFERENCE_ADAPTER_SHA256
         started = time.perf_counter()
         # One plug-in per model (decisionlift/models/decision/); it adds its runtime identity fields.
-        loaded = registry.decision_model(provider).load(folder, self.counter, self.candidate, torch)
+        loaded = plugin.load(folder, self.counter, self.candidate, torch)
+        self.settings["request_configuration"] = _runtime_settings(
+            self.settings["request_configuration"], loaded
+        )
         self.model = loaded.model
-        self.settings["request_configuration"].update(loaded.settings)
         if loaded.decode is not None:
             self.decode = loaded.decode
         if loaded.request_class is not None:
@@ -122,17 +137,16 @@ class SelfHostedClient:
         torch.cuda.synchronize()
         self.load_seconds = time.perf_counter() - started
 
-    def evaluate(self, request):
+    def _prepare(self, request):
         if json.loads(request.settings_json) != self.settings:
             raise ValueError("Request differs from the loaded checkpoint/runtime")
         payload = json.loads(request.payload_json)
         count = self.counter(payload)
         if count > self.counter.limit:
             raise ValueError("Context overflow; no truncation or row removal")
-        question = semantic_question(payload["question"])
-        with self.torch.inference_mode():
-            raw = registry.decision_model(self.provider).predict(self, payload, question)
-        self.torch.cuda.synchronize()
+        return payload, semantic_question(payload["question"]), count
+
+    def _response(self, request, count, raw):
         if raw["usage"]["input_tokens"] != count:
             raise ValueError("Actual inference token count differs from the offline audit; stop")
         response = {
@@ -147,42 +161,25 @@ class SelfHostedClient:
         response_features(request, response)
         return response
 
+    def evaluate(self, request):
+        payload, question, count = self._prepare(request)
+        with self.torch.inference_mode():
+            raw = registry.decision_model(self.provider).predict(self, payload, question)
+        self.torch.cuda.synchronize()
+        return self._response(request, count, raw)
+
     def evaluate_many(self, requests):
         model = registry.decision_models().get(self.provider)
         if len(requests) <= 1 or model is None or model.resources.max_batch <= 1:
             return [self.evaluate(r) for r in requests]
-        if len(requests) > self.settings["request_configuration"]["batch_size"]:
+        if len(requests) > min(model.resources.max_batch, self.settings["request_configuration"]["batch_size"]):
             raise ValueError("Batch exceeds pinned runtime configuration")
-        payloads, counts, questions = [], [], []
-        for request in requests:
-            if json.loads(request.settings_json) != self.settings:
-                raise ValueError("Batch request differs from loaded runtime")
-            payload = json.loads(request.payload_json)
-            count = self.counter(payload)
-            if count > self.counter.limit:
-                raise ValueError("Context overflow; no truncation")
-            payloads.append(payload)
-            counts.append(count)
-            questions.append(semantic_question(payload["question"]))
+        payloads, questions, counts = (list(part) for part in zip(*(self._prepare(r) for r in requests), strict=True))
         with self.torch.inference_mode():
-            raw = registry.decision_model(self.provider).predict_many(self, payloads, questions, counts)
+            raw = model.predict_many(self, payloads, questions, counts)
         self.torch.cuda.synchronize()
-        result = []
-        for request, count, item in zip(requests, counts, raw, strict=True):
-            if item["usage"]["input_tokens"] != count:
-                raise ValueError("Batch inference token count differs from audit")
-            response = {
-                "provider": self.provider,
-                "model": self.settings["model"],
-                "version": self.settings["version"],
-                "settings_sha256": digest(self.settings),
-                "answers": item["answers"],
-                "usage": item["usage"],
-                "publisher_response": item,
-            }
-            response_features(request, response)
-            result.append(response)
-        return result
+        return [self._response(request, count, item)
+                for request, count, item in zip(requests, counts, raw, strict=True)]
 
 
 def batch_size_for(provider):

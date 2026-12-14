@@ -7,6 +7,7 @@ with the layout documented in results/README.md:
 
     <suite>/records/<evaluation>/<component>/<dataset>.json
     <suite>/summaries/{*.csv, *.parquet, sources.json, MANIFEST.json}
+    <suite>/response-index.json                         (when responses are released)
     <suite>/artifacts/evidence/sha256/<sha256>          (only with --artifacts)
     <suite>/artifacts/...                                (responses, predictions)
 
@@ -73,6 +74,20 @@ def bundle_problems(bundle: Path, *, artifacts: bool) -> list[str]:
                 keys.add(key)
                 if key.rsplit("/", 1)[1] != declared:
                     problems.append(f"records/{name}: {key} declares checksum {declared!r}, which differs from its key")
+    index = bundle / "response-index.json"
+    blocks = bundle / evidence.BUNDLE_ARTIFACTS / "responses"
+    if index.exists() or (artifacts and blocks.exists()):
+        from decisionlift.results.response_release import verify_response_release
+
+        try:
+            inventory = json.loads(index.read_text(encoding="utf-8"))
+            if (inventory.get("schema") != "decisionlift.response-index/1"
+                    or inventory.get("suite") != bundle.name or not inventory.get("artifacts")):
+                raise ValueError("unrecognised or wrong-suite response index")
+            if artifacts:
+                verify_response_release(index, blocks)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            problems.append(f"response-index.json: {exc}")
     if artifacts:
         folder = bundle / evidence.EVIDENCE
         stored = {p.name: p for p in folder.iterdir()} if folder.is_dir() else {}
@@ -107,18 +122,37 @@ def install(bundle: Path, suite: str, root: Path, *, force: bool = False) -> int
 def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False) -> Path:
     """Arrange a local suite in the published layout under `out/<suite>/` (for upload; offline)."""
     from decisionlift.results import store
-    from decisionlift.results.artifacts import BUNDLE_ARTIFACTS
+    from decisionlift.results.artifacts import BUNDLE_ARTIFACTS, relative_member
 
     base = store.suite_root(suite, root)
     bundle = Path(out) / suite
+    if bundle.exists() and any(bundle.iterdir()):
+        raise ValueError("Stage in an empty directory to avoid mixing releases")
     for path in store.record_files(suite, root):
         destination = bundle / "records" / path.relative_to(base)
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, destination)
     shutil.copytree(store.summaries_dir(suite, root), bundle / "summaries", dirs_exist_ok=True)
+    index = store.response_index_path(suite, root)
+    if index.is_file():
+        shutil.copyfile(index, bundle / index.name)
     if artifacts and (base / BUNDLE_ARTIFACTS).is_dir():
-        shutil.copytree(base / BUNDLE_ARTIFACTS, bundle / BUNDLE_ARTIFACTS, dirs_exist_ok=True,
-                        ignore=shutil.ignore_patterns("*.pending", "*.lock"))
+        # Never publish a stale inventory, abandoned block or local lock alongside the release.
+        for kind in ("evidence", "predictions"):
+            source = base / BUNDLE_ARTIFACTS / kind
+            if source.is_dir():
+                shutil.copytree(source, bundle / BUNDLE_ARTIFACTS / kind,
+                                ignore=shutil.ignore_patterns("*.pending", "*.lock", ".locks"))
+        blocks = base / BUNDLE_ARTIFACTS / "responses"
+        if blocks.is_dir() or index.is_file():
+            import json
+
+            from decisionlift.results.response_release import verify_response_release
+
+            verify_response_release(index, blocks)
+            for entry in json.loads(index.read_text(encoding="utf-8"))["artifacts"]:
+                folder = entry["folder"]
+                shutil.copytree(relative_member(blocks, folder), bundle / BUNDLE_ARTIFACTS / "responses" / folder)
     return bundle
 
 
@@ -128,7 +162,7 @@ def fetch(suite, root: Path, *, artifacts: bool = False, revision: str | None = 
     repo = repo or (suite.hub or {}).get("dataset")
     if not repo:
         raise SystemExit(f"Suite {suite.name} names no published dataset (hub: {{dataset: ...}}); pass --repo")
-    patterns = [f"{suite.name}/records/**", f"{suite.name}/summaries/**"]
+    patterns = [f"{suite.name}/records/**", f"{suite.name}/summaries/**", f"{suite.name}/response-index.json"]
     if artifacts:
         patterns.append(f"{suite.name}/artifacts/**")
     with tempfile.TemporaryDirectory(prefix="decisionlift-fetch-") as temp:

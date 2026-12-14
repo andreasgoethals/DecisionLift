@@ -9,18 +9,19 @@ report into `decisionlift.score/1` records. The study's B0 gate consumes the rep
 import argparse
 import json
 import os
+from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
 
 import numpy as np
 import pandas as pd
 
+from decisionlift.core import platform as _platform
 from decisionlift.core import registry
 from decisionlift.core.metadata import LoadedDataset, extract_metadata
-from decisionlift.core import platform as _platform
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
-from decisionlift.core.utils.serialization import digest, text_value, write_json
+from decisionlift.core.utils.serialization import canonical_json, digest, text_value, write_json
 from decisionlift.evaluations.common.design import cohort_name, pca_grid
 from decisionlift.evaluations.common.features import (
     add_embeddings,
@@ -413,6 +414,23 @@ def run(model, *, execute=False):
     return report
 
 
+def _published_fixtures(report):
+    """Reconstruct the synthetic vocabulary used when the fixtures were fitted.
+
+    The bridged v8 contracts at 46f99dc6 predate numeric sorting (b5d49d6).
+    Their 30 integer labels were ordered 0, 1, 10, ..., 2, ... . The vocabulary
+    enters both the split fingerprint and the probability column order. Never
+    infer it from a payload being checked or change a real dataset's metadata.
+    """
+    legacy = (report.get("contract_version") == 8 and report.get("evaluation_identity")
+              == "e6e3cfcfa0e45618730ed2117a5c50bcc3e018828c4fe322ec79894306a1cd09")
+    for data in fixtures(report["model"]):
+        if legacy:
+            order = tuple(sorted(data.metadata.classes, key=canonical_json))
+            data = replace(data, metadata=replace(data.metadata, classes=order))
+        yield data
+
+
 def verify_published_fixtures(report):
     """Verify immutable fold markers, predictions and held-out identities on durable PROJECT."""
     from decisionlift.evaluations.common.metrics import classification_metrics, regression_metrics
@@ -425,7 +443,7 @@ def verify_published_fixtures(report):
     )
     if _platform.on_cluster() and paths.staging_override() != paths.durable_project_override():
         raise ValueError("Verify published B0 fixtures outside scratch on durable PROJECT")
-    datasets = {(d.metadata.task_type, len(d.metadata.classes)): d for d in fixtures(report["model"])}
+    datasets = {(d.metadata.task_type, len(d.metadata.classes)): d for d in _published_fixtures(report)}
     for case in report["fixtures"]:
         task = case["task_type"]
         data = datasets[task, case["classes"]]

@@ -8,13 +8,13 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 from decisionlift.core.registry import load_catalog
-from decisionlift.evaluations.common.components import analysis_entries
 from decisionlift.core.utils.files import atomic_replace
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256
 from decisionlift.evaluations.A import comparison_report as report
 from decisionlift.evaluations.A.zero_shot import direct_scores
 from decisionlift.evaluations.common import study_export
+from decisionlift.evaluations.common.components import analysis_entries
 from decisionlift.evaluations.common.decision_comparison import (
     Comparison,
     _compare_dataset,

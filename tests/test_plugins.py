@@ -199,7 +199,9 @@ def test_feature_set_and_a2_study_registries_reproduce_the_recorded_names():
 
 def test_perplexity_counts_the_native_batch_without_preparing_extra_inputs():
     from types import SimpleNamespace
+
     import numpy as np
+
     from decisionlift.models.decision._families import Perplexity
 
     hooks = []

@@ -1,6 +1,6 @@
 """Group B notebook tables and figures on realistic fixtures built through the real export code.
 
-18 datasets (3 binary, 6 multiclass, 9 regression), 17 decision models, 5 predictors and 5 folds
+18 datasets (3 binary, 6 multiclass, 9 regression), the current roster of models and predictors and 5 folds
 (`tests/group_b_fixture.py`); B1, B2 and B5 round-trip through `study_export.write_export` and
 `benchmark_export.read`. Values are synthetic and only exercise shapes, units and layout.
 """
@@ -237,7 +237,19 @@ def test_b3_tables_and_figures_render():
     cohorts = views.cohort_benefits(tables["row_cohorts"])
     assert set(cohorts.axis) == set(views.COHORT_AXES)
     _check(b3.cohort_benefits(cohorts, name="d", what="Test"))
-    _check(b3.lodo(tables["lodo_predictions"], tables["lodo"], name="e", what="Test"))
+    fig, _, _ = _check(b3.lodo(tables["lodo_predictions"], tables["lodo"], name="e", what="Test"))[0]
+    assert len(fig.axes) == tables["lodo_predictions"].input_set.nunique() + 1
+    assert "label_free" in b3.INPUT_SETS
+    stats = pd.DataFrame([
+        dict(model_id=model, diagnostic=diagnostic, status="estimated", outcome="headroom_share",
+             mean_within_rho=.25, within_ci_low=-.3, within_ci_high=.55, datasets=12)
+        for model in b3.PREDICTORS for diagnostic in b3.WITHIN
+    ])
+    stats.loc[0, "status"] = "too_few_datasets"
+    fig, _, _ = _check(b3.within_dataset_relations(stats))[0]
+    assert fig.axes[0].texts[0].get_text() == "unavailable"
+    with pytest.raises(ValueError, match="headroom"):
+        list(b3.within_dataset_relations(stats.assign(outcome="raw_gain")))
 
 
 def test_b5_curves_pool_per_task_family_with_fixed_cohorts():

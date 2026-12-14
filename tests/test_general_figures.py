@@ -475,7 +475,8 @@ def test_confirmatory_forest_and_qualification_matrix_draw():
     predictors["qualification"] = ["pending qualification" if m == "causilo_1_5" else "qualified"
                                    for m in predictors.model]
     fig, name, caption = qualification_figure(predictors, profiles)
-    assert name == "predictor_qualification" and "500" in caption and "pending qualification" in caption
+    assert name == "predictor_qualification" and "500" not in caption and "Kumo" not in caption
+    assert "protocol and predictor still match" in caption and "stored predictions" in caption
     assert {"column refit", "training size"} <= {tick.get_text() for tick in fig.axes[0].get_xticklabels()}
     assert "Causilo 1.5 (pending qualification)" in {tick.get_text() for tick in fig.axes[0].get_yticklabels()}
     plt.close(fig)
@@ -512,3 +513,10 @@ def test_overview_retains_passed_contracts_of_the_frozen_b0_revision():
     contracts["current_evaluation_identity"] = True
     contracts["contract_status"] = "failed"
     assert _b0_status(contracts, profiles) == ("partial", "Current 0/1 contracts, 0/4 profiles · 1 failed")
+    contracts = contracts.assign(contract_passed=True, current_evaluation_identity=False, model="linear",
+                                 contract_status="predictor_contracts_passed_requires_full_fold_profile",
+                                 profiles_via_bridge=4, qualification="pending qualification")
+    profiles["passed"] = 4
+    status, note = _b0_status(contracts, profiles)
+    assert status == "partial" and "4 from compatible runs" in note
+    assert _b0_status(contracts.assign(qualification="qualified"), profiles)[0] == "verified"

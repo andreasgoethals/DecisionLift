@@ -525,8 +525,9 @@ def a1_dataset(entry_, cfg, published, receipt, *, resamples=RESAMPLES, seed=SEE
 
 
 def _neighbour_terms(left, right, k):
-    from decisionlift.evaluations.A.geometry_study import neighbours
     from scipy.spatial.distance import squareform
+
+    from decisionlift.evaluations.A.geometry_study import neighbours
 
     return (neighbours(squareform(left), k) * neighbours(squareform(right), k)).sum(axis=1) / k
 
@@ -550,7 +551,7 @@ def a3_field_draws(encoder_distances: dict, decision_distances: dict, k: int, *,
     out = defaultdict(list)
     for counts in count_draws(n, resamples=resamples, seed=seed):
         c = counts.astype(float)
-        for t, row in enumerate(c):
+        for row in c:
             w = row[upper[0]] * row[upper[1]]
             total = w.sum()
             distinct = int((row > 0).sum())

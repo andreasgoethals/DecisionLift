@@ -1,6 +1,6 @@
 """B6 figures: when and for whom do decision features help?
 
-Reads the B3 export schema (`benchmark_export` B3 tables) through `group_b_views`. Every
+Reads the B6 study export through `group_b_views`. Every
 function yields ``(figure, name, caption)`` and yields nothing for an empty table. Descriptive
 and observational: associations, not causal effects; no decision model is selected.
 """
@@ -38,9 +38,56 @@ DIAGNOSTIC_LABELS = {"standalone_classification_auc": "Classification\nAUC",
                      "calibration_ece": "Calibration error\n(ECE)",
                      "consensus_distance": "Distance to\nconsensus",
                      "stability_excess_tv": "Excess change\nover replay"}
-INPUT_SETS = {"pre_extraction": "Pre-extraction\n(text length)",
-              "pilot": "200 rows per model\n(+ pilot redundancy)",
-              "post_extraction": "Post-extraction\n(+ redundancy)"}
+INPUT_SETS = {"pre_extraction": "Text length",
+              "pilot": "Length + pilot redundancy",
+              "label_free": "Length + agreement",
+              "post_extraction": "Length + full redundancy"}
+WITHIN = {"mean_top_probability": "Top probability", "consensus_distance": "Distance to consensus",
+          "stability_excess_tv": "Change beyond replay", "meaning_following": "Meaning reversal ratio"}
+
+
+def within_dataset_relations(table):
+    """Within each dataset, compare decision models. Then average those correlations."""
+    if table is None or table.empty or not table.status.eq("estimated").any():
+        return
+    if not table.outcome.eq("headroom_share").all() or table.duplicated(["model_id", "diagnostic"]).any():
+        raise ValueError("Expected one headroom association per predictor and diagnostic")
+    if set(table.diagnostic) - WITHIN.keys() or set(table.model_id) - set(PREDICTORS):
+        raise ValueError("Register new B6 diagnostics and predictors before plotting")
+    models = [m for m in PREDICTORS if m in set(table.model_id)]
+    fig, axes = plt.subplots(2, 2, layout="constrained", figsize=style.B6_WITHIN_SIZE)
+    for k, (diagnostic, title) in enumerate(WITHIN.items()):
+        ax = axes.flat[k]
+        part = table.loc[table.diagnostic.eq(diagnostic)].set_index("model_id")
+        ax.set_title(f"{LETTERS[k]}   {title}", loc="left", fontsize=8, fontweight="semibold")
+        ax.set_yticks(range(len(models)), [style.PREDICTOR_LABELS[m] for m in models], fontsize=7)
+        ax.set_ylim(len(models) - .5, -.5)
+        ax.set_xticks([-1, -.5, 0, .5, 1])
+        ax.set_xlim(-1.04, 1.04)
+        ax.tick_params(labelsize=7, length=0)
+        _zero(ax)
+        layout.light_grid(ax)
+        for i, m in enumerate(models):
+            if i % 2 == 0:
+                ax.axhspan(i - .5, i + .5, color=style.ROW_BAND, linewidth=0, zorder=-2)
+            if m not in part.index or part.loc[m, "status"] != "estimated":
+                ax.text(.5, i, "unavailable", ha="center", va="center", fontsize=7,
+                        transform=ax.get_yaxis_transform(), color=style.PREDICTOR_INK,
+                        bbox=dict(boxstyle="square,pad=0.15", fc=style.ROW_BAND if i % 2 == 0 else "white", ec="none"))
+                continue
+            row = part.loc[m]
+            ax.hlines(i, row.within_ci_low, row.within_ci_high, color=style.PREDICTOR_INK, lw=1.15)
+            ax.scatter(row.mean_within_rho, i, marker=MARKERS[m], facecolor="white", s=18,
+                       edgecolor=style.PREDICTOR_INK, linewidth=.9, zorder=3)
+            ax.text(1.03, i, f"{row.mean_within_rho:+.2f} ({int(row.datasets)})",
+                    transform=ax.get_yaxis_transform(), va="center", fontsize=7)
+    fig.supxlabel("Mean within-dataset Spearman correlation with the share of headroom gained", fontsize=8)
+    yield fig, "b6_within_dataset", (
+        "Each dataset ranks decision models by a behaviour and by the gain from their combined views. "
+        "Points average these Spearman correlations equally across eligible datasets (counts in parentheses). "
+        "Lines show 95% dataset bootstrap intervals. The reversal ratio compares distances before and "
+        "after realignment. It is undefined when the answer never moves. These associations are descriptive."
+    )
 
 
 def headroom_and_associations(headroom, associations, *, name, what,
@@ -245,8 +292,12 @@ def lodo(predictions, summary, *, name, what):
                 "outcome" not in table or not table.outcome.eq("headroom_share").fillna(False).all()):
             raise ValueError("B6 LODO figures require headroom-share predictions and regret")
     sets = [s for s in INPUT_SETS if s in set(predictions.input_set)]
-    fig = plt.figure(figsize=(style.WIDTH_FULL, 4.2), layout="constrained")
-    grid = fig.add_gridspec(2, len(sets), height_ratios=[1.25, 1])
+    if set(predictions.input_set) != set(sets) or set(predictions.model_id) - set(PREDICTORS):
+        raise ValueError("Register new B6 rule inputs and predictors before plotting")
+    short = {"pre_extraction": "Length only", "pilot": "+ Pilot",
+             "label_free": "+ Agreement", "post_extraction": "+ All rows"}
+    fig = plt.figure(figsize=style.B6_RULE_SIZE, layout="constrained")
+    grid = fig.add_gridspec(2, len(sets), height_ratios=[1.0, 1.05])
     shared = None
     for j, input_set in enumerate(sets):
         ax = fig.add_subplot(grid[0, j], sharex=shared, sharey=shared)
@@ -259,41 +310,49 @@ def lodo(predictions, summary, *, name, what):
         _zero(ax, "x")
         _zero(ax, "y")
         ax.tick_params(labelsize=6.5)
-        ax.set_title(f"{LETTERS[j]}  {INPUT_SETS[input_set].split(chr(10))[0]}", loc="left", fontsize=7.5)
-        ax.set_xlabel("Predicted headroom share", fontsize=7)
+        ax.set_title(f"{LETTERS[j]}  {short[input_set]}", loc="left", fontsize=7.4)
+        ax.set_xlabel("Predicted gain", fontsize=7)
+        ax.locator_params(axis="x", nbins=3)
         if j == 0:
-            ax.set_ylabel("Observed headroom share", fontsize=7)
+            ax.set_ylabel("Observed gain", fontsize=7)
+        else:
+            ax.tick_params(labelleft=False)
         layout.light_grid(ax, axis="both")
     if summary is not None and not summary.empty:
         ax = fig.add_subplot(grid[1, :])
-        labels = [INPUT_SETS[s].replace("\n", " ") for s in sets] + ["Always use", "Never use"]
-        for model in [m for m in PREDICTORS if m in set(summary.model_id)]:
-            rows = summary[summary.model_id.eq(model)].set_index("input_set")
+        labels = [INPUT_SETS[s] for s in sets] + ["Always use", "Never use"]
+        models = [m for m in PREDICTORS if m in set(summary.model_id)]
+        for k, model in enumerate(models):
+            rows = summary[summary.model_id.eq(model) & summary.input_set.isin(sets)].set_index("input_set")
+            rows = rows[rows.regret.notna()]
+            if rows.empty:
+                continue
             values = [rows.regret.get(s, np.nan) for s in sets]
             values += [rows.regret_always.iloc[0], rows.regret_never.iloc[0]]
-            ax.scatter(values, np.arange(len(labels)) + 0.0, marker=MARKERS[model], s=14, facecolors="none",
+            offset = (k - (len(models) - 1) / 2) * 0.19
+            ax.scatter(values, np.arange(len(labels)) + offset, marker=MARKERS[model], s=12, facecolors="none",
                        edgecolors=style.PREDICTOR_INK, linewidths=0.6)
         for i, s in enumerate(sets):
             p = summary[summary.input_set.eq(s)].get("shuffle_p_rho")
             if p is not None and p.notna().any():
-                ax.annotate(f"shuffle p(ρ) {p.min():.2f}–{p.max():.2f}", (1.0, i),
-                            xycoords=("axes fraction", "data"), fontsize=6, ha="right", va="center",
+                ax.annotate(f"p = {p.min():.3f}–{p.max():.3f}", (1.04, i),
+                            xycoords=("axes fraction", "data"), fontsize=7, ha="left", va="center",
                             color=style.MEDIAN_COLOR)
         ax.set_yticks(range(len(labels)), labels, fontsize=6.5)
         ax.set_ylim(len(labels) - 0.5, -0.5)
         ax.tick_params(axis="x", labelsize=6.5)
-        ax.set_xlabel("Regret: oracle gain minus realised gain (mean over datasets; ← better)", fontsize=7)
+        ax.set_xlabel("Mean regret across datasets (oracle gain minus realised gain, lower is better)", fontsize=7)
         ax.set_title(f"{LETTERS[len(sets)]}  Regret of each rule against always and never using the features",
                      loc="left", fontsize=7.5)
         layout.light_grid(ax)
     fig.legend(handles=predictor_handles([m for m in PREDICTORS if m in set(predictions.model_id)]),
                loc="outside lower center", ncol=7, frameon=False, fontsize=6.5)
     yield fig, name, (
-        f"{what}. Top: leave-one-dataset-out prediction of each dataset's gain from the median decision "
-        "model's both-view features (ridge, alpha 1, on standardised label-free properties fitted on the "
-        "other datasets) against the actual gain, for three nested input sets; one marker shape per "
-        "predictor; upper-right and lower-left quadrants are correct use/don't-use decisions. Gains and "
-        "regrets are fractions of the headroom above the same predictor's no-text score. Bottom: regret of each rule "
-        "(use when the prediction exceeds 0) against always and never using the features; the range of "
-        "the shuffle-null p-value of the rank correlation over predictors is printed (2,000 shuffles "
-        "that refit the whole rule).")
+        f"{what}. Each point in the top row compares a prediction for a held-out dataset with the observed "
+        "median gain across decision models using both views. Ridge regression (alpha 1) uses properties "
+        "standardised on the other datasets. Each rule uses text length alone or adds one measure. "
+        "Redundancy uses 200 rows per model in the pilot or all rows after extraction. Agreement requires "
+        "existing responses. The upper right and lower left quadrants give the correct decision about using text. "
+        "The bottom panel compares using features when predicted gain is positive with always or never using them. "
+        "Both gain and regret are fractions of the remaining headroom. Ranges give the rank correlation "
+        "p-values across predictors from 2,000 shuffles that refit the rule.")

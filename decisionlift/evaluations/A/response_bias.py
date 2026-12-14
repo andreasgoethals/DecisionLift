@@ -581,8 +581,8 @@ def _check_coverage(tables, reference, modes):
 def read_export(cfg=None, target=None, *, cohort=None):
     """Verified tables, or an explicit waiting/superseded state. Nothing is recomputed."""
     from decisionlift.core.registry import load_catalog
-    from decisionlift.evaluations.common.components import analysis_entries
     from decisionlift.evaluations.A.comparison_report import _cohort_metadata, report_config
+    from decisionlift.evaluations.common.components import analysis_entries
 
     section = section_config()
     cfg = cfg or report_config(cohort)
@@ -602,8 +602,8 @@ def read_export(cfg=None, target=None, *, cohort=None):
 
 def build(*, cohort=None, workers: int | None = None):
     from decisionlift.core.registry import load_catalog
-    from decisionlift.evaluations.common.components import analysis_entries
     from decisionlift.evaluations.A.comparison_report import _cohort_metadata, report_config
+    from decisionlift.evaluations.common.components import analysis_entries
 
     study_export.require_mindwell_cpu("A1 response bias")
     section = section_config()

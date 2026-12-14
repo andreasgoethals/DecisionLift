@@ -22,6 +22,16 @@ def two_datasets(monkeypatch):
     return arms
 
 
+def test_large_resource_tier_keeps_every_task_once_in_bounded_arrays():
+    tasks = [{"id": i, "resources": {"time_hours": 6, "cpus": 8, "mem_mib": None}}
+             for i in range(2027)]
+    tiers = benchmark_jobs._tiers(tasks)
+    assert [len(t) for t in tiers] == [1000, 1000, 27]
+    assert [task for tier in tiers for task in tier] == tasks
+    with pytest.raises(ValueError, match="array length"):
+        benchmark_jobs._tiers(tasks, 1002)
+
+
 def test_one_task_per_dataset_with_smaller_datasets_first(two_datasets):
     from decisionlift.evaluations.common.cohorts import cohort_record
 

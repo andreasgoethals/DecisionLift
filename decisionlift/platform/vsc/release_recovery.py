@@ -15,6 +15,15 @@ import sys
 from pathlib import Path
 
 
+def _matches_command(command, record, script):
+    # Historical proofs bind a bare script. An argument can select another workspace.
+    if command == str(record["script"]) and not record.get("args"):
+        return True
+    tokens = shlex.split(command)
+    return (bool(tokens) and Path(tokens[0]).resolve() == script
+            and tokens[1:] == record.get("args", []))
+
+
 def filtered_reader(read, proof, runtime):
     if proof["release_runtime"] != runtime:
         raise ValueError("Recovery proof names a different workspace")
@@ -43,15 +52,7 @@ def filtered_reader(read, proof, runtime):
             detail = read(["scontrol", "--clusters=" + cluster, "show", "job", query_job, "-o"])
             commands = re.findall(r"(?:^|\s)Command=(.*?)(?=\sWorkDir=|$)", detail)
             script = Path(record["script"]).resolve()
-            def matches(command):
-                # Historical proofs bind a bare script. Arguments may select a
-                # different workspace, so an argument-bearing proof binds them too.
-                if command == str(record["script"]) and not record.get("args"):
-                    return True
-                tokens = shlex.split(command)
-                return (bool(tokens) and Path(tokens[0]).resolve() == script
-                        and tokens[1:] == record.get("args", []))
-            if not commands or not all(matches(command) for command in commands):
+            if not commands or not all(_matches_command(cmd, record, script) for cmd in commands):
                 raise ValueError("Reviewed job command changed")
             if hashlib.sha256(script.read_bytes()).hexdigest() != record["sha256"]:
                 raise ValueError("Reviewed independent job script changed")

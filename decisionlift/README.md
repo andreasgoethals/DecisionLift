@@ -32,17 +32,17 @@ Settings that only the study defines, such as rosters, experiment configurations
 
 The framework registers more components than the first study evaluates. The study selects its members in its own configuration (`config/B/B1.yaml` and `config/B/B4.yaml` `candidate_models`, the suite's `paper` cohort). Registering a component never changes the release suite, its `release_identities`, the B0 `evaluation_identity`/`protocol_identity` or the identity bridges; `tests/test_catalogue_predictors.py` checks this. *Qualified* means a signed B0 acceptance covers the component; study members without one are reported as pending qualification. Catalogue predictors (`status="unqualified"`) carry no B0 evidence, and their synthetic contract tests establish neither checkpoint nor GPU compatibility.
 
-| Component | Kind | In release study | Qualified |
+| Component | Kind | In release study | Required evidence |
 |---|---|---|---|
-| `linear`, `catboost`, `tabpfn_3_5` | predictor | yes | pending B0 |
-| `causilo_1_5` | predictor | yes | pending B0 (native qualification outstanding) |
-| `tabstar`, `contexttab`, `ag_mm` | native-text system | yes (B4) | pending B0 |
-| `kumo_tabular`, `lightgbm`, `tabicl_v2`, `limix_2` | predictor | no (study recipe kept; re-adding is a `candidate_models` edit) | no |
-| `xgboost`, `random_forest`, `extra_trees`, `realmlp`, `tabm`, `tabdpt` | predictor (framework catalogue) | no | no (`unqualified`) |
+| `linear`, `catboost`, `tabpfn_3_5` | predictor | yes | B0 review |
+| `causilo_1_5` | predictor | yes | B0 review |
+| `tabstar`, `contexttab`, `ag_mm` | native-text system | yes (B4) | B0 review |
+| `kumo_tabular`, `lightgbm`, `tabicl_v2`, `limix_2` | predictor | no (study recipe kept; re-adding is a `candidate_models` edit) | Outside the study |
+| `xgboost`, `random_forest`, `extra_trees`, `realmlp`, `tabm`, `tabdpt` | predictor (framework catalogue) | no | Unqualified |
 | 16 open-weight decision models (`liquid` ... `sieve`) | decision model | yes (`paper` cohort) | Experiment 0 per model |
 | `jev` | hosted decision model | extension `with_jev` | extraction pending |
-| `e5_small_v2`, `e5_large_v2`, `qwen3_embedding_0_6b` | frozen embedder | yes (B2) | features verified; Group B use pending B0 |
-| `e5_small_v2_tar` | label-trained encoder | yes (B3) | pending B0 |
+| `e5_small_v2`, `e5_large_v2`, `qwen3_embedding_0_6b` | frozen embedder | yes (B2) | features verified; Group B requires B0 review |
+| `e5_small_v2_tar` | label-trained encoder | yes (B3) | B0 review |
 
 Catalogue predictors install through their own extras and import their packages only when built: `xgboost` (`catalogue-xgboost`), `realmlp` and `tabm` (`catalogue-pytabkit`), `tabdpt` (`catalogue-tabdpt`); the forests need only the `evaluation` extra. Each declares its runtime pins in `runtime_settings`, which also determine its revision. TabDPT never downloads weights: supply a staged checkpoint path and SHA-256 per task in its runtime settings. The release environment identity omits every `catalogue-` extra.
 

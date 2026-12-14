@@ -83,9 +83,10 @@ def test_estimator_and_tar_folds_can_be_published_and_scored(phase, component, k
 
 
 def test_response_release_extends_one_model_without_rewriting_the_first(tmp_path, monkeypatch):
+    import shutil
     import sqlite3
 
-    from decisionlift.results import response_release, store
+    from decisionlift.results import fetch, response_release, store
 
     suite = SimpleNamespace(name="toy", version=1, datasets=["dataset"])
     database = tmp_path / "dataset.sqlite3"
@@ -120,16 +121,45 @@ def test_response_release_extends_one_model_without_rewriting_the_first(tmp_path
     # the participant requested, without rewriting the index or running a model.
     index = store.response_index_path("toy", tmp_path)
     original = index.read_bytes()
+    summaries_dir = store.summaries_dir("toy", tmp_path)
+    summaries_dir.mkdir(parents=True)
+    (summaries_dir / "sources.json").write_text('{"record_sha256": {}}', encoding="utf-8")
+    artifacts.write_manifest(summaries_dir)
+    installed = index.parent / "artifacts" / "responses"
+    shutil.copytree(out, installed)
+    (installed / "response-index.json").write_text("obsolete", encoding="utf-8")
+    (installed / "extra.tmp").write_text("unpublished", encoding="utf-8")
+    published = fetch.stage("toy", tmp_path, tmp_path / "share", artifacts=True)
+    assert (published / index.name).read_bytes() == original
+    assert not (published / "artifacts" / "responses" / "response-index.json").exists()
+    assert not (published / "artifacts" / "responses" / "extra.tmp").exists()
+    assert fetch.bundle_problems(published, artifacts=True) == []
+    next(published.rglob("features.parquet")).write_bytes(b"damaged")
+    assert any("response-index" in problem for problem in fetch.bundle_problems(published, artifacts=True))
+    with pytest.raises(ValueError, match="empty directory"):
+        fetch.stage("toy", tmp_path, tmp_path / "share")
     copy = tmp_path / "second-machine"
     response_release.export_suite(suite, tmp_path, copy, tmp_path, components=["first"])
     assert index.read_bytes() == original and not (copy / "extra").exists()
     selection = dict(component="first", dataset="dataset", representation="joint")
     frame = response_release.load_features(index, copy, row_ids=["r"], **selection)
     assert frame.loc["r", "p"] == .35 and frame.attrs["decisionlift"]["revision"] == "v1"
+    identity = frame.attrs["decisionlift"]["data_identity"]
+    response_release.load_features(index, copy, data_identity=identity, **selection)
+    with pytest.raises(ValueError, match="data_identity"):
+        response_release.load_features(index, copy, data_identity="another-revision", **selection)
     for bad in (["other"], ["r", "r"], []):
         with pytest.raises(ValueError, match="row_ids"):
             response_release.load_features(index, copy, row_ids=bad, **selection)
     block = next(copy.rglob("joint__*/features.parquet"))
+    metadata = block.parent / "identity.json"
+    original_metadata = metadata.read_bytes()
+    metadata.write_text(json.dumps({**json.loads(original_metadata), "class_labels": [1, 0]}))
+    artifacts.write_manifest(block.parent)
+    with pytest.raises(ValueError, match="metadata differs"):
+        response_release.load_features(index, copy, **selection)
+    metadata.write_bytes(original_metadata)
+    artifacts.write_manifest(block.parent)
     block.write_bytes(b"damaged")
     with pytest.raises(ValueError, match="invalid response"):
         response_release.export_suite(suite, tmp_path, copy, tmp_path, components=["first"])

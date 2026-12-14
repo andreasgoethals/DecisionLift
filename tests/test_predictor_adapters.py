@@ -263,12 +263,16 @@ def test_constructor_contracts_and_full_context(monkeypatch, tmp_path):
     assert block.cross_row_layer.forward is attention
     assert block.cross_column_layer.forward is not attention
     import gc
-    import tempfile
     from pathlib import Path
 
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    # Slurm can supply both variables. Exercise its precedence and the fallback
+    # without inheriting the host's /tmp or a real allocation's scratch space.
+    monkeypatch.setenv("SLURM_TMPDIR", str(tmp_path))
+    monkeypatch.setenv("TMPDIR", str(tmp_path / "not-the-allocation"))
     first = _backend("tabstar", "binary_classification", settings, encoder, 9000)
     first_dir = Path(calls[-1]["output_dir"])
+    monkeypatch.delenv("SLURM_TMPDIR")
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
     second = _backend("tabstar", "binary_classification", settings | {"output_phase": "0"}, encoder, 9000)
     second_dir = Path(calls[-1]["output_dir"])
     assert first_dir != second_dir

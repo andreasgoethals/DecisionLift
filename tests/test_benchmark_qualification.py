@@ -809,6 +809,23 @@ def test_0b_gate_checks_the_declared_kumo_override_profile(tmp_path, reports, mo
         q.benchmark_evidence(write_approval(tmp_path / "fail", bodies), arm)
 
 
+def test_archived_v8_fixture_reconstructs_exact_vocabulary_and_split():
+    from decisionlift.evaluations.contracts.fixtures import _published_fixtures, shared_splits
+
+    old = {"model": "linear", "contract_version": 8,
+           "evaluation_identity": "e6e3cfcfa0e45618730ed2117a5c50bcc3e018828c4fe322ec79894306a1cd09"}
+
+    def wide(report):
+        return next(d for d in _published_fixtures(report) if len(d.metadata.classes) == 30)
+
+    legacy, current = wide(old), wide(dict(old, evaluation_identity="current"))
+    assert legacy.metadata.classes[:4] == (0, 1, 10, 11)
+    assert current.metadata.classes == tuple(range(30)) == wide(dict(old, contract_version=9)).metadata.classes
+    assert shared_splits(legacy)["split_id"] == "6abff948c05f56630d94cf046c7afbe842743739d650c816b855af503752822e"
+    assert shared_splits(current)["split_id"] == "7a841f3c35782cdf5bf36a66a458426d7b511810b8bb4ec6878be83e24f48f0c"
+    assert shared_splits(current)["folds"] == shared_splits(legacy)["folds"]
+
+
 def test_tabstar_wide_fixture_can_stratify_each_outer_training_holdout():
     from math import ceil
 

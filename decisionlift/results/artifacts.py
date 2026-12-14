@@ -32,6 +32,7 @@ import pandas as pd
 
 from decisionlift.core.utils.files import atomic_replace, atomic_text
 from decisionlift.core.utils.locking import file_lock
+from decisionlift.core.utils.serialization import digest
 
 MANIFEST = "MANIFEST.json"
 MANIFEST_SCHEMA = "decisionlift.artifact-manifest/1"
@@ -450,6 +451,10 @@ def export_responses(store: Path, out_dir: Path, *, components=None, limit: int 
                    "revision": identity.get("version"), "rows": source.get("row_count"),
                    "features_sha256": source["sha256"]["features.parquet"],
                    "requests_sha256": source["sha256"]["requests.parquet"]}
+            # Bind the interpretation of the numeric columns as well as their bytes. Older
+            # v1 inventories predate this field and must still rehydrate without mutation.
+            if release is not None and (pinned is None or "identity_sha256" in pinned[artifact_id]):
+                row["identity_sha256"] = digest(source)
             if pinned is not None and {**row, "folder": folder.relative_to(out_dir).as_posix()} != pinned[artifact_id]:
                 raise ValueError(f"{artifact_id}: source differs from the published identity")
             relative_member(out_dir, folder.relative_to(out_dir).as_posix())

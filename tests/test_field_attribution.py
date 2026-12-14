@@ -367,8 +367,8 @@ def test_unassignable_column_fails_before_any_fit(isolated_output):
 
 @pytest.mark.parametrize("view", ["joint", "per_column"])
 def test_cached_probe_attribution_moves_held_out_predictions(view):
-    from decisionlift.evaluations.common.label_probe import ProbeControl
     from decisionlift.evaluations.common import attribution
+    from decisionlift.evaluations.common.label_probe import ProbeControl
 
     class Predictor:
         def predict(self, frame):

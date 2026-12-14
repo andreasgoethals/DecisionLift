@@ -10,6 +10,7 @@ import os
 
 from decisionlift.core import registry
 from decisionlift.core.utils import paths
+from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.features.catalog import (
     asset_urls,
@@ -52,6 +53,7 @@ def verify_checkpoint(provider):
         expected = manifest.get("base")
         if (
             not expected
+            or expected.get("model") != candidate["base_model"]
             or expected["revision"] != candidate["base_model_revision"]
             or checkpoint_files(base) != expected["files"]
         ):
@@ -70,6 +72,19 @@ def stage(provider):
     if failures:
         raise ValueError("; ".join(failures))
     require_cpu_staging()
+    candidate = checkpoint_settings(provider)
+    folder = paths.require_project_output(checkpoint_path(provider))
+    # Lock outside the immutable tree. Concurrent launches must never hash a half-filled
+    # checkpoint, or overwrite a tokenizer before checking an existing manifest.
+    with file_lock(folder.parent / ".locks" / (folder.name + ".lock"), timeout=7200):
+        if (folder / "_JEVPFN_CHECKPOINT.json").exists():
+            verify_checkpoint(provider)
+            print(f"Checkpoint already staged and verified: {folder}", flush=True)
+            return
+        _download(provider, candidate, folder)
+
+
+def _download(provider, candidate, folder):
     # HF constants are fixed at first import. Explicit cache_dir alone does not redirect
     # the potentially large Xet download cache away from HOME/personal storage.
     os.environ["HF_HOME"] = str(paths.checkpoints_dir("huggingface"))
@@ -78,15 +93,6 @@ def stage(provider):
     from huggingface_hub import snapshot_download
 
     stage_tokenizers([provider])
-    candidate = checkpoint_settings(provider)
-    folder = paths.require_project_output(checkpoint_path(provider))
-    if (folder / "_JEVPFN_CHECKPOINT.json").exists():
-        # Idempotent re-staging: a checkpoint that still verifies against its manifest is
-        # kept as is. Re-downloading the full repository would add files the verified
-        # manifest never contained (e.g. README images, 20-11-2026) and break verification.
-        verify_checkpoint(provider)
-        print(f"Checkpoint already staged and verified: {folder}", flush=True)
-        return
     cache = paths.checkpoints_dir("huggingface", "hub")
     snapshot_download(
         candidate["model"], revision=candidate["revision"], local_dir=folder, cache_dir=cache
@@ -121,7 +127,10 @@ def stage(provider):
             if file.is_file():
                 link = base / file.relative_to(source)
                 link.parent.mkdir(parents=True, exist_ok=True)
-                if not link.exists():
+                if link.exists() or link.is_symlink():
+                    if not link.is_file() or file_sha256(link) != file_sha256(file):
+                        raise ValueError("Existing base checkpoint differs from the pinned source")
+                else:
                     link.symlink_to(file.resolve())
         manifest["base"] = {
             "revision": candidate["base_model_revision"],
@@ -137,7 +146,12 @@ def stage(provider):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--provider", required=True, choices=tuple(open_models()))
+    parser.add_argument("--verify", action="store_true", help="check the installed files without downloading")
     args = parser.parse_args()
+    if args.verify:
+        folder, identity = verify_checkpoint(args.provider)
+        print(json.dumps({"provider": args.provider, "folder": str(folder), "checkpoint_sha256": identity}))
+        return
     stage(args.provider)
 
 

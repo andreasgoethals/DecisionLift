@@ -218,18 +218,23 @@ def _export(exports, study):
 def _b0_status(predictors, profiles):
     passed, required = int(profiles.passed.sum()), int(profiles.required.sum())
     contracts = int(predictors.contract_passed.sum())
-    earlier = int((predictors.current_evaluation_identity.eq(False) &
+    earlier = int((predictors.current_evaluation_identity.eq(False) & ~predictors.contract_passed &
                    predictors.contract_status.eq("predictor_contracts_passed_requires_full_fold_profile")).sum())
-    evidence = f"Current {contracts}/{len(predictors)} contracts, {passed}/{required} profiles"
+    via_bridge = int(predictors.profiles_via_bridge.sum()) if "profiles_via_bridge" in predictors else 0
+    label = "Compatible" if via_bridge else "Current"
+    evidence = f"{label} {contracts}/{len(predictors)} contracts, {passed}/{required} profiles"
+    if via_bridge:
+        evidence += f" · {via_bridge} from compatible runs"
     current = predictors.current_evaluation_identity.eq(True)
     failures = int((current & predictors.contract_status.eq("failed")).sum())
     if failures:
         evidence += f" · {failures} failed"
+    pending = []
     if "qualification" in predictors:
         pending = predictors.model[predictors.qualification.ne("qualified")].tolist()
         if pending:
             evidence += f" · pending qualification: {', '.join(pending)}"
-    if required and passed == required and contracts == len(predictors) and contracts:
+    if required and passed == required and contracts == len(predictors) and contracts and not pending:
         return "verified", evidence
     if earlier:
         return "partial", evidence + f" · {earlier} prior contract" + ("s" if earlier != 1 else "")

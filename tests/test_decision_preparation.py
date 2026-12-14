@@ -170,9 +170,10 @@ def test_large_pilot_trace_and_small_summary_use_separate_vsc_tiers(isolated_out
 def test_request_composition_counts_bare_json_scalars(tmp_path, monkeypatch):
     import sqlite3
     from contextlib import closing
+
+    from decisionlift.core.utils.serialization import canonical_json
     from decisionlift.features.questions.preparation import request_composition
     from decisionlift.features.stores import inputs
-    from decisionlift.core.utils.serialization import canonical_json
 
     entry = {"text_columns": ["text"], "task": {}, "variants": {"v": {
         "documentary_definition": {}, "version": "fixture", "question": {}}}}

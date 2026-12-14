@@ -1,10 +1,12 @@
 # DecisionLift
 
-DecisionLift is an evaluation framework for turning text in tables into numerical features with decision models. It connects two questions. When several models read the same text and answer the same question, what do their probabilities capture? When those probabilities are added to a table, do predictions on held-out rows improve? A versioned suite defines the datasets, models, comparisons and evidence required to answer both questions.
+DecisionLift evaluates decision models on text-rich tables. It asks two questions. **How do decision models behave when they answer the same requests?** And **when do their probabilities improve predictions beyond the structured columns?** The framework defines both evaluations and the evidence they require. The accompanying study applies them to one fixed benchmark. Both evaluations use the same stored probabilities, so a change in downstream performance can be interpreted alongside what the model actually answered.
 
-The first release evaluates 16 open-weight decision models across 18 text-rich MulTaBench datasets. The registry also supports the hosted Jev model. Each model sees the task description and the available text, once per text column and once with the available fields together. Row labels and structured predictors stay outside the request. The stored features are the positive-class probability for binary tasks, the class probabilities for multiclass tasks and nine ordered probabilities for regression. Empty text leaves the corresponding block missing.
+The study compares 16 open-weight decision models across 18 MulTaBench datasets. Each model sees a task description and the available text, once per text column and once with the available fields together. Row labels and structured predictors stay outside the request. The stored features are the positive-class probability for binary tasks, the class probabilities for multiclass tasks and nine ordered probabilities for regression. Empty text leaves the corresponding block missing.
 
-The [extractor registry](config/general/2_feature_creation/extractors.yaml) records the model repository, exact checkpoint revision and any separate base-model revision. Each published feature block also records the checksum of the staged checkpoint manifest and its inference settings. Hosted Jev is identified by its API model version.
+[MulTaBench](https://arxiv.org/abs/2605.10616) screened for tasks where combining frozen text features with structured columns improved on either source alone and target-aware adaptation improved on that combination. These datasets give the two evaluations a useful starting point. The text has demonstrated predictive value, but how much of that information survives in a decision model's answer is an empirical question. The selection limits generalisation to other tables.
+
+The [extractor registry](config/general/2_feature_creation/extractors.yaml) freezes checkpoint and base-model revisions for the study. The runtime verifies the exact files before inference. The [release index](results/decisionlift-v1/response-index.json) identifies the saved blocks and binds their metadata and numeric tables to checksums. [Load one block](results/README.md#reuse-a-feature-block) without weights or access to the inference service.
 
 ## Running and verifying a release
 
@@ -12,6 +14,7 @@ From a checkout, install the evaluation and notebook extras with `python -m pip 
 
 ```bash
 python -m decisionlift list
+python -m decisionlift check-model strands
 python -m decisionlift run --suite decisionlift-v1 --component strands --plan
 python -m decisionlift verify --suite decisionlift-v1 --records-only
 python -m decisionlift collect --suite decisionlift-v1
@@ -27,17 +30,16 @@ A fresh clone can verify record schemas, component revisions and the published i
 
 For a fresh inference check, `verify --plan-reexecution --suite decisionlift-v1` records its sample seed and held-out row IDs. Pass the same seed with `--seed` to repeat the selection. Use `--reexecute` in the qualified runtime to refit the original fold and compare its predictions by row ID. The full test batch is predicted before selecting the sample. Compact historical evidence can be supplied under `results/<suite>/artifacts/evidence/sha256/<digest>`.
 
-The provisional headline averages the paired gain across the selected structured predictors and then weights datasets equally. A structured baseline above 0.98 has too little remaining headroom for a stable relative gain. Its raw difference stays in the downloadable paired-gains table. The public predictive ranking and its supporting tables require independent review of the method and its scores. Utility and each behaviour axis report coverage against their prespecified datasets. Partial submissions show their coverage. A complete submission from a qualified method may show a provisional mean while its score awaits independent review.
+The paper compares gains separately for each predictor. The proposed public ranking would instead average gains across the selected predictors and give each dataset equal weight. Its relative gain excludes baselines above 0.98, where little headroom remains. The paired-gains table retains the raw differences. This proposal still needs independent review. Every axis reports coverage, including incomplete submissions.
 
-To reuse the numerical decision features, export a response bundle from a checkout with the verified source stores, then check it against the published [feature index](results/decisionlift-v1/response-index.json). Each dataset and model has a joint block and a per-column block. Both have row IDs, numerical features and a request map. The bundle excludes raw text, outcomes and non-text predictors.
+To prepare a portable copy from verified source stores, export both views and check them against the release index. The resulting tables omit raw text, outcomes and non-text predictors.
 
 ```bash
 python -m decisionlift export responses --suite decisionlift-v1 --out results/decisionlift-v1/artifacts/responses
 python -m decisionlift verify --suite decisionlift-v1 --responses results/decisionlift-v1/artifacts/responses
 ```
 
-The results have three layers. Bulk evidence stays on project storage. The small JSON records in `results/<suite>/<evaluation>/<component>/` describe each dataset, measured configuration, revision and artifact checksum. `collect` rebuilds the summary tables from these records. [results/README.md](results/README.md) documents the bundle layout (`records`, `summaries`, `artifacts`), the bounded meaning-following validity metric and `decisionlift fetch` for the published copy. The [framework notebook](notebooks/general/5_framework_results.ipynb) and the static results site read those summaries. The generated directory contains a static Hugging Face Space and downloadable CSVs. Only release-approved tables belong there. Raw text, model weights, qualified runtime receipts and private deployment settings stay on their respective storage tiers. [Static Spaces documentation](https://huggingface.co/docs/hub/spaces-sdks-static)
-
+[Results and reuse](results/README.md) describes the record schema, file layout, validity metrics and transfer checks. The [framework notebook](notebooks/general/5_framework_results.ipynb) and static site read the same summaries. Only reviewed tables belong on a public site. Keep raw text, weights, private deployment settings and runtime receipts out of the site and release bundle.
 
 ## Layout
 
@@ -92,8 +94,8 @@ Use the [study registry](config/structure.yaml) to find each experiment's config
 
 | Research question | Experiments |
 |---|---|
-| **A. What do the probabilities capture?** | [A1](notebooks/A/A1.ipynb) compares model outputs on identical text. [A2](notebooks/A/A2.ipynb) changes wording, field order or answer order one at a time, with unchanged replays as controls. [A3](notebooks/A/A3.ipynb) tests whether nearby texts in a frozen embedding also receive similar decisions. |
-| **B. When do decision features improve prediction?** | Four fixed predictors compare [decision features](notebooks/B/B1.ipynb), [frozen embeddings and combined inputs](notebooks/B/B2.ipynb) and [supervised text representations](notebooks/B/B3.ipynb). [B4](notebooks/B/B4.ipynb) compares three native-text systems. [B5](notebooks/B/B5.ipynb) varies the amount of labelled training data. [B6](notebooks/B/B6.ipynb) examines when and why gains occur. |
+| **A. What do the probabilities capture?** | [A1](notebooks/A/A1.ipynb) compares model outputs on identical text. [A2](notebooks/A/A2.ipynb) measures sensitivity to rewording and field or option order against unchanged replays. A separate reversal test changes what the answer labels mean. [A3](notebooks/A/A3.ipynb) tests whether nearby texts in a frozen embedding also receive similar decisions. |
+| **B. When do decision features improve prediction?** | Four fixed predictors compare [decision features](notebooks/B/B1.ipynb), [frozen embeddings and combined inputs](notebooks/B/B2.ipynb) and [supervised text representations](notebooks/B/B3.ipynb). [B4](notebooks/B/B4.ipynb) compares three native-text systems. [B5](notebooks/B/B5.ipynb) varies the amount of labelled training data. [B6](notebooks/B/B6.ipynb) relates gains to behaviour and tests whether they can be anticipated on a held-out dataset. |
 
 In B6, the structured baseline’s remaining headroom is also the denominator of the relative gain. Its association with that gain is descriptive. The within-task raw score differences give a separate check on whether text actually helps more where the baseline is weaker.
 
@@ -111,7 +113,7 @@ The release contains verified joint and per-column features for 16 decision mode
 
 A2 compares each intervention with an unchanged request executed in the same run. For three batch-sensitive models, companion requests and their order are held fixed. Strands 2B reproduced the archived probabilities exactly on 11 datasets. On seven datasets, some fresh probabilities differed by up to 0.0192. The exports retain those differences and the paired intervention effects.
 
-[Experiment 0](notebooks/general/0.ipynb) qualifies extraction, and [A0](notebooks/A/A0.ipynb) qualifies the behavioral comparisons. In [B0](notebooks/B/B0.ipynb), small fixtures test prediction, class order and recovery after an interruption. For this roster, eight predictor and native-system checks and 203 full-size profiles test the intended workloads. Causilo must still pass native qualification for binary prediction, regression and Wine Review’s 30 classes. [Causilo inference protocol](https://github.com/nums-ai/causilo/blob/v1.5.1/docs/inference.md)
+[Experiment 0](notebooks/general/0.ipynb) qualifies extraction and [A0](notebooks/A/A0.ipynb) qualifies the behavioural comparisons. [B0](notebooks/B/B0.ipynb) checks seven predictor runtimes and 174 representative full-fold profiles for this roster. Synthetic cases test prediction, class order and recovery after interruption. Real-data profiles test the intended workloads. Admission requires a separate review of the saved records, including the predictions themselves.
 
 The public release currently covers Group A. Group B benchmark scores and full hosted Jev extraction are pending. The [study-status notebook](notebooks/general/4_synthesis.ipynb) shows the evidence available at each stage.
 
@@ -151,7 +153,7 @@ preserving paid responses and features. The [CPU runtime specification](config/g
 
 ## Results and storage
 
-Each notebook opens with its research question and an index of sections and figures. Each `<letter>_synthesis` notebook combines its group's experiments. Decision models keep one colour family per architecture throughout, with darker shades for larger models; `decisionlift/reporting/style.py` defines every colour. The local notebook runner executes fresh kernels and ends each notebook with its full printed summary. Use `--only GROUP/NAME` to execute one notebook or `--summaries-only` to rebuild the aggregate from saved reports. Paper figures are under `output/figures/<group>/<name>/`. Captions are in `output/figures/CAPTIONS.md` and collected summaries in `output/All_Results.md`.
+Each notebook opens with its research question. Each group has a synthesis notebook. Decision models keep one colour family per architecture throughout, with darker shades for larger models; `decisionlift/reporting/style.py` defines every colour. The local notebook runner executes fresh kernels and ends each notebook with its full printed summary. Use `--only GROUP/NAME` to execute one notebook or `--summaries-only` to rebuild the aggregate from saved reports. Paper figures are under `output/figures/<group>/<name>/`. Captions are in `output/figures/CAPTIONS.md` and collected summaries in `output/All_Results.md`.
 
 | Artifact | Location relative to the appropriate storage root |
 |---|---|

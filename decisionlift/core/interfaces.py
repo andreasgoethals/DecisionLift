@@ -22,6 +22,8 @@ interface through which work reaches a hardware platform (`decisionlift.core.pla
 
 from __future__ import annotations
 
+import inspect
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -446,6 +448,65 @@ def decision_problems(model) -> list[str]:
     if unknown:
         problems.append(f"{name}: unknown task types {sorted(unknown)}")
     return problems
+
+
+def check_decision_model(model) -> dict:
+    """Validate the adapter without loading weights, opening an API client or touching the study.
+
+    Catalogue entries can describe an unfinished adapter. Use this stricter check before
+    staging a model. Native numerical tests and permission to run remain separate.
+    """
+    from decisionlift.core.capabilities import validate
+
+    model = as_decision_model(model)
+    problems = decision_problems(model) + validate(model, "decision")
+    name = getattr(model, "name", "")
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name):
+        problems.append("name must be a single safe store key")
+    if not isinstance(getattr(model, "model", None), str) or not model.model.strip():
+        problems.append("missing model identifier")
+    if not getattr(model, "task_types", ()):
+        problems.append("declare at least one task type")
+
+    def require(adapter, method, count):
+        callback = getattr(adapter, method, None)
+        if not callable(callback) or getattr(callback, "__func__", None) in (
+            DecisionModel.predict, DecisionModel.predict_many, OpenWeightDecisionModel.counter,
+            OpenWeightDecisionModel.load,
+        ):
+            problems.append(f"implement {method}")
+            return
+        try:
+            inspect.signature(callback).bind(*([None] * count))
+        except (TypeError, ValueError):
+            problems.append(f"{method} must accept {count} positional arguments")
+
+    resources = getattr(model, "resources", None)
+    for resource in ("cpus", "max_batch"):
+        value = getattr(resources, resource, None)
+        if type(value) is not int or value < 1:
+            problems.append(f"resources.{resource} must be a positive integer")
+    if model.access == "open_weight":
+        if not re.fullmatch(r"[a-f0-9]{40}", str(getattr(model, "revision", ""))):
+            problems.append("use an immutable 40-character checkpoint revision")
+        for method, count in (("counter", 0), ("asset_urls", 0), ("stage_tokenizer", 0),
+                              ("load", 4), ("predict", 3)):
+            require(model, method, count)
+        if isinstance(getattr(resources, "max_batch", None), int) and resources.max_batch > 1:
+            require(model, "predict_many", 4)
+    elif model.access == "api":
+        backend = getattr(model, "backend", None)
+        require(backend, "decode_response", 2)
+        require(backend, "campaign", 1)
+        if not callable(getattr(backend, "open_client", None)):
+            problems.append("implement open_client")
+    else:
+        problems.append("choose OpenWeightDecisionModel or HostedDecisionModel")
+    if problems:
+        raise ValueError(f"{name}: " + ", ".join(problems))
+    return {"name": name, "model": model.model, "revision": model.revision,
+            "access": model.access, "tasks": list(model.task_types), "max_batch": resources.max_batch,
+            "adapter": "checked_offline", "inference_tested": False}
 
 
 class EmbeddingRuntime(Protocol):
