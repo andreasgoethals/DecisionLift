@@ -55,7 +55,12 @@ def test_execution_catalog_and_metric_version_match_implementation():
     ):
         assert tuple(load_yaml(config)["candidate_combinations"]) == combinations
     assert load_yaml("feature_creation/text_embeddings")["predictor_roster"] == "B1/candidate_models"
-    assert set(load_yaml("B1/models")["models"]) == set(MAIN_MODELS + TEXT_MODELS)
+    from decisionlift.core import registry
+    from decisionlift.models.predictors._spec import UNQUALIFIED
+
+    # Every study predictor has a B1 recipe; framework-catalogue predictors carry their own.
+    study = {m for m in MAIN_MODELS + TEXT_MODELS if registry.predictor(m).status != UNQUALIFIED}
+    assert set(load_yaml("B1/models")["models"]) == study
     assert (
         load_yaml("B1/protocol")["evaluation"]["metric_conventions"]["version"]
         == METRICS_VERSION

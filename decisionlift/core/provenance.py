@@ -51,6 +51,12 @@ def execution_runtime() -> dict:
     }
 
 
+#: Extras that install only framework-catalogue components (status "unqualified"). No study
+#: component names one, so they stay outside the release environment identity: registering a
+#: catalogue component never changes `evaluation_identity`.
+CATALOGUE_EXTRA_PREFIX = "catalogue-"
+
+
 def environment_identity(file) -> str:
     """Identify runtime pins, preserving the existing B0 contract across packaging-only edits."""
     from decisionlift.core.utils.serialization import digest
@@ -59,6 +65,10 @@ def environment_identity(file) -> str:
         config = tomllib.load(stream)
     project = config["project"]
     projection = {key: project.get(key) for key in ("requires-python", "dependencies", "optional-dependencies")}
+    if isinstance(projection["optional-dependencies"], dict):
+        projection["optional-dependencies"] = {
+            name: value for name, value in projection["optional-dependencies"].items()
+            if not name.startswith(CATALOGUE_EXTRA_PREFIX)}
     projection["build-system"] = config.get("build-system")
     signature = digest(projection)
     # Runtime/build declarations of the qualified 4a4ec94 checkout, and its original file ID.

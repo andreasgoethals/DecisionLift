@@ -50,7 +50,12 @@ def test_linear_covers_logistic_regression_on_cpu():
 
     runtime = load_yaml("B1/models")["models"]["linear"]["runtime"]
     assert runtime["device"] == "cpu"
-    assert set(benchmark_jobs.CPU_ONLY_MODELS) == {"catboost", "linear", "lightgbm"}
+    from decisionlift.core import registry
+    from decisionlift.models.predictors._spec import UNQUALIFIED
+
+    # Framework-catalogue predictors (status "unqualified") are CPU-routed too but outside the study.
+    study = {m for m in benchmark_jobs.CPU_ONLY_MODELS if registry.predictor(m).status != UNQUALIFIED}
+    assert study == {"catboost", "linear", "lightgbm"}
 
 
 def test_linear_array_uses_the_qualified_sealed_image(two_datasets, tmp_path, monkeypatch):
