@@ -2,7 +2,7 @@
 geometry and size across the decision models, plus confidence against calibration error.
 
 One point per decision model, coloured by architecture family (`style.decision_color`; darker =
-larger). Strands 2B is ringed in `style.STRANDS_HIGHLIGHT`. Each
+larger). Each
 panel prints the Spearman rho over the models in it with a model-bootstrap 95% interval; the
 16 models are a selected cohort, so this is descriptive. ``table`` is
 `a_synthesis.model_measures` (or the older `group_a.model_map_table`, which lacks some panels).
@@ -31,31 +31,13 @@ PANELS = (
     (("mean_top_probability",), ("ece",),
      "f  Confidence vs calibration", "Mean top probability (median)", False),
 )
-Y_LABELS = {"quality_percentile": "Quality percentile (mean; higher = better)",
+Y_LABELS = {"quality_percentile": "Mean quality percentile",
             "classification_auc": "ROC-AUC, classification (median)",
-            "ece": "ECE, classification (median; lower = better)"}
+            "ece": "Median classification ECE"}
 
 
 def _pick(table, candidates):
     return next((c for c in candidates if c in table and table[c].notna().sum() >= 3), None)
-
-
-def _labels(ax, rows, x, y):
-    """Name Strands and the two models at the ends of the x axis; others are identified by colour."""
-    named = set(rows.nsmallest(1, x).provider) | set(rows.nlargest(1, x).provider)
-    named |= {"strands"} & set(rows.provider)
-    xs = rows[x].to_numpy(float)
-    middle = np.nanmedian(xs)
-    for row in rows[rows.provider.isin(named)].itertuples():
-        xv, yv = getattr(row, x), getattr(row, y)
-        right = xv <= middle
-        strands = row.provider == "strands"
-        ax.annotate(style.DECISION_SHORT.get(row.provider, row.provider), (xv, yv),
-                    xytext=(5 if right else -5, 4 if yv < np.nanmedian(rows[y]) else -8), textcoords="offset points",
-                    ha="left" if right else "right", fontsize=7,
-                    color=style.STRANDS_HIGHLIGHT if strands else style.ARCHITECTURE_COLORS.get(
-                        style.DECISION_FAMILY.get(row.provider, "not_stated"), style.TEXT_COLOR),
-                    fontweight="bold" if strands else "normal")
 
 
 def decision_model_map(table):
@@ -77,12 +59,8 @@ def decision_model_map(table):
     for ax, (x, y, title, xlabel, log) in zip(axes.flat, usable):
         rows = table.dropna(subset=[x, y])
         for row in rows.itertuples():
-            strands = row.provider == "strands"
             ax.scatter(getattr(row, x), getattr(row, y), s=26, color=style.decision_color(row.provider),
                        edgecolor="white", linewidth=0.5, zorder=3)
-            if strands:
-                ax.scatter(getattr(row, x), getattr(row, y), s=70, facecolor="none",
-                           edgecolor=style.STRANDS_HIGHLIGHT, linewidth=1.3, zorder=4)
         if log:
             ax.set_xscale("log")
             ax.set_xticks([3, 10, 30], ["3", "10", "30"])
@@ -100,7 +78,6 @@ def decision_model_map(table):
         ax.margins(x=0.12, y=0.14)
         if y != "ece":
             quality_axes.append(ax)
-        _labels(ax, rows, x, y)
     for ax in axes.flat[len(usable):]:
         ax.set_visible(False)
     for ax in axes[:, 0]:
@@ -114,8 +91,6 @@ def decision_model_map(table):
             if a not in axes[:, 0]:
                 a.tick_params(labelleft=True)
     families = style.family_handles(list(table.provider), marker="o", size=5)
-    families.append(plt.Line2D([], [], ls="none", marker="o", ms=7, mfc="none", mec=style.STRANDS_HIGHLIGHT,
-                               mew=1.3, label="Strands 2B"))
     fig.legend(handles=families, loc="outside lower center", ncol=3, fontsize=7, columnspacing=1.0,
                handletextpad=0.3)
     y_main = usable[0][1]
@@ -123,8 +98,8 @@ def decision_model_map(table):
                "ROC-AUC for classification, expected-level Spearman ρ for regression)" if y_main == "quality_percentile"
                else "the median stand-alone ROC-AUC over the classification datasets")
     yield fig, "decision_model_map", (
-        f"One point per decision model ({len(table)} models), colour = architecture family (darker = larger "
-        f"model), ring = Strands 2B; panels a–e plot {quality} against: (a) the median over datasets of the mean "
+        f"One point per decision model ({len(table)} models), coloured by architecture family (darker shades indicate larger "
+        f"models). Panels a–e relate {quality} to (a) the median over datasets of the mean "
         "top probability on joint requests (A1); (b) the median share of distinct joint-request inputs whose top "
         "answer equals the leave-one-out consensus (A1); (c) the equal-dataset mean excess total variation (TV) of "
         "the three rewordings over unchanged replays on joint requests (A2); (d) the "
@@ -132,6 +107,5 @@ def decision_model_map(table):
         "(A3, averaged over three encoders); (e) the verified parameter count (models without a verified count "
         "omitted). (f) Mean top probability against the median top-label expected calibration error (ECE, ten "
         "bins) over the nine classification datasets. Each panel prints Spearman ρ over its models with a "
-        "model-bootstrap 95% interval (2,000 resamples); named points are Strands and the models at the ends of "
-        "the horizontal axis."
+        "model-bootstrap 95% interval (2,000 resamples). The adjacent table identifies individual models."
     )

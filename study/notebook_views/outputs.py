@@ -145,7 +145,8 @@ def model_profile_strip(values: pd.DataFrame, properties: pd.DataFrame | None = 
             ax.plot([np.median(v)] * 2, [i - 0.38, i + 0.38], color=style.MEDIAN_COLOR, lw=1.7, zorder=3,
                     solid_capstyle="butt")
         if limits:
-            ax.set_xlim(*limits)
+            # Leave room for markers at exact agreement or maximum entropy.
+            ax.set_xlim(limits[0] - 0.03, limits[1] + 0.03)
         elif not frame.empty:
             low, high = np.nanmin(frame.value), np.nanmax(frame.value)
             pad = 0.04 * (high - low)

@@ -170,7 +170,7 @@ STAGES = (
     ("Preparation", "FC", "Decision and encoder feature creation", "general/2_feature_creation"),
     ("RQ1 · Group A", "A0", "Replay, geometry and answer-meaning pilots", "A/A0"),
     ("RQ1 · Group A", "A1", "Outputs, confidence and agreement", "A/A1"),
-    ("RQ1 · Group A", "A2", "Robustness to equivalent presentations", "A/A2"),
+    ("RQ1 · Group A", "A2", "Presentation and answer meaning", "A/A2"),
     ("RQ1 · Group A", "A3", "Geometry against frozen encoders", "A/A3"),
     ("RQ2 · Group B", "B0", "Gate: predictor contracts and full-fold profiles", "B/B0"),
     ("RQ2 · Group B", "B1", "Decision features in fixed predictors", "B/B1"),
@@ -278,7 +278,17 @@ def study_status_figure(status):
             ax.text(0.0395, pos, row.stage, ha="center", va="center", fontsize=7, weight="semibold", color=ink)
             ax.text(0.085, pos, row.role, va="center", fontsize=7, color=style.TEXT_COLOR)
             # The status table prints the full evidence; the map keeps one readable line per stage.
-            evidence = row.evidence if len(row.evidence) <= 62 else row.evidence[:61].rstrip() + "…"
+            evidence = row.evidence.replace(" model–dataset runs in verified export. meaning swap: ",
+                                            " presentation runs · reversal ")
+            if row.stage == "B0" and " profiles" in evidence:
+                counts, _, detail = evidence.partition(" profiles")
+                if "pending qualification" in detail:
+                    pending = detail.split("pending qualification: ")[-1].split(" · ")[0].split(", ")
+                    evidence = f"{counts} profiles · {len(pending)} pending"
+                elif row.status == "verified":
+                    evidence = f"{counts} profiles · approved"
+            if len(evidence) > 62:
+                evidence = evidence[:61].rstrip() + "…"
             ax.text(0.53, pos, evidence, va="center", fontsize=7,
                     color=style.TEXT_COLOR if row.status != "waiting" else style.REMOVED_COLOR)
             index += 1

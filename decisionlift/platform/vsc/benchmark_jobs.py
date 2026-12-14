@@ -108,7 +108,7 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
 
         acceptance = str(path) if release else load_yaml(PHASE_CONFIGS[phase]).get("gate_acceptance")
         receipts = {acceptance_for(acceptance, provider) for provider in {a.get("provider") for a in arms}}
-        profile_summary = sizing.summarize([row for path in receipts for row in sizing.profile_records(
+        profile_summary = sizing.phase_summary(phase, [row for path in receipts for row in sizing.profile_records(
             model, phase=phase, cluster=route["cluster"], acceptance=path)])
     sizes = _dataset_rows()
     groups = {}

@@ -216,7 +216,7 @@ def sensitivity_by_dataset(flips, *, mode="joint", replay_max=None):
         for i, dataset in enumerate(datasets):
             rows = frame[frame.dataset.eq(dataset)].dropna(subset=["flip_rate"])
             if rows.empty:
-                ax.text(0.003, i, "not applicable", va="center", ha="left", fontsize=6.5, color=style.MISSING_COLOR,
+                ax.text(0.003, i, "not applicable", va="center", ha="left", fontsize=6.5, color=style.REMOVED_COLOR,
                         style="italic")
                 continue
             rows = rows.sort_values("provider")
@@ -226,7 +226,7 @@ def sensitivity_by_dataset(flips, *, mode="joint", replay_max=None):
             ax.plot([rows.flip_rate.median()] * 2, [i - 0.38, i + 0.38], color=style.MEDIAN_COLOR, lw=1.6, zorder=3)
         n = frame.dropna(subset=["flip_rate"]).dataset.nunique()
         ax.set_title(f"{'abc'[k]}  {label}, N = {n}", fontsize=8)
-        ax.set_xlim(0, min(1.0, top * 1.05))
+        ax.set_xlim(-0.02 * max(top, 0.01), min(1.02, max(0.01, top * 1.05)))
         ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
         ax.set_xlabel("Inputs whose top answer flips", fontsize=7.5)
         ax.tick_params(axis="x", labelsize=7)

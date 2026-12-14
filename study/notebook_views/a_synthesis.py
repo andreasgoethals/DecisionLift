@@ -22,7 +22,7 @@ HEADS = {
     "quality_percentile": "Quality\npct. ↑", "classification_auc": "AUC\ncls. ↑",
     "regression_spearman": "ρ\nreg. ↑", "log_loss": "Log\nloss ↓", "ece": "ECE\n↓",
     "mean_top_probability": "Top\nprob.", "consensus_agreement": "Cons.\nagree.",
-    "wording_excess": "Word-\ning ↓", "field_order_excess": "Field\norder ↓", "option_order_excess": "Option\norder ↓",
+    "wording_excess": "Wording\n↓", "field_order_excess": "Field\norder ↓", "option_order_excess": "Option\norder ↓",
     "encoder_spearman": "Enc.\ndist. ρ", "parameters_billion": "Params\n(B)",
 }
 FORMATS = {"parameters_billion": "{:.0f}", "log_loss": "{:.2f}", "quality_percentile": "{:.2f}", "ece": "{:.3f}",
@@ -50,14 +50,6 @@ def _cell_text(value, key):
 def _ink(rgba):
     r, g, b, _ = rgba
     return "white" if 0.299 * r + 0.587 * g + 0.114 * b < 0.5 else style.TEXT_COLOR
-
-
-def _strands_label(ax, providers, axis="y"):
-    ticks = ax.get_yticklabels() if axis == "y" else ax.get_xticklabels()
-    for tick, provider in zip(ticks, providers):
-        if provider == "strands":
-            tick.set_color(style.STRANDS_HIGHLIGHT)
-            tick.set_fontweight("bold")
 
 
 def model_order(measures: pd.DataFrame) -> list[str]:
@@ -106,14 +98,9 @@ def model_fingerprint(measures: pd.DataFrame):
     for i, provider in enumerate(order):
         ax.add_patch(Rectangle((-1.0, i - 0.5), 0.32, 1, facecolor=_family_color(provider), edgecolor="white",
                                linewidth=0.6, clip_on=False))
-    if "strands" in order:
-        i = order.index("strands")
-        ax.add_patch(Rectangle((-1.05, i - 0.5), n_cols + 0.55, 1, facecolor="none",
-                               edgecolor=style.STRANDS_HIGHLIGHT, linewidth=1.3, clip_on=False, zorder=5))
     ax.set_xlim(-1.05, n_cols - 0.5)
     ax.set_ylim(n_rows - 0.5, -0.5)
     ax.set_yticks(range(n_rows), [_short(p) for p in order], fontsize=7.5)
-    _strands_label(ax, order)
     ax.set_xticks(range(n_cols), [HEADS.get(k, k) for k in keys], fontsize=7)
     ax.xaxis.tick_top()
     ax.tick_params(length=0, pad=2)
@@ -160,7 +147,7 @@ def model_fingerprint(measures: pd.DataFrame):
         "the value (leading zero dropped). Colour: for columns with a better side (↑ higher, ↓ lower is better) "
         "the model's rank among measured models on a brown (worst) to green (best) scale; for descriptive columns "
         "its value rank in purple (darker = higher). Hatched: not measured or not stated. Left strip: "
-        "architecture family. Outlined row: Strands 2B."
+        "architecture family."
     )
 
 
@@ -296,7 +283,6 @@ def dataset_model_quality(matrix: pd.DataFrame, profile: pd.DataFrame):
     ax.xaxis.tick_top()
     for tick, provider in zip(ax.get_xticklabels(), providers):
         tick.set_color(_family_color(provider))
-    _strands_label(ax, providers, axis="x")
     ax.tick_params(length=0)
     for side in ("left", "bottom"):
         ax.spines[side].set_visible(False)
@@ -308,8 +294,6 @@ def dataset_model_quality(matrix: pd.DataFrame, profile: pd.DataFrame):
     spread.hlines(y, prof.low, prof.high, color=style.GRID_COLOR, lw=3.2, zorder=1)
     spread.hlines(y, prof.q1, prof.q3, color=colors, lw=3.2, alpha=0.45, zorder=2)
     spread.scatter(prof.cohort_median, y, color=colors, s=14, zorder=3, edgecolor="white", linewidth=0.4)
-    if "strands" in matrix.columns:
-        spread.scatter(matrix["strands"], y, marker="|", s=40, color=style.STRANDS_HIGHLIGHT, linewidth=1.3, zorder=4)
     classification = prof.task.ne("regression").to_numpy()
     for mask, ref in ((classification, 0.5), (~classification, 0.0)):
         if mask.any():
@@ -342,9 +326,6 @@ def dataset_model_quality(matrix: pd.DataFrame, profile: pd.DataFrame):
     handles = [Line2D([], [], ls="none", marker="o", ms=4, color=style.MEDIAN_COLOR, label="cohort median"),
                Line2D([], [], color=style.MEDIAN_COLOR, lw=3, alpha=0.45, label="interquartile range"),
                Line2D([], [], color=style.GRID_COLOR, lw=3, label="worst to best model")]
-    if "strands" in matrix.columns:
-        handles.append(Line2D([], [], ls="none", marker="|", ms=7, mew=1.3, color=style.STRANDS_HIGHLIGHT,
-                              label="Strands 2B"))
     fig.legend(handles=handles, loc="lower right", ncol=2, fontsize=7, bbox_to_anchor=(1.0, 0.0),
                handlelength=1.3, columnspacing=0.9)
     a2_models = int(prof.wording_models.max()) if has_a2 else 0

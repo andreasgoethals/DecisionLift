@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-REFERENCE_LABEL = "Reference only — decision models are not tabular predictors"
+REFERENCE_LABEL = "Standalone joint responses before downstream prediction"
 CLASSIFICATION_METRICS = {"binary_classification": "roc_auc", "multiclass_classification": "roc_auc_ovr_macro"}
 REGRESSION_METRIC = "spearman_expected_level"
 METRIC_LABELS = {"roc_auc": "ROC-AUC", "roc_auc_ovr_macro": "Macro OvR ROC-AUC",

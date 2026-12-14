@@ -38,7 +38,7 @@ def labels(summaries: dict) -> dict:
 
 
 def _label(name, names):
-    return names.get(name, name)
+    return style.DECISION_SHORT.get(name, names.get(name, name))
 
 
 def cost_metric(summaries: dict) -> str | None:
@@ -118,28 +118,35 @@ def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str]):
         ax.grid(axis="x", color=style.GRID_COLOR, lw=0.5)
     panels[0][0].set_yticks(list(y.values()), [_label(c, names) for c in order])
     for i, ax in enumerate(panels[0]):
-        ax.set_title(f"({chr(97 + i)})", loc="left")
+        ax.set_title(f"{chr(97 + i)}  {axes[i].replace('_', ' ').capitalize()}", loc="left", fontsize=8)
     caption = ("Each point averages the available datasets equally for one model. The bars show 95% "
                "intervals from resampling datasets. Only models with measured values appear.")
     return fig, "behaviour_profile", caption
 
 
 def cost_figure(cost: pd.DataFrame, names: dict, metric: str):
+    """Show cost in its original unit, with a meaningful zero even for free methods."""
     import matplotlib.pyplot as plt
 
-    part = cost[cost[metric].notna()].sort_values(metric)
+    part = cost.loc[cost[metric].notna()].sort_values(metric)
     fig, ax = plt.subplots(figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 0.9 + 0.2 * len(part))))
-    ax.barh(np.arange(len(part)), part[metric], color=[style.decision_color(c) for c in part.component])
-    ax.set_yticks(np.arange(len(part)), [_label(c, names) for c in part.component])
-    log_scale = part[metric].gt(0).all() and not part.empty
-    if log_scale:
-        ax.set_xscale("log")
+    values = part[metric].astype(float).to_numpy()
+    y = np.arange(len(part))
+    colors = [style.decision_color(c) for c in part.component]
+    ax.hlines(y, 0, values, colors=colors, alpha=0.62, lw=1.6)
+    ax.scatter(values, y, c=colors, s=22, zorder=3)
+    span = float(np.max(values)) if values.size and values.max() > 0 else 1.0
+    ax.set_xlim(-0.02 * span, 1.18 * span)
+    for i, value in enumerate(values):
+        ax.annotate(f"{value:.3g}", (value, i), xytext=(6, 0), textcoords="offset points",
+                    color=style.MEDIAN_COLOR, va="center", fontsize=7)
+    ax.set_yticks(y, [_label(c, names) for c in part.component], fontsize=7)
     hardware = ", ".join(sorted({str(h).upper() for h in part.hardware.dropna()})) or "unrecorded hardware"
-    ax.set_xlabel(f"{cost_label(metric)} ({hardware}" + (", log scale)" if log_scale else ")"))
+    ax.set_xlabel(f"{cost_label(metric)} ({hardware})")
     ax.grid(axis="x", color=style.GRID_COLOR, lw=0.5)
-    caption = f"Each bar shows measured extraction cost in {cost_label(metric)} on the recorded hardware."
+    caption = (f"Measured extraction cost per model in {cost_label(metric)} on the recorded hardware. "
+               "The lines start at zero. Shorter lines indicate lower cost.")
     return fig, "cost", caption
-
 
 def matrix_figure(matrix: pd.DataFrame, names: dict, strong: list[str]):
     import matplotlib.pyplot as plt

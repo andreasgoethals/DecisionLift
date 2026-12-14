@@ -1,7 +1,7 @@
 """Size bundled benchmark tasks from measured B0 full-fold profiles.
 
 B0 profiles measure full-size folds at selected dataset extremes. Fold time is
-estimated from the slowest measured rate. Without qualified evidence, callers fall
+estimated from measured rates and, for B5, an allowance for fixed fit costs. Without qualified evidence, callers fall
 back to fixed defaults and one worker per GPU.
 """
 
@@ -112,6 +112,32 @@ def summarize(profiles):
                                    for p in timed),
         )
     return summary
+
+
+def phase_summary(phase, profiles):
+    """Bound B5's fixed fit costs separately from training and held-out rows.
+
+    A small-budget fit may spend most of its time on initialization. Anchor
+    the slope at the largest measured budget and charge every fold the largest
+    positive residual. This covers each observed fit without multiplying the
+    entire setup cost by the ratio of the two training sizes. Test predictions
+    still scale with the full outer test fold. Unmeasured sizes are estimates.
+    """
+    summary = summarize(profiles)
+    if phase != "B5" or not summary or "fit_seconds_per_row" not in summary:
+        return summary
+    timed = [p for p in profiles if p["device_workers"] == 1 and p["n_train"] > 0]
+    largest = max(p["n_train"] for p in timed)
+    if all(p["n_train"] == largest for p in timed):
+        return summary
+    rate = max(p["fit_seconds"] / largest for p in timed if p["n_train"] == largest)
+    residual = max(0.0, max(p["fit_seconds"] - rate * p["n_train"] for p in timed))
+    return {
+        **summary,
+        "fit_seconds_per_row": rate,
+        "fixed_fold_seconds": summary["fixed_fold_seconds"] + residual,
+        "largest_measured_budget": largest,
+    }
 
 
 def workers(summary, *, gpu, threads, arms, requested=None):

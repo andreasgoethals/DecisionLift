@@ -201,6 +201,25 @@ def test_over_limit_tasks_split_without_repeating_arms_or_clipping_walltime(two_
 
 
 
+def test_budgeted_sizing_keeps_startup_fixed_and_bounds_every_measured_fold():
+    small = dict(n_train=128, n_test=20_000, wall_seconds=170, fit_seconds=163, test_seconds=6,
+                 device_workers=1, peak_rss_bytes=1_000_000, peak_gpu_reserved_bytes=0)
+    large = dict(small, n_train=16_384, fit_seconds=7, wall_seconds=15)
+    profiles = [small, large, dict(large, fit_seconds=9, wall_seconds=17)]
+    summary = benchmark_sizing.phase_summary("B5", profiles)
+    assert summary["fit_seconds_per_row"] == 9 / 16_384
+    assert summary["test_seconds_per_row"] == 6 / 20_000
+    for p in profiles:
+        seconds = benchmark_sizing.estimated_arm_seconds(summary, (p["n_train"], p["n_test"])) / 5
+        assert p["wall_seconds"] <= seconds < 200
+    assert benchmark_sizing.phase_summary("B1", profiles) == benchmark_sizing.summarize(profiles)
+    assert benchmark_sizing.phase_summary("B5", [small]) == benchmark_sizing.summarize([small])
+    assert benchmark_sizing.phase_summary("B5", []) is None
+    shared = dict(small, device_workers=2, wall_seconds=360, fit_seconds=345)
+    assert benchmark_sizing.phase_summary("B5", [shared])["seconds_per_training_row"] is None
+    assert benchmark_sizing.phase_summary("B5", [*profiles, shared])["fixed_fold_seconds"] == summary["fixed_fold_seconds"]
+
+
 def test_b5_estimates_account_for_full_held_out_fold_at_fixed_training_size():
     p = dict(n_train=128, n_test=60_000, wall_seconds=10_000, fit_seconds=50, test_seconds=9900,
              device_workers=1, peak_rss_bytes=1_000_000, peak_gpu_reserved_bytes=0)

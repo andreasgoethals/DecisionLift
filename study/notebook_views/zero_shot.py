@@ -1,10 +1,10 @@
-"""A1 stand-alone quality and calibration figures (joint requests; reference only).
+"""A1 stand-alone quality and calibration figures (joint requests before downstream fitting).
 
 December 2026 revision: per-dataset quality and calibration are model x dataset maps, so each
 decision model stays identifiable (rows, family-coloured names) and each dataset visible
 (columns); a median column summarises each row. Reliability diagrams keep the median and
 interquartile band over models per classification dataset, with at most three named models.
-Every figure states that decision models are not tabular predictors.
+Each panel evaluates the decision model directly, before any downstream fit.
 """
 
 from __future__ import annotations
@@ -155,7 +155,7 @@ def reliability_figure(reliability, highlight=()):
         ax.plot(bins.centre, bins["median"], color=style.MEDIAN_COLOR, lw=1.2, marker="o", ms=2)
         for provider in highlight:
             curve = frame[frame.provider.eq(provider)].sort_values("bin")
-            ax.plot(curve.mean_confidence, curve.accuracy, lw=0.9, marker="o", ms=1.8,
+            ax.plot(curve.centre, curve.accuracy, lw=0.9, marker="o", ms=1.8,
                     color=style.DECISION_COLORS.get(provider, style.TEXT_COLOR))
         ax.set_title(names[dataset], loc="left", fontsize=7.5, color=style.TASK_COLORS[task])
         ax.set_xlim(0, 1)
@@ -175,7 +175,7 @@ def reliability_figure(reliability, highlight=()):
                 for p in highlight]
     fig.legend(handles=handles, loc="outside lower center", ncol=len(handles), frameon=False, fontsize=7.5)
     shown = (" Highlighted: " + ", ".join(short(p) for p in highlight)
-             + " (own line at its bins' mean confidence)." if highlight else "")
+             + " (own line at the same bin centres)." if highlight else "")
     yield fig, "standalone_reliability", (
         f"Reliability of the stored joint-request probabilities of {models} decision models, one panel per "
         "classification dataset. Rows are grouped into ten equal-width bins of the top-label confidence; per bin "

@@ -106,7 +106,7 @@ def extraction_figure(workload, rates, *, jev_charges=None, store=None):
                 ax.text(0.02, i, "own store", va="center", fontsize=6.5, color=style.REMOVED_COLOR,
                         transform=ax.get_yaxis_transform())
         ax.set_xlim(0, float(total.max()) * 1.45 if len(total) else 1)
-        ax.set_xlabel("Feature views complete")
+        ax.set_xlabel("Views by status")
         ax.set_title("c  Completeness", fontsize=8)
     axes[0].set_yticks(y, [labels.get(m, m) for m in data.model_id], fontsize=7)
     axes[0].set_ylim(len(data) - 0.5, -0.5)
@@ -147,7 +147,7 @@ def extraction_figure(workload, rates, *, jev_charges=None, store=None):
                    "as a percentage of the audited number of distinct inputs.")
     if store is not None:
         caption.append("(c) Feature views (per-column and joint, per dataset) with a complete published "
-                       "feature block (green) or with recorded requests but no complete block (amber, "
+                       "feature block (green, count at right) or with recorded requests but no complete block (amber, "
                        "Jev under its fixed per-dataset allocation); encoders use a separate vector store.")
     coverage = workload.attrs.get("timing_coverage")
     if coverage:

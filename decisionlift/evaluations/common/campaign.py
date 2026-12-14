@@ -359,13 +359,15 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
 
         acceptance = acceptance_for(cfg.get("gate_acceptance"), arm.get("provider"))
         scope_key = arm.get("provider")
+        evidence_options = {}
         if b0_release is not None:
             acceptance = release_file(b0_release, phase=arm["phase"], cohort=cohort, model=arm["model"],
                                       providers=(arm.get("provider"),))
             scope_key = (cohort, b0_release["sha256"])
+            evidence_options["required_cohort"] = cohort
         qualified = _cached(
             ("evidence", acceptance, arm["phase"], arm.get("model"), scope_key),
-            lambda: benchmark_evidence(acceptance, arm, required_cohort=cohort if b0_release else None),
+            lambda: benchmark_evidence(acceptance, arm, **evidence_options),
             copy_result=False,
         )
     scope = cohort or os.environ.get("DECISIONLIFT_DECISION_COHORT") or "registered"
