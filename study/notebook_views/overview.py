@@ -272,9 +272,14 @@ def study_status_figure(status):
             ink = style.BACKGROUND_COLOR if row.status in ("verified",) else style.TEXT_COLOR
             ax.text(0.0395, pos, row.stage, ha="center", va="center", fontsize=7, weight="semibold", color=ink)
             ax.text(0.085, pos, row.role, va="center", fontsize=7, color=style.TEXT_COLOR)
-            ax.text(0.53, pos, row.evidence, va="center", fontsize=7,
+            # The status table prints the full evidence; the map keeps one readable line per stage.
+            evidence = row.evidence if len(row.evidence) <= 62 else row.evidence[:61].rstrip() + "…"
+            ax.text(0.53, pos, evidence, va="center", fontsize=7,
                     color=style.TEXT_COLOR if row.status != "waiting" else style.REMOVED_COLOR)
             index += 1
+    for text in ax.texts:
+        # Long labels must not shrink the axes under the constrained layout.
+        text.set_in_layout(False)
     from matplotlib.patches import Patch
 
     present = [s for s in ("verified", "partial", "waiting") if s in set(data.status)]
