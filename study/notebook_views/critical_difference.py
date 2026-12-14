@@ -234,8 +234,8 @@ def cd_figures(result: dict, *, labels=None):
                f"Wilcoxon signed-rank difference (alpha {omnibus['alpha']:g})")
         if table.empty:
             how = "ranks are descriptive"
-        caption = (f"{result['application']}, {group['group']}: mean rank of {omnibus['learners']} "
-                   f"learners over {omnibus['datasets']} datasets ({result['score_type'].replace('_', ' ')}"
-                   f"; rank 1 is best). The bar above the axis is the descriptive Nemenyi critical "
-                   f"difference; {how}.")
+        caption = (f"The diagram ranks {omnibus['learners']} learners by mean rank across "
+                   f"{omnibus['datasets']} datasets for {group['group'].replace('_', ' ')} "
+                   f"({result['score_type'].replace('_', ' ')}). Rank 1 is best. The bar above the axis "
+                   f"shows the descriptive Nemenyi critical difference. {how[0].upper() + how[1:]}.")
         yield fig, f"cd_{result['application']}_{group['group']}", caption

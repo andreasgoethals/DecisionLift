@@ -23,6 +23,18 @@ def fig():
     plt.close(f)
 
 
+def test_save_keeps_manual_diagrams_manual_for_inline_display(isolated_output):
+    with plt.rc_context({"figure.constrained_layout.use": True}):
+        manual = plt.figure(layout="none")
+        try:
+            manual.add_axes((0, 0, 1, 1))
+            figures.FigureSaver("nb")(manual, "manual", caption="A manually positioned axis.")
+            assert manual.get_layout_engine() is None
+            assert plt.rcParams["figure.constrained_layout.use"]
+        finally:
+            plt.close(manual)
+
+
 def test_a_pdf_and_only_a_pdf_is_written(isolated_output, fig) -> None:
     """PDF only: the paper uses it, and the notebook displays the figure inline instead of
     keeping a second raster copy on disk to go stale."""

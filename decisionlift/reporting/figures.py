@@ -79,6 +79,13 @@ def clear(notebook: str) -> int:
     return removed
 
 
+def _save_pdf(fig: plt.Figure, path: Path) -> None:
+    # Matplotlib restores a missing layout engine from rcParams after saving. Keep a
+    # hand-positioned diagram manual for the subsequent inline display as well.
+    with plt.rc_context({"figure.constrained_layout.use": False, "figure.autolayout": False}):
+        fig.savefig(path, format="pdf", dpi=DPI)
+
+
 class FigureSaver:
     """Saves every figure of ONE notebook, in order, with its caption.
 
@@ -129,7 +136,7 @@ class FigureSaver:
         stem = f"{index:02d}_{_slug(name)}"
         path = self.folder / f"{stem}.pdf"
         _guard(path, self.folder)
-        fig.savefig(path, format="pdf", dpi=DPI)
+        _save_pdf(fig, path)
         self.entries.append(
             {"index": index, "stem": stem, "name": name, "caption": caption.strip()}
         )
@@ -179,7 +186,7 @@ class DirectorySaver:
         stem = f"{index:02d}_{_slug(name)}"
         path = self.folder / f"{stem}.pdf"
         _guard(path, self.folder)
-        fig.savefig(path, format="pdf", dpi=DPI)
+        _save_pdf(fig, path)
         self.entries.append({"index": index, "stem": stem, "name": name, "caption": caption.strip()})
         atomic_text(self.folder / MANIFEST, json.dumps(self.entries, indent=2))
         return path
