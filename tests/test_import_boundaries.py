@@ -230,7 +230,7 @@ STUDY_PUBLIC_MODULES = {
     "decisionlift.datasets.support.field_types",
     "decisionlift.evaluations.A", "decisionlift.evaluations.B", "decisionlift.evaluations.common",
     *(f"decisionlift.evaluations.A.{m}" for m in (
-        "comparison_report", "diagnostic_reports", "geometry_export", "geometry_study", "group_a",
+        "comparison_report", "dataset_intervals", "diagnostic_reports", "geometry_export", "geometry_study", "group_a",
         "meaning_swap", "model_properties", "replay_evidence", "response_bias", "robustness",
         "robustness_export", "study_reports", "synthesis", "zero_shot")),
     *(f"decisionlift.evaluations.B.{m}" for m in ("complementarity", "exports", "fold_wins")),
