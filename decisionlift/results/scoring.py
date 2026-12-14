@@ -125,6 +125,27 @@ def _check_revisions(meta, component_revision, dataset_revision, evaluation_vers
             raise ValueError(f"{key} in the prediction artifact differs from the release")
 
 
+#: Per-fold artifact fields that must agree across the folds of one scored configuration.
+COMPARISON_FIELDS = ("split_id", "predictor_checkpoint")
+
+
+def comparison_identity(meta: dict) -> dict:
+    """The split and predictor-checkpoint identity a fold artifact records (absent: omitted)."""
+    return {key: meta[key] for key in COMPARISON_FIELDS if meta.get(key) is not None}
+
+
+def _check_producer(meta):
+    if (meta.get("execution") or {}).get("producer_dirty") is True:
+        raise ValueError("the prediction was produced from uncommitted source (producer_dirty)")
+
+
+def _single_identity(folds):
+    """One comparison identity for every fold of a configuration (a partial rerun is refused)."""
+    found = {tuple((k, f.get(k)) for k in COMPARISON_FIELDS) for f in folds}
+    if len(found) != 1:
+        raise ValueError("The folds of one configuration mix split or predictor-checkpoint identities")
+
+
 def _complete(folds, ids, labels, expected):
     numbers = [f["fold"] for f in folds]
     if expected is None:
@@ -157,6 +178,10 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
             frame, metadata = artifacts.read_predictions(path)
             _check_fold(root, path, frame, metadata, evaluation, component, dataset, expected)
             _check_revisions(metadata, revisions.get(component), dataset_revisions.get(dataset), evaluation_version)
+            try:
+                _check_producer(metadata)
+            except ValueError as exc:
+                raise ValueError(f"{path}: {exc}") from None
             if metadata["task_type"] != y.attrs.get("task_type", metadata["task_type"]):
                 raise ValueError(f"{path}: task type differs from the dataset")
             if list(metadata["class_order"]) != y.attrs.get("class_order", list(metadata["class_order"])):
@@ -173,12 +198,17 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
             ids[key].extend(frame.row_id)
             configurations[key].append(
                 {"fold": metadata["fold"], "artifact": relative, "sha256": checksum, "rows": int(len(frame)),
-                 "score": value, "metric": metric_name(metadata["task_type"])})
+                 "score": value, "metric": metric_name(metadata["task_type"]),
+                 **comparison_identity(metadata)})
         if len(kinds) != 1:
             raise ValueError(f"{component} has artifacts of several component kinds: {sorted(kinds)}")
         built = []
         for (arm, predictor, variant), folds in sorted(configurations.items(), key=lambda i: tuple(map(str, i[0]))):
             _complete(folds, ids[(arm, predictor, variant)], y, expected)
+            try:
+                _single_identity(folds)
+            except ValueError as exc:
+                raise ValueError(f"{component}/{dataset}/{arm}/{predictor}/{variant}: {exc}") from None
             folds.sort(key=lambda f: f["fold"])
             metric = folds[0]["metric"]
             built.append(Configuration(arm=arm, predictor=predictor, feature_set=variant, status="ok",
@@ -237,6 +267,9 @@ def recompute(record: ScoreRecord, root: Path, *, labels=dataset_labels, test_fo
                 _check_revisions(meta, record.component.revision, record.dataset.revision, record.evaluation_version)
                 if (meta["arm"], meta["predictor"], meta["variant"]) != configuration.key:
                     raise ValueError("artifact describes another configuration")
+                _check_producer(meta)
+                if any(fold.get(k) != meta.get(k) for k in COMPARISON_FIELDS):
+                    raise ValueError("artifact split or predictor checkpoint differs from the record")
                 if meta["component_kind"] != record.component.kind or meta["fold"] != fold["fold"] or len(frame) != fold["rows"]:
                     raise ValueError("artifact kind, fold or row count differs")
                 if meta["task_type"] != y.attrs.get("task_type", meta["task_type"]) or list(meta["class_order"]) != y.attrs.get("class_order", list(meta["class_order"])):
@@ -249,6 +282,7 @@ def recompute(record: ScoreRecord, root: Path, *, labels=dataset_labels, test_fo
                 ids.extend(frame.row_id)
                 measures.add(metric)
             _complete(configuration.per_fold, ids, y, expected)
+            _single_identity(configuration.per_fold)
             if len(measures) != 1 or configuration.metrics.get("folds") != len(values):
                 raise ValueError("inconsistent metric or number of folds")
             metric = measures.pop()

@@ -297,7 +297,9 @@ def evaluate_cv(
         "protocol_versions": versions("B1/protocol"),
     }
     # Stored with every record; commit and dirty flag are provenance, not resume identity.
-    run = run_identity("B1/protocol", *(estimator_settings.get("versions") or {}))
+    # A Group B arm outside B1 records its own experiment version beside the predictor's.
+    run = run_identity("B1/protocol", *(estimator_settings.get("versions") or {}),
+                       *((representation_recipe or {}).get("experiment_versions") or {}))
     for number, fold in enumerate(specification["folds"]):
         if fold_numbers is not None and number not in fold_numbers:
             continue

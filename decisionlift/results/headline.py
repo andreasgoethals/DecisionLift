@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 from decisionlift.results.metrics import headroom_eligible, headroom_share
-from decisionlift.results.scoring import HEADLINE_METRICS
+from decisionlift.results.scoring import COMPARISON_FIELDS, HEADLINE_METRICS
 
 SCORE_COLUMNS = ["evaluation", "kind", "component", "dataset", "arm", "predictor", "variant", "score"]
 PROPOSED = "proposed_pending_owner_confirmation"
@@ -44,9 +44,32 @@ def bootstrap_ci(values, *, resamples: int = 2000, seed: int = 0, level: float =
     return dataset_bootstrap(values, resamples=resamples, seed=seed, level=level)
 
 
+def _comparison(configuration):
+    """The split and predictor-checkpoint identity shared by a configuration's folds, if recorded."""
+    found = {tuple((k, f.get(k)) for k in COMPARISON_FIELDS)
+             for f in configuration.per_fold if isinstance(f, dict)}
+    if len(found) != 1:
+        return None
+    identity = {k: v for k, v in found.pop() if v is not None}
+    return "|".join(f"{k}={v}" for k, v in sorted(identity.items())) or None
+
+
+def _require_same_comparison(merged, left, right, what):
+    """Refuse pairs whose recorded split or predictor-checkpoint identities differ."""
+    if left in merged and right in merged:
+        known = merged[left].notna() & merged[right].notna()
+        if (known & merged[left].ne(merged[right])).any():
+            raise ValueError(f"{what} differ in split or predictor-checkpoint identity")
+
+
+def _identity(frame):
+    return ["comparison"] if "comparison" in frame else []
+
+
 def headline_scores(records, task_types: dict) -> pd.DataFrame:
     """One row per (evaluation, component, dataset, arm, predictor, variant) with the headline
-    metric of the dataset's task (records without it contribute nothing)."""
+    metric of the dataset's task (records without it contribute nothing). A `comparison`
+    column carries the folds' split and predictor-checkpoint identity when recorded."""
     rows = []
     for record in records:
         metric = HEADLINE_METRICS.get(task_types.get(record.dataset.name))
@@ -58,8 +81,8 @@ def headline_scores(records, task_types: dict) -> pd.DataFrame:
                 rows.append({"evaluation": record.evaluation, "kind": record.component.kind,
                              "component": record.component.name, "dataset": record.dataset.name,
                              "arm": c.arm, "predictor": c.predictor, "variant": c.feature_set,
-                             "score": float(value)})
-    return pd.DataFrame(rows, columns=SCORE_COLUMNS)
+                             "score": float(value), "comparison": _comparison(c)})
+    return pd.DataFrame(rows, columns=[*SCORE_COLUMNS, "comparison"])
 
 
 def _arm(scores, evaluation, arm, variant=None, component=None):
@@ -85,18 +108,20 @@ def paired_gains(scores: pd.DataFrame, config: dict) -> pd.DataFrame:
     evaluation = config["evaluation"]
     decision = _arm(scores, evaluation, config["decision_arm"])
     decision = decision[decision.kind == "decision"]
-    baseline = _arm(scores, evaluation, config["baseline_arm"])[["predictor", "dataset", "score"]]
+    identity = ["comparison"] if "comparison" in scores else []
+    baseline = _arm(scores, evaluation, config["baseline_arm"])[["predictor", "dataset", "score", *identity]]
     if decision.empty or baseline.empty:
         return pd.DataFrame(columns=columns)
     if baseline.duplicated(["predictor", "dataset"]).any():
         raise ValueError("Several baseline scores for one predictor and dataset")
     if decision.duplicated(["component", "predictor", "dataset"]).any():
         raise ValueError("Several decision scores for one component, predictor and dataset")
-    merged = decision.merge(baseline.rename(columns={"score": "baseline"}), on=["predictor", "dataset"],
-                            validate="many_to_one")
+    merged = decision.merge(baseline.rename(columns={"score": "baseline", "comparison": "baseline_comparison"}),
+                            on=["predictor", "dataset"], validate="many_to_one")
+    _require_same_comparison(merged, "comparison", "baseline_comparison", "A decision arm and its baseline")
     merged["raw_gain"] = merged.score - merged.baseline
     merged["gain"] = headroom_share(merged.score.to_numpy(), merged.baseline.to_numpy())
-    return merged[columns].reset_index(drop=True)
+    return merged[columns + identity].reset_index(drop=True)
 
 
 def strong_predictors(scores: pd.DataFrame, config: dict) -> tuple[list[str], str]:
@@ -206,12 +231,14 @@ def reference_gain(scores: pd.DataFrame, gains: pd.DataFrame, strong: list[str],
     from decisionlift.results.metrics import near_ceiling
 
     ref = _arm(scores, reference["evaluation"], reference["arm"], reference.get("variant"),
-               reference.get("component"))[["predictor", "dataset", "score"]]
+               reference.get("component"))[["predictor", "dataset", "score", *_identity(scores)]]
     part = gains[gains.predictor.isin(strong)]
     columns = ["gain", "datasets", "near_ceiling_datasets"]
     if ref.empty or part.empty:
         return pd.DataFrame(columns=columns, dtype=float) if counts else pd.Series(dtype=float)
-    merged = part.merge(ref.rename(columns={"score": "reference"}), on=["predictor", "dataset"], validate="many_to_one")
+    merged = part.merge(ref.rename(columns={"score": "reference", "comparison": "reference_comparison"}),
+                        on=["predictor", "dataset"], validate="many_to_one")
+    _require_same_comparison(merged, "comparison", "reference_comparison", "A decision arm and its reference")
     merged["over"] = headroom_share(merged.score.to_numpy(), merged.reference.to_numpy())
     rows = {}
     for component, group in merged.groupby("component"):
@@ -235,12 +262,15 @@ def tar_share(scores: pd.DataFrame, gains: pd.DataFrame, strong: list[str], refe
               config: dict) -> pd.Series:
     """Mean raw decision gain / mean raw label-trained (TAR) gain, strong predictors and datasets."""
     tar = _arm(scores, reference["evaluation"], reference["arm"], reference.get("variant"),
-               reference.get("component"))[["predictor", "dataset", "score"]]
-    baseline = _arm(scores, config["evaluation"], config["baseline_arm"])[["predictor", "dataset", "score"]]
+               reference.get("component"))[["predictor", "dataset", "score", *_identity(scores)]]
+    baseline = _arm(scores, config["evaluation"], config["baseline_arm"])[
+        ["predictor", "dataset", "score", *_identity(scores)]]
     part = gains[gains.predictor.isin(strong)]
     if tar.empty or baseline.empty or part.empty:
         return pd.Series(dtype=float)
-    tar = tar.merge(baseline.rename(columns={"score": "baseline"}), on=["predictor", "dataset"], validate="one_to_one")
+    tar = tar.merge(baseline.rename(columns={"score": "baseline", "comparison": "baseline_comparison"}),
+                    on=["predictor", "dataset"], validate="one_to_one")
+    _require_same_comparison(tar, "comparison", "baseline_comparison", "A label-trained reference and its baseline")
     tar["tar_gain"] = tar.score - tar.baseline
     merged = part.merge(tar[["predictor", "dataset", "tar_gain"]], on=["predictor", "dataset"])
     out = {}

@@ -299,6 +299,37 @@ def prediction_artifact_spec(arm):
             "arm": feature_set, "variant": "+".join(parts) or None}
 
 
+#: The experiment whose declared version identifies the predictor fit of every Group B arm.
+PREDICTOR_EXPERIMENT = "B1"
+
+
+def arm_predictor_settings(arm, cfg, *, profile=False):
+    """Resolved predictor settings of one arm (its checkpoint identity, without the runtime).
+
+    B2, B3 and B6 arms are paired with the B1 baselines of the same predictor, so the
+    predictor identity carries the catalogue and B1 versions for every phase; the arm's own
+    experiment version enters its fold recipe instead (`experiment_versions`, `run_arm`).
+    """
+    # A campaign arm needs the study checkout (versions below); its catalogue takes precedence.
+    settings = predictor_runtime_settings(arm["model"], load_yaml("B1/models")["models"])
+    settings["threads"] = min(
+        settings["threads"], int(os.environ.get("SLURM_CPUS_PER_TASK", settings["threads"]))
+    )
+    settings["seed"] = cfg["random_seed"]
+    if arm["model"] == "tabstar":
+        settings["output_phase"] = "B0" if profile else arm["phase"]
+    # Declared versions of the predictor catalog and of B1 (part of the checkpoint and
+    # fold-recipe identity); bump them on a scientific code change.
+    settings["versions"] = versions("B1/models", PREDICTOR_EXPERIMENT)
+    return settings
+
+
+def experiment_versions(arm):
+    """The arm's own experiment version for its fold recipe (None for B1: in its settings)."""
+    name = ARM_CONFIGS.get(arm["phase"], arm["phase"])
+    return None if name == PREDICTOR_EXPERIMENT else versions(name)
+
+
 def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, cohort=None, replay=None):
     if outer_fold is not None and (profile or type(outer_fold) is not int or outer_fold not in range(5)):
         raise ValueError("A scientific fold must be 0 through 4 and cannot override a profile")
@@ -328,17 +359,7 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
     if digest(arm) not in planned:
         raise ValueError("Arm is outside the selected datasets/models/feature combinations")
     _retain_representation(arm.get("provider"), arm.get("encoder"))
-    # A campaign arm needs the study checkout (versions below); its catalogue takes precedence.
-    settings = predictor_runtime_settings(arm["model"], load_yaml("B1/models")["models"])
-    settings["threads"] = min(
-        settings["threads"], int(os.environ.get("SLURM_CPUS_PER_TASK", settings["threads"]))
-    )
-    settings["seed"] = cfg["random_seed"]
-    if arm["model"] == "tabstar":
-        settings["output_phase"] = "B0" if profile else arm["phase"]
-    # Declared versions of the predictor catalog and this arm's experiment (part of the
-    # checkpoint and fold-recipe identity); bump them on a scientific code change.
-    settings["versions"] = versions("B1/models", ARM_CONFIGS.get(arm["phase"], arm["phase"]))
+    settings = arm_predictor_settings(arm, cfg, profile=profile)
     entry = next(e for e in load_catalog()["datasets"] if e["id"] == arm["dataset_id"])
     dataset = _cached(("dataset", entry["id"]), lambda: load_dataset(entry, allow_download=False))
     from decisionlift.evaluations.common.widths import width_status
@@ -465,6 +486,8 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
     }
     if arm["feature_set"] == PER_COLUMN_WITHOUT_ONE:
         representation["dropped_text_column"] = arm["dropped_text_column"]
+    if experiment_versions(arm) is not None:  # B1 recipes keep their recorded identity
+        representation["experiment_versions"] = experiment_versions(arm)
     if subsampled:
         representation["subsample"] = {
             k: specification["subsample"][k]

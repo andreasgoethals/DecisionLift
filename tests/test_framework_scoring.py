@@ -211,3 +211,65 @@ def test_reference_gain_counts_its_datasets_and_needs_a_complete_panel():
     # A decision score missing on an expected dataset leaves no value, never a partial mean.
     partial = headline.reference_gain(scores, gains[gains.dataset != "two"], ["p"], reference, expected)
     assert "m" not in partial
+
+
+def _identity_fixture(root, *, checkpoints, dirty=(False,) * 5, arm="decision"):
+    ids = [f"csv:{i}" for i in range(10)]
+    labels = pd.Series(np.arange(10.), index=ids)
+    partitions = {i: set(ids[2*i:2*i+2]) for i in range(5)}
+    for i in range(5):
+        frame = pd.DataFrame({"row_id": ids[2*i:2*i+2], "prediction": [float(2*i), float(2*i+1)]})
+        extra = {"component_revision": "v1", "dataset_revision": "v1", "evaluation_version": 1,
+                 "split_id": "split", "predictor_checkpoint": checkpoints[i],
+                 "execution": {"producer_commit": "c", "producer_dirty": dirty[i]}}
+        artifacts.write_predictions(root, frame, fold=i, evaluation="B1", component="toy", component_kind="decision",
+                                    dataset="example", arm=arm, predictor="linear", task_type="regression", extra=extra)
+
+    def score():
+        return scoring.score_artifacts(root, suite="toy", evaluation="B1", evaluation_version=1,
+                                       revisions={"toy": "v1"}, dataset_revisions={"example": "v1"},
+                                       labels=lambda _: labels, test_folds=lambda _: partitions)
+    return score, labels, partitions
+
+
+def test_a_partial_rerun_with_other_predictor_settings_is_not_a_complete_score(tmp_path):
+    score, _, _ = _identity_fixture(tmp_path, checkpoints=["a", "a", "a", "b", "b"])
+    with pytest.raises(ValueError, match="mix split or predictor-checkpoint"):
+        score()
+
+
+def test_predictions_from_uncommitted_source_are_not_scored(tmp_path):
+    score, labels, partitions = _identity_fixture(tmp_path, checkpoints=["a"] * 5,
+                                                  dirty=(False, False, True, False, False))
+    with pytest.raises(ValueError, match="producer_dirty"):
+        score()
+
+
+def test_recompute_checks_the_recorded_comparison_identity(tmp_path):
+    score, labels, partitions = _identity_fixture(tmp_path, checkpoints=["a"] * 5)
+    row, = score()
+    folds = row.configurations[0].per_fold
+    assert {(f["split_id"], f["predictor_checkpoint"]) for f in folds} == {("split", "a")}
+    assert not scoring.recompute(row, tmp_path, labels=lambda _: labels, test_folds=lambda _: partitions)
+    changed = [{**f, "predictor_checkpoint": "b"} if f["fold"] == 4 else f for f in folds]
+    bad = replace(row, configurations=(replace(row.configurations[0], per_fold=changed),))
+    problems = scoring.recompute(bad, tmp_path, labels=lambda _: labels, test_folds=lambda _: partitions)
+    assert problems and "predictor checkpoint differs" in problems[0]
+
+
+def test_headline_refuses_a_baseline_with_another_predictor_checkpoint(tmp_path):
+    from decisionlift import suites
+
+    cfg = dict(suites.load("decisionlift-v1").headline)
+    base_score, _, _ = _identity_fixture(tmp_path / "base", checkpoints=["old"] * 5, arm=cfg["baseline_arm"])
+    arm_score, _, _ = _identity_fixture(tmp_path / "arm", checkpoints=["new"] * 5, arm=cfg["decision_arm"])
+    base, = base_score()
+    base = replace(base, component=replace(base.component, kind="predictor", name="linear"))
+    decision, = arm_score()
+    scores = headline.headline_scores([base, decision], {"example": "regression"})
+    assert set(scores.comparison) == {"predictor_checkpoint=old|split_id=split",
+                                      "predictor_checkpoint=new|split_id=split"}
+    with pytest.raises(ValueError, match="predictor-checkpoint identity"):
+        headline.paired_gains(scores, cfg)
+    same = scores.assign(comparison="predictor_checkpoint=new|split_id=split")
+    assert len(headline.paired_gains(same, cfg)) == 1
