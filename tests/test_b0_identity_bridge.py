@@ -35,7 +35,8 @@ REGISTERED_EXTENSIONS = ("kumo_tabular", "tabicl_v2", "limix_2", "lightgbm")
 @pytest.fixture
 def configuration(monkeypatch):
     original = acceptance.load_yaml
-    names = ["B1", "B1/models", "B1/protocol", "B2", "B3", "B4", "feature_creation/embedding_models",
+    names = ["B1", "B1/models", "B1/protocol", "B2", "B3", "B3/supervised_probe", "B4",
+             "feature_creation/embedding_models",
              "A2", "A3", "A0", "B0", *acceptance.GROUP_B_CONFIGS]
     configs = {name: copy.deepcopy(original(name)) for name in names}
     monkeypatch.setattr(acceptance, "load_yaml", lambda name: configs[name])

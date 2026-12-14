@@ -24,6 +24,14 @@ Within a cross-fit part with a single training class, its training prior is suff
 Full-size arms read features prepared once per dataset/encoder/outer fold on a CPU allocation
 (`python -m decisionlift.evaluations.common.label_probe --dataset D --encoder E`); B5 small-sample arms fit the
 probe inline on the sampled rows. Numeric arrays only, no pickle.
+
+Preparation fits the two views of an outer fold (per-column blocks; the joint block) in two
+processes that split the allocated CPUs between their BLAS pools. Every fit uses the same
+thread count whether the views run in parallel or one after the other; with one text column
+they run one after the other, since the joint block then repeats the per-column block.
+
+`config/B/B3.yaml` section `supervised_probe` holds `warm_start_c_path` (default off): warm
+starts along the inner-CV C path change the outputs slightly and select their own probe version.
 """
 
 from __future__ import annotations
@@ -38,6 +46,7 @@ import os
 import sqlite3
 import time
 import warnings
+from concurrent.futures import ProcessPoolExecutor
 from contextlib import closing
 
 import numpy as np
@@ -52,6 +61,8 @@ from sklearn.preprocessing import StandardScaler
 from decisionlift.core.utils.serialization import canonical_json, digest, scalar
 
 VERSION = "supervised-probe-v5"
+#: Probe version with warm starts along the inner-CV C path (`warm_start_c_path: true`).
+WARM_START_VERSION = "supervised-probe-v6-warm-start"
 C_GRID = (0.001, 0.01, 0.1, 1.0, 10.0)
 INNER_FOLDS = 3
 CROSSFIT_FOLDS = 5
@@ -63,6 +74,25 @@ VIEWS = ("per_column", "joint")
 # joint block repeats the per-column block exactly (same rows, matrix, labels and stream), so
 # preparing both views in one process fits it once. Holds probabilities and one model only.
 _BLOCK_MEMO = {}
+
+
+def warm_start_setting():
+    """`warm_start_c_path` of the `B3/supervised_probe` configuration (a boolean, default off)."""
+    from decisionlift.core.utils.config import load_yaml
+
+    value = load_yaml("B3/supervised_probe").get("warm_start_c_path", False)
+    if type(value) is not bool:
+        raise ValueError("B3/supervised_probe warm_start_c_path must be true or false")
+    return value
+
+
+def _warm(warm_start):
+    return warm_start_setting() if warm_start is None else bool(warm_start)
+
+
+def probe_version(warm_start=None):
+    """The probe version: v5 without warm starts, its own version with them."""
+    return WARM_START_VERSION if _warm(warm_start) else VERSION
 
 
 def output_width(task_type, classes):
@@ -119,9 +149,12 @@ def _prepare(x, seed):
     return steps, steps.fit_transform(x)
 
 
-def _fit(x, labels, n_outputs, c, seed, convergence=None, prepared=None):
+def _fit(x, labels, n_outputs, c, seed, convergence=None, prepared=None, previous=None):
     """`prepared` (from `_prepare` on these rows) reuses the C-independent preprocessing
-    across a C grid; the classifier then receives the identical transformed matrix."""
+    across a C grid; the classifier then receives the identical transformed matrix.
+
+    `previous`: the model fitted on the same prepared rows at the preceding (smaller) C of the
+    grid. Its classifier is refitted in place at `c`, starting from its coefficients."""
     if len(np.unique(labels)) < 2:
         return _Prior(labels, n_outputs)
     started = time.monotonic()
@@ -132,6 +165,10 @@ def _fit(x, labels, n_outputs, c, seed, convergence=None, prepared=None):
         try:
             if prepared is None:
                 model = _pipeline(c, seed).fit(x, labels)
+            elif previous is not None:
+                model = previous
+                model[-1].set_params(C=c, warm_start=True)
+                model[-1].fit(x, labels)
             else:
                 model = _pipeline(c, seed)
                 model.steps[:-1] = prepared[0].steps
@@ -167,13 +204,14 @@ class SupervisedProbe:
     """Cross-fitted training features and a full-training model for every other row."""
 
     def __init__(self, groups, *, view, task_type, classes, seed, c_grid=C_GRID,
-                 inner_folds=INNER_FOLDS, crossfit_folds=CROSSFIT_FOLDS):
+                 inner_folds=INNER_FOLDS, crossfit_folds=CROSSFIT_FOLDS, warm_start=False):
         if view not in VIEWS:
             raise ValueError("Unknown probe view")
         self.groups = [list(g) for g in groups]
         self.view, self.task_type, self.classes = view, task_type, list(classes)
         self.seed, self.c_grid = seed, tuple(c_grid)
         self.inner_folds, self.crossfit_folds = inner_folds, crossfit_folds
+        self.warm_start = bool(warm_start)
         self.n_outputs = REGRESSION_BINS if task_type == "regression" else len(self.classes)
 
     def _blocks(self):
@@ -192,7 +230,8 @@ class SupervisedProbe:
 
     def _choose_c(self, matrix, labels, targets, stream, convergence):
         """C with the lowest mean inner log loss on these rows; a tie keeps the stronger
-        regularisation."""
+        regularisation. With warm starts each inner partition fits the C grid in ascending
+        order, each fit starting from the previous C's coefficients."""
         losses = {}
         regression = self.task_type == "regression"
         inner = (KFold(self.inner_folds, shuffle=True, random_state=stream) if regression
@@ -209,14 +248,17 @@ class SupervisedProbe:
         # Partition-major order: the C-independent imputer/scaler of each inner partition is
         # fitted once and reused for every C (identical classifier inputs and scores).
         scores = {c: [] for c in self.c_grid}
+        path = sorted(self.c_grid) if self.warm_start else self.c_grid
         for a, t, fit_labels, validation_labels in partitions:
-            prepared = validation = None
+            prepared = validation = previous = None
             if len(np.unique(fit_labels)) >= 2:
                 prepared = _prepare(matrix[a], self.seed)
                 validation = prepared[0].transform(matrix[t])
-            for c in self.c_grid:
+            for c in path:
                 model = _fit(matrix[a] if prepared is None else None, fit_labels, self.n_outputs, c,
-                             self.seed, convergence, prepared=prepared)
+                             self.seed, convergence, prepared=prepared, previous=previous)
+                if self.warm_start and prepared is not None:
+                    previous = model
                 predicted = (_predict(model, matrix[t], self.n_outputs) if prepared is None
                              else _predict(model, validation, self.n_outputs, transformed=True))
                 scores[c].append(_log_loss(validation_labels, predicted))
@@ -237,6 +279,7 @@ class SupervisedProbe:
             "classes": [canonical_json(scalar(c)) for c in self.classes], "c_grid": list(self.c_grid),
             "inner_folds": self.inner_folds, "crossfit_folds": self.crossfit_folds,
             "regression_bins": REGRESSION_BINS, "max_iter": MAX_ITER, "tol": SOLVER_TOL,
+            "warm_start": self.warm_start,
         }).encode("utf-8"))
         for array in (present, target_values, matrix):
             h.update(np.ascontiguousarray(array).tobytes())
@@ -321,15 +364,18 @@ class SupervisedProbe:
         return pd.DataFrame(out, index=x.index)
 
 
-def identity(train_index, y, groups, view, task_type, seed, artifacts, *, classes):
+def identity(train_index, y, groups, view, task_type, seed, artifacts, *, classes, warm_start=None):
     import sklearn
 
     from decisionlift.core.provenance import versions
 
     if not artifacts:
         raise ValueError("Probe reuse requires immutable embedding artifacts")
+    warm = _warm(warm_start)
+    # Without warm starts the body is exactly the v5 body, so stored v5 keys stay valid.
+    options = {"warm_start_c_path": True} if warm else {}
     return digest({
-        "version": VERSION,
+        "version": probe_version(warm), **options,
         "sklearn": sklearn.__version__,
         "implementation": versions("B3"),
         "training_rows": list(train_index),
@@ -342,10 +388,11 @@ def identity(train_index, y, groups, view, task_type, seed, artifacts, *, classe
     })
 
 
-def cache_path(dataset_id, encoder):
+def cache_path(dataset_id, encoder, *, warm_start=None):
     from decisionlift.core.utils import paths
 
-    return paths.results_dir("supervised_probe", phase="B3") / VERSION / encoder / f"{dataset_id}.sqlite3"
+    return (paths.results_dir("supervised_probe", phase="B3") / probe_version(warm_start) / encoder
+            / f"{dataset_id}.sqlite3")
 
 
 def write(path, key, table, diagnostics, *, part=False, completed_parts=()):
@@ -401,10 +448,11 @@ class ProbeControl:
     """
 
     def __init__(self, estimator, groups, *, view, task_type, classes, seed,
-                 prepared_cache=None, embedding_artifacts=None, prepare=False):
+                 prepared_cache=None, embedding_artifacts=None, prepare=False, warm_start=None):
         self.estimator, self.groups = estimator, groups
+        self.warm_start = _warm(warm_start)
         self.probe = SupervisedProbe(groups, view=view, task_type=task_type, classes=classes,
-                                     seed=seed)
+                                     seed=seed, warm_start=self.warm_start)
         self.prepared_cache, self.embedding_artifacts = prepared_cache, embedding_artifacts
         self.prepare = prepare
         self.view, self.task_type, self.seed = view, task_type, seed
@@ -418,7 +466,8 @@ class ProbeControl:
         self.table_ = None
         if self.prepared_cache is not None:
             key = identity(x.index, y, self.groups, self.view, self.task_type, self.seed,
-                           self.embedding_artifacts, classes=self.probe.classes)
+                           self.embedding_artifacts, classes=self.probe.classes,
+                           warm_start=self.warm_start)
             cached = read(self.prepared_cache, key)
             if cached is None:
                 if not self.prepare:
@@ -497,18 +546,60 @@ class ProbeControl:
         return self.estimator.predict_proba(self.transform(x))
 
 
-def run(dataset_id, encoder, *, outer_fold=None):
-    """Prepare all five outer-training partitions of one dataset/encoder for both views."""
-    from decisionlift.core.platform import check_if_present
+def view_plan(groups, cpus):
+    """`(processes, BLAS threads per fit)` for preparing both views of one outer fold.
+
+    The two views are independent: each reads only the fold's training rows and embeddings and
+    writes its own keys. Every fit gets half the allocation, whether the views run in
+    parallel or not, so the plan never changes a fit's thread count. One text column: the joint
+    block repeats the per-column block, so both views run in one process and it is fitted once.
+    """
+    threads = max(1, cpus // len(VIEWS))
+    processes = len(VIEWS) if cpus >= len(VIEWS) and len(groups) > 1 else 1
+    return processes, threads
+
+
+def prepare_view(train, target, all_rows, groups, view, options):
+    """Prepare and store one view of one outer-training partition (see `ProbeControl.fit`)."""
+    ProbeControl(None, groups, view=view, prepare=True, **options).fit(train, target, all_rows=all_rows)
+    return view
+
+
+def _limited(arguments):
+    function, args, threads, log_level = arguments
+    from threadpoolctl import threadpool_limits
+
+    if log_level <= logging.INFO and not logging.getLogger().handlers:
+        logging.basicConfig(level=log_level, format="%(asctime)s %(message)s")
+    with threadpool_limits(limits=threads):
+        return function(*args)
+
+
+def run_views(function, tasks, *, processes, threads):
+    """`function(*args)` for each task (one per view) with `threads` BLAS threads per process.
+
+    `processes > 1` runs the tasks in that many spawned processes (no fork of a process with
+    live BLAS pools); results keep the task order. Each view writes only its own cache keys.
+    """
+    level = logging.getLogger().getEffectiveLevel()
+    work = [(function, args, threads, level) for args in tasks]
+    if processes <= 1 or len(work) <= 1:
+        return [_limited(item) for item in work]
+    import multiprocessing
+
+    with ProcessPoolExecutor(max_workers=min(processes, len(work)),
+                             mp_context=multiprocessing.get_context("spawn")) as pool:
+        return list(pool.map(_limited, work))
+
+
+def _fold_inputs(dataset_id, encoder, number):
+    """The outer fold's training embeddings/targets, all rows and probe options (no labels
+    outside the fold's training rows enter a fit)."""
     from decisionlift.core.registry import load_catalog, load_dataset, selected_entries
-    from decisionlift.core.utils import paths
     from decisionlift.core.utils.config import load_yaml
     from decisionlift.evaluations.common.protocol import shared_splits
     from decisionlift.features.extraction.text_embeddings import encoder_config, load
 
-    if paths.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
-        raise RuntimeError("Probe preparation needs a CPU allocation")
-    check_if_present()
     cfg = load_yaml("B3")
     entry = next((e for e in selected_entries(load_catalog(), cfg) if e["id"] == dataset_id), None)
     if entry is None:
@@ -517,19 +608,49 @@ def run(dataset_id, encoder, *, outer_fold=None):
     vectors = load(dataset, encoder_config(encoder))
     target = pd.Series(dataset.frame[dataset.metadata.target].to_numpy(), index=vectors.index)
     split = shared_splits(dataset, seed=cfg["random_seed"], folds=5)
-    if outer_fold is not None and (type(outer_fold) is not int or outer_fold not in range(len(split["folds"]))):
+    if number is not None and (type(number) is not int or number not in range(len(split["folds"]))):
         raise ValueError("Invalid probe outer fold")
-    for number, fold in enumerate(split["folds"]):
+    options = {"task_type": dataset.metadata.task_type, "classes": dataset.metadata.classes,
+               "seed": cfg["random_seed"], "embedding_artifacts": vectors.attrs["feature_artifact_ids"]}
+    return vectors, target, split["folds"], options
+
+
+def _prepare_stored_view(dataset_id, encoder, number, view, warm_start):
+    """One view of one outer fold, read from the stores in this process (no frame transfer)."""
+    vectors, target, folds, options = _fold_inputs(dataset_id, encoder, number)
+    train = folds[number]["train"]
+    return prepare_view(vectors.iloc[train], target.iloc[train], vectors, vectors.attrs["embedding_groups"],
+                        view, {**options, "warm_start": warm_start,
+                               "prepared_cache": cache_path(dataset_id, encoder, warm_start=warm_start)})
+
+
+def run(dataset_id, encoder, *, outer_fold=None, cpus=None):
+    """Prepare all five outer-training partitions of one dataset/encoder for both views."""
+    from decisionlift.core.platform import allocated_cpus, check_if_present
+    from decisionlift.core.utils import paths
+
+    if paths.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
+        raise RuntimeError("Probe preparation needs a CPU allocation")
+    check_if_present()
+    warm = warm_start_setting()
+    vectors, target, folds, options = _fold_inputs(dataset_id, encoder, outer_fold)
+    groups = vectors.attrs["embedding_groups"]
+    processes, threads = view_plan(groups, allocated_cpus() if cpus is None else cpus)
+    if processes > 1:
+        del vectors, target  # each view process reads the stores itself
+    options = {**options, "warm_start": warm, "prepared_cache": cache_path(dataset_id, encoder, warm_start=warm)}
+    for number, fold in enumerate(folds):
         if outer_fold is not None and number != outer_fold:
             continue
-        train = vectors.iloc[fold["train"]]
-        for view in VIEWS:
-            ProbeControl(None, vectors.attrs["embedding_groups"], view=view,
-                         task_type=dataset.metadata.task_type, classes=dataset.metadata.classes,
-                         seed=cfg["random_seed"], prepared_cache=cache_path(dataset_id, encoder),
-                         embedding_artifacts=vectors.attrs["feature_artifact_ids"], prepare=True,
-                         ).fit(train, target.iloc[fold["train"]], all_rows=vectors)
-        print(f"{dataset_id}/{encoder}: outer fold {number} prepared", flush=True)
+        if processes > 1:
+            run_views(_prepare_stored_view, [(dataset_id, encoder, number, view, warm) for view in VIEWS],
+                      processes=processes, threads=threads)
+        else:
+            train = fold["train"]
+            run_views(prepare_view, [(vectors.iloc[train], target.iloc[train], vectors, groups, view, options)
+                                     for view in VIEWS], processes=1, threads=threads)
+        print(f"{dataset_id}/{encoder}: outer fold {number} prepared "
+              f"({processes} process(es) x {threads} thread(s))", flush=True)
 
 
 def verify_prepared(dataset, encoder, artifact_id, *, fold_number=None, views=VIEWS):
@@ -539,6 +660,7 @@ def verify_prepared(dataset, encoder, artifact_id, *, fold_number=None, views=VI
     from decisionlift.evaluations.common.protocol import shared_splits
 
     seed = load_yaml("B3")["random_seed"]
+    warm = warm_start_setting()
     split = shared_splits(dataset, seed=seed)
     rows = pd.Index([f"csv:{i}" for i in range(len(dataset.frame))])
     task = dataset.metadata.task_type
@@ -548,7 +670,7 @@ def verify_prepared(dataset, encoder, artifact_id, *, fold_number=None, views=VI
               for i in range(len(columns))]
     present = [dataset.frame[col].map(text_value).notna().to_numpy() for col in columns]
     width = output_width(task, dataset.metadata.classes)
-    path = cache_path(dataset.metadata.dataset_id, encoder["encoder_id"])
+    path = cache_path(dataset.metadata.dataset_id, encoder["encoder_id"], warm_start=warm)
     keys = []
     if fold_number is not None and (type(fold_number) is not int or fold_number not in range(len(split["folds"]))):
         raise ValueError("Invalid probe verification fold")
@@ -560,7 +682,7 @@ def verify_prepared(dataset, encoder, artifact_id, *, fold_number=None, views=VI
         train = fold["train"]
         for view in views:
             key = identity(rows[train], targets.iloc[train], groups, view, task, seed, [artifact_id],
-                           classes=dataset.metadata.classes)
+                           classes=dataset.metadata.classes, warm_start=warm)
             cached = read(path, key)
             if cached is None:
                 raise ValueError(f"Missing prepared {view} supervised probe partition")
@@ -605,10 +727,11 @@ def main():
     parser.add_argument("--encoder", required=True)
     parser.add_argument("--fold", type=int, choices=range(5), help="Prepare one independent outer fold")
     parser.add_argument("--progress", action="store_true", help="Log fit timings and convergence")
+    parser.add_argument("--cpus", type=int, help="CPUs to use (default: the allocation)")
     args = parser.parse_args()
     if args.progress:
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    run(args.dataset, args.encoder, outer_fold=args.fold)
+    run(args.dataset, args.encoder, outer_fold=args.fold, cpus=args.cpus)
 
 
 if __name__ == "__main__":

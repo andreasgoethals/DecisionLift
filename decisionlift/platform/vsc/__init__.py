@@ -179,6 +179,12 @@ def job_context() -> dict:
     return {"cluster": os.environ.get("SLURM_CLUSTER_NAME"), "job_id": os.environ.get("SLURM_JOB_ID")}
 
 
+def allocated_cpus() -> int | None:
+    """CPUs Slurm allocated to each task of the current job (None outside a job)."""
+    value = os.environ.get("SLURM_CPUS_PER_TASK", "")
+    return int(value) if value.isdigit() and int(value) > 0 else None
+
+
 def job_origin() -> str:
     """The export origin recorded by a Mindwell job (`mindwell:<Slurm job ID>`)."""
     return f"mindwell:{os.environ['SLURM_JOB_ID']}"

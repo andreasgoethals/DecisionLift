@@ -116,6 +116,11 @@ def evaluation_body():
             for name, cfg in load_yaml("feature_creation/embedding_models")["models"].items()
         },
     }
+    # Probe solver options enter only when they differ from the v5 default (warm start on), so
+    # every identity computed without them stays valid and none can be mixed with them.
+    probe = load_yaml("B3/supervised_probe")
+    if probe.get("warm_start_c_path"):
+        body["supervised_probe"] = identity_view(probe)
     return body
 
 

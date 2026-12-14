@@ -57,6 +57,6 @@ def test_study_submission_runs_one_fold_and_caps_blas_after_activation():
     wrapper = (Path(__file__).resolve().parents[1] / "scripts/slurm/prepare_probe.slurm").read_text()
     assert "#SBATCH --array=0-4" in wrapper and "#SBATCH --mem=32000M" in wrapper
     assert "#SBATCH --time=48:00:00" in wrapper
-    assert wrapper.index("source scripts/slurm/_activate_env.sh") < wrapper.index("if ((threads > 4))")
+    assert wrapper.index("source scripts/slurm/_activate_env.sh") < wrapper.index("threads=$(( ${SLURM_CPUS_PER_TASK:-8} / 2 ))")
     assert 'OPENBLAS_NUM_THREADS="$threads"' in wrapper and "--fold" in wrapper and "--progress" in wrapper
     assert 'exec "${DECISIONLIFT_PYTHON' not in wrapper  # The shell must run its EXIT cleanup.

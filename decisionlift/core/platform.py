@@ -83,7 +83,7 @@ HOOKS = (
     "job_origin", "redact_paths",
 )
 #: Hooks with a framework default when an adapter omits them.
-OPTIONAL_HOOKS = ("representation_inputs", "job_context")
+OPTIONAL_HOOKS = ("representation_inputs", "job_context", "allocated_cpus")
 
 
 def job_context() -> dict:
@@ -91,6 +91,20 @@ def job_context() -> dict:
     hook = getattr(platform_module(), "job_context", None)
     context = hook() if hook else {}
     return {"cluster": context.get("cluster"), "job_id": context.get("job_id")}
+
+
+def allocated_cpus() -> int:
+    """CPUs allocated to this process: the scheduler's allocation when the platform reports one,
+    else the CPUs in this process's affinity mask (all logical CPUs where there is no mask)."""
+    import os
+
+    hook = getattr(platform_module(), "allocated_cpus", None)
+    reported = hook() if hook else None
+    if reported:
+        return max(1, int(reported))
+    if hasattr(os, "sched_getaffinity"):
+        return max(1, len(os.sched_getaffinity(0)))
+    return max(1, os.cpu_count() or 1)
 
 
 def on_cluster() -> bool:

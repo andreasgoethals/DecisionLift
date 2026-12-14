@@ -21,3 +21,15 @@ missing_text: upstream_missing_value_placeholder
 selection: prespecified_tar_with_two_pca_recipes
 coordinate_standardization: upstream_StandardScaler_outer_training_only
 pca_solver: sklearn_auto
+sections:
+  # Supervised-probe solver options (decisionlift.evaluations.common.label_probe). A section, so
+  # no existing B3 identity reads it.
+  supervised_probe:
+    # Warm-start the inner-CV L-BFGS fits along the ascending C grid: each C starts from the
+    # previous C's coefficients on the same inner partition. Cross-fit and final fits stay cold
+    # at the selected C, so probabilities change only if the selected C changes; the recorded
+    # inner log losses and iteration counts always change. `true` selects probe version
+    # `supervised-probe-v6-warm-start`: its own cache directory, prepared-feature identities
+    # and B3/B0 evaluation identities, never mixed with v5. Off: the v5 probe caches and the
+    # B0 full-fold profiles that read them were prepared without it.
+    warm_start_c_path: false

@@ -18,6 +18,7 @@ def configuration(monkeypatch):
         "B1/protocol",
         "B2",
         "B3",
+        "B3/supervised_probe",
         "B4",
         "feature_creation/embedding_models",
         "A2",
