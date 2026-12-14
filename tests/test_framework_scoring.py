@@ -90,16 +90,50 @@ def test_concurrent_publication_resume_and_fail_closed_scoring(tmp_path, packed)
     assert len(artifacts.prediction_files(folder)) == 5
     assert not artifacts.verify_manifest(folder / "decision" / "linear")
     assert not scoring.recompute(row, exported, labels=lambda _: labels, test_folds=lambda _: partitions)
+    _check_prediction_exchange(tmp_path, records, root, row, labels, partitions)
     if packed:
-        import sqlite3
-        from contextlib import closing
-
         assert not path.parent.exists()
         with closing(sqlite3.connect(path.parents[2] / "predictions.sqlite3")) as db, db:
             db.execute("UPDATE folds SET parquet=? WHERE member LIKE '%fold_4.parquet'", (b"damaged",))
     else:
         path.write_bytes(b"damaged fixture")
     assert scoring.recompute(row, root, labels=lambda _: labels, test_folds=lambda _: partitions)
+
+
+def _check_prediction_exchange(tmp_path, records, root, record, labels, partitions):
+    import shutil
+
+    from decisionlift import cli
+    from decisionlift.results import fetch
+
+    base = store.suite_root("toy", records)
+    summaries = store.summaries_dir("toy", records)
+    summaries.mkdir(parents=True)
+    (summaries / "sources.json").write_text(json.dumps({"record_sha256": {
+        record.path(records).relative_to(base).as_posix(): artifacts.sha256_file(record.path(records))}}))
+    artifacts.write_manifest(summaries)
+    published = base / "artifacts" / "predictions"
+    shutil.copytree(root, published)
+    (published / "unpublished.txt").write_text("private")
+    bundle = fetch.stage("toy", records, tmp_path / "out", artifacts=True)
+    assert fetch.bundle_problems(bundle, artifacts=True) == []
+    assert not list(bundle.rglob("unpublished.txt"))
+    downloaded = tmp_path / "local"
+    fetch.install(bundle, "toy", downloaded)
+    assert cli.reexecution_plan(downloaded, "toy", "toy", None, seed=4)["request_ids"]
+    assert not scoring.recompute(record, store.installed_predictions("toy", downloaded, "B1"),
+                                 labels=lambda _: labels, test_folds=lambda _: partitions)
+    db, = bundle.rglob("predictions.sqlite3")
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("INSERT INTO folds SELECT 'unlisted/linear/fold_0.parquet', sha256, parquet FROM folds LIMIT 1")
+    assert "unreferenced" in fetch.bundle_problems(bundle, artifacts=True)[0]
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("DELETE FROM folds WHERE member LIKE 'unlisted/%'")
+        conn.execute("UPDATE folds SET parquet=?", (b"tamper",))
+    assert "checksum" in fetch.bundle_problems(bundle, artifacts=True)[0]
+    db.unlink()
+    assert "missing" in fetch.bundle_problems(bundle, artifacts=True)[0]
+    assert fetch.bundle_problems(bundle, artifacts=False) == []
 
 
 def test_extra_artifact_columns_are_refused():

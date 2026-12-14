@@ -173,10 +173,9 @@ decisionlift fetch --suite decisionlift-v1 --artifacts   # plus evidence and art
 ```
 
 A publisher can configure the suite YAML with the dataset (`hub: {dataset: <owner>/<name>}`; `--repo` overrides it).
-Nothing is installed unless the summary manifest, every record checksum in `sources.json` and,
-with `--artifacts`, every evidence file and every evidence key named by a record all check
-out. `decisionlift.results.fetch.stage` arranges a local bundle in the published layout
-for upload.
+Fetching checks the summary manifest and every record against `sources.json` before installation. With `--artifacts` it also checks evidence digests, the response inventory and each prediction fold against its score record. Missing or unreferenced folds block installation. Full metric verification still requires matching local data.
+
+To prepare a bundle offline, put the approved prediction cells in `results/<suite>/artifacts/predictions/`. Use `decisionlift.results.fetch.stage` with `artifacts=True`. It builds fresh compact cells from exactly the referenced folds. Verification and re-execution look for installed predictions first unless you pass `--artifacts DIR`. Inspect the release and its licences before sharing.
 
 ## Review and branch protection
 

@@ -59,6 +59,12 @@ def artifacts_dir(suite: str, root: Path | None = None) -> Path:
     return suite_root(suite, root) / "artifacts"
 
 
+def installed_predictions(suite: str, root: Path, evaluation: str) -> Path | None:
+    """A downloaded release takes precedence over unrelated working predictions."""
+    folder = artifacts_dir(suite, root) / "predictions"
+    return folder if (folder / evaluation).is_dir() else None
+
+
 def response_index_path(suite: str, root: Path | None = None) -> Path:
     """The one tracked response index of a suite: `results/<suite>/response-index.json`."""
     return suite_root(suite, root) / "response-index.json"

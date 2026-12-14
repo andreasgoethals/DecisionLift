@@ -545,7 +545,8 @@ def reexecution_plan(root: Path, suite_name: str, component: str | None, artifac
     rng = np.random.default_rng(seed)
     evaluation, component_name, dataset, arm, variant, predictor, fold, relative, checksum = \
         candidates[int(rng.integers(len(candidates)))]
-    root_ = _default_artifacts(evaluation, artifacts_root)
+    installed = store.installed_predictions(suite_name, root, evaluation)
+    root_ = _default_artifacts(evaluation, artifacts_root or installed)
     path = artifacts.relative_member(Path(root_), relative)
     try:
         actual = artifacts.prediction_checksum(path)

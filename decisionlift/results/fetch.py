@@ -14,7 +14,7 @@ with the layout documented in results/README.md:
 Nothing is installed unless every downloaded file checks out: the summary MANIFEST, every
 record against the SHA-256 the summaries' `sources.json` lists for it, and (with
 `--artifacts`) every evidence file against its content address and every evidence key a
-record names. Records land at `results/<suite>/<evaluation>/...` (the repository layout),
+record names, including the individual prediction folds. Records land at `results/<suite>/<evaluation>/...` (the repository layout),
 summaries and artifacts beside them. `huggingface_hub` is optional and imported only here.
 """
 from __future__ import annotations
@@ -32,6 +32,34 @@ def _snapshot(repo: str, revision: str | None, patterns: list[str], target: Path
                          "(pip install huggingface_hub)") from exc
     return Path(snapshot_download(repo_id=repo, repo_type="dataset", revision=revision,
                                   allow_patterns=patterns, local_dir=str(target)))
+
+
+def _prediction_refs(record):
+    """The logical Parquet members a score record actually uses, irrespective of packaging."""
+    for config in record.configurations:
+        for fold in config.per_fold:
+            if not isinstance(fold, dict) or "artifact" not in fold:
+                continue
+            key, checksum = fold["artifact"], fold.get("sha256")
+            if (not isinstance(key, str) or not isinstance(checksum, str)
+                    or record.provenance.artifact_checksums.get(key) != checksum
+                    or key.split("/")[:3] != [record.evaluation, record.component.name, record.dataset.name]
+                    or len(key.split("/")) != 6 or not key.endswith(".parquet")):
+                raise ValueError(f"Invalid prediction reference or checksum for {key!r}")
+            yield key, checksum
+
+
+def _check_predictions(folder, references):
+    from decisionlift.results import artifacts
+
+    files = {path.relative_to(folder).as_posix() for path in artifacts.prediction_files(folder)}
+    if files != references.keys():
+        raise ValueError(f"Prediction inventory differs ({len(references.keys() - files)} missing, "
+                         f"{len(files - references.keys())} unreferenced)")
+    for name, checksum in references.items():
+        path = artifacts.relative_member(folder, name)
+        if artifacts.prediction_checksum(path) != checksum:
+            raise ValueError(f"{name}: prediction checksum differs from its record")
 
 
 def bundle_problems(bundle: Path, *, artifacts: bool) -> list[str]:
@@ -59,13 +87,17 @@ def bundle_problems(bundle: Path, *, artifacts: bool) -> list[str]:
         problems.append(f"records/{name}: listed in sources.json but missing")
     for name in sorted(present.keys() - listed.keys()):
         problems.append(f"records/{name}: not listed in sources.json")
-    keys = set()
+    keys, predictions = set(), {}
     for name in sorted(listed.keys() & present.keys()):
         if sha256_file(present[name]) != listed[name]:
             problems.append(f"records/{name}: checksum differs from sources.json")
             continue
         try:
-            checksums = ScoreRecord.read(present[name]).provenance.artifact_checksums
+            record = ScoreRecord.read(present[name])
+            checksums = record.provenance.artifact_checksums
+            for key, value in _prediction_refs(record):
+                if predictions.setdefault(key, value) != value:
+                    raise ValueError(f"Conflicting prediction hashes for {key}")
         except Exception as exc:  # noqa: BLE001 - any unreadable record is a verification problem
             problems.append(f"records/{name}: unreadable record ({type(exc).__name__}: {exc})")
             continue
@@ -89,6 +121,10 @@ def bundle_problems(bundle: Path, *, artifacts: bool) -> list[str]:
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             problems.append(f"response-index.json: {exc}")
     if artifacts:
+        try:
+            _check_predictions(bundle / evidence.BUNDLE_ARTIFACTS / "predictions", predictions)
+        except (OSError, ValueError) as exc:
+            problems.append(f"predictions: {exc}")
         folder = bundle / evidence.EVIDENCE
         stored = {p.name: p for p in folder.iterdir()} if folder.is_dir() else {}
         for key in sorted(keys):
@@ -119,6 +155,28 @@ def install(bundle: Path, suite: str, root: Path, *, force: bool = False) -> int
     return len(moves)
 
 
+def _stage_predictions(base, bundle, records):
+    """Build fresh label-free cells. Private stores and stray working files stay on the host."""
+    from decisionlift.results import ScoreRecord, packed_predictions
+    from decisionlift.results import artifacts as files
+
+    source = base / files.BUNDLE_ARTIFACTS / "predictions"
+    published = bundle / files.BUNDLE_ARTIFACTS / "predictions"
+    for record_path in records:
+        record = ScoreRecord.read(record_path)
+        for key, expected in _prediction_refs(record):
+            path = files.relative_member(source, key)
+            data = files.prediction_bytes(path)
+            if files.sha256_bytes(data) != expected:
+                raise ValueError(f"{key}: prediction checksum differs from its record")
+            # Recheck the label-free schema and identity before copying any incoming bytes.
+            _, metadata = files.read_predictions(path)
+            if (metadata["evaluation"], metadata["component"], metadata["dataset"]) != (
+                    record.evaluation, record.component.name, record.dataset.name):
+                raise ValueError(f"{key}: prediction identity differs from its record")
+            packed_predictions.put(files.relative_member(published, key), data)
+
+
 def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False) -> Path:
     """Arrange a local suite in the published layout under `out/<suite>/` (for upload; offline)."""
     from decisionlift.results import store
@@ -128,7 +186,8 @@ def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False) -> Path
     bundle = Path(out) / suite
     if bundle.exists() and any(bundle.iterdir()):
         raise ValueError("Stage in an empty directory to avoid mixing releases")
-    for path in store.record_files(suite, root):
+    records = store.record_files(suite, root)
+    for path in records:
         destination = bundle / "records" / path.relative_to(base)
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, destination)
@@ -136,13 +195,12 @@ def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False) -> Path
     index = store.response_index_path(suite, root)
     if index.is_file():
         shutil.copyfile(index, bundle / index.name)
-    if artifacts and (base / BUNDLE_ARTIFACTS).is_dir():
-        # Never publish a stale inventory, abandoned block or local lock alongside the release.
-        for kind in ("evidence", "predictions"):
-            source = base / BUNDLE_ARTIFACTS / kind
-            if source.is_dir():
-                shutil.copytree(source, bundle / BUNDLE_ARTIFACTS / kind,
-                                ignore=shutil.ignore_patterns("*.pending", "*.lock", ".locks"))
+    if artifacts:
+        _stage_predictions(base, bundle, records)
+        source = base / BUNDLE_ARTIFACTS / "evidence"
+        if source.is_dir():
+            shutil.copytree(source, bundle / BUNDLE_ARTIFACTS / "evidence",
+                            ignore=shutil.ignore_patterns("*.pending", "*.lock", ".locks"))
         blocks = base / BUNDLE_ARTIFACTS / "responses"
         if blocks.is_dir() or index.is_file():
             import json

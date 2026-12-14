@@ -197,7 +197,8 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
                 export_count += 1
         partition = getattr(spec, "test_folds", None)
         if scoring.has_predictions(record) or (suite is not None and partition and any(c.status == "ok" for c in record.configurations)):
-            where = artifacts_root or fold_predictions_dir(record.evaluation)
+            where = (artifacts_root or store.installed_predictions(record.suite, root, record.evaluation)
+                     or fold_predictions_dir(record.evaluation))
             problems += scoring.recompute(record, where, labels=labels, test_folds=partition)
             recomputed += 1
         if problems:
