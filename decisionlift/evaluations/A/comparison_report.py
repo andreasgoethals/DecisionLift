@@ -62,7 +62,14 @@ def report_config(cohort=None):
     cfg["comparison"]["providers"] = selected["decision_roster"]
     cfg["decision_cohort"] = selected["decision_cohort"]
     cfg["decision_model_versions"] = selected["decision_model_versions"]
-    pins = load_yaml("B1")["dataset_feature_artifacts"]
+    from decisionlift.evaluations.common.design import feature_selector_recipe
+
+    b1 = load_yaml("B1")
+    # The shared Group B selector recipes (`decision_comparison.artifact_matches`); they guard
+    # artifact choice and are not part of the analysis identity.
+    cfg["comparison"]["feature_selectors"] = {
+        p: feature_selector_recipe(b1, p) for p in selected["decision_roster"]}
+    pins = b1["dataset_feature_artifacts"]
     for dataset, providers in pins.items():
         for provider, modes in providers.items():
             if provider not in selected["decision_roster"]:
@@ -99,6 +106,7 @@ def analysis_identity(cfg):
     # API prices and notebook-only settings do not change label-free comparisons.
 
     comparison = dict(cfg.get("comparison") or {})
+    comparison.pop("feature_selectors", None)
     if "artifacts" in comparison and "providers" in comparison:
         included = set(comparison["providers"])
         chosen = {d: {p: v for p, v in pins.items() if p in included} for d, pins in comparison["artifacts"].items()}

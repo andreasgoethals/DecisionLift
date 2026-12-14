@@ -186,12 +186,14 @@ def pinned_artifacts() -> dict:
     return report_config()["comparison"]["artifacts"]
 
 
-def inventory_loader(pins: dict | None = None):
+def inventory_loader(pins: dict | None = None, *, selectors: dict | None = None):
     """Read-only loader: canonical store first, then portable copy; joint requests only.
 
     Uses the artifact pinned for A1/RQ2 when one exists, otherwise the single available
-    artifact; several unpinned versions are reported, never chosen between.
+    artifact matching the declared model recipe (`decision_comparison.artifact_matches`);
+    several unpinned versions are reported, never chosen between.
     """
+    from decisionlift.evaluations.common.decision_comparison import artifact_matches
     from decisionlift.features.stores.features import load_block
     from decisionlift.features.stores.portable_features import notebook_inventory
 
@@ -202,10 +204,8 @@ def inventory_loader(pins: dict | None = None):
         if dataset_id not in inventories:
             inventories[dataset_id] = notebook_inventory(dataset_id)
         inventory = inventories[dataset_id]
-        matches = inventory[inventory.provider.eq(provider) & inventory.representation.eq(REPRESENTATION)]
-        pinned = pins.get(dataset_id, {}).get(provider, {}).get(REPRESENTATION)
-        if pinned and not matches.empty:
-            matches = matches[matches.artifact_id.eq(pinned)]
+        options = {"artifacts": pins} if selectors is None else {"artifacts": pins, "feature_selectors": selectors}
+        matches = artifact_matches(inventory, dataset_id, provider, REPRESENTATION, options)
         if matches.empty:
             return None, "artifact_not_found"
         if len(matches) > 1:
@@ -228,7 +228,7 @@ def direct_scores(entries=None, cfg=None, *, providers=None, loader=None, datase
     options = cfg["comparison"]
     providers = providers or options["providers"]
     bins = bins or options["standalone_quality"]["calibration_bins"]
-    loader = loader or inventory_loader(options["artifacts"])
+    loader = loader or inventory_loader(options["artifacts"], selectors=options.get("feature_selectors"))
     if datasets is None:
         entries = entries if entries is not None else selected_entries(load_catalog(cfg["catalog"]), cfg)
         datasets = (load_dataset(e, allow_download=False) for e in entries)
