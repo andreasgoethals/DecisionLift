@@ -151,6 +151,11 @@ def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | No
         raise ValueError(f"{evaluation} is not a gate or experiment in {suite.name}")
     panels = {}
     cells = []
+
+    def expected_keys(panel, name, owner, dataset):
+        planned = panels.get(panel) if callable(panel) else None
+        return set(planned.get((name, owner, dataset), ())) if isinstance(planned, dict) else set()
+
     for name in (*suite.gates, *suite.evaluations):
         if evaluation is not None and name != evaluation:
             continue
@@ -188,9 +193,12 @@ def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | No
                     states[path] = "stale"
                 elif not record.configurations or any(c.status == "error" for c in record.configurations):
                     states[path] = "incomplete"
+                elif not expected_keys(panel, name, owner, dataset) <= {c.key for c in record.configurations}:
+                    # Some planned configurations have no score yet: rescoring adds them.
+                    states[path] = "partial"
                 else:
                     states[path] = "recorded"
-            state = next(s for s in ("stale", "incomplete", "missing", "recorded") if s in states.values())
+            state = next(s for s in ("stale", "incomplete", "missing", "partial", "recorded") if s in states.values())
             conflicts = [str(p) for p, status in states.items() if status in {"stale", "incomplete"}]
             cells.append({"evaluation": name, "component": component, "dataset": dataset,
                           "record": str(paths[0]), "records": [str(p) for p in paths], "conflicts": conflicts,

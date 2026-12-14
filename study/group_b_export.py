@@ -261,7 +261,7 @@ def dataset_properties_and_redundancy(*, roster=None):
     """Label-free properties of every selected dataset and decision redundancy per model."""
     from sklearn.model_selection import KFold
 
-    from decisionlift.api import load_catalog, load_dataset, selected_entries
+    from decisionlift.api import analysis_entries, load_dataset
     from decisionlift.evaluations.common.moderators import dataset_covariates
     from decisionlift.evaluations.common.row_benefit import block_probabilities, load_decision_block
 
@@ -269,7 +269,7 @@ def dataset_properties_and_redundancy(*, roster=None):
     roster = decision_roster() if roster is None else roster
     pilot = load_yaml("B6")["predict_in_advance"]["pilot"]
     properties, redundancy = [], []
-    for entry in selected_entries(load_catalog(), main):
+    for entry in analysis_entries(main):
         dataset = load_dataset(entry, allow_download=False)
         row = dataset_covariates(dataset)
         row["log10_n_rows"] = float(np.log10(row["n_rows"]))

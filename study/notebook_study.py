@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from decisionlift.api import load_catalog, load_yaml, paths
+from decisionlift.api import load_yaml, paths
 from decisionlift.evaluations.common.campaign import benchmark_plan
 from decisionlift.evaluations.common.endpoints import HEADLINES
 from decisionlift.evaluations.common.features import DECISION_FEATURE_SETS
@@ -72,12 +72,12 @@ def headline_summary(folds):
 
 
 def artifact_coverage():
-    from decisionlift.api import selected_entries
+    from decisionlift.api import analysis_entries
     from decisionlift.features.stores.portable_features import notebook_inventory
 
     main = load_yaml("B1")
     rows = []
-    for entry in selected_entries(load_catalog(), main):
+    for entry in analysis_entries(main):
         inventory = notebook_inventory(entry["id"])
         for provider in main["candidate_extractors"]:
             selected = inventory[inventory.provider.eq(provider)]

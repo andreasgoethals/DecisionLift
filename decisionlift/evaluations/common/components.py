@@ -29,6 +29,20 @@ def dataset_scope(cohort: str) -> tuple[str, ...]:
     return tuple(suites.load().datasets)
 
 
+def analysis_entries(cfg: dict, cohort: str | None = None, catalog: dict | None = None) -> list[dict]:
+    """Configured catalogue entries within the cohort's dataset membership (as `benchmark_plan`).
+
+    A configuration's exclusion list alone would admit any dataset registered later; analyses
+    of the release therefore stay within its pinned datasets, and `registered` within the
+    selected registered datasets.
+    """
+    from decisionlift.evaluations.common.design import cohort_name
+
+    scope = set(dataset_scope(cohort_name(cohort)))
+    entries = registry.selected_entries(catalog or registry.load_catalog(), cfg)
+    return [entry for entry in entries if entry["id"] in scope]
+
+
 def representation_scope(cohort: str) -> tuple[list[str], list[str]]:
     """Match the two lists consumed by a campaign, its preflight and its acceptance check."""
     frozen, trained = embedders(), label_trained_encoders()

@@ -66,6 +66,7 @@ versions = _late("decisionlift.core.provenance", "versions")
 load_catalog = _late("decisionlift.core.registry", "load_catalog")
 load_dataset = _late("decisionlift.core.registry", "load_dataset")
 selected_entries = _late("decisionlift.core.registry", "selected_entries")
+analysis_entries = _late("decisionlift.evaluations.common.components", "analysis_entries")
 semantics_catalog = _late("decisionlift.core.registry", "semantics_catalog")
 evidence_path = _late("decisionlift.core.utils.acceptance", "evidence_path")
 reviewed_acceptance = _late("decisionlift.core.utils.acceptance", "reviewed_acceptance")
@@ -120,7 +121,7 @@ __all__ = [
     "ReexecutableEvaluation", "ReexecutionUnavailable", "Resources", "ScoreRecord",
     "collect", "discover", "native_response", "include", "plan", "publish_evidence", "select", "verify",
     # Study-facing utilities.
-    "canonical_json", "digest", "evidence_path", "file_lock", "file_sha256", "identity_view", "load_catalog",
+    "analysis_entries", "canonical_json", "digest", "evidence_path", "file_lock", "file_sha256", "identity_view", "load_catalog",
     "load_config", "load_dataset", "load_yaml", "paths", "reviewed_acceptance", "run_identity",
     "selected_entries", "semantics_catalog", "structure", "text_value", "version_label", "versions",
     "write_json",

@@ -641,7 +641,8 @@ def test_component_plan_distinguishes_stale_failed_and_current_cells(tmp_path):
 
     assert cell()["state"] == "missing"
     row.write(tmp_path)
-    assert cell()["present"]
+    # One configuration of the planned B1 grid: partial, so incremental runs rescore it.
+    assert cell()["state"] == "partial" and not cell()["present"]
     replace(row, evaluation_version=0).write(tmp_path)
     assert cell()["state"] == "stale" and not cell()["present"]
     replace(row, configurations=(replace(row.configurations[0], status="error"),)).write(tmp_path)

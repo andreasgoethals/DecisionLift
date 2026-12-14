@@ -198,10 +198,10 @@ def _export(exports, study):
     row = row.iloc[0]
     if str(row.status).startswith("verified"):
         if study == "A2":
-            from decisionlift.api import load_catalog, load_yaml, selected_entries
+            from decisionlift.api import analysis_entries, load_yaml
             from decisionlift.evaluations.common.cohorts import decision_roster
 
-            expected = {(entry["id"], provider) for entry in selected_entries(load_catalog(), load_yaml("B1"))
+            expected = {(entry["id"], provider) for entry in analysis_entries(load_yaml("B1"))
                         for provider in decision_roster()}
             sources = exports.attrs.get("frames", {}).get(study, {}).get("sources")
             observed = (set(sources[["dataset", "provider"]].itertuples(index=False, name=None))

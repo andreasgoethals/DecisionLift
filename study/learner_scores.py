@@ -76,12 +76,12 @@ class Design:
 
 def planned_design(cohort=None) -> Design:
     """The configured datasets, complete selected decision-model cohort, and planned arms."""
-    from decisionlift.api import load_catalog, load_yaml, selected_entries
+    from decisionlift.api import analysis_entries, load_yaml
     from decisionlift.evaluations.common.cohorts import comparison_plan, decision_roster
 
     main = load_yaml("B1")
     semantics = semantics_catalog()["datasets"]
-    entries = selected_entries(load_catalog(), main)
+    entries = analysis_entries(main, cohort)
     datasets = {e["id"]: semantics[e["id"]]["task_type"] for e in entries}
     # A2 field order (A2 field-order factor) needs joint requests with at least two
     # named text fields; the catalog's text-column count fixes the eligible datasets before
