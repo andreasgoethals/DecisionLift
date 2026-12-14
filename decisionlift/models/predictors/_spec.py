@@ -7,6 +7,13 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Any, ClassVar
 
+from decisionlift.core.provenance import CATALOGUE_EXTRA_PREFIX as CATALOGUE_EXTRA_PREFIX
+
+#: `PredictorPlugin.status` of a framework-catalogue predictor outside the release study.
+UNQUALIFIED = "unqualified"
+#: Shared runtime recipe of the catalogue predictors (library defaults, explicit seed/threads).
+CATALOGUE_SEED = 20260929
+
 
 @dataclass(frozen=True)
 class PredictorPlugin:
@@ -14,10 +21,18 @@ class PredictorPlugin:
 
     `family`: main (structured inputs) or text (raw text,
     end-to-end). `categories`: how categorical columns reach it, `dtype` (pandas category,
-    training-fold vocabulary) or `strings` (typed JSON); None for text systems.
+    training-fold vocabulary), `strings` (typed JSON) or None (float training-vocabulary codes
+    for structured predictors; original columns for text systems).
     `weight_license`: the licence of downloaded weights that are not under an OSI-approved
     licence (None: OSI-licensed or no pretrained weights; "unverified": not yet checked).
     It is metadata only and does not enter `revision`.
+
+    `status`: None for a study predictor, whose qualification B0 decides (`config/B/B1.yaml`
+    `sections.models` holds its recipe). `UNQUALIFIED` marks a framework-catalogue predictor:
+    registered so other researchers can use it, identified by its own `runtime_settings`, never
+    a member of the release study and never qualified by B0. Its synthetic contract test
+    establishes neither checkpoint nor GPU compatibility. `extra`: the pyproject extra that
+    installs a catalogue predictor's packages. Both are metadata and do not enter `revision`.
     """
 
     name: str
@@ -30,6 +45,8 @@ class PredictorPlugin:
     release_revision: str | None = None
     runtime_settings: dict | None = None
     weight_license: str | None = None
+    status: str | None = None
+    extra: str | None = None
     #: Capability flags (`decisionlift.core.capabilities`): every predictor and native system
     #: runs locally and is fitted on the training labels of each fold (through `build`).
     access: ClassVar[str] = "open_weight"

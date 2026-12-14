@@ -70,20 +70,29 @@ def test_every_embedder_matches_the_embedding_configuration():
 
 def test_every_predictor_implements_the_interface_and_the_derived_groups():
     from decisionlift.evaluations.common import predictors
+    from decisionlift.models.predictors._spec import UNQUALIFIED
 
     found = registry.predictors()
     for name, predictor in found.items():
         assert isinstance(predictor, interfaces.Predictor), name
         assert predictor.family in interfaces.PREDICTOR_FAMILIES
         assert predictor.categories in interfaces.CATEGORY_INPUTS
-    assert predictors.MAIN_MODELS == (
+    # Framework-catalogue predictors (tests/test_catalogue_predictors.py) follow the study ones.
+    catalogue = {n for n, p in found.items() if p.status == UNQUALIFIED}
+
+    def study(names):
+        return tuple(n for n in names if n not in catalogue)
+
+    assert study(predictors.MAIN_MODELS) == (
         "catboost", "tabpfn_3_5", "tabicl_v2", "limix_2", "kumo_tabular", "linear", "lightgbm", "causilo_1_5")
     assert predictors.TEXT_MODELS == ("tabstar", "contexttab", "ag_mm")
-    assert set(predictors.CPU_ONLY_MODELS) == {"catboost", "linear", "lightgbm"}
-    assert set(predictors.CATEGORY_DTYPE_MODELS) == {"tabpfn_3_5", "tabicl_v2", "lightgbm", "causilo_1_5"}
-    assert set(predictors.STRING_CATEGORY_MODELS) == {"linear", "catboost"}
-    # Exactly the predictors whose settings B1 declares (the prediction stores' model_id).
-    assert set(load_yaml("B1/models")["models"]) == set(found)
+    assert set(study(predictors.CPU_ONLY_MODELS)) == {"catboost", "linear", "lightgbm"}
+    assert set(study(predictors.CATEGORY_DTYPE_MODELS)) == {"tabpfn_3_5", "tabicl_v2", "lightgbm", "causilo_1_5"}
+    assert set(study(predictors.STRING_CATEGORY_MODELS)) == {"linear", "catboost"}
+    # Exactly the study predictors declare settings in B1 (the prediction stores' model_id);
+    # catalogue predictors carry their own runtime_settings instead.
+    assert set(load_yaml("B1/models")["models"]) == set(found) - catalogue
+    assert all(found[n].runtime_settings for n in catalogue)
 
 
 def test_unknown_plug_ins_are_refused():
