@@ -465,7 +465,8 @@ def main():
         profile_runtime=args.profile_runtime,
         workers=args.workers,
         gpus_per_node=args.gpus_per_node,
-        cohort=args.cohort,
+        # argparse applies `type` to given values only: resolve an omitted cohort explicitly.
+        cohort=cohort_name(args.cohort),
     )
     print(
         json.dumps(

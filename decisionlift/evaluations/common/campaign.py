@@ -67,11 +67,14 @@ B2_DECISION_EMBEDDING = {"encoder": "e5_small_v2", "pca_scope": "per_column", "p
 
 def benchmark_plan(main=None, text=None, *, cohort="registered"):
     from decisionlift.evaluations.common.design import (
+        cohort_name,
         decision_providers,
         incremental_cohort,
         pca_grid,
     )
 
+    # Suite cohort names (`paper`) and an omitted cohort resolve to their stored keys.
+    cohort = cohort_name(cohort)
     main = main or load_yaml("B1")
     providers = decision_providers(cohort, main)
     text = text or load_yaml("B4")
@@ -626,11 +629,23 @@ def production_qualification(arms, *, cohort):
     from decisionlift.evaluations.common.qualification import predictor_qualification
 
     status = {phase: predictor_qualification(phase, cohort=cohort) for phase in sorted({a["phase"] for a in arms})}
-    pending = {}
+    pending, receipts = {}, {}
     for arm in arms:
-        if arm["model"] not in status[arm["phase"]]["qualified"]:
+        if arm["model"] not in _arm_qualified(arm, cohort, receipts):
             pending[arm["model"]] = pending.get(arm["model"], 0) + 1
     return status, dict(sorted(pending.items()))
+
+
+def _arm_qualified(arm, cohort, cache=None):
+    """Predictors qualified for this arm under the receipt that execution routes it to
+    (`acceptance_for` by provider), not only the phase's default receipt."""
+    from decisionlift.evaluations.common.qualification import predictor_qualification
+
+    cache = {} if cache is None else cache
+    key = arm["phase"], arm.get("provider")
+    if key not in cache:
+        cache[key] = predictor_qualification(arm["phase"], cohort=cohort, provider=arm.get("provider"))["qualified"]
+    return cache[key]
 
 
 def phase_qualification(phase, arms, *, cohort):
@@ -655,9 +670,13 @@ def phase_qualification(phase, arms, *, cohort):
     members += [m for m in planned if m not in members]
     roster = {m: {"qualification": "qualified" if m in status["qualified"] else PENDING_QUALIFICATION,
                   "planned_arms": planned.get(m, 0)} for m in members}
-    pending = sum(row["planned_arms"] for row in roster.values() if row["qualification"] != "qualified")
+    from decisionlift.core.class_support import eligible_arm
+
+    receipts = {}
+    pending = sum(arm["model"] not in _arm_qualified(arm, cohort, receipts) for arm in arms)
+    executable = sum(eligible_arm(arm) and arm["model"] in _arm_qualified(arm, cohort, receipts) for arm in arms)
     return {"predictor_qualification": {**status, "roster": roster},
-            "executable_arm_count": len(arms) - pending,
+            "executable_arm_count": executable,
             "pending_qualification_arm_count": pending}
 
 
@@ -734,7 +753,10 @@ def main():
         # After the freeze, run_arm's benchmark_evidence refuses a predictor pending B0 qualification.
         run_arm(selected[0], allow_model_runs=True, profile=args.profile_fold, cohort=args.cohort)
     else:
+        from decisionlift.core.class_support import eligible_arm
+
         qualification, pending = production_qualification(selected, cohort=args.cohort)
+        receipts = {}
         print(
             json.dumps(
                 {
@@ -763,7 +785,8 @@ def main():
                     "selected_arm_count": len(selected),
                     # Unqualified candidates are listed, never dropped from the plan silently.
                     "predictor_qualification": qualification,
-                    "executable_arm_count": len(selected) - sum(pending.values()),
+                    "executable_arm_count": sum(
+                        eligible_arm(a) and a["model"] in _arm_qualified(a, args.cohort, receipts) for a in selected),
                     "pending_qualification_arms": pending,
                     "unsupported_width_arms": sum(
                         a["width_status"] == "unsupported_width" for a in selected

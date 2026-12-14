@@ -30,6 +30,7 @@ as checksummed evidence instead); summaries read only the per-dataset configurat
 from __future__ import annotations
 
 import json
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -426,4 +427,23 @@ def load(suite_name: str, root: Path | None = None) -> dict[str, pd.DataFrame]:
         raise ValueError(f"Summary files differ from their release manifest: {problems[:3]}")
     out = {name: pd.read_parquet(folder / f"{name}.parquet") for name in TABLES}
     out["_sources"] = json.loads((folder / "sources.json").read_text(encoding="utf-8"))
+    out["_stale"] = stale_records(suite_name, root, out["_sources"])
+    if out["_stale"]:
+        warnings.warn(f"{len(out['_stale'])} score records changed since the summaries were collected "
+                      f"({out['_stale'][:3]}); run `decisionlift collect`", UserWarning, stacklevel=2)
     return out
+
+
+def stale_records(suite_name: str, root: Path | None, sources: dict) -> list[str]:
+    """Score records added, changed or removed since `collect` (empty when none are present,
+    as in a bundle that ships only its summaries)."""
+    base = store.suite_root(suite_name, root)
+    current = {p.relative_to(base).as_posix(): p for p in store.record_files(suite_name, root)}
+    if not current:
+        return []
+    collected = sources.get("record_sha256") or {}
+    changes = [f"added {name}" for name in current if name not in collected]
+    changes += [f"changed {name}" for name in current
+                if name in collected and artifacts.sha256_file(current[name]) != collected[name]]
+    changes += [f"removed {name}" for name in collected if name not in current]
+    return sorted(changes)

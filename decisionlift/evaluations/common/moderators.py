@@ -169,10 +169,11 @@ def dataset_moderators(datasets=None, *, gains=None, decision_tables=None, cohor
     providers; the per-provider table is kept in ``attrs['decision_properties']``.
     """
     if datasets is None:
-        from decisionlift.core.registry import load_catalog, load_dataset, selected_entries
+        from decisionlift.core.registry import load_dataset
         from decisionlift.core.utils.config import load_yaml
+        from decisionlift.evaluations.common.components import analysis_entries
 
-        entries = selected_entries(load_catalog(), load_yaml("B1"))
+        entries = analysis_entries(load_yaml("B1"))
         datasets = (load_dataset(e, allow_download=False) for e in entries)
     table = pd.DataFrame([dataset_covariates(d) for d in datasets])
     properties, status = decision_properties(decision_tables, cohort=cohort, read_a1=read_a1)

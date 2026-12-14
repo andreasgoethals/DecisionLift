@@ -25,6 +25,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -142,7 +143,10 @@ def _write_locked(record, root, target, supersede, archive, *, dry_run):
         except MergeError as exc:
             reason = f"cannot merge with the stored record ({exc})"
         else:
-            if merged.to_dict() == stored.to_dict():
+            # Rescoring the same predictions adds nothing: keep the stored record (and its
+            # creation time) byte for byte, so its hash and any verification remain valid.
+            if replace(merged, provenance=replace(merged.provenance, created=stored.provenance.created)
+                       ).to_dict() == stored.to_dict():
                 return target, "unchanged"
             if not dry_run:
                 merged.write(root)

@@ -29,9 +29,19 @@ def refit_benchmark_fold(*, plan: dict):
 
 
 def benchmark_cells(cohort):
-    """Match the owners used by the prediction writer to executable arm specifications."""
-    from decisionlift.evaluations.common.campaign import benchmark_plan
+    """Match the owners used by the prediction writer to executable arm specifications.
 
-    return {(a["phase"], a.get("provider") or a.get("encoder") or a["model"], a["dataset_id"])
-            for a in benchmark_plan(cohort=cohort)
-            if not a.get("unsupported_reason") and a.get("width_status") != "unsupported_width"}
+    Maps each (evaluation, owner, dataset) cell to the configuration keys its score record
+    must hold (`Configuration.key`: arm, predictor, variant), so a record holding only some
+    planned configurations is partial rather than complete.
+    """
+    from decisionlift.evaluations.common.campaign import benchmark_plan, prediction_artifact_spec
+
+    cells = {}
+    for a in benchmark_plan(cohort=cohort):
+        if a.get("unsupported_reason") or a.get("width_status") == "unsupported_width":
+            continue
+        artifact = prediction_artifact_spec(a)
+        cell = (a["phase"], a.get("provider") or a.get("encoder") or a["model"], a["dataset_id"])
+        cells.setdefault(cell, set()).add((artifact["arm"], a["model"], artifact["variant"]))
+    return cells

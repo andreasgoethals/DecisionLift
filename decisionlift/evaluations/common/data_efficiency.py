@@ -267,9 +267,9 @@ def dropped_sizes(per_draw, curves=None, cfg=None):
         spec = curves[name]
         expected = spec["datasets"]
         if expected == "all_selected":
-            from decisionlift.core.registry import load_catalog, selected_entries
+            from decisionlift.evaluations.common.components import analysis_entries
 
-            expected = [e["id"] for e in selected_entries(load_catalog(), load_yaml("B1"))]
+            expected = [e["id"] for e in analysis_entries(load_yaml("B1"))]
         cells = complete[complete.training_size.isin(spec["sizes"]) & complete.dataset_id.isin(expected)]
         present = cells.groupby(["model_id", "representation", "training_size"]).dataset_id.transform("nunique")
         short = cells[present.lt(len(expected))]
@@ -301,9 +301,9 @@ def cohort_gains(gains, curves):
         rows = gains[gains.training_size.isin(spec["sizes"])]
         expected = spec["datasets"]
         if expected == "all_selected":
-            from decisionlift.core.registry import load_catalog, selected_entries
+            from decisionlift.evaluations.common.components import analysis_entries
 
-            expected = [e["id"] for e in selected_entries(load_catalog(), load_yaml("B1"))]
+            expected = [e["id"] for e in analysis_entries(load_yaml("B1"))]
         rows = rows[rows.dataset_id.isin(expected)]
         cell = ["model_id", "representation", "training_size"]
         if rows.duplicated([*cell, "dataset_id"]).any():

@@ -673,11 +673,11 @@ def _single_decision_rows(gains, datasets=None):
     if data.empty:
         return data, pd.Series(dtype=object)
     if datasets is None:
-        from decisionlift.core.registry import load_catalog, selected_entries
         from decisionlift.core.utils.config import load_yaml
+        from decisionlift.evaluations.common.components import analysis_entries
 
         semantics = semantics_catalog()["datasets"]
-        entries = selected_entries(load_catalog(), load_yaml("B1"))
+        entries = analysis_entries(load_yaml("B1"))
         datasets = pd.DataFrame([{"dataset_id": e["id"], "task_type": semantics[e["id"]]["task_type"]}
                                  for e in entries])
     tasks = datasets.set_index("dataset_id", verify_integrity=True).task_type
