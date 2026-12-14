@@ -408,23 +408,25 @@ def test_group_b_planners_label_unqualified_roster_members_as_pending(monkeypatc
         return {"phase": phase, "acceptance": "review.json", "qualified": qualified,
                 "pending_qualification": [m for m in candidates if m not in qualified]}
 
-    monkeypatch.setattr(q, "predictor_qualification", status)
-    plan = B1.plan(cohort="open_weight")
-    roster = plan["predictor_qualification"]["roster"]
-    assert list(roster) == list(PAPER_PREDICTORS)
-    assert roster["causilo_1_5"]["qualification"] == q.PENDING_QUALIFICATION
-    causilo = sum(a["model"] == "causilo_1_5" for a in plan["arms"])
-    assert causilo == roster["causilo_1_5"]["planned_arms"] > 0
-    assert plan["pending_qualification_arm_count"] == causilo
-    assert plan["executable_arm_count"] == len(plan["arms"]) - causilo
-    assert {row["qualification"] for m, row in roster.items() if m != "causilo_1_5"} == {"qualified"}
-    assert B6.plan(cohort="open_weight")["predictor_qualification"]["roster"]["causilo_1_5"]["qualification"] \
-        == q.PENDING_QUALIFICATION
-    native = B4.plan(cohort="open_weight")
-    assert native["pending_qualification_arm_count"] == 0 and list(native["predictor_qualification"]["roster"]) == list(
-        NATIVE_SYSTEMS)
+    # Restore just the mock, leaving the temporary storage and credential fixtures active.
+    with monkeypatch.context() as planned:
+        planned.setattr(q, "predictor_qualification", status)
+        plan = B1.plan(cohort="open_weight")
+        roster = plan["predictor_qualification"]["roster"]
+        assert list(roster) == list(PAPER_PREDICTORS)
+        assert roster["causilo_1_5"]["qualification"] == q.PENDING_QUALIFICATION
+        causilo = sum(a["model"] == "causilo_1_5" for a in plan["arms"])
+        assert causilo == roster["causilo_1_5"]["planned_arms"] > 0
+        assert plan["pending_qualification_arm_count"] == causilo
+        assert plan["executable_arm_count"] == len(plan["arms"]) - causilo
+        assert {row["qualification"] for m, row in roster.items() if m != "causilo_1_5"} == {"qualified"}
+        assert B6.plan(cohort="open_weight")["predictor_qualification"]["roster"]["causilo_1_5"]["qualification"] \
+            == q.PENDING_QUALIFICATION
+        native = B4.plan(cohort="open_weight")
+        assert native["pending_qualification_arm_count"] == 0 and list(native["predictor_qualification"]["roster"]) == list(
+            NATIVE_SYSTEMS)
     # Without any acceptance every member is pending, with the reason.
-    monkeypatch.undo()
+    assert not q.release_path("open_weight").is_file()
     monkeypatch.setattr(q, "acceptance_for", lambda setting, provider: None)
     plan = B1.plan(cohort="open_weight")
     assert plan["executable_arm_count"] == 0 and plan["pending_qualification_arm_count"] == len(plan["arms"])
