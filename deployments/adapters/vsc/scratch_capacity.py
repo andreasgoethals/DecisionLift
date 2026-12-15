@@ -365,13 +365,15 @@ def release(runtime, *, apply=False):
         report["snapshot_retirement"] = retire_publication_snapshots(work)
         report["publication"] = _publish(durable, work, resume=True)
         # A conflict or failed publication above leaves every input copy intact.
-        if marker.get("shared_immutable_root") == str(durable):
-            if report["snapshot_retirement"]["retained_requires_review"]:
-                raise ValueError("Unreviewed recovery snapshots prevent retiring mutable copies")
+        shared = marker.get("shared_immutable_root") == str(durable)
+        if shared and report["snapshot_retirement"]["retained_requires_review"]:
+            raise ValueError("Unreviewed recovery snapshots prevent retiring mutable copies")
+        # A crash during retirement must never leave a partially emptied workspace runnable.
+        write_json(marker_path, {**marker, "status": "releasing"})
+        if shared:
             report["published_mutable_retirement"] = retire_published_mutable(work)
             report["preserved"] = ["durable assets, unioned responses/features and recovery state",
                                    "DATA logs/manifests", "workspace identity and lease"]
-        write_json(marker_path, {**marker, "status": "releasing"})
         for target in targets:
             if not target.resolve().is_relative_to(work.resolve()):
                 raise ValueError("Scratch cleanup target escaped the validated workspace")
@@ -406,6 +408,13 @@ def retire_published_mutable(work):
             continue
         if p.suffix == ".lock":
             continue  # Keep the inode for present and future lock holders.
+        if ".cache" in relative.parts or p.name.endswith((".partial", ".pending")):
+            raise ValueError("Unpublished working file prevents retirement: " + str(relative))
+        if p.name.endswith(("-wal", "-shm", "-journal")):
+            parent = p.with_name(p.name.rsplit("-", 1)[0])
+            if parent.suffix != ".sqlite3" or not parent.is_file() or (
+                    p.name.endswith(("-wal", "-journal")) and p.stat().st_size):
+                raise ValueError("Unreviewed SQLite sidecar prevents retirement: " + str(relative))
         dataset = (len(relative.parts) == 3 and relative.parts[:2] in {
             ("data", "jev_cache"), ("data", "text_embeddings")}
             and (p.suffix == ".sqlite3" or p.name.endswith(("-wal", "-shm", "-journal"))))

@@ -245,7 +245,7 @@ class Glide(DecisionPlugin):
         return client.model.predict(_questions(payload, question))
 
     def predict_many(self, client, payloads, questions, counts):
-        return client.model.predict_many([_questions(p, q) for p, q in zip(payloads, questions)])
+        return client.model.predict_many([_questions(p, q) for p, q in zip(payloads, questions, strict=True)])
 
 
 @dataclass(frozen=True)
@@ -468,7 +468,7 @@ class Open(_RegistryAssets):
     def predict_many(self, client, payloads, questions, counts):
         if self.resources.max_batch <= 1:
             return super().predict_many(client, payloads, questions, counts)
-        return client.model.predict_many([_questions(p, q) for p, q in zip(payloads, questions)])
+        return client.model.predict_many([_questions(p, q) for p, q in zip(payloads, questions, strict=True)])
 
 
 @dataclass(frozen=True)

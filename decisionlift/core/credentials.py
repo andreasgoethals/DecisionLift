@@ -79,20 +79,21 @@ def _secrets_entry(spec: CredentialSpec):
         path = DEFAULT_FILE
     else:
         path = Path(location).expanduser()
+    label = SECRETS_FILE_ENV if location is not None else "default credentials"
     if not path.is_file():
-        raise CredentialFormatError(f"{SECRETS_FILE_ENV} does not name an existing file.")
+        raise CredentialFormatError(f"{label} does not name an existing file.")
     try:
         document = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
-        raise CredentialFormatError(f"The {SECRETS_FILE_ENV} file must be a JSON object.") from None
+        raise CredentialFormatError(f"The {label} file must be a JSON object.") from None
     if not isinstance(document, dict):
-        raise CredentialFormatError(f"The {SECRETS_FILE_ENV} file must be a JSON object.")
+        raise CredentialFormatError(f"The {label} file must be a JSON object.")
     if spec.provider not in document:
         return None, False
     entry = document[spec.provider]
     if isinstance(entry, dict):
         if "api_key" not in entry:
-            raise CredentialFormatError(f"The {SECRETS_FILE_ENV} entry needs an api_key string.")
+            raise CredentialFormatError(f"The {label} entry needs an api_key string.")
         entry = entry["api_key"]
     if location is None and entry is None:
         return None, False  # An unused template entry.
@@ -182,9 +183,11 @@ def validate_key(value) -> str:
 
 def redact(text: str, *secrets: str) -> str:
     """Replace every occurrence of each nonempty secret in `text`."""
-    for secret in secrets:
-        if secret:
-            text = text.replace(secret, REDACTED)
+    forms = {s for s in secrets if s}
+    forms.update(json.dumps(s, ensure_ascii=ascii_only)[1:-1]
+                 for s in secrets if s for ascii_only in (True, False))
+    for value in sorted(forms, key=len, reverse=True):
+        text = text.replace(value, REDACTED)
     return text
 
 

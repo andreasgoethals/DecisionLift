@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import tempfile
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -14,7 +13,7 @@ import pandas as pd
 from decisionlift.core.metadata import LoadedDataset, TaskMetadata
 from decisionlift.core.registry import load_catalog, load_dataset
 from decisionlift.core.utils import paths
-from decisionlift.core.utils.files import atomic_replace, atomic_text
+from decisionlift.core.utils.files import atomic_output, atomic_text
 from decisionlift.core.utils.serialization import (
     canonical_json,
     digest,
@@ -296,11 +295,8 @@ def audit_dataset(dataset: LoadedDataset, cfg: dict) -> tuple[dict, dict]:
 
 
 def _save_lengths(path: Path, lengths: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".npz", delete=False) as handle:
-        temporary = Path(handle.name)
-        np.savez_compressed(handle, **lengths)
-    atomic_replace(temporary, path)
+    with atomic_output(path, suffix=".npz") as temporary:
+        np.savez_compressed(temporary, **lengths)
 
 
 @contextmanager
@@ -392,7 +388,7 @@ def audit_summary(audit: AuditCollection) -> str:
     s = audit.summary
     lines = [
         "1. Scope and provenance",
-        f"Loaded {len(s)}/20 core text datasets; {s.rows.sum():,} rows.",
+        f"Loaded {len(s)} text datasets covering {s.rows.sum():,} rows.",
         "2. Dataset overview",
         s[["dataset", "task_type", "rows", "text_columns", "non_text_columns"]].to_string(
             index=False

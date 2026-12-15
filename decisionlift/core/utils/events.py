@@ -23,10 +23,11 @@ def trace_path(path: Path) -> Path:
 
     path = Path(path)
     name = path.name.removesuffix(".log") + TRACE_SUFFIX
-    data = paths.outputs_dir()
-    if not path.is_relative_to(data):
+    data = paths.outputs_dir().resolve()
+    resolved = path.resolve()
+    if not resolved.is_relative_to(data):
         return path.with_name(name)
-    return paths.large_outputs_dir() / path.relative_to(data).with_name(name)
+    return paths.large_outputs_dir() / resolved.relative_to(data).with_name(name)
 
 
 def append_event(path: Path, event: str, **fields) -> None:

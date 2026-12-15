@@ -7,7 +7,8 @@ function drawComparison() {
   const query = byId("find").value.toLowerCase().trim(), filter = byId("coverage").value;
   const verified = new Map(D.leaderboard.map(r=>[r.component,r]));
   const perAxis = new Map(D.behaviour.map(r=>[r.component+"|"+r.axis,r]));
-  const hasMeasure = c => Object.keys(MEASURES).some(k=>Number.isFinite(MEASURES[k].values[c]));
+  const hasMeasure = c => Object.keys(MEASURES).some(k=>
+    Number.isFinite(MEASURES[k].values[c]) || Number.isFinite(perAxis.get(c+"|"+k)?.observed_value));
   const all = COMPONENTS.filter(hasMeasure);
   const columns = [
     ["name","Decision model"], ["validity","Meaning ↑"], ["stability","Wording Δ ↓"],

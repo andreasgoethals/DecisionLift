@@ -49,6 +49,7 @@ import os
 import sqlite3
 import stat
 import subprocess
+import time
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -285,7 +286,17 @@ def migrate(root: Path, *, writers_stopped: bool = False) -> dict:
         if destination.exists() or _linked(destination):
             raise ValueError(f"Destination appeared during migration: {target}")
         destination.parent.mkdir(parents=True, exist_ok=True)
-        os.rename(root / source, destination)  # Same filesystem (sibling roots): a rename, no copy.
+        # A Windows file indexer can briefly hold a new directory open.
+        # Never replace an intervening destination or fall back to copying.
+        for attempt in range(6):
+            try:
+                os.rename(root / source, destination)
+                break
+            except PermissionError as exc:
+                if (attempt == 5 or getattr(exc, "winerror", None) not in (5, 32, 33)
+                        or destination.exists() or _linked(destination)):
+                    raise
+                time.sleep(0.05 * 2**attempt)
         moved.append({"source": source.as_posix(), "destination": target.as_posix()})
     if is_legacy(root):  # The receipt moved with the legacy `manifests/`, or moves now.
         moved_receipt = target_root(root) / "manifests" / receipt_path.name

@@ -278,7 +278,7 @@ def model_pama(head: pd.DataFrame, *, roster, mode="both", resamples=WIN_RESAMPL
         if str(error).startswith("No complete (dataset, fold) cell"):
             return pd.DataFrame()
         raise
-    return table.assign(provider=table.learner.str.split("/").str[2])
+    return table.assign(provider=table.learner.str.rsplit("/", n=1).str[-1])
 
 
 # --------------------------------------------------------------------- B2: paired views
@@ -459,7 +459,10 @@ def row_cohort_cells(measured: pd.DataFrame, *, roster, headline_folds=None) -> 
         names = {"dataset_id": "dataset", "task_type": "task", "model_id": "model", "checkpoint_id": "checkpoint",
                  "feature_set": "features", "recipe_id": "arm", "phase": "phase", "provider": "provider",
                  "split_id": "split_id", "data_identity": "data_identity"}
-        expected = headline_folds[list(names)].rename(columns=names).drop_duplicates()
+        source = headline_folds[[*names, "outer_fold"]].drop_duplicates()
+        source = source.loc[source.outer_fold.isin(range(5))]
+        complete = source.groupby(list(names), dropna=False, observed=True).outer_fold.transform("nunique").eq(5)
+        expected = source.loc[complete, list(names)].rename(columns=names).drop_duplicates()
         observed = data[list(names.values())].drop_duplicates()
         checked = observed.merge(expected, how="left", indicator=True, validate="one_to_one")
         unmatched = checked[checked["_merge"].eq("left_only")]
@@ -887,7 +890,7 @@ def compute_costs(folds: pd.DataFrame, *, rows: dict | None = None, extraction: 
     out[cost] = np.nan
     if extraction is not None and not extraction.empty:
         lookup = extraction.set_index("provider").gpu_hours_per_1000_requests
-        provider = out.representation.str.split("/").str[2]
+        provider = out.representation.str.rsplit("/", n=1).str[-1]
         # The ledger covers the combined per-column and joint workload for each provider.
         decision = out.representation.str.startswith("decision/both/")
         out.loc[decision, cost] = provider[decision].map(lookup).to_numpy()

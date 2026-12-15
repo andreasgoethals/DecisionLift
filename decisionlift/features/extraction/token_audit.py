@@ -276,10 +276,10 @@ def audit_provider(
                     item["unique_inputs"] * (shard[0] + 1) // shard[1],
                 )
             )
-            n, last = db.execute(
-                "SELECT COUNT(*),MAX(input_no) FROM counts WHERE dataset_id=?", (dataset_id,)
+            n, first, last = db.execute(
+                "SELECT COUNT(*),MIN(input_no),MAX(input_no) FROM counts WHERE dataset_id=?", (dataset_id,)
             ).fetchone()
-            if n and n != last - start + 1 or n > stop - start:
+            if n > stop - start or (n and (first != start or last != start + n - 1)):
                 raise ValueError(
                     "Saved token audit is not a contiguous prefix of the prepared inputs"
                 )

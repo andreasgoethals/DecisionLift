@@ -9,6 +9,9 @@ from decisionlift.models.predictors._spec import PredictorPlugin, common
 
 def build(task, settings, encoder, n_train):
     classification, suffix, seed, device, params = common(task, settings)
+    inference = params.pop("inference_config", {})
+    if not isinstance(inference, dict) or inference.get("TRANSFORM_TEXT", False) is not False:
+        raise ValueError("TabPFN inference_config must be a mapping with text transformation disabled")
     from decisionlift.models.predictors.backends import _checkpoint
     cls = getattr(importlib.import_module("tabpfn"), "TabPFN" + suffix)
     version = importlib.import_module("tabpfn.constants").ModelVersion.V3_5
@@ -23,7 +26,7 @@ def build(task, settings, encoder, n_train):
         device=device,
         random_state=seed,
         n_preprocessing_jobs=settings["threads"],
-        inference_config={"TRANSFORM_TEXT": False},
+        inference_config={**inference, "TRANSFORM_TEXT": False},
         **params,
     )
 

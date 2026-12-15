@@ -420,6 +420,7 @@ def test_verified_hash_is_reused_only_while_the_file_is_unchanged(tmp_path, monk
     calls = []
     real = checkpoint_paths.file_sha256
     monkeypatch.setattr(checkpoint_paths, "file_sha256", lambda p: calls.append(p) or real(p))
+    monkeypatch.setattr(checkpoint_paths, "_CACHEABLE", True)
     first = checkpoint_paths.verified_sha256(path)
     assert checkpoint_paths.verified_sha256(path) == first and len(calls) == 1
     path.write_bytes(b"bb")

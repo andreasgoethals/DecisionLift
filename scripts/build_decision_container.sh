@@ -68,6 +68,14 @@ else
 fi
 [[ -n "$DECISIONLIFT_BUILD_SCRATCH" && -d "$DECISIONLIFT_BUILD_SCRATCH" ]] || { echo 'No existing scratch allocation is available.' >&2; exit 2; }
 DECISIONLIFT_BUILD_WORK="$(mktemp -d "$DECISIONLIFT_BUILD_SCRATCH/decisionlift-container-$DECISIONLIFT_BUILD_PROVIDER-XXXXXX")"
+# The output image and its seal live outside this private, per-attempt scratch directory.
+readonly DECISIONLIFT_BUILD_WORK
+cleanup_build_scratch() {
+    local work="$DECISIONLIFT_BUILD_WORK"
+    [[ -d "$work" && ! -L "$work" && "$work" == "$DECISIONLIFT_BUILD_SCRATCH/decisionlift-container-$DECISIONLIFT_BUILD_PROVIDER-"?????? ]] || return 0
+    rm -rf --one-file-system -- "$work" || echo "Could not remove scratch at $work" >&2
+}
+trap cleanup_build_scratch EXIT
 echo "Build scratch: $DECISIONLIFT_BUILD_WORK"
 export APPTAINER_TMPDIR="$DECISIONLIFT_BUILD_WORK/apptainer-tmp"
 export APPTAINER_CACHEDIR="$DECISIONLIFT_BUILD_WORK/apptainer-cache"

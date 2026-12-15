@@ -426,11 +426,11 @@ def test_publisher_sources_match_the_reviewed_git_snapshot(directory, expected):
 @pytest.mark.parametrize(("filename", "expected"), [
     ("arena.py", "69e49a13e0c928229e9a8596f5d012531bdd2b0445bdee983e02e599f308bed3"),
     ("extended.py", "da8b93393c43c348ebf1428c6bdf0f73fff73f810dd29e526fad85f7fc763901"),
-    ("frontier.py", "0eb6e783f81231cacb97a18fc5ecded989f787ea8ff4770d449b6663ed354fcb"),
-    ("glide.py", "b3184d7b2abd8337b740f1fb4aa4a836aa0fb02fe2d3540f72d92afd41484fcf"),
+    ("frontier.py", "6643d32030b587564882d139c020f5c207ff541bd4e41bb00fefe065e1c24a27"),
+    ("glide.py", "a4b7686a9eb78122987cc352fd923bddd3305e50a1bf1eb9094f00fbecfd37f8"),
     ("liquid_lfm3.py", "201d5ec08c6510bd560dede0536cb2b9302535da82b2ecb61e4f903867b43d02"),
     ("open.py", "ec1a2a7ca0c1cdbdeabfdd2ca95d2c001d42a59afc176afb8fde684522c0c8be"),
-    ("registry.py", "773fd633c906dba1fbca5f3b3a70fc76cd36433df4689cc381e74c6a582195f6"),
+    ("registry.py", "7282108dae7c6d28a8edd172834c88ce2d4c6b46df03186ab459d34fce314558"),
 ])
 def test_reviewed_decision_runtime_source(filename, expected):
     from decisionlift.core.provenance import source_hash

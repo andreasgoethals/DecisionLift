@@ -480,6 +480,21 @@ def test_release_lists_array_tasks_and_defers_on_active_consumers(monkeypatch):
     assert issubclass(capacity.ScratchConsumerActive, capacity.QueueCheckUnavailable)
 
 
+@pytest.mark.parametrize("name", ["checkpoint.partial", ".cache/receipt.json", "results.sqlite3-journal"])
+def test_unpublished_results_prevent_retirement_before_any_file_is_removed(tmp_path, name):
+    from decisionlift.platform.vsc.scratch_capacity import retire_published_mutable
+
+    root = tmp_path / "output/B/B1/results"
+    pending = root / name
+    pending.parent.mkdir(parents=True)
+    saved = root / "complete.json"
+    saved.write_text("{}")
+    pending.write_bytes(b"unfinished")
+    with pytest.raises(ValueError, match="prevents retirement"):
+        retire_published_mutable(tmp_path)
+    assert pending.exists() and saved.exists()
+
+
 def test_nested_unpublished_store_blocks_retirement(tmp_path):
     from decisionlift.platform.vsc.scratch_capacity import retire_published_mutable
 

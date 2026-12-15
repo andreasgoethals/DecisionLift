@@ -205,7 +205,8 @@ def _bundle(tmp_path):
     store.write_record(gate_record("toy", Provenance(COMMIT, {}, "now", [], checksums, dirty=False)), root)
     folder = store.summaries_dir("toy", root)
     folder.mkdir(parents=True)
-    (folder / "sources.json").write_text(json.dumps({"record_sha256": {
+    (folder / "sources.json").write_text(json.dumps({"suite": "toy", "suite_version": suite.version,
+                                                       "records": 1, "record_sha256": {
         p.relative_to(store.suite_root("toy", root)).as_posix(): artifacts.sha256_file(p)
         for p in store.record_files("toy", root)}}), encoding="utf-8")
     artifacts.write_manifest(folder)
@@ -232,6 +233,19 @@ def test_full_bundle_never_exports_private_or_retired_artifacts(tmp_path):
         member.parent.mkdir(exist_ok=True)
         member.write_bytes(b"unlisted")
     assert sum("unreferenced artifact" in p for p in fetch.bundle_problems(bundle, artifacts=True)) == 3
+
+
+@pytest.mark.parametrize("bad", [{"suite_version": -1}, {"records": 7}, {"suite": "different"}])
+def test_full_fetch_rejects_an_inconsistent_summary_inventory(tmp_path, bad):
+    from decisionlift.results import fetch
+
+    suite, published, _ = _bundle(tmp_path)
+    sources = published / "toy" / "summaries" / "sources.json"
+    sources.write_text(json.dumps({**json.loads(sources.read_bytes()), **bad}), encoding="utf-8")
+    artifacts.write_manifest(sources.parent)
+    with pytest.raises(SystemExit, match="Summary inventory"):
+        fetch.fetch(suite, tmp_path / "copy", artifacts=True, snapshot=lambda *args: published)
+    assert not (tmp_path / "copy").exists()
 
 
 def test_fetch_verifies_and_installs_a_published_bundle(tmp_path):

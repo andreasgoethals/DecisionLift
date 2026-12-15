@@ -16,6 +16,7 @@ def check():
             with urlopen(Request(url, method="HEAD"), timeout=20) as response:
                 status = response.status
         except HTTPError as exc:
+            exc.close()
             raise RuntimeError(
                 f"Package index refused the build-node preflight: {url} ({exc.code})"
             ) from exc

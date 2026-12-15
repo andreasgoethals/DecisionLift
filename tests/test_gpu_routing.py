@@ -13,10 +13,15 @@ def test_submission_binds_the_reviewed_plan_before_plain_all(monkeypatch, tmp_pa
     monkeypatch.setattr(paths, "REPO_ROOT", checkout)
     flag = scheduling.project_export("/gpfs1/project/owner")
     cmd = ["sbatch", "--parsable", flag + ",DECISIONLIFT_PUBLISH_DATASET=dataset", "script", "data path"]
+    monkeypatch.delenv("SLURM_EXPORT_ENV", raising=False)
+    monkeypatch.delenv("SLURM_GET_USER_ENV", raising=False)
     actual = scheduling.submission_command(cmd)
     assert actual[-5:] == ["sbatch", "--parsable", "--export=ALL", "script", "data path"]
     assert actual[:4] == ["env", "DECISIONLIFT_DURABLE_ROOT=/gpfs1/project/owner",
                           "DECISIONLIFT_PUBLISH_DATASET=dataset", f"DECISIONLIFT_EXECUTION_ROOT={checkout.resolve()}"]
+    monkeypatch.setenv("SLURM_EXPORT_ENV", "NONE")
+    monkeypatch.setenv("SLURM_GET_USER_ENV", "1")
+    assert scheduling.submission_command(cmd)[1:5] == ["-u", "SLURM_GET_USER_ENV", "-u", "SLURM_EXPORT_ENV"]
     assert cmd[2].startswith("--export=ALL,")
     with pytest.raises(ValueError, match="Unexpected"):
         scheduling.submission_command(["sbatch", flag + ",OTHER=x"])

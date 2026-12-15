@@ -112,8 +112,13 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
 
         acceptance = str(path) if release else load_yaml(PHASE_CONFIGS[phase]).get("gate_acceptance")
         receipts = {acceptance_for(acceptance, provider) for provider in {a.get("provider") for a in arms}}
-        profile_summary = sizing.phase_summary(phase, [row for path in receipts for row in sizing.profile_records(
-            model, phase=phase, cluster=route["cluster"], acceptance=path)])
+        # A B6 column refit uses the B1 training population. Bound large multiclass
+        # and regression costs with the same admitted predictor's B1 profiles too.
+        phases = ("B6", "B1") if phase == "B6" else (phase,)
+        profiles = [row for path in sorted(receipts, key=str) for measured in phases
+                    for row in sizing.profile_records(model, phase=measured,
+                                                      cluster=route["cluster"], acceptance=path)]
+        profile_summary = sizing.phase_summary(phase, profiles)
     sizes = _dataset_rows()
     groups = {}
     for index, arm in enumerate(arms):
@@ -137,7 +142,7 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
                 request = sizing.resources(profile_summary, gpu=gpu, threads=threads, workers_per_task=1,
                                            arm_rows=[workloads[i]], fold_count=1, limits=limits)
                 for fold in range(5):
-                    tasks.append({"dataset_id": dataset_id, "arms": [i], "workers": 1,
+                    tasks.append({"dataset_id": dataset_id, "gpus": int(gpu), "arms": [i], "workers": 1,
                                   "outer_fold": fold, "resources": request, "size": [rows, width]})
             else:
                 bundled.append(i)
@@ -291,7 +296,8 @@ def write_plan(body):
         if body["gpu"]:
             command.append(f"--gpus-per-node={tier[0].get('gpus', 1)}")
         command += [
-            "scripts/slurm/benchmark_array.slurm",
+            str(paths.REPO_ROOT.resolve() / "scripts/slurm/benchmark_array.slurm")
+            if paths.on_cluster() else "scripts/slurm/benchmark_array.slurm",
             str(target),
             digest(manifest),
             environment,

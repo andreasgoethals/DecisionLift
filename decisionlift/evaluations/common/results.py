@@ -10,7 +10,7 @@ import pandas as pd
 
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import digest, write_json
-from decisionlift.evaluations.common.cohorts import pairing_identity
+from decisionlift.evaluations.common.cohorts import arm_recipe_id, pairing_identity
 from decisionlift.evaluations.common.predictions import all_recipes
 from decisionlift.evaluations.common.records import completed_fold
 
@@ -22,7 +22,7 @@ def collect(phases=("B1", "B2", "B3", "B4")):
             if type(recipe["outer_fold"]) is not int or recipe["outer_fold"] not in range(5):
                 raise ValueError("Stored outer fold is outside the registered five-fold protocol")
             records = completed_fold(recipe, phase)
-            arm_id = digest({k: v for k, v in recipe.items() if k != "outer_fold"})
+            arm_id = arm_recipe_id(recipe)
             for path in records:
                 record = json.loads(path.read_text(encoding="utf-8"))
                 if record["metadata"]["prediction_role"] != "outer_test":
@@ -122,9 +122,12 @@ def collect(phases=("B1", "B2", "B3", "B4")):
     folds = pd.DataFrame(rows)
     if folds.empty:
         return {"status": "no_completed_folds"}, folds, pd.DataFrame(), pd.DataFrame()
-    counts = folds.groupby("arm_id").outer_fold.nunique()
+    keys = ["phase", "arm_id"]
+    if folds.duplicated([*keys, "outer_fold", "metric"]).any():
+        raise ValueError("Duplicate metric for one outer fold of the same arm")
+    counts = folds.groupby(keys).outer_fold.nunique()
     complete = counts[counts == 5].index
-    chosen = folds.loc[folds.arm_id.isin(complete)]
+    chosen = folds.loc[pd.MultiIndex.from_frame(folds[keys]).isin(complete)]
     group = [
         "arm_id",
         "phase",
@@ -225,7 +228,7 @@ def collect_for_notebook(phases=("B1", "B2", "B3", "B4")):
         return files
 
     initial = inventory()
-    cache = paths.notebook_cache_dir("evaluation", digest({"collector": 2, "phases": phases, "files": initial}))
+    cache = paths.notebook_cache_dir("evaluation", digest({"collector": 3, "phases": phases, "files": initial}))
     cache.mkdir(parents=True, exist_ok=True)
     marker = cache / "receipt.json"
     files = [cache / (name + ".parquet") for name in ("folds", "datasets", "paired")]

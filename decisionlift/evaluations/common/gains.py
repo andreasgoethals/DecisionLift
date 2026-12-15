@@ -134,11 +134,21 @@ def fold_gains(rows: pd.DataFrame, baseline: pd.DataFrame | None = None, *, extr
         return rows.assign(baseline=pd.Series(dtype=float), raw_gain=pd.Series(dtype=float))
     keys = [*PAIR_KEYS, *extra_keys]
     base = rows if baseline is None else baseline
-    base = base[base.representation.eq("baseline")][keys + ["value"]]
+    check_identity = "pairing_identity" in rows or "pairing_identity" in base
+    if check_identity and ("pairing_identity" not in rows or "pairing_identity" not in base):
+        raise ValueError("Missing pairing_identity on one side of the comparison")
+    columns = keys + ["value"] + (["pairing_identity"] if check_identity else [])
+    base = base.loc[base.representation.eq("baseline"), columns].rename(
+        columns={"pairing_identity": "_baseline_identity"}
+    )
     if base.duplicated(keys).any():
         raise ValueError("Several baselines match one predictor, split and fold")
     arms = rows[~rows.representation.eq("baseline")]
-    paired = arms.merge(base.rename(columns={"value": "baseline"}), on=keys, how="inner")
+    paired = arms.merge(base.rename(columns={"value": "baseline"}), on=keys, how="inner", validate="many_to_one")
+    if "_baseline_identity" in paired:
+        reference = paired.pop("_baseline_identity")
+        if reference.isna().any() or paired.pairing_identity.isna().any() or not paired.pairing_identity.astype(object).eq(reference.astype(object)).all():
+            raise ValueError("Fold and baseline disagree on pairing_identity")
     paired["raw_gain"] = paired.value - paired.baseline
     return paired
 

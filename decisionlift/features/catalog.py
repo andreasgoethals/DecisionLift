@@ -43,7 +43,7 @@ def checkpoint_settings(provider: str) -> dict:
     # Pins live in the plug-in file; config/extractors.yaml keeps an identical copy only for the
     # evaluation identity (tests/test_decision_model_hierarchy.py checks that they agree).
     settings = dict(getattr(model, "checkpoint_settings", None) or {})
-    if settings and (settings.get("model"), settings.get("revision")) != (model.model, model.revision):
+    if {"model", "revision"} <= settings.keys() and (settings["model"], settings["revision"]) != (model.model, model.revision):
         # `dataclasses.replace(built_in, model=..., revision=...)` re-pins a copy to another
         # checkpoint: the inherited block describes the original checkpoint, not this one.
         settings = {}

@@ -325,7 +325,7 @@ class PredictorAdapter:
             # LimiX receives integer labels 0..K-1 in the declared class order.
             values = self._limix(x)
             if (values.shape != (len(x), len(self.classes_)) or not np.isfinite(values).all()
-                    or np.any((values < 0) | (values > 1)) or not np.allclose(values.sum(axis=1), 1, atol=1e-5)):
+                    or np.any((values < 0) | (values > 1)) or not np.allclose(values.sum(axis=1), 1, atol=1e-5, rtol=0)):
                 raise ValueError("LimiX returned invalid probabilities for the declared classes")
             return values
         output = np.asarray(self.model_.predict_proba(self._input(x)))

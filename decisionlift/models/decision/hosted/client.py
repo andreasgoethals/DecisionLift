@@ -82,7 +82,8 @@ class UrllibHttp:
             with urllib.request.build_opener(_NoRedirect).open(req, timeout=self.timeout) as response:
                 return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read()
         except urllib.error.HTTPError as exc:
-            return exc.code, {k.lower(): v for k, v in (exc.headers or {}).items()}, exc.read()
+            with exc:
+                return exc.code, {k.lower(): v for k, v in (exc.headers or {}).items()}, exc.read()
 
     def close(self):
         pass
@@ -159,7 +160,7 @@ class HostedClient:
 
         code = error_code(raw)
         if status in self.credit_statuses or code in self.credit_codes:
-            raise AccountCreditError(http_status=status)
+            raise AccountCreditError(http_status=status, code=code)
         if status in self.retryable_statuses:
             raise RejectedRetryable("Rate or capacity rejection", retry_after_seconds=retry_after(headers))
         if self.error_class is HostedAPIError:

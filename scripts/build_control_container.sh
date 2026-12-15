@@ -27,6 +27,14 @@ control_name="${DECISIONLIFT_CONTROL_BUILD_NAME:-control-v1}"
 control_dest="$control_parent/$control_name"
 [[ ! -e "$control_dest" && ! -L "$control_dest" ]] || { echo 'Control destination exists; inspect before rebuilding.' >&2; exit 2; }
 control_work="$(mktemp -d "${VSC_SCRATCH_GPFS1:?Mindwell requires native GPFS scratch}/decisionlift-control-build-XXXXXX")"
+# The output image and its seal live outside this private, per-attempt scratch directory.
+readonly control_work
+cleanup_build_scratch() {
+    local work="$control_work"
+    [[ -d "$work" && ! -L "$work" && "$work" == "$VSC_SCRATCH_GPFS1/decisionlift-control-build-"?????? ]] || return 0
+    rm -rf --one-file-system -- "$work" || echo "Could not remove scratch at $work" >&2
+}
+trap cleanup_build_scratch EXIT
 export APPTAINER_TMPDIR="$control_work/apptainer-tmp" APPTAINER_CACHEDIR="$control_work/apptainer-cache"
 export PIP_CACHE_DIR="$control_work/pip-cache" CONDA_PKGS_DIRS="$control_work/conda-packages"
 mkdir -p "$APPTAINER_TMPDIR" "$APPTAINER_CACHEDIR"

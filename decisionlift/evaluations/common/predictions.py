@@ -63,7 +63,7 @@ def readonly(path):
         yield db
 
 
-def _gate(path, *, write=False):
+def _gate(path, *, write=False, timeout=3600):
     """Coordinate active fold stores across workers, including the first schema creation.
 
     On shared storage a read-only connection can meet another worker's rollback journal.
@@ -77,7 +77,7 @@ def _gate(path, *, write=False):
     lock = path.with_name(f".{path.name}.transactions.lock")
     if not write and not lock.is_file():
         return nullcontext()
-    return file_lock(lock, shared=not write, timeout=3600)
+    return file_lock(lock, shared=not write, timeout=timeout)
 
 
 @dataclass(frozen=True)
@@ -167,6 +167,8 @@ def completed(recipe, phase):
         return None
     with _gate(path), readonly(path) as db:
         db.execute("BEGIN")
+        if not _has_folds(db):
+            return None
         fold_id = digest(recipe)
         row = db.execute("SELECT recipe, records FROM folds WHERE id=?", (fold_id,)).fetchone()
         if row is None:
@@ -201,7 +203,19 @@ def all_recipes(phase, *, dataset_id=None):
     ]
     if dataset_id is not None:
         legacy = [r for r in legacy if r.get("dataset_id") == dataset_id]
-    return list({digest(r): r for r in [*legacy, *recipes(phase, dataset_id=dataset_id)]}.values())
+    from itertools import chain
+
+    from decisionlift.evaluations.common.cohorts import arm_recipe_id
+
+    # The same marker can be present in both stores. Distinct attempts for
+    # one scientific fold require reconciliation before any averaging.
+    seen = {}
+    for recipe in chain(legacy, recipes(phase, dataset_id=dataset_id)):
+        key = (arm_recipe_id(recipe), recipe["outer_fold"])
+        previous = seen.setdefault(key, recipe)
+        if previous is not recipe and digest(previous) != digest(recipe):
+            raise ValueError(f"Conflicting attempts for {phase} arm {key[0]}, outer fold {key[1]}")
+    return list(seen.values())
 
 
 def recipes(phase, *, dataset_id=None):
@@ -211,15 +225,30 @@ def recipes(phase, *, dataset_id=None):
         path = database(dataset_id, phase)
         files = [path] if path.is_file() else []
     for path in files:
-        with readonly(path) as db:
-            for (recipe,) in db.execute("SELECT recipe FROM folds ORDER BY id"):
-                yield json.loads(recipe)
+        # Do not keep a shared lease while callers open other records or perform work.
+        with _gate(path), readonly(path) as db:
+            if not _has_folds(db):
+                continue
+            rows = db.execute("SELECT recipe FROM folds ORDER BY id").fetchall()
+        for (recipe,) in rows:
+            yield json.loads(recipe)
 
 
 def _has_table(db, name):
     return db.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)
     ).fetchone() is not None
+
+
+def _has_folds(db):
+    """Only an empty, interrupted schema creation may be resumed without a folds table."""
+    tables = {name for name, in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if "folds" in tables:
+        return True
+    if (tables in (set(), {"metadata"}, {"metadata", "records"})
+            and all(db.execute(f"SELECT 1 FROM {name} LIMIT 1").fetchone() is None for name in tables)):
+        return False
+    raise ValueError("Evaluation database has no folds table but contains other data")
 
 
 def save_attribution(body, phase):
@@ -245,11 +274,12 @@ def attribution_bodies(phase, *, dataset_id=None):
         path = database(dataset_id, phase)
         files = [path] if path.is_file() else []
     for path in files:
-        with readonly(path) as db:
+        with _gate(path), readonly(path) as db:
             if not _has_table(db, "field_attribution"):
                 continue
-            for (body,) in db.execute("SELECT body FROM field_attribution ORDER BY id"):
-                yield json.loads(body)
+            rows = db.execute("SELECT body FROM field_attribution ORDER BY id").fetchall()
+        for (body,) in rows:
+            yield json.loads(body)
 
 
 def merge(source, destination):

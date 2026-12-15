@@ -68,7 +68,7 @@ def main() -> int:
             )
         )
     write_json(paths.manifest_path("dataset_preparation", phase="question_preparation"), status)
-    print(f"{sum(s['status'] == 'ok' for s in status)}/20 datasets loaded")
+    print(f"{sum(s['status'] == 'ok' for s in status)}/{len(status)} datasets loaded")
     return int(any(s["status"] != "ok" for s in status))
 
 

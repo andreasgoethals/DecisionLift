@@ -48,6 +48,27 @@ def test_paired_differences_respect_each_panels_interval_level():
         assert tuple(pairs.loc[measure, ["ci_low", "ci_high"]]) == pytest.approx(expected)
 
 
+def test_comparison_includes_models_with_only_partial_observations():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Rendering this static site's comparison requires JavaScript")
+    board = site.PAGE[site.PAGE.index("const board ="):].split('byId("find").addEventListener', 1)[0]
+    fixture = """
+const D = {leaderboard: [], behaviour: [
+  {component:"partial", axis:"validity", status:"partial", observed_value:.5, datasets:1, expected_datasets:2}]};
+const COMPONENTS = ["partial","absent"], MEASURES = {validity: {values:{}}};
+const output = [], ids = {};
+const document = {getElementById: k => ids[k] ??= {value:k==="coverage"?"partial":"", replaceChildren(){}},
+  createTextNode: String};
+const label = String, color = String, html = () => ({style:{}, setAttribute(){}, append(){},
+  set textContent(t){output.push(t);}});
+"""
+    driver = "\ndrawComparison(); console.log(JSON.stringify([ids['match-count'].textContent, output]));"
+    result = subprocess.run([node, "-"], input=fixture + board + driver, capture_output=True,
+                            encoding="utf-8", timeout=15, check=True)
+    assert json.loads(result.stdout) == ["1 of 1 measured models", ["Partial · 1/2"]]
+
+
 def test_profile_reverses_real_intervals_and_preserves_missing_ones():
     node = shutil.which("node")
     if not node:

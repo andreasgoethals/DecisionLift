@@ -263,10 +263,14 @@ def cached_batches(cache, client, requests, size, *, continue_on_error=False, re
             # Diagnostic mode isolates bad inputs once; do not repeatedly pair a
             # valid input with its failing neighbour on --retry-failed.
             for request in pending:
+                seconds = None
                 try:
                     raw, seconds, synced = _timed_inference(client, [request], timings, batched=False)
                     response_features(request, raw)
                 except Exception as individual_error:
+                    if seconds is not None:
+                        _record_timing(timings, "decision_inference", [request], seconds=seconds,
+                                       error_type=type(individual_error).__name__, synced=synced)
                     cache.record_failure(request, individual_error)
                     yield "failed_recorded"
                     continue

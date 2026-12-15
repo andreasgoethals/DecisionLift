@@ -113,12 +113,7 @@ def execute(path: Path, *, root: Path, capture: Path, backup: Path, timeout: int
         extra_arguments=["--matplotlib=inline"],
     )
     threading.Thread(target=heartbeat, daemon=True).start()
-    completed = False
-    try:
-        client.execute(cleanup_kc=True)
-        completed = True
-    finally:
-        stop.set()
+    def save_outputs(completed):
         portable_outputs(notebook, root, _redaction_account(root))
         streams = [
             o.get("text", "")
@@ -142,6 +137,19 @@ def execute(path: Path, *, root: Path, capture: Path, backup: Path, timeout: int
             if completed
             else "saved partial outputs, including the error"
         )
+
+    try:
+        client.execute(cleanup_kc=True)
+    except BaseException as exc:
+        stop.set()
+        try:
+            save_outputs(False)
+        except Exception as save_error:
+            exc.add_note(f"Could not save partial notebook outputs: {save_error}")
+        raise
+    else:
+        stop.set()
+        save_outputs(True)
 
 
 def main():

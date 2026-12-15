@@ -199,7 +199,7 @@ def pilot_decision_outputs(cache_folder=None):
                     features = response_features(
                         IntendedRequest(payload_json, settings_json, "{}"), json.loads(response_json)
                     )
-                except Exception:
+                except (ValueError, KeyError, TypeError):
                     invalid += 1
                     continue
                 payload = json.loads(payload_json)

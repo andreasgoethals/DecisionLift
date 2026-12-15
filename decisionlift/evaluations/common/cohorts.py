@@ -62,7 +62,10 @@ def recipe_fields(recipe: dict) -> dict:
 
 def arm_recipe_id(recipe: dict) -> str:
     """Identity of one arm's full recipe (feature artifacts, protocol, settings) across folds."""
-    return digest({k: v for k, v in recipe.items() if k != "outer_fold"})
+    arm = {k: v for k, v in recipe.items() if k != "outer_fold"}
+    if arm.get("estimator_settings") is not None:
+        arm["estimator_settings"] = scientific_settings(arm["estimator_settings"])
+    return digest(arm)
 
 
 def cohort_recipes(recipes, scope, main):

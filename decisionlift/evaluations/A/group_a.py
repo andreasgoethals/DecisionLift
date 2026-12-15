@@ -184,7 +184,7 @@ def original_parity_table(report):
     if (rows.empty or rows.duplicated(["provider", "dataset"]).any()
             or not np.isfinite(rows.max_delta).all() or not rows.max_delta.between(0, 1).all()
             or not rows.n.gt(0).all() or not rows.exact.between(0, rows.n).all()):
-        raise ValueError("Invalid modelâ€“dataset cells in replay parity diagnostic")
+        raise ValueError("Invalid model–dataset cells in replay parity diagnostic")
     table = rows.groupby("provider").agg(datasets=("dataset", "size"), requests=("n", "sum"),
                                          exact=("exact", "sum"), largest=("max_delta", "max"))
     table["largest difference (pp)"] = 100 * table.pop("largest")

@@ -108,6 +108,7 @@ def nested_model_probe(root):
 
 def integration_test():
     from decisionlift.core.utils import paths
+    from decisionlift.core.utils.config import load_yaml
     from decisionlift.core.utils.serialization import write_json
 
     image = Path(os.environ["DECISIONLIFT_CONTROL_IMAGE"])
@@ -119,7 +120,7 @@ def integration_test():
             "sbatch",
             "--test-only",
             "--clusters=" + cluster,
-            "--account=lp_verbekelab",
+            f"--account={load_yaml('0/scheduling')['account']}",
             "--partition=" + ("batch_graniterapids" if cluster == "mindwell" else "batch"),
             "--time=00:01:00",
             "--cpus-per-task=1",

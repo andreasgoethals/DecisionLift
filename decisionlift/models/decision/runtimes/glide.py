@@ -19,6 +19,7 @@ import urllib.request
 
 from decisionlift.core.registry import checkpoint_pins
 from decisionlift.core.utils import paths
+from decisionlift.core.utils.files import atomic_output
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.features.questions.provider import semantic_question
@@ -79,9 +80,8 @@ def stage_tokenizer():
                     content = response.read(40 * 1024 * 1024 + 1)
                 if len(content) > 40 * 1024 * 1024:
                     raise ValueError("Unexpectedly large GLiDE tokenizer/source asset")
-                tmp = target.with_suffix(target.suffix + ".partial")
-                tmp.write_bytes(content)
-                tmp.replace(target)
+                with atomic_output(target) as tmp:
+                    tmp.write_bytes(content)
             records[name] = dict(url=url, sha256=file_sha256(target), bytes=target.stat().st_size)
         manifest = dict(provider=PROVIDER, revision=REVISION, files=records)
         destination = folder / "manifest.json"

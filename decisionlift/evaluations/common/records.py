@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import platform
-import tempfile
 import time
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -17,7 +16,7 @@ import pandas as pd
 from decisionlift.core import platform as _platform
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.events import append_event
-from decisionlift.core.utils.files import atomic_replace
+from decisionlift.core.utils.files import atomic_output
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 
 
@@ -305,12 +304,9 @@ def save_evaluation(
             raise FileExistsError(
                 "Completed evaluation records are immutable; use a new run folder"
             )
-        with tempfile.NamedTemporaryFile(dir=folder, suffix=".parquet.pending", delete=False) as f:
-            temporary = Path(f.name)
         destination = folder / "predictions.parquet"
-        with timer.measure("prediction_serialization"):
+        with timer.measure("prediction_serialization"), atomic_output(destination) as temporary:
             predictions.to_parquet(temporary, index=False)
-            atomic_replace(temporary, destination)
         record = write_json(
             record_path,
             {

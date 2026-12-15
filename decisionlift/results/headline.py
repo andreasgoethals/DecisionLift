@@ -48,7 +48,9 @@ def _comparison(configuration):
     """The split and predictor-checkpoint identity shared by a configuration's folds, if recorded."""
     found = {tuple((k, f.get(k)) for k in COMPARISON_FIELDS)
              for f in configuration.per_fold if isinstance(f, dict)}
-    if len(found) != 1:
+    if len(found) > 1:
+        raise ValueError("Mixed split or predictor-checkpoint identity across folds")
+    if not found:
         return None
     identity = {k: v for k, v in found.pop() if v is not None}
     return "|".join(f"{k}={v}" for k, v in sorted(identity.items())) or None
@@ -58,7 +60,7 @@ def _require_same_comparison(merged, left, right, what):
     """Refuse pairs whose recorded split or predictor-checkpoint identities differ."""
     if left in merged and right in merged:
         known = merged[left].notna() & merged[right].notna()
-        if (known & merged[left].ne(merged[right])).any():
+        if (merged[left].isna() != merged[right].isna()).any() or (known & merged[left].ne(merged[right])).any():
             raise ValueError(f"{what} differ in split or predictor-checkpoint identity")
 
 
@@ -216,6 +218,13 @@ def beats_best_structured(scores: pd.DataFrame, config: dict) -> pd.Series:
         panel = _wide(group, "score").reindex(
             index=best.index, columns=predictors)
         if panel.notna().all().all():
+            if "comparison" in scores:
+                on = ["dataset", "predictor"]
+                relevant = group[group.dataset.isin(best.index) & group.predictor.isin(predictors)]
+                matched = relevant.merge(structured[on + ["comparison"]], on=on,
+                                         suffixes=("", "_structured"), validate="one_to_one")
+                _require_same_comparison(matched, "comparison", "comparison_structured",
+                                         "Decision and structured control")
             result[component] = float((panel.max(axis=1) > best).mean())
     return pd.Series(result, dtype=float)
 
@@ -281,8 +290,10 @@ def tar_share(scores: pd.DataFrame, gains: pd.DataFrame, strong: list[str], refe
         raw = _wide(group, "raw_gain").reindex(columns=strong)
         reference_gain = _wide(group, "tar_gain").reindex(columns=strong)
         expected = config.get("expected_datasets")
-        if expected and (raw.reindex(expected).isna().any().any() or reference_gain.reindex(expected).isna().any().any()):
-            continue
+        if expected:
+            raw, reference_gain = raw.reindex(expected), reference_gain.reindex(expected)
+            if raw.isna().any().any() or reference_gain.isna().any().any():
+                continue
         common = raw.notna().all(axis=1) & reference_gain.notna().all(axis=1)
         denominator = reference_gain.loc[common].mean(axis=1).mean()
         out[component] = raw.loc[common].mean(axis=1).mean() / denominator if denominator > 0 else np.nan

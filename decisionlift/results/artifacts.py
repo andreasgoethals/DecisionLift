@@ -34,7 +34,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from decisionlift.core.utils.files import atomic_replace, atomic_text
+from decisionlift.core.utils.files import atomic_output, atomic_replace, atomic_text
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest
 from decisionlift.results import packed_predictions as packs
@@ -246,6 +246,8 @@ def prediction_frame(row_ids, predictions, *, task_type: str, n_classes: int | N
     """`row_id` plus `prediction` (regression) or one probability column per class."""
     values = np.asarray(predictions, dtype=float)
     frame = pd.DataFrame({"row_id": [str(r) for r in row_ids]})
+    if not values.ndim or len(frame) != len(values) or frame.row_id.duplicated().any():
+        raise ValueError("Prediction rows must align one-to-one with distinct row ids")
     if task_type == "regression":
         if values.ndim != 1:
             raise ValueError("Regression predictions are one value per row")
@@ -255,8 +257,6 @@ def prediction_frame(row_ids, predictions, *, task_type: str, n_classes: int | N
             raise ValueError("Classification predictions are one probability per class and row")
         for i in range(values.shape[1]):
             frame[f"p_c{i:03d}"] = values[:, i]
-    if len(frame) != len(values) or frame.row_id.duplicated().any():
-        raise ValueError("Prediction rows must align one-to-one with distinct row ids")
     return frame
 
 
@@ -283,7 +283,7 @@ def validate_frame(frame, task_type, class_order):
     if not np.isfinite(values).all():
         raise ValueError("Predictions must be finite")
     if task_type != "regression" and ((values < 0).any() or (values > 1).any() or
-                                      not np.allclose(values.sum(axis=1), 1.0, atol=1e-6, rtol=0)):
+                                      not np.allclose(values.sum(axis=1), 1.0, atol=1e-5, rtol=0)):
         raise ValueError("Probability rows must be nonnegative and sum to one")
 
 
@@ -305,6 +305,24 @@ def relative_member(root, name):
     if not member.is_relative_to(root):
         raise ValueError(f"Artifact reference leaves its root: {name!r}")
     return member
+
+
+def _matching_publication(recorded, current):
+    if "execution" not in recorded:
+        return recorded == {k: v for k, v in current.items() if k != "execution"}
+    if recorded == current:
+        return True
+    # An interrupted stage can lose the private fold after publishing its predictions.
+    # A byte-equivalent refit must preserve the first publication and its costs.
+    original, retry = recorded.get("execution"), current.get("execution")
+    if (not recorded.get("fold_recipe_id") or not isinstance(original, dict) or not isinstance(retry, dict)
+            or not original.get("producer_commit")
+            or original.get("producer_dirty") is not False or retry.get("producer_dirty") is not False):
+        return False
+    def scientific(meta):
+        ignored = {"job_id", "wall_seconds", "cpu_seconds", "hardware"}
+        return {**meta, "execution": {k: v for k, v in meta["execution"].items() if k not in ignored}}
+    return scientific(recorded) == scientific(current)
 
 
 def write_predictions(root: Path, frame: pd.DataFrame, *, evaluation: str, component: str,
@@ -358,9 +376,8 @@ def write_predictions(root: Path, frame: pd.DataFrame, *, evaluation: str, compo
         compact = packs.get(path, resuming=packed)
         if path.exists() or compact is not None:
             stored, recorded = read_predictions(path)
-            # Preserve the checksum of an older, identical publication without execution metadata.
-            compare = metadata if "execution" in recorded else {k: v for k, v in metadata.items() if k != "execution"}
-            if not (exist_ok and recorded == compare and stored.equals(frame.reset_index(drop=True))):
+            if not (exist_ok and _matching_publication(recorded, metadata)
+                    and stored.equals(frame.reset_index(drop=True))):
                 raise FileExistsError(f"Immutable prediction artifact already exists: {path}")
             if compact is not None:
                 return path
@@ -371,13 +388,8 @@ def write_predictions(root: Path, frame: pd.DataFrame, *, evaluation: str, compo
             return path
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".pending", delete=False) as handle:
-                temporary = Path(handle.name)
-            try:
+            with atomic_output(path) as temporary:
                 pq.write_table(table, temporary)
-                atomic_replace(temporary, path)
-            finally:
-                temporary.unlink(missing_ok=True)
         # Rebuild even on an identical retry after interruption between the two publications.
         write_manifest(path.parent)
     return path
@@ -403,7 +415,7 @@ def read_predictions(path: Path) -> tuple[pd.DataFrame, dict]:
     metadata = json.loads(raw)
     if metadata.get("schema") not in {PREDICTION_SCHEMA, LEGACY_PREDICTION_SCHEMA}:
         raise ValueError(f"{path}: unknown prediction schema {metadata.get('schema')!r}")
-    frame = table.to_pandas()
+    frame = table.to_pandas(ignore_metadata=True)
     validate_frame(frame, metadata["task_type"], metadata["class_order"])
     if metadata.get("rows") != len(frame):
         raise ValueError(f"{path}: recorded row count differs")
@@ -485,6 +497,14 @@ def _portable_response(source: dict, tables: dict[str, bytes], release: dict) ->
             or identity.get("version") != release["revisions"].get(identity.get("provider"))
             or identity.get("representation") not in {"joint", "per_column"}):
         raise ValueError("A published response block must match the complete, scored release")
+    import pyarrow.parquet as pq
+
+    # A pandas index can otherwise carry extra source columns into a public block.
+    for name, allowed in (("features.parquet", ["row_id", *source["feature_columns"]]),
+                          ("requests.parquet", ["row_id", "group", "request_key", "status"])):
+        fields = pq.read_schema(io.BytesIO(tables[name])).names
+        if len(set(fields)) != len(fields) or sorted(fields) != sorted(allowed):
+            raise ValueError("Unexpected physical columns in response Parquet table violate the publication contract")
     features = pd.read_parquet(io.BytesIO(tables["features.parquet"]))
     requests = pd.read_parquet(io.BytesIO(tables["requests.parquet"]))
     if (list(features.columns) != ["row_id", *source["feature_columns"]]

@@ -135,7 +135,7 @@ A2 compares each intervention with an unchanged request executed in the same run
 
 The signed Strands audit counted 4,909 of 16,876 original requests above the 0.001 tolerance. Of those, 93 were at the boundary within floating-point precision. New native runs record `probability-ulp-v1` in their design and count those as ties. The [comparison code](decisionlift/evaluations/A/replay_evidence.py) reproduces the original counts for historical evidence. Keep different protocol runs in separate output roots.
 
-[Experiment 0](notebooks/general/0.ipynb) qualifies extraction and [A0](notebooks/A/A0.ipynb) qualifies the behavioural comparisons. [B0](notebooks/B/B0.ipynb) checks seven predictor runtimes and 174 representative full-fold profiles for this roster. Synthetic cases test prediction, class order and recovery after interruption. Real-data profiles test the intended workloads. Admission requires a separate review of the saved records, including the predictions themselves.
+[Experiment 0](notebooks/general/0.ipynb) qualifies extraction and [A0](notebooks/A/A0.ipynb) qualifies the behavioural comparisons. [B0](notebooks/B/B0.ipynb) qualified all seven predictor runtimes after review of their contracts and 174 full-fold profiles on real data. Each reported Group B result still requires five verified outer folds.
 
 The compact results in this repository currently cover Group A. Group B benchmark scores and full hosted Jev extraction are pending. The [study-status notebook](notebooks/general/4_synthesis.ipynb) shows the evidence available at each stage.
 

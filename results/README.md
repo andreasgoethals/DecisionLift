@@ -78,6 +78,8 @@ The private evaluation store includes outcomes. For scoring and exchange, each o
 
 On VSC the path starts at `output/B/<phase>/results/predictions/` on GPFS PROJECT. For each evaluation, component and dataset, `predictions.sqlite3` contains the Parquet bytes and checksums for all arms, predictors and folds. This keeps the file count manageable. Local runs can keep loose Parquet files. The same readers handle both layouts and reject conflicting copies.
 
+A retry can reuse a published fold if it reproduces the same rows, predictions and scientific metadata from the same clean source revision. In that case the first publication keeps its checksum, job ID and measured cost. A conflicting prediction requires review. Different CPU allocations can contribute different folds under one requested configuration. Two distinct attempts at the same fold must be reconciled before aggregation.
+
 To share one completed, verified cell, supply its three identifiers from the score record. The destination must be fresh. This writes standalone Parquet files and checksum manifests without running a model.
 
 ```python
@@ -196,7 +198,7 @@ decisionlift fetch --suite decisionlift-v1 --repo OWNER/NAME --revision COMMIT
 decisionlift fetch --suite decisionlift-v1 --repo OWNER/NAME --revision COMMIT --features cloudflare BIN_TEXT_FAKE_JOB_POSTING joint
 ```
 
-The first verifies the summary files against their manifest. The second also checks each score record against `sources.json`. The third requests only the index and one feature block. Use [the reader](#reuse-a-feature-block) above. Keep different releases in separate roots with `decisionlift --root DIRECTORY fetch ...`. An existing index that differs prevents a partial install. The suite can supply a default repository through `hub.dataset`. A digest checks file integrity. To establish provenance, obtain the commit and index from a trusted publisher.
+Both summary and full downloads check the suite, version and record count. The full download also checks each record against `sources.json` and matches any response index to the release. The third command requests only the index and one feature block. A manifest is installed after its data files, and the response index follows the verified blocks. Use [the reader](#reuse-a-feature-block) above. Keep different releases in separate roots with `decisionlift --root DIRECTORY fetch ...`. An existing index that differs prevents a partial install. The suite can supply a default repository through `hub.dataset`. A digest checks file integrity. To establish provenance, obtain the commit and index from a trusted publisher.
 
 A complete evidence release is a separate choice. Prepare approved prediction cells under `results/<suite>/artifacts/predictions/` and use `decisionlift.results.fetch.stage` with `artifacts=True` after inspecting evidence for redistribution rights. The full installer uses `fetch --artifacts` and also checks the evidence digests, response inventory and every prediction fold. Missing or unreferenced folds block installation. Full metric verification requires matching local data. Verification and re-execution prefer installed predictions unless you pass `--artifacts DIR`.
 

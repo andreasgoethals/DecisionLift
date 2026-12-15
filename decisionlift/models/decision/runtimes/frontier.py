@@ -20,6 +20,7 @@ from pathlib import Path
 
 from decisionlift.core.registry import checkpoint_pins
 from decisionlift.core.utils import paths
+from decisionlift.core.utils.files import atomic_output
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.features.questions.provider import semantic_question
@@ -96,17 +97,16 @@ def stage_tokenizer(provider):
             target = folder / name
             target.parent.mkdir(parents=True, exist_ok=True)
             if not target.exists():
-                tmp = target.with_suffix(target.suffix + ".partial")
-                if url.startswith("vendored:"):
-                    root, _ = vendor_files()
-                    shutil.copyfile(root / name.removeprefix("source/"), tmp)
-                else:
-                    with urllib.request.urlopen(url, timeout=120) as response:
-                        content = response.read(40 * 1024 * 1024 + 1)
-                    if len(content) > 40 * 1024 * 1024:
-                        raise ValueError("Unexpectedly large tokenizer/source file")
-                    tmp.write_bytes(content)
-                tmp.replace(target)
+                with atomic_output(target) as tmp:
+                    if url.startswith("vendored:"):
+                        root, _ = vendor_files()
+                        shutil.copyfile(root / name.removeprefix("source/"), tmp)
+                    else:
+                        with urllib.request.urlopen(url, timeout=120) as response:
+                            content = response.read(40 * 1024 * 1024 + 1)
+                        if len(content) > 40 * 1024 * 1024:
+                            raise ValueError("Unexpectedly large tokenizer/source file")
+                        tmp.write_bytes(content)
             records[name] = dict(url=url, sha256=file_sha256(target), bytes=target.stat().st_size)
         manifest = dict(provider=provider, revision=MODELS[provider][1], files=records)
         target = folder / "manifest.json"

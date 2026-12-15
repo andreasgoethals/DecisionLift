@@ -770,6 +770,11 @@ def test_b3_row_cohorts_accept_only_matching_fold_recipes(tmp_path, monkeypatch)
         changed[column] = "new-" + changed[column]
         with pytest.raises(ValueError, match="Row-benefit source differs"):
             benchmark_export.build_tables("B6", changed, cohort="open_weight")
+    with pytest.raises(ValueError, match="Row-benefit source differs"):
+        benchmark_export.build_tables("B6", folds[folds.outer_fold.ne(4)], cohort="open_weight")
+    path.write_text(json.dumps({**report, "folds": records[:-1]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="five distinct outer folds"):
+        row_benefit.summaries(cohort="open_weight")
 
 
 def test_b3_group_a_inputs_distinguish_superseded_and_corrupt_archives(tmp_path, monkeypatch):

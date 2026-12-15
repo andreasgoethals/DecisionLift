@@ -48,7 +48,9 @@ def submission_command(command):
         checkout = str(paths.REPO_ROOT.resolve())
         if values.setdefault("DECISIONLIFT_EXECUTION_ROOT", checkout) != checkout:
             raise ValueError("Submission and reviewed execution checkout differ")
-    unset = [item for key in keys if key not in values for item in ("-u", key)]
+    clear = [key for key in keys if key not in values]
+    clear.extend(key for key in ("SLURM_GET_USER_ENV", "SLURM_EXPORT_ENV") if key in os.environ)
+    unset = [item for key in clear for item in ("-u", key)]
     return ["env", *unset, *(f"{key}={value}" for key, value in values.items()), *flags]
 
 

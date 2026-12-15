@@ -162,7 +162,10 @@ class DecisionInputs:
         return self.blocks[key]
 
     def confidence(self, provider, modes):
-        values = [top for mode in modes for top, _ in (self.groups(provider, mode) or {}).values()]
+        blocks = [self.groups(provider, mode) for mode in modes]
+        if self.require_complete_artifacts and not all(blocks):
+            return np.full(len(self.dataset.frame), np.nan)
+        values = [top for block in blocks if block for top, _ in block.values()]
         return row_nanmean(values) if values else np.full(len(self.dataset.frame), np.nan)
 
     def agreement(self, modes):
@@ -421,21 +424,12 @@ class Pairing:
 
     @staticmethod
     def matching_key(r):
-        return digest(
-            {
-                k: r[k]
-                for k in (
-                    "data_identity",
-                    "task_schema_sha256",
-                    "model_id",
-                    "checkpoint_id",
-                    "split_id",
-                    "outer_fold",
-                    "protocol_versions",
-                    "estimator_settings",
-                )
-            }
-        )
+        from decisionlift.evaluations.common.cohorts import scientific_settings
+
+        key = {k: r[k] for k in ("data_identity", "task_schema_sha256", "model_id", "checkpoint_id",
+                                  "split_id", "outer_fold", "protocol_versions")}
+        key["estimator_settings"] = scientific_settings(r["estimator_settings"])
+        return digest(key)
 
     def baseline_record(self, key):
         if key not in self._baseline_cache:
@@ -552,6 +546,12 @@ def summaries(*, cohort=None):
         data = json.loads(path.read_text(encoding="utf-8"))
         if any(data.get(k) != v for k, v in scope.items()):
             raise ValueError("Row-benefit receipt disagrees with the selected decision-model cohort")
+        by_arm = {}
+        for fold in data["folds"]:
+            by_arm.setdefault((fold["phase"], fold["arm"]), []).append(fold["fold"])
+        if any(any(type(n) is not int for n in numbers) or sorted(numbers) != list(range(5))
+               for numbers in by_arm.values()):
+            raise ValueError(f"{data['dataset']}: row-benefit arms require exactly five distinct outer folds")
         for fold in data["folds"]:
             frame = pd.DataFrame(fold["cohorts"])
             frame["dataset"], frame["arm"] = data["dataset"], fold["arm"]

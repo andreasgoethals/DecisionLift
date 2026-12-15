@@ -27,7 +27,7 @@ else
     source "${DECISIONLIFT_EXECUTION_ROOT:-${VSC_DATA:?}/DecisionLift}/scripts/slurm/_execution_checkout.sh"
 fi
 export DECISIONLIFT_PHASE=feature_creation
-export DECISIONLIFT_STAGING_ROOT=${DECISIONLIFT_PROJECT_ROOT:?Select the allocated durable PROJECT root}
+export DECISIONLIFT_STAGING_ROOT="${DECISIONLIFT_PROJECT_ROOT:?Select the allocated durable PROJECT root}"
 export DECISIONLIFT_DURABLE_ROOT="$DECISIONLIFT_STAGING_ROOT"
 export DECISIONLIFT_RUNTIME_PROFILE=blackwell-cu130
 export DECISIONLIFT_CONDA_ENV=DecisionLift
@@ -85,7 +85,8 @@ with (
     assert target.get(request('intern'), kind='verified_response') == response()
     warmed = work / 'warm.sqlite3'
     _provider_cache(target.path, warmed, 'intern')
-    with sqlite3.connect(warmed) as db:
+    from contextlib import closing
+    with closing(sqlite3.connect(warmed)) as db:
         assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
         assert db.execute('SELECT COUNT(*) FROM responses').fetchone()[0] == 1
     assert source.path.exists()

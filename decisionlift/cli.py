@@ -148,6 +148,8 @@ def _auth(args) -> int:
             raise SystemExit("Use auth --init by itself")
         try:
             print(keys.init_file(providers))
+        except keys.CredentialFormatError as exc:
+            raise SystemExit(str(exc)) from None
         except FileExistsError:
             raise SystemExit("Credentials already exist. Nothing was overwritten.") from None
         return 0
@@ -199,6 +201,13 @@ def _list(args) -> int:
 
 
 # -- run: evaluation entry points and per-component cells ------------------------------------
+def _campaign_cohort(suite, name):
+    resolve = getattr(suite, "cohort_key", None)
+    if callable(resolve):
+        return resolve(name)
+    return name or getattr(suite, "campaign_cohort", "registered")
+
+
 def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | None = None, *,
                cohort=None, unavailable=None) -> list[dict]:
     """Every (evaluation, dataset) cell of one component in a suite, with its record status.
@@ -240,7 +249,7 @@ def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | No
             panel = getattr(spec, "cohort_cells", None)
             if callable(panel):
                 if panel not in panels:
-                    panels[panel] = panel(cohort or suite.campaign_cohort)
+                    panels[panel] = panel(_campaign_cohort(suite, cohort))
                 datasets = [d for d in datasets if any((name, owner, d) in panels[panel] for owner in owners)]
         except StudyConfigurationMissing as exc:
             if unavailable is None:
@@ -375,12 +384,16 @@ def _run(args) -> int:
     if suite and args.evaluation not in (*suite.evaluations, *suite.gates):
         raise SystemExit(f"{args.evaluation} is outside suite {suite.name}")
     benchmark = bool(matches) and callable(getattr(evaluation, "cohort_cells", None))
+    extra = list(args.rest)
+    options = {}
+    if benchmark:
+        scope = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+        scope.add_argument("--cohort")
+        selection, extra = scope.parse_known_args(extra)
+        cohort = _campaign_cohort(suite, selection.cohort)
+        options["cohort"] = cohort
+        extra.extend(("--cohort", cohort))
     if args.plan or not entries:
-        options = {}
-        if benchmark:
-            scope = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-            scope.add_argument("--cohort", default=getattr(suite, "campaign_cohort", "registered"))
-            options["cohort"] = scope.parse_known_args(args.rest)[0].cohort
         plan = dict(evaluation.plan(**options))
         if suite:
             datasets = set(suite.datasets)
@@ -391,14 +404,10 @@ def _run(args) -> int:
             plan["suite"] = suite.name
         print(json.dumps({**plan, "entry_points": list(entries)}, indent=1, default=str))
         return 0
-    extra = list(args.rest)
     if suite and getattr(evaluation, "accepts_suite_argument", False):
         extra.extend(("--suite", suite.name))
     elif suite and suite.name != suites.DEFAULT:
         raise SystemExit("Use --component for a suite-scoped execution of this entry point")
-    if benchmark and not any(
-            x == "--cohort" or x.startswith("--cohort=") for x in extra):
-        extra.extend(("--cohort", getattr(suite, "campaign_cohort", "registered")))
     command = [sys.executable, "-m", matches[0], *getattr(evaluation, "entry_args", ()), *extra]
     options = {}
     if roots := registry.include_paths():
@@ -630,7 +639,7 @@ def _stage_hub(args) -> int:
                                           json.loads((bundle / "summaries" / "sources.json").read_bytes()))
             if not all(row["approved"] for row in checked):
                 raise ValueError("The reviewed release changed during staging")
-            with (release / "dataset" / "README.md").open("a", encoding="utf-8") as card:
+            with (release / "dataset" / "README.md").open("a", encoding="utf-8", newline="\n") as card:
                 for dataset, entry in distribution.register(suite).items():
                     if dataset in suite.datasets:
                         approved = entry["approval"]

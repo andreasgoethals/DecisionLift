@@ -21,6 +21,7 @@ from typing import Any
 
 from decisionlift.core.registry import checkpoint_pins
 from decisionlift.core.utils import paths
+from decisionlift.core.utils.files import atomic_output
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.features.questions.provider import QUESTION_ID, semantic_question
@@ -126,9 +127,8 @@ def stage_tokenizers(providers=SELF_HOSTED):
                     if len(data) > 40 * 1024 * 1024:
                         raise ValueError("Unexpectedly large tokenizer/source asset")
                     path.parent.mkdir(parents=True, exist_ok=True)
-                    tmp = path.with_suffix(path.suffix + ".partial")
-                    tmp.write_bytes(data)
-                    tmp.replace(path)
+                    with atomic_output(path) as tmp:
+                        tmp.write_bytes(data)
                 records[name] = dict(url=url, sha256=file_sha256(path), bytes=path.stat().st_size)
             identity = dict(provider=provider, revision=PINS[provider], files=records)
             manifest = folder / "manifest.json"

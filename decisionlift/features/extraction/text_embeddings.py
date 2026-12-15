@@ -25,6 +25,7 @@ from decisionlift.core.registry import load_catalog, load_dataset, selected_entr
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.events import append_event
+from decisionlift.core.utils.files import atomic_output
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import (
     canonical_json,
@@ -602,16 +603,15 @@ def merge(source, destination):
     destination.parent.mkdir(parents=True, exist_ok=True)
     with file_lock(destination.with_suffix(".lock")):
         if not destination.exists():
-            temporary = destination.with_suffix(".partial")
-            with (
-                closing(_connect(source, readonly=True)) as incoming,
-                closing(_connect(temporary)) as target,
-            ):
-                incoming.backup(target)
-                with target:
-                    _seal_complete_union(target, recipe)
-            validate(temporary)
-            temporary.replace(destination)
+            with atomic_output(destination) as temporary:
+                with (
+                    closing(_connect(source, readonly=True)) as incoming,
+                    closing(_connect(temporary)) as target,
+                ):
+                    incoming.backup(target)
+                    with target:
+                        _seal_complete_union(target, recipe)
+                validate(temporary)
             return {"dataset_id": recipe["dataset_id"], "status": "copied"}
         if validate(destination) != recipe:
             raise ValueError("Embedding recipes conflict")

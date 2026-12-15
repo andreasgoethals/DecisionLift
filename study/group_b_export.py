@@ -1,7 +1,7 @@
-"""Group B: one compact, checksummed ZIP per experiment (B1-B6), built on a Mindwell CPU job.
+"""Group B: one compact, checksummed ZIP per experiment (B1-B6), built with a CPU job.
 
 Follows the Group A pattern (`study_export`): fold records, predictions and row-level data stay
-on VSC PROJECT; `python -m study.group_b_export --study B1` (Slurm:
+in the private result store; `python -m study.group_b_export --study B1` (Slurm:
 `scripts/slurm/B_export.slurm B1`) writes one ZIP of Parquet tables plus
 `manifest.json` (member SHA-256 values and a receipt; refused above 150 MB). The owner copies
 only that ZIP to the same relative path under the local `output/`; each notebook reads
@@ -184,6 +184,8 @@ def collect_folds(phases, *, metrics=None, cohort=None, providers=None, workers=
                                         "n_train", "metric", "value", *(["commit"] if with_commits else [])])
     if frame.empty:
         return frame
+    if frame.duplicated(["phase", "recipe_id", "metric", "outer_fold"]).any():
+        raise ValueError("Duplicate metric for one outer fold of the same arm")
     by_recipe = frame.groupby(["phase", "recipe_id", "metric"], dropna=False).outer_fold
     frame = frame[by_recipe.transform("nunique").eq(5) & by_recipe.transform("size").eq(5)].copy()
     keys = [c for c in RECIPE_COLUMNS if c != "outer_fold"]
@@ -209,7 +211,7 @@ def coverage(folds, phases, *, cohort=None) -> pd.DataFrame:
     folds = folds[folds.provider.isna() | folds.provider.isin(providers)]
     keys = [c for c in RECIPE_COLUMNS if c != "outer_fold"]
     counts = folds.groupby(keys, dropna=False, observed=True).outer_fold.nunique()
-    done = (counts[counts.eq(5)].reset_index().groupby(["phase", "model_id"]).size()
+    done = (counts[counts.eq(5)].reset_index().groupby(["phase", "model_id"], observed=True).size()
             .rename("complete_arms").reset_index())
     return planned.merge(done, on=["phase", "model_id"], how="left").fillna({"complete_arms": 0})
 

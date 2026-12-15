@@ -219,8 +219,11 @@ def cost_table(records, config: dict) -> pd.DataFrame:
         if record.evaluation != config.get("evaluation") or record.dataset.name != store.ALL_DATASETS:
             continue
         # A failed run can still consume resources. Only publish rates for successful arms.
-        found = {c.arm: c for c in record.configurations if c.status == "ok"}
-        compute = found.get(config.get("arm"))
+        candidates = [c for c in record.configurations if c.status == "ok" and c.arm == config.get("arm")
+                      and all(getattr(c, k) == config[k] for k in ("predictor", "feature_set") if k in config)]
+        if len(candidates) > 1:
+            raise ValueError(f"Ambiguous cost arm for {record.component.name}. Specify the configuration in the suite.")
+        compute = next(iter(candidates), None)
         metrics = compute.metrics if compute else {}
         rows.append({"component": record.component.name, "kind": record.component.kind,
                      "gpu_seconds": record.cost.gpu_seconds, "requests": record.cost.requests,

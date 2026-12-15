@@ -51,7 +51,7 @@ class AccountCreditError(RuntimeError):
 
     CODES = frozenset({
         "insufficient_credits", "insufficient_balance", "credit_balance_exhausted",
-        "credits_exhausted", "out_of_credits", "payment_required",
+        "credits_exhausted", "out_of_credits", "payment_required", "insufficient_quota",
     })
 
     def __init__(self, *, http_status=None, code=None):
@@ -158,12 +158,15 @@ class RateGate:
         self.lock, self.next_start = Lock(), 0.0
 
     def acquire(self):
-        with self.lock:
-            now = self.clock()
-            delay = max(0.0, self.next_start - now)
-            if delay:
-                self.sleep(delay)
-            self.next_start = self.clock() + self.interval
+        while True:
+            with self.lock:
+                now = self.clock()
+                delay = self.next_start - now
+                if delay <= 0:
+                    self.next_start = now + self.interval
+                    return
+            # A different worker can extend Retry-After while we wait.
+            self.sleep(delay)
 
     def defer(self, seconds):
         """Share server backoff across workers instead of each continuing to dispatch."""
@@ -492,17 +495,16 @@ class DatasetExtractor:
                     item_keys=[request.cache_key], seconds=time.perf_counter() - started,
                     error_type=type(exc).__name__,
                 )
-                if attempt + 1 < self.limits.max_attempts:
-                    delay = min(
-                        self.limits.backoff_max_seconds,
-                        self.limits.backoff_initial_seconds * 2**attempt,
-                    )
-                    if exc.retry_after_seconds is not None:
-                        delay = max(delay, exc.retry_after_seconds)
-                    if callable(getattr(self.gate, "defer", None)):
-                        self.gate.defer(delay)
-                    else:
-                        self.sleep(delay)
+                delay = min(
+                    self.limits.backoff_max_seconds,
+                    self.limits.backoff_initial_seconds * 2**attempt,
+                )
+                if exc.retry_after_seconds is not None:
+                    delay = max(delay, exc.retry_after_seconds)
+                if callable(getattr(self.gate, "defer", None)):
+                    self.gate.defer(delay)
+                elif attempt + 1 < self.limits.max_attempts:
+                    self.sleep(delay)
                 continue
             except Exception as exc:
                 if started is None:

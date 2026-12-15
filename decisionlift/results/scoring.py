@@ -27,6 +27,7 @@ from decisionlift.results.schema import (
     DatasetRef,
     Provenance,
     ScoreRecord,
+    hardware_names,
 )
 
 HEADLINE_METRICS = {"binary_classification": "roc_auc", "multiclass_classification": "roc_auc_ovr_macro",
@@ -231,7 +232,7 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
             evaluation=evaluation, evaluation_version=evaluation_version, suite=suite,
             component=Component(kind=kinds.pop(), name=component, revision=str(revisions.get(component, "unknown"))),
             dataset=DatasetRef(name=dataset, revision=str(dataset_revisions.get(dataset, "unknown"))),
-            configurations=tuple(built), cost=Cost(hardware=", ".join(devices) or None, **times),
+            configurations=tuple(built), cost=Cost(hardware=hardware_names(*devices), **times),
             provenance=Provenance(commit=commit, versions=record_versions, created=created, dirty=dirty,
                                   job_ids=jobs, artifact_checksums=checksums)))
     return records

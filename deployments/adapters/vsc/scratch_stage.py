@@ -374,7 +374,18 @@ def _publish_stores(durable, work, *, periodic=False, dataset_id=None,
                     with tempfile.TemporaryDirectory(prefix=".publish-", dir=temporary_root) as temporary:
                         copied = Path(temporary) / relative
                         copied.parent.mkdir(parents=True, exist_ok=True)
-                        if source.suffix == ".sqlite3":
+                        if source.suffix == ".sqlite3" and "evaluation" in relative.parts:
+                            from decisionlift.evaluations.common.predictions import _gate
+
+                            try:
+                                with _gate(source, timeout=0 if periodic else LOCK_WAIT_SECONDS):
+                                    snapshot(source, copied)
+                            except TimeoutError:
+                                if not periodic:
+                                    raise
+                                counts["busy_skipped"] += 1
+                                continue
+                        elif source.suffix == ".sqlite3":
                             snapshot(source, copied)
                         else:
                             shutil.copyfile(source, copied)
@@ -1131,11 +1142,13 @@ def stage(runtime, *, datasets=None):
                     merge(snapshot(source, Path(temp) / source.name), destination)
                 files[relative.as_posix()] = file_sha256(destination)
             elif source.suffix == ".sqlite3" and "evaluation" in relative.parts:
-                from decisionlift.evaluations.common.predictions import merge
+                from decisionlift.evaluations.common.predictions import _gate, merge
 
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 with tempfile.TemporaryDirectory(prefix=".merge-", dir=destination.parent) as temp:
-                    merge(snapshot(source, Path(temp) / source.name), destination)
+                    with _gate(source):
+                        copied = snapshot(source, Path(temp) / source.name)
+                    merge(copied, destination)
                 files[relative.as_posix()] = file_sha256(destination)
             else:
                 # Token receipts bind the exact prepared-input file bytes. SQLite
@@ -1243,6 +1256,7 @@ def run(runtime, command):
             process.terminate()
 
         previous = signal.signal(signal.SIGTERM, terminate)
+        code = None
         try:
             code = process.wait()
         finally:

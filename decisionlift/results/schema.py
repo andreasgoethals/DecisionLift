@@ -65,6 +65,12 @@ class Configuration:
         return (self.arm, self.predictor, self.feature_set)
 
 
+def hardware_names(*values):
+    """Stable set of device labels across sharded and single-pass scoring."""
+    labels = {part.strip() for value in values if value for part in value.split(",") if part.strip()}
+    return ", ".join(sorted(labels)) or None
+
+
 @dataclass(frozen=True)
 class Cost:
     gpu_seconds: float | None = None
@@ -200,8 +206,7 @@ class ScoreRecord:
                                 job_ids=jobs, artifact_checksums=checksums)
         cost = Cost(**{k: _add(getattr(self.cost, k), getattr(other.cost, k))
                        for k in ("gpu_seconds", "requests", "tokens", "wall_seconds", "cpu_seconds")},
-                    hardware=self.cost.hardware if self.cost.hardware == other.cost.hardware
-                    else ",".join(sorted({h for h in (self.cost.hardware, other.cost.hardware) if h})) or None)
+                    hardware=hardware_names(self.cost.hardware, other.cost.hardware))
         overlap = {c.key for c in self.configurations} & {c.key for c in other.configurations}
         if overlap:
             mine = {c.key for c in self.configurations}
@@ -210,6 +215,9 @@ class ScoreRecord:
                 combined = {}
                 for name in vars(self.cost):
                     left, right = getattr(self.cost, name), getattr(other.cost, name)
+                    if name == "hardware" and hardware_names(left) == hardware_names(right):
+                        combined[name] = left
+                        continue
                     if left is not None and right is not None and left != right:
                         raise MergeError(f"Conflicting {name} for the same configurations")
                     combined[name] = left if left is not None else right

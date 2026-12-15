@@ -43,7 +43,8 @@ def network_probe(timeout: float = 15) -> dict:
             with opener.open(request, timeout=timeout) as response:
                 status = response.status
         except urllib.error.HTTPError as exc:
-            status = exc.code
+            with exc:
+                status = exc.code
         result.update(
             https_status=status, reachable=status in {200, 204, 400, 401, 403, 404, 405, 422, 429}
         )
