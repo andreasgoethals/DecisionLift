@@ -273,7 +273,10 @@ def _raw_receipts(roster, datasets=None):
                 (score is None or not np.isclose(score, 1 - aligned / original, rtol=1e-12, atol=1e-12))):
             raise ValueError(f"{path}: inconsistent meaning-following score")
         if (dataset, provider) in seen:
-            raise ValueError(f"Several completed meaning reversals for {provider}/{dataset}")
+            raise ValueError(
+                f"Several completed meaning reversals for {provider}/{dataset}. "
+                "Use a separate output root for each replay protocol."
+            )
         seen.add((dataset, provider))
         yield path, body
 
@@ -449,10 +452,11 @@ def _expected_swaps(dataset, source, sample, kind):
     return expected
 
 
-def _archive_summary(deviations, settings):
+def _archive_summary(deviations, settings, design):
     tolerance = load_yaml("0/gpu_contracts")["batch_probability_tolerance"]
     return dict(checked=len(deviations), exact=sum(d == 0 for d in deviations), extraction_settings=settings,
-                max_abs_difference=max(deviations), tolerance=tolerance, above_tolerance=sum(d > tolerance for d in deviations))
+                max_abs_difference=max(deviations), tolerance=tolerance, above_tolerance=sum(
+                    not replay_evidence.within_tolerance(d, tolerance, design) for d in deviations))
 
 
 def _qualifying_pilots(cfg, provider, design, sources):
@@ -465,6 +469,7 @@ def _qualifying_pilots(cfg, provider, design, sources):
             body = json.loads(file.read_bytes())
             tested = body["design"]
             if (tested.get("pilot") is not True or body.get("completed") is not True
+                    or tested.get("parity_rule") != design.get("parity_rule")
                     or any(tested.get(k) != design[k] for k in ("settings", "experiment_code", "config", "provider"))
                     or tested.get("source") != prior["design"]["source"] or tested.get("dataset") != dataset):
                 continue
@@ -489,7 +494,7 @@ def _qualifying_pilots(cfg, provider, design, sources):
             observed = _verified_pairs(store, expected, body["decision_settings"], body["question_kind"],
                                        contexts, original_inputs, jobs=jobs, swaps=swaps, deviations=deviations)
             if (summarize(observed) != body["summary"] or sorted(jobs) != body["native_jobs"]
-                    or comparison != _archive_summary(deviations, comparison["extraction_settings"])):
+                    or comparison != _archive_summary(deviations, comparison["extraction_settings"], tested)):
                 raise ValueError(f"{dataset}: native pilot summary differs from its paired measurements")
             if dataset in passed:
                 raise ValueError(f"{dataset}: multiple eligible meaning-swap pilots")
@@ -621,6 +626,7 @@ def run(dataset, provider, *, pilot, client=None):
         settings=digest(client.settings),
         source=identity,
         experiment_code=experiment_code(),
+        parity_rule=replay_evidence.PARITY_RULE,
         sample=digest(trials),
         pilot=pilot,
         config=digest(identity_view(cfg)),
@@ -678,7 +684,7 @@ def run(dataset, provider, *, pilot, client=None):
         receipt = store.with_suffix(".json")
         if pilot:
             receipt = paths.manifests_dir("A0") / RESULT_KIND / dataset / provider / receipt.name
-        comparison = _archive_summary(deviations, archive.fingerprint)
+        comparison = _archive_summary(deviations, archive.fingerprint, design)
         body = dict(
             design=design,
             decision_settings=client.settings,
@@ -704,7 +710,7 @@ def _validate_scientific(path, body, old_sources, old_checksum, pilots, frozen):
     dataset, provider = design["dataset"], design["provider"]
     prior, old_store, evidence = _admitted_a2_run(old_sources, dataset, provider, design["settings"])
     sample = {int(n): t for n, t in body["sample"].items()}
-    key = (provider, design["settings"])
+    key = (provider, design["settings"], design.get("parity_rule"), design["experiment_code"], design["config"])
     if key not in pilots:
         pilots[key] = _qualifying_pilots(config(), provider, design, old_sources)
     store = path.with_suffix(".sqlite3")
@@ -724,7 +730,7 @@ def _validate_scientific(path, body, old_sources, old_checksum, pilots, frozen):
                               _a2_controls(old_store, prior, sample), jobs=jobs, swaps=frozen[sample_identity],
                               deviations=deviations)
     if (summarize(effects) != body["summary"] or sorted(jobs) != body["native_jobs"]
-            or archive != _archive_summary(deviations, archive["extraction_settings"])):
+            or archive != _archive_summary(deviations, archive["extraction_settings"], design)):
         raise ValueError(f"{provider}/{dataset}: summary or job IDs differ from native measurements")
 
 

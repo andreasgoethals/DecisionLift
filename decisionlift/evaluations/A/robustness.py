@@ -307,6 +307,9 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
         pilot=pilot,
         config=digest(identity_view(cfg)),
     )
+    if not hosted:
+        # A hosted replay has no archive comparison and may resume a paid ledger.
+        design["parity_rule"] = replay_evidence.PARITY_RULE
     if archive_audit:
         # Capture the registered paired measurements while investigating drift. The
         # primary exporter and the A0 review only consume their own stores and receipts.
@@ -346,6 +349,8 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
                     and receipt.get("completed") is True
                     and tested.get("source") == frozen_id
                     and tested.get("wording") == digest(catalogue()[dataset_id])
+                    and (hosted or (tested.get("parity_rule") == design["parity_rule"]
+                                    and tested.get("parity_tolerance") == design["parity_tolerance"]))
                     and all(
                         tested.get(k) == design[k]
                         for k in ("settings", "experiment_code", "config", "provider")
@@ -476,7 +481,9 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
                         if archive is not None:
                             deviation = archive.compare(record, result)
                             deviations.append(deviation)
-                            if not pilot and deviation > design["parity_tolerance"]:
+                            if not pilot and not replay_evidence.within_tolerance(
+                                deviation, design["parity_tolerance"], design
+                            ):
                                 raise ValueError("Original replay exceeds the registered extraction parity tolerance")
                     label = (variant, result["status"])
                     counts[label] = counts.get(label, 0) + 1
@@ -520,11 +527,14 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
             comparison = dict(extraction_settings=archive.fingerprint, changed_settings=archive.changes,
                               checked=len(deviations), exact=sum(d == 0 for d in deviations),
                               max_abs_difference=max(deviations),
-                              passed=len(deviations) == len(trials) and max(deviations) <= design["parity_tolerance"])
+                              passed=len(deviations) == len(trials) and replay_evidence.within_tolerance(
+                                  max(deviations), design["parity_tolerance"], design))
         if archive_audit:
             if comparison is None or comparison["checked"] != len(trials):
                 raise ValueError("Every sampled original must be compared with the extraction archive")
-            comparison["above_tolerance"] = sum(d > design["parity_tolerance"] for d in deviations)
+            comparison["above_tolerance"] = sum(
+                not replay_evidence.within_tolerance(d, design["parity_tolerance"], design) for d in deviations
+            )
         return write_json(
             receipt,
             dict(

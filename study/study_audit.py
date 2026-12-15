@@ -525,9 +525,9 @@ def _a0_replay_cells(tables, roster, datasets):
 
 
 def meaning_pilot_coverage(roster, sources):
-    """Count current pilot receipts whose paired store and original runtime are available."""
+    """Count one pilot protocol per provider, preferring current evidence when available."""
     from decisionlift.api import digest, file_sha256, identity_view
-    from decisionlift.evaluations.A import meaning_swap
+    from decisionlift.evaluations.A import meaning_swap, replay_evidence
 
     cfg = meaning_swap.config()
     expected = {(dataset, provider) for dataset in cfg["qualifying_datasets"] for provider in roster}
@@ -536,6 +536,7 @@ def meaning_pilot_coverage(roster, sources):
         return covered, expected
     settings = sources.set_index(["dataset", "provider"], verify_integrity=True).settings_sha256
     config_hash = digest(identity_view(cfg))
+    legacy = set()
     for dataset, provider in sorted(expected.intersection(settings.index)):
         receipts = paths.manifests_dir("A0") / meaning_swap.RESULT_KIND / dataset / provider
         for path in receipts.glob("*.json"):
@@ -555,9 +556,14 @@ def meaning_pilot_coverage(roster, sources):
             store = paths.results_dir(meaning_swap.RESULT_KIND, dataset, provider, phase="A0") / path.with_suffix(".sqlite3").name
             if not store.is_file():
                 continue
-            if file_sha256(store) != body["store_sha256"] or (dataset, provider) in covered:
+            if "parity_rule" in design and design["parity_rule"] != replay_evidence.PARITY_RULE:
+                raise ValueError(f"{dataset}/{provider}: unknown archive parity rule")
+            panel = covered if "parity_rule" in design else legacy
+            if file_sha256(store) != body["store_sha256"] or (dataset, provider) in panel:
                 raise ValueError(f"{dataset}/{provider}: conflicting answer-meaning pilot evidence")
-            covered.add((dataset, provider))
+            panel.add((dataset, provider))
+    current_providers = {provider for _, provider in covered}
+    covered.update((dataset, provider) for dataset, provider in legacy if provider not in current_providers)
     return covered, expected
 
 

@@ -23,6 +23,7 @@ import json
 import numpy as np
 import pandas as pd
 
+from decisionlift.evaluations.A import replay_evidence
 from decisionlift.evaluations.A.robustness import variant_factors
 
 N_BOOT = 2000
@@ -47,7 +48,8 @@ def replay_pilot_table(receipts):
             checked, exact = comparison["checked"], comparison["exact"]
             if (type(checked) is not int or type(exact) is not int or not 0 <= exact <= checked <= len(sample)
                     or delta is None or not np.isfinite(delta) or not 0 <= delta <= 1
-                    or comparison.get("passed") is not (checked == len(sample) and delta <= design["parity_tolerance"])):
+                    or comparison.get("passed") is not (checked == len(sample) and replay_evidence.within_tolerance(
+                        delta, design["parity_tolerance"], design))):
                 raise ValueError(f"Inconsistent archived probability comparison in {path.name}")
         rows.append({"provider": design["provider"], "dataset": design["dataset"], "receipt": path.stem,
                      "experiment code": design["experiment_code"], "configuration": design["config"],

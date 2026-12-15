@@ -188,8 +188,14 @@ def test_meaning_pilot_coverage_requires_the_selected_runtime_and_matching_store
     covered, expected = meaning_pilot_coverage([provider], sources)
     assert covered == {(dataset, provider)} and len(expected) == len(cfg["qualifying_datasets"])
     assert not meaning_pilot_coverage([provider], sources.assign(settings_sha256="earlier"))[0]
+    new = {**design, "parity_rule": meaning_swap.replay_evidence.PARITY_RULE}
+    receipt = json.loads((folder / (digest(design) + ".json")).read_bytes())
+    store.with_name(digest(new) + ".sqlite3").write_bytes(store.read_bytes())
+    (folder / (digest(new) + ".json")).write_text(json.dumps({**receipt, "design": new}), encoding="utf-8")
+    assert meaning_pilot_coverage([provider], sources)[0] == covered
     store.write_bytes(b"changed")
     with pytest.raises(ValueError, match="conflicting"):
         meaning_pilot_coverage([provider], sources)
     store.unlink()
+    store.with_name(digest(new) + ".sqlite3").unlink()
     assert not meaning_pilot_coverage([provider], sources)[0]

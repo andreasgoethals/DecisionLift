@@ -15,6 +15,25 @@ from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import digest
 from decisionlift.features.stores.inputs import prepared_request
 
+PARITY_RULE = "probability-ulp-v1"
+
+
+def within_tolerance(deviation, tolerance, design):
+    """Keep archived strict comparisons reproducible and count a boundary as a tie.
+
+    Both operands are probabilities. Subtraction, complementing a binary probability
+    and simplex normalisation can move a boundary a few binary64 steps at unit scale.
+    Preserve the raw difference. An explicit zero tolerance still requires equality.
+    """
+    rule = design.get("parity_rule")
+    if "parity_rule" in design and rule != PARITY_RULE:
+        raise ValueError(f"Unknown archive parity rule: {rule!r}")
+    if not (0 <= deviation <= 1 and 0 <= tolerance <= 1):
+        return False
+    if rule is None or tolerance == 0:
+        return deviation <= tolerance
+    return deviation <= tolerance + 4 * math.ulp(1.0)
+
 
 def _readonly(path):
     return closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True))
@@ -126,7 +145,7 @@ def native_pilot_matches(report, extraction, tolerance):
             and bridge.get("extraction_settings") == extraction and bridge.get("passed") is True
             and type(bridge.get("checked")) is int and bridge["checked"] == len(sample)
             and type(difference) in (float, int) and math.isfinite(difference)
-            and 0 <= difference <= tolerance)
+            and within_tolerance(difference, tolerance, design))
 
 
 def approved_pilots(approval_file, provider, design, expected, old_settings):
@@ -142,6 +161,8 @@ def approved_pilots(approval_file, provider, design, expected, old_settings):
         if ds not in expected or tested.get("provider") != provider:
             continue
         if (tested.get("pilot") is not True or report.get("completed") is not True
+                or tested.get("parity_rule") != design.get("parity_rule")
+                or tested.get("parity_tolerance") != design["parity_tolerance"]
                 or any(tested.get(k) != design[k] for k in ("settings", "config", "experiment_code"))
                 or (tested.get("source"), tested.get("wording")) != expected[ds][:2]
                 or not native_pilot_matches(report, expected[ds][2], design["parity_tolerance"])):

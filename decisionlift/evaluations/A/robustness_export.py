@@ -135,13 +135,15 @@ def _selected_runs(root, *, roster, release_evidence):
             status = "other_release"
         elif design.get("a0_review_sha256") or (known_hash and known_hash != fingerprint):
             status = "different_settings"
+            from decisionlift.evaluations.A import replay_evidence
+
             bridge = body.get("extraction_comparison") or {}
             if (design.get("extraction_settings") == known_hash and design.get("a0_review_sha256")
                     and bridge.get("extraction_settings") == known_hash and bridge.get("passed") is True
                     and bridge.get("checked", 0) > 0 and bridge["checked"] == len(body.get("sample", {}))
-                    and bridge["max_abs_difference"] <= design["parity_tolerance"]):
+                    and replay_evidence.within_tolerance(
+                        bridge["max_abs_difference"], design["parity_tolerance"], design)):
                 from decisionlift.core.utils.structure import recorded_output_path
-                from decisionlift.evaluations.A import replay_evidence
 
                 approval = recorded_output_path(body["a0_review"])
                 if file_sha256(approval) != design["a0_review_sha256"]:

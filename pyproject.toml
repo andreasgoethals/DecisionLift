@@ -100,7 +100,10 @@ Template = "https://github.com/andreasgoethals/0.-Template"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["decisionlift*"]
-exclude = ["tfm-library*", "vsc-library*", "dm-library*", "notebooks*", "data*", "output*", "checkpoints*", "docs*", "decisionlift.datasets.upstream*"]
+exclude = [
+    "tfm-library*", "vsc-library*", "dm-library*", "notebooks*", "data*", "output*",
+    "checkpoints*", "docs*", "decisionlift.datasets.upstream*", "decisionlift.platform.vsc*",
+]
 
 [tool.setuptools.package-data]
 "decisionlift.models.encoders.vendor" = ["LICENSE", "SOURCE.json"]

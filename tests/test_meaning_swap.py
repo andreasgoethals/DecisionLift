@@ -161,6 +161,30 @@ def test_completion_flag_cannot_qualify_an_unmeasured_pilot(tmp_path, monkeypatc
                dict(completed=True, design=pilot, sample={}))
     with pytest.raises(ValueError, match="inconsistent A0"):
         ms._qualifying_pilots(cfg, "m", design, None)
+    # A legacy pilot cannot qualify a current run, even with identical model settings.
+    with pytest.raises(ValueError, match="matching native"):
+        ms._qualifying_pilots(cfg, "m", dict(design, parity_rule=ms.replay_evidence.PARITY_RULE), None)
+
+
+def test_pilot_cache_separates_parity_rules(tmp_path, monkeypatch):
+    prior = {"sample": {"1": {"key": "x", "variants": ["original", "paraphrase_1"]}}}
+    monkeypatch.setattr(ms, "_admitted_a2_run", lambda *args: (prior, None, {}))
+    calls = []
+
+    def qualify(cfg, provider, design, sources):
+        calls.append(design.get("parity_rule"))
+        return {}
+
+    monkeypatch.setattr(ms, "_qualifying_pilots", qualify)
+    pilots = {}
+    design = dict(dataset="d", provider="m", settings="weights", config="c", experiment_code="v")
+    rule = ms.replay_evidence.PARITY_RULE
+    for run in (design, dict(design, parity_rule=rule), design):
+        # The sample is deliberately empty so validation stops after pilot selection.
+        body = {"design": run, "sample": {}, "extraction_comparison": {}}
+        with pytest.raises(ValueError, match="qualification differs"):
+            ms._validate_scientific(tmp_path / "r.json", body, None, "source", pilots, {})
+    assert calls == [None, rule]
 
 
 def test_interrupted_pair_replays_original_and_rejects_mixed_native_jobs(tmp_path, monkeypatch):

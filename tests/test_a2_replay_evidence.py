@@ -65,6 +65,27 @@ def test_archive_comparison_requires_the_actual_selected_request_and_token_seque
             **current["request_configuration"], "batch_size": 8}})
 
 
+def test_archive_tolerance_distinguishes_binary_roundoff_from_real_changes():
+    from decisionlift.evaluations.A.meaning_swap import _archive_summary
+
+    rule = {"parity_rule": evidence.PARITY_RULE}
+    delta = 0.501 - 0.500
+    assert delta > .001
+    assert evidence.within_tolerance(delta, .001, rule)
+    assert not evidence.within_tolerance(delta, .001, {})
+    assert not evidence.within_tolerance(.001 + 1e-14, .001, rule)
+    assert evidence.within_tolerance(0., 0., rule)
+    assert not evidence.within_tolerance(1e-18, 0., rule)
+    assert not evidence.within_tolerance(float("nan"), .001, rule)
+    with pytest.raises(ValueError, match="Unknown archive parity"):
+        evidence.within_tolerance(0., .001, {"parity_rule": "unreviewed"})
+    sample = [0., delta, .0011]
+    legacy = _archive_summary(sample, "source", {})
+    current = _archive_summary(sample, "source", rule)
+    assert legacy["above_tolerance"] == 2 and current["above_tolerance"] == 1
+    assert legacy == {**current, "above_tolerance": 2}
+
+
 def test_review_needs_all_three_pairs_and_in_tolerance_controls(tmp_path):
     expected = {f"D{i}": (f"bank{i}", f"wording{i}", "old") for i in range(3)}
     settings = {"provider": "liquid", "model": "M", "version": "v"}
@@ -83,6 +104,9 @@ def test_review_needs_all_three_pairs_and_in_tolerance_controls(tmp_path):
     approval = dict(stage="A0", accepted=True, reviewed_by="fixture", evidence=items)
     write_json(receipt, approval)
     evidence.approved_pilots(receipt, "liquid", design, expected, "old")
+    for revised in (dict(design, parity_rule=evidence.PARITY_RULE), dict(design, parity_tolerance=.002)):
+        with pytest.raises(ValueError, match="does not qualify"):
+            evidence.approved_pilots(receipt, "liquid", revised, expected, "old")
     with pytest.raises(ValueError, match="historical settings"):
         evidence.approved_pilots(receipt, "liquid", design, expected, "different")
     write_json(receipt, {**approval, "evidence": items[:-1]})

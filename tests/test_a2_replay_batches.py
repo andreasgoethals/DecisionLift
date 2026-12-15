@@ -56,12 +56,28 @@ def test_full_archive_audit_measures_drift_without_publishing_a2(preparation, tm
     receipt = robustness.run(ds, "strands", pilot=True, acceptance=None, client=client, archive_audit=True)
     data = json.loads(receipt.read_text())
     assert data["design"]["sample"] == digest(plan)
+    assert data["design"]["parity_rule"] == robustness.replay_evidence.PARITY_RULE
     assert sum(row["count"] for row in data["counts"]) == sum(len(v["variants"]) for v in plan.values())
     assert data["extraction_comparison"]["above_tolerance"] == len(plan)
     assert data["extraction_comparison"]["passed"] is False
     assert data["design"]["pilot"] and data["design"]["purpose"] == "strands_full_sample_archive_audit"
     assert receipt.is_relative_to(tmp_path / "A0" / "manifests" / "robustness_archive_audit")
     assert not (tmp_path / "A2").exists()
+
+
+def test_hosted_replay_keeps_its_pinned_design(monkeypatch):
+    class Started(Exception):
+        pass
+
+    def start(design):
+        assert design["observability"] == "outbound_request_body"
+        assert "parity_rule" not in design
+        raise Started
+
+    monkeypatch.setattr(robustness, "sample", lambda *args: ("frozen", {}, {}))
+    client = SimpleNamespace(hosted_replay=True, settings={}, input_signature=digest, start=start)
+    with pytest.raises(Started):
+        robustness.run("fixture", "jev", pilot=True, acceptance=None, client=client)
 
 
 def journal(root, settings, ds, groups, idx=1):
