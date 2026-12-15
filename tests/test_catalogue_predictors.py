@@ -163,6 +163,47 @@ def test_catalogue_contract_on_synthetic_data(name, task):
         assert np.allclose(proba.sum(axis=1), 1, atol=1e-5)
 
 
+@pytest.mark.parametrize("name", ["realmlp", "tabm"])
+def test_pytabkit_imputation_uses_only_training_rows_and_keeps_categories(monkeypatch, name):
+    from sklearn.base import BaseEstimator
+
+    from decisionlift.evaluations.common.predictors import PredictorAdapter
+
+    frames = []
+
+    class ObserveInputs(BaseEstimator):
+        def fit(self, x, y):
+            frames.append(x.copy())
+            self.fitted_ = True
+            return self
+
+        def predict(self, x):
+            frames.append(x.copy())
+            return np.zeros(len(x))
+
+    def build(**kwargs):
+        return ObserveInputs()
+
+    monkeypatch.setitem(sys.modules, "pytabkit", SimpleNamespace(RealMLP_TD_Regressor=build, TabM_D_Regressor=build))
+    metadata = SimpleNamespace(task_type="regression", classes=[], target="target", text_columns=[])
+    train = pd.DataFrame({"n": [2., np.nan, 4., 30.], "cat": ["a", None, "b", "a"], "empty": np.nan},
+                         index=[8, 3, 5, 1])
+    query = pd.DataFrame({"n": [np.nan, 500.], "cat": ["new", "a"], "empty": [8., np.nan]}, index=[4, 6])
+    settings = registry.predictor(name).runtime_settings
+    fitted = PredictorAdapter(name, metadata, settings).fit(train, pd.Series([1., 2., 3., 4.], index=train.index))
+    fitted.predict(query)
+    seen, predicted = frames
+    assert seen.index.equals(train.index) and predicted.index.equals(query.index)
+    assert seen["n"].tolist() == [2., 4., 4., 30.]
+    assert predicted["n"].tolist() == [4., 500.]
+    assert seen["empty"].tolist() == [0.] * 4 and predicted["empty"].tolist() == [8., 0.]
+    assert isinstance(seen["cat"].dtype, pd.CategoricalDtype)
+    assert seen["cat"].dtype == predicted["cat"].dtype
+    assert seen["cat"].isna().tolist() == [False, True, False, False]
+    assert predicted["cat"].isna().tolist() == [True, False]
+    assert pd.isna(train.at[3, "n"]) and pd.isna(query.at[4, "n"])
+
+
 def test_tabdpt_refuses_without_a_staged_checkpoint():
     settings = copy.deepcopy(registry.predictor("tabdpt").runtime_settings)
     with pytest.raises(ValueError, match="staged checkpoint"):

@@ -12,13 +12,33 @@ import importlib
 
 import numpy as np
 
-from decisionlift.models.predictors._spec import CATALOGUE_SEED
+from decisionlift.models.predictors._spec import CATALOGUE_SEED, common
 
 
 def runtime(packages: dict[str, str], *, device: str = "cpu", **extra) -> dict:
     """Library defaults with an explicit seed, device and thread count (no tuning)."""
     return {"packages": dict(packages), "seed": CATALOGUE_SEED, "device": device, "threads": 8,
             "parameters": {}, "checkpoints": {}, **extra}
+
+
+def pytabkit_estimator(family, task, settings):
+    """Impute continuous inputs within each fit. Keep categorical missingness native."""
+    from sklearn.compose import make_column_selector, make_column_transformer
+    from sklearn.impute import SimpleImputer
+    from sklearn.pipeline import make_pipeline
+
+    _, suffix, seed, device, params = common(task, settings)
+    cls = getattr(importlib.import_module("pytabkit"), family + "_" + suffix)
+    estimator = cls(device=device, random_state=seed, n_threads=settings["threads"], verbosity=0, **params)
+    # pytabkit 1.8 rejects continuous NaNs. An entirely missing training column
+    # gets a zero fallback and keeps its position among the numeric features.
+    numeric = SimpleImputer(strategy="median", keep_empty_features=True)
+    prepare = make_column_transformer(
+        (numeric, make_column_selector(dtype_include=np.number)),
+        remainder="passthrough",
+        verbose_feature_names_out=False,
+    ).set_output(transform="pandas")
+    return make_pipeline(prepare, estimator)
 
 
 class PositionalFrame:

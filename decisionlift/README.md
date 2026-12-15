@@ -44,7 +44,14 @@ The framework registers more components than the first study evaluates. The stud
 | `e5_small_v2`, `e5_large_v2`, `qwen3_embedding_0_6b` | frozen embedder | yes (B2) | features verified; Group B requires B0 review |
 | `e5_small_v2_tar` | label-trained encoder | yes (B3) | B0 review |
 
-Catalogue predictors install through their own extras and import their packages only when built: `xgboost` (`catalogue-xgboost`), `realmlp` and `tabm` (`catalogue-pytabkit`), `tabdpt` (`catalogue-tabdpt`); the forests need only the `evaluation` extra. Each declares its runtime pins in `runtime_settings`, which also determine its revision. TabDPT never downloads weights: supply a staged checkpoint path and SHA-256 per task in its runtime settings. The release environment identity omits every `catalogue-` extra.
+Catalogue predictors import optional packages only when built. Their pinned `runtime_settings` contribute to the predictor revision. The release environment identity omits every `catalogue-` extra.
+
+| Predictors | Install extra | Input handling |
+|---|---|---|
+| Random forest and extra trees | `evaluation` | Use training-fold category codes and native missing-value handling. |
+| XGBoost | `catalogue-xgboost` | Retain categorical columns and rename features by position. |
+| RealMLP and TabM | `catalogue-pytabkit` | Fill missing numeric values with the training-fold median, using zero for an entirely missing training column. Keep categorical missingness. |
+| TabDPT | `catalogue-tabdpt` | Supply the path and SHA-256 of each staged checkpoint. The adapter runs offline. |
 
 To use catalogue components, plan with the `registered` cohort, which adds every installed component of the required kind to the study roster, or restrict to one component:
 

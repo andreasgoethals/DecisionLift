@@ -6,16 +6,12 @@ model selection; that is the publisher's default recipe.
 
 from __future__ import annotations
 
-import importlib
-
-from decisionlift.models.predictors._catalogue import runtime
-from decisionlift.models.predictors._spec import UNQUALIFIED, PredictorPlugin, common
+from decisionlift.models.predictors._catalogue import pytabkit_estimator, runtime
+from decisionlift.models.predictors._spec import UNQUALIFIED, PredictorPlugin
 
 
 def build(task, settings, encoder, n_train):
-    classification, suffix, seed, device, params = common(task, settings)
-    cls = getattr(importlib.import_module("pytabkit"), "RealMLP_TD_" + suffix)
-    return cls(device=device, random_state=seed, n_threads=settings["threads"], verbosity=0, **params)
+    return pytabkit_estimator("RealMLP_TD", task, settings)
 
 
 PREDICTOR = PredictorPlugin(
