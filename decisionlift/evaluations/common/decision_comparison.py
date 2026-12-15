@@ -516,7 +516,7 @@ def analyze_group(groups: list[GroupFeatures], context: dict, cfg: dict, result:
                         "y": scalars[j, k],
                     },
                 )
-    roster_complete = set(names) == set(cfg["providers"])
+    roster_complete = set(names) == set(cfg.get("planned_providers", cfg["providers"]))
     if roster_complete or not cfg["require_complete_roster_for_consensus"]:
         add_loo_consensus(result, base, names, ps, present, hashes, tops, reference.task, cfg)
     if len(names) < 2 or (cfg["require_complete_roster_for_consensus"] and not roster_complete):
@@ -627,7 +627,7 @@ def compare_saved_features(cfg: dict, *, progress=print, workers=1) -> Compariso
             if all(set(inv.loc[inv.provider.eq(provider), "representation"])
                    >= set(options["representations"]) for inv in inventories.values())
         }
-    comparison_options = {**options, "providers": [
+    comparison_options = {**options, "planned_providers": options["providers"], "providers": [
         provider for provider in options["providers"] if provider in ready_providers
     ]}
     work = partial(_compare_dataset, options=options, comparison_options=comparison_options)

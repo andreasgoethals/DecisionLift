@@ -193,6 +193,8 @@ def test_each_gate_alone_blocks_transport(monkeypatch):
             cand["version"] = None
         elif gate == "live_extraction_enabled":
             cand["live_extraction"]["enabled"] = False
+        elif gate == "positive_finite_budget":
+            cand["live_extraction"]["campaign_spending_limit_usd"] = None
         elif gate == "dataset_allocations":
             cand["live_extraction"]["dataset_budget_allocations_usd"] = {}
         else:

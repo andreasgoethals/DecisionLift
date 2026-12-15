@@ -167,6 +167,10 @@ def test_response_release_extends_one_model_without_rewriting_the_first(tmp_path
         assert fetch.fetch_features(suite, target, repo="owner/toy", revision="a"*40, snapshot=snapshot,
                                     **selection) == 5
     assert len(list(target.rglob("*.parquet"))) == 2
+    from decisionlift.api import feature_inventory
+
+    inventory = feature_inventory(suite="toy", root=target, verify=True)
+    assert sorted(row["local_status"] for row in inventory) == ["absent"] * 3 + ["verified"]
     block = response_release.load_features(target / "toy" / index.name, target / "toy/artifacts/responses",
                                            **selection, data_identity="d", row_ids=["r"])
     assert block.loc["r", "p"] == .35
@@ -414,6 +418,25 @@ def test_publisher_sources_match_the_reviewed_git_snapshot(directory, expected):
         result.update(file.relative_to(root).as_posix().encode() + b"\0")
         result.update(hashlib.sha256(file.read_bytes().replace(b"\r\n", b"\n")).digest())
     assert result.hexdigest() == expected
+
+
+# Cache identities in these runtimes are stable across relocations. Separately guard
+# the implementation we reviewed. For numerical or prompt changes also version the
+# runtime identity before replacing the corresponding reviewed source hash here.
+@pytest.mark.parametrize(("filename", "expected"), [
+    ("arena.py", "69e49a13e0c928229e9a8596f5d012531bdd2b0445bdee983e02e599f308bed3"),
+    ("extended.py", "da8b93393c43c348ebf1428c6bdf0f73fff73f810dd29e526fad85f7fc763901"),
+    ("frontier.py", "0eb6e783f81231cacb97a18fc5ecded989f787ea8ff4770d449b6663ed354fcb"),
+    ("glide.py", "b3184d7b2abd8337b740f1fb4aa4a836aa0fb02fe2d3540f72d92afd41484fcf"),
+    ("liquid_lfm3.py", "201d5ec08c6510bd560dede0536cb2b9302535da82b2ecb61e4f903867b43d02"),
+    ("open.py", "ec1a2a7ca0c1cdbdeabfdd2ca95d2c001d42a59afc176afb8fde684522c0c8be"),
+    ("registry.py", "773fd633c906dba1fbca5f3b3a70fc76cd36433df4689cc381e74c6a582195f6"),
+])
+def test_reviewed_decision_runtime_source(filename, expected):
+    from decisionlift.core.provenance import source_hash
+
+    root = Path(__file__).resolve().parents[1] / "decisionlift/models/decision/runtimes"
+    assert source_hash(root / filename) == expected, "Review runtime and decide whether to version its cache identity"
 
 
 def test_default_reexecution_records_the_seed_and_slurm_receipts_can_be_chained(tmp_path):

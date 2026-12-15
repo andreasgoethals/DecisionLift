@@ -25,6 +25,23 @@ def decision_roster(cohort=None) -> list[str]:
     return cohort_record(cohort)["decision_roster"]
 
 
+def scientific_settings(settings):
+    """Retain the declared predictor recipe. Allocation caps live in the recorded fit settings."""
+    result = dict(settings)
+    result.pop("output_phase", None)
+    if "requested_threads" in result:
+        result["threads"] = result.pop("requested_threads")
+    return result
+
+
+def pairing_identity(recipe):
+    body = {key: recipe.get(key) for key in
+            ("data_identity", "task_schema_sha256", "protocol_versions", "estimator_settings")}
+    if body["estimator_settings"] is not None:
+        body["estimator_settings"] = scientific_settings(body["estimator_settings"])
+    return digest(body)
+
+
 def recipe_fields(recipe: dict) -> dict:
     rep = recipe.get("representation_recipe") or {}
     embedding = rep.get("embedding") or {}

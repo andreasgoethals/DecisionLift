@@ -208,9 +208,15 @@ def _install_locked(bundle, suite, root, force, members):
             temporary = Path(handle.name)
         try:
             shutil.copyfile(path, temporary)
-            atomic_replace(temporary, destination)
+            try:
+                atomic_replace(temporary, destination)
+            except PermissionError:
+                # The error gives the location of the complete, verified recovery file.
+                temporary = None
+                raise
         finally:
-            temporary.unlink(missing_ok=True)
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
     return len(files)
 
 
@@ -314,6 +320,33 @@ def fetch_features(suite, root: Path, *, component: str, dataset: str, represent
         blocks = bundle / "artifacts" / "responses"
         folder, _ = response_release._verified_block(suite.name, blocks, rows[0], doc.get("dataset_sha256"))
         return install(bundle.resolve(), suite.name, root, members=[index.resolve(), *folder.iterdir()])
+
+
+def fetch_summaries(suite, root: Path, *, revision=None, repo=None, force=False, snapshot=_snapshot) -> int:
+    """Download only the report tables and their inventories. No records, features or weights."""
+    from decisionlift.results import artifacts, summaries
+
+    repo = repo or (suite.hub or {}).get("dataset")
+    if not repo:
+        raise ValueError("Specify a published dataset ID with --repo")
+    artifacts._part(suite.name, "suite")
+    with tempfile.TemporaryDirectory(prefix="decisionlift-tables-") as temp:
+        local = Path(snapshot(repo, revision, [f"{suite.name}/summaries/**"], Path(temp)))
+        bundle = local / suite.name
+        folder = bundle / "summaries"
+        expected = {f"{t}.{suffix}" for t in summaries.TABLES for suffix in ("parquet", "csv")}
+        expected.update({"sources.json", artifacts.MANIFEST})
+        files = list(folder.iterdir())
+        if (bundle.is_symlink() or folder.is_symlink() or bundle.is_junction() or folder.is_junction()
+                or {p.name for p in files} != expected or any(p.is_symlink() or not p.is_file() for p in files)):
+            raise ValueError("Unexpected summary layout")
+        sources = summaries.load(suite.name, local)["_sources"]
+        if ((sources.get("suite"), sources.get("suite_version")) != (suite.name, suite.version)
+                or sources.get("records") != len(sources.get("record_sha256", {}))):
+            raise ValueError("Summary inventory does not match the selected release")
+        if summaries.stale_records(suite.name, root, sources):
+            raise ValueError("Local records differ from the release. Use a separate --root")
+        return install(bundle, suite.name, Path(root), force=force, members=files)
 
 
 def fetch(suite, root: Path, *, artifacts: bool = False, revision: str | None = None, repo: str | None = None,

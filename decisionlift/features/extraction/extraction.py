@@ -389,6 +389,7 @@ class DatasetExtractor:
 
     def _check_billing_bound(self, request, tokens):
         if tokens is not None and tokens > self.limits.max_billed_input_tokens:
+            self.account_stopped.set()
             self._update(request, "billing_bound_exceeded", error="BillingBoundViolation")
             raise RuntimeError("Verified billing-token bound was exceeded; stop extraction")
 
@@ -438,6 +439,7 @@ class DatasetExtractor:
             try:
                 response_features(request, response)
             except Exception as exc:
+                self.account_stopped.set()
                 return self._update(request, "invalid_response", error=type(exc).__name__)
             # Storage failures (locked/full store, identity conflict) are not model
             # failures: they propagate; the paid raw response stays saved for recovery.
@@ -521,6 +523,8 @@ class DatasetExtractor:
             release_evidence = getattr(response, "release_evidence", None)
             status = "release_unverified" if needs_catalog and not catalog_matches(settings, release_evidence) else "received"
             status = self._update(request, status, response=response, release_evidence=release_evidence)
+            if status in {"ambiguous_usage", "release_unverified"}:
+                self.account_stopped.set()
             self._observe_model("api_reply", response)
             # Preserve the paid raw response/accounting BEFORE writing optional timing evidence.
             self.timings.record("api_request", dataset_id=self.cache.dataset_id,
@@ -533,6 +537,7 @@ class DatasetExtractor:
             try:
                 response_features(request, response)
             except Exception as exc:
+                self.account_stopped.set()
                 return self._update(request, "invalid_response", error=type(exc).__name__)
             # Storage failures propagate (see recovery above); never "invalid_response".
             self.cache.put(request, response, kind="verified_response")

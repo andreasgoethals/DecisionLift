@@ -115,6 +115,9 @@ def test_mismatched_server_release_is_charged_recorded_and_never_reused(extracti
         **json.loads(request.settings_json), "model": "jev-1.15.0", "version": "1.15.0",
     }))
     assert upgraded.cache_key != request.cache_key
+    assert extractor.evaluate(upgraded) == "account_stopped" and client.calls == 1
+    # Simulate a reviewed restart for a separately pinned version.
+    extractor.account_stopped.clear()
     assert extractor.evaluate(upgraded) == "completed"
     assert extractor.evaluate(upgraded) == "cache_hit" and client.calls == 2
     assert extractor.observed_response_models() == [
@@ -519,4 +522,5 @@ def test_interrupted_billing_violation_is_still_refused_on_recovery(extraction, 
     with extractor.cache._connect() as db:
         status, spent, reserved = db.execute("SELECT status,spent_usd,reserved_usd FROM extraction_jobs").fetchone()
     assert status == "billing_bound_exceeded" and spent > 0 and reserved == 0
+    assert extractor.account_stopped.is_set()
     assert client.calls == 1 and extractor.cache.get(request, kind="verified_response") is None

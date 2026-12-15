@@ -164,7 +164,7 @@ PAGE = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DecisionLift results</title>
+<title>DecisionLift · Benchmark results</title>
 <style>
 :root { --bg:#ffffff; --fg:#1d2329; --muted:#5f6b76; --line:#d9e2e8; --panel:#f6f8fa; --accent:#2166ac; --front:#3d4248; }
 @media (prefers-color-scheme: dark) {
@@ -219,12 +219,16 @@ body { overflow-wrap:anywhere; }
   .plot { overflow-x:auto; }
   .plot svg { min-width:670px; }
 }
+__BOARD_CSS__
 </style>
 </head>
 <body>
 <header>
-  <h1>DecisionLift results</h1>
-  <div class="muted" id="subtitle"></div>
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M2 5h8v23H2zM13 13h7v15h-7zM23 3h7v25h-7z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M10 5h9l-5 5"/></svg>
+    <h1>DecisionLift</h1><div class="muted" id="subtitle"></div>
+    <a href="data/models.csv" download>Model revisions ↓</a>
+  </div>
   <div class="overview">
     <article><strong>GROUP A · BEHAVIOUR</strong><p>How do decision models respond to text?</p>
       <p class="muted" id="behaviour-coverage"></p></article>
@@ -234,6 +238,25 @@ body { overflow-wrap:anywhere; }
   <nav id="nav" aria-label="Results"></nav>
 </header>
 <main>
+  <section id="comparison">
+    <div class="heading"><h2>Model comparison</h2><span class="muted" id="match-count" aria-live="polite"></span></div>
+    <div class="tools"><input type="search" placeholder="Find a model" id="find" aria-label="Find a model">
+    <select id="coverage" aria-label="Filter by coverage">
+      <option value="all">All measured models</option><option value="measured">Complete meaning checks</option>
+      <option value="partial">Partial meaning checks</option><option value="utility">Ranked utility</option>
+    </select>
+    <a href="data/leaderboard.csv" download>Download full table ↓</a></div>
+    <div class="board" id="comparison-body"></div>
+    <p class="guide">Select a model for its profile or a heading to sort. Arrows mark the preferred direction.
+    Bars show values relative to zero on a separate scale per column. Partial meaning checks show the number of
+    informative datasets. Only complete, reviewed utility scores can enter the ranking.</p>
+    <details><summary>How to read these measurements</summary>
+    <p class="guide">Meaning measures whether answers follow the supplied class meanings when labels are exchanged.
+    Wording Δ measures the extra change after rephrasing, relative to a replay. Calibration error compares
+    confidence with observed frequencies. Cost measures GPU time for 1,000 decision requests.
+    Utility measures the gain in held-out prediction when the predictor receives the decision features.
+    The columns answer different questions and have no combined score.</p></details>
+  </section>
   <section id="leaderboard"><h2>Leaderboard</h2>
     <p class="muted" id="headline-info"></p>
     <p class="muted">Primary utility measures the paired, headroom-normalised gain from adding decision features to the same predictor. Gains are averaged over the predictors selected for the headline score, then equally over datasets. Bars show bootstrap intervals over datasets.</p>
@@ -590,7 +613,8 @@ function options(id, keys, value) {
   keys.forEach(k => { const o = html("option", MEASURES[k] ? MEASURES[k].name + (MEASURES[k].has ? "" : " (not yet measured)") : k, s); o.value = k; });
   s.value = value; return s;
 }
-const VIEWS = [["leaderboard", "Leaderboard", drawLeaderboard], ["profiles", "Model profiles", drawProfile],
+__BOARD_JS__
+const VIEWS = [["comparison", "Leaderboard", drawComparison], ["leaderboard", "Predictive utility", drawLeaderboard], ["profiles", "Model profiles", drawProfile],
   ["datasets", "Per dataset", drawDatasets], ["pareto", MEASURES.utility.has ? "Utility vs cost" : "Cost trade-offs", () => scatter("pareto-body", px.value, py.value, true)],
   ["behaviour", MEASURES.utility.has ? "Behaviour vs utility" : "Compare measures", () => scatter("behaviour-body", bx.value, by.value, false)]];
 const keys = Object.keys(MEASURES);
@@ -647,9 +671,14 @@ document.getElementById("headline-info").textContent = "Aggregate " + D.headline
 document.getElementById("footer").innerHTML = "Built from the DecisionLift summary tables (<code>decisionlift report --site</code>). Download the tables: " +
   ["leaderboard", "behaviour", "cost", "predictor_matrix", "site_per_dataset", "models", "paired_gains", "rank_agreement", "metric_intervals", "model_differences"].map(n => `<a href="data/${n}.csv">${n}.csv</a>`).join(" · ") + ". No composite score: utility, behaviour and cost are separate axes.";
 const requested = location.hash.slice(1);
-const defaultView = MEASURES.utility.has ? "leaderboard" : "profiles";
+const defaultView = "comparison";
 show(VIEWS.some(([id]) => id === requested) ? requested : defaultView);
 </script>
 </body>
 </html>
 """
+
+_ASSETS = Path(__file__).with_name("assets")
+PAGE = PAGE.replace("__BOARD_CSS__", (_ASSETS / "board.css").read_text(encoding="utf-8")).replace(
+    "__BOARD_JS__", (_ASSETS / "board.js").read_text(encoding="utf-8")
+)

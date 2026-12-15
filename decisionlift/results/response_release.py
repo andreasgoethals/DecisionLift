@@ -56,6 +56,25 @@ def _verified_block(suite, root, row, bindings=None):
     return folder, meta
 
 
+def inventory(index, directory, suite, *, verify=False):
+    """An index describes the release. Only installed blocks have a complete local directory."""
+    doc = _index(index)
+    if doc["suite"] != suite:
+        raise ValueError("Wrong suite in response index")
+    rows = []
+    for row in doc["artifacts"]:
+        folder = artifacts.relative_member(directory, row["folder"])
+        required = (artifacts.MANIFEST, "features.parquet", "requests.parquet", "identity.json")
+        status = "absent"
+        if folder.exists():
+            status = "present" if all((folder / f).is_file() for f in required) else "partial"
+            if verify:
+                _verified_block(suite, directory, row, doc.get("dataset_sha256"))
+                status = "verified"
+        rows.append({**row, "local_status": status})
+    return rows
+
+
 def load_features(index: Path, directory: Path, *, component: str, dataset: str,
                   representation: str, row_ids=None, data_identity=None, revision=None, expected_suite=None):
     """Read one verified block as a DataFrame keyed by row_id, without any inference.

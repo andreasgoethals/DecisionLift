@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import json
-import os
 import tempfile
-import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -91,7 +89,7 @@ def _examples(series: pd.Series, count: int, limit: int) -> list[dict]:
     candidates = candidates.sort_values("characters", kind="stable")
     if candidates.empty:
         return []
-    positions = np.unique(np.linspace(0.1, 0.9, count) * (len(candidates) - 1)).astype(int)
+    positions = np.unique((np.linspace(0.1, 0.9, count) * (len(candidates) - 1)).astype(int))
     return [
         {
             "row_id": f"csv:{candidates.index[i]}",
@@ -312,43 +310,11 @@ def audit_lock(folder: Path, *, timeout: float = 600):
     Atomic replacement alone is insufficient on Windows: an open npz reader prevents
     another process replacing that file. Exploration and workload notebooks share this audit.
     """
+    from decisionlift.core.utils.locking import file_lock
+
     folder.mkdir(parents=True, exist_ok=True)
-    with (folder / ".audit.lock").open("a+b") as handle:
-        if handle.seek(0, os.SEEK_END) == 0:
-            handle.write(b"0")
-            handle.flush()
-        if os.name == "nt":
-            import msvcrt
-
-            def acquire():
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-
-            def release():
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-        else:
-            import fcntl
-
-            def acquire():
-                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-
-            def release():
-                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-
-        started = time.monotonic()
-        while True:
-            try:
-                acquire()
-                break
-            except OSError as exc:
-                if time.monotonic() - started >= timeout:
-                    raise TimeoutError(f"Timed out waiting for shared audit at {folder}") from exc
-                time.sleep(0.1)
-        try:
-            yield
-        finally:
-            release()
+    with file_lock(folder / ".audit.lock", timeout=timeout):
+        yield
 
 
 def audit_collection(cfg: dict, *, refresh: bool = False) -> AuditCollection:

@@ -51,5 +51,5 @@ def test_local_venv_matches_control_lock():
     assert not diff, (
         "Local environment differs from config/general/0/control_runtime.yaml:\n"
         + "\n".join(diff)
-        + "\nSync it with the one-line command in README.md (Local environment)."
+        + "\nSync it with the one-line command in guides/reproducing.md."
     )

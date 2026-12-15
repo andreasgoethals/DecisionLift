@@ -86,6 +86,14 @@ weight_inventory = _late("decisionlift.features.weights", "weight_inventory")
 verify_weights = _late("decisionlift.features.weights", "verify_weights")
 
 
+def feature_inventory(*, suite="decisionlift-v1", root=None, verify=False):
+    """Distinguish indexed blocks from local copies, optionally verifying every local block."""
+    from decisionlift.results import response_release, store
+
+    return response_release.inventory(store.response_index_path(suite, root),
+                                      store.artifacts_dir(suite, root) / "responses", suite, verify=verify)
+
+
 def released_features(component: str, dataset: str, representation: str, *,
                       suite: str = "decisionlift-v1", root: Path | None = None,
                       row_ids=None, data_identity=None, revision=None):
@@ -140,7 +148,7 @@ __all__ = [
     "LabelTrainedEncoder", "Loaded", "LoadedDataset", "TaskMetadata", "NativeTextSystem", "OpenWeightDecisionModel", "Predictor", "Pricing", "Provenance", "RateLimits",
     "ReexecutableEvaluation", "ReexecutionUnavailable", "Resources", "ScoreRecord",
     "Platform", "check_platform", "check_decision_model", "collect", "decision_routes", "discover", "load_features", "native_response",
-    "include", "plan", "publish_evidence", "released_features", "select", "verify", "verify_weights", "weight_inventory",
+    "feature_inventory", "include", "plan", "publish_evidence", "released_features", "select", "verify", "verify_weights", "weight_inventory",
     # Study-facing utilities.
     "analysis_entries", "canonical_json", "digest", "evidence_path", "file_lock", "file_sha256", "identity_view", "load_catalog",
     "load_config", "load_dataset", "load_yaml", "paths", "reviewed_acceptance", "run_identity",

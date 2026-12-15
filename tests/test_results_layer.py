@@ -165,10 +165,13 @@ def test_records_name_a_commit_and_native_records_a_clean_tree():
 
 
 def test_path_ownership_allows_only_own_record_additions_and_edits():
-    changes = [("A", "results/s/B1/mine/D.json"), ("M", "results/s/B1/mine/E.json"),
-               ("A", "decisionlift/models/decision/mine.py"), ("M", "results/s/summaries/leaderboard.csv")]
+    changes = [("A", "results/s/B1/mine/D.json"), ("M", "results/s/B1/mine/E.json")]
     owned = ownership.owned_components(changes, {"mine": {123}}, 123)
     assert owned == {"mine"} and ownership.ownership_problems(changes, owned) == []
+    code = [("A", "decisionlift/models/decision/mine.py")]
+    assert not ownership.ownership_problems(code, owned)
+    assert ownership.ownership_problems(changes + code, owned)
+    assert ownership.ownership_problems(changes + [("M", ".github/workflows/results.yml")], owned)
     assert ownership.owned_components([("A", "results/s/B1/new/D.json")], {}, 123) == {"new"}
     assert ownership.owned_components(changes, {"mine": {456}}, 123) == set()
     bad = [("M", "results/s/B1/theirs/D.json"), ("D", "results/s/B1/mine/D.json"),
@@ -178,6 +181,15 @@ def test_path_ownership_allows_only_own_record_additions_and_edits():
     assert any("does not own" in p for p in problems) and any("never deletes" in p for p in problems)
     assert any("attestations" in p for p in problems)
     assert ownership.record_component("results/s/artifacts/evidence/x.json") is None
+
+
+def test_release_metadata_and_case_collisions_are_never_new_submissions():
+    changes = [("D", "results/s/superseded/x/D.json"), ("M", "results/s/summaries/leaderboard.csv"),
+               ("A", "results/s/B1/mine/sub/D.json"), ("A", "results/s/B1/mine/D.JSON"),
+               ("A", "Results/s/B1/mine/D.json"), ("M", "decisionlift/suites/new.yaml"),
+               ("A", "results/s/B1/Strands/D.json"), ("A", "results/s/B1/strands./D.json")]
+    owned = ownership.owned_components(changes, {"strands": set()}, 123)
+    assert len(ownership.ownership_problems(changes, owned)) == len(changes)
 
 
 # ------------------------------------------------------------------ fetch

@@ -136,7 +136,9 @@ lines=['set -euo pipefail','export PYTHONNOUSERSITE=1',f'python -I -c {q(prefix_
        f'export DECISIONLIFT_STAGING_ROOT={q(root)}', f'export VSC_DATA={q(os.environ["VSC_DATA"])}',
        f'export DECISIONLIFT_RUNTIME_PROFILE={q(profile)}']
 lines += [f"python -m pip install torch=={recipe['torch']} torchvision=={recipe['torchvision']} --index-url {q(index)}"]
-spec = q(".[" + ",".join(recipe['extras']) + "]")
+groups = recipe.get("groups", [])
+spec = q(".[" + ",".join(e for e in recipe['extras'] if e not in groups) + "]")
+spec += "".join(" --group " + q(e) for e in groups)
 if provider=='perplexity':
     requirements=Path(root,'DecisionLift/checkpoints/decision_models/perplexity/requirements.txt')
     lines += [f'python -m pip install -r {q(str(requirements))} -e {spec}']

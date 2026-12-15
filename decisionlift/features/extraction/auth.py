@@ -12,10 +12,9 @@ from decisionlift.models.decision.hosted.key_resolution import (  # noqa: F401 (
     CredentialFormatError,
     CredentialMissingError,
 )
+from decisionlift.models.decision.jev import CREDENTIALS as JEV_CREDENTIALS
 
 LOCAL_CREDENTIAL_PATH = paths.REPO_ROOT / "secrets/typesafe.local.json"
-JEV_CREDENTIALS = CredentialSpec(provider="jev", env_var="TYPESAFE_API_KEY",
-                                 local_file="secrets/typesafe.local.json")
 
 
 def credentials_available():

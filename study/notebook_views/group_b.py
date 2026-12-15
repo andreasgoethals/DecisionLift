@@ -78,6 +78,8 @@ def color_of(representation: str) -> str:
     parts = representation.split("/")
     if parts[0] == "decision" and len(parts) > 1:
         return style.MODE_COLORS.get(parts[1], style.MEDIAN_COLOR)
+    if parts[0] == "decision+tar":
+        return style.DECISION_TAR_COLOR
     if parts[0] == "decision+frozen":
         return style.DECISION_EMBEDDING_COLOR
     if parts[0] == "frozen":

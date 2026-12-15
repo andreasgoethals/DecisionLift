@@ -24,8 +24,11 @@ def _reference_index():
 def reference_manifest(provider: str, candidate: dict) -> dict | None:
     """Check release bytes if this is a reviewed participant. Other plug-ins own their pins."""
     reference = _reference_index()["providers"].get(provider)
-    if reference is None or reference["pins"] != checkpoint_pins(candidate):
+    if reference is None:
         return None
+    if reference["pins"] != checkpoint_pins(candidate):
+        raise ValueError(f"{provider}: the release name is reserved for its reviewed weight and runtime pins. "
+                         "Use a separate plug-in name for a new revision.")
     if digest(reference["manifest"]) != reference["checkpoint_sha256"]:
         raise ValueError("Reference weight manifest is inconsistent")
     return reference["manifest"]

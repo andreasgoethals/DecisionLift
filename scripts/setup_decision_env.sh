@@ -39,7 +39,11 @@ if [[ "$DECISIONLIFT_SETUP_PROVIDER" == perplexity ]]; then
     "$DECISIONLIFT_PYTHON" -m pip install -r "$DECISIONLIFT_REQUIREMENTS" -e '.[dev,token-audit]'
 else
     "${DECISIONLIFT_PYTHON:?}" -m pip install 'torch==2.12.1' 'torchvision==0.27.1' --index-url https://download.pytorch.org/whl/cu126
-    "$DECISIONLIFT_PYTHON" -m pip install -e ".[dev,token-audit,$DECISIONLIFT_SETUP_EXTRA]"
+    if [[ "$DECISIONLIFT_SETUP_EXTRA" == strands ]]; then
+        "$DECISIONLIFT_PYTHON" -m pip install -e '.[dev,token-audit]' --group strands
+    else
+        "$DECISIONLIFT_PYTHON" -m pip install -e ".[dev,token-audit,$DECISIONLIFT_SETUP_EXTRA]"
+    fi
 fi
 "$DECISIONLIFT_PYTHON" -m pip check
 "$DECISIONLIFT_PYTHON" -m decisionlift.features.extraction.token_audit --check-only --provider "$DECISIONLIFT_SETUP_PROVIDER"

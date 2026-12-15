@@ -8,11 +8,20 @@ The study compares 16 open-weight decision models across 18 MulTaBench datasets.
 
 The [extractor registry](config/general/2_feature_creation/extractors.yaml) freezes checkpoint and base-model revisions for the study. The runtime checks each reviewed model and any base weights against the [packaged file hashes](decisionlift/suites/weights.json) before inference. Use `decisionlift weights strands` to inspect a model without downloading it. The [release index](results/decisionlift-v1/response-index.json) identifies the saved blocks and binds their metadata and numeric tables to checksums. [Load one block](results/README.md#reuse-a-feature-block) without weights or access to the inference service.
 
+## Start here
+
+| To do this | Start with |
+| --- | --- |
+| See the measured behaviour and missing comparisons | [Published tables in Git](results/decisionlift-v1/summaries/) |
+| Load one saved feature matrix or verify a release | [Results guide](results/README.md) |
+| Write a model adapter, including a hosted service | [Contribution guide](CONTRIBUTING.md) |
+| Change the framework or run the paper study | [Package map](decisionlift/README.md) · [Study setup](guides/reproducing.md) |
+
 ## Install or explore
 
-Use Python 3.12. Run `python -m pip install .` from the checkout for the standalone package. It includes the plug-in interfaces, registered suite, result readers and reporting commands. The paper's study configuration and native runtime setup stay in the checkout. Add a model through [the contribution guide](CONTRIBUTING.md).
+Use Python 3.12. This version has not been published to PyPI. Run `python -m pip install .` from the checkout for the standalone package. It includes the plug-in interfaces, registered suite, result readers and reporting commands. The paper's study configuration and native runtime setup stay in the checkout. Add a model through [the contribution guide](CONTRIBUTING.md).
 
-Run `decisionlift stage-hub --out dist/review` to build a local preview. Open `dist/review/space/index.html`. The separate Dataset folder contains the results and feature index. No public Hub repository is configured yet. See [preparing a release](results/README.md#prepare-a-release-for-hugging-face) for feature sharing and versioned downloads.
+Run `decisionlift stage-hub --out dist/review` to build a local preview. Open `dist/review/space/index.html`. Filter the board by model or coverage and sort the measured columns. A missing utility score stays blank until the supporting results and reviews are available. The separate Dataset folder contains the results and feature index. No public Hub repository is configured yet. See [preparing a release](results/README.md#prepare-a-release-for-hugging-face) for feature sharing and versioned downloads.
 
 ## Running and verifying a release
 
@@ -38,7 +47,7 @@ A fresh clone can verify record schemas, component revisions and the published i
 
 For a fresh inference check, `verify --plan-reexecution --suite decisionlift-v1` records its sample seed and held-out row IDs. Pass the same seed with `--seed` to repeat the selection. Use `--reexecute` in the qualified runtime to refit the original fold and compare its predictions by row ID. The full test batch is predicted before selecting the sample. Compact historical evidence can be supplied under `results/<suite>/artifacts/evidence/sha256/<digest>`.
 
-The paper compares gains separately for each predictor. The proposed public ranking would instead average gains across the selected predictors and give each dataset equal weight. For a baseline score of 0.80 and an augmented score of 0.82, the gain is 0.02 and the share of the remaining gap closed is 10%. Baselines above 0.98 contribute only raw differences. The paired-gains table retains the raw differences. The aggregate awaits approval. Behaviour and cost remain separate. Every axis reports coverage, including incomplete submissions.
+The paper compares gains separately for each predictor. The proposed public ranking would instead average gains across the selected predictors and give each dataset equal weight. For a baseline score of 0.80 and an augmented score of 0.82, the gain is 0.02 and the share of the remaining gap closed is 10%. Baselines above 0.98 contribute only raw differences. The paired-gains table retains the raw differences. The aggregate awaits approval. For a defensible ranking, freeze a common set of eligible predictor and dataset pairs before seeing scores. Incomplete submissions must show their coverage. The median over decision models used to study a representation answers a separate question. Behaviour and cost remain separate. Every axis reports coverage, including incomplete submissions.
 
 To prepare a portable copy from verified source stores, export both views and check them against the release index. The resulting tables omit raw text, outcomes and non-text predictors.
 
@@ -118,7 +127,7 @@ The open-weight paper cohort uses linear/logistic regression, CatBoost, Causilo 
 
 ## Available evidence
 
-The release contains verified joint and per-column features for 16 decision models on 18 datasets, plus three frozen encoders on all 18. A1 covers all 576 decision-feature blocks. A2 includes 192 answer-meaning comparisons on the applicable binary and regression datasets. A3 compares decision and embedding distances. The suite records link each reported number to its source. For releases whose exporter omitted a revision, the [historical source evidence](config/general/4_synthesis/historical_sources.yaml) binds the available native job evidence to the exact export checksum. A3 records identify the source used by all 18 dataset workers.
+The study has verified joint and per-column features for 16 decision models on 18 datasets, plus three frozen encoders on all 18. A1 covers all 576 decision-feature blocks. A2 includes 192 answer-meaning comparisons on the applicable binary and regression datasets. A3 compares decision and embedding distances. The suite records link each reported number to its source. For releases whose exporter omitted a revision, the [historical source evidence](config/general/4_synthesis/historical_sources.yaml) binds the available native job evidence to the exact export checksum. A3 records identify the source used by all 18 dataset workers.
 
 The meaning test reverses the meanings of the answer options. A nearly symmetric answer would look the same whether the model followed the new meanings or ignored them. In 11 of the 192 comparisons, none of the 500 paired requests could distinguish the two behaviours at the registered threshold. The [coverage table](results/decisionlift-v1/summaries/behaviour.csv) shows the available evidence and withholds a complete-panel rank for those four models on that measure.
 
@@ -128,54 +137,7 @@ The signed Strands audit counted 4,909 of 16,876 original requests above the 0.0
 
 [Experiment 0](notebooks/general/0.ipynb) qualifies extraction and [A0](notebooks/A/A0.ipynb) qualifies the behavioural comparisons. [B0](notebooks/B/B0.ipynb) checks seven predictor runtimes and 174 representative full-fold profiles for this roster. Synthetic cases test prediction, class order and recovery after interruption. Real-data profiles test the intended workloads. Admission requires a separate review of the saved records, including the predictions themselves.
 
-The public release currently covers Group A. Group B benchmark scores and full hosted Jev extraction are pending. The [study-status notebook](notebooks/general/4_synthesis.ipynb) shows the evidence available at each stage.
-
-## Local setup
-
-From the local repository root in Windows PowerShell, initialize the pinned submodules and create a Python 3.12 environment. The editable install (distribution `decisionlift`) reads configuration from the checkout; run commands from the repository root. Model runtimes are separate.
-
-```powershell
-git submodule update --init
-py -3.12 -m venv --prompt DecisionLift .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev,notebooks,control]"
-.\.venv\Scripts\python.exe -m ipykernel install --sys-prefix --name decisionlift --display-name "DecisionLift"
-```
-
-Then pin every shared package to the exact version in the VSC CPU image, so a local pass
-does not fail on the cluster because of the environment. Rerun it after any other install;
-`tests/test_environment_parity.py` fails with the differing packages when the venv drifts.
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install @(.\.venv\Scripts\python.exe -c "from decisionlift.core.utils.config import load_yaml; [print(f'{k}=={v}') for k,v in load_yaml('0/control_runtime')['packages'].items()]")
-```
-
-Prepare the pinned data and questions, audit the inputs, and run the notebooks.
-
-```powershell
-.\.venv\Scripts\python.exe -m decisionlift.datasets.support.prepare
-.\.venv\Scripts\python.exe -m decisionlift.features.questions.preparation
-.\.venv\Scripts\python.exe -m decisionlift.features.questions.question_audit
-.\.venv\Scripts\python.exe -m decisionlift.reporting.run_notebooks
-.\.venv\Scripts\python.exe -m pytest -q
-```
-
-Check `$LASTEXITCODE` after each command and stop on failure. These commands do not launch
-paid API calls or VSC inference. Preparation reuses verified downloads.
-`decisionlift.features.questions.preparation --rebuild` regenerates the question stores transactionally while
-preserving paid responses and features. The [CPU runtime specification](config/general/0/control_runtime.yaml) records the shared dependencies.
-
-## Results and storage
-
-Each notebook opens with its research question. Each group has a synthesis notebook. Decision models keep one colour family per architecture throughout, with darker shades for larger models; `decisionlift/reporting/style.py` defines every colour. The local notebook runner executes fresh kernels and ends each notebook with its full printed summary. Use `--only GROUP/NAME` to execute one notebook or `--summaries-only` to rebuild the aggregate from saved reports. Paper figures are under `output/figures/<group>/<name>/`. Captions are in `output/figures/CAPTIONS.md` and collected summaries in `output/All_Results.md`.
-
-| Artifact | Location relative to the appropriate storage root |
-|---|---|
-| Pinned raw data and permanent question stores | `data/raw/`, `data/decision_inputs/` |
-| Response and feature stores, portable snapshots and frozen vectors | `data/jev_cache/`, `data/decision_features/`, `data/text_embeddings/` |
-| Operational logs and receipts | `output/<group>/<folder>/{logs,manifests}/` |
-| Retained scientific records and compact exports | `output/<group>/<folder>/results/` |
-
-VSC uses DATA for Git and compact records, GPFS PROJECT for persistent inputs, sealed runtimes and results, and native scratch for temporary working stores. Large joins and model runs execute on VSC. Local notebooks render verified results. [Transfer and validation tools](deployments/adapters/vsc/transfer.py)
+The compact results in this repository currently cover Group A. Group B benchmark scores and full hosted Jev extraction are pending. The [study-status notebook](notebooks/general/4_synthesis.ipynb) shows the evidence available at each stage.
 
 ## Sources and citation
 

@@ -158,7 +158,9 @@ def predictor_body(name, entry, pyproject):
     """One catalogue entry (the raw `B1/models` mapping) with the extras it installs."""
     extras = entry.get("extra")
     extras = [extras] if isinstance(extras, str) else list(extras or [])
-    optional = (pyproject.get("project") or {}).get("optional-dependencies") or {}
+    from decisionlift.core.provenance import runtime_requirements
+
+    optional = runtime_requirements(pyproject)
     missing = [extra for extra in extras if extra not in optional]
     if missing:
         raise ValueError(f"{name}: pyproject lacks the extra(s) {missing}")

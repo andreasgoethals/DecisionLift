@@ -76,7 +76,12 @@ class PredictorPlugin:
             source = inspect.getsourcefile(self.builder)
             if not source or not Path(source).is_file():
                 return ""
+            shared = {}
+            if self.builder.__module__.startswith("decisionlift.models.predictors."):
+                shared = {module: source_hash(Path(__file__).with_name(module))
+                          for module in ("_spec.py", "_catalogue.py", "backends.py")}
             return digest({"contract": "decisionlift.external_predictor.v1", "model": self.name,
+                           **({"shared_sources": shared} if shared else {}),
                            "builder": self.builder.__qualname__, "source": source_hash(Path(source)),
                            "family": self.family, "categories": self.categories,
                            "max_classes": self.max_classes, "runtime": self.runtime_settings})

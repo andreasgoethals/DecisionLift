@@ -41,6 +41,7 @@ from decisionlift.evaluations.common.cohorts import (  # noqa: F401  (re-exporte
     cohort_record,
     comparison_plan,
     decision_roster,
+    pairing_identity,
     recipe_fields,
 )
 from decisionlift.evaluations.common.endpoints import HEADLINES
@@ -130,8 +131,7 @@ def _fold_metrics(batch):
                     "data_identity": recipe.get("data_identity"),
                     "n_train": record["metadata"].get("n_train"),
                     "commit": (record.get("run") or {}).get("commit"),
-                    "pairing_identity": digest({k: recipe.get(k) for k in
-                        ("data_identity", "task_schema_sha256", "protocol_versions", "estimator_settings")})}
+                    "pairing_identity": pairing_identity(recipe)}
             values = dict(record["scores"]["metrics"])
             values["columns.representation"] = record["metadata"].get("representation_feature_count")
             values["seconds.fit"] = record["timing"]["stages"].get("fit", {}).get("wall_seconds")
@@ -208,7 +208,8 @@ def coverage(folds, phases, *, cohort=None) -> pd.DataFrame:
         return planned.assign(complete_arms=0)
     folds = folds[folds.provider.isna() | folds.provider.isin(providers)]
     keys = [c for c in RECIPE_COLUMNS if c != "outer_fold"]
-    done = (folds[keys].astype(object).drop_duplicates().groupby(["phase", "model_id"]).size()
+    counts = folds.groupby(keys, dropna=False, observed=True).outer_fold.nunique()
+    done = (counts[counts.eq(5)].reset_index().groupby(["phase", "model_id"]).size()
             .rename("complete_arms").reset_index())
     return planned.merge(done, on=["phase", "model_id"], how="left").fillna({"complete_arms": 0})
 
@@ -371,7 +372,7 @@ def b6_tables(gains, head, *, roster, properties, redundancy, group_a, measured,
         group_a.get("model_profile"), group_a.get("a2_mode_effects"), meaning)
     usefulness = group_b.per_model_usefulness(gains, datasets=properties)
     unavailable = {"meaning_following": meaning_status} if meaning_status else None
-    return dict(
+    tables = dict(
         properties=properties, redundancy=redundancy, contrast_gains=contrasts,
         associations=group_b.dataset_associations(contrasts, properties, primary=mod["primary"],
                                                   primary_contrast=primary, n_boot=mod["n_boot"], **stats),
@@ -396,8 +397,19 @@ def b6_tables(gains, head, *, roster, properties, redundancy, group_a, measured,
     )
 
 
+    for table in tables.values():
+        if isinstance(table, pd.DataFrame) and "q_value_bh" in table:
+            table["reject_bh"] = table.q_value_bh.le(mod["fdr_level"]).astype("boolean").where(table.q_value_bh.notna())
+    return tables
+
+
 def build_tables(study, folds, *, cohort=None) -> dict[str, pd.DataFrame]:
     cfg = load_yaml("B6")
+    settings = cfg["group_b"]
+    boot = settings["bootstrap"]
+    if boot["unit"] != "dataset":
+        raise ValueError("Group B summaries require dataset resampling")
+    summary_options = dict(n_boot=boot["n_boot"], seed=boot["seed"], tie=settings["tie_tolerance"])
     roster = decision_roster(cohort)
     folds = folds[folds.provider.isna() | folds.provider.isin(roster)]
     head = group_b.headline(folds)
@@ -412,7 +424,7 @@ def build_tables(study, folds, *, cohort=None) -> dict[str, pd.DataFrame]:
         curves = (data_efficiency.cohort_gains(sizes, data_efficiency.config()["curves"])
                   if not sizes.empty else sizes)
         tables.update(dataset_gains=gains, summary=group_b.summarize(
-            curves, keys=("curve", "model_id", "representation", "training_size"))
+            curves, keys=("curve", "model_id", "representation", "training_size"), **summary_options)
             if not curves.empty else curves,
             size_gains=sizes, pooled_raw=data_efficiency.pooled_curve_by_family(curves),
             pooled_share=data_efficiency.pooled_curve(curves, outcome="headroom_share"),
@@ -422,11 +434,11 @@ def build_tables(study, folds, *, cohort=None) -> dict[str, pd.DataFrame]:
     paired, gains = _gains(head)
     if study == "B6":  # refit arms enter only the column importance
         gains = gains[gains.family.ne("without_text")].reset_index(drop=True)
-    tables.update(dataset_gains=gains, summary=group_b.summarize(gains))
+    tables.update(dataset_gains=gains, summary=group_b.summarize(gains, **summary_options))
     medians = group_b.median_over_decision_models(gains, roster=roster)
     gaps = group_b.roster_gaps(gains, roster=roster) if not gains.empty else pd.DataFrame()
     if study == "B1":
-        tables.update(median_gains=medians, median_summary=group_b.summarize(medians),
+        tables.update(median_gains=medians, median_summary=group_b.summarize(medians, **summary_options),
                       median_roster_gaps=gaps)
     elif study in REPRESENTATION_STUDIES:
         from decisionlift.evaluations.B import complementarity

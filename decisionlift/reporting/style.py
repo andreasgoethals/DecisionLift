@@ -173,7 +173,7 @@ PREDICTOR_LABELS = {"causilo_1_5": "Causilo 1.5", "catboost": "CatBoost", "tabpf
 NATIVE_COLORS = {"tabstar": "#473B78", "contexttab": "#26736C", "ag_mm": "#9B6034"}
 NATIVE_MARKERS = {"tabstar": "o", "contexttab": "s", "ag_mm": "^"}
 FAMILY_COLORS = dict(zip(("B1", "B2", "B4"), METHOD_COLORS))
-FAMILY_COLORS["B3"] = "#9467BD"
+FAMILY_COLORS.update(B3="#9467BD", B5="#A55B37", B6="#396A83")
 EMBEDDING_COLORS = {"e5_small_v2_tar": "#9467BD", "e5_small_v2": "#A64B72", "e5_large_v2": "#4E79A7",
                     "qwen3_embedding_0_6b": "#558B2F"}
 EFFECT_CMAP = "BrBG"  # Positive effect means improvement in the explicitly named contrast.
@@ -192,6 +192,7 @@ TASK_FAMILY_LABELS = {"classification": "Classification (ΔAUC, 9 datasets)",
 EXCLUDED_HATCH = "////"  # Cells excluded by design (not missing results).
 # Group B: decision both + E5-small PCA32 (B2), and label-free text-column field types (B6).
 DECISION_EMBEDDING_COLOR = "#0B4F2A"
+DECISION_TAR_COLOR = "#752F67"
 FIELD_TYPE_COLORS = {"numeric_text": "#8C6D31", "categorical": "#2166AC",
                      "identifier_or_code": "#7C858E", "short_text": "#C1447E",
                      "long_text": "#1B7837", "empty": "#D9E2E8"}

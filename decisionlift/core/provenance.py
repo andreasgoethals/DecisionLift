@@ -57,6 +57,15 @@ def execution_runtime() -> dict:
 CATALOGUE_EXTRA_PREFIX = "catalogue-"
 
 
+def runtime_requirements(project_file):
+    """One runtime namespace for published extras and pinned checkout-only groups."""
+    extras = project_file.get("project", {}).get("optional-dependencies", {})
+    groups = project_file.get("dependency-groups", {})
+    if extras.keys() & groups.keys():
+        raise ValueError("A runtime cannot be both an extra and a dependency group")
+    return {**extras, **groups}
+
+
 def environment_identity(file) -> str:
     """Identify runtime pins, preserving the existing B0 contract across packaging-only edits."""
     from decisionlift.core.utils.serialization import digest
@@ -67,7 +76,7 @@ def environment_identity(file) -> str:
     projection = {key: project.get(key) for key in ("requires-python", "dependencies", "optional-dependencies")}
     if isinstance(projection["optional-dependencies"], dict):
         projection["optional-dependencies"] = {
-            name: value for name, value in projection["optional-dependencies"].items()
+            name: value for name, value in runtime_requirements(config).items()
             if not name.startswith(CATALOGUE_EXTRA_PREFIX)}
     projection["build-system"] = config.get("build-system")
     signature = digest(projection)

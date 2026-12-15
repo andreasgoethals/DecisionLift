@@ -30,10 +30,13 @@ def main():
         body, task = array_item(path, expected, int(index))
         frozen = body["frozen"]
         dataset = paths.output_component(task["dataset_id"])
+        cpus = os.environ.get("SLURM_CPUS_PER_TASK", "")
+        if not cpus.isascii() or not cpus.isdecimal() or int(cpus) < 1:
+            raise RuntimeError("Benchmark arrays require a positive SLURM_CPUS_PER_TASK allocation")
         threads = body["threads_per_worker"]
         workers = task["workers"]
         if (type(threads) is not int or type(workers) is not int or min(threads, workers) < 1
-                or threads * workers > int(os.environ["SLURM_CPUS_PER_TASK"])):
+                or threads * workers > int(cpus)):
             raise RuntimeError("Benchmark worker plan exceeds the CPU allocation")
     else:
         frozen = check_if_present()

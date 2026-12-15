@@ -329,9 +329,9 @@ def arm_predictor_settings(arm, cfg, *, profile=False):
     """
     # A campaign arm needs the study checkout (versions below); its catalogue takes precedence.
     settings = predictor_runtime_settings(arm["model"], load_yaml("B1/models")["models"])
-    settings["threads"] = min(
-        settings["threads"], _platform.allocated_cpus(default=settings["threads"])
-    )
+    allocated = _platform.allocated_cpus(default=settings["threads"])
+    if allocated < settings["threads"]:
+        settings["requested_threads"], settings["threads"] = settings["threads"], allocated
     settings["seed"] = cfg["random_seed"]
     if arm["model"] == "tabstar":
         settings["output_phase"] = "B0" if profile else arm["phase"]
@@ -612,7 +612,7 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
             checkpoint_id=predictor_settings_identity(settings),
             feature_set=arm["feature_set"],
             allow_model_runs=True,
-            inner_folds=3,
+            inner_folds=cfg["evaluation"]["inner_validation"]["folds"],
             binary_threshold_policy="fixed_0_5" if fixed_threshold else "inner_oof_f1",
             phase=phase,
             synchronize=synchronize,

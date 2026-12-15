@@ -391,15 +391,22 @@ def _verify_aliases(registry_path: Path, spec: dict) -> None:
         raise ValueError(f"{spec['file']} differs from the checksum recorded in {registry_path.name}")
 
 
+@lru_cache(maxsize=4)
+def _alias_spec(path: Path, stamp: int) -> dict:
+    return yaml.safe_load(path.read_text(encoding="utf-8")).get("aliases") or {}
+
+
 def aliases_path(path: Path | None = None) -> Path:
     path = Path(path or REGISTRY)
-    spec = yaml.safe_load(path.read_text(encoding="utf-8")).get("aliases") or {}
+    spec = _alias_spec(path, path.stat().st_mtime_ns)
     return path.parent / spec.get("file", "layout_aliases.yaml")
 
 
 @lru_cache(maxsize=4)
-def _cached_aliases(path: str, mtime: float) -> dict:
-    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+def _cached_aliases(path: str, digest: str | None, data: bytes) -> dict:
+    if digest and hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError(f"{path} differs from the checksum recorded in the layout registry")
+    raw = yaml.safe_load(data)
     if raw.get("schema") != ALIASES_SCHEMA:
         raise ValueError("Unknown layout alias schema")
     raw["output_prefixes"] = {str(k): str(v) for k, v in raw["output_prefixes"].items()}
@@ -416,9 +423,12 @@ def _cached_aliases(path: str, mtime: float) -> dict:
 
 def aliases(path: Path | None = None) -> dict:
     """The checksummed old -> new map (provenance and migration only)."""
-    registry(path)  # Verifies the recorded checksum.
-    file = aliases_path(path)
-    return _cached_aliases(str(file), file.stat().st_mtime)
+    registry(path)
+    path = Path(path or REGISTRY)
+    spec = _alias_spec(path, path.stat().st_mtime_ns)
+    file = path.parent / spec.get("file", "layout_aliases.yaml")
+    data = file.read_bytes().replace(b"\r\n", b"\n")
+    return _cached_aliases(str(file), spec.get("sha256"), data)
 
 
 def renamed_phase(old: str, sub: str = "") -> str | None:

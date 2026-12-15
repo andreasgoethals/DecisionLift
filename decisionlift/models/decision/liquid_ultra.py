@@ -1,7 +1,12 @@
 """Optional hosted Liquid qualification. A model revision and pilot acceptance are required for use."""
 from __future__ import annotations
 
-from decisionlift.core.interfaces import HostedBackend, HostedProvenance, native_response
+from decisionlift.core.interfaces import (
+    CredentialSpec,
+    HostedBackend,
+    HostedProvenance,
+    native_response,
+)
 
 
 def _client(settings, *, allow_network=False):
@@ -60,4 +65,5 @@ HOSTED_BACKEND = HostedBackend(
     decode_response=native_response, api_mapping_version="liquid-decisions-systemone-v2",
     release_check=_release_check, release_checked_mappings=("liquid-decisions-systemone-v2",),
     provenance=PROVENANCE,
+    credentials=CredentialSpec("liquid_ultra", env_var="LIQUID_API_KEY", local_file="secrets/liquid.local.json"),
 )

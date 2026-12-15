@@ -10,6 +10,7 @@ import pandas as pd
 
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import digest, write_json
+from decisionlift.evaluations.common.cohorts import pairing_identity
 from decisionlift.evaluations.common.predictions import all_recipes
 from decisionlift.evaluations.common.records import completed_fold
 
@@ -29,8 +30,7 @@ def collect(phases=("B1", "B2", "B3", "B4")):
                 base = {
                     "arm_id": arm_id,
                     "phase": phase,
-                    "pairing_identity": digest({k: recipe.get(k) for k in
-                        ("data_identity", "task_schema_sha256", "protocol_versions", "estimator_settings")}),
+                    "pairing_identity": pairing_identity(recipe),
                     "dataset_id": recipe["dataset_id"],
                     "task_type": recipe["task_type"],
                     "model_id": recipe["model_id"],

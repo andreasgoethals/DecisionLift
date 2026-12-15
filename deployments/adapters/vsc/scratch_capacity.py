@@ -404,9 +404,11 @@ def retire_published_mutable(work):
         relative = p.relative_to(work)
         if relative.as_posix() in {MARKER, PUBLICATION_PROGRESS, ".workspace.lock"}:
             continue
+        if p.suffix == ".lock":
+            continue  # Keep the inode for present and future lock holders.
         dataset = (len(relative.parts) == 3 and relative.parts[:2] in {
             ("data", "jev_cache"), ("data", "text_embeddings")}
-            and (p.suffix in {".sqlite3", ".lock"} or p.name.endswith(("-wal", "-shm", "-journal"))))
+            and (p.suffix == ".sqlite3" or p.name.endswith(("-wal", "-shm", "-journal"))))
         parts = relative.parts
         owner = structure.registry().owner_of(parts[1:-1]) if parts[0] == paths.OUTPUT_DIR_NAME else None
         result = owner is not None and parts[owner[1] + 1:-1][:1] == ("results",)

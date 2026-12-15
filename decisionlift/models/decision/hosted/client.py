@@ -49,6 +49,25 @@ class HostedAPIError(RuntimeError):
         self.code = code if isinstance(code, str) and code.isidentifier() else None
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+class PacedHttp:
+    """Apply one shared request-rate gate to all calls, including release checks."""
+    def __init__(self, http, gate):
+        self.http = http
+        self.gate = gate
+
+    def request(self, *args, **kwargs):
+        self.gate.acquire()
+        return self.http.request(*args, **kwargs)
+
+    def close(self):
+        self.http.close()
+
+
 class UrllibHttp:
     """Minimal stdlib transport; tests inject a fake with the same `request` method."""
 
@@ -56,9 +75,11 @@ class UrllibHttp:
         self.timeout = timeout
 
     def request(self, method, url, headers, body=None):
+        if not url.lower().startswith("https://"):
+            raise ValueError("Hosted credentials require HTTPS")
         req = urllib.request.Request(url, data=body, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as response:  # noqa: S310
+            with urllib.request.build_opener(_NoRedirect).open(req, timeout=self.timeout) as response:
                 return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read()
         except urllib.error.HTTPError as exc:
             return exc.code, {k.lower(): v for k, v in (exc.headers or {}).items()}, exc.read()

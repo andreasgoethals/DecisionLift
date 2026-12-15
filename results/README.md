@@ -11,7 +11,13 @@ The versioned suite separates small, reviewable results from the larger files ne
 
 Previous score records live under `superseded/`. Locks stay outside the release. The [framework notebook](../notebooks/general/5_framework_results.ipynb) reads the published tables on a CPU.
 
+## Choose the smallest download
+
+Read `summaries/leaderboard.csv` for the overview. The complete `summaries/` folder is enough to reconstruct the report, including coverage and the paired comparisons. Download the score records to audit individual measurements or add a component locally. Download a feature block to train a new predictor without paying for inference again. Only a reproduction of the original extraction needs model access.
+
 ## Reuse a feature block
+
+Use `decisionlift.api.feature_inventory(verify=True)` to see which indexed blocks are local. It verifies files that exist and raises on corrupt or incomplete copies. Without verification the states are `absent`, `partial` and `present`. An entry in the index alone does not mean the bytes have been shared.
 
 Select a component, dataset and view in the [index](decisionlift-v1/response-index.json). Copy its `folder` without renaming it under `artifacts/responses/`. That one directory and the trusted index are enough. No extraction service or model weights are needed.
 
@@ -173,18 +179,24 @@ decisionlift stage-hub --suite decisionlift-v1 --out dist/review
 
 Open `dist/review/space/index.html`. The Space includes the static page, downloadable tables, a card and checksums. The separate `dataset/` directory holds compact score records, summary tables and the feature index. By default neither directory includes the numerical feature files, fold predictions, private evidence or weights. A publisher can set `--dataset-id OWNER/NAME` to identify the Dataset in the Space card.
 
-After reviewing every model and dataset licence, add `--responses` in a fresh output directory to include the verified response blocks. If any block lacks clearance, keep the compact release and share permitted blocks separately. A release must omit text, labels, credentials, private paths and runtime logs. Inspect the files and the review status of the proposed headline metric before publication. Publish the contents of `dataset/` to a Dataset repository and the contents of `space/` to a separate static Space. Record the Dataset commit. The preparation command never uploads anything.
+Run `decisionlift rights` before staging numerical features. The [review register](../decisionlift/suites/redistribution/decisionlift-v1.json) lists the available source evidence and the next check for each dataset. A source licence label alone cannot clear the output of a hosted service or the row identifiers.
+
+1. Match the exact upstream version to the dataset terms. Check the original source, competition terms, privacy obligations and the model provider's terms. Obtain written permission when the grant is unclear. Record any attribution language.
+2. A reviewer must record `reviewer`, `reviewed` (ISO date), `evidence`, `terms`, `attribution` and the reported `panel_sha256` in the dataset's `approval`. Confirm `features`, `request_identifiers`, `privacy` and `model_terms` individually. A source revision or block change invalidates the approval.
+3. Use `--responses` in a new destination only after every panel passes. To test packaging locally use `--responses --private-preview` and keep those files private. For a partially cleared collection, prepare a separately reviewed subset with its own index. Never remove blocks silently from a complete release.
+4. Review the compact results separately for rights, sensitive information, correct coverage and the headline rule. Publish the contents of `dataset/` to a versioned Hugging Face Dataset repository when cleared. Record the repository identifier and full commit. Build the matching static Space with `--dataset-id OWNER/NAME` and publish `space/` as its own repository. The command only prepares local files. Record both commits together so readers can find the data behind each board revision.
 
 ## Fetching a published bundle
 
-Install the optional Hub client using `python -m pip install ".[staging]"` from the checkout. Once a release exists, substitute its Dataset identifier and immutable commit. These commands illustrate two independent downloads.
+Install the optional Hub client using `python -m pip install ".[staging]"` from the checkout. Once a release exists, substitute its Dataset identifier and immutable commit. Choose the smallest of these three independent downloads.
 
 ```bash
+decisionlift fetch --suite decisionlift-v1 --repo OWNER/NAME --revision COMMIT --summaries-only
 decisionlift fetch --suite decisionlift-v1 --repo OWNER/NAME --revision COMMIT
 decisionlift fetch --suite decisionlift-v1 --repo OWNER/NAME --revision COMMIT --features cloudflare BIN_TEXT_FAKE_JOB_POSTING joint
 ```
 
-The first verifies the summary manifest and every record against `sources.json`. The second requests only the index and one feature block. Use [the reader](#reuse-a-feature-block) above. Keep different releases in separate roots with `decisionlift --root DIRECTORY fetch ...`. An existing index that differs prevents a partial install. The suite can supply a default repository through `hub.dataset`. A digest checks file integrity. To establish provenance, obtain the commit and index from a trusted publisher.
+The first verifies the summary files against their manifest. The second also checks each score record against `sources.json`. The third requests only the index and one feature block. Use [the reader](#reuse-a-feature-block) above. Keep different releases in separate roots with `decisionlift --root DIRECTORY fetch ...`. An existing index that differs prevents a partial install. The suite can supply a default repository through `hub.dataset`. A digest checks file integrity. To establish provenance, obtain the commit and index from a trusted publisher.
 
 A complete evidence release is a separate choice. Prepare approved prediction cells under `results/<suite>/artifacts/predictions/` and use `decisionlift.results.fetch.stage` with `artifacts=True` after inspecting evidence for redistribution rights. The full installer uses `fetch --artifacts` and also checks the evidence digests, response inventory and every prediction fold. Missing or unreferenced folds block installation. Full metric verification requires matching local data. Verification and re-execution prefer installed predictions unless you pass `--artifacts DIR`.
 
@@ -192,4 +204,11 @@ A complete evidence release is a separate choice. Prepare approved prediction ce
 
 The [results workflow](../.github/workflows/results.yml) checks schemas, source commits, evidence and metric ranges. It independently rebuilds each suite's summary tables. A [separate check](../.github/workflows/result-ownership.yml) runs the base branch's ownership code with read-only access. It reads the pull request creator's numeric GitHub ID and examines Git changes without executing the contributor's code. A contributor can add a new component. An existing or reserved component needs a grant in [the base branch registry](../.github/result-owners.json), keyed by component name with an array of numeric account IDs. Only the repository owner can grant access, delete records or edit attestations.
 
-Require pull requests, up-to-date checks, code-owner review and both workflows in GitHub branch protection. The owner should review the data rights, source and verification report before merging a contribution. Rebuild the public summaries and create a fresh, versioned Hub release after a merge. A merge alone does not publish to the Hub. Full evidence staging copies only the content addresses referenced by current records. Private logs and superseded files stay out. Verify the derived data rights separately before uploading.
+Before accepting independent submissions, enforce these rules on `main` through GitHub repository settings.
+
+1. Require a pull request, a current base, approval by an independent code owner and dismissal of obsolete reviews. Give a second trusted reviewer write access and list them in `CODEOWNERS` so that a maintainer's own change can be reviewed. Block deletions, force pushes and bypasses.
+2. Require `quality`, `verify` and the `decisionlift/ownership` commit status from GitHub Actions. The trusted `pull_request_target` workflow evaluates base-branch code. A second job has only status-write permission, reads no repository files and posts the outcome to the candidate commit. Test this on a genuine fork PR before making the rules mandatory. Never give the contributor's runner private credentials.
+3. Rehearse a new component, an existing component without a grant and a changed summary. Only the first should pass the ownership check. For restricted evidence, a maintainer independently reproduces the score and records the reviewed digest on the trusted base. Recheck the contributor change against that base.
+4. Use the submitted records as input to a maintainer release PR. Regenerate the summaries using `decisionlift collect --suite decisionlift-v1`, verify the release and include both records and tables together. Close the original proposal after incorporating it. Publishing to the Hub is a separate, reviewed step.
+
+A workflow file or a `CODEOWNERS` entry by itself does not activate repository protection.

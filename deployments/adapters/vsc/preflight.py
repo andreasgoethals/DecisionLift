@@ -99,10 +99,8 @@ def storage_policy_failures(cluster: str | None = None) -> list[str]:
         if (
             not durable
             or not Path(durable).is_dir()
-            or not any(
-                durable.startswith(prefix) and "/project/" in durable
-                for prefix in ("/gpfs", "/lustre")
-            )
+            or not str(Path(durable).resolve()).startswith("/gpfs")
+            or "/project/" not in str(Path(durable).resolve())
         ):
             failures.append(
                 "B200 scratch needs an explicitly selected existing durable PROJECT allocation."

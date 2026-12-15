@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import PurePosixPath
@@ -16,12 +17,17 @@ GRANTS = ".github/result-owners.json"
 ATTESTATIONS = "decisionlift/suites/attestations/"
 #: Folders of `results/<suite>/` that hold no submitted records.
 RESERVED = ("superseded", "summaries", "artifacts", "site", "receipts")
+SUITES = "decisionlift/suites"
 
 
 def record_component(path: str) -> str | None:
     """The component of a score-record path (`results/<suite>/<evaluation>/<component>/<x>.json`)."""
     parts = PurePosixPath(path).parts
-    if len(parts) == 5 and parts[0] == "results" and parts[2] not in RESERVED and parts[4].endswith(".json"):
+    if (len(parts) == 5 and parts[0] == "results" and parts[2].casefold() not in RESERVED
+            and path == "/".join(parts) and parts[4].endswith(".json")
+            and all(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", part)
+                    for part in (*parts[1:4], parts[4][:-5]))
+            and all(not part.endswith(".") for part in (*parts[1:4], parts[4][:-5]))):
         return parts[3]
     return None
 
@@ -29,17 +35,24 @@ def record_component(path: str) -> str | None:
 def ownership_problems(changes, owned) -> list[str]:
     """Problems of a change list `[(status, path), ...]` (git status letters A/M/D/R/T/C)."""
     problems = []
+    records = [record_component(path) is not None for _, path in changes]
+    if any(records) and any(not flag and not path.casefold().startswith(("results/", SUITES + "/"))
+                            and path.casefold() != GRANTS for flag, (_, path) in zip(records, changes)):
+        problems.append("Submit score records separately from code and workflow changes")
     owned = set(owned)
     for status, path in changes:
         status = status[:1]
-        if path == GRANTS:
+        normalized = path.replace("\\", "/").casefold()
+        if normalized == GRANTS:
             problems.append(f"{path}: only the suite owner can change grants")
             continue
-        if path.startswith(ATTESTATIONS):
-            problems.append(f"{path}: attestations belong to the suite owner")
+        if normalized == SUITES or normalized.startswith(SUITES + "/"):
+            problems.append(f"{path}: suites and attestations belong to the suite owner")
             continue
         component = record_component(path)
         if component is None:
+            if normalized == "results" or normalized.startswith("results/"):
+                problems.append(f"{path}: only canonical score records may be submitted")
             continue
         if status == "D":
             problems.append(f"{path}: a submission never deletes a score record")
@@ -55,7 +68,16 @@ def owned_components(changes, owners: dict[str, set[int]], user_id: int) -> set[
     if type(user_id) is not int or user_id < 1:
         raise ValueError("Expected a positive numeric GitHub user ID")
     touched = {c for _, p in changes if (c := record_component(p))}
-    return {c for c in touched if c not in owners or user_id in owners[c]}
+    canonical = {c.casefold(): c for c in owners}
+    if len(canonical) != len(owners):
+        raise ValueError("Ambiguous component names in trusted ownership data")
+    owned = set()
+    for c in sorted(touched):
+        if canonical.setdefault(c.casefold(), c) != c:
+            continue
+        if c not in owners or user_id in owners[c]:
+            owned.add(c)
+    return owned
 
 
 def _git(*args) -> str:
@@ -65,7 +87,13 @@ def _git(*args) -> str:
 def changes_between(base: str, head: str) -> list[tuple[str, str]]:
     out = _git("diff", "-z", "--name-status", "--no-renames", f"{base}...{head}")
     parts = out.removesuffix("\0").split("\0") if out else []
-    return list(zip(parts[::2], parts[1::2], strict=True))
+    changes = list(zip(parts[::2], parts[1::2], strict=True))
+    if any(record_component(path) and status in {"A", "M"} for status, path in changes):
+        entries = _git("ls-tree", "-r", "-z", head, "--", "results").split("\0")
+        regular = {e.split("\t", 1)[1] for e in entries if e.startswith("100644 blob ")}
+        changes = [("T" if record_component(p) and s in {"A", "M"} and p not in regular else s, p)
+                   for s, p in changes]
+    return changes
 
 
 def base_owners(base: str) -> dict[str, set[int]]:

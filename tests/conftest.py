@@ -96,9 +96,15 @@ def _isolate_repository_outputs(request, tmp_path, monkeypatch, _isolate_routing
 @pytest.fixture(autouse=True)
 def _isolate_local_credentials(tmp_path, monkeypatch):
     """Never let synthetic tests read the owner's real, ignored credential file."""
+    from decisionlift.core import credentials as key_resolution
     from decisionlift.features.extraction import auth
 
     monkeypatch.setattr(auth, "LOCAL_CREDENTIAL_PATH", tmp_path / "absent_credentials.json")
+    monkeypatch.setattr(key_resolution, "DEFAULT_FILE", tmp_path / "user" / "credentials.json")
+    for name in list(os.environ):
+        if name in {"TYPESAFE_API_KEY", "LIQUID_API_KEY", "DECISIONLIFT_SECRETS_FILE"} or (
+                name.startswith("DECISIONLIFT_") and name.endswith("_API_KEY")):
+            monkeypatch.delenv(name)
 
 
 @pytest.fixture(autouse=True)

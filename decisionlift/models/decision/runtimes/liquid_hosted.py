@@ -40,6 +40,7 @@ from decisionlift.models.decision.hosted import key_resolution as _credentials
 from decisionlift.models.decision.hosted.client import (  # noqa: F401 (historical names)
     HostedAPIError,
     HostedClient,
+    PacedHttp,
     UrllibHttp,
 )
 from decisionlift.models.decision.hosted.client import error_code as _error_code  # noqa: F401
@@ -154,7 +155,9 @@ def credentials_available():
 def readiness(cand, *, full=False):
     """Every gate and whether it passes; reading this never touches the network or a key."""
     review = cand["live_extraction"]
+    ceiling = review.get("campaign_spending_limit_usd")
     gates = {
+        "positive_finite_budget": type(ceiling) in (float, int) and 0 < ceiling < float("inf"),
         "candidate_enabled": cand.get("enabled") is True,
         "live_extraction_enabled": review.get("enabled") is True,
         "account_created": cand.get("account_created") is True,
@@ -230,9 +233,14 @@ class LiquidTransport(HostedClient):
     def __init__(self, cand, *, allow_network=False, http=None):
         if allow_network is not True:
             raise RuntimeError("Network extraction is disabled")
-        require_ready(cand)
+        limits = require_ready(cand)
         if paths.on_cluster():
             raise RuntimeError("Hosted Liquid runs locally; credentials never go to the cluster")
+        # The outer gate reserves billed input tokens once per decision. The HTTP
+        # gate also paces the non-inference catalogue reads bracketing each POST.
+        if http is None:
+            slowest = min(limits.values(), key=lambda item: item.requests_per_second)
+            http = PacedHttp(UrllibHttp(), RateGate(slowest, provider_enforced_tokens=True))
         super().__init__(allow_network=allow_network, http=http)
         self.model, self.version = cand["model"], cand["version"]
         self.endpoint, self.models_endpoint = cand["endpoint"], cand["models_endpoint"]

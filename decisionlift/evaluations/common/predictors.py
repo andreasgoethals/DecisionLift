@@ -82,7 +82,9 @@ def predictor_runtime_settings(model: str, catalog: dict | None = None) -> dict:
 
 def predictor_settings_identity(settings):
     """Keep predictor/checkpoint identity independent of its diagnostic output folder."""
-    return digest({key: value for key, value in settings.items() if key != "output_phase"})
+    from decisionlift.evaluations.common.cohorts import scientific_settings
+
+    return digest(scientific_settings(settings))
 
 
 # Exact Python types whose equal values always share one typed JSON (unlike 0.0 and -0.0).

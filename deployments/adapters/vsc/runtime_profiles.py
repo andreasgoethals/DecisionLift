@@ -73,9 +73,15 @@ def checked_image_recipe(provider, repo):
     import tomllib
     from pathlib import Path
 
+    from decisionlift.core.provenance import runtime_requirements
+
     recipe = image_recipe(provider)
     with (Path(repo) / "pyproject.toml").open("rb") as stream:
-        groups = tomllib.load(stream)["project"]["optional-dependencies"]
+        project = tomllib.load(stream)
+        groups = runtime_requirements(project)
+        checkout = [e for e in recipe["extras"] if e in project.get("dependency-groups", {})]
+        if checkout:
+            recipe["groups"] = checkout
     unknown = set(recipe["extras"]) - set(groups)
     if unknown:
         raise ValueError(f"{provider}: missing runtime extras {sorted(unknown)} in the selected checkout")

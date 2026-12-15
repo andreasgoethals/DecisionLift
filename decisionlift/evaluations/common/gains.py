@@ -231,9 +231,13 @@ def summarize(gains: pd.DataFrame, *, keys=("model_id", "representation"), n_boo
     """Equal-dataset means and medians with dataset-bootstrap 95% intervals, and win/tie/loss counts."""
     if gains.empty:
         return pd.DataFrame()
-    rng = np.random.default_rng(seed)
     rows = []
     for key, group in gains.groupby(list(keys), sort=True):
+        # Shared resampling indices across comparably ordered panels. Neither the order
+        # of the surrounding groups nor the presence of other arms changes this interval.
+        if "dataset_id" in group:
+            group = group.sort_values("dataset_id", kind="stable")
+        rng = np.random.default_rng(seed)
         raw, share = group.raw_gain.to_numpy(float), group.headroom_share.to_numpy(float)
         raw = raw[np.isfinite(raw)]
         share = share[np.isfinite(share)]
@@ -973,10 +977,13 @@ def lodo_evaluation(predictions: pd.DataFrame, *, threshold=0.0, n_shuffles=2000
         return {"datasets": datasets, "cells": len(predictions), "status": "too_few_datasets"}
     predicted, actual = predictions.predicted.to_numpy(float), predictions.actual.to_numpy(float)
     rho, accuracy, realised = _lodo_score(predicted, actual, threshold)
+    # The upper bound on realised raw gain uses every positive gain. With a nonzero
+    # action threshold the policy matching that threshold has a separate reference.
     oracle = float(np.maximum(actual, 0).mean())
+    threshold_oracle = float(np.where(actual > threshold, actual, 0).mean())
     result = dict(datasets=datasets, cells=len(predictions), spearman_rho=rho, use_accuracy=accuracy,
                   realised_gain=realised, always_gain=float(actual.mean()), never_gain=0.0,
-                  oracle_gain=oracle, regret=oracle - realised,
+                  oracle_gain=oracle, threshold_oracle_gain=threshold_oracle, regret=oracle - realised,
                   regret_always=oracle - float(actual.mean()), regret_never=oracle,
                   status="estimated" if np.isfinite(rho) else "rank_correlation_undefined")
     if outcome is not None and properties is not None and n_shuffles:

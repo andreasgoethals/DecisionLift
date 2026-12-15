@@ -393,7 +393,8 @@ def outcome_levels(all_targets, y, levels=REGRESSION_LEVELS):
     """Observed ordered level 0..levels-1 of each target: equal-frequency bins of the dataset's
     targets (evaluation only). Tied cut-offs are kept, so some levels may stay empty."""
     reference = np.asarray(all_targets, float)
-    reference = reference[np.isfinite(reference)]
+    if not reference.size or not np.isfinite(reference).all() or not np.isfinite(np.asarray(y, float)).all():
+        raise ValueError("Regression targets must be finite and the reference must be nonempty")
     edges = np.quantile(reference, np.arange(1, levels) / levels)
     return np.searchsorted(edges, np.asarray(y, float), side="right")
 
@@ -508,9 +509,11 @@ def collect(root: Path, cfg: dict, *, roster=None, load_targets=None, question_p
                     reported.add(model)
         if dataset not in targets_cache:
             targets_cache[dataset] = load_targets(dataset, target_values)
-        task, targets = targets_cache[dataset]
-        _verify_trials(body, trials, task=task,
-                       class_count=len(np.unique(targets)) if task == "multiclass_classification" else None)
+        task, targets, *declared_width = targets_cache[dataset]
+        width = None
+        if task == "multiclass_classification":
+            width = declared_width[0] if declared_width else len(np.unique(targets))
+        _verify_trials(body, trials, task=task, class_count=width)
         links = request_links(question_path(dataset), design["source"], body["sample"])
         if (set(links.input_no) != set(trials) or not links.row_position.between(0, len(targets) - 1).all()
                 or not links["mode"].isin(["per_column", "joint"]).all()
@@ -584,7 +587,7 @@ def _dataset_targets(dataset_id, target_values):
     entry = next(e for e in selected_entries(load_catalog(), load_yaml("B1"))
                  if e["id"] == dataset_id)
     dataset = load_dataset(entry, allow_download=False)
-    return dataset.metadata.task_type, target_values(dataset)
+    return dataset.metadata.task_type, target_values(dataset), len(dataset.metadata.classes or ())
 
 
 def analysis_identity(cfg: dict, cohort=None) -> str:

@@ -82,6 +82,9 @@ class HostedBackend:
     release_checked_mappings: tuple[str, ...] | None = None
     # How the read-only version/replay report audits the stored replies (`jev_provenance`).
     provenance: HostedProvenance | None = None
+    credentials: CredentialSpec | None = None
+    # Non-inference account probe. Return a sanitized report, never a response body or key.
+    check_account: Callable[[str], dict] | None = None
 
 
 @dataclass(frozen=True)
@@ -453,6 +456,9 @@ def decision_problems(model) -> list[str]:
             problems.append(f"{name}: a hosted model's backend needs decode_response")
         if backend is not None and getattr(backend, "name", name) != name:
             problems.append(f"{name}: backend name {backend.name!r} differs from the model name")
+        credential = getattr(backend, "credentials", None)
+        if credential is not None and getattr(model, "credentials", None) not in (None, credential):
+            problems.append(f"{name}: model and backend declare different credential sources")
     unknown = set(getattr(model, "task_types", ()) or ()) - set(TASK_TYPES)
     if unknown:
         problems.append(f"{name}: unknown task types {sorted(unknown)}")

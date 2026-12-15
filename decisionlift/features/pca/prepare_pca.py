@@ -7,32 +7,28 @@ from contextlib import closing
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import StratifiedKFold
 
 from decisionlift.core import platform as _platform
 from decisionlift.core.registry import load_catalog, load_dataset
+from decisionlift.core.splits import binary_validation, shared_splits
 from decisionlift.core.utils.config import load_yaml
-from decisionlift.core.utils.serialization import canonical_json, scalar
-from decisionlift.evaluations.common.design import pca_grid
-from decisionlift.evaluations.common.protocol import shared_splits
 from decisionlift.features.extraction.text_embeddings import encoder_config, load
+from decisionlift.features.pca import pca_grid
 from decisionlift.features.pca.embedding_control import EmbeddingControl
 from decisionlift.features.pca.pca_cache import cache_path, identity
 
 
 def training_partitions(dataset, splits):
+    inner = load_yaml("B2")["evaluation"]["inner_validation"]
     for number, fold in enumerate(splits["folds"]):
         train = np.array(fold["train"])
         yield train
         if dataset.metadata.task_type == "binary_classification":
-            labels = np.array(
-                [
-                    canonical_json(scalar(v))
-                    for v in dataset.frame[dataset.metadata.target].iloc[train]
-                ]
+            _, partitions = binary_validation(
+                dataset.frame[dataset.metadata.target], train,
+                folds=inner["folds"], seed=splits["seed"] + number,
             )
-            splitter = StratifiedKFold(3, shuffle=True, random_state=splits["seed"] + number)
-            for left, _ in splitter.split(train, labels):
+            for left, _ in partitions:
                 yield train[left]
 
 

@@ -2,13 +2,26 @@
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import KFold, StratifiedKFold
 
 from decisionlift.core.utils.serialization import canonical_json, digest, scalar
 
 
+def binary_validation(target, train, *, folds, seed):
+    """Return labels and relative splits shared by PCA preparation and threshold fitting."""
+    from sklearn.model_selection import StratifiedKFold
+
+    encoded = np.array([canonical_json(scalar(v)) for v in target.iloc[train]])
+    counts = pd.Series(encoded).value_counts()
+    if len(counts) != 2 or counts.min() < folds:
+        raise ValueError("Insufficient examples for binary inner stratified CV")
+    splitter = StratifiedKFold(folds, shuffle=True, random_state=seed)
+    return encoded, splitter.split(train, encoded)
+
+
 def shared_splits(dataset, *, seed: int = 20260929, folds: int = 5) -> dict:
     """One positional partition specification shared by all feature/model comparisons."""
+    from sklearn.model_selection import KFold, StratifiedKFold
+
     y = dataset.frame[dataset.metadata.target]
     if y.isna().any() or len(y) < folds or folds < 2:
         raise ValueError("Missing targets or insufficient rows for CV")

@@ -203,11 +203,14 @@ def _download(provider, candidate, folder):
                             link.hardlink_to(file.resolve())
                         except OSError:
                             import shutil
+                            import tempfile
 
-                            with file.open("rb") as src, link.open("xb") as dst:
-                                shutil.copyfileobj(src, dst, length=1024 * 1024)
-                            if file_sha256(link) != file_sha256(file):
-                                raise ValueError("Base checkpoint copy differs from its source") from None
+                            with tempfile.TemporaryDirectory(dir=link.parent, prefix=".copy-") as tmp:
+                                pending = Path(tmp) / link.name
+                                shutil.copyfile(file, pending)
+                                if file_sha256(pending) != file_sha256(file):
+                                    raise ValueError("Base checkpoint copy differs from its source") from None
+                                pending.replace(link)
         manifest["base"] = {
             "model": candidate["base_model"],
             "revision": candidate["base_model_revision"],

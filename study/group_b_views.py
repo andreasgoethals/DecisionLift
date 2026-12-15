@@ -367,7 +367,7 @@ DIAGNOSTICS = ("standalone_classification_auc", "standalone_regression_spearman"
 
 
 def model_usefulness_relations(gains: pd.DataFrame, diagnostics: pd.DataFrame, *, roster, mode="both",
-                               outcome="headroom_share", n_permutations=5000, seed=SEED):
+                               outcome="headroom_share", n_permutations=None, seed=None):
     """Relate each provider's mean gain to its Group A diagnostics using Spearman correlations.
 
     Average over the same datasets and paper predictors for each provider. Relative gains
@@ -397,6 +397,11 @@ def model_usefulness_relations(gains: pd.DataFrame, diagnostics: pd.DataFrame, *
     usefulness["eligible_datasets"] = len(datasets)
     keep = ["provider", *[c for c in DIAGNOSTICS if c in diagnostics]]
     table = usefulness.merge(diagnostics[keep], on="provider", how="left")
+    from decisionlift.api import load_yaml
+
+    moderators = load_yaml("B6")["moderators"]
+    n_permutations = moderators["n_permutations"] if n_permutations is None else n_permutations
+    seed = moderators["seed"] if seed is None else seed
     relations = group_b.associations(
         table[["provider", "usefulness"]].assign(group="models").rename(columns={"provider": "unit"}),
         table[keep].rename(columns={"provider": "unit"}), by=("group",), unit="unit",

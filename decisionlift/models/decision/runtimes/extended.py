@@ -241,6 +241,8 @@ class ExtendedRuntime:
                 state = renderer.render_state(body["state"], cfg["prompt"]["state_compact"])
                 for name, question in body["questions"].items():
                     keys, descriptions = renderer.options_of(question)
+                    if not 0 < len(keys) <= len(cfg["labels"]):
+                        raise ValueError("H2O options exceed the configured label vocabulary")
                     labels = cfg["labels"][: len(keys)]
                     user = renderer.user_turn(
                         state,

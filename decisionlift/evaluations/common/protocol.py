@@ -15,9 +15,9 @@ from uuid import uuid4
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import StratifiedKFold
 
 from decisionlift.core.provenance import run_identity, versions
+from decisionlift.core.splits import binary_validation
 from decisionlift.core.splits import shared_splits as shared_splits
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.locking import file_lock
@@ -338,14 +338,11 @@ def evaluate_cv(
                 primary_resources = attribution_result = None
                 pca_diagnostics = []
                 if tune_threshold:
-                    encoded = np.array([canonical_json(scalar(v)) for v in target.iloc[train]])
-                    if pd.Series(encoded).value_counts().min() < inner_folds:
-                        raise ValueError("Insufficient examples for binary inner stratified CV")
-                    oof = np.full((len(train), 2), np.nan)
-                    splitter = StratifiedKFold(
-                        inner_folds, shuffle=True, random_state=specification["seed"] + number
+                    encoded, partitions = binary_validation(
+                        target, train, folds=inner_folds, seed=specification["seed"] + number
                     )
-                    for inner_number, (a, b) in enumerate(splitter.split(train, encoded)):
+                    oof = np.full((len(train), 2), np.nan)
+                    for inner_number, (a, b) in enumerate(partitions):
                         inner_train, inner_test = partition_inputs(
                             train[a], train[b], specification["seed"] + 1000 * number + inner_number
                         )

@@ -292,7 +292,7 @@ class ExtendedCounter:
                 {**constants, "Unprocessable": ValueError},
             )
             self.config = json.loads((f / "serve_config.json").read_text(encoding="utf-8"))
-        else:
+        elif p == "kev":
             self.api = pure_functions(
                 f / "source/kev/api.py", {"render", "option_text", "question_keys", "to_record"}
             )
@@ -315,6 +315,9 @@ class ExtendedCounter:
                     "ContextOverflow": ValueError,
                 },
             )
+
+        else:
+            raise ValueError(f"No runtime implementation for {p!r}")
 
     def _question(self, serialized):
         q = json.loads(serialized)
@@ -353,14 +356,20 @@ class ExtendedCounter:
                 return value
         value = self._prepare(payload)
         if self.cache_db is not None and self.cache_writable:
-            self.cache_db.execute(
-                "INSERT INTO prepared_tokens VALUES (?,?,?)",
+            inserted = self.cache_db.execute(
+                "INSERT INTO prepared_tokens VALUES (?,?,?) ON CONFLICT(payload_sha256) DO NOTHING",
                 (
                     key,
                     digest(value),
                     zlib.compress(json.dumps(value, ensure_ascii=False).encode(), level=1),
                 ),
             )
+            if not inserted.rowcount:
+                saved = self.cache_db.execute(
+                    "SELECT prepared_sha256,content FROM prepared_tokens WHERE payload_sha256=?", (key,)
+                ).fetchone()
+                if not saved or saved[0] != digest(value) or digest(json.loads(zlib.decompress(saved[1]))) != saved[0]:
+                    raise ValueError("Conflicting prepared-token cache entry")
         return value
 
     def _prepare(self, payload):
@@ -414,6 +423,8 @@ class ExtendedCounter:
         elif p == "h2o":
             c, r = self.config, self.renderer
             keys, descriptions = r.options_of(q)
+            if not 0 < len(keys) <= len(c["labels"]):
+                raise ValueError("H2O options exceed the configured label vocabulary")
             labels = c["labels"][: len(keys)]
             state_text = r.render_state(state, c["prompt"]["state_compact"])
             extra["state_tokens"] = len(self.tokenizer.encode(state_text, add_special_tokens=False))
@@ -427,7 +438,7 @@ class ExtendedCounter:
             )
             text = r.render_chat(c["prompt"]["system"], user, c["prompt"]["prefill"], True)
             extra["labels"] = labels
-        else:
+        elif p == "kev":
             req = types.SimpleNamespace(
                 state=state,
                 questions={QUESTION_ID: types.SimpleNamespace(**{"criteria": None, **q})},
@@ -435,6 +446,8 @@ class ExtendedCounter:
             record, _ = self.api.to_record(req)
             encoded = self.renderer.encode(self.tokenizer, record)
             return dict(ids=encoded["ids"], keys=keys, question=q, encoded=encoded)
+        else:
+            raise ValueError(f"No counter implementation for {p!r}")
         return dict(
             ids=self.tokenizer.encode(text, add_special_tokens=False),
             keys=keys,

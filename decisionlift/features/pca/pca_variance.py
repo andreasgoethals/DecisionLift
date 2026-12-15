@@ -20,11 +20,11 @@ def outer_variance_table(encoders=None) -> pd.DataFrame:
     skipped; the caller reports coverage. Nothing is fitted or written.
     """
     from decisionlift.core.registry import load_catalog, load_dataset, selected_entries
+    from decisionlift.core.splits import shared_splits
     from decisionlift.core.utils.config import load_yaml
-    from decisionlift.evaluations.common.design import pca_grid
-    from decisionlift.evaluations.common.protocol import shared_splits
     from decisionlift.features.extraction.text_embeddings import cache_path as embedding_path
     from decisionlift.features.extraction.text_embeddings import encoder_config
+    from decisionlift.features.pca import pca_grid
     from decisionlift.features.pca.pca_cache import cache_path, identity, read
 
     cfg = load_yaml("B2")

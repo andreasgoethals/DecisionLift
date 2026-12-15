@@ -101,7 +101,7 @@ def test_adapter_staging_binds_the_base_and_reuses_original_manifests(isolated_o
     stub = SimpleNamespace(required_tokenizer_files=(), audit_runtime_assets=False)
     monkeypatch.setattr(checkpoints.registry, "decision_model", lambda _: stub)
     monkeypatch.setattr(checkpoints, "stage_tokenizers", lambda _: None)
-    base = paths.checkpoints_dir("decision_models", "strands_base")
+    base = paths.checkpoints_dir("decision_models", "tiny_adapter_base")
     base.mkdir(parents=True)
     source = tmp_path / "hub"
     source.mkdir()
@@ -118,28 +118,28 @@ def test_adapter_staging_binds_the_base_and_reuses_original_manifests(isolated_o
         (local_dir / "weights").write_bytes(b"adapter")
 
     monkeypatch.setitem(sys.modules, "huggingface_hub", SimpleNamespace(snapshot_download=download))
-    checkpoints.stage("strands")
-    folder, _ = checkpoints.verify_checkpoint("strands")
+    checkpoints.stage("tiny_adapter")
+    folder, _ = checkpoints.verify_checkpoint("tiny_adapter")
     marker = folder / "_JEVPFN_CHECKPOINT.json"
     manifest = json.loads(marker.read_bytes())
     assert manifest["base"]["model"] == pin["base_model"]
-    assert checkpoints.inventory("strands")["pins"] == pin
+    assert checkpoints.inventory("tiny_adapter")["pins"] == pin
     manifest["base"]["model"] = "wrong/base"
     marker.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(ValueError, match="base checkpoint"):
-        checkpoints.verify_checkpoint("strands")
+        checkpoints.verify_checkpoint("tiny_adapter")
     del manifest["base"]["model"]
     marker.write_text(json.dumps(manifest), encoding="utf-8")
     before = marker.read_bytes()
     monkeypatch.setattr(checkpoints, "_download", lambda *_: pytest.fail("Redundant download"))
-    checkpoints.stage("strands")
+    checkpoints.stage("tiny_adapter")
     assert marker.read_bytes() == before
-    assert checkpoints.inventory("strands")["retrieved_at"] is None
+    assert checkpoints.inventory("tiny_adapter")["retrieved_at"] is None
     manifest["base"]["revision"] = "c" * 40
     marker.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(ValueError, match="base checkpoint"):
-        checkpoints.verify_checkpoint("strands")
+        checkpoints.verify_checkpoint("tiny_adapter")
     marker.write_bytes(before)
     (base / "weights").write_bytes(b"changed")
     with pytest.raises(ValueError, match="base checkpoint"):
-        checkpoints.verify_checkpoint("strands")
+        checkpoints.verify_checkpoint("tiny_adapter")

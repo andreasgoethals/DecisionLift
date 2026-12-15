@@ -120,7 +120,7 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
     folders = [suite.name] if suite else ([p.name for p in sorted(root.iterdir()) if p.is_dir()] if root.is_dir() else [])
     files = [p for name in folders for p in store.record_files(name, root)
              if not component or p.parent.name in owners.get(p.parent.parent.name, (component,))]
-    versions = {n: e.version() for n, e in evaluations.items()}
+    versions = {n: evaluations[n].version() for n in names if n in evaluations}
     revisions = registry.component_revisions()
     datasets = {n: d.meta.revision for n, d in registry.datasets().items()}
     references, export_count = {}, 0
@@ -130,7 +130,7 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
         problems = []
         try:
             record = ScoreRecord.read(path)
-            if record.path(root).resolve() != path.resolve():
+            if record.path(root).relative_to(root).as_posix() != path.relative_to(root).as_posix():
                 raise SchemaError(f"stored at {path}, expected {record.path(root)}")
         except (OSError, SchemaError, ValueError, KeyError, TypeError) as exc:
             invalid.add(path)
@@ -231,8 +231,9 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
                         continue
                     expected_paths.add(name)
                     if name in present and artifacts.sha256_file(path) != checksum:
+                        if base / name not in invalid:
+                            failures += 1
                         invalid.add(base / name)
-                        failures += 1
                         messages.append(f"FAIL {path}: score record differs from the collected release")
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 failures += 1

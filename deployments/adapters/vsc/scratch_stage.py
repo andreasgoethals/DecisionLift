@@ -63,11 +63,10 @@ def roots(runtime):
         raise ValueError("Both native scratch and durable project allocations must exist")
     if scratch == durable or scratch.is_relative_to(durable) or durable.is_relative_to(scratch):
         raise ValueError("Scratch and durable roots must be separate allocations")
-    if paths.on_cluster() and (not str(scratch).startswith("/gpfs") or not any(
-        str(durable).startswith(prefix) and "/project/" in str(durable)
-        for prefix in ("/gpfs", "/lustre")
+    if paths.on_cluster() and (not str(scratch).startswith("/gpfs") or not (
+        str(durable).startswith("/gpfs") and "/project/" in str(durable)
     )):
-        raise ValueError("B200 needs native GPFS scratch and an allocated GPFS/Lustre PROJECT root")
+        raise ValueError("B200 needs native GPFS scratch and an allocated GPFS PROJECT root")
     return (
         reject_links(durable / "DecisionLift"),
         reject_links(scratch / "decisionlift-work" / runtime / "DecisionLift"),
@@ -185,6 +184,17 @@ def _recover_rollback(path):
     if journal.is_file() and journal.stat().st_size:
         with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True)) as db:
             db.execute("SELECT name FROM sqlite_master LIMIT 1").fetchone()
+
+
+def _stage_container(source, destination):
+    """Expose the complete copied directory in one rename under the workspace lease."""
+    if destination.exists():
+        return
+    destination.parent.mkdir(exist_ok=True, parents=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".container-") as parent:
+        pending = Path(parent) / destination.name
+        shutil.copytree(source, pending, symlinks=True)
+        pending.rename(destination)
 
 
 def _publish(durable, work, **options):
@@ -1138,14 +1148,12 @@ def stage(runtime, *, datasets=None):
         if not shared_assets:
             with staging_environment(work):
                 target_container = containers.container_dir(runtime)
-            if not target_container.exists():
-                shutil.copytree(source_container, target_container, symlinks=True)
+            _stage_container(source_container, target_container)
             containers.relocate(source_container, target_container)
         if control_selected and not shared_assets:
             copied_control = work / "containers/control-v1"
             control_view = host_view(control)
-            if not copied_control.exists():
-                shutil.copytree(control_view, copied_control, symlinks=True)
+            _stage_container(control_view, copied_control)
             containers.relocate(control, copied_control,
                                 **({"source_view": control_view} if control_view != control else {}))
         if runtime in containers.SELF_HOSTED:
@@ -1228,14 +1236,26 @@ def run(runtime, command):
 
         thread = threading.Thread(target=checkpoint, daemon=True)
         thread.start()
-        previous = signal.signal(signal.SIGTERM, lambda *_: process.terminate())
+        terminated = threading.Event()
+
+        def terminate(*_):
+            terminated.set()
+            process.terminate()
+
+        previous = signal.signal(signal.SIGTERM, terminate)
         try:
             code = process.wait()
         finally:
             stopped.set()
             thread.join()
             signal.signal(signal.SIGTERM, previous)
-            _publish(durable, work, dataset_id=dataset_id)
+            if terminated.is_set():
+                # TERM has a short grace period. Skip busy locks and keep scratch for recovery.
+                print("Termination requested. Retaining the staged workspace for recovery.", flush=True)
+                _publish(durable, work, periodic=True, dataset_id=dataset_id)
+                code = code or 128 + signal.SIGTERM
+            else:
+                _publish(durable, work, dataset_id=dataset_id)
         if publication_errors:
             raise RuntimeError(
                 "Periodic durable publication failed; scratch is retained"

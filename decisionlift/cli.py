@@ -138,6 +138,42 @@ def _weights(args) -> int:
     return 0
 
 
+def _auth(args) -> int:
+    from decisionlift.core import credentials as keys
+    from decisionlift.core.interfaces import CredentialSpec
+
+    providers = registry.discover("hosted")
+    if args.init:
+        if args.provider or args.check_account:
+            raise SystemExit("Use auth --init by itself")
+        try:
+            print(keys.init_file(providers))
+        except FileExistsError:
+            raise SystemExit("Credentials already exist. Nothing was overwritten.") from None
+        return 0
+    if args.provider not in providers:
+        raise SystemExit("Choose a registered hosted provider or --init")
+    backend = providers[args.provider]
+    spec = getattr(backend, "credentials", None)
+    if spec is None:
+        spec = getattr(registry.decision_models("api").get(args.provider), "credentials", None)
+    spec = spec or CredentialSpec(provider=args.provider)
+    try:
+        key = keys.resolve_api_key(spec)
+    except keys.CredentialFormatError as exc:
+        raise SystemExit(str(exc)) from None
+    report = {"provider": args.provider, "configured": True, "network": False}
+    if args.check_account:
+        if not callable(getattr(backend, "check_account", None)):
+            raise SystemExit("This provider offers no non-inference account check")
+        try:
+            report.update(backend.check_account(key), network=True)
+        except Exception:
+            raise SystemExit("Provider account check failed. No inference requested.") from None
+    print(keys.redact(json.dumps(report), key))
+    return 0
+
+
 def _hosted(args) -> int:
     backend = registry.discover("hosted").get(args.provider)
     if backend is None:
@@ -462,12 +498,14 @@ def _score_cells(evaluation, suite, owners, dataset, artifacts=None):
     if not callable(getattr(evaluation, "test_folds", None)):
         return []
     commit, dirty = git_state()
+    if not commit:
+        raise ValueError("Native scoring needs a source checkout with a known commit")
     return scoring.score_artifacts(
         _default_artifacts(evaluation.name, artifacts), suite=suite.name, evaluation=evaluation.name,
         evaluation_version=evaluation.version(), revisions=_revisions(),
         dataset_revisions={dataset: registry.dataset(dataset).meta.revision},
         selection={(owner, dataset) for owner in owners}, test_folds=evaluation.test_folds,
-        commit=commit or "unknown", dirty=dirty, created=store.now_utc())
+        commit=commit, dirty=dirty, created=store.now_utc())
 
 
 def _score(args) -> int:
@@ -488,12 +526,14 @@ def _score(args) -> int:
         source = "verified scientific export"
     else:
         root = _default_artifacts(args.evaluation, args.artifacts)
+        if not checkout:
+            raise ValueError("Native scoring needs a source checkout with a known commit")
         records = scoring.score_artifacts(
             root, suite=suite.name, evaluation=args.evaluation,
             evaluation_version=evaluation.version(), revisions=_revisions(),
             dataset_revisions={n: registry.dataset(n).meta.revision for n in suite.datasets},
             datasets=suite.datasets,
-            commit=checkout or "unknown", dirty=dirty, created=store.now_utc(),
+            commit=checkout, dirty=dirty, created=store.now_utc(),
             test_folds=getattr(evaluation, "test_folds", None))
         source = f"prediction artifacts under {root}"
     if not records:
@@ -529,6 +569,16 @@ def _migrate(args) -> int:
     return 0
 
 
+def _rights(args):
+    from decisionlift.results import distribution, store
+
+    suite = suites.load(args.suite)
+    index = json.loads(store.response_index_path(suite.name, Path(args.root)).read_bytes())
+    sources = json.loads((store.summaries_dir(suite.name, Path(args.root)) / "sources.json").read_bytes())
+    print(json.dumps(list(distribution.review(suite, index, sources)), indent=2))
+    return 0
+
+
 def _stage_hub(args) -> int:
     """Prepare separate, local Dataset and Static Space folders. Never upload."""
     import re
@@ -536,13 +586,22 @@ def _stage_hub(args) -> int:
 
     from decisionlift.core.utils.files import atomic_replace
     from decisionlift.reporting import site
-    from decisionlift.results import fetch, summaries
+    from decisionlift.results import distribution, fetch, store, summaries
 
     suite = suites.load(args.suite)
     root = Path(args.root)
     out = Path(args.out).absolute()
     if out.exists() or out.is_symlink():
         raise SystemExit("Choose a new directory so separate releases cannot mix")
+    if args.private_preview and not args.responses:
+        raise SystemExit("--private-preview is for local feature verification with --responses")
+    if args.responses and not args.private_preview:
+        index = json.loads(store.response_index_path(suite.name, root).read_bytes())
+        sources = json.loads((store.summaries_dir(suite.name, root) / "sources.json").read_bytes())
+        pending = [r for r in distribution.review(suite, index, sources) if not r["approved"]]
+        if pending:
+            raise SystemExit(f"Feature redistribution pending for {len(pending)} datasets. Run decisionlift rights. "
+                             "Omit --responses for compact results or use --private-preview for local testing only.")
     hub = dict(suite.hub or {})
     if args.dataset_id:
         if not re.fullmatch(r"[a-zA-Z0-9][\w.-]*/[a-zA-Z0-9][\w.-]*", args.dataset_id):
@@ -557,7 +616,8 @@ def _stage_hub(args) -> int:
             raise SystemExit("Release verification failed\n" + "\n".join(problems[:20]))
         site.build(summaries.load(suite.name, release / "dataset"), release / "space", hub=hub)
         (release / "dataset" / "README.md").write_text(
-            f"# DecisionLift · {suite.name}\n\n"
+            ("# PRIVATE PREVIEW · Do not distribute\n\n" if args.private_preview else "")
+            + f"# DecisionLift · {suite.name}\n\n"
             "The records contain measurements. The summary tables report coverage and review status. "
             "Use the same dataset revision for all downloads.\n\n"
             + ("This release includes indexed feature blocks and request identifiers.\n" if args.responses else
@@ -565,7 +625,25 @@ def _stage_hub(args) -> int:
             + "Source data and model weights remain subject to their own licences.\n",
             encoding="utf-8", newline="\n",
         )
-        atomic_replace(release, out)
+        if args.responses and not args.private_preview:
+            checked = distribution.review(suite, json.loads((bundle / "response-index.json").read_bytes()),
+                                          json.loads((bundle / "summaries" / "sources.json").read_bytes()))
+            if not all(row["approved"] for row in checked):
+                raise ValueError("The reviewed release changed during staging")
+            with (release / "dataset" / "README.md").open("a", encoding="utf-8") as card:
+                for dataset, entry in distribution.register(suite).items():
+                    if dataset in suite.datasets:
+                        approved = entry["approval"]
+                        card.write(f"\n- {dataset} · {approved['terms']} · {approved['attribution']}\n")
+        try:
+            atomic_replace(release, out)
+        except PermissionError:
+            # Keep the recovery directory that atomic_replace identifies in its error.
+            if release.is_dir():
+                recovery = out.with_name(Path(temp).name + ".recovery")
+                release.rename(recovery)
+                raise PermissionError(f"Destination is busy. Verified recovery directory at {recovery}") from None
+            raise
     print(f"Verified local release at {out}. Open {out / 'space' / 'index.html'}. No upload performed.")
     return 0
 
@@ -574,7 +652,9 @@ def _fetch(args) -> int:
     from decisionlift.results import fetch
 
     suite = suites.load(args.suite)
-    if args.features:
+    if args.summaries_only:
+        count = fetch.fetch_summaries(suite, Path(args.root), revision=args.revision, repo=args.repo, force=args.force)
+    elif args.features:
         if args.force:
             raise SystemExit("Install a different feature release in a separate --root")
         component, dataset, representation = args.features
@@ -796,6 +876,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--base", type=Path, metavar="DIR", help="separate base checkpoint for adapters")
     p.add_argument("--inventory", type=Path, help="trusted JSON inventory instead of the release index")
     p.set_defaults(handler=_weights)
+    p = commands.add_parser("auth", help="initialize user credentials or check a hosted key offline")
+    p.add_argument("provider", nargs="?")
+    p.add_argument("--init", action="store_true")
+    p.add_argument("--check-account", action="store_true", help="explicitly request a non-inference account check")
+    p.set_defaults(handler=_auth)
     p = commands.add_parser("hosted", help="inspect a hosted provider or execute its guarded campaign")
     p.add_argument("provider")
     p.add_argument("--execute", action="store_true")
@@ -835,16 +920,21 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--check", action="store_true", help="compare and validate only; write nothing")
     p.add_argument("--no-evidence", action="store_true", help="do not install evidence files in the bundle")
     p.set_defaults(handler=_migrate)
+    p = commands.add_parser("rights", help="show dataset-level review status for public feature sharing")
+    p.add_argument("--suite", default=suites.DEFAULT)
+    p.set_defaults(handler=_rights)
     p = commands.add_parser("stage-hub", help="prepare a local Dataset and static Space without uploading")
     p.add_argument("--suite", default=suites.DEFAULT)
     p.add_argument("--out", required=True, help="new directory for the two verified folders")
     p.add_argument("--responses", action="store_true", help="include the full set of verified feature blocks")
+    p.add_argument("--private-preview", action="store_true", help="locally test unapproved features, never distribute")
     p.add_argument("--dataset-id", help="optional owner/name for Space metadata")
     p.set_defaults(handler=_stage_hub)
     p = commands.add_parser("fetch", help="download and verify a published result bundle (huggingface_hub)")
     p.add_argument("--suite", default=suites.DEFAULT)
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--artifacts", action="store_true", help="also fetch the content-addressed evidence and artifacts")
+    mode.add_argument("--summaries-only", action="store_true", help="verified tables for the report and site")
     mode.add_argument("--features", nargs=3, metavar=("MODEL", "DATASET", "VIEW"),
                       help="fetch the index and one verified joint or per_column feature block")
     p.add_argument("--revision", default=None, help="dataset revision (default: latest)")

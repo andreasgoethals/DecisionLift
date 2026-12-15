@@ -82,15 +82,21 @@ class AcmeDecide(HostedDecisionModel):
 MODEL = AcmeDecide()
 ```
 
-The API key is resolved in this order, and the first source that is present wins:
+### Credentials and version checks
 
-1. an explicit `api_key=` argument;
-2. the provider's own variable (`CredentialSpec.env_var`; for Jev `TYPESAFE_API_KEY`, which keeps precedence);
-3. `DECISIONLIFT_<PROVIDER>_API_KEY` (here `DECISIONLIFT_ACME_API_API_KEY`);
-4. the JSON file named by `DECISIONLIFT_SECRETS_FILE` (`{"acme_api": {"api_key": "..."}}`);
-5. the ignored local file in `CredentialSpec.local_file` (never on VSC), such as `secrets/typesafe.local.json`.
+Run `decisionlift auth --init` on your workstation. It creates `~/.config/decisionlift/credentials.json` once, with help text and one empty `api_key` entry for each registered hosted model. Fill in the required provider only. Keep the file private and outside the checkout. Use `decisionlift auth jev` for an offline presence check. The explicit `decisionlift auth jev --check-account` performs one authenticated model-list request. It does not submit text or prove access to a particular inference version.
 
-If no source is set, the error lists every option. Keys never enter requests, records, identities or logs. `tests/test_hosted_decision_plugin.py` runs this plug-in end to end with a fake transport. `decisionlift list` shows it with route `API`.
+The resolver uses the first configured source in this order.
+
+1. An explicit `api_key=` argument supplied in memory.
+2. The provider variable, for example `TYPESAFE_API_KEY` for Jev.
+3. `DECISIONLIFT_<PROVIDER>_API_KEY`.
+4. The JSON file named by `DECISIONLIFT_SECRETS_FILE`, or the default user file off-cluster. A provider entry looks like `{"acme_api": {"api_key": null}}` before configuration.
+5. The legacy `CredentialSpec.local_file`, off-cluster only.
+
+An invalid value in a higher-priority source stops resolution. On a cluster, supply the variable or a protected path through the site's secret mechanism. Never copy a workstation file into a job bundle or put keys in a notebook, command argument, manifest or issue. Rotate any exposed key.
+
+Give each provider route an immutable model version where available. Record the request digest, requested and returned version, UTC timestamp and original response. Preserve the observed result even when a replay differs. Before releasing scores, compare a fixed set of control requests at both ends of each authorised batch. Separate a changed version or a failed control check for review. Where a provider supplies no version evidence, label the run as an observation of that service on that date. A mutable alias cannot establish weight identity. [The offline transport test](tests/test_hosted_decision_plugin.py) demonstrates how to exercise a plug-in without a paid request.
 
 ## Adding an open-weight decision model
 
@@ -148,7 +154,7 @@ decisionlift collect --suite decisionlift-v1
 decisionlift report --suite decisionlift-v1 --site output/site
 ```
 
-The verifier checks evidence installed on the machine. The separate `--records-only` check can run on a public checkout with the compact records. Missing measurements stay visible as partial coverage and do not enter a complete-panel ranking. A verified paper utility requires separate review of the method's qualification, its scores and the reference scores. Each review applies to the exact record it names. The predictor matrix, rank agreement and per-dataset utility use the same reviewed evidence. A qualified method with complete coverage can show a provisional utility while its score awaits review. Partial submissions show dataset counts. New predictive records require a clean source commit and traceable outer-fold evidence. If the underlying data cannot be redistributed, have a maintainer verify the exact record against the original evidence. Otherwise the pull-request verifier can replay available evidence under `results/<suite>/artifacts/predictions/` with the original labels and folds installed. Re-execution plans record their sampling seed so another reviewer can reproduce the selected rows. Submit only your component's records and the regenerated summaries. For later edits to an existing component, the maintainer must grant your numeric GitHub account ID access on the base branch. See [review and branch protection](results/README.md#review-and-branch-protection).
+The verifier checks evidence installed on the machine. The separate `--records-only` check can run on a public checkout with the compact records. Missing measurements stay visible as partial coverage and do not enter a complete-panel ranking. A verified paper utility requires separate review of the method's qualification, its scores and the reference scores. Each review applies to the exact record it names. The predictor matrix, rank agreement and per-dataset utility use the same reviewed evidence. A qualified method with complete coverage can show a provisional utility while its score awaits review. Partial submissions show dataset counts. New predictive records require a clean source commit and traceable outer-fold evidence. If the underlying data cannot be redistributed, have a maintainer verify the exact record against the original evidence. Otherwise the pull-request verifier can replay available evidence under `results/<suite>/artifacts/predictions/` with the original labels and folds installed. Re-execution plans record their sampling seed so another reviewer can reproduce the selected rows. For a result submission, send only your component's score records. Keep the local summary preview out of the pull request. CI rebuilds it for review. The maintainer incorporates the verified records and regenerates the canonical tables together in a release change. Submit adapter code separately. For later edits to an existing component, the maintainer must grant your numeric GitHub account ID access on the base branch. See [review and branch protection](results/README.md#review-and-branch-protection).
 
 Code changes follow the layout rules in [README.md](README.md#framework-and-study). Framework modules reach a cluster only through `decisionlift.core.platform` hooks. New platform behaviour adds a hook and implements it in `decisionlift/platform/local.py` and the platform module. Study code imports `decisionlift.api`. Extend the API, or justify a new entry in `STUDY_PUBLIC_MODULES`, instead of importing framework internals.
 
