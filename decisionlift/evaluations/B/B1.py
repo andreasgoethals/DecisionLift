@@ -12,7 +12,7 @@ def plan(cohort: str = "registered") -> dict:
     from decisionlift.evaluations.common.campaign import benchmark_plan, phase_qualification
 
     components = EVALUATION.components()
-    arms = [arm for arm in benchmark_plan(cohort=cohort) if arm["phase"] == "B1"]
+    arms = benchmark_plan(cohort=cohort, only_phase="B1")
     qualification = phase_qualification("B1", arms, cohort=cohort)
     providers = {a["provider"] for a in arms if a.get("provider")}
     models = {a["model"] for a in arms}

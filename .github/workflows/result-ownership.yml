@@ -1,0 +1,32 @@
+name: Result ownership
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+jobs:
+  ownership:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.author_association != 'OWNER'
+    # This job reads Git metadata only. Never check out the submitted tree,
+    # install its dependencies or execute its code in this workflow.
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -I -m pip install PyYAML==6.0.3
+      - name: Check ownership from the trusted base
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+        run: |
+          git fetch --no-tags --no-recurse-submodules origin "refs/pull/$PR_NUMBER/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
+          test "$(git rev-parse HEAD)" = "$BASE_SHA"
+          python -I decisionlift/results/ownership.py --base "$BASE_SHA" --head "$HEAD_SHA" --user-id "$PR_AUTHOR_ID"

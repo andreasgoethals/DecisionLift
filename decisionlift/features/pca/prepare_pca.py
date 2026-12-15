@@ -2,7 +2,6 @@
 
 import argparse
 import hashlib
-import os
 import sqlite3
 from contextlib import closing
 
@@ -10,6 +9,7 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import StratifiedKFold
 
+from decisionlift.core import platform as _platform
 from decisionlift.core.registry import load_catalog, load_dataset
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import canonical_json, scalar
@@ -105,7 +105,7 @@ def run(dataset_id, encoder):
     from decisionlift.core.registry import selected_entries
     from decisionlift.core.utils import paths
 
-    if paths.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
+    if paths.on_cluster() and not _platform.job_context()["job_id"]:
         raise RuntimeError("PCA preparation needs a CPU allocation")
     check_if_present()
     cfg = load_yaml("B2")

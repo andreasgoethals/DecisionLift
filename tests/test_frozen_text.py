@@ -174,6 +174,7 @@ def test_encoder_batches_across_texts_and_preserves_chunk_weighting(pooling, dty
     from types import SimpleNamespace
 
     torch = pytest.importorskip("torch")
+    pytest.importorskip("tokenizers")
     calls = []
 
     class Batch(dict):
@@ -309,7 +310,7 @@ def test_campaign_embedding_factory_for_every_predictor(
     monkeypatch.setattr(campaign, "benchmark_plan", lambda **_: [arm])
     monkeypatch.setattr(campaign, "load_catalog", lambda: {"datasets": [{"id": "fixture"}]})
     monkeypatch.setattr(campaign, "load_dataset", lambda *_, **kw: dataset)
-    monkeypatch.setattr(campaign, "shared_splits", lambda *_, **kw: {})
+    monkeypatch.setattr("decisionlift.evaluations.common.protocol.shared_splits", lambda *_, **kw: {})
     selected = []
 
     def selection(path, selector, representations):
@@ -370,7 +371,7 @@ def test_campaign_embedding_factory_for_every_predictor(
         wrapped.predict(features.iloc[3:])
         return []
 
-    monkeypatch.setattr(campaign, "evaluate_cv", evaluate)
+    monkeypatch.setattr("decisionlift.evaluations.common.protocol.evaluate_cv", evaluate)
     monkeypatch.setattr("decisionlift.evaluations.common.qualification.save_profile", lambda *args, **kwargs: None)
     campaign.run_arm(arm, allow_model_runs=True, profile=True)
     assert selected == []

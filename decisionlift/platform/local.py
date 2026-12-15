@@ -13,6 +13,8 @@ import os
 import subprocess
 from pathlib import Path
 
+from decisionlift.platform._allocation import allocated_cpus, temporary_directory  # noqa: F401
+
 
 def on_cluster() -> bool:
     return False

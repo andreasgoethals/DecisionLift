@@ -11,7 +11,15 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from decisionlift.platform._allocation import (  # noqa: F401
+    allocated_cpus,
+    job_context,
+    job_partition,
+    temporary_directory,
+)
+
 # -- storage roots (stdlib only; paths.py calls these while importing) ---------------------
+REVIEW_ENTRYPOINTS = {"0": "decisionlift.platform.vsc.experiment_zero", "B0": "decisionlift.platform.vsc.preflight"}
 STAGING_ALIASES = ("VSC_PROJECT_ROOT", "VSC_STAGING_ROOT")
 
 
@@ -174,15 +182,84 @@ def require_export_allocation(study: str) -> None:
         )
 
 
-def job_context() -> dict:
-    """The Slurm cluster and job of the current process (None outside a job)."""
-    return {"cluster": os.environ.get("SLURM_CLUSTER_NAME"), "job_id": os.environ.get("SLURM_JOB_ID")}
+def predictor_checkpoint(value):
+    """Resolve relative pins, rebasing only approved durable pins on Mindwell."""
+    from decisionlift.core.utils import paths
+
+    source = Path(value)
+    active = paths.checkpoints_dir()
+    if os.environ.get("SLURM_CLUSTER_NAME") != "mindwell":
+        return source if source.is_absolute() else active / source
+
+    active = active.resolve()
+    authority = paths.durable_project_override() or paths.staging_root()
+    native_durable = supports_publication_root(authority)
+    durable = (
+        authority
+        / "DecisionLift"
+        / "checkpoints"
+    ).resolve()
+    if active.is_relative_to(durable) and not native_durable:
+        raise ValueError("Mindwell predictor assets need their native staged checkpoint tree")
+    if source.is_absolute():
+        source = source.resolve()
+        if source.is_relative_to(active):
+            result = source
+        elif source.is_relative_to(durable):
+            result = active / source.relative_to(durable)
+        else:
+            raise ValueError("Predictor asset is outside the approved native/durable checkpoints")
+    else:
+        result = active / source
+    result = result.resolve()
+    if not result.is_relative_to(active):
+        raise ValueError("Predictor asset escapes the native staged checkpoint tree")
+    return result
 
 
-def allocated_cpus() -> int | None:
-    """CPUs Slurm allocated to each task of the current job (None outside a job)."""
-    value = os.environ.get("SLURM_CPUS_PER_TASK", "")
-    return int(value) if value.isdigit() and int(value) > 0 else None
+def publisher_checkpoint(value):
+    """Keep existing local publisher arguments, but require a local asset on Mindwell."""
+    if os.environ.get("SLURM_CLUSTER_NAME") != "mindwell":
+        return value
+    result = predictor_checkpoint(value)
+    if not result.exists():
+        raise ValueError("Native predictor checkpoint is missing; stage it on CPU first")
+    return str(result)
+
+
+def require_training_allocation(provider: str, runtime: dict) -> str:
+    context = job_context()
+    if (not runtime.get("container_id") or os.environ.get("DECISIONLIFT_CONTAINER_PROVIDER") != provider
+            or not context["job_id"] or context["cluster"] != "mindwell"):
+        raise RuntimeError("TAR training requires the reviewed Mindwell allocation")
+    return context["job_id"]
+
+
+def allocation_limits(cluster="mindwell"):
+    """CPU and GPU limits for the supported routes, including default memory per core."""
+    from decisionlift.core.platform import AllocationLimits
+
+    if cluster == "wice":
+        return AllocationLimits(
+            cores_per_gpu=16, host_mib_per_gpu=187_200, vram_bytes=80 * 1024**3,
+            cpu_node_cores=72, cpu_mib_per_core=3_400, gpu_mib_per_core=11_700,
+        )
+    if cluster != "mindwell":
+        raise ValueError(f"No reviewed allocation limits for {cluster!r}")
+    return AllocationLimits(
+        cores_per_gpu=24, host_mib_per_gpu=194_400, vram_bytes=192 * 1024**3,
+        cpu_node_cores=192, cpu_mib_per_core=4_000, gpu_mib_per_core=8_000,
+    )
+
+
+def reviewed_execution(kind: str, receipt: dict) -> bool:
+    if kind == "preflight":
+        return receipt.get("execution_site") == "vsc_compute_node"
+    if kind == "meaning_swap":
+        job = receipt.get("job_id")
+        return (receipt.get("cluster") == "mindwell" and receipt.get("partition") == "gpu_b200"
+                and isinstance(job, str) and job.isascii() and job.isdigit())
+    raise ValueError(f"No reviewed execution policy for {kind!r}")
 
 
 def job_origin() -> str:

@@ -47,6 +47,7 @@ def payload(summaries: dict, labels: dict) -> dict:
         labels = {**defaults, **labels}
     return {"suite": sources["suite"], "suite_version": sources["suite_version"], "records": sources["records"],
             "headline": sources["headline"], "cost_metric": sources.get("cost_metric", "gpu_seconds_per_1000_requests"),
+            "dataset_count": len(sources.get("datasets", [])),
             "labels": {c: labels.get(c, c) for c in components},
             "colors": {c: style.decision_color(c) for c in components},
             "predictor_labels": dict(style.PREDICTOR_LABELS),
@@ -163,8 +164,11 @@ nav button.on { background:var(--accent); color:var(--bg); border-color:var(--ac
 section { display:none; } section.on { display:block; }
 svg { width:100%; height:auto; display:block; } svg text { fill:var(--fg); font-size:12px; }
 svg .axis line, svg .axis path, svg .grid { stroke:var(--line); } svg .tick { fill:var(--muted); font-size:11px; }
-table { border-collapse:collapse; width:100%; font-size:13px; } th, td { border-bottom:1px solid var(--line); padding:4px 8px; text-align:right; }
-th:first-child, td:first-child { text-align:left; } th { position:sticky; top:0; background:var(--bg); }
+table { border-collapse:separate; border-spacing:0; width:100%; font-size:13px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+#dataset-body td:first-child { white-space:normal; min-width:154px; max-width:205px; }
+#dataset-body td:not(:first-child) { min-width:78px; }
+#dataset-body tr:hover td { background:var(--panel); } th, td { border-bottom:1px solid var(--line); padding:4px 8px; text-align:right; }
+th:first-child, td:first-child { text-align:left; position:sticky; left:0; background:var(--bg); z-index:1; } th:first-child { z-index:2; } th { position:sticky; top:0; background:var(--bg); }
 th button { border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; }
 th[aria-sort="ascending"] button::after { content:" ↑"; }
 th[aria-sort="descending"] button::after { content:" ↓"; }
@@ -173,22 +177,60 @@ select { background:var(--panel); color:var(--fg); border:1px solid var(--line);
 .scroll { max-height:560px; overflow:auto; border:1px solid var(--line); border-radius:6px; }
 .swatch { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
 footer { padding:30px 20px 40px; font-size:13px; }
+.overview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; margin:22px 0; }
+.overview article { border-top:3px solid var(--accent); padding-top:9px; }
+.overview strong { color:var(--accent); font-size:13px; letter-spacing:.04em; }
+.overview p, .model-info p { margin:4px 0; }
+.overview p:first-of-type { font-size:17px; font-weight:600; }
+.model-info { border-left:3px solid var(--line); padding-left:12px; margin:18px 0; font-size:14px; }
+.profile-axis { border-top:1px solid var(--line); display:grid; grid-template-columns:32% 1fr; gap:18px; padding:13px 0; }
+.profile-axis p { margin:0; }
+.profile-stat { display:flex; flex-wrap:wrap; gap:4px 16px; justify-content:space-between; }
+.profile-stat strong { font-variant-numeric:tabular-nums; }
+.profile-axis .muted, details { font-size:14px; }
+details { margin:12px 0; } summary { cursor:pointer; color:var(--accent); }
+a { color:var(--accent); }
+body { overflow-wrap:anywhere; }
+.controls label, select { min-width:0; max-width:100%; }
+@media (max-width:720px) {
+  header, main, footer { padding-left:16px; padding-right:16px; }
+  .overview, .profile-axis { grid-template-columns:1fr; gap:8px; }
+  .overview { gap:16px; }
+  .controls label, .controls select { display:block; width:100%; }
+  nav button { font-size:14px; padding:6px 10px; }
+  .plot { overflow-x:auto; }
+  .plot svg { min-width:670px; }
+}
 </style>
 </head>
 <body>
 <header>
   <h1>DecisionLift results</h1>
   <div class="muted" id="subtitle"></div>
-  <nav id="nav"></nav>
+  <div class="overview">
+    <article><strong>GROUP A · BEHAVIOUR</strong><p>How do decision models respond to text?</p>
+      <p class="muted" id="behaviour-coverage"></p></article>
+    <article><strong>GROUP B · PREDICTION</strong><p>Do those responses improve tabular predictions?</p>
+      <p class="muted" id="utility-coverage"></p></article>
+  </div>
+  <nav id="nav" aria-label="Results"></nav>
 </header>
 <main>
   <section id="leaderboard"><h2>Leaderboard</h2>
+    <p class="muted" id="headline-info"></p>
     <p class="muted">Primary utility measures the paired, headroom-normalised gain from adding decision features to the same predictor. Gains are averaged over the predictors selected for the headline score, then equally over datasets. Bars show 95% bootstrap intervals over datasets.</p>
-    <div id="leaderboard-body"></div></section>
+    <div class="plot" id="leaderboard-body"></div></section>
   <section id="profiles"><h2>Model profiles</h2>
     <div class="controls"><label>Model <select id="profile-model"></select></label></div>
-    <p class="muted">Each strip shows every decision model on one axis (grey); the selected model is coloured. Arrows give the better direction.</p>
-    <p class="muted" id="validity-note">Validity is the bounded meaning-following rate from the A2 answer-meaning swap: among swapped requests whose reversed meaning should visibly change the answer, the share whose answer moved closer to the reversed meaning than to the original answer (1 = follows the meaning, 0.5 = no preference, 0 = ignores the swap). The paper's unbounded meaning-following ratio (one minus the summed distance to the reversed meaning over the summed distance to the original answer; strongly negative when answers barely move) is shown beside it.</p>
+    <p class="muted">The coloured dot marks the selected model. Grey dots show other models with complete coverage.
+      Lines show 95% bootstrap intervals across datasets when available.</p>
+    <details><summary>How to read the meaning-following rate</summary>
+      <p id="validity-note">After we reverse the answer meanings, how often does the model move closer to the
+      reversed answer than to its original answer? The rate includes only requests where that shift would be
+      large enough to measure. A dataset with no such requests has an undefined rate. A model with incomplete
+      coverage stays unranked on this axis.</p>
+      <p>The companion ratio is one minus the total distance to the reversed answer divided by the total distance
+      to the original answer. It can be negative when answers barely move.</p></details>
     <div id="profile-body"></div>
     <h3>Paired differences</h3>
     <p class="muted">Selected model minus each other model on the datasets both completed; 95% percentile bootstrap intervals over datasets with one seed shared by every pair.</p>
@@ -196,13 +238,13 @@ footer { padding:30px 20px 40px; font-size:13px; }
   <section id="datasets"><h2>Per-dataset results</h2>
     <div class="controls"><label>Measure <select id="dataset-measure"></select></label></div>
     <div class="scroll" id="dataset-body"></div></section>
-  <section id="pareto"><h2>Utility versus cost</h2>
+  <section id="pareto"><h2>Model trade-offs</h2>
     <div class="controls"><label>x <select id="pareto-x"></select></label><label>y <select id="pareto-y"></select></label></div>
-    <p class="muted">The step line joins the Pareto front: models no other model beats on both axes in their better directions.</p>
-    <div id="pareto-body"></div></section>
-  <section id="behaviour"><h2>Behaviour versus utility</h2>
+    <p class="muted">The step line connects models for which no other model matches or improves both measures while improving at least one.</p>
+    <div class="plot" id="pareto-body"></div></section>
+  <section id="behaviour"><h2>Compare behaviour with another measure</h2>
     <div class="controls"><label>Behaviour axis <select id="behaviour-x"></select></label><label>versus <select id="behaviour-y"></select></label></div>
-    <div id="behaviour-body"></div></section>
+    <div class="plot" id="behaviour-body"></div></section>
 </main>
 <footer class="muted" id="footer"></footer>
 <script type="application/json" id="data">__DATA__</script>
@@ -231,7 +273,11 @@ function note(parent, text) { parent.innerHTML = ""; html("p", text, parent, "no
 function ticks(lo, hi, n = 5) {
   const step = Math.pow(10, Math.floor(Math.log10((hi - lo) / n || 1)));
   const m = [1, 2, 5, 10].find(f => (hi - lo) / (step * f) <= n) * step;
-  const out = []; for (let t = Math.ceil(lo / m) * m; t <= hi + 1e-12; t += m) out.push(+t.toFixed(12));
+  const out = [];
+  for (let t = Math.ceil(lo / m) * m; t <= hi + m * 1e-9 && out.length <= n + 1; t += m) {
+    out.push(+t.toPrecision(10));
+    if (t + m === t) break;
+  }
   return out;
 }
 function scale(lo, hi, a, b, log) {
@@ -350,18 +396,25 @@ function drawProfile() {
   const model = document.getElementById("profile-model").value;
   const record = D.models.find(r => r.component === model);
   if (record) {
+    const info = html("div", undefined, body, "model-info");
     const details = [record.provider, record.family, record.access, record.training].filter(Boolean);
-    if (details.length) html("p", details.join(" · "), body);
-    if (record.revision) html("p", "Revision " + record.revision, body);
-    Object.entries(record).filter(([k, v]) => k.startsWith("gate_") && v !== "campaign_gate" && v !== "no_record")
+    if (details.length) html("p", details.map(x => x.replaceAll("_", " ")).join(" · "), info);
+    if (record.revision) html("p", "Revision " + record.revision, info, "muted");
+    Object.entries(record).filter(([k, v]) => k.startsWith("gate_") && v && v !== "campaign_gate" && v !== "no_record")
       .forEach(([k, v]) => html("p", "Gate " + k.slice(5) + " · " +
-        ({accepted: "independently verified", self_reported: "self-reported", not_accepted: "not accepted"}[v] || v), body));
+        ({accepted: "independently verified", self_reported: "self-reported", not_accepted: "not accepted"}[v] || v), info));
   }
   const measures = Object.values(MEASURES).filter(m => m.has);
-  const W = 900, row = 58, left = 230, right = 40, H = measures.length * row + 10;
-  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Model profile" }, body);
-  measures.forEach((m, i) => {
-    const y = 10 + i * row + 22;
+  measures.forEach(m => {
+    const row = html("div", undefined, body, "profile-axis");
+    const caption = html("div", undefined, row);
+    html("strong", m.name, caption);
+    html("p", (m.better === "higher" ? "Higher is better" : "Lower is better") + (m.log ? " · log scale" : ""),
+         caption, "muted");
+    const plot = html("div", undefined, row);
+    const stat = html("div", undefined, plot, "profile-stat");
+    const W = Math.max(260, Math.floor(plot.getBoundingClientRect().width)), left = 10, right = 10, y = 16;
+    const svg = el("svg", { viewBox: "0 0 " + W + " 32", role: "img", "aria-label": m.name }, plot);
     const vals = Object.entries(m.values).filter(([, value]) => Number.isFinite(value));
     const measured = vals.map(([, value]) => value);
     const bounds = Object.fromEntries(D.behaviour.filter(r => r.axis === m.key && r.value !== null)
@@ -370,31 +423,27 @@ function drawProfile() {
     const [lo, hi] = m.log ? [Math.min(...domain) / 1.3, Math.max(...domain) * 1.3] : extent(domain);
     const x = scale(lo, hi, left, W - right, m.log);
     const ci = bounds[model];
-    if (ci && ci.every(Number.isFinite)) {
-      const interval = el("line", { x1: x(ci[0]), x2: x(ci[1]), y1: y, y2: y,
-        stroke: color(model), "stroke-width": 3 }, svg);
-      el("title", {}, interval, "Dataset bootstrap interval: " + fmt(ci[0], 4) + " to " + fmt(ci[1], 4));
-    }
-    const arrow = m.better === "higher" ? "→ better" : "← better";
-    el("text", { x: 0, y: y - 4 }, svg, m.name);
-    el("text", { x: 0, y: y + 12, class: "tick" }, svg, arrow + (m.log ? " (log)" : ""));
     el("line", { x1: left, x2: W - right, y1: y, y2: y, class: "grid" }, svg);
+    if (ci && ci.every(Number.isFinite)) {
+      el("line", { x1: x(ci[0]), x2: x(ci[1]), y1: y, y2: y, stroke: color(model), "stroke-width": 3 }, svg);
+    }
     vals.forEach(([c, v]) => { if (c !== model) el("title", {}, el("circle", { cx: x(v), cy: y, r: 4, fill: "var(--muted)", opacity: 0.45 }, svg), `${label(c)}: ${fmt(v, 4)}`); });
     const mine = m.values[model];
     if (Number.isFinite(mine)) {
       el("circle", { cx: x(mine), cy: y, r: 7, fill: color(model), stroke: "var(--bg)", "stroke-width": 1.5 }, svg);
       const rank = 1 + measured.filter(v => m.better === "higher" ? v > mine : v < mine).length;
-      el("text", { x: x(mine), y: y - 12, "text-anchor": "middle" }, svg, `${fmt(mine, m.log ? 0 : 3)} (rank ${rank}/${measured.length})`);
+      html("strong", fmt(mine, m.log ? 1 : 3) + " · rank " + rank + " of " + measured.length, stat);
+      if (ci && ci.every(Number.isFinite))
+        html("span", "95% interval " + fmt(ci[0]) + " to " + fmt(ci[1]), stat, "muted");
     } else {
       const part = D.behaviour.find(r => r.axis === m.key && r.component === model && r.status === "partial");
-      el("text", { x: W - right, y: y - 8, "text-anchor": "end", class: "tick" }, svg, part && Number.isFinite(part.observed_value)
-        ? `partial: observed ${fmt(part.observed_value, 3)} on ${part.datasets} of ${part.expected_datasets} datasets (unranked)`
-        : "not measured for this model");
+      html("strong", part && Number.isFinite(part.observed_value)
+        ? fmt(part.observed_value) + " on " + part.datasets + " of " + part.expected_datasets + " datasets · unranked"
+        : "No measurement for this model", stat);
     }
     const companion = D.behaviour.find(r => r.axis === m.key && r.component === model && r.companion_metric);
     if (companion && Number.isFinite(companion.companion_value))
-      el("text", { x: W - right, y: y + 18, "text-anchor": "end", class: "tick" }, svg,
-        `${companion.companion_label || companion.companion_metric}: ${fmt(companion.companion_value, 3)}`);
+      html("p", (companion.companion_label || companion.companion_metric) + " " + fmt(companion.companion_value), plot, "muted");
   });
   const diffBody = document.getElementById("difference-body"); diffBody.innerHTML = "";
   const diffs = (D.model_differences || []).filter(r => r.component_a === model || r.component_b === model).map(r => {
@@ -411,7 +460,7 @@ function drawProfile() {
     {name: "Better", value: r => r.better}, {name: "Datasets", value: r => r.datasets}
   ], 0, true);
   const missing = Object.values(MEASURES).filter(m => !m.has).map(m => m.name);
-  if (missing.length) html("p", "Not yet measured: " + missing.join(", ") + ".", body, "muted");
+  missing.forEach(name => html("p", name + " has no ranked values in this release.", body, "muted"));
 }
 
 // -- per-dataset table -------------------------------------------------------------------
@@ -424,8 +473,8 @@ function drawDatasets() {
   const datasets = [...new Set(rows.map(r => r.dataset))].sort();
   const cell = {}; rows.forEach(r => { cell[r.dataset + "|" + r.component] = r.value; });
   sortableTable(body, datasets, [
-    {name: "Dataset", value: d => d},
-    ...models.map(m => ({name: label(m), value: d => cell[d + "|" + m], display: d => fmt(cell[d + "|" + m], 4)}))
+    {name: "Dataset", value: d => d, display: d => d.replaceAll("_", "_\u200b")},
+    ...models.map(m => ({name: m, hint: label(m), value: d => cell[d + "|" + m], display: d => fmt(cell[d + "|" + m], 4)}))
   ], 0, true);
 }
 
@@ -468,12 +517,36 @@ function scatter(bodyId, xKey, yKey, front) {
     let d = ""; keep.forEach((p, i) => { d += i === 0 ? `M${x(p.x)},${y(p.y)}` : `H${x(p.x)}V${y(p.y)}`; });
     el("path", { d, fill: "none", stroke: "var(--front)", "stroke-width": 1.2 }, svg);
   }
+  // Keep the plotted values fixed. Fit short names into vacant space around each point.
+  const occupied = pts.map(p => [x(p.x)-8, y(p.y)-8, x(p.x)+8, y(p.y)+8]);
   pts.forEach(p => {
+    const cx = x(p.x), cy = y(p.y);
     const g = el("g", {}, svg);
-    el("circle", { cx: x(p.x), cy: y(p.y), r: 6, fill: color(p.c) }, g);
-    el("text", { x: x(p.x) + 8, y: y(p.y) - 6, class: "tick" }, g, label(p.c));
-    el("title", {}, g, `${label(p.c)}: ${X.name} ${fmt(p.x, 4)}, ${Y.name} ${fmt(p.y, 4)}`);
+    el("circle", { cx, cy, r: 6, fill: color(p.c) }, g);
+    el("title", {}, g, label(p.c) + " · " + X.name + " " + fmt(p.x, 4) + " · " + Y.name + " " + fmt(p.y, 4));
+    const text = el("text", {class: "point-name", stroke: "var(--bg)", "stroke-width": 3,
+      "paint-order": "stroke"}, g, p.c);
+    const width = Math.ceil(text.getComputedTextLength());
+    for (const dy of [0, -16, 16, -32, 32]) {
+      for (const dx of [10, -10-width, -width/2]) {
+        const ax = cx + dx, ay = cy + dy;
+        if (ax < l || ax + width > W - 4 || ay < t || ay > H - b - 8) continue;
+        if (occupied.some(([x0,y0,x1,y1]) => ax < x1 && ax+width > x0 && ay-7 < y1 && ay+7 > y0)) continue;
+        occupied.push([ax-2, ay-8, ax+width+2, ay+8]);
+        text.setAttribute("x", ax);
+        text.setAttribute("y", ay+4);
+        return;
+      }
+    }
+    text.remove();
   });
+  const details = html("details", undefined, body);
+  html("summary", "Exact values for all " + pts.length + " models on both axes", details);
+  sortableTable(html("div", undefined, details, "scroll"), pts, [
+    {name: "Model", value: p => p.c}, {name: "Release", value: p => label(p.c)},
+    {name: X.name, value: p => p.x, display: p => fmt(p.x, 5)},
+    {name: Y.name, value: p => p.y, display: p => fmt(p.y, 5)}
+  ], 0, true);
 }
 
 // -- wiring ------------------------------------------------------------------------------
@@ -483,8 +556,8 @@ function options(id, keys, value) {
   s.value = value; return s;
 }
 const VIEWS = [["leaderboard", "Leaderboard", drawLeaderboard], ["profiles", "Model profiles", drawProfile],
-  ["datasets", "Per dataset", drawDatasets], ["pareto", "Utility vs cost", () => scatter("pareto-body", px.value, py.value, true)],
-  ["behaviour", "Behaviour vs utility", () => scatter("behaviour-body", bx.value, by.value, false)]];
+  ["datasets", "Per dataset", drawDatasets], ["pareto", MEASURES.utility.has ? "Utility vs cost" : "Cost trade-offs", () => scatter("pareto-body", px.value, py.value, true)],
+  ["behaviour", MEASURES.utility.has ? "Behaviour vs utility" : "Compare measures", () => scatter("behaviour-body", bx.value, by.value, false)]];
 const keys = Object.keys(MEASURES);
 const firstMeasured = (list, fallback) => list.find(k => MEASURES[k] && MEASURES[k].has) || fallback;
 const px = options("pareto-x", keys, "cost");
@@ -506,7 +579,18 @@ VIEWS.forEach(([id, name]) => { const b = html("button", name, nav); b.dataset.v
 [bx, by].forEach(s => s.addEventListener("change", () => show("behaviour")));
 pm.addEventListener("change", () => show("profiles"));
 ds.addEventListener("change", () => show("datasets"));
-document.getElementById("subtitle").textContent = `Suite ${D.suite} (version ${D.suite_version}) · ${D.records} score records · headline aggregate ${D.headline.status.replaceAll("_", " ")} · headline predictors ${D.headline.strong_predictors.map(p => D.predictor_labels[p] || p).join(", ")} (${(D.headline.strong_predictor_rule || "not configured").replaceAll("_", " ")})`;
+const measuredModels = new Set(D.behaviour.filter(r => Number.isFinite(r.observed_value) || Number.isFinite(r.value)).map(r => r.component));
+const incomplete = D.behaviour.filter(r => r.axis === "validity" && r.status === "partial").length;
+document.getElementById("subtitle").textContent = D.suite + " · version " + D.suite_version + " · " +
+  D.records + " records" + (D.dataset_count ? " · " + D.dataset_count + " datasets" : "");
+document.getElementById("behaviour-coverage").textContent = "Behaviour measured for " + measuredModels.size +
+  " models." + (incomplete ? " The meaning-following rate has partial coverage for " + incomplete + "." : "");
+const reviewedUtility = D.leaderboard.filter(r => Number.isFinite(r.utility)).length;
+document.getElementById("utility-coverage").textContent = reviewedUtility
+  ? "Complete utility scores for " + reviewedUtility + " models. See the leaderboard for review status."
+  : "This release has no ranked utility scores yet. See the leaderboard for coverage and review status.";
+document.getElementById("headline-info").textContent = "Aggregate " + D.headline.status.replaceAll("_", " ") +
+  " · " + D.headline.strong_predictors.map(p => D.predictor_labels[p] || p).join(", ");
 document.getElementById("footer").innerHTML = "Built from the DecisionLift summary tables (<code>decisionlift report --site</code>). Download the tables: " +
   ["leaderboard", "behaviour", "cost", "predictor_matrix", "site_per_dataset", "models", "paired_gains", "rank_agreement", "metric_intervals", "model_differences"].map(n => `<a href="data/${n}.csv">${n}.csv</a>`).join(" · ") + ". No composite score: utility, behaviour and cost are separate axes.";
 const requested = location.hash.slice(1);

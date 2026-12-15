@@ -307,5 +307,5 @@ def test_tar_shares_durable_gpfs_without_copying_into_predictor_scratch(monkeypa
     monkeypatch.setattr(paths, "staging_override", lambda: Path("/gpfs1/scratch/user/working"))
     assert "project/prj_00013/DecisionLift" in paths.tar_results_dir("tar").as_posix()
     monkeypatch.setattr(paths, "durable_project_override", lambda: Path("/lustre1/project/stg_00211"))
-    with pytest.raises(ValueError, match="native GPFS"):
+    with pytest.raises(ValueError, match="native publication root"):
         paths.tar_results_dir("tar")

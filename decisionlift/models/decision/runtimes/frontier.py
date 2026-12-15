@@ -16,6 +16,7 @@ import sys
 import threading
 import types
 import urllib.request
+from pathlib import Path
 
 from decisionlift.core.registry import checkpoint_pins
 from decisionlift.core.utils import paths
@@ -57,7 +58,7 @@ LIMIT = 16384
 
 
 def vendor_files():
-    root = paths.REPO_ROOT / "decisionlift/models/decision/runtimes/upstream/mammoth"
+    root = Path(__file__).resolve().parent / "upstream" / "mammoth"
     manifest = json.loads((root / "PROVENANCE.json").read_text())
     for name, expected in manifest["files"].items():
         if file_sha256(root / name) != expected:

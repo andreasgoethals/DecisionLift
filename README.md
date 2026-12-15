@@ -8,6 +8,12 @@ The study compares 16 open-weight decision models across 18 MulTaBench datasets.
 
 The [extractor registry](config/general/2_feature_creation/extractors.yaml) freezes checkpoint and base-model revisions for the study. The runtime verifies the exact files before inference. The [release index](results/decisionlift-v1/response-index.json) identifies the saved blocks and binds their metadata and numeric tables to checksums. [Load one block](results/README.md#reuse-a-feature-block) without weights or access to the inference service.
 
+## Install or explore
+
+Use Python 3.12. Run `python -m pip install .` from the checkout for the standalone package. It includes the plug-in interfaces, registered suite, result readers and reporting commands. The paper's study configuration and native runtime setup stay in the checkout. Add a model through [the contribution guide](CONTRIBUTING.md).
+
+Run `decisionlift stage-hub --out dist/review` to build a local preview. Open `dist/review/space/index.html`. The separate Dataset folder contains the results and feature index. No public Hub repository is configured yet. See [preparing a release](results/README.md#prepare-a-release-for-hugging-face) for feature sharing and versioned downloads.
+
 ## Running and verifying a release
 
 The repository includes compact results. If you have original measurement files, [restore the exact supporting evidence](results/README.md#restore-and-verify-a-local-evidence-bundle) before running full verification. Score records, numerical feature blocks and model checkpoints can be used independently.

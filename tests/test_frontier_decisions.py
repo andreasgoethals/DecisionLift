@@ -85,6 +85,8 @@ def test_publisher_patch_and_source_are_hash_verified(tmp_path, monkeypatch):
     assert "block_bidirectional" in (root / "qev/readout.py").read_text()
     assert "source/qev/readout.py" in native.asset_urls("mammoth")
     monkeypatch.setattr(paths, "REPO_ROOT", tmp_path)
+    assert native.vendor_files() == (root, manifest)
+    monkeypatch.setattr(native, "__file__", str(tmp_path / "frontier.py"))
     with pytest.raises(FileNotFoundError):
         native.vendor_files()
 

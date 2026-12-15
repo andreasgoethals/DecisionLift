@@ -29,6 +29,7 @@ from decisionlift.evaluations.common import benchmark_sizing as sizing
 from decisionlift.evaluations.common.campaign import benchmark_plan, run_arm, task_cache
 from decisionlift.evaluations.common.design import cohort_name
 from decisionlift.evaluations.common.predictors import predictor_runtime_settings
+from decisionlift.platform.vsc import allocation_limits
 
 THREAD_VARIABLES = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
                     "NUMEXPR_NUM_THREADS", "BLIS_NUM_THREADS")
@@ -84,6 +85,7 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
         raise ValueError(f"{model} is a CPU-node predictor; its runtime must not request CUDA")
     threads = int(runtime.get("threads", 8))
     route = gpu_profile(profile, runtime=model)
+    limits = allocation_limits(route["cluster"])
     if not gpu and route.get("storage_mode") == "scratch_mirror":
         # CPU predictors run natively against PROJECT; they have no GPU scratch
         # staging dependency and must not receive an uncreated GPU working set.
@@ -93,7 +95,8 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
         raise ValueError("Choose one to eight GPUs per Mindwell node")
     if gpus_per_node > 1 and (not gpu or route["cluster"] != "mindwell" or profile_fold):
         raise ValueError("Multi-GPU packing requires a scientific Mindwell GPU run")
-    candidates = [a for a in benchmark_plan(cohort=cohort) if a["phase"] == phase and a["model"] == model]
+    candidates = [a for a in benchmark_plan(cohort=cohort, only_phase=phase, only_model=model)
+                  if a["phase"] == phase and a["model"] == model]
     from decisionlift.core.class_support import eligible_arm
 
     arms = [a for a in candidates if eligible_arm(a)]
@@ -119,7 +122,7 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
     for dataset_id, indices in groups.items():
         rows, width = sizes.get(dataset_id, (0, 0))
         count = sizing.workers(
-            profile_summary, gpu=gpu, threads=threads, arms=len(indices),
+            profile_summary, gpu=gpu, threads=threads, arms=len(indices), limits=limits,
             requested=1 if profile_fold or (gpu and route["cluster"] != "mindwell") else workers,
         )
         if gpus_per_node > 1:
@@ -132,7 +135,7 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
             cost = sizing.estimated_arm_seconds(profile_summary, workloads[i])
             if not profile_fold and cost is not None and cost > 12 * 3600:
                 request = sizing.resources(profile_summary, gpu=gpu, threads=threads, workers_per_task=1,
-                                           arm_rows=[workloads[i]], fold_count=1)
+                                           arm_rows=[workloads[i]], fold_count=1, limits=limits)
                 for fold in range(5):
                     tasks.append({"dataset_id": dataset_id, "arms": [i], "workers": 1,
                                   "outer_fold": fold, "resources": request, "size": [rows, width]})
@@ -146,7 +149,7 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
                 "dataset_id": dataset_id, "gpus": devices if gpu else 0, "arms": batch,
                 "worker_arms": queues, "workers": nworkers,
                 "resources": sizing.resources(profile_summary, gpu=gpu, threads=threads,
-                                              workers_per_task=nworkers, devices=devices,
+                                              workers_per_task=nworkers, devices=devices, limits=limits,
                                               worker_rows=[[workloads[i] for i in q] for q in queues],
                                               arm_rows=[workloads[i] for i in batch]),
                 "size": [rows, width],
@@ -173,6 +176,18 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
         **({"profile_runtime": profile_runtime} if profile_runtime is not None else {}),
         "sizing": profile_summary,
     }
+
+
+def _requested_cpus(cluster, request, *, gpu, devices=1):
+    """Buy enough default memory without conflicting CPU and memory directives."""
+    limits = allocation_limits(cluster)
+    per_core = limits.gpu_mib_per_core if gpu else limits.cpu_mib_per_core
+    ceiling = limits.cores_per_gpu * devices if gpu else limits.cpu_node_cores
+    memory = request.get("mem_mib") or 0
+    cpus = max(request["cpus"], (memory + per_core - 1) // per_core)
+    if not 1 <= cpus <= ceiling:
+        raise ValueError("CPU or memory request exceeds the selected allocation")
+    return cpus
 
 
 def _tiers(tasks, max_tasks=1000):
@@ -256,10 +271,7 @@ def write_plan(body):
         target = paths.manifests_dir(output_phase) / "arrays" / f"{digest(manifest)}.json"
         write_json(target, manifest)
         request = tier[0]["resources"]
-        cpus = request["cpus"]
-        if route["cluster"] == "mindwell" and request["mem_mib"]:
-            mib_per_cpu = sizing.MINDWELL_GPU_MIB_PER_CORE if body["gpu"] else sizing.MINDWELL_CPU_MIB_PER_CORE
-            cpus = max(cpus, (request["mem_mib"] + mib_per_cpu - 1) // mib_per_cpu)
+        cpus = _requested_cpus(route["cluster"], request, gpu=body["gpu"], devices=tier[0].get("gpus", 1))
         export = project_export(route.get("durable_root", route["staging_root"]))
         if paths.on_cluster() and paths.REPO_ROOT.name == frozen.get("git_head"):
             export += f",DECISIONLIFT_EXECUTION_ROOT={paths.REPO_ROOT}"
@@ -276,8 +288,6 @@ def write_plan(body):
             f"--output={logs}/decisionlift-benchmark_%A_%a.log",
             f"--error={logs}/decisionlift-benchmark_%A_%a.log",
         ]
-        if request["mem_mib"] and route["cluster"] != "mindwell":
-            command.append(f"--mem={request['mem_mib']}M")
         if body["gpu"]:
             command.append(f"--gpus-per-node={tier[0].get('gpus', 1)}")
         command += [

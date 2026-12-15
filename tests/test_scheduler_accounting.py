@@ -28,7 +28,12 @@ def test_query_failure_is_distinct_and_retains_diagnostics(monkeypatch, timeout)
     assert caught.value.__cause__ is not None
 
 
-@pytest.mark.parametrize("row", ["", "42||0:0", "42|COMPLETED|", "42.batch|COMPLETED|0:0"])
+@pytest.mark.parametrize("row", [
+    "", "42||0:0", "42|COMPLETED|", "42.batch|COMPLETED|0:0",
+    "42|REQUEUED|0:0", "42|PREEMPTED|0:0", "42|SPECIAL_EXIT|0:0",
+    "42|UNKNOWN|0:0", "42|COMPLETED+|0:0", "42|COMPLETED|bad",
+    "42|FAILED|1:0\n42|COMPLETED|0:0", "42|FAILED other|1:0",
+])
 def test_missing_or_incomplete_allocation_does_not_establish_success(monkeypatch, row):
     monkeypatch.setattr(experiment_zero.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout=row))
     assert experiment_zero.scheduler_state("42") is None

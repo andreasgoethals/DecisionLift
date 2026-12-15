@@ -128,6 +128,23 @@ def test_job_context_comes_from_the_selected_platform(monkeypatch):
 
 
 # -- finding: packaged frozen sources ---------------------------------------------------------
+def test_training_requires_a_platform_authorization_and_offline_review_stays_strict(monkeypatch):
+    from types import SimpleNamespace
+
+    from decisionlift.core import platform
+
+    monkeypatch.setattr(platform, "platform_module", lambda: SimpleNamespace())
+    with pytest.raises(RuntimeError, match="reviewed allocation"):
+        platform.require_training_allocation("encoder", {})
+    custom = SimpleNamespace(require_training_allocation=lambda provider, runtime: "task-123")
+    monkeypatch.setattr(platform, "platform_module", lambda: custom)
+    assert platform.require_training_allocation("encoder", {}) == "task-123"
+    job = dict(job_id="1", cluster="mindwell", partition="gpu_b200")
+    assert platform.reviewed_execution("meaning_swap", job)
+    assert not platform.reviewed_execution("meaning_swap", job | {"cluster": "other"})
+    assert not platform.reviewed_execution("meaning_swap", job | {"job_id": None})
+
+
 def test_runtimes_hash_the_loaded_frozen_tokenizer_not_a_checkout_path():
     from decisionlift.models.decision.runtimes import frozen_tokenizers
     from decisionlift.models.decision.runtimes._packaged_counters import CHECKSUMS

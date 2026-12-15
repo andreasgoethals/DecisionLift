@@ -130,6 +130,20 @@ def test_response_release_extends_one_model_without_rewriting_the_first(tmp_path
     (installed / "response-index.json").write_text("obsolete", encoding="utf-8")
     (installed / "extra.tmp").write_text("unpublished", encoding="utf-8")
     published = fetch.stage("toy", tmp_path, tmp_path / "share", artifacts=True)
+    def snapshot(repo, revision, patterns, target):
+        assert repo == "owner/toy" and revision == "a" * 40
+        assert patterns == ["toy/response-index.json", "toy/artifacts/responses/first/dataset/joint__*/*"]
+        return published.parent
+
+    target = tmp_path / "one"
+    selection = dict(component="first", dataset="dataset", representation="joint")
+    for _ in range(2):
+        assert fetch.fetch_features(suite, target, repo="owner/toy", revision="a"*40, snapshot=snapshot,
+                                    **selection) == 5
+    assert len(list(target.rglob("*.parquet"))) == 2
+    block = response_release.load_features(target / "toy" / index.name, target / "toy/artifacts/responses",
+                                           **selection, data_identity="d", row_ids=["r"])
+    assert block.loc["r", "p"] == .35
     assert (published / index.name).read_bytes() == original
     assert not (published / "artifacts" / "responses" / "response-index.json").exists()
     assert not (published / "artifacts" / "responses" / "extra.tmp").exists()
@@ -242,7 +256,7 @@ def test_profile_ranks_measure_models_only_and_preserve_ties():
     # the drawing range, while only the three model values contribute to ranks.
     renderer = site.PAGE[site.PAGE.index("function drawProfile()"):].split("// --", 1)[0]
     fixture = r"""
-const output = [], values = {a: 2, b: 2, c: 1, missing: null};
+const output = [], domains = [], values = {a: 2, b: 2, c: 1, missing: null};
 const MEASURES = Object.fromEntries(["higher", "lower"].map(better =>
   [better, {key: better, name: better, has: true, log: false, better, values}]));
 const D = {models: [], behaviour: Object.keys(MEASURES).flatMap(axis => [
@@ -250,14 +264,22 @@ const D = {models: [], behaviour: Object.keys(MEASURES).flatMap(axis => [
   {component:"b", axis, value:2, ci_low:1, ci_high:4}])};
 const document = {getElementById: () => ({value:"a"})};
 const fmt = String, label = String, color = () => "", extent = a => [Math.min(...a), Math.max(...a)];
-const scale = () => x => x, html = () => {}, note = () => {}, sortableTable = () => {};
+const scale = (lo,hi) => {domains.push([lo,hi]); return x => x;};
+const note = () => {}, sortableTable = () => {};
+const html = (tag, text) => {
+  if (text) output.push(text);
+  return {getBoundingClientRect: () => ({width: 350})};
+};
 const el = (tag, attrs, parent, text) => {if (text) output.push(text); return {};};
 """
-    result = subprocess.run([node, "-"], input=fixture + renderer + "\ndrawProfile(); console.log(JSON.stringify(output));",
-                            encoding="utf-8", capture_output=True, check=True, timeout=15)
-    rendered = json.loads(result.stdout)
-    assert [s for s in rendered if "(rank" in s] == ["2 (rank 1/3)", "2 (rank 2/3)"]
-    assert sum("Dataset bootstrap interval" in s for s in rendered) == 2
+    driver = "\ndrawProfile(); console.log(JSON.stringify({output, domains}));"
+    result = subprocess.run([node, "-"], input=fixture + renderer + driver,
+                            encoding="utf-8", capture_output=True, timeout=15)
+    assert result.returncode == 0, result.stderr
+    render = json.loads(result.stdout)
+    assert render["domains"] == [[0.5, 4], [0.5, 4]]
+    assert [s for s in render["output"] if " · rank " in s] == ["2 · rank 1 of 3", "2 · rank 2 of 3"]
+    assert render["output"].count("95% interval 0.5 to 3") == 2
 
 
 def test_external_suite_without_headline_collects_and_renders(tmp_path):

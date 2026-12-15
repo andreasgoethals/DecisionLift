@@ -42,11 +42,20 @@ def test_staging_redirects_download_caches_and_detects_changed_weights(
     checkpoints.stage("liquid")
     folder, identity = checkpoints.verify_checkpoint("liquid")
     assert len(calls) == 1 and len(identity) == 64
+    inventory = checkpoints.inventory("liquid")
+    assert inventory["retrieved_at"] and inventory["retrieved_at"].endswith("+00:00")
+    assert inventory["pins"]["revision"] == PINS["liquid"]
+    assert inventory["checkpoint_sha256"] == identity
     # Re-staging a verified checkpoint is a no-op: no second download that could add files.
     monkeypatch.setattr(checkpoints, "stage_tokenizers", lambda _: pytest.fail("Tokenizer restaged"))
     monkeypatch.setitem(sys.modules, "huggingface_hub", None)
     checkpoints.stage("liquid")
     assert len(calls) == 1
+    assert checkpoints.inventory("liquid")["retrievals"] == inventory["retrievals"]
+    receipt, = checkpoints._receipts("liquid", identity).glob("*.json")
+    receipt.write_text("{}")
+    with pytest.raises(ValueError, match="receipt"):
+        checkpoints.inventory("liquid")
     (folder / "model.safetensors").write_bytes(b"changed")
     with pytest.raises(ValueError, match="immutable identity"):
         checkpoints.stage("liquid")
@@ -102,6 +111,7 @@ def test_adapter_staging_binds_the_base_and_reuses_original_manifests(isolated_o
     marker = folder / "_JEVPFN_CHECKPOINT.json"
     manifest = json.loads(marker.read_bytes())
     assert manifest["base"]["model"] == pin["base_model"]
+    assert checkpoints.inventory("strands")["pins"] == pin
     manifest["base"]["model"] = "wrong/base"
     marker.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(ValueError, match="base checkpoint"):
@@ -112,6 +122,7 @@ def test_adapter_staging_binds_the_base_and_reuses_original_manifests(isolated_o
     monkeypatch.setattr(checkpoints, "_download", lambda *_: pytest.fail("Redundant download"))
     checkpoints.stage("strands")
     assert marker.read_bytes() == before
+    assert checkpoints.inventory("strands")["retrieved_at"] is None
     manifest["base"]["revision"] = "c" * 40
     marker.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(ValueError, match="base checkpoint"):

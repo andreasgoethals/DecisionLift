@@ -16,6 +16,7 @@ import os
 import numpy as np
 import pandas as pd
 
+from decisionlift.core import platform as _platform
 from decisionlift.core import registry
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import canonical_json, digest, scalar
@@ -341,7 +342,7 @@ class PredictorAdapter:
 def estimator_factory(model_id, metadata, settings, *, allow_model_runs=False):
     if allow_model_runs is not True:
         raise RuntimeError("Predictor execution is disabled")
-    if paths.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
+    if paths.on_cluster() and not _platform.job_context()["job_id"]:
         raise RuntimeError("Predictor execution on a cluster requires a compute allocation")
     if settings.get("device", "cpu").startswith("cuda"):
         from decisionlift.core.platform import validate_accelerator

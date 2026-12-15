@@ -33,7 +33,7 @@ from decisionlift.core.interfaces import (
     native_response,
 )
 from decisionlift.core.metadata import LoadedDataset, TaskMetadata
-from decisionlift.core.registry import discover, include, select
+from decisionlift.core.registry import decision_routes, discover, include, select
 from decisionlift.core.spec import EvaluationSpec, Selection
 from decisionlift.core.utils import paths, structure
 from decisionlift.results.response_release import load_features
@@ -121,7 +121,8 @@ __all__ = [
     "EmbeddingRuntime", "Evaluation", "EvaluationSpec", "Selection", "Executor", "HiddenStates", "HostedBackend", "HostedDecisionModel", "Intervention",
     "LabelTrainedEncoder", "Loaded", "LoadedDataset", "TaskMetadata", "NativeTextSystem", "OpenWeightDecisionModel", "Predictor", "Pricing", "Provenance", "RateLimits",
     "ReexecutableEvaluation", "ReexecutionUnavailable", "Resources", "ScoreRecord",
-    "check_decision_model", "collect", "discover", "load_features", "native_response", "include", "plan", "publish_evidence", "select", "verify",
+    "check_decision_model", "collect", "decision_routes", "discover", "load_features", "native_response",
+    "include", "plan", "publish_evidence", "select", "verify",
     # Study-facing utilities.
     "analysis_entries", "canonical_json", "digest", "evidence_path", "file_lock", "file_sha256", "identity_view", "load_catalog",
     "load_config", "load_dataset", "load_yaml", "paths", "reviewed_acceptance", "run_identity",

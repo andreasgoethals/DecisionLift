@@ -18,6 +18,7 @@ replace either side.
 from __future__ import annotations
 
 from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
@@ -83,7 +84,10 @@ HOOKS = (
     "job_origin", "redact_paths",
 )
 #: Hooks with a framework default when an adapter omits them.
-OPTIONAL_HOOKS = ("representation_inputs", "job_context", "allocated_cpus")
+OPTIONAL_HOOKS = (
+    "representation_inputs", "allocation_limits", "job_context", "allocated_cpus", "job_partition", "temporary_directory",
+    "require_training_allocation", "predictor_checkpoint", "publisher_checkpoint",
+)
 
 
 def job_context() -> dict:
@@ -93,7 +97,74 @@ def job_context() -> dict:
     return {"cluster": context.get("cluster"), "job_id": context.get("job_id")}
 
 
-def allocated_cpus() -> int:
+@dataclass(frozen=True)
+class AllocationLimits:
+    cores_per_gpu: int
+    host_mib_per_gpu: int
+    vram_bytes: int
+    cpu_node_cores: int
+    cpu_mib_per_core: int
+    gpu_mib_per_core: int
+
+
+def allocation_limits() -> AllocationLimits:
+    """Size a batch job for the selected site, or review the reference plan offline."""
+    from decisionlift.core.utils.paths import platform_registry
+
+    hook = getattr(platform_module(), "allocation_limits", None)
+    return hook() if hook else platform_registry().reference_limits()
+
+
+def allocation_receipt() -> dict:
+    """Allocation recorded with paired interventions, including the execution queue."""
+    return {**job_context(), "partition": getattr(platform_module(), "job_partition", lambda: None)()}
+
+
+def reference_entrypoint(gate: str) -> str:
+    """Recorded launcher name for one of the reference study's qualification gates."""
+    from decisionlift.core.utils.paths import platform_registry
+
+    return platform_registry().reference_entrypoint(gate)
+
+
+def reviewed_execution(kind: str, receipt: dict) -> bool:
+    """Apply the reference study's evidence policy, even when reviewing a copy offline."""
+    from decisionlift.core.utils.paths import platform_registry
+
+    return platform_registry().reviewed_execution(kind, receipt)
+
+
+def require_training_allocation(provider: str, runtime: dict) -> str:
+    """An adapter must explicitly authorize supervised encoder training."""
+    authorize = getattr(platform_module(), "require_training_allocation", None)
+    if not authorize:
+        raise RuntimeError("Encoder training requires a reviewed allocation")
+    return authorize(provider, runtime)
+
+
+def temporary_directory():
+    """Job-local working directory or the machine's normal temporary space."""
+    import os
+
+    hook = getattr(platform_module(), "temporary_directory", None)
+    return hook() if hook else os.environ.get("TMPDIR")
+
+
+def predictor_checkpoint(value):
+    """Resolve a local predictor file under the selected checkpoint root."""
+    from decisionlift.core.utils import paths
+
+    hook = getattr(platform_module(), "predictor_checkpoint", None)
+    return hook(value) if hook else paths.checkpoints_dir() / Path(value)
+
+
+def publisher_checkpoint(value):
+    """Some publishers accept remote names where a deployment may require a local file."""
+    hook = getattr(platform_module(), "publisher_checkpoint", None)
+    return hook(value) if hook else value
+
+
+def allocated_cpus(default: int | None = None) -> int:
     """CPUs allocated to this process: the scheduler's allocation when the platform reports one,
     else the CPUs in this process's affinity mask (all logical CPUs where there is no mask)."""
     import os
@@ -102,6 +173,8 @@ def allocated_cpus() -> int:
     reported = hook() if hook else None
     if reported:
         return max(1, int(reported))
+    if default is not None:
+        return max(1, int(default))
     if hasattr(os, "sched_getaffinity"):
         return max(1, len(os.sched_getaffinity(0)))
     return max(1, os.cpu_count() or 1)
@@ -117,7 +190,7 @@ def job_origin() -> str:
     return platform_module().job_origin()
 
 
-def redact_paths(text: str) -> str:
+def redact_paths(text: str, *, account=None) -> str:
     """Replace site-specific personal storage paths in saved text by their variable names.
 
     Every bundled platform contributes its patterns, so notebooks executed on a workstation
@@ -125,7 +198,7 @@ def redact_paths(text: str) -> str:
     """
     from decisionlift.core.utils.paths import platform_registry
 
-    return platform_registry().redact_paths(text)
+    return platform_registry().redact_paths(text, account=account)
 
 
 def imported_copy_tag() -> str:

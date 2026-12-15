@@ -92,7 +92,7 @@ def listing(kind: str) -> list[dict]:
         if kind == "decision":
             # The access route is the model's class: open weights you host, or a provider API.
             row["route"] = ACCESS_ROUTES.get(plugin.access, plugin.access)
-        for field in ("access", "training", "family", "model", "revision", "serves", "source", "base",
+        for field in ("access", "training", "family", "model", "revision", "serves", "serves_revision", "source", "base",
                       "weight_license"):
             try:
                 value = getattr(plugin, field, None)
@@ -143,7 +143,8 @@ def _list(args) -> int:
 
 
 # -- run: evaluation entry points and per-component cells ------------------------------------
-def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | None = None, *, cohort=None) -> list[dict]:
+def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | None = None, *,
+               cohort=None, unavailable=None) -> list[dict]:
     """Every (evaluation, dataset) cell of one component in a suite, with its record status.
 
     Gates have one component-level cell (`_all`); experiments one per suite dataset, plus `_all`
@@ -175,15 +176,21 @@ def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | No
         if component not in selected:
             continue
         hook = getattr(spec, "record_owners", None)
-        owners = hook(component) if hook else (component,)
-        kinds = {owner: _component_kind(owner) for owner in owners}
-        version = spec.version()
-        datasets = record_datasets(spec, suite)
-        panel = getattr(spec, "cohort_cells", None)
-        if callable(panel):
-            if panel not in panels:
-                panels[panel] = panel(cohort or suite.campaign_cohort)
-            datasets = [d for d in datasets if any((name, owner, d) in panels[panel] for owner in owners)]
+        try:
+            owners = hook(component) if hook else (component,)
+            kinds = {owner: _component_kind(owner) for owner in owners}
+            version = spec.version()
+            datasets = record_datasets(spec, suite)
+            panel = getattr(spec, "cohort_cells", None)
+            if callable(panel):
+                if panel not in panels:
+                    panels[panel] = panel(cohort or suite.campaign_cohort)
+                datasets = [d for d in datasets if any((name, owner, d) in panels[panel] for owner in owners)]
+        except StudyConfigurationMissing as exc:
+            if unavailable is None:
+                raise
+            unavailable[name] = str(exc)
+            continue
         for dataset in datasets:
             paths = [Path(root) / suite_name / name / owner / f"{dataset}.json" for owner in owners]
             states = {}
@@ -245,7 +252,8 @@ def _run_cells(args) -> int:
     options = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     options.add_argument("--cohort")
     cohort = options.parse_args(args.rest).cohort
-    cells = plan_cells(suite_name, args.component, root, args.evaluation, cohort=cohort)
+    unavailable = {}
+    cells = plan_cells(suite_name, args.component, root, args.evaluation, cohort=cohort, unavailable=unavailable)
     missing = [c for c in cells if not c["present"]]
     planned = []
     for cell in missing:
@@ -254,9 +262,12 @@ def _run_cells(args) -> int:
         shown = executor.command(argv, resources=resources) if resources is not None else argv
         planned.append({**cell, "platform": executor.name, "submission": shown})
     print(json.dumps({"suite": suite_name, "component": args.component, "cells": len(cells),
-                      "present": len(cells) - len(missing), "missing": planned}, indent=1))
+                      "present": len(cells) - len(missing), "missing": planned,
+                      **({"plan_status": "requires_study", "unavailable": unavailable} if unavailable else {})}, indent=1))
     if not args.submit:
         return 0
+    if unavailable:
+        raise SystemExit("Some evaluations require a study checkout. No cells were submitted.")
     conflicting = [p for cell in planned for p in cell["conflicts"]]
     if conflicting:
         raise SystemExit("Existing cells need review before replacement: " + ", ".join(conflicting))
@@ -498,12 +509,60 @@ def _migrate(args) -> int:
     return 0
 
 
+def _stage_hub(args) -> int:
+    """Prepare separate, local Dataset and Static Space folders. Never upload."""
+    import re
+    import tempfile
+
+    from decisionlift.core.utils.files import atomic_replace
+    from decisionlift.reporting import site
+    from decisionlift.results import fetch, summaries
+
+    suite = suites.load(args.suite)
+    root = Path(args.root)
+    out = Path(args.out).absolute()
+    if out.exists() or out.is_symlink():
+        raise SystemExit("Choose a new directory so separate releases cannot mix")
+    hub = dict(suite.hub or {})
+    if args.dataset_id:
+        if not re.fullmatch(r"[a-zA-Z0-9][\w.-]*/[a-zA-Z0-9][\w.-]*", args.dataset_id):
+            raise SystemExit("Specify a repository ID as owner/name")
+        hub["dataset"] = args.dataset_id
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent) as temp:
+        release = Path(temp) / "release"
+        bundle = fetch.stage(suite.name, root, release / "dataset", responses=args.responses)
+        problems = fetch.bundle_problems(bundle, artifacts=False, responses=args.responses)
+        if problems:
+            raise SystemExit("Release verification failed\n" + "\n".join(problems[:20]))
+        site.build(summaries.load(suite.name, release / "dataset"), release / "space", hub=hub)
+        (release / "dataset" / "README.md").write_text(
+            f"# DecisionLift · {suite.name}\n\n"
+            "The records contain measurements. The summary tables report coverage and review status. "
+            "Use the same dataset revision for all downloads.\n\n"
+            + ("This release includes indexed feature blocks and request identifiers.\n" if args.responses else
+               "This release contains compact results. Feature files are separate.\n")
+            + "Source data and model weights remain subject to their own licences.\n",
+            encoding="utf-8", newline="\n",
+        )
+        atomic_replace(release, out)
+    print(f"Verified local release at {out}. Open {out / 'space' / 'index.html'}. No upload performed.")
+    return 0
+
+
 def _fetch(args) -> int:
     from decisionlift.results import fetch
 
     suite = suites.load(args.suite)
-    count = fetch.fetch(suite, Path(args.root), artifacts=args.artifacts, revision=args.revision, repo=args.repo,
-                        force=args.force)
+    if args.features:
+        if args.force:
+            raise SystemExit("Install a different feature release in a separate --root")
+        component, dataset, representation = args.features
+        count = fetch.fetch_features(suite, Path(args.root), component=component, dataset=dataset,
+                                     representation=representation, revision=args.revision, repo=args.repo)
+    else:
+        count = fetch.fetch(suite, Path(args.root), artifacts=args.artifacts, revision=args.revision, repo=args.repo,
+                            force=args.force)
     print(f"{count} verified files of {suite.name} installed under {Path(args.root) / suite.name}")
     return 0
 
@@ -747,9 +806,18 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--check", action="store_true", help="compare and validate only; write nothing")
     p.add_argument("--no-evidence", action="store_true", help="do not install evidence files in the bundle")
     p.set_defaults(handler=_migrate)
+    p = commands.add_parser("stage-hub", help="prepare a local Dataset and static Space without uploading")
+    p.add_argument("--suite", default=suites.DEFAULT)
+    p.add_argument("--out", required=True, help="new directory for the two verified folders")
+    p.add_argument("--responses", action="store_true", help="include the full set of verified feature blocks")
+    p.add_argument("--dataset-id", help="optional owner/name for Space metadata")
+    p.set_defaults(handler=_stage_hub)
     p = commands.add_parser("fetch", help="download and verify a published result bundle (huggingface_hub)")
     p.add_argument("--suite", default=suites.DEFAULT)
-    p.add_argument("--artifacts", action="store_true", help="also fetch the content-addressed evidence and artifacts")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--artifacts", action="store_true", help="also fetch the content-addressed evidence and artifacts")
+    mode.add_argument("--features", nargs=3, metavar=("MODEL", "DATASET", "VIEW"),
+                      help="fetch the index and one verified joint or per_column feature block")
     p.add_argument("--revision", default=None, help="dataset revision (default: latest)")
     p.add_argument("--repo", default=None, help="dataset repo id (default: the suite's hub.dataset)")
     p.add_argument("--force", action="store_true", help="replace local files that differ from the bundle")
@@ -807,7 +875,10 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit("--artifacts applies to --component cells; pass entry-point options after --")
     if args.include:
         registry.include(*args.include)
-    return args.handler(args)
+    try:
+        return args.handler(args)
+    except StudyConfigurationMissing as exc:
+        raise SystemExit(str(exc)) from None
 
 
 if __name__ == "__main__":

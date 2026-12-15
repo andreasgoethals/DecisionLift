@@ -5,13 +5,13 @@ files must be staged before this lazy adapter is constructed. Real compatibility
 is established by B0, not by the offline adapter tests.
 """
 
-import os
 import tempfile
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from decisionlift.core import platform as _platform
 from decisionlift.core.utils.serialization import canonical_json, scalar
 from decisionlift.models.predictors.checkpoint_paths import checkpoint_path
 
@@ -49,7 +49,7 @@ class AutoMMBackend:
             self.label += "_"
         # Intermediate fine-tuning checkpoints are ephemeral, not thousands of
         # permanent PROJECT files. Predictions/metrics use the common result store.
-        scratch = os.environ.get("SLURM_TMPDIR") or os.environ.get("TMPDIR")
+        scratch = _platform.temporary_directory()
         self.workspace = tempfile.TemporaryDirectory(prefix="decisionlift-agmm-", dir=scratch)
         try:
             self.model = MultiModalPredictor(

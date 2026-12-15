@@ -32,6 +32,7 @@ from decisionlift.core import registry
 from decisionlift.core.interfaces import ClassMeaning, DatasetMeta
 from decisionlift.core.metadata import LoadedDataset, extract_metadata
 from decisionlift.core.utils import paths
+from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.datasets.support.official_types import official_text_columns
 
@@ -157,6 +158,16 @@ def load_catalog(name: str = "datasets") -> dict:
     return found
 
 
+_MEMBERS = ("data.csv", "metadata.json")
+
+
+def _validate_members(entry, hashes):
+    if not isinstance(hashes, dict) or set(hashes) != set(_MEMBERS):
+        raise ValueError(f"Incomplete or unexpected raw members for {entry['slug']}")
+    if "sha256" in entry and hashes != entry["sha256"]:
+        raise ValueError(f"Released files disagree with pinned hashes for {entry['slug']}.")
+
+
 def download_dataset(entry: dict, *, allow_download: bool) -> dict:
     """Retrieve the official public Kaggle archive at the catalog's explicit version.
 
@@ -170,6 +181,7 @@ def download_dataset(entry: dict, *, allow_download: bool) -> dict:
         info = json.loads(marker.read_text(encoding="utf-8"))
         if info.get("version") != version or info.get("kaggle_ref") != f"chico89/{slug}":
             raise ValueError(f"Cached source/version differs from the configured pin for {slug}.")
+        _validate_members(entry, info.get("sha256"))
         for name, expected in info["sha256"].items():
             if file_sha256(paths.dataset_file(directory, name)) != expected:
                 raise ValueError(f"Corrupt raw file for {slug}: {name}; restore it before reuse.")
@@ -181,27 +193,38 @@ def download_dataset(entry: dict, *, allow_download: bool) -> dict:
     url = f"https://www.kaggle.com/api/v1/datasets/download/chico89/{slug}?datasetVersionNumber={version}"
     folder = marker.parent
     folder.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=folder, prefix="download_") as temporary:
+    with file_lock(folder / ".download.lock"):
+        if marker.is_file():
+            return download_dataset(entry, allow_download=False)
+        return _retrieve(entry, directory, url, marker)
+
+
+def _retrieve(entry, directory, url, marker):
+    slug, version = entry["slug"], entry["version"]
+    with tempfile.TemporaryDirectory(dir=marker.parent, prefix="download_") as temporary:
         # This is an input download, not an inference endpoint.
         archive = paths.Path(temporary) / "archive.zip"
         with urllib.request.urlopen(url, timeout=60) as response, archive.open("wb") as out:
             shutil.copyfileobj(response, out)
         with zipfile.ZipFile(archive) as zf:
-            wanted = ("data.csv", "metadata.json")
-            if not set(wanted) <= set(zf.namelist()):
+            if any(zf.namelist().count(name) != 1 for name in _MEMBERS):
                 raise ValueError(f"Unexpected archive layout for {slug}.")
             hashes = {}
-            for name in wanted:
+            for name in _MEMBERS:
                 extracted = paths.Path(temporary) / name
                 with zf.open(name) as incoming, extracted.open("wb") as out:
                     shutil.copyfileobj(incoming, out)
                 hashes[name] = file_sha256(extracted)
+            _validate_members(entry, hashes)
+            # Check every conflict before installing even the first file.
+            for name in _MEMBERS:
                 target = paths.dataset_file(directory, name)
-                if target.exists():
-                    if file_sha256(target) != hashes[name]:
-                        raise ValueError(f"Refusing to overwrite different raw content: {target}")
-                else:
-                    os.replace(extracted, target)
+                if target.exists() and file_sha256(target) != hashes[name]:
+                    raise ValueError(f"Refusing to overwrite different raw content: {target}")
+            for name in _MEMBERS:
+                target = paths.dataset_file(directory, name)
+                if not target.exists():
+                    os.replace(paths.Path(temporary) / name, target)
         info = {
             "url": url,
             "kaggle_ref": f"chico89/{slug}",
@@ -216,8 +239,6 @@ def download_dataset(entry: dict, *, allow_download: bool) -> dict:
 
 def load_dataset(entry: dict, *, allow_download: bool = False) -> LoadedDataset:
     source = download_dataset(entry, allow_download=allow_download)
-    if "sha256" in entry and source["sha256"] != entry["sha256"]:
-        raise ValueError(f"Released files disagree with pinned hashes for {entry['id']}.")
     official = json.loads(
         paths.dataset_file(entry.get("directory", entry["slug"]), "metadata.json").read_text(
             encoding="utf-8"

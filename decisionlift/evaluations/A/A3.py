@@ -13,8 +13,11 @@ from decisionlift.evaluations.common.spec import EvaluationSpec
 
 def record_owners(component):
     """Unordered encoder references live in the left encoder's record; decisions own their scores."""
+    from decisionlift.core import registry
     from decisionlift.evaluations.common.components import frozen_encoders
 
+    if component in registry.decision_models():
+        return (component,)
     encoders = frozen_encoders(load_yaml("A3")["encoders"])
     if component not in encoders:
         return (component,)

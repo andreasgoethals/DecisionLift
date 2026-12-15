@@ -121,7 +121,7 @@ def main():
     parser.add_argument("--cohort", metavar="COHORT", type=cohort_name, default=None,
                         help="decision-model cohort (default: the suite's default)")
     args = parser.parse_args()
-    study_export.require_mindwell_cpu("A1 dataset comparisons")
+    study_export.require_export_allocation("A1 dataset comparisons")
     cfg = report.report_config(args.cohort)
     entries = analysis_entries(cfg, args.cohort, load_catalog(cfg["catalog"]))
     target = report.report_path(args.cohort)

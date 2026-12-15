@@ -22,6 +22,7 @@ from uuid import uuid4
 
 import numpy as np
 
+from decisionlift.core import platform as _platform
 from decisionlift.core.registry import load_catalog, selected_entries
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
@@ -515,7 +516,7 @@ def main():
     args = parser.parse_args()
     from decisionlift.core.platform import storage_policy_failures
 
-    failures = storage_policy_failures(os.environ.get("SLURM_CLUSTER_NAME"))
+    failures = storage_policy_failures(_platform.job_context()["cluster"])
     if failures:
         raise ValueError("; ".join(failures))
     providers = list(dict.fromkeys(args.provider or catalog.SELF_HOSTED))
@@ -524,7 +525,7 @@ def main():
     if args.stage_only:
         stage_tokenizers(providers)
         return 0
-    if paths.on_cluster() and not os.environ.get("SLURM_JOB_ID") and not args.check_only:
+    if paths.on_cluster() and not _platform.job_context()["job_id"] and not args.check_only:
         raise RuntimeError(
             "Full token counting on a cluster requires a CPU allocation; stage files on the login host separately"
         )
@@ -550,7 +551,7 @@ def _count_selected(providers):
     if len(providers) == 1:
         provider = providers[0]
         workers = (
-            min(8, int(os.environ.get("SLURM_CPUS_PER_TASK", "1"))) if catalog.prepares_tokens(provider) else 1
+            min(8, _platform.allocated_cpus(default=1)) if catalog.prepares_tokens(provider) else 1
         )
         report = audit_provider(provider, inputs, preparation_workers=workers)
         save_reports([report])
@@ -569,7 +570,7 @@ def _count_selected(providers):
         return 0
     with ProcessPoolExecutor(
         max_workers=min(
-            len(providers), int(os.environ.get("SLURM_CPUS_PER_TASK", os.cpu_count() or 1))
+            len(providers), _platform.allocated_cpus(default=os.cpu_count() or 1)
         )
     ) as pool:
         futures = {pool.submit(audit_provider, p, inputs): p for p in providers}

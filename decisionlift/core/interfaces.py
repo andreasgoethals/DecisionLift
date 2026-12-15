@@ -316,6 +316,8 @@ class HostedDecisionModel(DecisionModel):
     pricing: Pricing | None = None
     rate_limits: RateLimits | None = None
     serves: str | None = None
+    # Optional provider claim. A link alone says nothing about the exact deployed bytes.
+    serves_revision: str | None = None
 
     @property
     def api_mapping_version(self) -> str | None:
@@ -436,6 +438,13 @@ def decision_problems(model) -> list[str]:
                            else "(the provider's release)"))
     if not callable(getattr(model, "predict", None)):
         problems.append(f"{name}: missing predict")
+    serves = getattr(model, "serves", None)
+    pin = getattr(model, "serves_revision", None)
+    if serves is not None and (model.access != "api" or not isinstance(serves, str)
+                               or not serves.strip() or serves == name):
+        problems.append(f"{name}: serves must name a separate open-weight model")
+    if pin is not None and (not serves or not isinstance(pin, str) or not re.fullmatch(r"[a-f0-9]{40}", pin)):
+        problems.append(f"{name}: serves_revision requires a model and its immutable checkpoint commit")
     if model.access == "api":
         backend = getattr(model, "backend", None)
         if backend is None:
@@ -505,6 +514,7 @@ def check_decision_model(model) -> dict:
     if problems:
         raise ValueError(f"{name}: " + ", ".join(problems))
     return {"name": name, "model": model.model, "revision": model.revision,
+            "serves": getattr(model, "serves", None), "serves_revision": getattr(model, "serves_revision", None),
             "access": model.access, "tasks": list(model.task_types), "max_batch": resources.max_batch,
             "adapter": "checked_offline", "inference_tested": False}
 

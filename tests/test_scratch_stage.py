@@ -1124,6 +1124,39 @@ def test_scoped_workspace_rejects_unstaged_dataset_before_child(roots, monkeypat
         stage.run('intern', ['never-start-this'])
 
 
+def test_retirement_keeps_parent_lock_and_aborts_on_verification_failure(tmp_path, monkeypatch):
+    work = tmp_path / "workspace"
+    with pytest.raises(ValueError, match="mismatch"):
+        with stage.workspace_lease(work):
+            (work / "payload").touch()
+        with stage.workspace_lease(work, retire=True):
+            raise ValueError("mismatch")
+    assert (work / "payload").exists()
+    remove = stage.shutil.rmtree
+
+    def competing_removal(path):
+        with pytest.raises(TimeoutError), stage.file_lock(tmp_path / ".workspace.lifecycle.lock", timeout=0):
+            pytest.fail("A replacement workspace could be opened during removal")
+        remove(path)
+
+    monkeypatch.setattr(stage.shutil, "rmtree", competing_removal)
+    with stage.workspace_lease(work, retire=True):
+        pass
+    with stage.workspace_lease(work):
+        assert not (work / "payload").exists()
+
+
+def test_fallback_retains_ambiguous_jobs(tmp_path, monkeypatch):
+    from decisionlift.platform.vsc import scratch_capacity
+    monkeypatch.delenv("SLURM_JOB_ID", raising=False)
+    for job in ("1", "2", "3", "4"):
+        (tmp_path / job).mkdir()
+    monkeypatch.setattr(scratch_capacity, "_scheduler_read",
+                        lambda cmd: "1|PREEMPTED\n2|RUNNING\n2|FAILED\n3|CANCELLED by 123\n4|UNKNOWN")
+    assert stage._retire_stale_fallbacks(tmp_path) == ["3"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["1", "2", "4"]
+
+
 def test_new_benchmark_phases_are_restored_into_fresh_workspaces():
     """B3 refits, B6 and B5 fold stores are resume inputs like the original arms."""
     import inspect

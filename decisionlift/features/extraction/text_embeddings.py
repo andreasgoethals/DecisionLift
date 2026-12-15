@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from decisionlift.core import platform as _platform
 from decisionlift.core.provenance import versions
 from decisionlift.core.registry import load_catalog, load_dataset, selected_entries
 from decisionlift.core.utils import paths
@@ -258,7 +259,7 @@ class E5Encoder:
             "files": _files(folder),
         }:
             raise ValueError("Embedding checkpoint differs from its pinned manifest")
-        if paths.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
+        if paths.on_cluster() and not _platform.job_context()["job_id"]:
             raise RuntimeError("Embedding inference on a cluster requires a compute allocation")
         _validate_encoder_recipe(cfg, json.loads((folder / "config.json").read_text(encoding="utf-8")))
         self.cfg, self.torch = cfg, torch

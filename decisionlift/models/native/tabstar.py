@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import importlib
-import os
 import tempfile
 import weakref
 
+from decisionlift.core import platform as _platform
 from decisionlift.models.predictors._spec import PredictorPlugin, common
 
 
@@ -24,7 +24,7 @@ def build(task, settings, encoder, n_train):
     if not settings.get("pretrain_dataset_or_path"):
         raise ValueError("TabSTAR needs its reviewed staged checkpoint identity")
     # Training files belong to this estimator and may be discarded after its final prediction.
-    scratch = os.environ.get("SLURM_TMPDIR") or os.environ.get("TMPDIR")
+    scratch = _platform.temporary_directory()
     work = tempfile.TemporaryDirectory(prefix="decisionlift-tabstar-", dir=scratch)
     try:
         model = cls(

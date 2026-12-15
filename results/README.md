@@ -58,10 +58,13 @@ The storage adapter resolves the durable root. On VSC, use the project's GPFS PR
 | `data/text_embeddings/` | Frozen vectors shared across predictors and folds |
 | `checkpoints/decision_models/<provider>/` | One pinned open-weight checkpoint with `_JEVPFN_CHECKPOINT.json` |
 | `checkpoints/decision_models/<provider>_base/` | An adapter's base snapshot, with links to the shared cache where supported |
+| `checkpoints/decision_model_receipts/<provider>/<checkpoint digest>/` | One checksummed UTC receipt per successful acquisition |
 | `checkpoints/predictors/` | Task-specific predictor checkpoints under the registered recipe |
 | `output/B/<phase>/results/evaluation/<dataset>.sqlite3` | Fold recipes, completion markers, metrics and prediction payloads |
 
 Stage weights once on a connected CPU host with `python -m decisionlift.features.extraction.checkpoints --provider NAME`. Add `--verify` for an offline check of installed files, base revision, tokenizer and runtime assets. The staging lock serialises concurrent requests. A sealed checkpoint is verified before reuse. Original adapter manifests pin the base by its exact revision and all file digests. New manifests also record its model name. A mismatched revision needs a separate versioned installation. Preserve the old checkpoint for any active or reproducible run. Hosted models pin their service version and need no local weights.
+
+Print the verified provenance for a single model with `python -m decisionlift.features.extraction.checkpoints --provider liquid --inventory`. This includes the repository, exact commit, every file digest, any base model and the available runtime and tokenizer revisions. New retrieval receipts record the UTC start and completion time, client version and possible Hub cache reuse. A verified cache hit leaves the receipt unchanged. A retrieval timestamp records local acquisition, which may reuse cached bytes. `verified_at` is the latest check. A missing historical acquisition date stays null. Keep multiple revisions under separate versioned component IDs. Never replace a pinned checkpoint in place.
 
 Share the index and approved numeric blocks. Keep working databases private. Working stores may contain input text, outcomes, local paths and run history. The portable response format excludes raw text, outcomes and structured predictors. Check dataset and model terms before distributing derived features. Keep credentials, caches and weights outside the bundle. A collaborator can use a reviewed block directly or obtain the pinned weights under the applicable licence to repeat inference.
 
@@ -162,32 +165,33 @@ python -m decisionlift verify --suite decisionlift-v1
 
 Repeat `--from` for the files or directories you want to search. The command matches SHA-256 values from the records, so a renamed file still works. It refuses to overwrite a changed object and leaves scores, source files and summaries untouched. An absent digest means the exact source still needs to be recovered. The command never fits a model. Keep the full evidence bundle private until the contents have been reviewed for sharing. A feature consumer can use the much smaller [block and index](#reuse-a-feature-block) independently.
 
-## Fetching a published bundle
+## Prepare a release for Hugging Face
 
-Supply `--repo OWNER/NAME --revision COMMIT` for an external release. These examples assume a publisher has configured the suite.
+Build a preview in a new directory. This is an offline operation.
 
 ```bash
-pip install huggingface_hub          # optional; only `fetch` uses it
-decisionlift fetch --suite decisionlift-v1               # records and summaries
-decisionlift fetch --suite decisionlift-v1 --artifacts   # plus evidence and artifacts
+decisionlift stage-hub --suite decisionlift-v1 --out dist/review
 ```
 
-A publisher can configure the suite YAML with the dataset (`hub: {dataset: <owner>/<name>}`; `--repo` overrides it).
-Fetching checks the summary manifest and every record against `sources.json` before installation. With `--artifacts` it also checks evidence digests, the response inventory and each prediction fold against its score record. Missing or unreferenced folds block installation. Full metric verification still requires matching local data.
+Open `dist/review/space/index.html`. The Space includes the static page, downloadable tables, a card and checksums. The separate `dataset/` directory holds compact score records, summary tables and the feature index. By default neither directory includes the numerical feature files, fold predictions, private evidence or weights. A publisher can set `--dataset-id OWNER/NAME` to identify the Dataset in the Space card.
 
-To prepare a bundle offline, put the approved prediction cells in `results/<suite>/artifacts/predictions/`. Use `decisionlift.results.fetch.stage` with `artifacts=True`. It builds fresh compact cells from exactly the referenced folds. Verification and re-execution look for installed predictions first unless you pass `--artifacts DIR`. Inspect the release and its licences before sharing.
+After reviewing every model and dataset licence, add `--responses` in a fresh output directory to include the verified response blocks. If any block lacks clearance, keep the compact release and share permitted blocks separately. A release must omit text, labels, credentials, private paths and runtime logs. Inspect the files and the review status of the proposed headline metric before publication. Publish the contents of `dataset/` to a Dataset repository and the contents of `space/` to a separate static Space. Record the Dataset commit. The preparation command never uploads anything.
+
+## Fetching a published bundle
+
+Install the optional Hub client using `python -m pip install ".[staging]"` from the checkout. Once a release exists, substitute its Dataset identifier and immutable commit. These commands illustrate two independent downloads.
+
+```bash
+decisionlift fetch --suite decisionlift-v1 --repo OWNER/NAME --revision COMMIT
+decisionlift fetch --suite decisionlift-v1 --repo OWNER/NAME --revision COMMIT --features cloudflare BIN_TEXT_FAKE_JOB_POSTING joint
+```
+
+The first verifies the summary manifest and every record against `sources.json`. The second requests only the index and one feature block. Use [the reader](#reuse-a-feature-block) above. Keep different releases in separate roots with `decisionlift --root DIRECTORY fetch ...`. An existing index that differs prevents a partial install. The suite can supply a default repository through `hub.dataset`. A digest checks file integrity. To establish provenance, obtain the commit and index from a trusted publisher.
+
+A complete evidence release is a separate choice. Prepare approved prediction cells under `results/<suite>/artifacts/predictions/` and use `decisionlift.results.fetch.stage` with `artifacts=True` after inspecting evidence for redistribution rights. The full installer uses `fetch --artifacts` and also checks the evidence digests, response inventory and every prediction fold. Missing or unreferenced folds block installation. Full metric verification requires matching local data. Verification and re-execution prefer installed predictions unless you pass `--artifacts DIR`.
 
 ## Review and branch protection
 
-`.github/workflows/results.yml` verifies every published suite with `--records-only`, which
-checks the schema, metric ranges, a 40-hex commit and, for native records, `dirty: false`.
-It also rebuilds and compares the summaries. On a contributor's pull request it checks path
-ownership (`decisionlift/results/ownership.py`). A pull request may add or modify records only
-under component folders it owns: folders new in the pull request, or folders whose existing
-records were all added by authors of its commits. It may never delete a record, edit another
-component's records or touch `decisionlift/suites/attestations/`.
+The [results workflow](../.github/workflows/results.yml) checks schemas, source commits, evidence and metric ranges. It independently rebuilds each suite's summary tables. A [separate check](../.github/workflows/result-ownership.yml) runs the base branch's ownership code with read-only access. It reads the pull request creator's numeric GitHub ID and examines Git changes without executing the contributor's code. A contributor can add a new component. An existing or reserved component needs a grant in [the base branch registry](../.github/result-owners.json), keyed by component name with an array of numeric account IDs. Only the repository owner can grant access, delete records or edit attestations.
 
-Protect the default branch with **Require a pull request before merging**, **Require review
-from Code Owners** and the results workflow as a required status check. `.github/CODEOWNERS`
-assigns `results/`, `decisionlift/results/`, `decisionlift/evaluations/`,
-`decisionlift/reporting/` and `decisionlift/suites/attestations/` to the suite maintainers.
+Require pull requests, up-to-date checks, code-owner review and both workflows in GitHub branch protection. The owner should review the data rights, source and verification report before merging a contribution. Rebuild the public summaries and create a fresh, versioned Hub release after a merge. A merge alone does not publish to the Hub.

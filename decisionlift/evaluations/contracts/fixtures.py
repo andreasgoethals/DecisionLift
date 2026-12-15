@@ -8,7 +8,6 @@ report into `decisionlift.score/1` records. The study's B0 gate consumes the rep
 
 import argparse
 import json
-import os
 from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
@@ -285,11 +284,11 @@ def run(model, *, execute=False):
     cfg = load_yaml("0/debug")
     if not execute or not cfg["predictor_execution_enabled"]:
         raise RuntimeError("Enable bounded predictor tests explicitly before execution")
-    if _platform.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
+    if _platform.on_cluster() and not _platform.job_context()["job_id"]:
         raise RuntimeError("Predictor tests belong in a compute allocation")
     settings = predictor_runtime_settings(model, load_yaml("B1/models")["models"])
     settings["threads"] = min(
-        settings["threads"], int(os.environ.get("SLURM_CPUS_PER_TASK", settings["threads"]))
+        settings["threads"], _platform.allocated_cpus(default=settings["threads"])
     )
     if model == "tabstar":
         settings["output_phase"] = "B0"
@@ -304,8 +303,8 @@ def run(model, *, execute=False):
         "embedding_vectors": "synthetic_interface_fixtures_not_real_E5_encoding",
         "contract_version": CONTRACT_VERSION,
         "storage_phase": "B0",
-        "job_id": os.environ.get("SLURM_JOB_ID"),
-        "cluster": os.environ.get("SLURM_CLUSTER_NAME"),
+        "job_id": _platform.job_context()["job_id"],
+        "cluster": _platform.job_context()["cluster"],
     }
     from decisionlift.core.platform import active_identity, current_identity
     from decisionlift.core.provenance import execution_runtime

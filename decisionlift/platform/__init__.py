@@ -39,6 +39,25 @@ def selected():
     return vsc if vsc.matches_environment(os.environ) else local
 
 
+def reference_entrypoint(gate):
+    from decisionlift.platform import vsc
+
+    return vsc.REVIEW_ENTRYPOINTS[gate]
+
+
+def reference_limits():
+    from decisionlift.platform import vsc
+
+    return vsc.allocation_limits()
+
+
+def reviewed_execution(kind: str, receipt: dict) -> bool:
+    """The registered study uses one fixed site policy across reviewing machines."""
+    from decisionlift.platform import vsc
+
+    return vsc.reviewed_execution(kind, receipt)
+
+
 def imported_copy_tag() -> str:
     """Union of the bundled platforms' import tags (a regular expression, possibly empty)."""
     from decisionlift.platform import local, vsc
@@ -47,7 +66,7 @@ def imported_copy_tag() -> str:
     return "|".join(f"(?:{tag})" for tag in tags) or "(?!)"
 
 
-def redact_paths(text: str) -> str:
+def redact_paths(text: str, *, account=None) -> str:
     """Apply every bundled platform's path redactions (and the selected one's, if external)."""
     from decisionlift.platform import local, vsc
 
@@ -56,4 +75,4 @@ def redact_paths(text: str) -> str:
         platforms.add(selected())
     for platform in sorted(platforms, key=lambda m: getattr(m, "__name__", repr(m))):
         text = platform.redact_paths(text)
-    return text
+    return text.replace(account, "$SLURM_JOB_ACCOUNT") if account else text

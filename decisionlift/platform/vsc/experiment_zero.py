@@ -8,6 +8,7 @@ a reviewed private Jev configuration. No passed receipt is inferred from submiss
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -20,6 +21,7 @@ from decisionlift.core.utils.logging_setup import get_logger
 from decisionlift.core.utils.serialization import digest, write_json
 from decisionlift.features.catalog import SELF_HOSTED
 from decisionlift.features.extraction.token_shards import plan as token_plan
+from decisionlift.platform.vsc.accounting import terminal_state
 from decisionlift.platform.vsc.job_graph import AccountingUnavailable, advance
 from decisionlift.platform.vsc.maintenance import require_idle_vsc
 
@@ -197,7 +199,6 @@ def run(site, *, execute=False, dataset_pilot=False, config="feature_creation/je
     write_json(receipt, report)
     try:
         if site == "vsc":
-            import re
 
             from decisionlift.core.utils.config import load_yaml
 
@@ -274,7 +275,7 @@ def run(site, *, execute=False, dataset_pilot=False, config="feature_creation/je
 def scheduler_state(job_id, *, cluster="wice"):
     command = [
         "sacct", f"--clusters={cluster}", "-j", job_id, "--noheader", "--parsable2",
-        "--format=JobIDRaw,State,ExitCode",
+        "--format=JobIDRaw,State%32,ExitCode",
     ]
     try:
         result = subprocess.run(command, capture_output=True, text=True, check=True, timeout=30)
@@ -287,24 +288,20 @@ def scheduler_state(job_id, *, cluster="wice"):
             **{key: str(getattr(exc, key, None) or "")[-4096:]
                for key in ("stdout", "stderr")},
         }) from exc
+    matches = []
     for line in result.stdout.splitlines():
         fields = line.strip().split("|")
-        if len(fields) >= 3 and fields[0] == job_id:
+        if fields[0] == str(job_id):
+            if len(fields) != 3:
+                return None
             if not fields[1].strip() or not fields[2].strip():
                 return None  # An incomplete accounting record is not a terminal result.
-            state = fields[1].split()[0]
-            if state in {
-                "PENDING",
-                "RUNNING",
-                "CONFIGURING",
-                "COMPLETING",
-                "SUSPENDED",
-                "REQUEUED",
-                "RESIZING",
-            }:
+            state = terminal_state(fields[1])
+            if state is None or not re.fullmatch(r"[0-9]+:[0-9]+", fields[2]):
                 return None
-            return state, fields[2]
-    return None  # Scheduler accounting may briefly lag job submission.
+            matches.append((state, fields[2]))
+    # Accounting can lag or show multiple attempts during a requeue.
+    return matches[0] if len(matches) == 1 else None
 
 
 def main(argv=None):

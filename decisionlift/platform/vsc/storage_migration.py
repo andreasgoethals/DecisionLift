@@ -439,7 +439,7 @@ def retire_old(*, native_only=False, source_only=False):
             work = reject_links(Path(item["working_root"]))
             if work.parent.parent != native_parent or work.name != "DecisionLift" or work.is_symlink():
                 raise ValueError("Old workspace escaped its owned native leaf")
-            with workspace_lease(work):
+            with workspace_lease(work, retire=True):
                 if file_sha256(work / MARKER) != item["old_marker_sha256"]:
                     raise ValueError("Old workspace changed after publication")
                 orphaned = retire_publication_snapshots(work)
@@ -459,20 +459,14 @@ def retire_old(*, native_only=False, source_only=False):
                 if any(p.is_mount() for p in work.rglob("*") if p.is_dir() and not p.is_symlink()):
                     raise ValueError("A native workspace contains a mount")
                 retired.append({"runtime": item["runtime"], "path": str(work), "orphan_review": orphaned})
-            shutil.rmtree(work)
-            if not any(work.parent.iterdir()):
-                work.parent.rmdir()
         validation = Path(os.environ["VSC_SCRATCH_GPFS1"]) / "decisionlift-migration-validation"
         for marker in sorted(validation.glob("decisionlift-work/*/DecisionLift/" + MARKER)):
             work = reject_links(marker.parent)
-            with workspace_lease(work):
+            with workspace_lease(work, retire=True):
                 saved = json.loads(marker.read_text())
                 if saved.get("purpose") != "migration_diagnostics" or saved.get("durable_root") != str(destination):
                     raise ValueError("Unrecognized validation workspace; preserve it")
                 _publish(destination, work)
-                shutil.rmtree(work)
-            if not any(work.parent.iterdir()):
-                work.parent.rmdir()
         # Only empty parents may be removed; an unexpected file/cache is preserved.
         for p in (validation / "decisionlift-work", validation):
             if p.is_dir() and not any(p.iterdir()):

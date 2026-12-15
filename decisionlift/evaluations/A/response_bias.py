@@ -40,7 +40,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sqlite3
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import closing, nullcontext
@@ -50,6 +49,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from decisionlift.core import platform as _platform
 from decisionlift.core.provenance import run_identity, versions
 from decisionlift.core.registry import semantics_catalog
 from decisionlift.core.utils import paths
@@ -605,7 +605,7 @@ def build(*, cohort=None, workers: int | None = None):
     from decisionlift.evaluations.A.comparison_report import _cohort_metadata, report_config
     from decisionlift.evaluations.common.components import analysis_entries
 
-    study_export.require_mindwell_cpu("A1 response bias")
+    study_export.require_export_allocation("A1 response bias")
     section = section_config()
     if section.get("uses_target_labels_for_scoring_only") is not True:
         raise ValueError("A1 response bias uses target labels for scoring only")
@@ -616,7 +616,7 @@ def build(*, cohort=None, workers: int | None = None):
     providers = list(options["providers"])
     reference, receipt, pins = _reference(cfg, entries, representations)
     if workers is None:
-        workers = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
+        workers = _platform.allocated_cpus(default=1)
     if workers < 1:
         raise ValueError("The number of workers must be positive")
     work = partial(_dataset_tables, providers=providers, representations=representations,

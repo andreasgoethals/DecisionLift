@@ -286,7 +286,7 @@ def tar_results_dir(*parts: str) -> Path:
     if on_cluster():
         root = durable_project_override()
         if not platform_module().supports_publication_root(root):
-            raise ValueError("TAR requires an allocated native publication root (native GPFS PROJECT at VSC)")
+            raise ValueError("TAR requires an allocated native publication root")
         return _under(root, OUTPUT_DIR_NAME, str(result_relative("B3", *parts)), *parts)
     return results_dir(*parts, phase="B3")
 

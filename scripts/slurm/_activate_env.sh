@@ -21,13 +21,15 @@ export BLIS_NUM_THREADS="$OMP_NUM_THREADS"
 export OMP_MAX_ACTIVE_LEVELS=1
 # Rebuildable compiler/plot caches use the allocation's native scratch, not a
 # cross-mounted generic VSC_SCRATCH or persistent PROJECT fallback.
-XDG_CACHE_HOME="$(/usr/bin/python3 -I decisionlift/platform/vsc/runtime_cache.py create)"
+decisionlift_runtime_cache="$(pwd -P)/decisionlift/platform/vsc/runtime_cache.py"
+readonly decisionlift_runtime_cache
+XDG_CACHE_HOME="$(/usr/bin/python3 -I "$decisionlift_runtime_cache" create)"
 export XDG_CACHE_HOME
 source scripts/slurm/_limix_cache.sh
 decisionlift_cleanup_runtime_cache() {
     local result=$?
     trap - EXIT
-    if ! /usr/bin/python3 -I "$VSC_DATA/DecisionLift/decisionlift/platform/vsc/runtime_cache.py" cleanup "$XDG_CACHE_HOME"; then
+    if ! /usr/bin/python3 -I "$decisionlift_runtime_cache" cleanup "$XDG_CACHE_HOME"; then
         if [[ "$result" == 0 ]]; then result=1; fi
     fi
     exit "$result"

@@ -589,6 +589,7 @@ class Hosted(HostedDecisionModel):
     pricing: object = None
     rate_limits: object = None
     serves: str | None = None
+    serves_revision: str | None = None
     checkpoint_settings: dict = field(default_factory=dict, compare=False, hash=False)
     training: ClassVar[str] = "zero_shot"
     capabilities: ClassVar[frozenset] = frozenset()

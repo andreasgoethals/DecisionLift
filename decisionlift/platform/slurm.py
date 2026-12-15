@@ -19,6 +19,12 @@ import shlex
 import subprocess
 from pathlib import Path
 
+from decisionlift.platform._allocation import (  # noqa: F401
+    allocated_cpus,
+    job_context,
+    job_partition,
+    temporary_directory,
+)
 from decisionlift.platform.local import (  # noqa: F401  (hooks shared with one machine)
     active_identity,
     check_if_present,
@@ -38,17 +44,6 @@ from decisionlift.platform.local import (  # noqa: F401  (hooks shared with one 
     supports_publication_root,
     validate_accelerator,
 )
-
-
-def job_context() -> dict:
-    """Scheduler identity of the current process (both None outside a Slurm job)."""
-    return {"cluster": os.environ.get("SLURM_CLUSTER_NAME"), "job_id": os.environ.get("SLURM_JOB_ID")}
-
-
-def allocated_cpus() -> int | None:
-    """CPUs Slurm allocated to each task of the current job (None outside a job)."""
-    value = os.environ.get("SLURM_CPUS_PER_TASK", "")
-    return int(value) if value.isdigit() and int(value) > 0 else None
 
 
 def job_origin() -> str:

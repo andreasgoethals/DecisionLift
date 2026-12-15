@@ -22,7 +22,6 @@ the `A2/meaning_swap` section, so the published A2 identities and export stay va
 
 import argparse
 import json
-import os
 import sqlite3
 from contextlib import ExitStack, closing
 from copy import deepcopy
@@ -31,6 +30,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from decisionlift.core import platform as _platform
 from decisionlift.core.provenance import run_identity, version_label
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import identity_view, load_yaml
@@ -523,8 +523,8 @@ def _verified_pairs(store, sample, settings, kind, contexts, controls=None, *, j
                     or not np.isclose(probs.sum(), 1, atol=1e-5, rtol=0)):
                 raise ValueError("Invalid native meaning-swap readout")
         job = original["execution"]
-        if (job != changed["execution"] or job["cluster"] != "mindwell" or job["partition"] != "gpu_b200"
-                or not job["job_id"].isdigit() or original["payload_sha256"] != sample[n]["key"]
+        if (job != changed["execution"] or not _platform.reviewed_execution("meaning_swap", job)
+                or original["payload_sha256"] != sample[n]["key"]
                 or original["payload_sha256"] == changed["payload_sha256"] or original["native"] == changed["native"]):
             raise ValueError("Meaning-swap pair lacks a shared native execution or changed input")
         if jobs is not None:
@@ -637,8 +637,7 @@ def run(dataset, provider, *, pilot, client=None):
     folder = paths.results_dir(RESULT_KIND, dataset, provider, phase="A0" if pilot else "A2")
     folder.mkdir(parents=True, exist_ok=True)
     store = folder / (digest(design) + ".sqlite3")
-    execution = dict(job_id=os.environ.get("SLURM_JOB_ID", ""), cluster=os.environ.get("SLURM_CLUSTER_NAME"),
-                     partition=os.environ.get("SLURM_JOB_PARTITION"))
+    execution = _platform.allocation_receipt()
     with file_lock(store.with_suffix(".lock"), timeout=1), closing(sqlite3.connect(store)) as db, \
             ExitStack() as stack:
         archive = replay_evidence.Archive(stack, dataset, identity, client.settings)
@@ -735,7 +734,7 @@ def build_export():
     from decisionlift.evaluations.common import study_export
 
     # The platform hook owns the site, allocation and storage-route checks.
-    study_export.require_mindwell_cpu("A2 meaning reversal")
+    study_export.require_export_allocation("A2 meaning reversal")
     roster, datasets = _scope()
     expected = {(p, d) for p in roster for d in datasets}
     found = {(b["design"]["provider"], b["design"]["dataset"]): (path, b) for path, b in _raw_receipts(roster, datasets)}

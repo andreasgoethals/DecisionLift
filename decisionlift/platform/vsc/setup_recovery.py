@@ -16,22 +16,10 @@ from pathlib import Path, PurePosixPath
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, write_json
+from decisionlift.platform.vsc.accounting import terminal_state
 from decisionlift.platform.vsc.maintenance import require_idle_vsc
 
 FIELDS = ("JobIDRaw", "User", "Account", "State", "ExitCode", "WorkDir", "SubmitLine")
-TERMINAL = {
-    "COMPLETED",
-    "FAILED",
-    "CANCELLED",
-    "TIMEOUT",
-    "NODE_FAIL",
-    "OUT_OF_MEMORY",
-    "BOOT_FAIL",
-    "DEADLINE",
-    "PREEMPTED",
-    "REVOKED",
-    "SPECIAL_EXIT",
-}
 
 
 def _accounting(job_id, cluster):
@@ -44,7 +32,7 @@ def _accounting(job_id, cluster):
             "--allocations",
             "--noheader",
             "--parsable2",
-            "--format=" + ",".join(FIELDS),
+            "--format=" + ",".join(FIELDS).replace("State", "State%32"),
         ],
         capture_output=True,
         text=True,
@@ -76,7 +64,7 @@ def _validate(step, evidence):
         submitted[0] = PurePosixPath(submitted[0]).name
     if submitted != ["sbatch", *command[1:]]:
         raise ValueError("Slurm submission command does not match the recorded step")
-    if not evidence["State"] or evidence["State"].split()[0] not in TERMINAL:
+    if terminal_state(evidence["State"]) is None:
         raise ValueError("Slurm job is not in a recognized terminal state")
     if not re.fullmatch(r"\d+:\d+", evidence["ExitCode"]):
         raise ValueError("Slurm exit code is unavailable")

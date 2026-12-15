@@ -286,7 +286,7 @@ def test_meaning_swap_export_route_is_the_platform_allocation_hook(monkeypatch):
     from decisionlift.evaluations.A import meaning_swap as swap
     from decisionlift.evaluations.common import study_export
 
-    monkeypatch.setattr(study_export, "require_mindwell_cpu", lambda study: None)
+    monkeypatch.setattr(study_export, "require_export_allocation", lambda study: None)
     monkeypatch.delenv("SLURM_JOB_PARTITION", raising=False)
     monkeypatch.setattr(swap, "_raw_receipts", lambda roster, datasets: iter(()))
     with pytest.raises(ValueError, match="Require every registered meaning-swap cell"):

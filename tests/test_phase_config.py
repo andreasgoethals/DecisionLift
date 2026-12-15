@@ -29,6 +29,23 @@ def test_phase_inheritance_preserves_defaults():
         assert load_yaml(name)["enabled"] is False
 
 
+def test_yaml_parse_reuse_keeps_changes_and_caller_mutations_separate(tmp_path, monkeypatch):
+    import os
+
+    monkeypatch.setattr(paths, "REPO_ROOT", tmp_path)
+    folder = tmp_path / "config"
+    folder.mkdir()
+    parent = folder / "base.yaml"
+    (folder / "test.yaml").write_text("extends: base\n", encoding="utf-8")
+    parent.write_text("settings: [1]\n", encoding="utf-8")
+    before = parent.stat()
+    load_yaml("test")["settings"].append(2)
+    assert load_yaml("test") == {"settings": [1]}
+    parent.write_text("settings: [3]\n", encoding="utf-8")
+    os.utime(parent, ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert load_yaml("test") == {"settings": [3]}
+
+
 def test_inheritance_cycle_and_escape_fail(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "REPO_ROOT", tmp_path)
     folder = tmp_path / "config"

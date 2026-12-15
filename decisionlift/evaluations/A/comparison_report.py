@@ -9,12 +9,12 @@ stand-alone quality/calibration tables (labels used for scoring only) and the mo
 
 import argparse
 import json
-import os
 import tempfile
 from pathlib import Path
 
 import pandas as pd
 
+from decisionlift.core import platform as _platform
 from decisionlift.core.provenance import run_identity, versions
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_config, load_yaml
@@ -208,12 +208,12 @@ def require_complete_roster(result, cfg):
 
 
 def build(*, cohort=None):
-    study_export.require_mindwell_cpu("A1 outputs")
+    study_export.require_export_allocation("A1 outputs")
     cfg = report_config(cohort)
     target = report_path() if cohort is None else report_path(cohort)
     target.parent.mkdir(parents=True, exist_ok=True)
     with file_lock(target.with_suffix(".lock")):
-        result = compare_saved_features(cfg, workers=int(os.environ.get("SLURM_CPUS_PER_TASK", 1)))
+        result = compare_saved_features(cfg, workers=_platform.allocated_cpus(default=1))
         if result.table("pairs").empty:
             raise ValueError("At least two complete published providers are required for A1")
         require_complete_roster(result, cfg)

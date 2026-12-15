@@ -7,7 +7,6 @@ monolithic counts are read under a shared lock; no worker writes that database.
 
 import argparse
 import json
-import os
 import sqlite3
 import time
 import zlib
@@ -15,6 +14,7 @@ from contextlib import closing
 from itertools import islice
 from pathlib import Path
 
+from decisionlift.core import platform as _platform
 from decisionlift.core.platform import cpu_cluster
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
@@ -506,9 +506,9 @@ def main():
     action.add_argument("--merge", action="store_true")
     action.add_argument("--prepare", action="store_true")
     args = parser.parse_args()
-    if paths.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
+    if paths.on_cluster() and not _platform.job_context()["job_id"]:
         raise RuntimeError("Token partitions and merge require a CPU allocation")
-    if failures := storage_policy_failures(os.environ.get("SLURM_CLUSTER_NAME")):
+    if failures := storage_policy_failures(_platform.job_context()["cluster"]):
         raise ValueError("; ".join(failures))
     if args.prepare:
         report = prepare(args.provider)
@@ -517,7 +517,7 @@ def main():
         save_reports([report])
     else:
         workers = (
-            min(8, int(os.environ.get("SLURM_CPUS_PER_TASK", "1"))) if prepares_tokens(args.provider) else 1
+            min(8, _platform.allocated_cpus(default=1)) if prepares_tokens(args.provider) else 1
         )
         report = audit_provider(
             args.provider, preparation_workers=workers, shard=(args.index, args.shards)

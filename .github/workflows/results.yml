@@ -25,13 +25,6 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install '.[control]'
-      # A contributor's pull request adds or modifies records only under component folders it
-      # owns, never deletes records and never edits attestations (decisionlift/results/ownership.py).
-      # Maintainer changes are covered by required code-owner review (.github/CODEOWNERS and
-      # the branch protection documented in results/README.md).
-      - name: Check path ownership of submitted records
-        if: github.event_name == 'pull_request' && github.event.pull_request.author_association != 'OWNER' && github.event.pull_request.author_association != 'MEMBER'
-        run: python -m decisionlift.results.ownership --base "${{ github.event.pull_request.base.sha }}" --head HEAD
       - name: Check newly submitted evidence
         if: github.event_name == 'pull_request'
         run: |
@@ -41,7 +34,7 @@ jobs:
           from decisionlift import suites
           from decisionlift.results import ScoreRecord, store, verification
 
-          paths = subprocess.check_output(["git", "diff", "-z", "--name-only", "--diff-filter=AM",
+          paths = subprocess.check_output(["git", "diff", "-z", "--name-only", "--no-renames", "--diff-filter=AM",
                                            "HEAD^1", "HEAD", "--", "results"]).split(b"\0")
           for raw in filter(None, paths):
               p = Path(os.fsdecode(raw))

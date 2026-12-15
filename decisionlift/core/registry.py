@@ -273,6 +273,17 @@ def discover(kind: str, *, refresh: bool = False) -> dict:
                 plugin = getattr(module, attribute, None)
                 if plugin is not None:
                     _add(found, kind, plugin, f"{origin}: {module.__name__}", module)
+        if kind == "decision":
+            # Resolve references after discovery so external modules can be loaded in either order.
+            for name, route in found.items():
+                target = getattr(route, "serves", None)
+                if target is None:
+                    continue
+                if target not in found or found[target].access != "open_weight":
+                    raise ValueError(f"{name}: serves must refer to a registered open-weight model")
+                pin = getattr(route, "serves_revision", None)
+                if pin is not None and pin != found[target].revision:
+                    raise ValueError(f"{name}: served checkpoint differs from {target}'s pinned revision")
         if kind == "hosted":
             # A one-file hosted model carries its backend; it needs no separate HOSTED_BACKEND.
             for name, model in discover("decision").items():
@@ -381,6 +392,14 @@ def decision_models(access: str | None = None) -> dict:
 
 def decision_model(name: str):
     return _one("decision", name, "decision model")
+
+
+def decision_routes(name: str) -> dict:
+    """Linked implementations, each with its own version, cache, cost and results."""
+    route = decision_model(name)
+    target = getattr(route, "serves", None) or name
+    return {key: model for key, model in decision_models().items()
+            if key == target or getattr(model, "serves", None) == target}
 
 
 def checkpoint_pins(name: str) -> dict:

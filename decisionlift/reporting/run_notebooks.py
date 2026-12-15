@@ -40,6 +40,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
+from decisionlift.core.platform import allocated_cpus
 from decisionlift.core.utils.paths import (
     REPO_ROOT,
     all_results_path,
@@ -75,11 +76,7 @@ def worker_count(n_notebooks: int, requested: int | None = None) -> int:
         # Some hosts expose affinity without allowing it to be queried.
         with suppress(OSError):
             available = min(available, len(os.sched_getaffinity(0)))
-    allocated = os.environ.get("SLURM_CPUS_PER_TASK")
-    if allocated is not None:
-        if not allocated.isdigit() or int(allocated) < 1:
-            raise ValueError("SLURM_CPUS_PER_TASK must be a positive integer")
-        available = min(available, int(allocated))
+    available = min(available, allocated_cpus(default=available))
     if requested is not None and requested < 1:
         raise ValueError("workers must be positive")
     return max(1, min(n_notebooks, available, requested or available))

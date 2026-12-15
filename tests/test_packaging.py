@@ -53,19 +53,36 @@ def test_the_built_wheel_contains_no_study_configuration(built_package):
     assert data == ["decisionlift/suites/decisionlift-v1.yaml"]
     assert not [f for f in files if "/_config/" in f or f.startswith("config/")]
     assert "decisionlift/results/score.schema.json" in files
+    assert "decisionlift/evaluations/B/group_b_views.py" not in files
     assert not [f for f in files if f.startswith("decisionlift/study") or "/study/" in f]
 
 
 @pytest.mark.slow
 def test_the_installed_framework_lists_and_verifies_without_the_study(built_package, tmp_path):
-    environment = {**os.environ, "PYTHONPATH": str(built_package)}
+    environment = os.environ.copy()
     for name in ("DECISIONLIFT_PLATFORM", "DECISIONLIFT_PLUGINS"):
         environment.pop(name, None)
+
+    # Reproduce a base install even when the test runner has the evaluation extras.
+    (tmp_path / "sitecustomize.py").write_text(
+        'import sys\nsys.modules.update({"sklearn": None, "scipy": None})\n', encoding="utf-8"
+    )
+    environment["PYTHONPATH"] = os.pathsep.join((str(tmp_path), str(built_package)))
 
     def run(*args):
         return subprocess.run([sys.executable, "-m", "decisionlift", *args], cwd=tmp_path, env=environment,
                               capture_output=True, text=True, check=False)
 
+    preview = run("run", "--component", "strands", "--suite", "decisionlift-v1", "--plan")
+    assert preview.returncode == 0, preview.stderr
+    plan = json.loads(preview.stdout)
+    assert plan["plan_status"] == "requires_study" and "B1" in plan["unavailable"]
+    assert {c["evaluation"] for c in plan["missing"]} >= {"A1", "A2", "A3"}
+    phase = run("run", "B1", "--plan")
+    assert phase.returncode == 0, phase.stderr
+    assert json.loads(phase.stdout)["plan_status"] == "requires_study"
+    requested = run("run", "B1", "--component", "strands", "--submit")
+    assert requested.returncode != 0 and "No cells were submitted" in requested.stderr
     listed = run("list", "--json")
     assert listed.returncode == 0, listed.stderr
     found = json.loads(listed.stdout)
@@ -112,6 +129,10 @@ def test_the_installed_framework_imports_study_readers_lazily_and_finds_its_froz
         "import decisionlift.features.extraction.token_audit as audit",
         "import decisionlift.features.questions.context as context",
         "import decisionlift.features.extraction.hosted",
+        "import decisionlift.features.extraction.smoke",
+        "import decisionlift.evaluations.common.campaign",
+        "from decisionlift.models.decision.runtimes.frontier import vendor_files",
+        "assert vendor_files()[1]['files']",
         "from decisionlift.core.utils.paths import StudyConfigurationMissing",
         "from decisionlift.models.decision.runtimes import frozen_tokenizers as frozen",
         "from decisionlift.models.decision.runtimes._packaged_counters import CHECKSUMS",

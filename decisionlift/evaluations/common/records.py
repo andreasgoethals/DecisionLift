@@ -14,6 +14,7 @@ from threading import Event, Thread
 
 import pandas as pd
 
+from decisionlift.core import platform as _platform
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.events import append_event
 from decisionlift.core.utils.files import atomic_replace
@@ -54,8 +55,8 @@ class ResourceMonitor:
     def snapshot(self):
         self._sample()
         return {
-            "fit_job_id": os.environ.get("SLURM_JOB_ID"),
-            "fit_cluster": os.environ.get("SLURM_CLUSTER_NAME"),
+            "fit_job_id": _platform.job_context()["job_id"],
+            "fit_cluster": _platform.job_context()["cluster"],
             "gpu_name": self.torch.cuda.get_device_name(self.device) if self.torch else None,
             "gpu_total_bytes": int(self.torch.cuda.get_device_properties(self.device).total_memory)
             if self.torch else None,

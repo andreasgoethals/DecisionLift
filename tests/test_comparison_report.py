@@ -167,7 +167,7 @@ def test_non_sharded_publication_refuses_a_reduced_roster(tmp_path, monkeypatch)
         result.add("inventory", {"dataset_id": "d", "provider": provider, "representation": "joint",
                                  "status": "provider_incomplete" if i == 0 else "available"})
     target = tmp_path / "comparison.zip"
-    monkeypatch.setattr(reports.study_export, "require_mindwell_cpu", lambda _: None)
+    monkeypatch.setattr(reports.study_export, "require_export_allocation", lambda _: None)
     monkeypatch.setattr(reports, "report_path", lambda *a: target)
     monkeypatch.setattr(reports, "compare_saved_features", lambda cfg, workers: result)
     monkeypatch.setattr(reports, "direct_scores", lambda **_: pytest.fail("Published a reduced roster"))

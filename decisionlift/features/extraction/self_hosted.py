@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 from itertools import islice
 from uuid import uuid4
 
+from decisionlift.core import platform as _platform
 from decisionlift.core import registry
 from decisionlift.core.interfaces import Loaded, check_decision_model
 from decisionlift.core.utils import paths
@@ -68,7 +69,7 @@ def _runtime_settings(pinned, loaded):
 
 class SelfHostedClient:
     def __init__(self, provider, *, allow_model_runs=False):
-        if not allow_model_runs or not paths.on_cluster() or not os.environ.get("SLURM_JOB_ID"):
+        if not allow_model_runs or not paths.on_cluster() or not _platform.job_context()["job_id"]:
             raise RuntimeError(
                 "Self-hosted inference requires explicit execution and a cluster compute allocation"
             )
@@ -76,7 +77,7 @@ class SelfHostedClient:
 
         validate_accelerator()
 
-        failures = storage_policy_failures(os.environ.get("SLURM_CLUSTER_NAME"))
+        failures = storage_policy_failures(_platform.job_context()["cluster"])
         if failures:
             raise ValueError("; ".join(failures))
         if provider not in open_models():
@@ -417,7 +418,7 @@ def run(provider, *, execute=False, full=False, continue_on_error=False, retry_f
     if provider not in cfg["providers"]:
         raise ValueError("Provider is not selected for this pilot")
     batch_size = batch_size_for(provider)
-    if not paths.on_cluster() or not os.environ.get("SLURM_JOB_ID"):
+    if not paths.on_cluster() or not _platform.job_context()["job_id"]:
         raise RuntimeError("GPU extraction must run in a cluster compute allocation")
     accepted_file = cfg.get("accepted_before_extraction_manifests", {}).get(provider) or cfg.get(
         "accepted_before_extraction_manifest"
@@ -491,7 +492,7 @@ def run(provider, *, execute=False, full=False, continue_on_error=False, retry_f
     from decisionlift.core.platform import current_identity
 
     summary["validation_identity"] = current_identity()
-    summary["job_id"] = os.environ.get("SLURM_JOB_ID")
+    summary["job_id"] = _platform.job_context()["job_id"]
     manifest = (
         paths.manifests_dir(phase)
         / ("full_extraction" if full else "before_extraction")

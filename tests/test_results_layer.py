@@ -167,10 +167,10 @@ def test_records_name_a_commit_and_native_records_a_clean_tree():
 def test_path_ownership_allows_only_own_record_additions_and_edits():
     changes = [("A", "results/s/B1/mine/D.json"), ("M", "results/s/B1/mine/E.json"),
                ("A", "decisionlift/models/decision/mine.py"), ("M", "results/s/summaries/leaderboard.csv")]
-    owned = ownership.owned_components(changes, {"mine": {"me@x"}}, {"me@x"})
+    owned = ownership.owned_components(changes, {"mine": {123}}, 123)
     assert owned == {"mine"} and ownership.ownership_problems(changes, owned) == []
-    assert ownership.owned_components([("A", "results/s/B1/new/D.json")], {}, set()) == {"new"}
-    assert ownership.owned_components(changes, {"mine": {"other@x"}}, {"me@x"}) == set()
+    assert ownership.owned_components([("A", "results/s/B1/new/D.json")], {}, 123) == {"new"}
+    assert ownership.owned_components(changes, {"mine": {456}}, 123) == set()
     bad = [("M", "results/s/B1/theirs/D.json"), ("D", "results/s/B1/mine/D.json"),
            ("M", "decisionlift/suites/attestations/s.json"), ("R100", "results/s/B1/mine/F.json")]
     problems = ownership.ownership_problems(bad, {"mine"})

@@ -606,7 +606,7 @@ def build(*, cohort=None):
     from decisionlift.evaluations.common.cohorts import cohort_record
     from decisionlift.evaluations.common.components import analysis_entries
 
-    study_export.require_mindwell_cpu("A2 stability")
+    study_export.require_export_allocation("A2 stability")
     cfg = load_yaml("A2")
     record = cohort_record(cohort)
     root = paths.results_dir("robustness", phase="A2")

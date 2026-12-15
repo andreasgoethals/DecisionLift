@@ -13,6 +13,7 @@ import os
 from contextlib import contextmanager
 from datetime import UTC, datetime
 
+from decisionlift.core import platform as _platform
 from decisionlift.core.provenance import versions
 from decisionlift.core.registry import (
     load_catalog,
@@ -53,7 +54,6 @@ from decisionlift.evaluations.common.predictors import (
     predictor_runtime_settings,
     predictor_settings_identity,
 )
-from decisionlift.evaluations.common.protocol import evaluate_cv, shared_splits
 
 #: Group B (approved 20 November 2026; one name per experiment since 26 November 2026):
 #: B1 decision features, B2 frozen embeddings (and decision + frozen), B3 TAR and the
@@ -65,7 +65,10 @@ PROBE_VIEWS = ("per_column", "joint")
 B2_DECISION_EMBEDDING = {"encoder": "e5_small_v2", "pca_scope": "per_column", "pca_components": 32}
 
 
-def benchmark_plan(main=None, text=None, *, cohort="registered"):
+def benchmark_plan(main=None, text=None, *, cohort="registered", only_phase=None, only_model=None):
+    """Validate the shared design, then materialize just the requested arms in canonical order."""
+    if only_phase is not None and only_phase not in GROUP_B_PHASES:
+        raise ValueError(f"Unknown benchmark phase {only_phase!r}")
     from decisionlift.evaluations.common.design import (
         cohort_name,
         decision_providers,
@@ -140,52 +143,63 @@ def benchmark_plan(main=None, text=None, *, cohort="registered"):
                     add(entry, model, feature_set, phase, **extra)
                     rows[-1]["provider"] = provider
 
+    if only_model is not None:
+        main_models = tuple(name for name in main_models if name == only_model)
+        text_models = tuple(name for name in text_models if name == only_model)
+
     for entry in selected:
-        arms(entry, main_models, DECISION_FEATURE_SETS, "B1")
-        for model in main_models:  # B1: non-text columns without text-presence flags.
-            add(entry, model, STRUCTURED_ONLY, "B1")
-        for encoder in frozen:
-            for scope, count in grid:
-                for model in main_models:
-                    extra = dict(encoder=encoder, pca_scope=scope, pca_components=count)
-                    add(entry, model, EMBEDDING_FEATURE_SETS[0], "B2", **extra)
-        for encoder in trained:
-            for scope, count in grid:
-                for model in main_models:
-                    add(entry, model, TAR, "B3", encoder=encoder, pca_scope=scope, pca_components=count)
-        for model in text_models:
-            add(entry, model, NATIVE_FEATURE_SETS[0], "B4")
-        # B2: each decision model's "both" block with frozen E5-small per-column PCA32.
-        for model in main_models:
-            for provider in providers:
-                add(entry, model, DECISION_PLUS_EMBEDDING, "B2", **B2_DECISION_EMBEDDING)
-                rows[-1]["provider"] = provider
-        # B3: each decision model's "both" block with each label-trained encoder, per-column PCA32.
-        for encoder in trained:
+        if only_phase in (None, "B1"):
+            arms(entry, main_models, DECISION_FEATURE_SETS, "B1")
+            for model in main_models:  # B1: non-text columns without text-presence flags.
+                add(entry, model, STRUCTURED_ONLY, "B1")
+        if only_phase in (None, "B2"):
+            for encoder in frozen:
+                for scope, count in grid:
+                    for model in main_models:
+                        extra = dict(encoder=encoder, pca_scope=scope, pca_components=count)
+                        add(entry, model, EMBEDDING_FEATURE_SETS[0], "B2", **extra)
+        if only_phase in (None, "B3"):
+            for encoder in trained:
+                for scope, count in grid:
+                    for model in main_models:
+                        add(entry, model, TAR, "B3", encoder=encoder, pca_scope=scope, pca_components=count)
+        if only_phase in (None, "B4"):
+            for model in text_models:
+                add(entry, model, NATIVE_FEATURE_SETS[0], "B4")
+        if only_phase in (None, "B2"):
+            # B2: each decision model's "both" block with frozen E5-small per-column PCA32.
             for model in main_models:
                 for provider in providers:
-                    add(entry, model, TAR_PLUS_DECISION, "B3", encoder=encoder, **components.COMBINATION)
+                    add(entry, model, DECISION_PLUS_EMBEDDING, "B2", **B2_DECISION_EMBEDDING)
                     rows[-1]["provider"] = provider
-        # B3: label-trained classifier on each frozen embedder, per text column and joint.
-        for encoder in frozen:
-            for view in PROBE_VIEWS:
+        if only_phase in (None, "B3"):
+            # B3: each decision model's "both" block with each label-trained encoder, per-column PCA32.
+            for encoder in trained:
                 for model in main_models:
-                    add(entry, model, SUPERVISED_PROBE, "B3", encoder=encoder,
-                        probe_view=view)
+                    for provider in providers:
+                        add(entry, model, TAR_PLUS_DECISION, "B3", encoder=encoder, **components.COMBINATION)
+                        rows[-1]["provider"] = provider
+            # B3: label-trained classifier on each frozen embedder, per text column and joint.
+            for encoder in frozen:
+                for view in PROBE_VIEWS:
+                    for model in main_models:
+                        add(entry, model, SUPERVISED_PROBE, "B3", encoder=encoder,
+                            probe_view=view)
         # B6: per-column decision arm refitted without one text column's block.
-        if entry["paper_summary"]["text_columns"] >= 2:
+        if only_phase in (None, "B6") and entry["paper_summary"]["text_columns"] >= 2:
             for column in range(entry["paper_summary"]["text_columns"]):
                 for model in main_models:
                     for provider in providers:
                         add(entry, model, PER_COLUMN_WITHOUT_ONE, "B6",
                             dropped_text_column=column)
                         rows[-1]["provider"] = provider
-    # B5: training-size curves (explicit, recorded subsamples; see data_efficiency).
-    from decisionlift.evaluations.common.data_efficiency import data_efficiency_arms
+    if only_phase in (None, "B5"):
+        # B5: training-size curves (explicit, recorded subsamples; see data_efficiency).
+        from decisionlift.evaluations.common.data_efficiency import data_efficiency_arms
 
-    registered = cohort == "registered"
-    rows.extend(data_efficiency_arms(selected, main_models, providers, registered=registered,
-                                     encoders=frozen if registered else None))
+        registered = cohort == "registered"
+        rows.extend(data_efficiency_arms(selected, main_models, providers, registered=registered,
+                                         encoders=frozen if registered else None))
     if incremental_cohort(cohort):
         rows = [row for row in rows if row["phase"] in GROUP_B_PHASES and row.get("provider") in providers]
     for arm in rows:
@@ -316,7 +330,7 @@ def arm_predictor_settings(arm, cfg, *, profile=False):
     # A campaign arm needs the study checkout (versions below); its catalogue takes precedence.
     settings = predictor_runtime_settings(arm["model"], load_yaml("B1/models")["models"])
     settings["threads"] = min(
-        settings["threads"], int(os.environ.get("SLURM_CPUS_PER_TASK", settings["threads"]))
+        settings["threads"], _platform.allocated_cpus(default=settings["threads"])
     )
     settings["seed"] = cfg["random_seed"]
     if arm["model"] == "tabstar":
@@ -345,7 +359,9 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
         raise RuntimeError("Benchmark execution is disabled; plan only")
     if b0_release is not None and (profile or replay is not None):
         raise ValueError("A production release is only valid for a scientific benchmark arm")
+    # Keep evaluation dependencies out of coverage previews in a base install.
     from decisionlift.core.platform import check_if_present
+    from decisionlift.evaluations.common.protocol import evaluate_cv, shared_splits
 
     frozen = check_if_present()
     if not profile:
@@ -371,8 +387,11 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
             copy_result=False,
         )
     scope = cohort or os.environ.get("DECISIONLIFT_DECISION_COHORT") or "registered"
-    planned = _cached(("plan_keys", scope), lambda: {digest(a) for a in benchmark_plan(cohort=scope)},
-                      copy_result=False)
+    planned = _cached(
+        ("plan_keys", scope, arm["phase"], arm["model"]),
+        lambda: {digest(a) for a in benchmark_plan(cohort=scope, only_phase=arm["phase"], only_model=arm["model"])},
+        copy_result=False,
+    )
     if digest(arm) not in planned:
         raise ValueError("Arm is outside the selected datasets/models/feature combinations")
     _retain_representation(arm.get("provider"), arm.get("encoder"))

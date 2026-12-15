@@ -11,7 +11,7 @@ def plan(cohort: str = "registered") -> dict:
     """Registered components plus the B4 arms of the campaign plan (configs only)."""
     from decisionlift.evaluations.common.campaign import benchmark_plan, phase_qualification
 
-    arms = [arm for arm in benchmark_plan(cohort=cohort) if arm["phase"] == "B4"]
+    arms = benchmark_plan(cohort=cohort, only_phase="B4")
     qualification = phase_qualification("B4", arms, cohort=cohort)
     return {**EVALUATION.components(), "cohort": cohort, **qualification, "arms": arms}
 

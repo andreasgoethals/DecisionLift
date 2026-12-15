@@ -21,6 +21,7 @@ from decisionlift.core.utils import paths
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.features.stores.merge import merge_cache, snapshot
+from decisionlift.platform.vsc.accounting import terminal_state
 from decisionlift.platform.vsc.maintenance import reject_links
 
 MARKER = "_JEVPFN_WORKSPACE.json"
@@ -87,16 +88,32 @@ def staging_environment(root):
 
 
 @contextmanager
-def workspace_lease(root, *, shared=False):
-    """GPU jobs share a lease; restaging requires exclusivity. Kernel releases on crash."""
-    root.mkdir(parents=True, exist_ok=True)
-    lock = root / ".workspace.lock"
+def workspace_lease(root, *, shared=False, retire=False):
+    """Keep a stable parent lock through retirement, even on Windows.
+
+    The inner lock still excludes jobs using an older checkout. Retirement
+    requires the migration's idle-cluster check and successful verification.
+    """
+    if retire and shared:
+        raise ValueError("Retirement needs an exclusive workspace lease")
+    lock = root.parent / f".{root.name}.lifecycle.lock"
     with ExitStack() as stack:
         try:
             stack.enter_context(file_lock(lock, timeout=1, shared=shared))
+            if not retire:
+                root.mkdir(parents=True, exist_ok=True)
+            reject_links(root)
+            if retire and not root.is_dir():
+                raise ValueError("Missing workspace for retirement")
+            legacy = stack.enter_context(ExitStack())
+            legacy.enter_context(file_lock(root / ".workspace.lock", timeout=1, shared=shared))
         except TimeoutError as exc:
             raise WorkspaceBusy("B200 working set is in use; do not restage an active runtime") from exc
         yield
+        if retire:
+            legacy.close()
+            reject_links(root)
+            shutil.rmtree(root)
 
 
 def _regular_files(folder, *, link_boundary=None, immutable_assets=False):
@@ -387,8 +404,6 @@ def _union_bytes(incoming_bytes, destination):
 
 
 FALLBACK_PARTS = ("decisionlift-transfers", "publication-temporary")
-TERMINAL_STATES = ("BOOT_FAIL", "CANCELLED", "COMPLETED", "DEADLINE", "FAILED", "NODE_FAIL",
-                   "OUT_OF_MEMORY", "PREEMPTED", "TIMEOUT")
 
 
 def _fallback_job_root(work):
@@ -416,14 +431,17 @@ def _retire_stale_fallbacks(root):
         return []
     try:
         listing = _scheduler_read(["sacct", "--clusters=mindwell", "--noheader", "--parsable2",
-                                   "--allocations", "--format=JobIDRaw,State",
+                                   "--allocations", "--format=JobIDRaw,State%32",
                                    "--jobs=" + ",".join(p.name for p in stale)])
     except QueueCheckUnavailable:
         return []
-    states = dict(line.split("|", 1) for line in listing.splitlines() if line.count("|") == 1)
+    states = {}
+    for line in listing.splitlines():
+        job_id, *rest = line.strip().split("|")
+        states[job_id] = terminal_state(rest[0]) if len(rest) == 1 and job_id not in states else None
     retired = []
     for p in stale:
-        if states.get(p.name, "").split(" ")[0] in TERMINAL_STATES:
+        if states.get(p.name):
             if p.resolve().parent != root.resolve():
                 raise ValueError("Fallback cleanup escaped its owned directory")
             shutil.rmtree(p)

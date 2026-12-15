@@ -85,6 +85,12 @@ def test_versioned_download_verifies_hashes_and_resumes(tmp_path, monkeypatch):
         "text_columns": ["text"],
         "paper_summary": {"rows": 2, "text_columns": 1, "non_text_columns": 1},
     }
+    with pytest.raises(ValueError, match="pinned hashes"):
+        download_dataset({**entry, "sha256": {"data.csv": "0"*64, "metadata.json": "1"*64}},
+                         allow_download=True)
+    assert not any(paths.dataset_file("test", name).exists()
+                   for name in ("download.json", "metadata.json", "data.csv"))
+    urls.clear()
     dataset = load_dataset(entry, allow_download=True)
     assert dataset.metadata.classes == ("no", "yes")
     assert "datasetVersionNumber=7" in urls[0]

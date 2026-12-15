@@ -11,7 +11,7 @@ def plan(cohort: str = "registered") -> dict:
     """Registered components plus the B5 arms of the campaign plan (configs only)."""
     from decisionlift.evaluations.common.campaign import benchmark_plan, phase_qualification
 
-    arms = [arm for arm in benchmark_plan(cohort=cohort) if arm["phase"] == "B5"]
+    arms = benchmark_plan(cohort=cohort, only_phase="B5")
     qualification = phase_qualification("B5", arms, cohort=cohort)
     components = EVALUATION.components()
     eligible = {arm["dataset_id"] for arm in arms}

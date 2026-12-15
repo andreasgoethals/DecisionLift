@@ -19,6 +19,7 @@ summaries and artifacts beside them. `huggingface_hub` is optional and imported 
 """
 from __future__ import annotations
 
+import json
 import shutil
 import tempfile
 from pathlib import Path
@@ -62,10 +63,8 @@ def _check_predictions(folder, references):
             raise ValueError(f"{name}: prediction checksum differs from its record")
 
 
-def bundle_problems(bundle: Path, *, artifacts: bool) -> list[str]:
+def bundle_problems(bundle: Path, *, artifacts: bool, responses: bool = False) -> list[str]:
     """Problems of one downloaded suite bundle (`<suite>/` with records/, summaries/, artifacts/)."""
-    import json
-
     from decisionlift.results import ScoreRecord
     from decisionlift.results import artifacts as evidence
     from decisionlift.results.artifacts import sha256_file
@@ -74,6 +73,21 @@ def bundle_problems(bundle: Path, *, artifacts: bool) -> list[str]:
     if not (summaries / evidence.MANIFEST).is_file():
         return ["the bundle has no summaries/MANIFEST.json"]
     problems = [f"summaries: {p}" for p in evidence.verify_manifest(summaries)]
+    for path in bundle.rglob("*"):
+        relative = path.relative_to(bundle)
+        if path.is_symlink() or path.is_junction():
+            problems.append(f"Unexpected link in bundle: {relative}")
+        if not path.is_file():
+            continue
+        parts = relative.parts
+        if (relative.as_posix() == "response-index.json"
+                or (parts[0] == "summaries" and len(parts) == 2 and not path.name.endswith(".pending"))
+                or (parts[0] == "records" and len(parts) == 4 and path.suffix == ".json")
+                or (responses and parts[:2] == ("artifacts", "responses"))
+                or (artifacts and parts[0] == "artifacts" and len(parts) >= 3
+                    and parts[1] in {"responses", "evidence", "predictions"})):
+            continue
+        problems.append(f"Unexpected bundle file: {relative}")
     try:
         sources = json.loads((summaries / "sources.json").read_text(encoding="utf-8"))
         listed = sources.get("record_sha256", {}) if isinstance(sources, dict) else None
@@ -94,6 +108,9 @@ def bundle_problems(bundle: Path, *, artifacts: bool) -> list[str]:
             continue
         try:
             record = ScoreRecord.read(present[name])
+            if (record.suite != bundle.name
+                    or name != f"{record.evaluation}/{record.component.name}/{record.dataset.name}.json"):
+                raise ValueError("Record path and declared identity differ")
             checksums = record.provenance.artifact_checksums
             for key, value in _prediction_refs(record):
                 if predictions.setdefault(key, value) != value:
@@ -108,7 +125,7 @@ def bundle_problems(bundle: Path, *, artifacts: bool) -> list[str]:
                     problems.append(f"records/{name}: {key} declares checksum {declared!r}, which differs from its key")
     index = bundle / "response-index.json"
     blocks = bundle / evidence.BUNDLE_ARTIFACTS / "responses"
-    if index.exists() or (artifacts and blocks.exists()):
+    if index.exists() or responses or (artifacts and blocks.exists()):
         from decisionlift.results.response_release import verify_response_release
 
         try:
@@ -116,7 +133,7 @@ def bundle_problems(bundle: Path, *, artifacts: bool) -> list[str]:
             if (inventory.get("schema") != "decisionlift.response-index/1"
                     or inventory.get("suite") != bundle.name or not inventory.get("artifacts")):
                 raise ValueError("unrecognised or wrong-suite response index")
-            if artifacts:
+            if artifacts or responses:
                 verify_response_release(index, blocks)
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             problems.append(f"response-index.json: {exc}")
@@ -136,23 +153,35 @@ def bundle_problems(bundle: Path, *, artifacts: bool) -> list[str]:
     return problems
 
 
-def install(bundle: Path, suite: str, root: Path, *, force: bool = False) -> int:
+def install(bundle: Path, suite: str, root: Path, *, force: bool = False, members=None) -> int:
     """Copy a verified bundle into `root`; refuses to overwrite a differing local file unless forced."""
-    from decisionlift.results import store
-    from decisionlift.results.artifacts import sha256_file
+    from decisionlift.core.utils.files import atomic_replace
+    from decisionlift.results.artifacts import relative_member, sha256_file
 
-    target = store.suite_root(suite, root)
+    target = relative_member(root, suite)
     moves = []
-    for path in sorted(p for p in bundle.rglob("*") if p.is_file()):
+    files = sorted(p for p in bundle.rglob("*") if p.is_file()) if members is None else list(members)
+    for path in files:
         relative = path.relative_to(bundle)
-        destination = target / (relative.relative_to("records") if relative.parts[0] == "records" else relative)
-        if destination.is_file() and sha256_file(destination) != sha256_file(path) and not force:
-            raise SystemExit(f"{destination} differs from the published bundle; rerun with --force to replace it")
+        name = relative.relative_to("records") if relative.parts[0] == "records" else relative
+        destination = relative_member(target, name.as_posix())
+        if destination.is_file():
+            if sha256_file(destination) == sha256_file(path):
+                continue
+            if not force:
+                raise SystemExit(f"{destination} differs from the published bundle; rerun with --force to replace it")
         moves.append((path, destination))
-    for path, destination in moves:
+    # Install the index last so a first download cannot expose a partial block as complete.
+    for path, destination in sorted(moves, key=lambda pair: pair[1].name == "response-index.json"):
         destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, destination)
-    return len(moves)
+        with tempfile.NamedTemporaryFile(dir=destination.parent, suffix=".pending", delete=False) as handle:
+            temporary = Path(handle.name)
+        try:
+            shutil.copyfile(path, temporary)
+            atomic_replace(temporary, destination)
+        finally:
+            temporary.unlink(missing_ok=True)
+    return len(files)
 
 
 def _stage_predictions(base, bundle, records):
@@ -177,7 +206,7 @@ def _stage_predictions(base, bundle, records):
             packed_predictions.put(files.relative_member(published, key), data)
 
 
-def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False) -> Path:
+def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False, responses: bool = False) -> Path:
     """Arrange a local suite in the published layout under `out/<suite>/` (for upload; offline)."""
     from decisionlift.results import store
     from decisionlift.results.artifacts import BUNDLE_ARTIFACTS, relative_member
@@ -191,7 +220,13 @@ def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False) -> Path
         destination = bundle / "records" / path.relative_to(base)
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, destination)
-    shutil.copytree(store.summaries_dir(suite, root), bundle / "summaries", dirs_exist_ok=True)
+    summaries = store.summaries_dir(suite, root)
+    inventory = json.loads((summaries / "MANIFEST.json").read_bytes())
+    (bundle / "summaries").mkdir(parents=True, exist_ok=True)
+    for name in ("MANIFEST.json", *inventory["files"]):
+        if "/" in name or "\\" in name or Path(name).suffix not in {".json", ".csv", ".parquet"}:
+            raise ValueError(f"Unexpected summary member {name!r}")
+        shutil.copyfile(relative_member(summaries, name), bundle / "summaries" / name)
     index = store.response_index_path(suite, root)
     if index.is_file():
         shutil.copyfile(index, bundle / index.name)
@@ -201,10 +236,9 @@ def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False) -> Path
         if source.is_dir():
             shutil.copytree(source, bundle / BUNDLE_ARTIFACTS / "evidence",
                             ignore=shutil.ignore_patterns("*.pending", "*.lock", ".locks"))
+    if artifacts or responses:
         blocks = base / BUNDLE_ARTIFACTS / "responses"
-        if blocks.is_dir() or index.is_file():
-            import json
-
+        if responses or blocks.is_dir() or index.is_file():
             from decisionlift.results.response_release import verify_response_release
 
             verify_response_release(index, blocks)
@@ -212,6 +246,35 @@ def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False) -> Path
                 folder = entry["folder"]
                 shutil.copytree(relative_member(blocks, folder), bundle / BUNDLE_ARTIFACTS / "responses" / folder)
     return bundle
+
+
+def fetch_features(suite, root: Path, *, component: str, dataset: str, representation: str,
+                   revision=None, repo=None, snapshot=_snapshot):
+    """Fetch one verified block, without downloading other models, evidence or weights."""
+    from decisionlift.results import artifacts, response_release
+
+    repo = repo or (suite.hub or {}).get("dataset")
+    if not repo:
+        raise SystemExit("No published dataset configured for this suite. Pass --repo")
+    if representation not in {"joint", "per_column"}:
+        raise ValueError("Choose joint or per_column")
+    for value in (suite.name, component, dataset):
+        artifacts._part(value, "feature selection")
+    prefix = f"{component}/{dataset}/{representation}__"
+    patterns = [f"{suite.name}/response-index.json", f"{suite.name}/artifacts/responses/{prefix}*/*"]
+    with tempfile.TemporaryDirectory(prefix="decisionlift-block-") as temp:
+        bundle = Path(snapshot(repo, revision, patterns, Path(temp))) / suite.name
+        index = bundle / "response-index.json"
+        doc = response_release._index(index)
+        if doc["suite"] != suite.name or doc["suite_version"] != suite.version:
+            raise ValueError("Response index belongs to a different suite or release")
+        rows = [r for r in doc["artifacts"] if (r["component"], r["dataset"], r["representation"])
+                == (component, dataset, representation)]
+        if len(rows) != 1 or rows[0]["folder"] != prefix + rows[0]["artifact_id"][:16]:
+            raise ValueError("Expected one matching response block")
+        blocks = bundle / "artifacts" / "responses"
+        folder, _ = response_release._verified_block(suite.name, blocks, rows[0])
+        return install(bundle.resolve(), suite.name, root, members=[index.resolve(), *folder.iterdir()])
 
 
 def fetch(suite, root: Path, *, artifacts: bool = False, revision: str | None = None, repo: str | None = None,

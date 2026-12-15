@@ -13,6 +13,11 @@ from setuptools.command.build_py import build_py
 
 
 class BuildWithReferenceSources(build_py):
+    def find_package_modules(self, package, package_dir):
+        # The old notebook import is a checkout-only alias for study.group_b_views.
+        return [entry for entry in super().find_package_modules(package, package_dir)
+                if entry[:2] != ("decisionlift.evaluations.B", "group_b_views")]
+
     def run(self):
         super().run()
         root = Path(__file__).parent

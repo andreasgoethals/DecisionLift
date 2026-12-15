@@ -125,6 +125,28 @@ def _bind(request, model):
     return IntendedRequest(request.payload_json, canonical_json(_settings(model)), request.provenance_json)
 
 
+def test_linked_routes_keep_independent_versions_and_cache_keys(acme, monkeypatch):
+    from decisionlift.api import decision_routes
+
+    routes = decision_routes("acme_api")
+    assert routes == decision_routes("liquid")
+    assert routes["acme_api"] is acme and routes["liquid"].revision != acme.revision
+    assert acme.serves_revision is None
+    request = IntendedRequest("{}", "{}", "{}")
+    local = routes["liquid"]
+    local_request = IntendedRequest("{}", canonical_json({
+        "provider": local.name, "model": local.model, "version": local.revision,
+    }), "{}")
+    assert _bind(request, acme).cache_key != local_request.cache_key
+    monkeypatch.setattr(acme, "serves_revision", "1" * 40)
+    with pytest.raises(ValueError, match="served checkpoint"):
+        registry.discover("decision", refresh=True)
+    monkeypatch.setattr(acme, "serves_revision", None)
+    monkeypatch.setattr(acme, "serves", "missing")
+    with pytest.raises(ValueError, match="registered open-weight"):
+        registry.discover("decision", refresh=True)
+
+
 def test_the_one_file_plugin_is_a_hosted_model_everywhere(acme):
     from decisionlift.cli import listing
 

@@ -9,11 +9,18 @@ from __future__ import annotations
 import copy
 import math
 import os
+from functools import lru_cache
 
 import yaml
 
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import digest, write_json
+
+
+@lru_cache(maxsize=64)
+def _parse_yaml(contents: str):
+    """Reuse parsing only. Every caller still reads the current file and owns its copy."""
+    return yaml.safe_load(contents)
 
 
 def load_yaml(name: str, *, _seen: tuple[str, ...] = ()) -> dict:
@@ -23,15 +30,16 @@ def load_yaml(name: str, *, _seen: tuple[str, ...] = ()) -> dict:
     key = f"{path}#{section}" if section is not None else str(path)
     if key in _seen:
         raise ValueError("Cyclic configuration inheritance.")
-    with path.open(encoding="utf-8") as handle:
-        child = yaml.safe_load(handle)
+    contents = path.read_text(encoding="utf-8")
+    parsed = yaml.safe_load(contents) if ".local." in path.name else _parse_yaml(contents)
+    child = copy.deepcopy(parsed)
     if not isinstance(child, dict):
         raise ValueError("Configuration must be a mapping.")
     sections = child.pop("sections", None) or {}
     if section is not None:
         if section not in sections or not isinstance(sections[section], dict):
             raise ValueError(f"Unknown config section: {name}")
-        child = copy.deepcopy(sections[section])
+        child = sections[section]
     # An integer `version:` is the run-identity version (provenance.config_version), not
     # configuration content: config digests stay unchanged when only the version is bumped.
     if isinstance(child.get("version"), int) and not isinstance(child["version"], bool):

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from decisionlift.core.platform import reference_entrypoint
 from decisionlift.evaluations.common import spec
 from decisionlift.evaluations.common.spec import EvaluationSpec
 from decisionlift.evaluations.contracts import checks
@@ -20,7 +21,7 @@ EVALUATION = EvaluationSpec(
     title="B0: Group B qualification (predictor contracts and full-fold profiles)",
     selects=(spec.DATASETS, spec.ZERO_SHOT_DECISION, spec.ZERO_SHOT_EMBEDDERS, spec.LABEL_TRAINED, spec.PREDICTORS, spec.NATIVE),
     entry_points=("decisionlift.evaluations.contracts", "decisionlift.evaluations.common.qualification",
-                  "decisionlift.platform.vsc.preflight"),
+                  reference_entrypoint("B0")),
     order=20,
     planner=checks_plan,
 )

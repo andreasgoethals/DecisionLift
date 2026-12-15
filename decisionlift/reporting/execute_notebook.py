@@ -24,8 +24,7 @@ def portable_outputs(notebook, root, account):
     def display(text):
         for prefix, alias in replacements.items():
             text = text.replace(prefix, alias)
-        text = platform.redact_paths(text)
-        return text.replace(account, "$SLURM_JOB_ACCOUNT") if account else text
+        return platform.redact_paths(text, account=account)
 
     for cell in notebook["cells"]:
         for output in cell.get("outputs", []):

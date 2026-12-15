@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from functools import cached_property
 
 import pandas as pd
 
@@ -51,7 +52,7 @@ class IntendedRequest:
     settings_json: str
     provenance_json: str
 
-    @property
+    @cached_property
     def cache_key(self) -> str:
         # Row IDs, timestamps and code revisions are trace data, not semantic API inputs.
         # Identical payload + pinned provider settings can reuse a response across rows/folds.

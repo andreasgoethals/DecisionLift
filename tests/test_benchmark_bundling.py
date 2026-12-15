@@ -22,6 +22,21 @@ def two_datasets(monkeypatch):
     return arms
 
 
+@pytest.mark.parametrize("cluster,gpu,per_core,limit", [
+    ("mindwell", False, 4000, 192), ("mindwell", True, 8000, 24),
+    ("wice", False, 3400, 72), ("wice", True, 11700, 16),
+])
+def test_default_memory_is_requested_with_cores_alone(cluster, gpu, per_core, limit):
+    def request(mib):
+        return benchmark_jobs._requested_cpus(cluster, {"cpus": 8, "mem_mib": mib}, gpu=gpu)
+
+    assert request(None) == request(per_core * 8) == 8
+    assert request(per_core * 8 + 1) == 9
+    assert request(per_core * limit) == limit
+    with pytest.raises(ValueError, match="exceeds"):
+        request(per_core * limit + 1)
+
+
 def test_large_resource_tier_keeps_every_task_once_in_bounded_arrays():
     tasks = [{"id": i, "resources": {"time_hours": 6, "cpus": 8, "mem_mib": None}}
              for i in range(2027)]

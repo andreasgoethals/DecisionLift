@@ -56,7 +56,7 @@ def test_tabstar_campaign_pairs_across_output_phases(isolated_output, monkeypatc
     monkeypatch.setattr(campaign, "benchmark_plan", lambda **kw: [base])
     monkeypatch.setattr(campaign, "load_catalog", lambda: {"datasets": [{"id": "fixture"}]})
     monkeypatch.setattr(campaign, "load_dataset", lambda *a, **kw: data)
-    monkeypatch.setattr(campaign, "shared_splits", lambda *a, **kw: {})
+    monkeypatch.setattr("decisionlift.evaluations.common.protocol.shared_splits", lambda *a, **kw: {})
     monkeypatch.setattr(campaign, "load_feature_selection", lambda *a, **kw: [])
     monkeypatch.setattr(campaign, "estimator_factory", lambda *a, **kw: lambda: None)
     matrix = campaign.original_features(data).drop(columns=["a", "b"])
@@ -69,7 +69,7 @@ def test_tabstar_campaign_pairs_across_output_phases(isolated_output, monkeypatc
         captured.append(kw)
         return []
 
-    monkeypatch.setattr(campaign, "evaluate_cv", evaluate)
+    monkeypatch.setattr("decisionlift.evaluations.common.protocol.evaluate_cv", evaluate)
     campaign.run_arm(base, allow_model_runs=True)
     campaign.run_arm(base, allow_model_runs=True, profile=True)
     assert [c["estimator_settings"]["output_phase"] for c in captured] == [

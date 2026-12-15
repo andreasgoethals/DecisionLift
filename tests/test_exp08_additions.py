@@ -343,7 +343,7 @@ def test_saved_predictions_to_complementarity_export(isolated_output, monkeypatc
     assert len(pairs) == 3 and len(grids) == 2 and grids.dataset_id.eq(name).all()
     monkeypatch.setenv("DECISIONLIFT_DECISION_COHORT", "all")
     monkeypatch.setattr(benchmark_export, "coverage", lambda *args, **kwargs: pd.DataFrame())
-    monkeypatch.setattr(benchmark_export.study_export, "require_mindwell_cpu", lambda study: None)
+    monkeypatch.setattr(benchmark_export.study_export, "require_export_allocation", lambda study: None)
     monkeypatch.setattr(benchmark_export.study_export, "job_origin", lambda: "synthetic")
     monkeypatch.setattr(benchmark_export, "export_path", lambda study, *args: isolated_output / f"{study}.zip")
     benchmark_export.build("B2")

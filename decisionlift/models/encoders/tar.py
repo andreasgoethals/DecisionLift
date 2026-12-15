@@ -16,6 +16,7 @@ from uuid import uuid4
 import numpy as np
 import pandas as pd
 
+from decisionlift.core import platform as _platform
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
@@ -165,9 +166,7 @@ def prepare(dataset, fold, *, execute=False):
     check_if_present()
     runtime = execution_runtime()
     provider = ENCODER.container_provider
-    if (not runtime.get("container_id") or os.environ.get("DECISIONLIFT_CONTAINER_PROVIDER") != provider
-            or not os.environ.get("SLURM_JOB_ID") or os.environ.get("SLURM_CLUSTER_NAME") != "mindwell"):
-        raise RuntimeError("TAR training requires the reviewed Mindwell allocation")
+    job_id = _platform.require_training_allocation(provider, runtime)
     runtime["provider"] = provider
     from decisionlift.core.splits import shared_splits
 
@@ -240,7 +239,7 @@ def prepare(dataset, fold, *, execute=False):
             "adapter_roundtrip_checked": True,
             "adapter_replay": replay,
             "status": "complete", "recipe": recipe(dataset, split, fold),
-            "runtime": runtime, "job_id": os.environ["SLURM_JOB_ID"],
+            "runtime": runtime, "job_id": job_id,
             "optimizer_rows": fit_x.index.tolist(), "early_stopping_rows": val_x.index.tolist(),
             "lora": E5_LORA.to_dict(), "stats": stats,
             "fit_seconds": fit_seconds, "encode_seconds": encoding, "truncation": truncation,

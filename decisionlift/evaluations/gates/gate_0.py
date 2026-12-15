@@ -7,6 +7,7 @@ extraction is produced by the entry point. Gate 0 has no versioned config of its
 
 from __future__ import annotations
 
+from decisionlift.core.platform import reference_entrypoint
 from decisionlift.evaluations.common import spec
 from decisionlift.evaluations.common.spec import EvaluationSpec
 from decisionlift.evaluations.contracts import checks
@@ -37,7 +38,7 @@ EVALUATION = EvaluationSpec(
     group="gates",
     title="0: qualification before feature creation",
     selects=(spec.DATASETS, spec.DECISION, spec.EMBEDDERS),
-    entry_points=("decisionlift.platform.vsc.experiment_zero",),
+    entry_points=(reference_entrypoint("0"),),
     order=0,
     config=None,
     planner=checks_plan,

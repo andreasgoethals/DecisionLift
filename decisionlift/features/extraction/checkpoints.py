@@ -7,7 +7,9 @@ python -m decisionlift.features.extraction.checkpoints --provider liquid
 import argparse
 import json
 import os
+from datetime import UTC, datetime
 
+from decisionlift.core import platform as _platform
 from decisionlift.core import registry
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.locking import file_lock
@@ -33,13 +35,17 @@ def checkpoint_files(folder):
 def verify_checkpoint(provider):
     folder = checkpoint_path(provider)
     manifest = json.loads((folder / "_JEVPFN_CHECKPOINT.json").read_text(encoding="utf-8"))
-    actual = checkpoint_files(folder)
+    return _validate_checkpoint(provider, folder, manifest, checkpoint_files(folder))
+
+
+def _validate_checkpoint(provider, folder, manifest, actual):
     candidate = checkpoint_settings(provider)
     model = registry.decision_model(provider)
     if (
         manifest["provider"] != provider
         or manifest.get("model") != candidate["model"]
         or manifest["revision"] != candidate["revision"]
+        or not actual
         or actual != manifest["files"]
     ):
         mismatches = [{"file": k, "missing": k not in actual, "extra": k not in manifest["files"]}
@@ -70,10 +76,46 @@ def verify_checkpoint(provider):
     return folder, digest(manifest)
 
 
+def _receipts(provider, identity):
+    return paths.checkpoints_dir("decision_model_receipts", paths.output_component(provider), identity)
+
+
+def _pins(candidate):
+    names = ("model", "revision", "base_model", "base_model_revision", "runtime_revision", "tokenizer_revision")
+    return {key: candidate[key] for key in names if key in candidate}
+
+
+def inventory(provider):
+    """Portable inventory. Leave retrieval times unknown for undated legacy checkpoints."""
+    folder, identity = verify_checkpoint(provider)
+    manifest = json.loads((folder / "_JEVPFN_CHECKPOINT.json").read_bytes())
+    if digest(manifest) != identity:
+        raise ValueError("Checkpoint changed during verification")
+    pins = _pins(checkpoint_settings(provider))
+    receipts = []
+    for path in sorted(_receipts(provider, identity).glob("*.json")):
+        receipt = json.loads(path.read_bytes())
+        if (path.stem != digest(receipt) or receipt.get("schema") != "decisionlift.retrieval/1"
+                or receipt.get("provider") != provider or receipt.get("checkpoint_sha256") != identity
+                or receipt.get("pins") != pins):
+            raise ValueError(f"Invalid retrieval receipt for {provider}")
+        start, end = (datetime.fromisoformat(receipt[key]) for key in ("started_at", "retrieved_at"))
+        if start.tzinfo != UTC or end.tzinfo != UTC or end < start:
+            raise ValueError(f"Invalid UTC retrieval time for {provider}")
+        receipts.append(receipt)
+    return {
+        "schema": "decisionlift.weight-inventory/1", "provider": provider,
+        "checkpoint_sha256": identity, "pins": pins, "manifest": manifest,
+        "verified_at": datetime.now(UTC).isoformat(),
+        "retrieved_at": min((r["retrieved_at"] for r in receipts), default=None),
+        "retrievals": sorted(receipts, key=lambda r: r["retrieved_at"]),
+    }
+
+
 def stage(provider):
     from decisionlift.core.platform import require_cpu_staging, storage_policy_failures
 
-    failures = storage_policy_failures(os.environ.get("SLURM_CLUSTER_NAME"))
+    failures = storage_policy_failures(_platform.job_context()["cluster"])
     if failures:
         raise ValueError("; ".join(failures))
     require_cpu_staging()
@@ -86,6 +128,15 @@ def stage(provider):
             verify_checkpoint(provider)
             print(f"Checkpoint already staged and verified: {folder}", flush=True)
             return
+        # A partial snapshot can only be resumed for the same immutable pins.
+        intent = folder.parent / ".locks" / (folder.name + ".pins.json")
+        if intent.exists():
+            if json.loads(intent.read_bytes()) != _pins(candidate):
+                raise ValueError("A different revision was staged here. Use a new provider ID")
+        elif folder.exists() and any(folder.iterdir()):
+            raise ValueError("Unidentified partial checkpoint. Preserve it for review before staging")
+        else:
+            write_json(intent, _pins(candidate))
         _download(provider, candidate, folder)
 
 
@@ -95,8 +146,10 @@ def _download(provider, candidate, folder):
     os.environ["HF_HOME"] = str(paths.checkpoints_dir("huggingface"))
     os.environ["HF_HUB_CACHE"] = str(paths.checkpoints_dir("huggingface", "hub"))
     os.environ["HF_XET_CACHE"] = str(paths.checkpoints_dir("huggingface", "xet"))
+    import huggingface_hub
     from huggingface_hub import snapshot_download
 
+    started = datetime.now(UTC).isoformat()
     stage_tokenizers([provider])
     cache = paths.checkpoints_dir("huggingface", "hub")
     snapshot_download(
@@ -142,9 +195,19 @@ def _download(provider, candidate, folder):
             "revision": candidate["base_model_revision"],
             "files": checkpoint_files(base),
         }
+    # Validate assets and the separate base before exposing a completion marker.
+    _, identity = _validate_checkpoint(provider, folder, manifest, manifest["files"])
+    receipt = {
+        "schema": "decisionlift.retrieval/1", "provider": provider,
+        "pins": _pins(candidate), "checkpoint_sha256": identity,
+        "source": "huggingface_hub.snapshot_download", "cache_reuse_possible": True,
+        "client_version": getattr(huggingface_hub, "__version__", None),
+        "started_at": started, "retrieved_at": datetime.now(UTC).isoformat(),
+    }
     destination = folder / "_JEVPFN_CHECKPOINT.json"
     if destination.exists() and json.loads(destination.read_text(encoding="utf-8")) != manifest:
         raise ValueError("Checkpoint manifest changed; preserve the old checkpoint separately")
+    write_json(_receipts(provider, identity) / (digest(receipt) + ".json"), receipt)
     write_json(destination, manifest)
     print(f"Staged and fingerprinted {provider}: {folder}", flush=True)
 
@@ -152,8 +215,13 @@ def _download(provider, candidate, folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--provider", required=True, choices=tuple(open_models()))
-    parser.add_argument("--verify", action="store_true", help="check the installed files without downloading")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify", action="store_true", help="check the installed files without downloading")
+    mode.add_argument("--inventory", action="store_true", help="print verified hashes, pins and UTC retrieval history")
     args = parser.parse_args()
+    if args.inventory:
+        print(json.dumps(inventory(args.provider), sort_keys=True))
+        return
     if args.verify:
         folder, identity = verify_checkpoint(args.provider)
         print(json.dumps({"provider": args.provider, "folder": str(folder), "checkpoint_sha256": identity}))

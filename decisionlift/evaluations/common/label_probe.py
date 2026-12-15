@@ -42,7 +42,6 @@ import hashlib
 import io
 import json
 import logging
-import os
 import sqlite3
 import time
 import warnings
@@ -58,6 +57,7 @@ from sklearn.model_selection import KFold, StratifiedKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from decisionlift.core import platform as _platform
 from decisionlift.core.utils.serialization import canonical_json, digest, scalar
 
 VERSION = "supervised-probe-v5"
@@ -629,7 +629,7 @@ def run(dataset_id, encoder, *, outer_fold=None, cpus=None):
     from decisionlift.core.platform import allocated_cpus, check_if_present
     from decisionlift.core.utils import paths
 
-    if paths.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
+    if paths.on_cluster() and not _platform.job_context()["job_id"]:
         raise RuntimeError("Probe preparation needs a CPU allocation")
     check_if_present()
     warm = warm_start_setting()

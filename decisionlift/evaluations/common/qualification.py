@@ -20,6 +20,7 @@ from functools import cache
 from pathlib import Path
 from uuid import uuid4
 
+from decisionlift.core import platform as _platform
 from decisionlift.core.provenance import execution_runtime as execution_runtime
 from decisionlift.core.registry import load_catalog, selected_entries, semantics_catalog
 from decisionlift.core.utils import paths
@@ -891,14 +892,14 @@ def benchmark_evidence(filename, arm, *, verify_publication=False, required_coho
         if (
             r.get("phase") == "preflight"
             and r.get("stage") == "B0"
-            and r.get("execution_site") == "vsc_compute_node"
+            and _platform.reviewed_execution("preflight", r)
             and r.get("status") == "preflight_passed"
             and r.get("contract_tests", {}).get("status") == "passed"
             and r.get("runtime_parity", {}).get("matches_control") is True
         )
     ]
     if len(preflight) != 1:
-        raise ValueError("B0 requires one current VSC preflight with all offline contracts passing")
+        raise ValueError("B0 requires one current reviewed preflight with all offline contracts passing")
     main = load_yaml("B1")
     # Historical full-roster files predate scoped releases. New preflights must be
     # counter-signed for exactly the named providers, including an all-provider release.

@@ -23,12 +23,22 @@ from decisionlift.features.extraction.semantic_contracts import probes
 from decisionlift.features.extraction.spending import JEV_CEILING_USD, campaign_committed
 from decisionlift.features.questions.provider import MAPPING_VERSION, api_preview, response_features
 
-POLICY = load_yaml("0/jev_smoke")
-MODEL = POLICY["model"]
-PRICE = POLICY["input_price_per_million_usd"]
-TOKEN_BOUND = POLICY["documented_request_context_tokens"]
-MAX_CALLS = POLICY["maximum_requests"]
-REFERENCE = POLICY["reference"]
+_FIELDS = {
+    "MODEL": "model",
+    "PRICE": "input_price_per_million_usd",
+    "TOKEN_BOUND": "documented_request_context_tokens",
+    "MAX_CALLS": "maximum_requests",
+    "REFERENCE": "reference",
+}
+
+
+def __getattr__(name):
+    """Keep the original policy attributes available without configuration on import."""
+    if name == "POLICY":
+        return load_yaml("0/jev_smoke")
+    if name in _FIELDS:
+        return load_yaml("0/jev_smoke")[_FIELDS[name]]
+    raise AttributeError(name)
 
 
 def preserve_smoke_state():
@@ -90,11 +100,12 @@ def preserve_smoke_state():
     return directory, state
 
 
-def requests(*, robustness=False, real=False):
+def requests(*, robustness=False, real=False, _policy=None):
+    policy = load_yaml("0/jev_smoke") if _policy is None else _policy
     settings = dict(
         provider="jev",
-        model=MODEL,
-        version=POLICY["version"],
+        model=policy["model"],
+        version=policy["version"],
         api_mapping_version=MAPPING_VERSION,
         request_configuration={},
     )
@@ -130,7 +141,8 @@ def run(
         raise RuntimeError("The bounded Jev smoke test requires --execute locally")
     if round_id is not None and not re.fullmatch(r"[0-9a-f]{64}", round_id):
         raise ValueError("Diagnostic round must be a frozen source SHA-256")
-    if MODEL != "jev-1.14.0" or TOKEN_BOUND != 64000 or MAX_CALLS != 3 or not 0 < PRICE <= 0.042:
+    policy = load_yaml("0/jev_smoke")
+    if policy["model"] != "jev-1.14.0" or policy["documented_request_context_tokens"] != 64000 or policy["maximum_requests"] != 3 or not 0 < policy["input_price_per_million_usd"] <= 0.042:
         raise ValueError("Smoke policy differs from the reviewed model/context/three-call budget")
     key = None if revalidate_only else api_key()
     from decisionlift.core.platform import check_if_present
@@ -144,12 +156,12 @@ def run(
         if robustness
         else "jev_smoke"
     )
-    if diagnostic or round_id is not None or MODEL != "jev-1.13.0":
+    if diagnostic or round_id is not None or policy["model"] != "jev-1.13.0":
         directory = paths.jev_cache_path("jev_cache/_control/" + test_name)
         if round_id is not None:
             directory = directory / "rounds" / round_id
         else:
-            directory = directory / "models" / MODEL
+            directory = directory / "models" / policy["model"]
         directory.mkdir(parents=True, exist_ok=True)
         state_path = directory / "state.json"
     else:
@@ -157,25 +169,25 @@ def run(
     output_directory = paths.results_dir(test_name, phase="0")
     report_path = paths.manifests_dir("0") / "before_extraction" / f"{test_name}.json"
     planned = (
-        requests(real=True)
+        requests(real=True, _policy=policy)
         if dataset_robustness
-        else requests(robustness=True)
+        else requests(robustness=True, _policy=policy)
         if robustness
-        else requests()
+        else requests(_policy=policy)
     )
-    maximum = 13 if dataset_robustness else 15 if robustness else MAX_CALLS
+    maximum = 13 if dataset_robustness else 15 if robustness else policy["maximum_requests"]
     if dataset_robustness and not revalidate_only:
         from decisionlift.features.extraction.hosted import ReviewedContextEnvelope
 
         envelope = ReviewedContextEnvelope(load_yaml(config))
-        if envelope.contract["max_billed_input_tokens"] > TOKEN_BOUND:
+        if envelope.contract["max_billed_input_tokens"] > policy["documented_request_context_tokens"]:
             raise ValueError("Diagnostic context exceeds its fixed billing reservation")
         for _, request, _ in planned:
             envelope(request)
     identity = digest([request.cache_key for _, request, _ in planned])
     report = {
         "status": "running",
-        "model": MODEL,
+        "model": policy["model"],
         "request_identity": identity,
         "round_id": round_id,
         "scope": "label-blind real-text sensitivity sample; no feature materialization"
@@ -185,11 +197,11 @@ def run(
         else "three synthetic task contracts; no dataset extraction",
         "account_limits_verified": False,
         "full_extraction_enabled": False,
-        "documented_input_token_bound_per_attempt": TOKEN_BOUND,
-        "input_price_per_million_usd": PRICE,
-        "reference": REFERENCE,
-        "maximum_new_call_cost_usd": maximum * TOKEN_BOUND * PRICE / 1e6,
-        "client_minimum_interval_seconds": POLICY["minimum_interval_seconds"],
+        "documented_input_token_bound_per_attempt": policy["documented_request_context_tokens"],
+        "input_price_per_million_usd": policy["input_price_per_million_usd"],
+        "reference": policy["reference"],
+        "maximum_new_call_cost_usd": maximum * policy["documented_request_context_tokens"] * policy["input_price_per_million_usd"] / 1e6,
+        "client_minimum_interval_seconds": policy["minimum_interval_seconds"],
         "automatic_retries": 0,
         "created_utc": datetime.now(UTC).isoformat(),
         "attempts": [],
@@ -262,7 +274,7 @@ def run(
                     if len(report["attempts"]) >= maximum:
                         raise RuntimeError("Synthetic-test attempt ceiling reached")
                     committed = campaign_committed(cache_folder, replay_folder=paths.results_dir("hosted_ledgers", phase="A2"))
-                    if committed + TOKEN_BOUND * PRICE / 1e6 > JEV_CEILING_USD + 1e-12:
+                    if committed + policy["documented_request_context_tokens"] * policy["input_price_per_million_usd"] / 1e6 > JEV_CEILING_USD + 1e-12:
                         raise RuntimeError("Cumulative Jev spending ceiling reached")
                     if client is None:
                         if client_factory is None:
@@ -271,19 +283,19 @@ def run(
                             client = TypeSafeClient(
                                 api_key=key,
                                 base_url="https://api.typesafe.ai",
-                                model=MODEL,
+                                model=policy["model"],
                                 retry=RetryPolicy(max_retries=0),
                                 timeout=30,
                             )
                         else:
                             client = client_factory()
                     if report["attempts"]:
-                        sleep(POLICY["minimum_interval_seconds"])
+                        sleep(policy["minimum_interval_seconds"])
                     prior = {
                         "probe": name,
                         "request_key": request.cache_key,
                         "status": "attempting",
-                        "reserved_usd": TOKEN_BOUND * PRICE / 1e6,
+                        "reserved_usd": policy["documented_request_context_tokens"] * policy["input_price_per_million_usd"] / 1e6,
                         "provenance": json.loads(request.provenance_json),
                     }
                     report["attempts"].append(prior)
@@ -303,9 +315,9 @@ def run(
                     raise ValueError("Provider usage differs from the documented billing envelope")
                 # A billed reply can fail the model or answer checks. Retain its actual
                 # identity and settle this attempt exactly once, including on offline replay.
-                prior.update(input_tokens=usage, charged_usd=usage * PRICE / 1e6, reserved_usd=0)
+                prior.update(input_tokens=usage, charged_usd=usage * policy["input_price_per_million_usd"] / 1e6, reserved_usd=0)
                 persist()
-                if usage > TOKEN_BOUND:
+                if usage > policy["documented_request_context_tokens"]:
                     raise ValueError("Provider usage differs from the documented billing envelope")
                 features = response_features(request, raw)
                 prior["canonical_probability_order"] = json.loads(request.provenance_json).get(
@@ -384,6 +396,7 @@ def run(
 
 
 def main():
+    policy = load_yaml("0/jev_smoke")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--execute", action="store_true")
     parser.add_argument(
@@ -411,15 +424,15 @@ def main():
     args = parser.parse_args()
     if args.robustness and args.dataset_robustness:
         parser.error("Select synthetic or real-text robustness separately")
-    maximum = 13 if args.dataset_robustness else 15 if args.robustness else MAX_CALLS
+    maximum = 13 if args.dataset_robustness else 15 if args.robustness else policy["maximum_requests"]
     if not args.execute and not args.revalidate_only:
         print(
             json.dumps(
                 {
                     "execution_enabled": False,
-                    "model": MODEL,
+                    "model": policy["model"],
                     "maximum_requests": maximum,
-                    "maximum_cost_usd": maximum * TOKEN_BOUND * PRICE / 1e6,
+                    "maximum_cost_usd": maximum * policy["documented_request_context_tokens"] * policy["input_price_per_million_usd"] / 1e6,
                 },
                 indent=2,
             )

@@ -133,7 +133,7 @@ def read_export(target=None, *, cohort=None):
 def build(cohort=None):
     from decisionlift.evaluations.common.cohorts import cohort_record
 
-    study_export.require_mindwell_cpu("A3 geometry")
+    study_export.require_export_allocation("A3 geometry")
     cfg = _config(cohort)
     record = cohort_record(cohort)
     target_path = export_path(cohort)

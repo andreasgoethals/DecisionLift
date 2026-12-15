@@ -120,4 +120,10 @@ class EvaluationSpec:
 
     def plan(self, **options) -> dict:
         """What the evaluation would run, from the registries (no data, no models)."""
-        return self.planner(**options) if self.planner is not None else self.components()
+        from decisionlift.core.utils.paths import StudyConfigurationMissing
+
+        try:
+            return self.planner(**options) if self.planner is not None else self.components()
+        except StudyConfigurationMissing as exc:
+            # Preview available capabilities without inventing an executable study design.
+            return {**self.components(), "plan_status": "requires_study", "reason": str(exc)}

@@ -10,13 +10,8 @@ from __future__ import annotations
 import json
 import math
 
-# Mindwell gpu_b200 ceilings per allocated GPU (vsc-library CLUSTERS.md).
-B200_CORES_PER_GPU = 24
-B200_HOST_MIB_PER_GPU = 194_400
-B200_VRAM_BYTES = 192 * 1024**3
-CPU_NODE_CORES = 192
-MINDWELL_CPU_MIB_PER_CORE = 4_000
-MINDWELL_GPU_MIB_PER_CORE = 8_000
+from decisionlift.core.platform import allocation_limits
+
 UNPROFILED_CPU_WORKERS = 8
 TIME_BUCKETS_HOURS = (2, 6, 12, 24, 48, 72)
 VRAM_HEADROOM = 0.85  # CUDA contexts, fragmentation and allocator caching.
@@ -140,23 +135,24 @@ def phase_summary(phase, profiles):
     }
 
 
-def workers(summary, *, gpu, threads, arms, requested=None):
+def workers(summary, *, gpu, threads, arms, requested=None, limits=None):
     """Concurrent workers per task, each keeping the reviewed thread count."""
+    limits = limits or allocation_limits()
     if requested is not None and (type(requested) is not int or requested < 1):
         raise ValueError("Workers must be a positive integer")
     if gpu:
         if not summary or not summary["peak_gpu_reserved_bytes"]:
             limit = 1  # Never share an unmeasured GPU workload.
         else:
-            limit = int(VRAM_HEADROOM * B200_VRAM_BYTES // summary["peak_gpu_reserved_bytes"])
+            limit = int(VRAM_HEADROOM * limits.vram_bytes // summary["peak_gpu_reserved_bytes"])
     else:
-        limit = CPU_NODE_CORES // threads if summary and summary["peak_rss_bytes"] else UNPROFILED_CPU_WORKERS
+        limit = limits.cpu_node_cores // threads if summary and summary["peak_rss_bytes"] else UNPROFILED_CPU_WORKERS
     if gpu:
-        limit = min(limit, B200_CORES_PER_GPU // threads)
+        limit = min(limit, limits.cores_per_gpu // threads)
     else:
-        limit = min(limit, CPU_NODE_CORES // threads)
+        limit = min(limit, limits.cpu_node_cores // threads)
     limit = min(limit, arms, requested if requested is not None else arms)
-    while limit > 1 and _memory_mib(summary, limit) > _memory_ceiling(gpu):
+    while limit > 1 and _memory_mib(summary, limit) > _memory_ceiling(gpu, limits):
         limit -= 1
     return max(1, limit)
 
@@ -167,10 +163,11 @@ def _memory_mib(summary, count):
     return 1024 * math.ceil((1.25 * count * summary["peak_rss_bytes"] / 2**20 + 4096) / 1024)
 
 
-def _memory_ceiling(gpu):
+def _memory_ceiling(gpu, limits=None):
+    limits = limits or allocation_limits()
     if gpu:
-        return min(B200_HOST_MIB_PER_GPU, B200_CORES_PER_GPU * MINDWELL_GPU_MIB_PER_CORE)
-    return MINDWELL_CPU_MIB_PER_CORE * CPU_NODE_CORES
+        return min(limits.host_mib_per_gpu, limits.cores_per_gpu * limits.gpu_mib_per_core)
+    return limits.cpu_mib_per_core * limits.cpu_node_cores
 
 
 def estimated_arm_seconds(summary, rows):
@@ -230,7 +227,8 @@ def worker_queues(summary, batch, workloads, workers):
     return queues if max(loads) < max(sum(costs[i] for i in q) for q in original) else original
 
 
-def resources(summary, *, gpu, threads, workers_per_task, arm_rows, worker_rows=None, fold_count=5, devices=1):
+def resources(summary, *, gpu, threads, workers_per_task, arm_rows, worker_rows=None, fold_count=5, devices=1,
+              limits=None):
     """Slurm request for one task; time is bucketed so tasks can share an array."""
     estimates = [estimated_arm_seconds(summary, rows) for rows in arm_rows]
     if any(e is None for e in estimates):
@@ -245,6 +243,6 @@ def resources(summary, *, gpu, threads, workers_per_task, arm_rows, worker_rows=
             raise ValueError("Projected task exceeds the longest supported Slurm walltime")
     cpus = threads * workers_per_task
     mem_mib = _memory_mib(summary, workers_per_task) or None
-    if mem_mib and mem_mib > _memory_ceiling(gpu) * devices:
+    if mem_mib and mem_mib > _memory_ceiling(gpu, limits) * devices:
         raise ValueError("Measured benchmark memory request exceeds this node")
     return {"cpus": cpus, "time_hours": hours, "mem_mib": mem_mib}

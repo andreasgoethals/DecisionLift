@@ -24,7 +24,9 @@ An adapter is a module, or any object, that provides every name in `core.platfor
 - **Identity:** `active_identity` (container), `current_identity`, `control_runtime_marker`, `job_origin`, `redact_paths`.
 - **Execution:** `executor(kind)` returns a `core.interfaces.Executor` with `submit(command, resources=, dependencies=)`. Batch executors also implement `BatchCellExecutor` (`cell_job`, `command`) so that suite cells can be planned and displayed.
 
-`OPTIONAL_HOOKS` (`representation_inputs`, `job_context`, `allocated_cpus`) fall back to framework defaults when an adapter omits them (`allocated_cpus`: the process affinity mask). Executors only run what they are given. Submission authority, scheduling policy and receipts stay with the callers. An ambiguous scheduler response is an error, not a reason to resubmit.
+`OPTIONAL_HOOKS` covers shared representation inputs, job identity and partition, CPU and memory limits, temporary storage, local predictor paths, publisher arguments and encoder training. An adapter must explicitly authorize supervised encoder training. Without that hook the operation stops before fitting. The local adapter respects scheduler resource limits inherited by a subprocess. A new platform can supply its own `AllocationLimits` for job sizing.
+
+The reference study retains the original gate launchers and the execution rules under which it measured each result. A reviewer on another machine applies those same checks to the saved evidence. Changing the selected executor cannot qualify an old receipt under a different policy. The portable package supplies the interfaces and readers. Reproducing the entire study also needs its configuration, evidence and a qualified execution environment.
 
 ## Adding a cluster
 

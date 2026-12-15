@@ -467,7 +467,7 @@ def read(study, target=None, *, cohort=None):
 
 
 def build(study, *, cohort=None):
-    study_export.require_mindwell_cpu(f"Group B {study}")
+    study_export.require_export_allocation(f"Group B {study}")
     metrics = B5_METRICS if study == "B5" else None
     folds = collect_folds(STUDIES[study]["phases"], metrics=metrics, cohort=cohort_name(cohort),
                           workers=min(4, int(os.environ.get("SLURM_CPUS_PER_TASK", 1))), with_commits=True)
