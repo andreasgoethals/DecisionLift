@@ -62,6 +62,57 @@ def test_concurrent_folds_one_database_roundtrip_and_corruption(isolated_output)
         completed_fold(recipe, "B1")
 
 
+def test_cluster_read_waits_for_first_writer_and_resumes_after_rollback(tmp_path, monkeypatch):
+    from threading import Event
+
+    path = tmp_path / "fixture.sqlite3"
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
+    monkeypatch.setattr(store, "database", lambda *args: path)
+    monkeypatch.setattr(paths, "require_project_output", lambda p: p)
+    recipe = {"dataset_id": "fixture", "task_type": "regression"}
+    body = {"dataset_id": "fixture", "fold_recipe_id": digest(recipe), "settings": {}}
+    started, reading, release = Event(), Event(), Event()
+    initialize, gate = store._initialize, store._gate
+
+    def initialize_later(db):
+        started.set()
+        assert release.wait(10)
+        initialize(db)
+
+    def observe_gate(path, *, write=False):
+        lock = gate(path, write=write)
+        if not write:
+            reading.set()
+        return lock
+
+    monkeypatch.setattr(store, "_initialize", initialize_later)
+    monkeypatch.setattr(store, "_gate", observe_gate)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        writer = pool.submit(store.save_attribution, body, "B1")
+        try:
+            assert started.wait(10) and path.is_file()
+            reader = pool.submit(store.completed, recipe, "B1")
+            assert reading.wait(10)
+            assert not reader.done()
+        finally:
+            release.set()
+        writer.result()
+        assert reader.result() is None
+    with pytest.raises(FileExistsError, match="attribution"):
+        store.save_attribution(body, "B1")
+    store.save_attribution({**body, "settings": {"new": True}}, "B1")
+    assert len(list(store.attribution_bodies("B1", dataset_id="fixture"))) == 2
+
+
+def test_archived_evaluation_reads_do_not_create_locks(tmp_path, monkeypatch):
+    path = tmp_path / "archive.sqlite3"
+    with store.connect(path) as db:
+        db.execute("INSERT INTO records VALUES (?,?,?)", ("k", "{}", b"payload"))
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
+    assert store.RecordRef(path, "k").read_text() == "{}"
+    assert list(tmp_path.iterdir()) == [path]
+
+
 def test_merge_is_idempotent_portable_and_atomic_on_conflict(isolated_output, tmp_path):
     recipe, ref, _ = save(0)
     destination = tmp_path / "fixture.sqlite3"

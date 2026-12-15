@@ -10,13 +10,14 @@ import hashlib
 import io
 import json
 import sqlite3
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
 
 from decisionlift.core.utils import paths
+from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import canonical_json, digest, write_json
 
 SCHEMA = "jevpfn.evaluation.v1"
@@ -32,7 +33,13 @@ def database(dataset_id, phase):
 def connect(path):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(path, timeout=120)
+    with closing(sqlite3.connect(path, timeout=120)) as db:
+        _initialize(db)
+        with db:
+            yield db
+
+
+def _initialize(db):
     db.execute("PRAGMA journal_mode=DELETE")
     db.execute("PRAGMA synchronous=FULL")
     db.executescript("""
@@ -47,19 +54,30 @@ def connect(path):
     db.execute("INSERT OR IGNORE INTO metadata VALUES ('schema', ?)", (SCHEMA,))
     db.commit()
     if db.execute("SELECT value FROM metadata WHERE key='schema'").fetchone() != (SCHEMA,):
-        db.close()
         raise ValueError("Unknown evaluation database schema")
-    try:
-        with db:
-            yield db
-    finally:
-        db.close()
 
 
 @contextmanager
 def readonly(path):
     with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=120)) as db:
         yield db
+
+
+def _gate(path, *, write=False):
+    """Coordinate active fold stores across workers, including the first schema creation.
+
+    On shared storage a read-only connection can meet another worker's rollback journal.
+    Take a separate POSIX lock before opening SQLite and release it after close. Readers
+    of archived stores can use the original read-only path without creating sidecars.
+    Keep this lock separate from the per-recipe locks held during a fit.
+    """
+    if not paths.on_cluster():
+        return nullcontext()
+    path = Path(path).resolve()
+    lock = path.with_name(f".{path.name}.transactions.lock")
+    if not write and not lock.is_file():
+        return nullcontext()
+    return file_lock(lock, shared=not write, timeout=3600)
 
 
 @dataclass(frozen=True)
@@ -78,7 +96,7 @@ class RecordRef:
         return self.database.is_relative_to(root)
 
     def read_text(self, encoding="utf-8"):
-        with readonly(self.database) as db:
+        with _gate(self.database), readonly(self.database) as db:
             row = db.execute("SELECT body FROM records WHERE id=?", (self.key,)).fetchone()
         if row is None:
             raise ValueError("Missing evaluation record")
@@ -87,7 +105,7 @@ class RecordRef:
 
 def read_predictions(record):
     if isinstance(record, RecordRef):
-        with readonly(record.database) as db:
+        with _gate(record.database), readonly(record.database) as db:
             row = db.execute("SELECT body, predictions FROM records WHERE id=?", (record.key,)).fetchone()
         if row is None:
             raise ValueError("Missing evaluation record")
@@ -110,7 +128,7 @@ def read_predictions(record):
 def save(record, payload, run_id, phase):
     path = paths.require_project_output(database(record["metadata"]["dataset_id"], phase))
     record = {**record, "schema_version": 2}
-    with connect(path) as db:
+    with _gate(path, write=True), connect(path) as db:
         try:
             db.execute(
                 "INSERT INTO records VALUES (?, ?, ?)", (run_id, canonical_json(record), payload)
@@ -135,7 +153,7 @@ def complete(recipe, records, phase):
     if any(not isinstance(r, RecordRef) or r.database.resolve() != path for r in records):
         raise ValueError("A fold must use records in its own dataset store")
     refs = [{"id": r.key, "sha256": digest(json.loads(r.read_text()))} for r in records]
-    with connect(path) as db:
+    with _gate(path, write=True), connect(path) as db:
         row = (digest(recipe), canonical_json(recipe), canonical_json(refs))
         old = db.execute("SELECT id, recipe, records FROM folds WHERE id=?", (row[0],)).fetchone()
         if old is not None and old != row:
@@ -147,7 +165,7 @@ def completed(recipe, phase):
     path = database(recipe["dataset_id"], phase)
     if not path.exists():
         return None
-    with readonly(path) as db:
+    with _gate(path), readonly(path) as db:
         db.execute("BEGIN")
         fold_id = digest(recipe)
         row = db.execute("SELECT recipe, records FROM folds WHERE id=?", (fold_id,)).fetchone()
@@ -208,7 +226,7 @@ def save_attribution(body, phase):
     """Supplementary per-fold field attribution, outside record/fold resume identities."""
     path = paths.require_project_output(database(body["dataset_id"], phase))
     key = digest({k: body[k] for k in ("fold_recipe_id", "settings")})
-    with connect(path) as db:
+    with _gate(path, write=True), connect(path) as db:
         try:
             db.execute(
                 "INSERT INTO field_attribution VALUES (?, ?, ?)",
@@ -236,9 +254,16 @@ def attribution_bodies(phase, *, dataset_id=None):
 
 def merge(source, destination):
     """Atomically union immutable records; refuse conflicts without changing destination."""
-    if Path(source).resolve() == Path(destination).resolve():
+    source, destination = Path(source).resolve(), Path(destination).resolve()
+    if source == destination:
         raise ValueError("Evaluation publication needs distinct source and destination stores")
-    with readonly(source) as incoming:
+    # Staging and publication can run in opposite directions. Use one lock order.
+    first, second = sorted((source, destination))
+    with (
+        _gate(first, write=first == destination),
+        _gate(second, write=second == destination),
+        readonly(source) as incoming,
+    ):
         incoming.execute("BEGIN")
         if incoming.execute("SELECT value FROM metadata WHERE key='schema'").fetchone() != (
             SCHEMA,

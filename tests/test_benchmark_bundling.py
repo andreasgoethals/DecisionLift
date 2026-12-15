@@ -296,6 +296,24 @@ def test_a_failed_arm_does_not_stop_the_rest_of_the_task(monkeypatch):
     assert seen == ["bad", "good", "also"] and len(failures) == 1
 
 
+def test_worker_reports_sqlite_code_without_private_query_text(monkeypatch, capsys):
+    import json
+    import sqlite3
+    from contextlib import closing
+
+    def fake(*args, **kwargs):
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.execute("SELECT id FROM private_test_table")
+
+    monkeypatch.setattr(benchmark_jobs, "run_arm", fake)
+    body = {"arms": [arm("d", "bad")], "profile_fold": False}
+    assert benchmark_jobs.run_arms(body, {"arms": [0], "workers": 1})
+    log = capsys.readouterr().out
+    assert "private_test_table" not in log
+    assert json.loads(log)["sqlite_errorname"] == "SQLITE_ERROR"
+    assert json.loads(log)["sqlite_errorcode"] == sqlite3.SQLITE_ERROR
+
+
 def test_workers_split_arms_disjointly(monkeypatch):
     body = {"arms": [arm("d", str(i)) for i in range(7)], "profile_fold": False}
     task = {"arms": list(range(7)), "workers": 3}

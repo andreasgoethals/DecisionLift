@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import shlex
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -416,7 +417,12 @@ def run_arms(body, task, worker=0):
 
                 frames = [(Path(f.filename).name, f.name, f.lineno) for f in traceback.extract_tb(exc.__traceback__)]
                 failures.append({"arm": arm, "error_type": type(exc).__name__})
-                print(json.dumps({"event": "arm_failed", "error_type": type(exc).__name__, "stack": frames,
+                detail = {}
+                if isinstance(exc, sqlite3.Error):
+                    # Preserve the driver diagnosis without exposing queries or data.
+                    detail = {"sqlite_errorname": getattr(exc, "sqlite_errorname", None),
+                              "sqlite_errorcode": getattr(exc, "sqlite_errorcode", None)}
+                print(json.dumps({"event": "arm_failed", "error_type": type(exc).__name__, "stack": frames, **detail,
                                   "dataset_id": arm.get("dataset_id"),
                                   "feature_set": arm.get("feature_set"),
                                   "provider": arm.get("provider")}), flush=True)
