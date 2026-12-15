@@ -21,7 +21,7 @@ def records():
 
 def load_copy():
     p = records() / "copy_verified.json"
-    r = json.loads(p.read_text())
+    r = json.loads(p.read_text(encoding="utf-8"))
     if r.get("status") != "copied_and_verified_requires_relocation_and_runtime_acceptance":
         raise ValueError("A successful consistent copy receipt is required")
     return p, r, Path(r["source"]), Path(r["destination"])
@@ -59,7 +59,7 @@ def relocate():
         view = host_view(old)
         result = move_image(old, new, **({"source_view": view} if view != old else {}))
         image_files = {k: v for k, v in result["files"].items() if k.endswith((".sqfs", ".sif"))}
-        original = json.loads(marker.read_text())
+        original = json.loads(marker.read_text(encoding="utf-8"))
         if image_files != {k: v for k, v in original["files"].items() if k.endswith((".sqfs", ".sif"))}:
             raise ValueError("Relocation changed an image")
         results.append({"path": str(new), "old_id": original["container_id"],
@@ -72,8 +72,8 @@ def relocate():
     previous = destination / "containers/control.before_project_migration.json"
     if not previous.exists():
         previous.write_bytes(active.read_bytes())
-    original = json.loads(previous.read_text())
-    original["container_id"] = json.loads((destination / "containers/control-v1" / MARKER).read_text())["container_id"]
+    original = json.loads(previous.read_text(encoding="utf-8"))
+    original["container_id"] = json.loads((destination / "containers/control-v1" / MARKER).read_text(encoding="utf-8"))["container_id"]
     original["project_migration"] = {"previous": str(previous), "sha256": file_sha256(previous)}
     write_json(active, original)
     # Populate the signature cache from the verified copy manifest, avoiding a
@@ -157,7 +157,7 @@ def publish_workspaces():
         for marker in sorted(parent.glob("*/DecisionLift/" + MARKER)):
             work = marker.parent
             leases.enter_context(workspace_lease(work))
-            saved = json.loads(marker.read_text())
+            saved = json.loads(marker.read_text(encoding="utf-8"))
             if saved.get("durable_root") != str(source):
                 raise ValueError("Unexpected native workspace authority; preserve for review")
             workspaces.append((work, marker, saved))
@@ -211,18 +211,18 @@ def cpu_accept():
         raise ValueError("GPFS cutover CPU validation must run natively on Mindwell")
     before = paths.manifests_dir("0") / "before_extraction"
     control = before / ("control_" + job + ".json")
-    if json.loads(control.read_text()).get("status") != "control_integration_passed":
+    if json.loads(control.read_text(encoding="utf-8")).get("status") != "control_integration_passed":
         raise ValueError("CPU image launch/integration failed")
     storage = [p for p in (before / "storage_contracts").glob("*.json")
-               if (r := json.loads(p.read_text())).get("job_id") == job
+               if (r := json.loads(p.read_text(encoding="utf-8"))).get("job_id") == job
                and r.get("status") == "storage_contracts_passed_requires_quota_and_backup_review"
                and r.get("storage_backend") == "gpfs" and r.get("snapshot_restore") is True]
     if len(storage) != 1:
         raise ValueError("Native two-node locking/snapshot validation is missing")
     runtimes = []
-    for item in json.loads((records() / "relocated.json").read_text())["containers"]:
+    for item in json.loads((records() / "relocated.json").read_text(encoding="utf-8"))["containers"]:
         folder = Path(item["path"])
-        sealed = json.loads((folder / MARKER).read_text())
+        sealed = json.loads((folder / MARKER).read_text(encoding="utf-8"))
         actual = probe(folder / "bin/python")
         if not same_installed_runtime(sealed, actual):
             raise ValueError("Relocated interpreter changed installed dependencies: " + str(folder))
@@ -234,7 +234,7 @@ def cpu_accept():
               "evidence": [{"path": str(p), "sha256": file_sha256(p)} for p in [control, *storage]]}
     write_json(records() / "cpu_accepted.json", result)
     pointer = paths.checkpoints_dir().parent / "containers/control.active.json"
-    selected = json.loads(pointer.read_text())
+    selected = json.loads(pointer.read_text(encoding="utf-8"))
     selected["validation_job_id"] = job
     selected["project_migration"]["cpu_acceptance"] = {
         "path": str(records() / "cpu_accepted.json"),
@@ -273,7 +273,7 @@ def legacy_prefixes():
             for provider in ("cloudflare", "intern"):
                 folder = destination / "containers" / provider
                 actual = probe(folder / "bin/python", sentinel=sentinel)
-                if actual["sentinel_visible"] or not same_installed_runtime(json.loads((folder / MARKER).read_text()), actual):
+                if actual["sentinel_visible"] or not same_installed_runtime(json.loads((folder / MARKER).read_text(encoding="utf-8")), actual):
                     raise ValueError("Legacy image depends on old host files: " + provider)
                 result["runtimes"].append({"provider": provider, "old_root_hidden": True, "runtime": actual})
         result["status"] = "legacy_prefixes_independent_of_old_host_root"
@@ -349,29 +349,29 @@ def accept(reviewed_by):
     cpu = records() / "cpu_accepted.json"
     publication = records() / "workspaces_published.json"
     legacy = records() / "legacy_prefixes.json"
-    if json.loads(legacy.read_text()).get("status") != "legacy_prefixes_independent_of_old_host_root":
+    if json.loads(legacy.read_text(encoding="utf-8")).get("status") != "legacy_prefixes_independent_of_old_host_root":
         raise ValueError("Historical image prefixes must work without the old host root")
-    if (json.loads(cpu.read_text()).get("status") != "native_cpu_locking_sqlite_tests_passed"
-            or json.loads(publication.read_text()).get("status") != "all_old_native_stores_published"):
+    if (json.loads(cpu.read_text(encoding="utf-8")).get("status") != "native_cpu_locking_sqlite_tests_passed"
+            or json.loads(publication.read_text(encoding="utf-8")).get("status") != "all_old_native_stores_published"):
         raise ValueError("CPU checks and recovery-store publication must pass")
     reports = [records() / ("gpu_" + provider + ".json") for provider in SELF_HOSTED]
-    bodies = [json.loads(p.read_text()) for p in reports]
+    bodies = [json.loads(p.read_text(encoding="utf-8")) for p in reports]
     if any(r.get("status") != "relocated_gpu_and_resume_passed"
            or r.get("old_root_hidden") is not True
            or r.get("settings_sha256") != digest(r.get("settings", {}))
            or file_sha256(Path(r["original_acceptance"])) != r["original_acceptance_sha256"]
            for r in bodies):
         raise ValueError("Every relocated decision runtime must pass")
-    jobs = {r["job_id"] for r in bodies} | {json.loads(cpu.read_text())["job_id"],
-                                           json.loads(publication.read_text())["job_id"],
-                                           json.loads(legacy.read_text())["job_id"]}
+    jobs = {r["job_id"] for r in bodies} | {json.loads(cpu.read_text(encoding="utf-8"))["job_id"],
+                                           json.loads(publication.read_text(encoding="utf-8"))["job_id"],
+                                           json.loads(legacy.read_text(encoding="utf-8"))["job_id"]}
     for job in jobs:
         if scheduler_state(job, cluster="mindwell") != ("COMPLETED", "0:0"):
             raise ValueError("Validation allocation is not confirmed complete")
     embeddings = []
     folder = paths.manifests_dir("0") / "before_extraction/embeddings"
     for p in folder.glob("*.json"):
-        r = json.loads(p.read_text())
+        r = json.loads(p.read_text(encoding="utf-8"))
         if r.get("job_id") in jobs and r.get("status") == "embedding_contracts_passed_requires_full_dataset_review":
             embeddings.append((p, r["encoder_id"]))
     from decisionlift.core.utils.config import load_yaml
@@ -380,7 +380,7 @@ def accept(reviewed_by):
         raise ValueError("All three encoders need relocated GPU contracts")
     numeric = records() / "numeric_backup.json"
     independent = records() / "numeric_independent_download.json"
-    backup, downloaded = json.loads(numeric.read_text()), json.loads(independent.read_text())
+    backup, downloaded = json.loads(numeric.read_text(encoding="utf-8")), json.loads(independent.read_text(encoding="utf-8"))
     if (backup.get("sha256") != downloaded.get("sha256")
             or downloaded.get("status") != "independent_numeric_backup_verified"
             or downloaded.get("validated_complete_production_blocks", 0) < 72):
@@ -422,7 +422,7 @@ def retire_old(*, native_only=False, source_only=False):
         raise RuntimeError("Bulk retirement must run in a CPU allocation")
     _, copied, source, destination = load_copy()
     roots(source, destination)
-    accepted = json.loads((records() / "accepted.json").read_text())
+    accepted = json.loads((records() / "accepted.json").read_text(encoding="utf-8"))
     if (accepted.get("status") != "accepted_requires_consumer_check_and_retirement"
             or accepted.get("destination") != str(destination)
             or not accepted.get("evidence")
@@ -432,7 +432,7 @@ def retire_old(*, native_only=False, source_only=False):
         if file_sha256(Path(item["path"])) != item["sha256"]:
             raise ValueError("Migration acceptance evidence changed")
     if not source_only:
-        published = json.loads((records() / "workspaces_published.json").read_text())
+        published = json.loads((records() / "workspaces_published.json").read_text(encoding="utf-8"))
         retired = []
         native_parent = Path(os.environ["VSC_SCRATCH_GPFS1"]) / "decisionlift-work"
         for item in published["workspaces"]:
@@ -455,7 +455,7 @@ def retire_old(*, native_only=False, source_only=False):
                 # The supported cache union validates every response, origin, feature
                 # blob and recovery ledger. Keep the exact old marker as provenance.
                 write_json(records() / "retired_workspace_markers" / (item["runtime"] + ".json"),
-                           json.loads((work / MARKER).read_text()))
+                           json.loads((work / MARKER).read_text(encoding="utf-8")))
                 if any(p.is_mount() for p in work.rglob("*") if p.is_dir() and not p.is_symlink()):
                     raise ValueError("A native workspace contains a mount")
                 retired.append({"runtime": item["runtime"], "path": str(work), "orphan_review": orphaned})
@@ -463,7 +463,7 @@ def retire_old(*, native_only=False, source_only=False):
         for marker in sorted(validation.glob("decisionlift-work/*/DecisionLift/" + MARKER)):
             work = reject_links(marker.parent)
             with workspace_lease(work, retire=True):
-                saved = json.loads(marker.read_text())
+                saved = json.loads(marker.read_text(encoding="utf-8"))
                 if saved.get("purpose") != "migration_diagnostics" or saved.get("durable_root") != str(destination):
                     raise ValueError("Unrecognized validation workspace; preserve it")
                 _publish(destination, work)
@@ -477,7 +477,7 @@ def retire_old(*, native_only=False, source_only=False):
         if native_only:
             return native_result
     else:
-        native_result = json.loads((records() / "native_retired.json").read_text())
+        native_result = json.loads((records() / "native_retired.json").read_text(encoding="utf-8"))
         if native_result.get("status") != "native_published_copies_retired":
             raise ValueError("Native recovery publication/retirement must finish first")
         retired = native_result["workspaces"]
@@ -497,7 +497,7 @@ def retire_old(*, native_only=False, source_only=False):
     internal_links = set()
     for marker in (destination / "containers").rglob(MARKER):
         folder = marker.parent
-        seal = json.loads(marker.read_text())
+        seal = json.loads(marker.read_text(encoding="utf-8"))
         view = host_view(folder)
         if (seal.get("container_id") != digest({k: v for k, v in seal.items() if k != "container_id"})
                 or seal.get("files") != container_files(view, **({"link_root": folder} if view != folder else {}))):
@@ -547,10 +547,10 @@ def rebind(previous_freeze, reviewed_by):
     require_idle_vsc()
     if not reviewed_by or not previous_freeze:
         raise ValueError("Named reviewer and original archived freeze required")
-    retirement = json.loads((records() / "retired.json").read_text())
+    retirement = json.loads((records() / "retired.json").read_text(encoding="utf-8"))
     if retirement.get("status") != "old_project_and_published_native_copies_retired":
         raise ValueError("Finish publication and scoped retirement before reopening admissions")
-    old_freeze = json.loads(Path(previous_freeze).read_text())["frozen_receipt"]
+    old_freeze = json.loads(Path(previous_freeze).read_text(encoding="utf-8"))["frozen_receipt"]
     current = source_snapshot()
     changed = {k for k in old_freeze["files"].keys() | current["files"].keys()
                if old_freeze["files"].get(k) != current["files"].get(k)}
@@ -558,17 +558,18 @@ def rebind(previous_freeze, reviewed_by):
                                                       "decisionlift/evaluations/", "decisionlift/features/pca/"))
                  or (k.startswith("config/") and not k.endswith(("0/scheduling.yaml", "0/self_hosted.yaml")))}
     routing_sources = {"decisionlift/core/utils/paths.py", "decisionlift/models/predictors/checkpoint_paths.py", *(
-        "decisionlift/platform/vsc/" + name + ".py" for name in (
+        "deployments/adapters/vsc/" + name + ".py" for name in (
             "project_migration", "storage_migration", "closed_publication", "storage_config", "maintenance", "scheduling", "preflight",
             "scratch_capacity", "scratch_stage", "workspace_graph", "benchmark_jobs", "experiment_zero",
             "feature_campaign", "setup_extractors", "token_shards", "accept_features", "control_runtime", "freeze",
         ))}
-    protected |= {k for k in changed if k.startswith(("decisionlift/", "study/", "src/")) and k not in routing_sources}
+    routing_sources |= {k.replace("deployments/adapters/", "decisionlift/platform/") for k in routing_sources}
+    protected |= {k for k in changed if k.startswith(("decisionlift/", "deployments/", "study/", "src/")) and k not in routing_sources}
     if protected:
         raise ValueError("Migration cannot authorize changed science: " + ", ".join(sorted(protected)))
     path = paths.manifests_dir("feature_creation") / "open_weight_campaign.json"
     with file_lock(path.parent / ".campaign.lock", timeout=1):
-        report = json.loads(path.read_text())
+        report = json.loads(path.read_text(encoding="utf-8"))
         original = dispatch.plan()
         selected = report["parallel_admission"]["policy"]["split_encoders"]
         expanded = dispatch.partition_encoders(original, selected)
@@ -641,12 +642,12 @@ def gpu(provider):
     client = SelfHostedClient(provider, allow_model_runs=True)
     evidence, _ = token_evidence(provider, client.counter)
     old_acceptance = paths.manifests_dir("0") / "before_extraction" / f"accepted_{provider}.json"
-    accepted = json.loads(old_acceptance.read_text())
+    accepted = json.loads(old_acceptance.read_text(encoding="utf-8"))
     old_gpu = []
     for item in accepted["evidence"]:
         p = Path(item["path"])
         if p.is_file():
-            r = json.loads(p.read_text())
+            r = json.loads(p.read_text(encoding="utf-8"))
             if r.get("settings_sha256") == accepted["settings_sha256"] and r.get("settings"):
                 old_gpu.append(r)
     if not old_gpu or not same_science(old_gpu[0]["settings"], client.settings):

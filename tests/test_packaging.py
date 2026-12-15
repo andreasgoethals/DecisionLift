@@ -53,6 +53,9 @@ def test_the_built_wheel_contains_no_study_configuration(built_package):
     assert data == ["decisionlift/suites/decisionlift-v1.yaml"]
     assert not [f for f in files if "/_config/" in f or f.startswith("config/")]
     assert "decisionlift/results/score.schema.json" in files
+    assert "decisionlift/suites/weights.json" in files
+    assert "decisionlift/suites/reference.json" in files
+    assert not [f for f in files if "/vsc/" in f or f.endswith(".slurm")]
     assert "decisionlift/evaluations/B/group_b_views.py" not in files
     assert not [f for f in files if f.startswith("decisionlift/study") or "/study/" in f]
 
@@ -157,7 +160,8 @@ def test_the_installed_framework_imports_study_readers_lazily_and_finds_its_froz
 def test_the_wheel_ships_the_generic_platform_adapters():
     from decisionlift import platform
 
-    assert set(platform.BUNDLED) == {"local", "slurm", "vsc"}
+    assert set(platform.BUNDLED) == {"local", "slurm"}
+    assert Path(platform.resolve("vsc").__file__).resolve().is_relative_to(ROOT / "deployments/adapters/vsc")
     for module in platform.BUNDLED.values():
         assert (ROOT / (module.replace(".", "/") + ".py")).is_file() or (
             ROOT / module.replace(".", "/") / "__init__.py").is_file()

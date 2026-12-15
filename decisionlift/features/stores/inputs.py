@@ -219,8 +219,8 @@ def _read_set(db, input_set_id):
             input_set_id = selected[0]
     rows = db.execute(
         "SELECT input_set_id,recipe_json,summary_json FROM input_sets"
-        + (" WHERE input_set_id=?" if input_set_id else ""),
-        (input_set_id,) if input_set_id else (),
+        + (" WHERE input_set_id=?" if input_set_id is not None else ""),
+        (input_set_id,) if input_set_id is not None else (),
     ).fetchall()
     if len(rows) != 1:
         raise ValueError("Select exactly one complete input_set_id")
@@ -258,17 +258,24 @@ def activate_input_set(path, input_set_id):
 def iter_prepared_inputs(path, *, input_set_id=None, after_input_no=-1, input_numbers=None):
     """Yield each unique provider-neutral payload once, without a full in-memory table."""
     with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)) as db:
-        identity, recipe, _, entry = _read_set(db, input_set_id)
+        identity, recipe, summary, entry = _read_set(db, input_set_id)
         parameters = [identity, after_input_no]
         subset = ""
+        expected = iter(range(max(0, after_input_no + 1), summary["unique_inputs"]))
         if input_numbers is not None:
-            numbers = sorted(set(input_numbers))
+            selected = set()
+            for n in input_numbers:
+                if isinstance(n, bool) or not isinstance(n, int) or n < 0:
+                    raise ValueError("Pilot selection must contain at most 1000 nonnegative input IDs")
+                if n >= summary["unique_inputs"]:
+                    raise ValueError("Requested input is outside the prepared input set")
+                selected.add(n)
+            numbers = sorted(selected)
             if not numbers:
                 return
-            if len(numbers) > 1000 or any(
-                isinstance(n, bool) or not isinstance(n, int) or n < 0 for n in numbers
-            ):
+            if len(numbers) > 1000:
                 raise ValueError("Pilot selection must contain at most 1000 nonnegative input IDs")
+            expected = (n for n in numbers if n > after_input_no)
             subset = " AND input_no IN (" + ",".join("?" for _ in numbers) + ")"
             parameters.extend(numbers)
         for number, sha, text_json in db.execute(
@@ -277,6 +284,8 @@ def iter_prepared_inputs(path, *, input_set_id=None, after_input_no=-1, input_nu
             + " ORDER BY input_no",
             parameters,
         ):
+            if number != next(expected, None):
+                raise ValueError("Prepared input sequence is incomplete or inconsistent")
             payload = payload_from_text(entry, recipe["question_variant"], json.loads(text_json))
             if digest(payload) != sha:
                 raise ValueError("Prepared input payload checksum mismatch")
@@ -286,15 +295,18 @@ def iter_prepared_inputs(path, *, input_set_id=None, after_input_no=-1, input_nu
                 "payload_sha256": sha,
                 "payload": payload,
             }
+        if next(expected, None) is not None:
+            raise ValueError("Prepared input sequence is incomplete or inconsistent")
 
 
 def prepared_request(record, *, settings, provenance):
     """Bind explicit provider settings later; extraction still needs its normal gates."""
     require_nonempty_text(record["payload"])
-    if digest(record["payload"]) != record["payload_sha256"]:
+    payload_json = canonical_json(record["payload"])
+    if hashlib.sha256(payload_json.encode("utf-8")).hexdigest() != record["payload_sha256"]:
         raise ValueError("Prepared input payload checksum mismatch")
     return IntendedRequest(
-        canonical_json(record["payload"]),
+        payload_json,
         canonical_json(settings),
         canonical_json(
             {
@@ -320,10 +332,12 @@ def prepared_row(path, row_position=0, *, input_set_id=None):
             WHERE m.input_set_id=? AND m.row_position=? ORDER BY m.slot""",
             (identity, row_position),
         ).fetchall()
-        if len(rows) != len(recipe["slots"]):
+        if [row[0] for row in rows] != list(range(len(recipe["slots"]))):
             raise ValueError("Prepared row mapping is incomplete")
         result = []
         for slot, number, sha, text_json in rows:
+            if number is not None and (not text_json or not sha):
+                raise ValueError("Prepared row mapping refers to a missing input")
             payload = (
                 payload_from_text(entry, recipe["question_variant"], json.loads(text_json))
                 if text_json

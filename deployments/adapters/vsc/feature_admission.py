@@ -173,12 +173,15 @@ def staging_datasets(step, steps):
 
 def submit_step(step, *, save, policy_sha256, datasets=None):
     """Persist intent first. Only a definite refusal may return to pending."""
+    from decisionlift.platform.vsc.scheduling import submission_command
+
     step.update(status="starting", submission_policy_sha256=policy_sha256,
                 submission_started_utc=datetime.now(UTC).isoformat())
     command = list(step["command"])
     if datasets is not None:
         command += [arg for dataset in datasets for arg in ("--dataset", dataset)]
         step["staging_datasets"] = datasets
+    command = submission_command(command)
     step["submission_command"] = command
     save()
     try:
@@ -246,6 +249,7 @@ def validate_source_review(old, current, changed, review_path, reviewed_by):
         "decisionlift/core/utils/serialization.py", "scripts/storage_environment.sh",
         "scripts/activate_conda.sh", "scripts/slurm/embedding_creation.slurm",
     }
+    core |= {name.replace("decisionlift/platform/", "deployments/adapters/") for name in core}
     forbidden = {name for name in changed if name.startswith(protected) or name in core
                  or (name.startswith("config/general/0/") and name != "config/general/0/debug.yaml")}
     # The original extraction checkout predates hosted-only credit handling and
@@ -321,7 +325,7 @@ def recover_campaign(*, previous_identity, previous_freeze, expected_source, rev
     frozen = check_if_present()
     if not reviewed_by or frozen.get("source_sha256") != expected_source or not frozen.get("frozen"):
         raise ValueError("Recovery requires a named reviewer and the exact new frozen source")
-    old_freeze = json.loads(Path(previous_freeze).read_text())["frozen_receipt"]
+    old_freeze = json.loads(Path(previous_freeze).read_text(encoding="utf-8"))["frozen_receipt"]
     from decisionlift.platform.vsc.freeze import source_snapshot
 
     current = source_snapshot()
@@ -340,6 +344,7 @@ def recover_campaign(*, previous_identity, previous_freeze, expected_source, rev
         "scripts/slurm/0_decision_contracts.slurm",
         "scripts/slurm/0_decision_pilot.slurm", "tests/test_shell_environment.py",
     }
+    allowed |= {name.replace("decisionlift/platform/", "deployments/adapters/") for name in allowed}
     reviewed_delta = None
     pins = runtime_pins()
     if old_freeze["runtime_pins"] != pins:
@@ -349,7 +354,7 @@ def recover_campaign(*, previous_identity, previous_freeze, expected_source, rev
     elif changed - allowed:
         raise ValueError("Recovery cannot authorize changed science/configuration/runtime pins")
     receipt = paths.manifests_dir("feature_creation") / "open_weight_campaign.json"
-    report = json.loads(receipt.read_text())
+    report = json.loads(receipt.read_text(encoding="utf-8"))
     if report["identity"] != previous_identity or not report.get("parallel_admission"):
         raise ValueError("Recovery requires the exact prior expanded campaign")
     if report["parallel_admission"]["policy"]["source_sha256"] != old_freeze["source_sha256"]:
@@ -466,7 +471,7 @@ def run(*, execute=False, expected_campaign=None, expected_source=None, reviewed
         if encoder_config(encoder)["enabled"] is not True:
             raise ValueError("Encoder configuration is disabled")
     receipt = paths.manifests_dir("feature_creation") / "open_weight_campaign.json"
-    report = json.loads(receipt.read_text())
+    report = json.loads(receipt.read_text(encoding="utf-8"))
     previous = report.get("parallel_admission")
     origin = report.get("origin_steps", report["steps"])
     if report.get("origin_identity", report["identity"]) != identity:

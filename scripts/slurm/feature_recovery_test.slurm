@@ -12,12 +12,20 @@
 #SBATCH --error="output/general/2_feature_creation/logs/%x_%j.log"
 set -euo pipefail
 # A separately published DATA checkout permits QA while the old publisher finishes.
-cd "${1:-${VSC_DATA:?}/DecisionLift}"
-case "$(pwd -P)/" in
-    "$(cd "${VSC_DATA:?}" && pwd -P)/"*) ;;
-    *) echo 'Recovery QA checkout must be on this account DATA.' >&2; exit 2 ;;
-esac
-source scripts/storage_environment.sh
+if [[ -n "${1:-}" && -z "${DECISIONLIFT_EXECUTION_ROOT:-}" ]]; then
+    cd "$1"
+    case "$(pwd -P)/" in
+        "$(cd "${VSC_DATA:?}" && pwd -P)/"*) ;;
+        *) echo 'Recovery QA checkout must be on this account DATA.' >&2; exit 2 ;;
+    esac
+    source scripts/storage_environment.sh
+else
+    if [[ -n "${1:-}" && ! "$1" -ef "$DECISIONLIFT_EXECUTION_ROOT" ]]; then
+        echo 'Recovery QA checkout conflicts with the selected execution root.' >&2
+        exit 2
+    fi
+    source "${DECISIONLIFT_EXECUTION_ROOT:-${VSC_DATA:?}/DecisionLift}/scripts/slurm/_execution_checkout.sh"
+fi
 export DECISIONLIFT_PHASE=feature_creation
 export DECISIONLIFT_STAGING_ROOT=${DECISIONLIFT_PROJECT_ROOT:?Select the allocated durable PROJECT root}
 export DECISIONLIFT_DURABLE_ROOT="$DECISIONLIFT_STAGING_ROOT"
@@ -54,7 +62,7 @@ if reference:
     # The only feature-module change closes read-only SQLite handles explicitly.
     import ast
     before = ast.parse(subprocess.check_output(['git', 'show', reference + ':decisionlift/features/stores/features.py']))
-    after = ast.parse(Path('decisionlift/features/stores/features.py').read_text())
+    after = ast.parse(Path('decisionlift/features/stores/features.py').read_text(encoding="utf-8"))
     def construction(tree):
         return [ast.dump(node, include_attributes=False) for node in tree.body
                 if not isinstance(node, (ast.Import, ast.ImportFrom))

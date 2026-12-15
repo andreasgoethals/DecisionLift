@@ -227,7 +227,7 @@ class ExtendedRuntime:
 
     def _release_probe(self):
         """Check all six publisher anchors, before any dataset inference is allowed."""
-        tree = ast.parse((self.counter.folder / "h2o_lightning_shim.py").read_text())
+        tree = ast.parse((self.counter.folder / "h2o_lightning_shim.py").read_text(encoding="utf-8"))
         probes = next(
             ast.literal_eval(n.value)
             for n in tree.body

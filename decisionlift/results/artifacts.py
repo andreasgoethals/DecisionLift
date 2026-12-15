@@ -494,6 +494,12 @@ def _portable_response(source: dict, tables: dict[str, bytes], release: dict) ->
             or set(requests.columns) != {"row_id", "group", "request_key", "status"}
             or set(requests["row_id"]) != set(features["row_id"])):
         raise ValueError("Response Parquet columns or row identities differ from the publication contract")
+    if "dataset_sha256" in release:
+        bindings = release["dataset_sha256"]
+        fingerprint = response_dataset_digest({**source, "data_identity": identity["data_identity"]},
+                                              features["row_id"].tolist())
+        if bindings.setdefault(release["dataset"], fingerprint) != fingerprint:
+            raise ValueError(f"{release['dataset']}: dataset identity or class order or row IDs changed between feature blocks")
     return {"schema": "decisionlift.responses/1", "suite": release["suite"],
             "artifact_id": source["artifact_id"], "dataset": identity["dataset_id"],
             "component": identity["provider"], "model": identity["model"], "revision": identity["version"],
@@ -501,6 +507,12 @@ def _portable_response(source: dict, tables: dict[str, bytes], release: dict) ->
             "settings_sha256": identity["settings_sha256"], "row_count": source["row_count"],
             "feature_columns": source["feature_columns"], "class_labels": source.get("class_labels"),
             "sha256": source["sha256"]}
+
+
+def response_dataset_digest(meta: dict, row_ids) -> str:
+    """The input revision and typed class order must agree across models and views."""
+    return digest({"data_identity": meta["data_identity"], "class_labels": meta.get("class_labels"),
+                   "row_ids": sorted(row_ids)})
 
 
 def _publish_response(folder: Path, manifest: dict, tables: dict[str, bytes], out_dir: Path) -> None:
@@ -543,7 +555,7 @@ def export_responses(store: Path, out_dir: Path, *, components=None, limit: int 
         db.execute("BEGIN")
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='feature_artifacts'").fetchone():
             return []
-        rows = db.execute("SELECT artifact_id, manifest_json FROM feature_artifacts ORDER BY artifact_id")
+        rows = db.execute("SELECT artifact_id, manifest_json FROM feature_artifacts ORDER BY artifact_id").fetchall()
         for artifact_id, manifest in rows:
             if pinned is not None and artifact_id not in pinned:
                 continue
@@ -574,9 +586,8 @@ def export_responses(store: Path, out_dir: Path, *, components=None, limit: int 
                    "revision": identity.get("version"), "rows": source.get("row_count"),
                    "features_sha256": source["sha256"]["features.parquet"],
                    "requests_sha256": source["sha256"]["requests.parquet"]}
-            # Bind the interpretation of the numeric columns as well as their bytes. Older
-            # v1 inventories predate this field and must still rehydrate without mutation.
-            if release is not None and (pinned is None or "identity_sha256" in pinned[artifact_id]):
+            # A release must authenticate the meaning of its columns as well as their bytes.
+            if release is not None:
                 row["identity_sha256"] = digest(source)
             if pinned is not None and {**row, "folder": folder.relative_to(out_dir).as_posix()} != pinned[artifact_id]:
                 raise ValueError(f"{artifact_id}: source differs from the published identity")

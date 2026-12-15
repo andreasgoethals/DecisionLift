@@ -16,8 +16,20 @@ def _index(index):
     return doc
 
 
-def _verified_block(suite, root, row):
+def _dataset_digest(folder, meta):
+    import pandas as pd
+
+    ids = pd.read_parquet(folder / "features.parquet", columns=["row_id"])["row_id"]
+    if len(ids) != meta["row_count"] or not ids.is_unique or ids.isna().any():
+        raise ValueError("Invalid feature row identifiers")
+    return artifacts.response_dataset_digest(meta, ids.tolist())
+
+
+def _verified_block(suite, root, row, bindings=None):
     key = row["component"], row["dataset"], row["representation"]
+    expected = f"{key[0]}/{key[1]}/{key[2]}__{row['artifact_id'][:16]}"
+    if row["folder"] != expected:
+        raise ValueError(f"{key}: response directory differs from the declared identity")
     folder = artifacts.relative_member(root, row["folder"])
     required = {artifacts.MANIFEST, "features.parquet", "requests.parquet", "identity.json"}
     if (key[2] not in {"joint", "per_column"} or not folder.is_dir()
@@ -26,8 +38,10 @@ def _verified_block(suite, root, row):
             or artifacts.verify_manifest(folder)):
         raise ValueError(f"{key}: incomplete or invalid response directory")
     meta = json.loads((folder / "identity.json").read_text(encoding="utf-8"))
-    if "identity_sha256" in row and digest(meta) != row["identity_sha256"]:
+    if digest(meta) != row.get("identity_sha256"):
         raise ValueError(f"{key}: response metadata differs from the release index")
+    if bindings is not None and bindings.get(key[1]) != _dataset_digest(folder, meta):
+        raise ValueError(f"{key}: dataset identity, class order or row IDs differ from the release index")
     if (meta["schema"] != "decisionlift.responses/1" or meta["suite"] != suite
             or (meta["component"], meta["dataset"], meta["representation"]) != key
             or (meta["artifact_id"], meta["revision"], meta["row_count"]) !=
@@ -43,7 +57,7 @@ def _verified_block(suite, root, row):
 
 
 def load_features(index: Path, directory: Path, *, component: str, dataset: str,
-                  representation: str, row_ids=None, data_identity=None):
+                  representation: str, row_ids=None, data_identity=None, revision=None, expected_suite=None):
     """Read one verified block as a DataFrame keyed by row_id, without any inference.
 
     Only this block needs to be installed. If provided, row_ids must be an exact permutation
@@ -55,19 +69,26 @@ def load_features(index: Path, directory: Path, *, component: str, dataset: str,
     import pandas as pd
 
     doc = _index(index)
+    if expected_suite is not None and doc["suite"] != expected_suite:
+        raise ValueError("The response index belongs to a different suite")
     rows = [r for r in doc["artifacts"] if (r["component"], r["dataset"], r["representation"])
             == (component, dataset, representation)]
     if len(rows) != 1:
         raise ValueError("Expected one indexed response block for the selected component, dataset and view")
     folder, meta = _verified_block(doc["suite"], directory, rows[0])
-    if data_identity is not None and (not rows[0].get("identity_sha256")
-                                      or meta["data_identity"] != data_identity):
+    if revision is not None and meta["revision"] != revision:
+        raise ValueError("Released model revision differs from the requested revision")
+    if data_identity is not None and meta["data_identity"] != data_identity:
         raise ValueError("The release index does not establish this data_identity")
     frame = pd.read_parquet(folder / "features.parquet")
     if (list(frame.columns) != ["row_id", *meta["feature_columns"]] or len(frame) != meta["row_count"]
             or not frame.columns.is_unique or frame["row_id"].isna().any()
             or any(not pd.api.types.is_numeric_dtype(frame[c]) for c in meta["feature_columns"])):
         raise ValueError("Released feature schema or row identities differ from the manifest")
+    if "dataset_sha256" in doc and (
+        doc["dataset_sha256"].get(dataset) != artifacts.response_dataset_digest(meta, frame["row_id"].tolist())
+    ):
+        raise ValueError("Released dataset identity, class order or row IDs differ from the release index")
     frame = frame.set_index("row_id", verify_integrity=True)
     if row_ids is not None:
         requested = pd.Index(row_ids, name="row_id")
@@ -86,7 +107,7 @@ def verify_response_release(index: Path, directory: Path, *, components=None) ->
     if components == set():
         raise ValueError("Select at least one component to verify")
     root = Path(directory).resolve()
-    seen, revisions, counts = set(), {}, {}
+    seen, revisions, counts, identities = set(), {}, {}, {}
     for row in doc["artifacts"]:
         if components and row["component"] not in components:
             continue
@@ -94,7 +115,10 @@ def verify_response_release(index: Path, directory: Path, *, components=None) ->
         if (key in seen or revisions.setdefault(key[0], row["revision"]) != row["revision"]
                 or counts.setdefault(key[1], row["rows"]) != row["rows"]):
             raise ValueError(f"{key}: repeated or inconsistent response block")
-        _verified_block(doc["suite"], root, row)
+        _, meta = _verified_block(doc["suite"], root, row, doc.get("dataset_sha256"))
+        identity = (meta["data_identity"], meta.get("class_labels"))
+        if identities.setdefault(key[1], identity) != identity:
+            raise ValueError(f"{key}: dataset identity or class order changed between feature blocks")
         seen.add(key)
     models, datasets = {k[0] for k in seen}, {k[1] for k in seen}
     if (len(models), len(datasets)) != (len(components) if components else doc["models"], doc["datasets"]) or (
@@ -182,12 +206,24 @@ def export_suite(suite, records: Path, destination: Path, databases: Path, *, co
         new = expected.keys() - prior.keys()
         if not new:
             return old
+        bindings = dict(old.get("dataset_sha256", {}))
+        if prior and set(bindings) != set(suite.datasets):
+            # Older indexes pin metadata per block. Only upgrade with all originals present.
+            verify_response_release(index, destination)
+            for row in entries:
+                folder = artifacts.relative_member(destination, row["folder"])
+                meta = json.loads((folder / "identity.json").read_bytes())
+                if digest(meta) != row["identity_sha256"]:
+                    raise ValueError("Metadata changed while indexing dataset identities")
+                fingerprint = _dataset_digest(folder, meta)
+                if bindings.setdefault(row["dataset"], fingerprint) != fingerprint:
+                    raise ValueError("Existing feature blocks disagree on dataset identity or row IDs")
         for dataset in suite.datasets:
             db = Path(databases) / (dataset + ".sqlite3")
             if not db.is_file():
                 raise FileNotFoundError(f"Missing full response store: {db}")
             found = artifacts.export_responses(db, destination, components=new, release={
-                "suite": suite.name, "dataset": dataset, "revisions": revisions})
+                "suite": suite.name, "dataset": dataset, "revisions": revisions, "dataset_sha256": bindings})
             keys = {(item["component"], item["representation"]) for item in found}
             if len(keys) != len(found) or keys != {(c, v) for c in new for v in ("joint", "per_column")}:
                 raise ValueError(f"{dataset}: missing or ambiguous full response blocks")
@@ -197,7 +233,7 @@ def export_suite(suite, records: Path, destination: Path, databases: Path, *, co
             for item in found:
                 item["folder"] = Path(item["folder"]).relative_to(destination).as_posix()
             entries.extend(found)
-        document = {"schema": "decisionlift.response-index/1", "suite": suite.name,
+        document = {"schema": "decisionlift.response-index/1", "suite": suite.name, "dataset_sha256": bindings,
                     "suite_version": suite.version, "datasets": len(suite.datasets), "models": len(set(prior) | new),
                     "artifacts": sorted(entries, key=lambda x: (x["component"], x["dataset"], x["representation"]))}
         atomic_text(index, json.dumps(document, indent=1, sort_keys=True) + "\n")

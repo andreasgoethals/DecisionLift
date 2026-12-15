@@ -14,7 +14,7 @@ This package is the installable framework (`pip install decisionlift`). It conta
 | [`results`](results) | Score-record schema, prediction artifacts, scoring, verification and summary tables | `core` |
 | [`reporting`](reporting) | Standard figures, the static results site, figure style and notebook execution | `core`, `datasets`, `features`, `results`, `evaluations`, `suites`; never `models` or `platform` |
 | [`suites`](suites) | Named, versioned suites (datasets, cohorts, metrics, release identities) | `core` |
-| [`platform`](platform) | Platform adapters: `local`, generic `slurm` and the `vsc` deployment | `core` and the framework it schedules, never `evaluations.A`/`B` or `reporting` |
+| [`platform`](platform) | Local, generic Slurm and [external adapters](platform/README.md) | `core` and the framework it schedules, never `evaluations.A`/`B` or `reporting` |
 
 `api.py` is the public facade for plug-ins and the study. `cli.py` is the `decisionlift` command. [`tests/test_import_boundaries.py`](../tests/test_import_boundaries.py) enforces these rules. The framework never imports `study`, and code outside `platform/` never names a cluster.
 

@@ -252,7 +252,7 @@ class E5Encoder:
         from transformers import AutoModel, AutoTokenizer
 
         folder = checkpoint_dir(cfg)
-        manifest = json.loads((folder / "_JEVPFN_EMBEDDING.json").read_text())
+        manifest = json.loads((folder / "_JEVPFN_EMBEDDING.json").read_text(encoding="utf-8"))
         if manifest != {
             "model": cfg["model"],
             "revision": cfg["revision"],

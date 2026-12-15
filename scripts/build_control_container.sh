@@ -1,10 +1,8 @@
 #!/bin/bash
-decisionlift_script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]//\\//}")" && pwd)"
-source "$decisionlift_script_dir/storage_environment.sh" || return 2 2>/dev/null || exit 2
 # Recreate the recorded CPU dependencies; no populated environment is relocated.
 set -euo pipefail
 [[ -n "${SLURM_JOB_ID:-}" ]] || { echo 'Use a CPU Slurm build allocation.' >&2; exit 2; }
-cd "${VSC_DATA:?}/DecisionLift"
+source "${DECISIONLIFT_EXECUTION_ROOT:-${VSC_DATA:?}/DecisionLift}/scripts/slurm/_execution_checkout.sh"
 export DECISIONLIFT_STAGING_ROOT="${DECISIONLIFT_DURABLE_ROOT:?Select the allocated durable PROJECT root}"
 control_parent="$DECISIONLIFT_DURABLE_ROOT/DecisionLift/containers"
 if [[ -n "${DECISIONLIFT_BUILD_PYTHON:-}" ]]; then
@@ -42,18 +40,18 @@ from pathlib import Path
 from decisionlift.platform.vsc.container_templates import explicit_conda_prefix,pinned_miniforge
 from decisionlift.core.utils.config import load_yaml
 work,repo,site=map(Path,sys.argv[1:]); cfg=load_yaml('0/control_runtime')
-settings=yaml.safe_load(site.read_text())
+settings=yaml.safe_load(site.read_text(encoding="utf-8"))
 settings.setdefault('force',{}).update(build_tmpdir_base=str(work),workdir=str(work),share_container=False,
     max_num_cpus=4,num_cpus=4,sqfs_options='-noappend -mem 2G -processors 4',singularity_executable_path=shutil.which('apptainer'))
-(work/'site.yaml').write_text(yaml.safe_dump(settings))
-(work/'environment.yaml').write_text(yaml.safe_dump(dict(channels=['conda-forge'],dependencies=['python='+cfg['python'],'pip'])))
-(work/'requirements.txt').write_text('\n'.join(k+'=='+v for k,v in cfg['packages'].items())+'\n')
+(work/'site.yaml').write_text(yaml.safe_dump(settings), encoding="utf-8")
+(work/'environment.yaml').write_text(yaml.safe_dump(dict(channels=['conda-forge'],dependencies=['python='+cfg['python'],'pip'])), encoding="utf-8")
+(work/'requirements.txt').write_text('\n'.join(k+'=='+v for k,v in cfg['packages'].items())+'\n', encoding="utf-8")
 q=shlex.quote
 (work/'post_install.sh').write_text('set -euo pipefail\nexport PYTHONNOUSERSITE=1\n'
     +'python -m pip install -r '+q(str(work/'requirements.txt'))+'\n'
-    +'python -m pip install --no-deps -e '+q(str(repo))+'\npython -m pip check\n')
+    +'python -m pip install --no-deps -e '+q(str(repo))+'\npython -m pip check\n', encoding="utf-8")
 template=work/'wrapper/templates/conda.sh'
-template.write_text(pinned_miniforge(explicit_conda_prefix(template.read_text())))
+template.write_text(pinned_miniforge(explicit_conda_prefix(template.read_text(encoding="utf-8"))), encoding="utf-8")
 alias=work/'wrapper/frontends/conda-containerize'; alias.unlink(missing_ok=True); alias.symlink_to('containerize')
 PY
 export CW_GLOBAL_YAML="$control_work/site.yaml"

@@ -7,10 +7,10 @@
 #SBATCH --partition=batch_graniterapids
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-# Retain 32 GB for large embeddings. The two probe views run as two processes, each with half
+# Eight Granite Rapids cores retain 32,000 MiB for the large embedding matrices
+# through partition-default memory. The two probe views run as two processes, each with half
 # the CPUs for its BLAS pool (label_probe.view_plan), so no fit oversubscribes the allocation.
 #SBATCH --cpus-per-task=8
-#SBATCH --mem=32000M
 #SBATCH --time=48:00:00
 #SBATCH --array=0-4
 #SBATCH --output="output/B/B3/logs/%x_%j.log"

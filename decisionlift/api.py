@@ -33,6 +33,7 @@ from decisionlift.core.interfaces import (
     native_response,
 )
 from decisionlift.core.metadata import LoadedDataset, TaskMetadata
+from decisionlift.core.platform import Platform, check_platform
 from decisionlift.core.registry import decision_routes, discover, include, select
 from decisionlift.core.spec import EvaluationSpec, Selection
 from decisionlift.core.utils import paths, structure
@@ -81,6 +82,23 @@ digest = _late("decisionlift.core.utils.serialization", "digest")
 file_sha256 = _late("decisionlift.core.utils.serialization", "file_sha256")
 text_value = _late("decisionlift.core.utils.serialization", "text_value")
 write_json = _late("decisionlift.core.utils.serialization", "write_json")
+weight_inventory = _late("decisionlift.features.weights", "weight_inventory")
+verify_weights = _late("decisionlift.features.weights", "verify_weights")
+
+
+def released_features(component: str, dataset: str, representation: str, *,
+                      suite: str = "decisionlift-v1", root: Path | None = None,
+                      row_ids=None, data_identity=None, revision=None):
+    """Load a verified indexed feature block locally without model code or network access.
+
+    Pass the source data fingerprint and expected model revision for a version-bound
+    join. The returned DataFrame is indexed by the original row identifier.
+    """
+    from decisionlift.results import store
+
+    return load_features(store.response_index_path(suite, root), store.artifacts_dir(suite, root) / "responses",
+                         component=component, dataset=dataset, representation=representation,
+                         row_ids=row_ids, data_identity=data_identity, revision=revision, expected_suite=suite)
 
 
 def plan(evaluation: str, **options) -> dict:
@@ -121,8 +139,8 @@ __all__ = [
     "EmbeddingRuntime", "Evaluation", "EvaluationSpec", "Selection", "Executor", "HiddenStates", "HostedBackend", "HostedDecisionModel", "Intervention",
     "LabelTrainedEncoder", "Loaded", "LoadedDataset", "TaskMetadata", "NativeTextSystem", "OpenWeightDecisionModel", "Predictor", "Pricing", "Provenance", "RateLimits",
     "ReexecutableEvaluation", "ReexecutionUnavailable", "Resources", "ScoreRecord",
-    "check_decision_model", "collect", "decision_routes", "discover", "load_features", "native_response",
-    "include", "plan", "publish_evidence", "select", "verify",
+    "Platform", "check_platform", "check_decision_model", "collect", "decision_routes", "discover", "load_features", "native_response",
+    "include", "plan", "publish_evidence", "released_features", "select", "verify", "verify_weights", "weight_inventory",
     # Study-facing utilities.
     "analysis_entries", "canonical_json", "digest", "evidence_path", "file_lock", "file_sha256", "identity_view", "load_catalog",
     "load_config", "load_dataset", "load_yaml", "paths", "reviewed_acceptance", "run_identity",

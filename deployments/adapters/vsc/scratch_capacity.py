@@ -136,7 +136,7 @@ def check_capacity(work, candidates, source_container, *, additional_containers=
         from decisionlift.platform.vsc.scratch_stage import MARKER
 
         marker = p / MARKER
-        return marker.is_file() and json.loads(marker.read_text()).get("status") != "released_requires_restage"
+        return marker.is_file() and json.loads(marker.read_text(encoding="utf-8")).get("status") != "released_requires_restage"
 
     resident = [p for p in existing if p != work and resident_workspace(p)]
     if len(resident) >= settings["max_resident_workspaces"]:
@@ -305,7 +305,7 @@ def release(runtime, *, apply=False):
         marker_path = work / MARKER
         if not marker_path.is_file():
             raise ValueError("No workspace identity: refusing to remove unknown scratch files")
-        marker = json.loads(marker_path.read_text())
+        marker = json.loads(marker_path.read_text(encoding="utf-8"))
         if marker.get("runtime") != runtime or marker.get("durable_root") != str(durable):
             raise ValueError("Workspace identity/durable destination mismatch")
         targets = disposable_paths(work)

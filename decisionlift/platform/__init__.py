@@ -1,25 +1,33 @@
-"""Platform adapters behind `decisionlift.core.platform` (`local`, `slurm`, `vsc`; see README.md).
+"""Platform resolution. Installed copies ship only local and generic Slurm execution.
 
-The framework reaches a platform only through the hooks of `decisionlift.core.platform`,
-resolved by `DECISIONLIFT_PLATFORM`: a bundled short name (`local`, `slurm`, `vsc`), the name of
-an entry point in the `decisionlift.platforms` group, or an importable module path. Without
-it, the VSC adapter is selected when its environment is detected, otherwise `local`.
+Checkout deployments live outside the distribution. Mount only the trusted sibling
+directory on this package's search path, so recorded launcher names remain importable.
+An installed package never discovers adapters in the caller's working directory.
 """
 
-import importlib
+import json
 import os
+import re
+from importlib import import_module
+from pathlib import Path
 
-#: Bundled adapters by short name.
-BUNDLED = {"local": "decisionlift.platform.local", "slurm": "decisionlift.platform.slurm",
-           "vsc": "decisionlift.platform.vsc"}
-#: Entry-point group through which another package registers its adapter.
+from decisionlift.core.utils import structure
+
+BUNDLED = {"local": "decisionlift.platform.local", "slurm": "decisionlift.platform.slurm"}
 ENTRY_POINT_GROUP = "decisionlift.platforms"
+_ROOT = Path(__file__).resolve().parents[1]
+_REFERENCE = json.loads((_ROOT / "suites" / "reference.json").read_bytes())
+_DEPLOYMENTS = _ROOT.parent / "deployments" / "adapters"
+_CHECKOUT = {}
+if not structure.INSTALLED and (_DEPLOYMENTS / "vsc" / "__init__.py").is_file():
+    __path__.append(str(_DEPLOYMENTS))
+    _CHECKOUT["vsc"] = "decisionlift.platform.vsc"
 
 
 def resolve(name: str):
-    """The adapter named `name` (short name, entry point or module path)."""
-    if name in BUNDLED:
-        return importlib.import_module(BUNDLED[name])
+    """Select a bundled adapter, a checkout deployment, an entry point or a module."""
+    if module := BUNDLED.get(name) or _CHECKOUT.get(name):
+        return import_module(module)
     from importlib.metadata import entry_points
 
     found = [ep for ep in entry_points(group=ENTRY_POINT_GROUP) if ep.name == name]
@@ -27,52 +35,61 @@ def resolve(name: str):
         raise ValueError(f"Several installed packages register the platform {name!r}")
     if found:
         return found[0].load()
-    return importlib.import_module(name)
+    if name == "vsc":
+        raise RuntimeError("The reference VSC deployment requires its study checkout")
+    return import_module(name)
 
 
 def selected():
-    """Resolve the configured deployment or detect a bundled cluster from its environment."""
+    """An explicit platform wins. Only the reference checkout supports auto-detection."""
     if name := os.environ.get("DECISIONLIFT_PLATFORM"):
         return resolve(name)
-    from decisionlift.platform import local, vsc
-
-    return vsc if vsc.matches_environment(os.environ) else local
+    if "vsc" in _CHECKOUT:
+        adapter = resolve("vsc")
+        if adapter.matches_environment(os.environ):
+            return adapter
+    return resolve("local")
 
 
 def reference_entrypoint(gate):
-    from decisionlift.platform import vsc
-
-    return vsc.REVIEW_ENTRYPOINTS[gate]
+    return _REFERENCE["REVIEW_ENTRYPOINTS"][gate]
 
 
 def reference_limits():
-    from decisionlift.platform import vsc
+    from decisionlift.core.platform import AllocationLimits
 
-    return vsc.allocation_limits()
+    return AllocationLimits(**_REFERENCE["limits"])
 
 
 def reviewed_execution(kind: str, receipt: dict) -> bool:
-    """The registered study uses one fixed site policy across reviewing machines."""
-    from decisionlift.platform import vsc
-
-    return vsc.reviewed_execution(kind, receipt)
+    """Review archived evidence identically on every machine, without a scheduler."""
+    required = _REFERENCE["receipts"].get(kind)
+    if not required:
+        raise ValueError(f"No reviewed execution policy for {kind!r}")
+    if any(receipt.get(key) != value for key, value in required.items()):
+        return False
+    job = receipt.get("job_id")
+    return kind != "meaning_swap" or (isinstance(job, str) and job.isascii() and job.isdigit())
 
 
 def imported_copy_tag() -> str:
-    """Union of the bundled platforms' import tags (a regular expression, possibly empty)."""
-    from decisionlift.platform import local, vsc
+    """Recognize historical file tags without requiring the producing site."""
+    tags = [_REFERENCE["IMPORTED_COPY_TAG"], getattr(selected(), "IMPORTED_COPY_TAG", None)]
+    return "|".join(f"(?:{tag})" for tag in tags if tag) or "(?!)"
 
-    tags = [tag for p in (local, vsc) if (tag := getattr(p, "IMPORTED_COPY_TAG", None))]
-    return "|".join(f"(?:{tag})" for tag in tags) or "(?!)"
+
+def redact_reference_paths(text: str) -> str:
+    for pattern, variable in _REFERENCE["PATH_REDACTIONS"]:
+        text = re.sub(pattern, variable, text)
+    return text
 
 
 def redact_paths(text: str, *, account=None) -> str:
-    """Apply every bundled platform's path redactions (and the selected one's, if external)."""
-    from decisionlift.platform import local, vsc
+    """Sanitize archived paths, workstation paths and active deployment paths."""
+    from decisionlift.platform import local
 
-    platforms = {local, vsc}
+    text = local.redact_paths(redact_reference_paths(text))
     if os.environ.get("DECISIONLIFT_PLATFORM"):
-        platforms.add(selected())
-    for platform in sorted(platforms, key=lambda m: getattr(m, "__name__", repr(m))):
-        text = platform.redact_paths(text)
+        text = selected().redact_paths(text)
+    account = account or os.environ.get("SLURM_JOB_ACCOUNT")
     return text.replace(account, "$SLURM_JOB_ACCOUNT") if account else text

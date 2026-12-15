@@ -1,6 +1,4 @@
 #!/bin/bash
-decisionlift_script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]//\\//}")" && pwd)"
-source "$decisionlift_script_dir/storage_environment.sh" || return 2 2>/dev/null || exit 2
 # Called by the bounded CPU build allocation; scratch holds all unpacked build files.
 set -euo pipefail
 DECISIONLIFT_BUILD_PROVIDER="${1:?Pass a selected decision provider or reviewed predictor runtime}"
@@ -84,7 +82,7 @@ if [[ -d "$DECISIONLIFT_SITE_CONFIG" ]]; then DECISIONLIFT_SITE_CONFIG="$DECISIO
 import sys,yaml,shutil
 from pathlib import Path
 source,work=Path(sys.argv[1]),Path(sys.argv[2])
-cfg=yaml.safe_load(source.read_text())
+cfg=yaml.safe_load(source.read_text(encoding="utf-8"))
 cfg.setdefault('force',{}).update(build_tmpdir_base=str(work),workdir=str(work),share_container=False,
     max_num_cpus=4,num_cpus=4,sqfs_options='-noappend -mem 2G -processors 4',
     singularity_executable_path=shutil.which('apptainer') or 'apptainer')
@@ -104,13 +102,13 @@ if [[ "$DECISIONLIFT_BUILD_MODE" == wrap ]]; then
     DECISIONLIFT_PRIVATE_WRAPPER="$DECISIONLIFT_BUILD_WORK/wrapper"
     mkdir "$DECISIONLIFT_PRIVATE_WRAPPER"
     cp -R -- "$DECISIONLIFT_WRAPPER_ROOT/." "$DECISIONLIFT_PRIVATE_WRAPPER"
-    "$DECISIONLIFT_BUILD_PYTHON" - "$DECISIONLIFT_PRIVATE_WRAPPER" "$DECISIONLIFT_BUILD_REPO" <<'PY'
+    "$DECISIONLIFT_BUILD_PYTHON" - "$DECISIONLIFT_PRIVATE_WRAPPER" "$DECISIONLIFT_PACKAGE_REPO" <<'PY'
 import sys
 from pathlib import Path
 root,repo=map(Path,sys.argv[1:])
 template=root/'templates/wrap.sh'
 expected='cp -a $CW_SOURCE_MOUNT_POINT/. $CW_INSTALLATION_PATH\ncd $CW_WORKDIR\nsource $CW_INSTALLATION_PATH/_post_install.sh'
-if template.read_text().strip()!=expected:
+if template.read_text(encoding="utf-8").strip()!=expected:
     raise ValueError('Site wrap template changed; review it before applying the ACL workaround')
 template.write_bytes((repo/'scripts/wrap_environment_template.sh').read_bytes())
 # Keep dispatch inside this private copy even if the site alias was absolute.
@@ -166,13 +164,13 @@ from pathlib import Path
 from decisionlift.platform.vsc.container_templates import explicit_conda_prefix, pinned_miniforge
 root=Path(sys.argv[1])
 template=root/'templates/conda.sh'
-template.write_text(pinned_miniforge(explicit_conda_prefix(template.read_text())),encoding='utf-8')
+template.write_text(pinned_miniforge(explicit_conda_prefix(template.read_text(encoding="utf-8"))),encoding='utf-8')
 alias=root/'frontends/conda-containerize'
 alias.unlink(missing_ok=True)
 alias.symlink_to('containerize')
 print('Private Conda template: explicit image prefix for creation and activation')
 PY
-    decisionlift_assemble_image "$DECISIONLIFT_PRIVATE_WRAPPER/frontends/conda-containerize" new --prefix "$DECISIONLIFT_BUILD_DEST" --pre-install "$DECISIONLIFT_BUILD_REPO/scripts/container_conda_pre_install.sh" --post-install "$DECISIONLIFT_BUILD_WORK/post_install.sh" "$DECISIONLIFT_BUILD_WORK/environment.yaml"
+    decisionlift_assemble_image "$DECISIONLIFT_PRIVATE_WRAPPER/frontends/conda-containerize" new --prefix "$DECISIONLIFT_BUILD_DEST" --pre-install "$DECISIONLIFT_PACKAGE_REPO/scripts/container_conda_pre_install.sh" --post-install "$DECISIONLIFT_BUILD_WORK/post_install.sh" "$DECISIONLIFT_BUILD_WORK/environment.yaml"
 fi
 cd "$DECISIONLIFT_PACKAGE_REPO"
 if [[ "$DECISIONLIFT_BUILD_MODE" == wrap ]]; then

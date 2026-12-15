@@ -71,7 +71,7 @@ def stage_tokenizer(provider):
             files[name] = {"url": url, "sha256": file_sha256(target), "bytes": target.stat().st_size}
         manifest = {"provider": provider, "revision": MODELS[provider][1], "files": files}
         marker = directory / "manifest.json"
-        if marker.exists() and json.loads(marker.read_text()) != manifest:
+        if marker.exists() and json.loads(marker.read_text(encoding="utf-8")) != manifest:
             raise ValueError("Stored tokenizer/source identity differs")
         write_json(marker, manifest)
 
@@ -82,7 +82,7 @@ class Counter:
 
         self.provider, self.limit = provider, LIMIT
         self.folder = paths.tokenizer_dir(provider)
-        manifest = json.loads((self.folder / "manifest.json").read_text())
+        manifest = json.loads((self.folder / "manifest.json").read_text(encoding="utf-8"))
         urls = asset_urls(provider)
         if (manifest["revision"] != MODELS[provider][1] or manifest["provider"] != provider
                 or set(manifest["files"]) != set(urls)):
@@ -153,7 +153,7 @@ class Runtime:
         if provider == "knowline":
             self.engine = counter.server.KnowLine(counter.tokenizer,
                 counter.server.HF(str(folder), device="cuda:0"), workers=1,
-                temperatures=json.loads((folder / "temperatures.json").read_text()), layout=counter.layout)
+                temperatures=json.loads((folder / "temperatures.json").read_text(encoding="utf-8")), layout=counter.layout)
         else:
             module = importlib.import_module("jevpfn_sieve.letters.engine")
             self.engine = module.LettersEngine(str(folder), device="cuda:0", max_tokens=LIMIT)

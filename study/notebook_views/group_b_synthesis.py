@@ -36,9 +36,11 @@ from study.notebook_views.group_b import (
     predictor_handles,
     shade_rows,
 )
+from study.notebook_views.when_text_helps import PROPERTY_LABELS
 
 LADDER_GROUPS = ("decision", "decision+frozen", "frozen", "probe", "tar", "native")
 GROUP_TITLES = {"decision": "Decision features (median model)", "decision+frozen": "Decision + frozen",
+                "decision+tar": "Decision + TAR",
                 "frozen": "Frozen embeddings (per-column PCA32)", "probe": "Trained with labels",
                 "tar": "Trained with labels", "native": "Native-text systems (vs median no-text)"}
 SHORT = {"decision/per_column/median": "Per column", "decision/joint/median": "Joint",
@@ -401,32 +403,24 @@ def win_rate_matrix(pairwise, *, name, what):
 # --------------------------------------------------------- B6 and B5 summaries, compute
 
 
-PROPERTY_SHORT = {"log10_n_rows": "log10 rows", "n_text_fields": "text columns",
-                  "n_non_text_fields": "non-text columns", "n_classes": "classes",
-                  "log10_median_text_chars": "log10 median text length",
-                  "missing_text_share": "empty-text share", "repeated_text_share": "repeated-text share",
-                  "unseen_text_share": "unique row-text share", "free_text_share": "free-text column share",
-                  "decision_redundancy_r2": "decision redundancy (all rows)",
-                  "pilot_redundancy_r2": "decision redundancy (200-row pilot)"}
-
-
 def where_text_helps(shares, associations, *, name, what, representation="decision/both/median"):
-    """B6 summary: (a) Spearman rho of each label-free property with the headroom share gained,
-    over predictors; (b, c) the two prespecified rule inputs against the gain, per dataset."""
+    """B6 moderators across predictors and two example rule inputs against gain per dataset."""
     if shares is None or shares.empty:
         return
     assoc = None
     if associations is not None and not associations.empty and {"outcome", "task_family"} <= set(associations):
         assoc = associations[associations.representation.eq(representation)
                              & associations.task_family.eq("all") & associations.outcome.eq("headroom_share")]
-        assoc = assoc[assoc.property.isin(PROPERTY_SHORT)] if not assoc.empty else None
+        assoc = assoc[assoc.spearman_rho.notna()]
+    has_assoc = assoc is not None and not assoc.empty
     scatters = [c for c in ("log10_median_text_chars", "decision_redundancy_r2") if c in shares]
-    if (assoc is None or assoc.empty) and not scatters:
+    if not has_assoc and not scatters:
         return
     fig = plt.figure(figsize=(style.WIDTH_FULL, 3.4), layout="constrained")
-    grid = fig.add_gridspec(1, 1 + len(scatters), width_ratios=[1.45, *([1] * len(scatters))])
+    widths = ([1.45] if has_assoc else []) + [1] * len(scatters)
+    grid = fig.add_gridspec(1, len(widths), width_ratios=widths)
     letter = iter(LETTERS)
-    if assoc is not None and not assoc.empty:
+    if has_assoc:
         ax = fig.add_subplot(grid[0])
         stats = assoc.groupby("property").agg(rho=("spearman_rho", "median"), low=("spearman_rho", "min"),
                                               high=("spearman_rho", "max"), q=("q_value_bh", "min"))
@@ -439,7 +433,12 @@ def where_text_helps(shares, associations, *, name, what, representation="decisi
         ax.scatter(stats.rho[significant], y[significant], s=26, c=np.array(colors)[significant], zorder=3)
         ax.scatter(stats.rho[~significant], y[~significant], s=26, facecolors="white",
                    edgecolors=np.array(colors)[~significant], linewidths=0.9, zorder=3)
-        ax.set_yticks(y, [PROPERTY_SHORT.get(p, p) for p in stats.index], fontsize=6.5)
+        ax.set_yticks(y, [PROPERTY_LABELS.get(p, p.replace("_", " ")) for p in stats.index], fontsize=6.5)
+        if "role" in assoc:
+            primary = set(assoc.loc[assoc.role.eq("primary"), "property"])
+            for tick, prop in zip(ax.get_yticklabels(), stats.index):
+                if prop in primary:
+                    tick.set_fontweight("bold")
         ax.tick_params(axis="y", length=0)
         ax.axvline(0, color=style.MEDIAN_COLOR, lw=0.7)
         ax.set_xlim(-1, 1)
@@ -448,12 +447,10 @@ def where_text_helps(shares, associations, *, name, what, representation="decisi
         ax.set_xlabel("Spearman ρ with headroom share gained\n(dot: median over predictors; line: range)",
                       fontsize=7)
         ax.set_title(f"{next(letter)}  Dataset properties", loc="left", fontsize=8)
-    else:
-        next(letter)
-    labels = {"log10_median_text_chars": ("Median text length\n(characters, log scale)", True),
-              "decision_redundancy_r2": ("Decision redundancy\n(R² from non-text columns)", False)}
+    labels = {"log10_median_text_chars": ("Characters\n(log scale)", True),
+              "decision_redundancy_r2": ("R² from non-text\ncolumns", False)}
     for k, column in enumerate(scatters):
-        ax = fig.add_subplot(grid[1 + k], sharey=fig.axes[-1] if k else None)
+        ax = fig.add_subplot(grid[int(has_assoc) + k], sharey=fig.axes[-1] if k else None)
         colors = [style.TASK_COLORS[t] for t in shares.task_type]
         x = 10 ** shares[column] if labels[column][1] else shares[column]
         ax.vlines(x, shares.low, shares.high, colors=colors, lw=0.6, alpha=0.5)
@@ -465,26 +462,29 @@ def where_text_helps(shares, associations, *, name, what, representation="decisi
         ax.tick_params(labelsize=6.5)
         ax.set_xlabel(labels[column][0], fontsize=7)
         if k == 0:
-            ax.set_ylabel("Headroom share gained, median model\n(median over predictors; ↑ better)", fontsize=7)
+            ax.set_ylabel("Median headroom share gained", fontsize=7)
         else:
             ax.tick_params(axis="y", labelleft=False)
         ax.set_title(f"{next(letter)}  {'Text length' if labels[column][1] else 'Redundancy'}", loc="left",
                      fontsize=8)
     handles = layout.task_handles(marker=True)
-    if assoc is not None and not assoc.empty:
+    if has_assoc:
         handles += [Line2D([], [], ls="none", marker="o", ms=4, color=style.MEDIAN_COLOR, label="BH q ≤ 0.10"),
                     Line2D([], [], ls="none", marker="o", ms=4, mfc="white", mec=style.MEDIAN_COLOR,
-                           label="q > 0.10")]
+                           label="Other estimates")]
     fig.legend(handles=handles, loc="outside lower center", ncol=5, frameon=False, fontsize=7)
-    yield fig, name, (
-        f"{what} (B6, exploratory): (a) Spearman correlation across datasets between each label-free "
-        "dataset property and the share of the no-text headroom gained by the median decision model's "
-        "both-view features, one estimate per predictor (dot: median over the four predictors; line: "
-        "their range; filled when any predictor's Benjamini–Hochberg q ≤ 0.10 over the B6 property grid; "
-        "blue negative, red positive). (b, c) Per dataset, the same gain (median over predictors; line: "
-        "their range) against the two prespecified inputs of the leave-one-dataset-out rule: median text "
-        "length and decision redundancy (how well non-text columns predict the decision output); marker "
-        "colour gives the task. Associations, not causal effects.")
+    caption = [f"{what} (B6). Gain is the share of the no-text headroom recovered by the median "
+               "decision model's both-view features. Dots show medians across predictors and lines show their range."]
+    if has_assoc:
+        caption.append("Dataset properties show Spearman correlations with gain across datasets. "
+                       "Bold labels mark primary tests. A filled dot means at least one predictor has "
+                       "Benjamini–Hochberg q ≤ 0.10, adjusted separately for primary and exploratory tests. "
+                       "Baseline headroom uses test labels and divides the gain, so its correlation is descriptive.")
+    if scatters:
+        caption.append("Scatter plots compare gain with selected inputs to the leave-one-dataset-out rules. "
+                       "Text length is the median number of characters. Redundancy measures how well non-text "
+                       "columns predict decision outputs. Each point represents one dataset, coloured by task.")
+    yield fig, name, " ".join(caption)
 
 
 def labelled_data(curves, *, name, what, representations=None):
@@ -492,7 +492,13 @@ def labelled_data(curves, *, name, what, representations=None):
     extended curves, mean over the four predictors with the predictors' own pooled curves."""
     if curves is None or curves.empty:
         return
-    from study.notebook_views.group_b import SIZE_ARMS, _size_ticks, line_of, marker_of
+    from study.notebook_views.group_b import (
+        SIZE_ARMS,
+        SIZE_POOLING,
+        _size_ticks,
+        line_of,
+        marker_of,
+    )
 
     representations = representations or SIZE_ARMS
     data = curves[curves.representation.isin(representations)]
@@ -530,10 +536,9 @@ def labelled_data(curves, *, name, what, representations=None):
     yield fig, name, (
         f"{what} (B5): share of the same-size, same-draw no-text baseline's headroom gained, against "
         "the number of sampled labelled training rows (nested stratified subsamples; test rows "
-        "unchanged), pooled over all datasets of each curve with DerSimonian–Laird random effects "
-        "(five-fold means averaged over draws; draw variance as within-dataset variance) for the mean "
-        "over the four predictors (line, 95% interval: dark band) and the range of the predictors' own "
-        "pooled curves (faint band). (a) Main curve: every dataset at 128–2,048 rows; (b) extended curve: "
+        f"unchanged). {SIZE_POOLING} The line shows the mean over the four predictors. The dark band "
+        "gives its 95% interval. The faint band shows the range of the predictors' own "
+        "pooled curves. Panel (a) covers every dataset at 128–2,048 rows. Panel (b) covers only "
         "the datasets with at least 16,384 training rows in every fold, at every size. The decision line "
         "is the per-dataset median over the complete decision-model cohort (both view); frozen and "
         "classifier arms use E5-small per column. Both panels share one axis.")

@@ -11,8 +11,7 @@
 #SBATCH --output="output/A/A0/logs/%x_%j.log"
 #SBATCH --error="output/A/A0/logs/%x_%j.log"
 set -euo pipefail
-cd "${VSC_DATA:?}/DecisionLift"
-source scripts/storage_environment.sh
+source "${DECISIONLIFT_EXECUTION_ROOT:-${VSC_DATA:?}/DecisionLift}/scripts/slurm/_execution_checkout.sh"
 export DECISIONLIFT_RUNTIME_PROFILE=blackwell-cu130 DECISIONLIFT_PHASE=A0 DECISIONLIFT_STORAGE_MODE=a0_pilot
 export DECISIONLIFT_PROVIDER="${1:?Pass the qualified open-weight provider}"
 export DECISIONLIFT_CONDA_ENV="$DECISIONLIFT_PROVIDER"

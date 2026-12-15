@@ -118,35 +118,45 @@ class ResponseCache:
             return json.loads(row[0])
 
     def put(self, request: IntendedRequest, response: dict, *, kind: str = "mock") -> None:
-        self._validate_dataset(request)
-        self._validate_kind(request, kind)
-        encoded = canonical_json(response)
+        self.put_many([(request, response)], kind=kind)
+
+    def put_many(self, pairs, *, kind: str = "mock") -> None:
+        """Publish a validated inference batch and all of its origins in one transaction."""
+        rows = []
+        for request, response in pairs:
+            self._validate_dataset(request)
+            self._validate_kind(request, kind)
+            rows.append((request, canonical_json(response)))
+        if not rows:
+            return
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            existing = db.execute(
-                "SELECT response_json FROM responses WHERE request_key=? AND kind=?",
-                (request.cache_key, kind),
-            ).fetchone()
-            if existing and existing[0] != encoded:
-                raise ValueError("Refusing to replace an existing identical request's response.")
-            db.execute(
-                "INSERT OR IGNORE INTO responses VALUES (?,?,?,?,?,?)",
-                (
-                    request.cache_key,
-                    kind,
-                    request.payload_json,
-                    request.settings_json,
-                    encoded,
-                    datetime.now(UTC).isoformat(),
-                ),
-            )
-            self._trace(db, request, kind)
+            for request, encoded in rows:
+                existing = db.execute(
+                    "SELECT response_json FROM responses WHERE request_key=? AND kind=?",
+                    (request.cache_key, kind),
+                ).fetchone()
+                if existing and existing[0] != encoded:
+                    raise ValueError("Refusing to replace an existing identical request's response.")
+                if existing is None:
+                    db.execute(
+                        "INSERT INTO responses VALUES (?,?,?,?,?,?)",
+                        (
+                            request.cache_key,
+                            kind,
+                            request.payload_json,
+                            request.settings_json,
+                            encoded,
+                            datetime.now(UTC).isoformat(),
+                        ),
+                    )
+                self._trace(db, request, kind)
 
-    def get_many(self, requests, *, kind="verified_response") -> dict:
+    def get_many(self, requests, *, kind="verified_response", record_origins=False) -> dict:
         """Read a bounded batch without adding execution provenance during materialization.
 
-        Extraction records origins when writing/reusing responses. Feature artifacts
-        retain the complete row/request map separately; reading them is not a new call.
+        Extraction passes record_origins=True to record every reuse, including hits with
+        different provenance for the same key. Materialization remains read-only.
         """
         requests = list(requests)
         for request in requests:
@@ -165,6 +175,10 @@ class ResponseCache:
                         [kind, *batch],
                     )
                 )
+            if record_origins and found:
+                for request in requests:
+                    if request.cache_key in found:
+                        self._trace(db, request, kind)
         return found
 
     def record_failure(self, request, error):

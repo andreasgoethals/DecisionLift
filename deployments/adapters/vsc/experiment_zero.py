@@ -203,10 +203,13 @@ def run(site, *, execute=False, dataset_pilot=False, config="feature_creation/je
             from decisionlift.core.utils.config import load_yaml
 
             def submit(step):
+                from decisionlift.platform.vsc.scheduling import submission_command
+
+                step["submission_command"] = submission_command(step["command"])
                 step["status"] = "starting"
                 write_json(receipt, report)
                 try:
-                    result = subprocess.run(step["command"], cwd=paths.REPO_ROOT,
+                    result = subprocess.run(step["submission_command"], cwd=paths.REPO_ROOT,
                                             capture_output=True, text=True, check=True, timeout=60)
                 except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
                     step["submission_diagnostics"] = {

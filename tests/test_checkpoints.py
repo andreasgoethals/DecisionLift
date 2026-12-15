@@ -18,6 +18,18 @@ def test_staging_redirects_download_caches_and_detects_changed_weights(
     for name in ("HF_HOME", "HF_HUB_CACHE", "HF_XET_CACHE"):
         monkeypatch.setenv(name, "must-be-replaced")
     monkeypatch.delenv("SLURM_JOB_ID", raising=False)
+    with monkeypatch.context() as tiny_snapshot:
+        tiny_snapshot.setattr(checkpoints, "reference_manifest", lambda *_: None)
+        _stage_synthetic_liquid(monkeypatch)
+    marker = checkpoints.checkpoint_path("liquid") / "_JEVPFN_CHECKPOINT.json"
+    manifest = json.loads(marker.read_bytes())
+    manifest["files"] = checkpoints.checkpoint_files(marker.parent)
+    marker.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="independently verified"):
+        checkpoints.verify_checkpoint("liquid")
+
+
+def _stage_synthetic_liquid(monkeypatch):
     assets = ("tokenizer.json", "tokenizer_config.json", "chat_template.jinja")
     tokenizer = paths.tokenizer_dir("liquid")
     tokenizer.mkdir(parents=True)

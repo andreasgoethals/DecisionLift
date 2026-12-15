@@ -177,7 +177,7 @@ def _run(providers, *, execute=False, restart=False):
         paths.manifests_dir("0") / "container_setup" / "open_models_mindwell_b200.json"
     )
     runtime_profile = gpu_profile()["runtime_profile"]
-    previous = json.loads(receipt.read_text()) if (execute or restart) and receipt.exists() else None
+    previous = json.loads(receipt.read_text(encoding="utf-8")) if (execute or restart) and receipt.exists() else None
     replaced = None
     if restart:
         if previous is None:
@@ -225,7 +225,7 @@ def _run(providers, *, execute=False, restart=False):
     receipt.parent.mkdir(parents=True, exist_ok=True)
     paths.logs_dir("0").mkdir(parents=True, exist_ok=True)
     if previous:
-        saved = json.loads(receipt.read_text())
+        saved = json.loads(receipt.read_text(encoding="utf-8"))
         if saved["identity"] != identity:
             raise ValueError(
                 "Earlier setup belongs to different source/providers; review it, wait for idle jobs, then use --restart"
@@ -268,6 +268,9 @@ def _run(providers, *, execute=False, restart=False):
             command = ["sbatch", "--parsable", f"--clusters={step['cluster']}",
                        f"--account={load_yaml('0/scheduling')['account']}",
                        *step["flags"], "scripts/slurm/" + step["script"], *step["args"]]
+            from decisionlift.platform.vsc.scheduling import submission_command
+
+            command = submission_command(command)
             step.update(status="starting", command=command)
             save()
             result = subprocess.run(command, cwd=paths.REPO_ROOT, text=True,

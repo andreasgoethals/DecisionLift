@@ -34,6 +34,23 @@ REGRESSION_LABELS = {
 }
 
 
+def reverse_options(question: dict) -> None:
+    """Reverse display positions in a private copy of a choice question.
+
+    The task's c000, c001, ... definitions identify its fixed class_labels. Only
+    the displayed answers and their parallel descriptions have positional order.
+    """
+    if question["kind"] != "choice":
+        raise ValueError("Option order requires multiclass")
+    answers = question["allowed_answers"]
+    if "answer_descriptions" in question:
+        descriptions = question["answer_descriptions"]
+        if not isinstance(descriptions, list) or len(descriptions) != len(answers):
+            raise ValueError("Expected one description per displayed answer")
+        descriptions.reverse()
+    answers.reverse()
+
+
 def make_question(metadata: TaskMetadata, *, scores: list[int] | None = None) -> dict:
     target = canonical_json(metadata.target)
     if metadata.task_type == "binary_classification":

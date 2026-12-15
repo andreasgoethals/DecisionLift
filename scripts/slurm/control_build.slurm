@@ -10,6 +10,5 @@
 #SBATCH --output="output/general/0/logs/%x_%j.log"
 #SBATCH --error="output/general/0/logs/%x_%j.log"
 set -euo pipefail
-source "${VSC_DATA:?}/DecisionLift/scripts/storage_environment.sh"
-cd "${VSC_DATA:?}/DecisionLift"
+source "${DECISIONLIFT_EXECUTION_ROOT:-${VSC_DATA:?}/DecisionLift}/scripts/slurm/_execution_checkout.sh"
 bash scripts/build_control_container.sh

@@ -9,8 +9,12 @@
 #SBATCH --time=1-00:00:00
 #SBATCH --output="output/A/A1/logs/%x_%A_%a.log"
 set -euo pipefail
-cd "${SLURM_SUBMIT_DIR:?}"
-source scripts/storage_environment.sh
+if [[ -n "${DECISIONLIFT_EXECUTION_ROOT:-}" ]]; then
+    source "$DECISIONLIFT_EXECUTION_ROOT/scripts/slurm/_execution_checkout.sh"
+else
+    cd "${SLURM_SUBMIT_DIR:?}"
+    source scripts/storage_environment.sh
+fi
 export DECISIONLIFT_STAGING_ROOT="${DECISIONLIFT_DURABLE_ROOT:?}" DECISIONLIFT_CONDA_ENV=DecisionLift
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 source scripts/activate_conda.sh

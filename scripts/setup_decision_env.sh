@@ -1,5 +1,4 @@
 #!/bin/bash -l
-decisionlift_script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]//\\//}")" && pwd)"
 # Historical native environments. Current B200 setup uses setup_extractors and sealed images.
 set -euo pipefail
 DECISIONLIFT_SETUP_PROVIDER="${1:?Usage: bash scripts/setup_decision_env.sh cloudflare|intern|liquid|strands|perplexity|h2o|sii|kev|decision3|nimble}"
@@ -14,8 +13,7 @@ case "$DECISIONLIFT_SETUP_PROVIDER" in
     h2o|sii|kev|decision3|nimble) DECISIONLIFT_SETUP_EXTRA=decision-open ;;
     *) echo 'Unknown selected decision provider.' >&2; exit 2 ;;
 esac
-source "$decisionlift_script_dir/storage_environment.sh" || return 2 2>/dev/null || exit 2
-cd "${VSC_DATA:?}/DecisionLift"
+source "${DECISIONLIFT_EXECUTION_ROOT:-${VSC_DATA:?}/DecisionLift}/scripts/slurm/_execution_checkout.sh"
 export DECISIONLIFT_STAGING_ROOT="${DECISIONLIFT_STAGING_ROOT:-${DECISIONLIFT_PROJECT_ROOT:?Select the allocated durable PROJECT root}}"
 export DECISIONLIFT_CONDA_ENV=DecisionLift
 source scripts/activate_conda.sh
@@ -36,7 +34,7 @@ if [[ "$DECISIONLIFT_SETUP_PROVIDER" == perplexity ]]; then
     # Publisher requirements differ from other environments. Verify before installing.
     DECISIONLIFT_REQUIREMENTS="$DECISIONLIFT_STAGING_ROOT/DecisionLift/checkpoints/decision_models/perplexity/requirements.txt"
     # A fresh environment has no project dependencies yet: this check uses only stdlib.
-    "$DECISIONLIFT_PYTHON" -c 'import hashlib,json,sys; from pathlib import Path; p=Path(sys.argv[1]); m=json.loads((p.parent/"_JEVPFN_CHECKPOINT.json").read_text()); actual=hashlib.sha256(p.read_bytes()).hexdigest(); sys.exit(0 if actual==m["files"]["requirements.txt"] else "Publisher requirements changed")' "$DECISIONLIFT_REQUIREMENTS"
+    "$DECISIONLIFT_PYTHON" -c 'import hashlib,json,sys; from pathlib import Path; p=Path(sys.argv[1]); m=json.loads((p.parent/"_JEVPFN_CHECKPOINT.json").read_text(encoding="utf-8")); actual=hashlib.sha256(p.read_bytes()).hexdigest(); sys.exit(0 if actual==m["files"]["requirements.txt"] else "Publisher requirements changed")' "$DECISIONLIFT_REQUIREMENTS"
     "${DECISIONLIFT_PYTHON:?}" -m pip install 'torch==2.14.0' 'torchvision==0.29.0' --index-url https://download.pytorch.org/whl/cu126
     "$DECISIONLIFT_PYTHON" -m pip install -r "$DECISIONLIFT_REQUIREMENTS" -e '.[dev,token-audit]'
 else

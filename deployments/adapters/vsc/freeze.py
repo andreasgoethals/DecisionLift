@@ -70,6 +70,7 @@ def source_snapshot():
     files = {}
     for directory, suffixes in (
         ("decisionlift", {".py", ".yaml", ".json"}),  # Layout v6 framework (suites, schema).
+        ("deployments", {".py"}),
         ("study", {".py"}),
         ("src", {".py"}),  # The frozen tokenizers and their shim package.
         ("tests", {".py"}),

@@ -11,12 +11,12 @@
 #SBATCH --output="output/A/A2/logs/%x_%j.log"
 #SBATCH --error="output/A/A2/logs/%x_%j.log"
 set -euo pipefail
-cd "${VSC_DATA:?}/DecisionLift"
+source "${DECISIONLIFT_EXECUTION_ROOT:-${VSC_DATA:?}/DecisionLift}/scripts/slurm/_execution_checkout.sh"
 provider="${1:?Pass an open-weight provider}"
 dataset="${2:?Pass the dataset ID}"
 review="${3:?Pass the reviewed acceptance file}"
+if [[ "$review" == output/* ]]; then review="$decisionlift_main/$review"; fi
 [[ -r "$review" ]] || { echo 'The replay acceptance file is unreadable.' >&2; exit 2; }
-source scripts/storage_environment.sh
 export DECISIONLIFT_PHASE=A2 DECISIONLIFT_STORAGE_MODE=a2_replay DECISIONLIFT_PROVIDER="$provider" DECISIONLIFT_CONDA_ENV="$provider"
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 source scripts/slurm/_provider_memory.sh

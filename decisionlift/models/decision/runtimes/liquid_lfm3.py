@@ -22,7 +22,7 @@ from decisionlift.models.decision.runtimes import frozen_tokenizers
 from decisionlift.models.decision.runtimes.frozen_tokenizers import (
     ExactCounter as HistoricalCounter,
 )
-from decisionlift.models.decision.runtimes.registry import source_module
+from decisionlift.models.decision.runtimes.registry import publisher_import, source_module
 
 #: Declared implementation identity, carried by counter identities and response settings:
 #: the SHA-256 (LF) of this runtime as src/jev/liquid_lfm3.py at 60825a1. Moving or editing the
@@ -104,7 +104,7 @@ def stage_tokenizer():
             records[name] = dict(url=url, sha256=file_sha256(target), bytes=target.stat().st_size)
         manifest = dict(provider=PROVIDER, revision=PINS[PROVIDER], files=records)
         destination = folder / "manifest.json"
-        if destination.exists() and json.loads(destination.read_text()) != manifest:
+        if destination.exists() and json.loads(destination.read_text(encoding="utf-8")) != manifest:
             raise ValueError("Staged Liquid assets changed; preserve and review them")
         write_json(destination, manifest)
     print("liquid_lfm3: staged pinned tokenizer/source only; no weights", flush=True)
@@ -130,7 +130,7 @@ class Counter(HistoricalCounter):
             folder, local_files_only=True, trust_remote_code=False
         )
         self.tokenizer.model_max_length = sys.maxsize
-        config = json.loads((folder / "config.json").read_text())
+        config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
         for name, default in (
             ("d1_codes", 1),
             ("d1_numbers", False),
@@ -139,11 +139,12 @@ class Counter(HistoricalCounter):
         ):
             setattr(self.tokenizer, name, config.get(name, default))
         name = "jevpfn_liquid_lfm3_prompt"
-        package = types.ModuleType(name)
-        package.__path__ = [str(folder)]
-        sys.modules[name] = package
-        source_module(folder, "media.py", name + ".media")
-        self.renderer = source_module(folder, "prompt.py", name + ".prompt")
+        with publisher_import(name):
+            package = types.ModuleType(name)
+            package.__path__ = [str(folder)]
+            sys.modules[name] = package
+            source_module(folder, "media.py", name + ".media")
+            self.renderer = source_module(folder, "prompt.py", name + ".prompt")
         # Importing lfm3.py registers an exact answer lead in the real GPU runner.
         # The chat-template fallback can differ (e.g. an extra newline).
         self.lead = publisher_lead(folder, config["model_type"])

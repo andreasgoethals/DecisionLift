@@ -6,7 +6,7 @@ The study compares 16 open-weight decision models across 18 MulTaBench datasets.
 
 [MulTaBench](https://arxiv.org/abs/2605.10616) screened for tasks where combining frozen text features with structured columns improved on either source alone and target-aware adaptation improved on that combination. These datasets give the two evaluations a useful starting point. The text has demonstrated predictive value, but how much of that information survives in a decision model's answer is an empirical question. The selection limits generalisation to other tables.
 
-The [extractor registry](config/general/2_feature_creation/extractors.yaml) freezes checkpoint and base-model revisions for the study. The runtime verifies the exact files before inference. The [release index](results/decisionlift-v1/response-index.json) identifies the saved blocks and binds their metadata and numeric tables to checksums. [Load one block](results/README.md#reuse-a-feature-block) without weights or access to the inference service.
+The [extractor registry](config/general/2_feature_creation/extractors.yaml) freezes checkpoint and base-model revisions for the study. The runtime checks each reviewed model and any base weights against the [packaged file hashes](decisionlift/suites/weights.json) before inference. Use `decisionlift weights strands` to inspect a model without downloading it. The [release index](results/decisionlift-v1/response-index.json) identifies the saved blocks and binds their metadata and numeric tables to checksums. [Load one block](results/README.md#reuse-a-feature-block) without weights or access to the inference service.
 
 ## Install or explore
 
@@ -38,7 +38,7 @@ A fresh clone can verify record schemas, component revisions and the published i
 
 For a fresh inference check, `verify --plan-reexecution --suite decisionlift-v1` records its sample seed and held-out row IDs. Pass the same seed with `--seed` to repeat the selection. Use `--reexecute` in the qualified runtime to refit the original fold and compare its predictions by row ID. The full test batch is predicted before selecting the sample. Compact historical evidence can be supplied under `results/<suite>/artifacts/evidence/sha256/<digest>`.
 
-The paper compares gains separately for each predictor. The proposed public ranking would instead average gains across the selected predictors and give each dataset equal weight. Its relative gain excludes baselines above 0.98, where little headroom remains. The paired-gains table retains the raw differences. This proposal still needs independent review. Every axis reports coverage, including incomplete submissions.
+The paper compares gains separately for each predictor. The proposed public ranking would instead average gains across the selected predictors and give each dataset equal weight. For a baseline score of 0.80 and an augmented score of 0.82, the gain is 0.02 and the share of the remaining gap closed is 10%. Baselines above 0.98 contribute only raw differences. The paired-gains table retains the raw differences. The aggregate awaits approval. Behaviour and cost remain separate. Every axis reports coverage, including incomplete submissions.
 
 To prepare a portable copy from verified source stores, export both views and check them against the release index. The resulting tables omit raw text, outcomes and non-text predictors.
 
@@ -60,7 +60,8 @@ python -m decisionlift verify --suite decisionlift-v1 --responses results/decisi
 | [`decisionlift/evaluations`](decisionlift/evaluations) | `A/` (A1-A3), `B/` (B1-B6), `gates/` (0, A0, B0), `common/` (shared protocol). One `EVALUATION` per gate or experiment. |
 | [`decisionlift/results`](decisionlift/results) | Prediction artifacts, versioned score records, scoring, verification and aggregate tables. |
 | [`decisionlift/reporting`](decisionlift/reporting) | Public summary charts, the static site, shared figure style and notebook execution. |
-| [`decisionlift/platform`](decisionlift/platform/README.md) | Platform adapters behind `decisionlift.core.platform`: `local` (default), generic `slurm` and `vsc/` (the paper's deployment: Slurm, storage, containers, staging), selected by `DECISIONLIFT_PLATFORM` or a `decisionlift.platforms` entry point. |
+| [`decisionlift/platform`](decisionlift/platform/README.md) | Local execution, generic Slurm and the interface for other sites. |
+| [`deployments/adapters/vsc`](deployments/adapters/vsc) | The paper's VSC deployment. The package excludes the cluster implementation and job scripts. |
 | [`decisionlift/suites`](decisionlift/suites) | Named, versioned suites (`decisionlift-v1.yaml`). |
 | [`study/`](study/README.md) | This paper's audits, exports, analysis and notebook panels. It uses `decisionlift.api` and a short list of public modules; nothing in `decisionlift` imports it. |
 | [`config/`](config) | The paper's study configuration (rosters, experiment settings, layout registry). It is not part of the installed package. |
@@ -72,7 +73,7 @@ python -m decisionlift verify --suite decisionlift-v1 --responses results/decisi
 
 The wheel holds the framework only: its packaged suites, the score schema and plug-in defaults. Installed outside a checkout, `decisionlift list` and `decisionlift verify --records-only` work without `config/`. The suite's `release_identities` supply the evaluation versions and study-pinned recipe revisions. A step that needs study settings raises `StudyConfigurationMissing`. `tests/test_packaging.py` builds the package tree and checks it.
 
-Framework code never names a platform. Cluster-specific behaviour, such as storage roots, export allocations, job identities, path redaction and job submission, goes through the `decisionlift.core.platform` hooks that the selected adapter implements. Another cluster can use the generic `slurm` adapter or register its own; the [platform guide](decisionlift/platform/README.md) shows how, with VSC as the worked example. The boundary tests reject `decisionlift.platform.vsc` imports and cluster names outside `decisionlift/platform/`. The remaining reviewed exceptions are listed in the tests and may only shrink.
+Evaluations reach hardware through the platform interface. Cluster-specific behaviour, such as storage roots, export allocations, job identities, path redaction and job submission, goes through the `decisionlift.core.platform` hooks that the selected adapter implements. Another cluster can use the generic `slurm` adapter or register its own; the [platform guide](decisionlift/platform/README.md) shows how, with VSC as the worked example. Use `decisionlift check-platform mysite` to check a registered adapter without submitting jobs. The reference checkout preserves historical launcher names for reproducibility.
 
 The suite owns the decision-model cohorts. `paper`, the 16-model roster of this study and the suite default, keeps its recorded key `open_weight`, and that name stays accepted. `registered` selects every installed decision model by capability.
 
@@ -170,7 +171,7 @@ Each notebook opens with its research question. Each group has a synthesis noteb
 | Operational logs and receipts | `output/<group>/<folder>/{logs,manifests}/` |
 | Retained scientific records and compact exports | `output/<group>/<folder>/results/` |
 
-VSC uses DATA for Git and compact records, GPFS PROJECT for persistent inputs, sealed runtimes and results, and native scratch for temporary working stores. Large joins and model runs execute on VSC. Local notebooks render verified results. [Transfer and validation tools](decisionlift/platform/vsc/transfer.py)
+VSC uses DATA for Git and compact records, GPFS PROJECT for persistent inputs, sealed runtimes and results, and native scratch for temporary working stores. Large joins and model runs execute on VSC. Local notebooks render verified results. [Transfer and validation tools](deployments/adapters/vsc/transfer.py)
 
 ## Sources and citation
 

@@ -85,10 +85,11 @@ def assert_equal(name: str, original, rebuilt, results: list) -> None:
             pd.testing.assert_frame_equal(original, rebuilt, check_exact=True, check_dtype=False)
         elif isinstance(original, pd.Series):
             pd.testing.assert_series_equal(original, rebuilt, check_exact=True, check_dtype=False)
-        elif isinstance(original, float) and np.isnan(original):
-            assert isinstance(rebuilt, float) and np.isnan(rebuilt)
-        else:
-            assert original == rebuilt, f"{original!r} != {rebuilt!r}"
+        elif isinstance(original, (float, np.floating)) and np.isnan(original):
+            if not isinstance(rebuilt, (float, np.floating)) or not np.isnan(rebuilt):
+                raise AssertionError(f"{original!r} != {rebuilt!r}")
+        elif original != rebuilt:
+            raise AssertionError(f"{original!r} != {rebuilt!r}")
     except AssertionError as exc:
         results.append({"check": name, "equal": False, "detail": str(exc)[:2000]})
         return

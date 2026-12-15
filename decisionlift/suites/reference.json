@@ -1,0 +1,38 @@
+{
+  "REVIEW_ENTRYPOINTS": {
+    "0": "decisionlift.platform.vsc.experiment_zero",
+    "B0": "decisionlift.platform.vsc.preflight"
+  },
+  "IMPORTED_COPY_TAG": "__vsc_[0-9a-f]{12}",
+  "PATH_REDACTIONS": [
+    [
+      "/(?:vsc-hard-mounts/leuven-data|data/leuven)/\\d+/vsc\\d+(?=/|\\b)",
+      "$VSC_DATA"
+    ],
+    [
+      "/(?:gpfs1|lustre1)/project/(?:prj|stg)_\\d+(?=/|\\b)",
+      "$VSC_PROJECT"
+    ],
+    [
+      "/(?:gpfs1|lustre1)/scratch/\\d+/vsc\\d+(?=/|\\b)",
+      "$VSC_SCRATCH"
+    ]
+  ],
+  "receipts": {
+    "preflight": {
+      "execution_site": "vsc_compute_node"
+    },
+    "meaning_swap": {
+      "cluster": "mindwell",
+      "partition": "gpu_b200"
+    }
+  },
+  "limits": {
+    "cores_per_gpu": 24,
+    "host_mib_per_gpu": 194400,
+    "vram_bytes": 206158430208,
+    "cpu_node_cores": 192,
+    "cpu_mib_per_core": 4000,
+    "gpu_mib_per_core": 8000
+  }
+}

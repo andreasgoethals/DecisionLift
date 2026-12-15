@@ -204,7 +204,7 @@ def _tiers(tasks, max_tasks=1000):
 
 def write_plan(body):
     from decisionlift.platform.vsc.freeze import check_if_present
-    from decisionlift.platform.vsc.scheduling import project_export
+    from decisionlift.platform.vsc.scheduling import project_export, submission_command
 
     frozen = check_if_present()
     if not frozen["frozen"]:
@@ -304,7 +304,7 @@ def write_plan(body):
             "arms": sum(len(t["arms"]) for t in tier),
             "workers_per_task": sorted({t["workers"] for t in tier}),
             "resources": {**request, "cpus": cpus},
-            "submission_command": shlex.join(command),
+            "submission_command": shlex.join(submission_command(command)),
         })
     return {"submissions": submissions, "excluded_arms": body["excluded_arms"], "submitted": False}
 
@@ -442,12 +442,14 @@ def run_arms(body, task, worker=0):
 def execute(path, expected, index, worker=None):
     body, task = array_item(path, expected, index)
     threads = body["threads_per_worker"]
+    workers = task["workers"]
     if worker is not None:
+        if not 0 <= worker < workers:
+            raise ValueError("Invalid benchmark worker index")
         _pin_cores(threads, worker)
         if run_arms(body, task, worker):
             raise SystemExit(1)
         return
-    workers = task["workers"]
     if hasattr(os, "sched_getaffinity") and len(os.sched_getaffinity(0)) < threads * workers:
         raise RuntimeError("Benchmark task has too few allocated CPU cores for its worker plan")
     if workers == 1:
@@ -456,16 +458,29 @@ def execute(path, expected, index, worker=None):
         if run_arms(body, task):
             raise SystemExit(1)
         return
-    processes = [
-        subprocess.Popen(
-            [sys.executable, "-m", "decisionlift.platform.vsc.benchmark_jobs", "--run-manifest", str(path),
-             "--sha256", expected, "--index", str(index), "--worker", str(w)],
-            env=worker_environment(dict(os.environ), threads=threads, workers=workers, worker=w,
-                                   gpu=body["gpu"], devices=task.get("gpus", 1)),
-        )
-        for w in range(workers)
-    ]
-    codes = [p.wait() for p in processes]
+    processes = []
+    try:
+        for w in range(workers):
+            processes.append(subprocess.Popen(
+                [sys.executable, "-m", "decisionlift.platform.vsc.benchmark_jobs", "--run-manifest", str(path),
+                 "--sha256", expected, "--index", str(index), "--worker", str(w)],
+                env=worker_environment(dict(os.environ), threads=threads, workers=workers, worker=w,
+                                       gpu=body["gpu"], devices=task.get("gpus", 1)),
+            ))
+        codes = [p.wait() for p in processes]
+    except BaseException:
+        # A failed launch or interrupted wait must not leave a worker writing
+        # after the publisher takes its final snapshot and releases the lease.
+        for process in processes:
+            if process.poll() is None:
+                process.terminate()
+        for process in processes:
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+        raise
     if any(codes):
         raise SystemExit(1)
 

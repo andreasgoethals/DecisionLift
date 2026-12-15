@@ -7,7 +7,7 @@ decisionlift_activate_control() {
     local active="${DECISIONLIFT_DURABLE_ROOT:-${DECISIONLIFT_PROJECT_ROOT:-${VSC_PROJECT_ROOT:-${DECISIONLIFT_PROJECT_ROOT:?Select the allocated durable PROJECT root}}}}/DecisionLift/containers/control.active.json"
     local verification=()
     if [[ -f "$active" ]]; then verification=(--active "$active"); fi
-    /usr/bin/python3 -I decisionlift/platform/vsc/control_runtime.py verify "$image" "${verification[@]}" >/dev/null || return
+    /usr/bin/python3 -I deployments/adapters/vsc/control_runtime.py verify "$image" "${verification[@]}" >/dev/null || return
     if declare -F deactivate >/dev/null; then deactivate || return; fi
     unset VIRTUAL_ENV PYTHONHOME PYTHONPATH
     for control_variable in ${!CONDA_@} ${!_CONDA_@}; do unset "$control_variable"; done

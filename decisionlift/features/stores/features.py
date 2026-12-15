@@ -13,7 +13,7 @@ import json
 import sqlite3
 import time
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -24,7 +24,7 @@ from decisionlift.core.provenance import version_label, versions
 from decisionlift.core.registry import load_catalog, selected_entries
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.events import append_event
-from decisionlift.core.utils.serialization import digest, file_sha256, write_json
+from decisionlift.core.utils.serialization import canonical_json, digest, file_sha256, write_json
 from decisionlift.datasets.support.audit import audit_lock
 from decisionlift.features.questions.provider import MAPPING_VERSION, response_features
 from decisionlift.features.questions.requests import build_requests, text_groups
@@ -182,6 +182,9 @@ def _materialize_cached_block(
         )
     )
     groups = text_groups(metadata, mode)
+    # One version and provider pin for the whole block. Resolving a version reads YAML.
+    code_version = version_label("feature_creation")
+    encoded_settings = canonical_json(provider_settings) if provider_settings is not None else None
     transform = None
     if question_bank is not None:
         from decisionlift.features.questions.question_bank import compile_frozen_question
@@ -198,7 +201,7 @@ def _materialize_cached_block(
                     p,
                     cfg,
                     source=dataset.source,
-                    code_version=version_label("feature_creation"),
+                    code_version=code_version,
                 )
                 for p in range(position, min(position + 256, len(features)))
             }
@@ -206,12 +209,7 @@ def _materialize_cached_block(
                 requests_batch = {
                     p: [transform(r) for r in batch] for p, batch in requests_batch.items()
                 }
-            if provider_settings is not None:
-                from dataclasses import replace
-
-                from decisionlift.core.utils.serialization import canonical_json
-
-                encoded_settings = canonical_json(provider_settings)
+            if encoded_settings is not None:
                 requests_batch = {
                     p: [replace(r, settings_json=encoded_settings) for r in batch]
                     for p, batch in requests_batch.items()

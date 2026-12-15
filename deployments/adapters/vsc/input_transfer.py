@@ -101,7 +101,7 @@ def pack(destination):
             raise ValueError("Existing bundle belongs to another selection; choose a new name")
         if any(file_sha256(source_root / r["filename"]) != r["sha256"] for r in prior["files"]):
             raise FileExistsError("Inputs changed; choose a new bundle filename")
-        expected = destination.with_suffix(".zip.sha256").read_text().split()[0]
+        expected = destination.with_suffix(".zip.sha256").read_text(encoding="utf-8").split()[0]
         if file_sha256(destination) != expected:
             raise ValueError("Existing bundle checksum differs; preserve it and use a new name")
         return destination
@@ -142,7 +142,7 @@ def install(bundle, *, writers_stopped=False):
     else:
         require_idle_vsc()
     bundle = paths.require_project_output(Path(bundle))
-    expected = bundle.with_suffix(".zip.sha256").read_text().split()[0]
+    expected = bundle.with_suffix(".zip.sha256").read_text(encoding="utf-8").split()[0]
     if file_sha256(bundle) != expected:
         raise ValueError("Upload checksum mismatch; no inputs were replaced")
     root = paths.require_project_output(paths.decision_inputs_dir())

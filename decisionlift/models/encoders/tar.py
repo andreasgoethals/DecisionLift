@@ -44,7 +44,7 @@ def dimension() -> int:
 
 def upstream():
     """Check every copied byte before importing the isolated upstream namespace."""
-    receipt = json.loads((VENDOR / "SOURCE.json").read_text())
+    receipt = json.loads((VENDOR / "SOURCE.json").read_text(encoding="utf-8"))
     if receipt["commit"] != load_yaml("B3")["upstream_commit"]:
         raise ValueError("TAR source pin differs from its approved configuration")
     for name, checksum in receipt["files"].items():
@@ -68,7 +68,7 @@ def recipe(dataset, split, fold):
         "text_columns": list(dataset.metadata.text_columns),
         "training_column_order": sorted(dataset.metadata.text_columns),
         "task_type": dataset.metadata.task_type,
-        "upstream": json.loads((VENDOR / "SOURCE.json").read_text()),
+        "upstream": json.loads((VENDOR / "SOURCE.json").read_text(encoding="utf-8")),
         "checkpoint": {k: encoder_config(cfg["base_encoder"])[k] for k in ("model", "revision")},
         "adapter_source": ADAPTER_SOURCE,
     }
@@ -81,7 +81,7 @@ def rekey_manifest(folder, old_adapter_source, *, apply=False):
     file hashes are unchanged. The current value is the declared adapter source for the fitted bundles.
     """
     path = Path(folder) / "manifest.json"
-    body = json.loads(path.read_text())
+    body = json.loads(path.read_text(encoding="utf-8"))
     if body["artifact_id"] != digest({k: v for k, v in body.items() if k != "artifact_id"}):
         raise ValueError("TAR manifest checksum differs before re-keying")
     current = ADAPTER_SOURCE
@@ -106,7 +106,7 @@ def directory(dataset_id, fold):
 
 def read_bundle(dataset, split, fold):
     folder = directory(dataset.metadata.dataset_id, fold)
-    body = json.loads((folder / "manifest.json").read_text())
+    body = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     if body["recipe"] != recipe(dataset, split, fold) or body["status"] != "complete":
         raise ValueError("TAR bundle does not match this training partition")
     if body["artifact_id"] != digest({k: v for k, v in body.items() if k != "artifact_id"}):
@@ -188,7 +188,7 @@ def prepare(dataset, fold, *, execute=False):
         if not torch.cuda.is_available() or torch.cuda.device_count() != 1:
             raise RuntimeError("Expose exactly one CUDA GPU to the upstream Trainer")
         checkpoint = checkpoint_dir(encoder_config(cfg["base_encoder"]))
-        seal = json.loads((checkpoint / "_JEVPFN_EMBEDDING.json").read_text())
+        seal = json.loads((checkpoint / "_JEVPFN_EMBEDDING.json").read_text(encoding="utf-8"))
         from decisionlift.features.extraction.text_embeddings import _files
         if (seal["files"] != _files(checkpoint) or any(
             seal[k] != encoder_config(cfg["base_encoder"])[k] for k in ("model", "revision")

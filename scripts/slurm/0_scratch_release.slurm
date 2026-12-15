@@ -11,9 +11,8 @@
 #SBATCH --output="output/general/0/logs/%x_%j.log"
 #SBATCH --error="output/general/0/logs/%x_%j.log"
 set -euo pipefail
-source "${VSC_DATA:?}/DecisionLift/scripts/storage_environment.sh"
+source "${DECISIONLIFT_EXECUTION_ROOT:-${VSC_DATA:?}/DecisionLift}/scripts/slurm/_execution_checkout.sh"
 export DECISIONLIFT_PHASE=feature_creation
-cd "${VSC_DATA:?}/DecisionLift"
 export DECISIONLIFT_STAGING_ROOT="${DECISIONLIFT_DURABLE_ROOT:-${DECISIONLIFT_PROJECT_ROOT:-${VSC_PROJECT_ROOT:-${DECISIONLIFT_PROJECT_ROOT:?Select the allocated durable PROJECT root}}}}"
 export DECISIONLIFT_DURABLE_ROOT="$DECISIONLIFT_STAGING_ROOT"
 export DECISIONLIFT_RUNTIME_PROFILE=blackwell-cu130

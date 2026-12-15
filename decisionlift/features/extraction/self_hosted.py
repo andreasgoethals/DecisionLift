@@ -16,7 +16,7 @@ import sqlite3
 import sys
 import time
 from collections import deque
-from contextlib import closing
+from contextlib import ExitStack, closing, contextmanager
 from datetime import UTC, datetime
 from itertools import islice
 from uuid import uuid4
@@ -226,8 +226,15 @@ def cached_batches(cache, client, requests, size, *, continue_on_error=False, re
     iterator = iter(requests)
     while batch := list(islice(iterator, size)):
         pending = []
+        hits = (
+            cache.get_many(batch, kind="verified_response", record_origins=True)
+            if len(batch) > 1 else None
+        )
         for request in batch:
-            raw = cache.get(request, kind="verified_response")
+            raw = (
+                hits.get(request.cache_key)
+                if hits is not None else cache.get(request, kind="verified_response")
+            )
             if raw is not None:
                 response_features(request, raw)
                 _record_timing(timings, "cache_reuse", [request])
@@ -270,8 +277,7 @@ def cached_batches(cache, client, requests, size, *, continue_on_error=False, re
                 yield "completed"
             continue
         # A storage failure must stop, even in continue-on-model-error mode.
-        for request, raw in zip(pending, responses, strict=True):
-            cache.put(request, raw, kind="verified_response")
+        cache.put_many(zip(pending, responses, strict=True), kind="verified_response")
         _record_timing(timings, "decision_inference", pending, seconds=seconds, synced=synced)
         for _request in pending:
             yield "completed"
@@ -409,6 +415,19 @@ def pilot_numbers(source, counts, dataset_id):
     return numbers
 
 
+@contextmanager
+def prepared_token_cache(counter, counts_path):
+    """Keep the audited database attached read-only for exactly one inference run."""
+    if getattr(counter, "cache_db", None) is not None:
+        raise ValueError("The token counter already has a database attached")
+    with closing(sqlite3.connect(counts_path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        try:
+            counter.attach_cache(db)
+            yield
+        finally:
+            counter.attach_cache(None)
+
+
 def run(provider, *, execute=False, full=False, continue_on_error=False, retry_failed=False, dataset_id=None):
     if dataset_id is not None and not full:
         raise ValueError("Dataset partitioning is for accepted full extraction; pilots cover all datasets")
@@ -451,9 +470,6 @@ def run(provider, *, execute=False, full=False, continue_on_error=False, retry_f
         raise ValueError("Pilot exceeds its explicit request ceiling")
     # All cheap checks precede weight loading. GPU runtime is created once per job.
     client = SelfHostedClient(provider, allow_model_runs=True)
-    if catalog.prepares_tokens(provider):
-        # Keep this read-only connection alive for the job. Counts were checked before load.
-        client.counter.attach_cache(sqlite3.connect(counts_path.resolve().as_uri() + "?mode=ro", uri=True))
     if full:
         reviewed_acceptance(
             accepted_file,
@@ -501,7 +517,11 @@ def run(provider, *, execute=False, full=False, continue_on_error=False, retry_f
     write_json(manifest, summary)
     append_event(log, "started", run_id=run_id, provider=provider)
     schedule = locked_datasets(inputs, provider, timeout=cfg.get("dataset_lock_wait_seconds", 3600))
+    resources = ExitStack()
     try:
+        resources.callback(schedule.close)
+        if catalog.prepares_tokens(provider):
+            resources.enter_context(prepared_token_cache(client.counter, counts_path))
         for item in schedule:
             dataset_id = item["dataset_id"]
             source = paths.dataset_question_path(dataset_id)
@@ -565,7 +585,7 @@ def run(provider, *, execute=False, full=False, continue_on_error=False, retry_f
         append_event(log, "failed", error_type=type(exc).__name__)
         raise
     finally:
-        schedule.close()
+        resources.close()
         summary["timing"] = timings.write_summary()
         summary["peak_gpu_allocated_bytes"] = client.torch.cuda.max_memory_allocated()
         write_json(manifest, summary)

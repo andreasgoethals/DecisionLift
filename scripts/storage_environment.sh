@@ -6,7 +6,7 @@ if [[ -n "${DECISIONLIFT_DURABLE_ROOT:-${DECISIONLIFT_PROJECT_ROOT:-${VSC_PROJEC
     if [[ "$DECISIONLIFT_DURABLE_ROOT" == /gpfs*/project/* ]]; then export DECISIONLIFT_SHARED_IMMUTABLES=1; fi
     return 0
 fi
-decisionlift_storage_exports="$(/usr/bin/python3 -I "${BASH_SOURCE[0]%/*}/../decisionlift/platform/vsc/storage_config.py")" || return
+decisionlift_storage_exports="$(/usr/bin/python3 -I "${BASH_SOURCE[0]%/*}/../deployments/adapters/vsc/storage_config.py")" || return
 eval "$decisionlift_storage_exports"
 if [[ "$DECISIONLIFT_DURABLE_ROOT" == /gpfs*/project/* ]]; then export DECISIONLIFT_SHARED_IMMUTABLES=1; fi
 unset decisionlift_storage_exports

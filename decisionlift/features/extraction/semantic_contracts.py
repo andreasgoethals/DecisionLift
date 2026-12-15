@@ -13,6 +13,7 @@ from decisionlift.core.utils.serialization import canonical_json
 from decisionlift.features.extraction.self_hosted import cached_evaluate
 from decisionlift.features.questions.provider import response_features
 from decisionlift.features.questions.requests import IntendedRequest
+from decisionlift.features.questions.templates import reverse_options
 
 
 def probes(settings):
@@ -255,9 +256,7 @@ def real_robustness_probes(settings, inputs=None):
                     .replace("which value of", "which possible value of", 1)
                 )
             elif change == "option_order":
-                question["allowed_answers"].reverse()
-                if "answer_descriptions" in question:
-                    question["answer_descriptions"].reverse()
+                reverse_options(question)
             else:
                 texts = payload["state"]["text"]
                 column = next(

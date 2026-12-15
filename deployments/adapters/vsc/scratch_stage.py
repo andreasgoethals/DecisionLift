@@ -210,14 +210,14 @@ def _publish_stores(durable, work, *, periodic=False, dataset_id=None,
     if dataset_id is not None:
         dataset_id = paths.output_component(dataset_id)
     staged = (
-        json.loads((work / MARKER).read_text()).get("files", {}) if (work / MARKER).exists() else {}
+        json.loads((work / MARKER).read_text(encoding="utf-8")).get("files", {}) if (work / MARKER).exists() else {}
     )
     # Only staging and release own the exclusive workspace lease needed for
     # restart receipts. Dataset/periodic publishers retain their separate locks.
     progress_path = reject_links(work / PUBLICATION_PROGRESS)
     progress = {}
     if resume and progress_path.is_file():
-        prior = json.loads(progress_path.read_text())
+        prior = json.loads(progress_path.read_text(encoding="utf-8"))
         if prior["durable_root"] != str(durable):
             raise ValueError("Publication checkpoint belongs to another durable root")
         progress = prior["stores"]
@@ -593,7 +593,7 @@ def _stage_cutoff(work, relative):
     from datetime import UTC, datetime, timedelta
 
     marker = work / MARKER
-    data = json.loads(marker.read_text()) if marker.is_file() else {}
+    data = json.loads(marker.read_text(encoding="utf-8")) if marker.is_file() else {}
     rowids = data.get("staged_rowids", {}).get(relative.as_posix())
     if rowids is not None:
         return {"rowids": rowids}
@@ -879,7 +879,7 @@ def publish(runtime):
     if not (work / MARKER).is_file():
         raise ValueError("No staged B200 workspace; nothing can be published")
     with workspace_lease(work, shared=True):
-        marker = json.loads((work / MARKER).read_text())
+        marker = json.loads((work / MARKER).read_text(encoding="utf-8"))
         if marker["durable_root"] != str(durable) or marker["runtime"] != runtime:
             raise ValueError("Workspace publication destination differs from its stage receipt")
         counts = _publish(durable, work)
@@ -915,7 +915,7 @@ def stage(runtime, *, datasets=None):
     with capacity_lease(work), workspace_lease(work):
         previous = {}
         if (work / MARKER).exists():
-            previous = json.loads((work / MARKER).read_text())
+            previous = json.loads((work / MARKER).read_text(encoding="utf-8"))
             if previous.get("runtime") != runtime or previous.get("durable_root") != str(durable):
                 raise ValueError("Workspace publication destination differs from its stage receipt")
             if previous.get("status") != "staging":
@@ -1198,7 +1198,7 @@ def run(runtime, command):
     with workspace_lease(work, shared=True):
         # Read after acquiring the lease: a CPU restage can otherwise replace the
         # marker between validation and admission of this inference process.
-        marker = json.loads((work / MARKER).read_text())
+        marker = json.loads((work / MARKER).read_text(encoding="utf-8"))
         if (
             marker["runtime"] != runtime
             or marker["durable_root"] != str(durable)

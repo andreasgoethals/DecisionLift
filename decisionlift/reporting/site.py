@@ -38,6 +38,23 @@ def _records(frame: pd.DataFrame) -> list[dict]:
     return out
 
 
+def _a2_checks(summaries: dict) -> list[dict]:
+    """Keep inconclusive swaps and cross-run drift visible alongside ranked scores."""
+    data = summaries.get("per_dataset")
+    if data is None or data.empty:
+        return []
+    selected = data[(data.evaluation == "A2") & (data.status == "ok") & (
+        ((data.arm == "source") & data.metric.isin(
+            ["archive_checked", "archive_above_tolerance", "archive_max_difference", "archive_tolerance"]))
+        | ((data.arm == "meaning_swap") & (data.variant == "all_requests")
+           & data.metric.isin(["measured", "informative_requests"]))
+    )]
+    if selected.empty:
+        return []
+    table = selected.pivot(index=["component", "dataset"], columns="metric", values="value")
+    return _records(table.reset_index())
+
+
 def payload(summaries: dict, labels: dict) -> dict:
     sources = summaries["_sources"]
     components = sorted(set(summaries["leaderboard"].component) | set(summaries["behaviour"].component))
@@ -47,7 +64,8 @@ def payload(summaries: dict, labels: dict) -> dict:
         labels = {**defaults, **labels}
     return {"suite": sources["suite"], "suite_version": sources["suite_version"], "records": sources["records"],
             "headline": sources["headline"], "cost_metric": sources.get("cost_metric", "gpu_seconds_per_1000_requests"),
-            "dataset_count": len(sources.get("datasets", [])),
+            "dataset_count": len(sources.get("datasets", [])), "a2_checks": _a2_checks(summaries),
+            "confidence_levels": sources.get("confidence_levels", {}),
             "labels": {c: labels.get(c, c) for c in components},
             "colors": {c: style.decision_color(c) for c in components},
             "predictor_labels": dict(style.PREDICTOR_LABELS),
@@ -218,22 +236,31 @@ body { overflow-wrap:anywhere; }
 <main>
   <section id="leaderboard"><h2>Leaderboard</h2>
     <p class="muted" id="headline-info"></p>
-    <p class="muted">Primary utility measures the paired, headroom-normalised gain from adding decision features to the same predictor. Gains are averaged over the predictors selected for the headline score, then equally over datasets. Bars show 95% bootstrap intervals over datasets.</p>
+    <p class="muted">Primary utility measures the paired, headroom-normalised gain from adding decision features to the same predictor. Gains are averaged over the predictors selected for the headline score, then equally over datasets. Bars show bootstrap intervals over datasets.</p>
     <div class="plot" id="leaderboard-body"></div></section>
   <section id="profiles"><h2>Model profiles</h2>
     <div class="controls"><label>Model <select id="profile-model"></select></label></div>
     <p class="muted">The coloured dot marks the selected model. Grey dots show other models with complete coverage.
-      Lines show 95% bootstrap intervals across datasets when available.</p>
+      Lines show bootstrap intervals across datasets when available.</p>
     <details><summary>How to read the meaning-following rate</summary>
       <p id="validity-note">After we reverse the answer meanings, how often does the model move closer to the
       reversed answer than to its original answer? The rate includes only requests where that shift would be
       large enough to measure. A dataset with no such requests has an undefined rate. A model with incomplete
       coverage stays unranked on this axis.</p>
+      <p>For DecisionLift v1 the original answer and its reversal must differ by at least 0.10 in total
+      variation. Reversing a 50/50 answer leaves it unchanged. An 80/20 answer would become 20/80.
+      An inconclusive comparison carries no score.</p>
       <p>The companion ratio is one minus the total distance to the reversed answer divided by the total distance
       to the original answer. It can be negative when answers barely move.</p></details>
+    <details id="checks" hidden><summary id="check-count"></summary>
+      <p>These requests ran. A zero count means the original answers did not distinguish the two
+      meanings well enough to score them. A replay difference means the new original answered
+      differently from the archived original. Paired effects use the original from the same run.</p>
+      <div id="check-table" style="overflow:auto"></div>
+    </details>
     <div id="profile-body"></div>
     <h3>Paired differences</h3>
-    <p class="muted">Selected model minus each other model on the datasets both completed; 95% percentile bootstrap intervals over datasets with one seed shared by every pair.</p>
+    <p class="muted">Each difference subtracts the other model's score from the selected model's score. Within each measure, all pairs use the same bootstrap draws over datasets.</p>
     <div class="scroll" id="difference-body"></div></section>
   <section id="datasets"><h2>Per-dataset results</h2>
     <div class="controls"><label>Measure <select id="dataset-measure"></select></label></div>
@@ -380,7 +407,7 @@ function drawLeaderboard() {
   const measure = (name, key, digits) => ({name, value: r => r[key], display: r => fmt(r[key], digits)});
   sortableTable(body, rows, [
     {name: "Model", value: r => label(r.component)}, measure("Utility", "utility", 4),
-    {name: "95% interval", value: r => r.ci_low, hint: "Sort by lower confidence bound",
+    {name: +(100 * (D.confidence_levels?.utility ?? .95)).toPrecision(6) + "% interval", value: r => r.ci_low, hint: "Sort by lower confidence bound",
      display: r => `[${fmt(r.ci_low, 4)}, ${fmt(r.ci_high, 4)}]`},
     {name: "Datasets", value: r => r.datasets}, {name: "Verification", value: verification,
      hint: "Gate status: independently verified or self-reported"},
@@ -392,6 +419,10 @@ function drawLeaderboard() {
 
 // -- model profiles ----------------------------------------------------------------------
 function drawProfile() {
+  const confidence = key => {
+    const level = D.confidence_levels?.[key === "utility" ? "utility" : "behaviour"] ?? .95;
+    return +(100 * level).toPrecision(6) + "%";
+  };
   const body = document.getElementById("profile-body"); body.innerHTML = "";
   const model = document.getElementById("profile-model").value;
   const record = D.models.find(r => r.component === model);
@@ -417,8 +448,9 @@ function drawProfile() {
     const svg = el("svg", { viewBox: "0 0 " + W + " 32", role: "img", "aria-label": m.name }, plot);
     const vals = Object.entries(m.values).filter(([, value]) => Number.isFinite(value));
     const measured = vals.map(([, value]) => value);
-    const bounds = Object.fromEntries(D.behaviour.filter(r => r.axis === m.key && r.value !== null)
-      .map(r => [r.component, [r.ci_low, r.ci_high]]));
+    const intervals = m.key === "utility" ? D.leaderboard.filter(r => Number.isFinite(r.utility)) :
+      D.behaviour.filter(r => r.axis === m.key && Number.isFinite(r.value));
+    const bounds = Object.fromEntries(intervals.map(r => [r.component, [r.ci_low, r.ci_high]]));
     const domain = [...measured, ...Object.values(bounds).flat().filter(Number.isFinite)];
     const [lo, hi] = m.log ? [Math.min(...domain) / 1.3, Math.max(...domain) * 1.3] : extent(domain);
     const x = scale(lo, hi, left, W - right, m.log);
@@ -434,7 +466,7 @@ function drawProfile() {
       const rank = 1 + measured.filter(v => m.better === "higher" ? v > mine : v < mine).length;
       html("strong", fmt(mine, m.log ? 1 : 3) + " · rank " + rank + " of " + measured.length, stat);
       if (ci && ci.every(Number.isFinite))
-        html("span", "95% interval " + fmt(ci[0]) + " to " + fmt(ci[1]), stat, "muted");
+        html("span", confidence(m.key) + " interval " + fmt(ci[0]) + " to " + fmt(ci[1]), stat, "muted");
     } else {
       const part = D.behaviour.find(r => r.axis === m.key && r.component === model && r.status === "partial");
       html("strong", part && Number.isFinite(part.observed_value)
@@ -448,15 +480,18 @@ function drawProfile() {
   const diffBody = document.getElementById("difference-body"); diffBody.innerHTML = "";
   const diffs = (D.model_differences || []).filter(r => r.component_a === model || r.component_b === model).map(r => {
     const flip = r.component_b === model;
+    const reverse = value => Number.isFinite(value) ? -value : null;
     return { measure: r.measure, other: flip ? r.component_a : r.component_b, better: r.better, datasets: r.datasets,
-      difference: flip ? -r.difference : r.difference, low: flip ? -r.ci_high : r.ci_low, high: flip ? -r.ci_low : r.ci_high };
+      difference: flip ? reverse(r.difference) : r.difference,
+      low: flip ? reverse(r.ci_high) : r.ci_low, high: flip ? reverse(r.ci_low) : r.ci_high };
   });
   if (!diffs.length) note(diffBody, "No paired comparison: this model has no complete measurement shared with another model.");
   else sortableTable(diffBody, diffs, [
     {name: "Measure", value: r => MEASURES[r.measure] ? MEASURES[r.measure].name : r.measure},
     {name: "Other model", value: r => label(r.other)},
     {name: "Difference", value: r => r.difference, display: r => fmt(r.difference, 4)},
-    {name: "95% interval", value: r => r.low, display: r => `[${fmt(r.low, 4)}, ${fmt(r.high, 4)}]`},
+    {name: "Interval", value: r => r.low, display: r => Number.isFinite(r.low) && Number.isFinite(r.high)
+      ? `${confidence(r.measure)} [${fmt(r.low, 4)}, ${fmt(r.high, 4)}]` : "–"},
     {name: "Better", value: r => r.better}, {name: "Datasets", value: r => r.datasets}
   ], 0, true);
   const missing = Object.values(MEASURES).filter(m => !m.has).map(m => m.name);
@@ -585,6 +620,24 @@ document.getElementById("subtitle").textContent = D.suite + " · version " + D.s
   D.records + " records" + (D.dataset_count ? " · " + D.dataset_count + " datasets" : "");
 document.getElementById("behaviour-coverage").textContent = "Behaviour measured for " + measuredModels.size +
   " models." + (incomplete ? " The meaning-following rate has partial coverage for " + incomplete + "." : "");
+const inconclusive = D.a2_checks.filter(r => r.measured > 0 && r.informative_requests === 0);
+const drifted = D.a2_checks.filter(r => r.archive_above_tolerance > 0);
+if (inconclusive.length || drifted.length) {
+  document.getElementById("checks").hidden = false;
+  document.getElementById("check-count").textContent =
+    inconclusive.length + " inconclusive comparisons · " + drifted.length + " model–dataset pairs above replay tolerance";
+  const checks = html("table", undefined, document.getElementById("check-table"));
+  const header = html("tr", undefined, checks);
+  for (const field of ["Model", "Dataset", "Check", "Count", "Largest difference", "Tolerance"]) html("th", field, header);
+  for (const [rows, replay] of [[inconclusive, false], [drifted, true]]) {
+    for (const r of rows) {
+      const tr = html("tr", undefined, checks);
+      const count = replay ? r.archive_above_tolerance + " / " + r.archive_checked : "0 / " + r.measured;
+      for (const field of [label(r.component), r.dataset, replay ? "Above tolerance" : "Informative", count,
+          replay ? fmt(r.archive_max_difference, 5) : "–", replay ? fmt(r.archive_tolerance, 4) : "–"]) html("td", field, tr);
+    }
+  }
+}
 const reviewedUtility = D.leaderboard.filter(r => Number.isFinite(r.utility)).length;
 document.getElementById("utility-coverage").textContent = reviewedUtility
   ? "Complete utility scores for " + reviewedUtility + " models. See the leaderboard for review status."

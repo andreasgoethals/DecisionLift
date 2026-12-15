@@ -32,9 +32,6 @@ class BuildWithReferenceSources(build_py):
             destination = package / "_frozen" / "src" / "jev" / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             copy2(root / "src" / "jev" / name, destination)
-        runner = package / "platform" / "vsc" / "_scripts" / "framework_cell.slurm"
-        runner.parent.mkdir(parents=True, exist_ok=True)
-        copy2(root / "scripts" / "slurm" / runner.name, runner)
 
 
 setup(cmdclass={"build_py": BuildWithReferenceSources})

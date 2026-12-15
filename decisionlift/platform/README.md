@@ -10,10 +10,10 @@ The framework runs on any hardware through one interface, [`decisionlift.core.pl
 |---|---|
 | `local` | [`local.py`](local.py): one machine, outputs under the working directory (or `DECISIONLIFT_DURABLE_ROOT`), commands run as subprocesses |
 | `slurm` | [`slurm.py`](slurm.py): any Slurm cluster with a shared file system. Storage behaves as with `local`, and each cell is submitted with `sbatch --wrap`. `DECISIONLIFT_SLURM_ACCOUNT`, `_PARTITION` and `_CLUSTERS` set site defaults |
-| `vsc` | [`vsc/`](vsc): the KU Leuven VSC deployment used for the paper |
+| `vsc` | [Paper deployment](../../deployments/adapters/vsc) in the source checkout |
 | another name | an entry point of that name in the `decisionlift.platforms` group, else an importable module path |
 
-When the variable is unset, the VSC adapter is chosen if its environment is detected and `local` otherwise. `decisionlift run --component X` shows each missing cell with the submission the selected adapter would make. `--submit` hands the cells to that adapter's executor.
+An installed wheel defaults to `local`. The study checkout can detect VSC automatically. Its optional adapter search path is relative to the source package and never taken from the working directory of an installed wheel. `decisionlift run --component X` shows each missing cell with the submission the selected adapter would make. `--submit` hands the cells to that adapter's executor.
 
 ## The interface
 
@@ -40,21 +40,23 @@ The reference study retains the original gate launchers and the execution rules 
    ```
 
    Then set `DECISIONLIFT_PLATFORM=mysite`.
-4. Check the adapter with `tests/test_import_boundaries.py::test_every_platform_provides_every_benchmark_hook`, using your module, and with `tests/test_framework_portability.py`.
+4. Run `decisionlift check-platform mysite`. This checks required call signatures without executing the hooks. Then preview a real cell and test storage, job submission and recovery on the target system.
+
+A platform can be a module or an object implementing `decisionlift.api.Platform`. Register an instance when using a class. A site with ordinary shared storage can delegate to the generic Slurm adapter and override only its executor. Model plug-ins and site adapters register independently.
 
 ## Worked example: VSC
 
-[`vsc/__init__.py`](vsc/__init__.py) implements every hook for the KU Leuven deployment:
+[The study adapter](../../deployments/adapters/vsc/__init__.py) implements the KU Leuven deployment. Its files live outside the installable package. The checkout retains the `decisionlift.platform.vsc` import name for recorded jobs and scripts. [Reference metadata](../suites/reference.json) lets a reader validate historical receipts without importing the deployment.
 
 - Durable storage is GPFS PROJECT (`storage_config`), with DATA and native scratch beside it (`scratch_stage`).
 - `check_if_present` refuses to run unless the job uses its frozen execution-source worktree (`freeze`).
 - `validate_accelerator` rejects A100 allocations (`scheduling`).
 - `active_identity` returns the sealed container (`containers`).
-- `executor("batch")` returns [`cell_executor.SlurmExecutor`](vsc/cell_executor.py). It is the generic `sbatch` executor plus the Mindwell cell runner `scripts/slurm/framework_cell.slurm`.
+- `executor("batch")` returns [`cell_executor.SlurmExecutor`](../../deployments/adapters/vsc/cell_executor.py). It is the generic `sbatch` executor plus the Mindwell cell runner `scripts/slurm/framework_cell.slurm`.
 
 ## Building a decision runtime
 
-The [runtime recipe](vsc/runtime_profiles.py) resolves the registered model, package extra and exact torch and torchvision pairing. The wheel check and the image builder consume the same recipe. The selected checkout must contain the extra. A new model's token jobs depend on its image build and use that image. Existing models with archived token audits keep the original controller or model environment. Runtime activation verifies the container seal through the registry.
+The [runtime recipe](../../deployments/adapters/vsc/runtime_profiles.py) resolves the registered model, package extra and exact torch and torchvision pairing. The wheel check and the image builder consume the same recipe. The selected checkout must contain the extra. A new model's token jobs depend on its image build and use that image. Existing models with archived token audits keep the original controller or model environment. Runtime activation verifies the container seal through the registry.
 
 The build job checks the deployment status on the main checkout, then resolves the model, checkpoint and final seal from the selected execution checkout. An image build is a preparation step. Native contracts still determine whether the runtime can be used.
 

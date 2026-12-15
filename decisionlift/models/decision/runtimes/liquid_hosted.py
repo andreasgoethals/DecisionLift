@@ -307,6 +307,7 @@ def run(catalog=None, *, execute=False, full=False, dataset_ids=None, transport_
     from decisionlift.features.extraction.extraction import DatasetExtractor
     from decisionlift.features.extraction.hosted import pilot_input_numbers
     from decisionlift.features.extraction.prefix_pilot import ledger_total
+    from decisionlift.features.extraction.spending import campaign_committed
     from decisionlift.features.extraction.token_audit import selected_inputs
     from decisionlift.features.stores.cache import ResponseCache
     from decisionlift.features.stores.inputs import iter_prepared_inputs, prepared_request
@@ -357,7 +358,12 @@ def run(catalog=None, *, execute=False, full=False, dataset_ids=None, transport_
     validator = LiquidContextEnvelope(cand)
     client = None
     try:
-        with file_lock(paths.jev_cache_path("liquid_ultra_cache") / ".campaign.lock", timeout=1):
+        cache_folder = paths.jev_cache_path("liquid_ultra_cache")
+        with file_lock(cache_folder / ".campaign.lock", timeout=1):
+            # Include charges and unresolved reservations from *all* Liquid datasets,
+            # even if an earlier dataset no longer appears in the current allocation.
+            total_usage = campaign_committed(cache_folder)
+            ceiling = review["campaign_spending_limit_usd"]
             if transport_factory is None:
                 from decisionlift.core.registry import discover
 
@@ -369,9 +375,11 @@ def run(catalog=None, *, execute=False, full=False, dataset_ids=None, transport_
                 store = dataset_store(dataset_id)
                 with file_lock(store.with_suffix(".extraction.lock"), timeout=1):
                     cache = ResponseCache(store, dataset_id=dataset_id)
+                    other_usage = total_usage - ledger_total(cache.path)
                     extractor = DatasetExtractor(
                         cache, client, limits[dataset_id], gate=gate, validate_context=validator,
                         phase=phase, policy_revision_manifest=review.get("spending_policy_revision_manifest"),
+                        campaign_available_usd=ceiling - other_usage,
                         timings=timings,
                         log=paths.logs_dir(phase) / "extraction" / PROVIDER / f"{dataset_id}.log",
                     )
@@ -383,10 +391,12 @@ def run(catalog=None, *, execute=False, full=False, dataset_ids=None, transport_
                         prepared_request(r, settings=pinned, provenance={"dataset_id": dataset_id})
                         for r in records
                     )
+                    dataset_usage = ledger_total(cache.path)
+                    total_usage = other_usage + dataset_usage
                     report["datasets"].append({
                         "dataset_id": dataset_id, "input_set_id": item["input_set_id"],
                         "spending_policy_sha256": extractor.policy_sha256, "counts": counts,
-                        "ledger_usd": ledger_total(cache.path),
+                        "ledger_usd": dataset_usage, "campaign_committed_usd": total_usage,
                         "observed_response_models": extractor.observed_response_models(),
                     })
                     write_json(manifest, report)

@@ -668,7 +668,7 @@ def test_vsc_custom_cell_uses_sealed_cpu_wrapper_and_preserves_args(tmp_path, mo
     argv, resources = executor.SlurmExecutor().cell_job(
         ["/container/internal/python", "-m", "decisionlift", "--root", "/folder with spaces", "cell"], "example")
     assert argv[0].endswith("framework_cell.slurm")
-    assert argv[1:] == ["--root", "/folder with spaces", "cell"]
+    assert argv[1:] == [str(executor.paths.REPO_ROOT.resolve()), "--root", "/folder with spaces", "cell"]
     assert resources["job_name"] == "example" and resources["output"].endswith("%x_%j.log")
     assert not list(tmp_path.iterdir())
 

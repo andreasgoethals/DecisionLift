@@ -7,7 +7,7 @@ confirms the aggregate) declares:
   predictor's `baseline_arm` (identical text-availability flags, no decision block), as a share
   of the baseline's headroom, `(S_decision - S_baseline) / (1 - S_baseline)`, on five-fold means
   of the task's headline metric (ROC-AUC, macro one-vs-rest ROC-AUC or R²);
-* the prespecified predictor set. The paper uses the same five learners for every decision
+* the prespecified predictor set. The paper uses the same four learners for every decision
   model. Other suites may explicitly choose the exploratory structured-score selection rule;
 * the primary utility: the gain averaged over the strong predictors, then over datasets with
   equal weight, with a percentile bootstrap interval over datasets.
@@ -177,11 +177,14 @@ def predictor_matrix(gains: pd.DataFrame) -> pd.DataFrame:
 
 def rank_agreement(matrix: pd.DataFrame) -> pd.DataFrame:
     """Kendall tau-b between the model rankings of every pair of predictors."""
-    from scipy.stats import kendalltau
-
     columns = ["predictor_a", "predictor_b", "kendall_tau", "models"]
-    if matrix.empty:
+    if matrix.empty or matrix["predictor"].nunique() < 2:
         return pd.DataFrame(columns=columns)
+    try:
+        from scipy.stats import kendalltau
+    except ImportError as exc:
+        raise ImportError("Predictor rank comparisons require decisionlift[evaluation]") from exc
+
     wide = _wide(matrix, "gain", index="component")
     rows = []
     names = list(wide.columns)

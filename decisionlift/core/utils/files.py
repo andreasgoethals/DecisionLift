@@ -34,15 +34,26 @@ def atomic_text(path: Path, text: str) -> None:
     except PermissionError:
         # An external reader may temporarily block reading as well as replacement.
         pass
-    with tempfile.NamedTemporaryFile(
-        mode="w",
-        encoding="utf-8",
-        newline="",
-        dir=path.parent,
-        prefix=f".{path.name}.",
-        suffix=".pending",
-        delete=False,
-    ) as handle:
-        temporary = Path(handle.name)
-        handle.write(text)
-    atomic_replace(temporary, path)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".pending",
+            delete=False,
+        ) as handle:
+            temporary = Path(handle.name)
+            handle.write(text)
+        try:
+            atomic_replace(temporary, path)
+        except PermissionError:
+            # atomic_replace names this complete recovery copy for the caller.
+            temporary = None
+            raise
+    except BaseException:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+        raise

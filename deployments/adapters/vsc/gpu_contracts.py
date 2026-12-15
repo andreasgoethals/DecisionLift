@@ -13,7 +13,7 @@ import copy
 import os
 import sqlite3
 import time
-from contextlib import closing
+from contextlib import ExitStack, closing
 from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -31,6 +31,7 @@ from decisionlift.features.extraction.self_hosted import (
     cached_evaluate,
     inference_environment,
     locked_datasets,
+    prepared_token_cache,
     token_evidence,
 )
 from decisionlift.features.extraction.semantic_contracts import (
@@ -355,6 +356,7 @@ def run(provider, *, execute=False):
         "real_datasets": [],
     }
     client = metered = None
+    resources = ExitStack()
     from decisionlift.platform.vsc.evidence import current_identity
 
     report["validation_identity"] = current_identity()
@@ -371,7 +373,7 @@ def run(provider, *, execute=False):
         print(f"Loading pinned {provider} on the allocated GPU (offline)", flush=True)
         client = SelfHostedClient(provider, allow_model_runs=True)
         if provider in ADDED:
-            client.counter.attach_cache(sqlite3.connect(counts.resolve().as_uri() + "?mode=ro", uri=True))
+            resources.enter_context(prepared_token_cache(client.counter, counts))
         metered = MeasuredClient(client, cfg["max_live_requests"])
         report.update(
             settings=client.settings,
@@ -426,6 +428,7 @@ def run(provider, *, execute=False):
         append_event(log, "failed", error_type=type(exc).__name__)
         raise
     finally:
+        resources.close()
         report["finished_utc"] = datetime.now(UTC).isoformat()
         report["seconds"] = time.perf_counter() - started
         if metered:

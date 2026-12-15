@@ -5,6 +5,23 @@ import pytest
 from decisionlift.platform.vsc import scheduling
 
 
+def test_submission_binds_the_reviewed_plan_before_plain_all(monkeypatch, tmp_path):
+    from decisionlift.core.utils import paths
+
+    checkout = tmp_path / "space in release"
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
+    monkeypatch.setattr(paths, "REPO_ROOT", checkout)
+    flag = scheduling.project_export("/gpfs1/project/owner")
+    cmd = ["sbatch", "--parsable", flag + ",DECISIONLIFT_PUBLISH_DATASET=dataset", "script", "data path"]
+    actual = scheduling.submission_command(cmd)
+    assert actual[-5:] == ["sbatch", "--parsable", "--export=ALL", "script", "data path"]
+    assert actual[:4] == ["env", "DECISIONLIFT_DURABLE_ROOT=/gpfs1/project/owner",
+                          "DECISIONLIFT_PUBLISH_DATASET=dataset", f"DECISIONLIFT_EXECUTION_ROOT={checkout.resolve()}"]
+    assert cmd[2].startswith("--export=ALL,")
+    with pytest.raises(ValueError, match="Unexpected"):
+        scheduling.submission_command(["sbatch", flag + ",OTHER=x"])
+
+
 @pytest.mark.parametrize("variable", ["DECISIONLIFT_PROJECT_ROOT", "VSC_PROJECT_ROOT"])
 def test_project_override_reaches_every_submission_and_release(monkeypatch, variable):
     from decisionlift.platform.vsc.experiment_zero import steps

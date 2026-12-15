@@ -7,7 +7,9 @@ Use scp to download the resulting ZIP. An interrupted import can be repeated saf
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import shutil
 import tempfile
 import zipfile
@@ -39,44 +41,97 @@ def _safe_relative(value):
     return path
 
 
+def _output_files(output_root, *, include_token_counts):
+    """Stay out of detached source trees, transfers, and rebuildable audit shards."""
+    for group in sorted(paths.layout().top_level):
+        root = output_root / group
+        if root.is_symlink() or not root.exists():
+            continue
+        for directory, folders, names in root.walk(on_error=_raise_walk_error):
+            relative = directory.relative_to(output_root)
+            folders[:] = sorted(
+                name for name in folders
+                if ".incomplete_" not in name
+                and not (name == "shards" and "token_audit" in relative.parts)
+                and not (name == "token_audit" and not include_token_counts)
+                and not (name == "figures" and len(relative.parts) <= 2)
+            )
+            for name in sorted(names):
+                source = directory / name
+                if (name.startswith(".") or ".incomplete_" in name or source.suffix in {".lock", ".partial"}
+                        or name.endswith(("-wal", "-shm", "-journal")) or source.is_symlink()
+                        or not source.is_file()):
+                    continue
+                yield source
+
+
+def _raise_walk_error(error):
+    # A missing or unreadable results directory cannot silently count as exported.
+    raise error
+
+
+def _write_member(archive, source, name):
+    """Hash the exact bytes being archived, without another full read from GPFS."""
+    sha = hashlib.sha256()
+    before = source.stat()
+    info = zipfile.ZipInfo.from_file(source, name, strict_timestamps=False)
+    with source.open("rb") as src, archive.open(info, "w") as dst:
+        while block := src.read(1024 * 1024):
+            sha.update(block)
+            dst.write(block)
+    after = source.stat()
+    if (not os.path.samestat(before, after) or before.st_size != info.file_size
+            or before.st_mtime_ns != after.st_mtime_ns or before.st_size != after.st_size):
+        raise ValueError(f"Output changed during export: {source.name}")
+    return sha.hexdigest(), info.file_size
+
+
 def export_bundle(*, include_token_counts=True) -> Path:
     """Run after writers finish. Bundle is large, so it always lives on PROJECT on VSC."""
     if paths.on_cluster():
         from decisionlift.platform.vsc.preflight import storage_policy_failures
 
-        failures = storage_policy_failures()
+        failures = storage_policy_failures(os.environ.get("SLURM_CLUSTER_NAME"))
         if failures:
             raise ValueError("; ".join(failures))
     root = transfer_dir()
     root.mkdir(parents=True, exist_ok=True)
     bundle_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "_" + uuid4().hex[:8]
     destination = root / f"JEVPFN_{bundle_id}.zip"
-    partial = destination.with_suffix(".partial")
     records, seen = [], {}
     with tempfile.TemporaryDirectory(dir=root, prefix="snapshot_") as scratch:
+        # A failed export removes only its private archive and snapshots.
+        partial = Path(scratch) / destination.with_suffix(".partial").name
         with zipfile.ZipFile(
-            partial, "w", compression=zipfile.ZIP_STORED, allowZip64=True
+            partial, "x", compression=zipfile.ZIP_STORED, allowZip64=True
         ) as archive:
 
             def add(source, logical_path, kind):
                 _safe_relative(logical_path)
                 name = f"files/{len(records):06d}/{source.name}"
-                sha = file_sha256(source)
+                existing = None
                 if logical_path in seen:
-                    if seen[logical_path] == sha:
+                    existing = file_sha256(source)
+                    if seen[logical_path] == existing:
                         return
                     # Same relative path on the two tiers must not erase either copy.
                     p = PurePosixPath(logical_path)
-                    logical_path = str(p.with_name(f"{p.stem}__{sha[:12]}{p.suffix}"))
+                    logical_path = str(p.with_name(f"{p.stem}__{existing[:12]}{p.suffix}"))
+                    if logical_path in seen:
+                        if seen[logical_path] == existing:
+                            return
+                        raise ValueError("Conflicting versioned transfer path")
+                sha, size = _write_member(archive, source, name)
+                if existing and sha != existing:
+                    raise ValueError("Output changed between transfer tiers")
                 seen[logical_path] = sha
-                archive.write(source, name)
                 records.append(
                     {
                         "member": name,
                         "path": logical_path,
                         "kind": kind,
                         "sha256": sha,
-                        "bytes": source.stat().st_size,
+                        "bytes": size,
                     }
                 )
 
@@ -87,6 +142,7 @@ def export_bundle(*, include_token_counts=True) -> Path:
                 if source.stem != dataset_id:
                     raise ValueError("Dataset cache filename and identity differ")
                 add(copied, f"data/jev_cache/{source.name}", "cache")
+                copied.unlink()
             from decisionlift.features.extraction.text_embeddings import (
                 validate as validate_embeddings,
             )
@@ -98,37 +154,19 @@ def export_bundle(*, include_token_counts=True) -> Path:
                 if validate_embeddings(copied)["dataset_id"] != source.stem:
                     raise ValueError("Embedding cache filename and identity differ")
                 add(copied, f"data/text_embeddings/{relative.as_posix()}", "embedding_cache")
+                copied.unlink()
             for tier, output_root in enumerate(
                 dict.fromkeys([paths.large_outputs_dir(), paths.outputs_dir()])
             ):
-                for source in sorted(output_root.rglob("*")):
+                for source in _output_files(output_root, include_token_counts=include_token_counts):
                     relative = source.relative_to(output_root)
-                    if not source.is_file() or source.is_symlink():
-                        continue
-                    if any(".incomplete_" in part for part in relative.parts):
-                        continue  # Unpublished TAR work is retained remotely for diagnosis.
-                    if "token_audit" in relative.parts and "shards" in relative.parts:
-                        continue  # Rebuildable CPU restart files; merged counts are exported.
-                    if not include_token_counts and "token_audit" in relative.parts:
-                        continue  # Keep compact token receipts, omit reproducible count databases.
-                    # Operational phases and RQ scientific results; notebook intermediates stay local.
-                    # Every registry folder (config/structure.yaml) is a phase tree inside one
-                    # of the top-level groups (`general/0`, `B/B1`, ...).
-                    if not relative.parts or relative.parts[0] not in paths.layout().top_level:
-                        continue
-                    if (
-                        source.name.startswith(".")
-                        or source.suffix in {".lock", ".partial"}
-                        or source.name.endswith(("-wal", "-shm", "-journal"))
-                    ):
-                        continue
-                    copied = Path(scratch) / str(tier) / relative
-                    copied.parent.mkdir(parents=True, exist_ok=True)
+                    logical = f"{paths.OUTPUT_DIR_NAME}/{relative.as_posix()}"
                     if source.suffix == ".sqlite3":
-                        snapshot(source, copied)
+                        copied = snapshot(source, Path(scratch) / str(tier) / relative)
+                        add(copied, logical, "output")
+                        copied.unlink()
                     else:
-                        shutil.copyfile(source, copied)
-                    add(copied, f"{paths.OUTPUT_DIR_NAME}/{relative.as_posix()}", "output")
+                        add(source, logical, "output")
             manifest = {
                 "schema": "jevpfn.transfer.v1",
                 "bundle_id": bundle_id,
@@ -146,6 +184,8 @@ def export_bundle(*, include_token_counts=True) -> Path:
                 ],
             }
             archive.writestr("manifest.json", json.dumps(manifest, indent=2))
+        if destination.exists() or destination.is_symlink():
+            raise FileExistsError(destination)
         partial.rename(destination)
     write_json(
         paths.manifests_dir("0") / "transfers" / f"export_{bundle_id}.json",
@@ -174,9 +214,10 @@ def _publish_file(source, destination):
                 raise ValueError("Conflicting versioned output file")
             return "reused", destination
     destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_name(destination.name + ".partial")
-    shutil.copyfile(source, temporary)
-    temporary.replace(destination)
+    with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".import_") as scratch:
+        temporary = Path(scratch) / "output.partial"
+        shutil.copyfile(source, temporary)
+        temporary.replace(destination)
     return "added", destination
 
 
@@ -209,9 +250,7 @@ def _combine_token_reports(source, destination):
         },
         "imported_utc": datetime.now(UTC).isoformat(),
     }
-    temporary = destination.with_name(destination.name + ".partial")
-    write_json(temporary, combined)
-    temporary.replace(destination)
+    write_json(destination, combined)
 
 
 def import_bundle(bundle: Path) -> dict:

@@ -27,7 +27,7 @@ from decisionlift.models.decision.runtimes import frozen_tokenizers
 from decisionlift.models.decision.runtimes.frozen_tokenizers import (
     ExactCounter as HistoricalCounter,
 )
-from decisionlift.models.decision.runtimes.registry import source_module
+from decisionlift.models.decision.runtimes.registry import publisher_import, source_module
 
 #: Declared implementation identity, carried by counter identities and response settings:
 #: the SHA-256 (LF) of this runtime as src/jev/glide.py at 60825a1. Moving or editing the
@@ -196,11 +196,12 @@ class Runtime:
             if file_sha256(folder / name) != file_sha256(counter.folder / name):
                 raise ValueError("GLiDE inference source differs from the audited source")
         package_name = "jevpfn_pinned_glide"
-        package = types.ModuleType(package_name)
-        package.__path__ = [str(folder / "glide")]
-        sys.modules[package_name] = package
-        for name in ("prompt", "images", "model"):
-            module = source_module(folder, f"glide/{name}.py", f"{package_name}.{name}")
+        with publisher_import(package_name):
+            package = types.ModuleType(package_name)
+            package.__path__ = [str(folder / "glide")]
+            sys.modules[package_name] = package
+            for name in ("prompt", "images", "model"):
+                module = source_module(folder, f"glide/{name}.py", f"{package_name}.{name}")
         self.publisher = module
         self.counter = counter
         self.model = module.Glide.from_pretrained(

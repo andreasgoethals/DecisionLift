@@ -193,10 +193,10 @@ def test_migration_rebind_preserves_36_completed_jobs_and_all_encoder_partitions
     monkeypatch.setattr(freeze, "check_if_present", lambda: {"frozen": True, "source_sha256": "new"})
     monkeypatch.setattr(freeze, "runtime_pins", lambda: {})
     monkeypatch.setattr(freeze, "source_snapshot", lambda: {"files": {
-        "decisionlift/features/extraction/self_hosted.py": "same", "decisionlift/platform/vsc/preflight.py": "new native storage policy"}})
+        "decisionlift/features/extraction/self_hosted.py": "same", "deployments/adapters/vsc/preflight.py": "new native storage policy"}})
     previous = tmp_path / "previous.json"
     write_json(previous, {"frozen_receipt": {"files": {
-        "decisionlift/features/extraction/self_hosted.py": "same", "decisionlift/platform/vsc/preflight.py": "old Lustre storage policy"}}})
+        "decisionlift/features/extraction/self_hosted.py": "same", "deployments/adapters/vsc/preflight.py": "old Lustre storage policy"}}})
     original = feature_admission.plan()
     encoders = [s["name"] for s in original if s["name"].startswith("embeddings_")]
     expanded = feature_admission.partition_encoders(original, encoders)

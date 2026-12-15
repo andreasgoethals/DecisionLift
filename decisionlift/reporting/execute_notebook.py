@@ -14,6 +14,13 @@ from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.files import atomic_text
 
 
+def _redaction_account(root: Path):
+    """Redact the study account when present. Standalone notebooks need no study files."""
+    if (root / "config/general/0/scheduling.yaml").is_file():
+        return load_yaml("0/scheduling").get("account")
+    return None
+
+
 def portable_outputs(notebook, root, account):
     """Keep results and embedded figures readable outside the author's checkout."""
     replacements = {}
@@ -106,13 +113,13 @@ def execute(path: Path, *, root: Path, capture: Path, backup: Path, timeout: int
         extra_arguments=["--matplotlib=inline"],
     )
     threading.Thread(target=heartbeat, daemon=True).start()
-    failure = None
+    completed = False
     try:
         client.execute(cleanup_kc=True)
-    except BaseException as exc:
-        failure = exc
+        completed = True
     finally:
         stop.set()
+        portable_outputs(notebook, root, _redaction_account(root))
         streams = [
             o.get("text", "")
             for c in notebook.cells
@@ -121,7 +128,6 @@ def execute(path: Path, *, root: Path, capture: Path, backup: Path, timeout: int
             if o.output_type == "stream"
         ]
         atomic_text(capture, "".join(streams))
-        portable_outputs(notebook, root, load_yaml("0/scheduling")["account"])
         executed = nbformat.writes(notebook)
         # Never overwrite edits made by someone while a long notebook was running.
         if hashlib.sha256(path.read_bytes()).digest() != hashlib.sha256(original).digest():
@@ -133,11 +139,9 @@ def execute(path: Path, *, root: Path, capture: Path, backup: Path, timeout: int
         atomic_text(path, executed)
         progress(
             "saved executed outputs"
-            if failure is None
+            if completed
             else "saved partial outputs, including the error"
         )
-    if failure is not None:
-        raise failure
 
 
 def main():

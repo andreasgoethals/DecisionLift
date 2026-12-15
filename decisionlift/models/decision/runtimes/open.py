@@ -4,7 +4,6 @@ Clef uses the documented low-level forward pass to retain full probability preci
 its convenience API rounds to four decimals. Both reject overflow before inference.
 """
 
-import importlib.util
 import sys
 
 from decisionlift.core.registry import checkpoint_pins
@@ -18,15 +17,12 @@ IMPLEMENTATION_SHA256 = "5491865da56cfda36afe2d724609fcf9925387102db2d68e2cff8c4
 
 
 def _module(provider, folder, filename):
+    from decisionlift.models.decision.runtimes.registry import source_module
+
     source = folder / filename
     if file_sha256(source) != file_sha256(paths.tokenizer_dir(provider) / filename):
         raise ValueError("Inference source differs from the audited publisher renderer")
-    name = f"jevpfn_pinned_{provider}_runtime"
-    spec = importlib.util.spec_from_file_location(name, source)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
+    return source_module(folder, filename, f"jevpfn_pinned_{provider}_runtime")
 
 
 def probability_answer(question, probabilities):

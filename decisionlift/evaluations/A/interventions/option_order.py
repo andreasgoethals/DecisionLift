@@ -3,6 +3,8 @@
 from copy import deepcopy
 from dataclasses import dataclass
 
+from decisionlift.features.questions.templates import reverse_options
+
 
 @dataclass(frozen=True)
 class OptionOrder:
@@ -14,12 +16,7 @@ class OptionOrder:
 
     def transform(self, payload):
         payload = deepcopy(payload)
-        q = payload["question"]
-        if q["kind"] != "choice":
-            raise ValueError("Option order requires multiclass")
-        q["allowed_answers"].reverse()
-        if "answer_descriptions" in q:
-            q["answer_descriptions"].reverse()
+        reverse_options(payload["question"])
         return payload
 
     def align(self, probabilities):

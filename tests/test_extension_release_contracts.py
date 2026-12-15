@@ -110,6 +110,32 @@ def test_response_release_extends_one_model_without_rewriting_the_first(tmp_path
                                       dataset=SimpleNamespace(name="dataset"))) for name in ("first", "extra")]
     monkeypatch.setattr(store, "iter_records", lambda *a, **k: iter(records))
     response_release.export_suite(suite, tmp_path, out, tmp_path, components=["first"])
+    index = store.response_index_path("toy", tmp_path)
+    known_good = index.read_bytes()
+    # A contributor may have the tracked index but none of the first participant's files.
+    with sqlite3.connect(database) as db:
+        key = artifacts.sha256_bytes(b"extrajoint")
+        (raw,) = db.execute("SELECT manifest_json FROM feature_artifacts WHERE artifact_id=?", (key,)).fetchone()
+        for change in ("input", "labels", "row_ids"):
+            altered = json.loads(raw)
+            table, mapping = features, links
+            if change == "input":
+                altered["identity"]["data_identity"] = "another-dataset"
+            elif change == "labels":
+                altered["class_labels"] = ["second", "first"]
+            else:
+                table = pd.DataFrame({"row_id": ["other"], "p": [.35]}).to_parquet(index=False)
+                mapping = pd.DataFrame({"row_id": ["other"], "group": ["text"], "request_key": ["k"],
+                                        "status": ["ok"]}).to_parquet(index=False)
+                altered["sha256"] = {"features.parquet": artifacts.sha256_bytes(table),
+                                     "requests.parquet": artifacts.sha256_bytes(mapping)}
+            update = "UPDATE feature_artifacts SET manifest_json=?,features_parquet=?,requests_parquet=? WHERE artifact_id=?"
+            db.execute(update, (json.dumps(altered), table, mapping, key))
+            db.commit()
+            with pytest.raises(ValueError, match="dataset identity or class order"):
+                response_release.export_suite(suite, tmp_path, tmp_path / "contributor", tmp_path, components=["extra"])
+            assert index.read_bytes() == known_good
+        db.execute(update, (raw, features, links, key))
     before = {p: p.stat().st_mtime_ns for p in (out / "first").rglob("*.parquet")}
     document = response_release.export_suite(suite, tmp_path, out, tmp_path, components=["extra"])
     assert document["models"] == 2 and len(document["artifacts"]) == 4
@@ -144,6 +170,12 @@ def test_response_release_extends_one_model_without_rewriting_the_first(tmp_path
     block = response_release.load_features(target / "toy" / index.name, target / "toy/artifacts/responses",
                                            **selection, data_identity="d", row_ids=["r"])
     assert block.loc["r", "p"] == .35
+    from decisionlift.api import released_features
+
+    joined = released_features(**selection, root=target, suite="toy", row_ids=["r"], data_identity="d", revision="v1")
+    pd.testing.assert_frame_equal(joined, block)
+    with pytest.raises(ValueError, match="revision"):
+        released_features(**selection, root=target, suite="toy", revision="wrong")
     assert (published / index.name).read_bytes() == original
     assert not (published / "artifacts" / "responses" / "response-index.json").exists()
     assert not (published / "artifacts" / "responses" / "extra.tmp").exists()

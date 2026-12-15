@@ -85,7 +85,8 @@ def test_new_conda_container_cannot_inherit_host_environment_directory(tmp_path)
     assert (image / "miniforge/envs/env1").is_dir()
     assert list(host.iterdir()) == [host / "preserve"]
     source = (ROOT / "scripts/build_decision_container.sh").read_text()
-    assert '--pre-install "$DECISIONLIFT_BUILD_REPO/scripts/container_conda_pre_install.sh"' in source
+    assert '--pre-install "$DECISIONLIFT_PACKAGE_REPO/scripts/container_conda_pre_install.sh"' in source
+    assert '"$DECISIONLIFT_PRIVATE_WRAPPER" "$DECISIONLIFT_PACKAGE_REPO"' in source
 
 
 @pytest.mark.parametrize("provider", ["cloudflare", "future_adapter"])

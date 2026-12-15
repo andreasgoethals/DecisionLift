@@ -16,13 +16,9 @@ Previous score records live under `superseded/`. Locks stay outside the release.
 Select a component, dataset and view in the [index](decisionlift-v1/response-index.json). Copy its `folder` without renaming it under `artifacts/responses/`. That one directory and the trusted index are enough. No extraction service or model weights are needed.
 
 ```python
-from pathlib import Path
-from decisionlift.api import load_features
+from decisionlift.api import released_features
 
-release = Path("results/decisionlift-v1")
-block = load_features(
-    release / "response-index.json",
-    release / "artifacts/responses",
+block = released_features(
     component="cloudflare",
     dataset="BIN_TEXT_FAKE_JOB_POSTING",
     representation="joint",
@@ -35,7 +31,7 @@ print(study_inputs.shape, block.attrs["decisionlift"]["class_labels"])
 
 The reader returns the complete stored block. The primary study uses the probability columns selected above. Each binary request contributes one probability, each multiclass request one per class and each regression request nine probabilities on the ordered scale. Multiclass and regression blocks also retain confidence. Regression blocks retain the expected direction. These extra columns support diagnostics and stay outside the primary input view.
 
-When joining a verified dataset, pass `data_identity=dataset.source["data_identity"]` and `row_ids` with the complete original row IDs in the desired order. A reordered view must carry its original IDs. Row positions recreated after sorting cannot be validated by matching counts. The loader rejects different fingerprints, missing IDs and duplicates. Older indices without a metadata digest cannot establish a dataset fingerprint.
+When joining a verified dataset, pass `data_identity=dataset.source["data_identity"]` and `row_ids` with the complete original row IDs in the desired order. A reordered view must carry its original IDs. Row positions recreated after sorting cannot be validated by matching counts. The loader rejects different fingerprints, missing IDs and duplicates. Use `revision=` to require a specific model version. The current index binds the dataset fingerprint, typed class order and complete set of row IDs across participants. A mismatched block cannot replace that index. The lower-level `load_features` accepts explicit index and block directories. A legacy block without an authenticated metadata digest needs a new, reviewed export.
 
 A complete local release contains 576 blocks for 16 models, 18 datasets and two views. The combined view is assembled from the joint and per-column blocks. It requires no additional inference. To restore missing portable files from the exact stored artifacts in `data/decision_features/<dataset>.sqlite3`, run the following in a study checkout.
 
@@ -62,7 +58,9 @@ The storage adapter resolves the durable root. On VSC, use the project's GPFS PR
 | `checkpoints/predictors/` | Task-specific predictor checkpoints under the registered recipe |
 | `output/B/<phase>/results/evaluation/<dataset>.sqlite3` | Fold recipes, completion markers, metrics and prediction payloads |
 
-Stage weights once on a connected CPU host with `python -m decisionlift.features.extraction.checkpoints --provider NAME`. Add `--verify` for an offline check of installed files, base revision, tokenizer and runtime assets. The staging lock serialises concurrent requests. A sealed checkpoint is verified before reuse. Original adapter manifests pin the base by its exact revision and all file digests. New manifests also record its model name. A mismatched revision needs a separate versioned installation. Preserve the old checkpoint for any active or reproducible run. Hosted models pin their service version and need no local weights.
+The wheel includes a [small weight index](../decisionlift/suites/weights.json) for the 16 study models. Inspect a model with `decisionlift weights liquid`. Verify an existing local directory with `decisionlift weights liquid --verify /path/to/liquid`. For an adapter, also pass `--base /path/to/base`. These checks read every file without a network connection. Other participants can supply `--inventory trusted.json` from an independently trusted source. The registry still fixes the model and revision.
+
+Stage weights once on a connected CPU host with `python -m decisionlift.features.extraction.checkpoints --provider NAME`. Add `--verify` for an offline check of installed files, base revision, tokenizer and runtime assets. The staging lock serialises concurrent requests. A sealed checkpoint is verified before reuse. For study pins the actual file hashes must also match the independent packaged inventory. A wrong file and an equally wrong local marker cannot validate each other. Original adapter manifests pin the base by its exact revision and all file digests. New manifests also record its model name. A mismatched revision needs a separate versioned installation. Preserve the old checkpoint for any active or reproducible run. Hosted models pin their service version and need no local weights.
 
 Print the verified provenance for a single model with `python -m decisionlift.features.extraction.checkpoints --provider liquid --inventory`. This includes the repository, exact commit, every file digest, any base model and the available runtime and tokenizer revisions. New retrieval receipts record the UTC start and completion time, client version and possible Hub cache reuse. A verified cache hit leaves the receipt unchanged. A retrieval timestamp records local acquisition, which may reuse cached bytes. `verified_at` is the latest check. A missing historical acquisition date stays null. Keep multiple revisions under separate versioned component IDs. Never replace a pinned checkpoint in place.
 
@@ -194,4 +192,4 @@ A complete evidence release is a separate choice. Prepare approved prediction ce
 
 The [results workflow](../.github/workflows/results.yml) checks schemas, source commits, evidence and metric ranges. It independently rebuilds each suite's summary tables. A [separate check](../.github/workflows/result-ownership.yml) runs the base branch's ownership code with read-only access. It reads the pull request creator's numeric GitHub ID and examines Git changes without executing the contributor's code. A contributor can add a new component. An existing or reserved component needs a grant in [the base branch registry](../.github/result-owners.json), keyed by component name with an array of numeric account IDs. Only the repository owner can grant access, delete records or edit attestations.
 
-Require pull requests, up-to-date checks, code-owner review and both workflows in GitHub branch protection. The owner should review the data rights, source and verification report before merging a contribution. Rebuild the public summaries and create a fresh, versioned Hub release after a merge. A merge alone does not publish to the Hub.
+Require pull requests, up-to-date checks, code-owner review and both workflows in GitHub branch protection. The owner should review the data rights, source and verification report before merging a contribution. Rebuild the public summaries and create a fresh, versioned Hub release after a merge. A merge alone does not publish to the Hub. Full evidence staging copies only the content addresses referenced by current records. Private logs and superseded files stay out. Verify the derived data rights separately before uploading.

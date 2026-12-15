@@ -90,6 +90,39 @@ OPTIONAL_HOOKS = (
 )
 
 
+def check_platform(adapter=None) -> dict:
+    """Validate an adapter's callable interface without running a job or touching storage."""
+    from inspect import isclass, signature
+
+    from decisionlift.core.utils.paths import platform_registry
+
+    if isinstance(adapter, str):
+        adapter = platform_registry().resolve(adapter)
+    if adapter is None:
+        adapter = platform_module()
+    if isclass(adapter):
+        raise ValueError("Provide a platform module or an instance of the platform class")
+    failures = []
+    for name in HOOKS:
+        method = getattr(adapter, name, None)
+        contract = getattr(Platform, name)
+        if not callable(method) or getattr(method, "__func__", method) is contract:
+            failures.append(name)
+            continue
+        args = list(signature(contract).parameters.values())[1:]
+        try:
+            implementation = signature(method)
+            implementation.bind(*([None] * len(args)))
+            implementation.bind(*(None for arg in args if arg.default is arg.empty))
+        except (ValueError, TypeError):
+            failures.append(name)
+    if failures:
+        raise ValueError("Missing or incompatible platform hooks: " + ", ".join(failures))
+    return {"platform": getattr(adapter, "__name__", type(adapter).__name__),
+            "required": list(HOOKS),
+            "optional": [n for n in OPTIONAL_HOOKS if callable(getattr(adapter, n, None))]}
+
+
 def job_context() -> dict:
     """`{"cluster", "job_id"}` of the current scheduler job (both None when there is none)."""
     hook = getattr(platform_module(), "job_context", None)

@@ -204,6 +204,24 @@ def _bundle(tmp_path):
     return suite, published, checksums
 
 
+def test_full_bundle_never_exports_private_or_retired_artifacts(tmp_path):
+    from decisionlift.results import fetch
+
+    _bundle(tmp_path)
+    root = tmp_path / "local"
+    private = root / "toy/artifacts/evidence/unrelated.log"
+    private.write_bytes(b"private")
+    stale = artifacts.publish_evidence(private, root=root, suite="toy")
+    bundle = fetch.stage("toy", root, tmp_path / "public", artifacts=True)
+    assert not list(bundle.rglob(private.name)) and not any((bundle / key).exists() for key in stale)
+    assert fetch.bundle_problems(bundle, artifacts=True) == []
+    for path in ["evidence/log", "predictions/log", "responses/log"]:
+        member = bundle / "artifacts" / path
+        member.parent.mkdir(exist_ok=True)
+        member.write_bytes(b"unlisted")
+    assert sum("unreferenced artifact" in p for p in fetch.bundle_problems(bundle, artifacts=True)) == 3
+
+
 def test_fetch_verifies_and_installs_a_published_bundle(tmp_path):
     from decisionlift.results import fetch
 

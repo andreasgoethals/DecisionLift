@@ -32,6 +32,9 @@ PROPERTY_LABELS = {
     "unseen_text_share": "unique row-text share", "free_text_share": "free-text column share",
     "decision_redundancy_r2": "decision redundancy (all rows)",
     "pilot_redundancy_r2": "decision redundancy (200 rows/model)",
+    "baseline_headroom": "baseline headroom",
+    "a1_consensus_agreement": "A1 cross-model agreement",
+    "a1_mean_top_probability": "A1 mean top probability",
 }
 DIAGNOSTIC_LABELS = {"standalone_classification_auc": "Classification\nAUC",
                      "standalone_regression_spearman": "Regression\nSpearman ρ",
@@ -93,7 +96,7 @@ def within_dataset_relations(table):
 def headroom_and_associations(headroom, associations, *, name, what,
                               representation="decision/both/median"):
     """(a) Median-model gain against the baseline headroom per dataset, per task family;
-    (b) Spearman rho of each label-free property with that gain, per predictor (BH asterisks)."""
+    (b) Spearman rho of each moderator with that gain, per predictor (BH asterisks)."""
     if headroom is None or headroom.empty:
         return
     assoc = (associations[associations.representation.eq(representation) & associations.task_family.eq("all")
@@ -140,7 +143,7 @@ def headroom_and_associations(headroom, associations, *, name, what,
         ax.tick_params(length=0)
         for spine in ax.spines.values():
             spine.set_visible(False)
-        ax.set_title("c  Which label-free dataset properties track the headroom share gained?", loc="left",
+        ax.set_title("c  Which dataset properties track the headroom share gained?", loc="left",
                      fontsize=8)
         bar = fig.colorbar(image, ax=ax, shrink=0.8, pad=0.01)
         bar.set_label("Spearman ρ over datasets", fontsize=7)
@@ -154,9 +157,10 @@ def headroom_and_associations(headroom, associations, *, name, what,
         "is the ceiling where the gain closes all headroom. Classification and regression on separate "
         "axes."
         + (" (c) Each property's Spearman correlation with the share of headroom gained "
-           "across datasets for each predictor. Asterisks mark Benjamini–Hochberg q ≤ 0.10 across the "
-           "dataset-property grid, including the raw-gain correlations within each task family "
-           "(5,000 permutations)." if has_b else ""))
+           "across datasets for each predictor. Asterisks mark Benjamini–Hochberg q ≤ 0.10 after "
+           "separate adjustment for primary and exploratory tests (5,000 permutations). Baseline "
+           "headroom uses test labels and also divides the gain, so this association is descriptive."
+           if has_b else ""))
 
 
 def diagnostics_vs_usefulness(table, relations, *, name, what):
@@ -296,8 +300,10 @@ def lodo(predictions, summary, *, name, what):
         raise ValueError("Register new B6 rule inputs and predictors before plotting")
     short = {"pre_extraction": "Length only", "pilot": "+ Pilot",
              "label_free": "+ Agreement", "post_extraction": "+ All rows"}
-    fig = plt.figure(figsize=style.B6_RULE_SIZE, layout="constrained")
-    grid = fig.add_gridspec(2, len(sets), height_ratios=[1.0, 1.05])
+    has_regret = summary is not None and "regret" in summary and summary.regret.notna().any()
+    width, height = style.B6_RULE_SIZE
+    fig = plt.figure(figsize=(width, height if has_regret else height * .6), layout="constrained")
+    grid = fig.add_gridspec(2 if has_regret else 1, len(sets), height_ratios=[1, 1.05] if has_regret else [1])
     shared = None
     for j, input_set in enumerate(sets):
         ax = fig.add_subplot(grid[0, j], sharex=shared, sharey=shared)
@@ -318,7 +324,7 @@ def lodo(predictions, summary, *, name, what):
         else:
             ax.tick_params(labelleft=False)
         layout.light_grid(ax, axis="both")
-    if summary is not None and not summary.empty:
+    if has_regret:
         ax = fig.add_subplot(grid[1, :])
         labels = [INPUT_SETS[s] for s in sets] + ["Always use", "Never use"]
         models = [m for m in PREDICTORS if m in set(summary.model_id)]
@@ -328,7 +334,11 @@ def lodo(predictions, summary, *, name, what):
             if rows.empty:
                 continue
             values = [rows.regret.get(s, np.nan) for s in sets]
-            values += [rows.regret_always.iloc[0], rows.regret_never.iloc[0]]
+            for baseline in ("regret_always", "regret_never"):
+                valid = rows[baseline].dropna().to_numpy(float)
+                if len(valid) and not np.allclose(valid, valid[0]):
+                    raise ValueError(f"LODO rules for {model} disagree on {baseline} for the shared cohort")
+                values.append(valid[0] if len(valid) else np.nan)
             offset = (k - (len(models) - 1) / 2) * 0.19
             ax.scatter(values, np.arange(len(labels)) + offset, marker=MARKERS[model], s=12, facecolors="none",
                        edgecolors=style.PREDICTOR_INK, linewidths=0.6)
@@ -353,6 +363,7 @@ def lodo(predictions, summary, *, name, what):
         "standardised on the other datasets. Each rule uses text length alone or adds one measure. "
         "Redundancy uses 200 rows per model in the pilot or all rows after extraction. Agreement requires "
         "existing responses. The upper right and lower left quadrants give the correct decision about using text. "
-        "The bottom panel compares using features when predicted gain is positive with always or never using them. "
-        "Both gain and regret are fractions of the remaining headroom. Ranges give the rank correlation "
-        "p-values across predictors from 2,000 shuffles that refit the rule.")
+        + ("The bottom panel compares using features when predicted gain is positive with always or never using them. "
+           "Both gain and regret are fractions of the remaining headroom. Ranges give the rank correlation "
+           "p-values across predictors from 2,000 shuffles that refit the rule."
+           if has_regret else "Gains are fractions of the remaining headroom. Regret estimates are unavailable."))

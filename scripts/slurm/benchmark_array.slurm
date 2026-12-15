@@ -15,8 +15,6 @@ DECISIONLIFT_MANIFEST_HASH="${2:?Pass manifest hash}"
 export DECISIONLIFT_CONDA_ENV="${3:?Pass runtime}"
 export DECISIONLIFT_STAGING_ROOT="${4:?Pass native project allocation}"
 export DECISIONLIFT_PHASE="${5:?Pass output phase}"
-source scripts/slurm/_activate_env.sh
-# Periodic and final publication cover only this array item's dataset.
-DECISIONLIFT_PUBLISH_DATASET="$("$DECISIONLIFT_PYTHON" -m decisionlift.platform.vsc.benchmark_jobs --dataset-for-index --run-manifest "$DECISIONLIFT_MANIFEST" --sha256 "$DECISIONLIFT_MANIFEST_HASH" --index "${SLURM_ARRAY_TASK_ID:?}")"
-export DECISIONLIFT_PUBLISH_DATASET
+# Resolve the publication dataset while checking this job's frozen source.
+source scripts/slurm/_activate_env.sh --benchmark-array "$DECISIONLIFT_MANIFEST" "$DECISIONLIFT_MANIFEST_HASH" "${SLURM_ARRAY_TASK_ID:?}"
 decisionlift_run "${DECISIONLIFT_MONITOR_PYTHON:?}" -m decisionlift.platform.vsc.monitor --host-step -- "${decisionlift_host_model_env[@]}" "${DECISIONLIFT_PYTHON:?}" -m decisionlift.platform.vsc.benchmark_jobs --run-manifest "$DECISIONLIFT_MANIFEST" --sha256 "$DECISIONLIFT_MANIFEST_HASH" --index "${SLURM_ARRAY_TASK_ID:?}"

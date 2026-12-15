@@ -78,7 +78,7 @@ def environment_identity(file) -> str:
 
 
 #: Default paths whose changes `changed_since` reports.
-SOURCE_PATHS = ("decisionlift", "study", "src", "scripts", "config")
+SOURCE_PATHS = ("decisionlift", "deployments", "study", "src", "scripts", "config")
 
 
 def source_hash(path):

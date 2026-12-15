@@ -31,11 +31,10 @@ def with_family(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def decision_rows(gains: pd.DataFrame, *, family="decision") -> pd.DataFrame:
-    """Single-model decision rows (no median rows) with `mode` and `provider` columns."""
-    data = gains[gains.family.eq(family) & ~gains.representation.str.endswith("/median")].copy()
-    parts = data.representation.str.split("/")
-    data["mode"], data["provider"] = parts.str[1], parts.str[2]
-    return data
+    """Split at the final slash so a combined arm keeps its encoder in the mode."""
+    data = gains[gains.representation.str.startswith(f"{family}/") & ~gains.representation.str.endswith("/median")]
+    parts = data.representation.str.rsplit("/", n=1)
+    return data.assign(mode=parts.str[0].str.removeprefix(f"{family}/"), provider=parts.str[1])
 
 
 def _paper_predictors() -> tuple[str, ...]:
@@ -90,6 +89,25 @@ def _bootstrap(values, *, n_boot=N_BOOT, seed=SEED, statistic=np.mean):
     return dataset_bootstrap(values, statistic=statistic, resamples=n_boot, seed=seed)
 
 
+def _ranked_decisions(gains, roster, mode, outcome, *, shared=False):
+    """Rank complete finite rosters, optionally on a common dataset panel across predictors."""
+    if gains.empty:
+        return gains.copy()
+    roster = set(roster)
+    data = decision_rows(gains)
+    data = data[data["mode"].eq(mode) & data.provider.isin(roster)]
+    keys = ["dataset_id", "model_id"]
+    if data.duplicated([*keys, "provider"]).any():
+        raise ValueError("Duplicate decision-model gain within a dataset and predictor")
+    predictors = data.model_id.nunique()
+    data = data[np.isfinite(data[outcome].to_numpy(dtype=float, na_value=np.nan))]
+    complete = data.groupby(keys).provider.transform("nunique").eq(len(roster))
+    data = data[complete]
+    if shared:
+        data = data[data.groupby("dataset_id").model_id.transform("nunique").eq(predictors)]
+    return data.assign(rank=data.groupby(keys)[outcome].rank(ascending=False, method="average"))
+
+
 def model_ranks(gains: pd.DataFrame, *, roster, mode="both", outcome="raw_gain", n_boot=N_BOOT,
                 seed=SEED) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Rank of every decision model within each dataset (1 = largest gain).
@@ -98,16 +116,13 @@ def model_ranks(gains: pd.DataFrame, *, roster, mode="both", outcome="raw_gain",
     whole roster is present, then averaged over predictors. Returns (per dataset ranks, per
     model mean rank over datasets with a dataset-bootstrap 95% interval).
     """
-    data = decision_rows(gains)
-    data = data[data["mode"].eq(mode) & data.provider.isin(roster)]
+    data = _ranked_decisions(gains, roster, mode, outcome)
     if data.empty:
-        return pd.DataFrame(), pd.DataFrame()
-    complete = data.groupby(["dataset_id", "model_id"]).provider.transform("nunique").eq(len(set(roster)))
-    data = data[complete].copy()
-    data["rank"] = data.groupby(["dataset_id", "model_id"])[outcome].rank(ascending=False, method="average")
-    per = with_family(data).groupby(["dataset_id", "task_type", "task_family", "provider"],
-                                    as_index=False).agg(rank=("rank", "mean"),
-                                                        predictors=("model_id", "nunique"))
+        return (pd.DataFrame(columns=["dataset_id", "task_type", "task_family", "provider", "rank", "predictors"]),
+                pd.DataFrame(columns=["provider", "mean_rank", "median_rank", "rank_ci_low", "rank_ci_high", "datasets"]))
+    keys = ["dataset_id", "task_type", "task_family", "provider"]
+    per = with_family(data).groupby(keys, as_index=False, observed=True).agg(
+        rank=("rank", "mean"), predictors=("model_id", "nunique"))
     rows = []
     for provider, group in per.groupby("provider"):
         low, high = _bootstrap(group["rank"], n_boot=n_boot, seed=seed)
@@ -125,16 +140,9 @@ def predictor_rank_agreement(gains: pd.DataFrame, *, roster, mode="both", outcom
     """
     from scipy.stats import kendalltau
 
-    data = decision_rows(gains)
-    data = data[data["mode"].eq(mode) & data.provider.isin(roster)].copy()
+    data = _ranked_decisions(gains, roster, mode, outcome, shared=True)
     if data.empty:
         return pd.DataFrame(columns=["predictor_a", "predictor_b", "tau_b", "models", "datasets"])
-    complete = data.groupby(["dataset_id", "model_id"]).provider.transform("nunique").eq(len(set(roster)))
-    data = data[complete].copy()
-    data["rank"] = data.groupby(["dataset_id", "model_id"])[outcome].rank(ascending=False, method="average")
-    # Only datasets every predictor ranked, so all predictors rank on the same datasets.
-    shared = data.groupby("dataset_id").model_id.nunique()
-    data = data[data.dataset_id.isin(shared[shared.eq(data.model_id.nunique())].index)]
     table = data.pivot_table(index="provider", columns="model_id", values="rank", aggfunc="mean")
     rows = []
     for a in table.columns:
@@ -178,10 +186,10 @@ def fold_long(folds: pd.DataFrame) -> pd.DataFrame:
 def median_fold_scores(head: pd.DataFrame, *, roster, modes=MODES, family="decision") -> pd.DataFrame:
     """Fold-level score of the median decision model: per dataset x predictor x fold, the median
     over ALL roster models' fold scores (cells lacking any roster model are dropped)."""
-    data = head[head.representation.str.startswith(f"{family}/")].copy()
-    parts = data.representation.str.split("/")
-    data["mode"], data["provider"] = parts.str[1], parts.str[2]
-    data = data[data.provider.isin(roster) & data["mode"].isin(modes)]
+    data = decision_rows(head, family=family)
+    roster = set(roster)
+    keep_mode = data["mode"].isin(modes) | data["mode"].str.split("/").str[0].isin(modes)
+    data = data[data.provider.isin(roster) & keep_mode].copy()
     if data.empty:
         return data
     keys = ["dataset_id", "task_type", "model_id", "checkpoint_id", "split_id", "outer_fold", "mode"]
@@ -192,7 +200,7 @@ def median_fold_scores(head: pd.DataFrame, *, roster, modes=MODES, family="decis
         raise ValueError("Duplicate decision-model score within a fold")
     data["value"] = data.value.where(np.isfinite(data.value.to_numpy(float)))
     out = data.groupby(keys, as_index=False).agg(value=("value", "median"), models=("value", "count"))
-    out = out[out.models.eq(len(set(roster)))]
+    out = out[out.models.eq(len(roster))]
     out["representation"] = f"{family}/" + out["mode"] + "/median"
     return out.drop(columns=["mode", "models"])
 
@@ -310,12 +318,11 @@ def arm_widths(folds: pd.DataFrame, *, roster) -> pd.DataFrame:
     widths = widths.rename(columns={"value": "columns"})
     medians = []
     for family in group_b.DECISION_FAMILIES:
-        part = widths[widths.representation.str.startswith(f"{family}/")].copy()
+        part = decision_rows(widths, family=family)
         if part.empty:
             continue
-        bits = part.representation.str.split("/")
-        part = part[bits.str[2].isin(roster)]
-        part["representation"] = family + "/" + bits.str[1] + "/median"
+        part = part[part.provider.isin(roster)].copy()
+        part["representation"] = family + "/" + part["mode"] + "/median"
         grouped = part.groupby(["dataset_id", "representation"], as_index=False).agg(
             columns=("columns", "median"), providers=("columns", "count"))
         medians.append(grouped[grouped.providers.eq(len(roster))].drop(columns="providers"))
@@ -507,7 +514,8 @@ def size_draw_gains(head: pd.DataFrame, *, roster) -> pd.DataFrame:
 
 def size_curves(head: pd.DataFrame, *, roster, curves, representations, outcome="raw_gain",
                 by_family=True):
-    """B5 curves per task family: DerSimonian-Laird pooled gain over datasets per size, for each
+    """B5 curves per task family: pooled gain over datasets per size (equal weights when draw
+    variances are unavailable or zero, otherwise DerSimonian–Laird), for each
     predictor and for the mean over predictors (``model_id = "all"``: per dataset and draw the
     mean over the paper predictors, so its draw variance is that of the average). Each curve
     keeps one fixed dataset cohort (`data_efficiency.cohort_gains`). ``by_family=False`` pools
@@ -836,7 +844,8 @@ def normalized_view(head: pd.DataFrame, representations, *, roster, n_boot=N_BOO
     wanted = list(dict.fromkeys(representations))
     medians = []
     for family in group_b.DECISION_FAMILIES:
-        modes = [r.split("/")[1] for r in wanted if r.startswith(f"{family}/") and r.endswith("/median")]
+        modes = [r.removeprefix(f"{family}/").removesuffix("/median") for r in wanted
+                 if r.startswith(f"{family}/") and r.endswith("/median")]
         if modes:
             medians.append(median_fold_scores(head, roster=roster, modes=tuple(modes), family=family))
     fold = pd.concat([head, *medians], ignore_index=True)
@@ -879,12 +888,12 @@ def compute_costs(folds: pd.DataFrame, *, rows: dict | None = None, extraction: 
         out.loc[decision, cost] = provider[decision].map(lookup).to_numpy()
     medians = []
     for family in group_b.DECISION_FAMILIES:
-        part = out[out.representation.str.startswith(f"{family}/")].copy()
-        bits = part.representation.str.split("/")
-        part = part[bits.str[2].isin(roster)]
+        part = decision_rows(out, family=family)
+        part = part[part.provider.isin(roster)].copy()
         if part.empty:
             continue
-        part["representation"] = family + "/" + bits.str[1] + "/median"
+        part["representation"] = family + "/" + part["mode"] + "/median"
+        part = part.drop(columns=["mode", "provider"])
         groups = part.groupby("representation")
         medians.append(groups.median(numeric_only=True).where(groups.count().eq(len(roster))).reset_index())
     return pd.concat([out, *medians], ignore_index=True)

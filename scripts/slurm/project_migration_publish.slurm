@@ -11,8 +11,7 @@
 #SBATCH --output="output/general/2_feature_creation/manifests/storage_migration/publish_%j.log"
 #SBATCH --error="output/general/2_feature_creation/manifests/storage_migration/publish_%j.log"
 set -euo pipefail
-cd "${VSC_DATA:?}/DecisionLift"
-source scripts/storage_environment.sh
+source "${DECISIONLIFT_EXECUTION_ROOT:-${VSC_DATA:?}/DecisionLift}/scripts/slurm/_execution_checkout.sh"
 export DECISIONLIFT_STAGING_ROOT="$DECISIONLIFT_DURABLE_ROOT"
 export DECISIONLIFT_PHASE=feature_creation DECISIONLIFT_CONDA_ENV=DecisionLift DECISIONLIFT_RUNTIME_PROFILE=blackwell-cu130
 unset DECISIONLIFT_STORAGE_MODE DECISIONLIFT_SCRATCH_RUNTIME

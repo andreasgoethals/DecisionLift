@@ -123,7 +123,6 @@ def integration_test():
             "--partition=" + ("batch_graniterapids" if cluster == "mindwell" else "batch"),
             "--time=00:01:00",
             "--cpus-per-task=1",
-            "--mem=1000M",
             "--wrap=true",
         ],
         [
@@ -281,7 +280,7 @@ def activate(job_id):
                 report=json.loads(matches[0].read_text(encoding="utf-8")),
             )
         )
-    integration = json.loads(Path(reports[0]["path"]).read_text())
+    integration = json.loads(Path(reports[0]["path"]).read_text(encoding="utf-8"))
     if integration["container_id"] != manifest["container_id"]:
         raise ValueError("Control test belongs to another image")
     target = paths.checkpoints_dir().parent / "containers/control.active.json"

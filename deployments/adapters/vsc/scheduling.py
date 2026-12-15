@@ -8,13 +8,48 @@ from decisionlift.core.utils.config import load_yaml
 
 
 def project_export(root):
-    """Explicitly carry the durable root across Leuven's submission boundary."""
+    """Encode the root in the stored plan. submission_command binds it before sbatch."""
     root = str(root)
     path = PurePosixPath(root)
     if (not path.is_absolute() or ".." in path.parts or path.name in {"DecisionLift", "JEVPFN"}
             or any(c in root for c in (",", "\n", "\r"))):
         raise ValueError("PROJECT override must name an absolute allocated shared root")
     return f"--export=ALL,DECISIONLIFT_DURABLE_ROOT={root}"
+
+
+def submission_command(command):
+    """Turn a reviewed plan into an argv with explicit process overrides.
+
+    The site can try to reload the login environment for a comma-separated
+    export list. Use plain ALL, replacing inherited routing variables before
+    submission. Keep the original plan intact for receipt comparisons.
+    """
+    from decisionlift.core.utils import paths
+
+    if not command or command[0] != "sbatch":
+        return command
+    flags = list(command)
+    keys = ("DECISIONLIFT_DURABLE_ROOT", "DECISIONLIFT_EXECUTION_ROOT", "DECISIONLIFT_PUBLISH_DATASET")
+    values = {}
+    for i, flag in enumerate(flags[1:], 1):
+        if not flag.startswith("-"):
+            break
+        if not flag.startswith("--export=ALL,"):
+            continue
+        for assignment in flag.split(",")[1:]:
+            key, _, value = assignment.partition("=")
+            if key not in keys or key in values or not value or any(c in value for c in ("\r", "\n")):
+                raise ValueError(f"Unexpected or repeated submission variable {key!r}")
+            values[key] = value
+        flags[i] = "--export=ALL"
+    if not values:
+        return command
+    if paths.on_cluster():
+        checkout = str(paths.REPO_ROOT.resolve())
+        if values.setdefault("DECISIONLIFT_EXECUTION_ROOT", checkout) != checkout:
+            raise ValueError("Submission and reviewed execution checkout differ")
+    unset = [item for key in keys if key not in values for item in ("-u", key)]
+    return ["env", *unset, *(f"{key}={value}" for key, value in values.items()), *flags]
 
 
 def gpu_profile(name=None, *, runtime=None):

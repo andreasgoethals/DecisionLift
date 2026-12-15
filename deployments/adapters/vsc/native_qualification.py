@@ -58,7 +58,7 @@ def prepare(provider, canonical):
     if root == canonical or not root.is_relative_to(canonical / "qualification"):
         raise ValueError("Qualification must use an isolated PROJECT qualification subtree")
     source = canonical / "checkpoints/decision_models" / provider
-    receipt = json.loads((source / "_JEVPFN_DOWNLOAD.json").read_text())
+    receipt = json.loads((source / "_JEVPFN_DOWNLOAD.json").read_text(encoding="utf-8"))
     if (receipt.get("provider") != provider
             or (receipt.get("model"), receipt.get("revision")) != MODELS[provider]
             or receipt.get("status") != "downloaded_and_hashed_requires_native_0A"):
@@ -78,7 +78,7 @@ def prepare(provider, canonical):
         marker = dict(provider=provider, model=MODELS[provider][0],
                       revision=MODELS[provider][1], files=checkpoint_files(target))
         marker_path = target / "_JEVPFN_CHECKPOINT.json"
-        if marker_path.exists() and json.loads(marker_path.read_text()) != marker:
+        if marker_path.exists() and json.loads(marker_path.read_text(encoding="utf-8")) != marker:
             raise ValueError("Qualification checkpoint identity changed")
         write_json(marker_path, marker)
     return dict(provider=provider, qualification_root=str(root),

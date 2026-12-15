@@ -89,6 +89,8 @@ def interval_table(records) -> pd.DataFrame:
     rows = []
     for record in records:
         for config in record.configurations:
+            if config.status != "ok":
+                continue
             for metric, interval in config.ci.items():
                 if not isinstance(interval, dict) or not {"lower", "upper"} <= interval.keys():
                     continue
@@ -103,6 +105,10 @@ def _axis_values(per_dataset: pd.DataFrame, axis: dict) -> pd.DataFrame:
     part = per_dataset[(per_dataset.evaluation == axis["evaluation"]) & (per_dataset.arm == axis["arm"])
                        & (per_dataset.metric == axis["metric"]) & (per_dataset.kind == "decision")
                        & (per_dataset.dataset != store.ALL_DATASETS)]
+    # Collected records retain failed attempts for audit. Preselected metric frames may
+    # omit the status column altogether.
+    if "status" in part:
+        part = part[part.status.eq("ok")]
     variant = axis.get("feature_set")
     part = part[part.variant.isna()] if variant is None else part[part.variant == variant]
     return part[["component", "dataset", "value"]]
@@ -198,7 +204,8 @@ def model_differences(per_dataset: pd.DataFrame, gains: pd.DataFrame, strong: li
             for b in names[i + 1:]:
                 pair = values[[a, b]].dropna()
                 diff = (pair[a] - pair[b]).to_numpy(float)
-                low, high = bootstrap_interval(diff, resamples=resamples, seed=seed)
+                low, high = bootstrap_interval(diff, resamples=resamples, seed=seed,
+                                               level=float(interval.get("level", .95)))
                 rows.append({"measure": measure, "component_a": a, "component_b": b,
                              "difference": float(diff.mean()) if len(diff) else np.nan, "ci_low": low,
                              "ci_high": high, "datasets": len(diff), "better": better,
@@ -211,7 +218,8 @@ def cost_table(records, config: dict) -> pd.DataFrame:
     for record in records:
         if record.evaluation != config.get("evaluation") or record.dataset.name != store.ALL_DATASETS:
             continue
-        found = {c.arm: c for c in record.configurations}
+        # A failed run can still consume resources. Only publish rates for successful arms.
+        found = {c.arm: c for c in record.configurations if c.status == "ok"}
         compute = found.get(config.get("arm"))
         metrics = compute.metrics if compute else {}
         rows.append({"component": record.component.name, "kind": record.component.kind,
@@ -291,7 +299,7 @@ def site_per_dataset(per_dataset: pd.DataFrame, gains: pd.DataFrame, strong: lis
     parts = []
     for name, axis in (behaviour_cfg.get("axes") or {}).items():
         parts.append(_panel_values(per_dataset, axis, dataset_types).assign(measure=name))
-    if not gains.empty:
+    if not gains.empty and strong:
         matrix = gains.pivot(index=["component", "dataset"], columns="predictor", values="gain")
         strong_gains = matrix.reindex(columns=strong).dropna().mean(axis=1)
         parts.append(strong_gains.rename("value").reset_index().assign(measure="utility"))
@@ -387,6 +395,11 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
                "headline": {k: context[k] for k in ("status", "strong_predictors", "strong_predictor_rule",
                                                      "mean_kendall_tau")},
                "cost_metric": cost_metric, "metrics": HEADLINE_METRICS}
+    # Existing releases use the default 95% for both panels. Preserve their manifests.
+    levels = {label: float(section.get("interval", {}).get("level", .95))
+              for label, section in (("utility", suite.headline), ("behaviour", suite.behaviour))}
+    if any(level != .95 for level in levels.values()):
+        sources["confidence_levels"] = levels
     return {"records": record_table(items), "per_dataset": per_dataset, "leaderboard": leaderboard,
             "paired_gains": context["gains"], "metric_intervals": interval_table(records),
             "predictor_matrix": context["matrix"], "rank_agreement": context["rank_agreement"],

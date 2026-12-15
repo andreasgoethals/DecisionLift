@@ -14,7 +14,9 @@ import sys
 import types
 import urllib.request
 import zlib
+from contextlib import contextmanager
 from functools import lru_cache
+from threading import RLock
 from typing import Any
 
 from decisionlift.core.registry import checkpoint_pins
@@ -136,17 +138,42 @@ def stage_tokenizers(providers=SELF_HOSTED):
         print(f"{provider}: staged pinned tokenizer/source assets; no model weights", flush=True)
 
 
+_SOURCE_LOCK = RLock()
+
+
+@contextmanager
+def publisher_import(name):
+    """Keep immutable source trees clean and roll back a failed module or package load."""
+    with _SOURCE_LOCK:
+        prefix = name + "."
+        previous = {
+            key: module for key, module in sys.modules.copy().items()
+            if key == name or key.startswith(prefix)
+        }
+        old = sys.dont_write_bytecode
+        try:
+            sys.dont_write_bytecode = True
+            yield
+        except BaseException:
+            for key in tuple(sys.modules):
+                if key == name or key.startswith(prefix):
+                    sys.modules.pop(key, None)
+            sys.modules.update(previous)
+            raise
+        finally:
+            sys.dont_write_bytecode = old
+
+
 def source_module(folder, filename, name):
-    """Load an explicitly staged publisher module, never a library snapshot."""
-    spec = importlib.util.spec_from_file_location(name, folder / filename)
+    """Execute the audited publisher source directly, bypassing any stale bytecode."""
+    path = folder / filename
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Cannot load publisher source from {path}")
     module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    old = sys.dont_write_bytecode
-    try:
-        sys.dont_write_bytecode = True
-        spec.loader.exec_module(module)
-    finally:
-        sys.dont_write_bytecode = old
+    with publisher_import(name):
+        sys.modules[name] = module  # Needed for dataclass definitions and relative imports.
+        exec(compile(path.read_bytes(), str(path), "exec", dont_inherit=True), vars(module))
     return module
 
 
@@ -237,11 +264,12 @@ class ExtendedCounter:
             self.labels = json.loads((f / "decision_config.json").read_text(encoding="utf-8"))["codes"]
         elif p == "nimble":
             name = "jevpfn_nimble_schema"
-            package = types.ModuleType(name)
-            package.__path__ = [str(f)]
-            sys.modules[name] = package
-            for file in ("parallel_schema", "extended_schema", "serving_schema"):
-                self.renderer = source_module(f, file + ".py", name + "." + file)
+            with publisher_import(name):
+                package = types.ModuleType(name)
+                package.__path__ = [str(f)]
+                sys.modules[name] = package
+                for file in ("parallel_schema", "extended_schema", "serving_schema"):
+                    self.renderer = source_module(f, file + ".py", name + "." + file)
         elif p == "h2o":
             tree = ast.parse((f / "h2o_lightning_shim.py").read_text(encoding="utf-8"))
             constants = {}
@@ -312,8 +340,9 @@ class ExtendedCounter:
         return self._prepared(key)
 
     def _prepared(self, serialized):
-        key = digest(json.loads(serialized))
+        payload = json.loads(serialized)
         if self.cache_db is not None:
+            key = digest(payload)
             row = self.cache_db.execute(
                 "SELECT prepared_sha256,content FROM prepared_tokens WHERE payload_sha256=?", (key,)
             ).fetchone()
@@ -322,7 +351,7 @@ class ExtendedCounter:
                 if digest(value) != row[0]:
                     raise ValueError("Prepared-token cache checksum mismatch")
                 return value
-        value = self._prepare(json.loads(serialized))
+        value = self._prepare(payload)
         if self.cache_db is not None and self.cache_writable:
             self.cache_db.execute(
                 "INSERT INTO prepared_tokens VALUES (?,?,?)",

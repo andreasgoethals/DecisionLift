@@ -51,7 +51,7 @@ MAY_IMPORT = {
                   "evaluations.A", "evaluations.B", "evaluations.gates", "suites"},
     "platform": {"core", "datasets", "features", "models", "results", "evaluations.common",
                  "evaluations.gates"},
-    "root": {"core", "suites", "results", "reporting"},
+    "root": {"api", "core", "suites", "results", "reporting"},  # CLI uses the public weight reader.
 }
 #: Reviewed exceptions: (importing module or package, imported module or package).
 ALLOWED = {
@@ -90,10 +90,15 @@ def _modules(base=PACKAGE):
         if relative.startswith(FROZEN) or "__pycache__" in relative:
             continue
         yield relative, path
+    if base == PACKAGE:
+        # Test the same import names used by existing launchers in the checkout.
+        for relative, path in _modules(ROOT / "deployments/adapters"):
+            yield "platform/" + relative, path
 
 
 def _module_name(path) -> str:
-    return path.relative_to(ROOT).with_suffix("").as_posix().replace("/", ".").removesuffix(".__init__")
+    name = path.relative_to(ROOT).with_suffix("").as_posix().replace("/", ".").removesuffix(".__init__")
+    return name.replace("deployments.adapters.", "decisionlift.platform.")
 
 
 def _imports(path):
@@ -147,7 +152,7 @@ def _within(module: str, prefix: str) -> bool:
 
 
 def _is_module(name: str) -> bool:
-    relative = name.replace(".", "/")
+    relative = name.replace("decisionlift.platform.vsc", "deployments.adapters.vsc").replace(".", "/")
     return (ROOT / f"{relative}.py").is_file() or (ROOT / relative / "__init__.py").is_file()
 
 
@@ -324,7 +329,7 @@ def test_framework_code_reaches_vsc_only_through_the_platform_hooks():
 
 
 def test_only_the_frozen_tokenizer_shim_imports_src():
-    roots = [ROOT / "decisionlift", ROOT / "study", ROOT / "src", ROOT / "tests", ROOT / "scripts"]
+    roots = [ROOT / "decisionlift", ROOT / "deployments", ROOT / "study", ROOT / "src", ROOT / "tests", ROOT / "scripts"]
     bad = []
     for base in roots:
         for path in sorted(base.rglob("*.py")):

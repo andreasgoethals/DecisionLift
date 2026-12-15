@@ -73,6 +73,12 @@ class AccountCreditError(RuntimeError):
         return None
 
 
+def _positive_number(value):
+    """YAML booleans are never monetary amounts or account rates."""
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and math.isfinite(value) and value > 0)
+
+
 @dataclass(frozen=True)
 class ExtractionLimits:
     dataset_budget_usd: float
@@ -94,7 +100,7 @@ class ExtractionLimits:
             self.backoff_initial_seconds,
             self.backoff_max_seconds,
         )
-        if any(not math.isfinite(v) or v <= 0 for v in positive):
+        if not all(map(_positive_number, positive)):
             raise ValueError("Explicit positive budget, verified price and account rates required")
         if any(
             not isinstance(v, int) or isinstance(v, bool) or v < 1
@@ -108,17 +114,16 @@ def campaign_limits(cfg):
     review = cfg["live_extraction"]
     allocation = review["dataset_budget_allocations_usd"]
     ceiling = review["campaign_spending_limit_usd"]
-    if not allocation or ceiling is None or not math.isfinite(ceiling) or ceiling <= 0:
+    if not allocation or not _positive_number(ceiling):
         raise ValueError("An explicit campaign limit and dataset allocations are required")
-    if any(not math.isfinite(v) or v <= 0 for v in allocation.values()):
+    if not all(map(_positive_number, allocation.values())):
         raise ValueError("Each dataset allocation must be positive")
     if sum(allocation.values()) > ceiling + 1e-12:
         raise ValueError("Dataset allocations exceed the campaign spending limit")
     if review.get("owner_budget_eur") is not None:
         rate = review.get("usd_per_eur")
         euros = review["owner_budget_eur"]
-        if (not isinstance(rate, (int, float)) or not math.isfinite(rate) or rate <= 0
-                or not isinstance(euros, (int, float)) or not math.isfinite(euros) or euros <= 0
+        if (not _positive_number(rate) or not _positive_number(euros)
                 or not review.get("exchange_rate_evidence")):
             raise ValueError("Verify EUR-to-USD conversion before spending the owner's euro budget")
         if ceiling > euros * rate + 1e-12:

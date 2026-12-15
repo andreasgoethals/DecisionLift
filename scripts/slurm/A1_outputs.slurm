@@ -10,8 +10,7 @@
 #SBATCH --output="output/A/A1/logs/%x_%j.log"
 #SBATCH --error="output/A/A1/logs/%x_%j.log"
 set -euo pipefail
-cd "${VSC_DATA:?}/DecisionLift"
-source scripts/storage_environment.sh
+source "${DECISIONLIFT_EXECUTION_ROOT:-${VSC_DATA:?}/DecisionLift}/scripts/slurm/_execution_checkout.sh"
 export DECISIONLIFT_STAGING_ROOT="${DECISIONLIFT_DURABLE_ROOT:?}"
 export DECISIONLIFT_CONDA_ENV=DecisionLift PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1

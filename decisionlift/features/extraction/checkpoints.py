@@ -20,6 +20,8 @@ from decisionlift.features.catalog import (
     open_models,
     stage_tokenizers,
 )
+from decisionlift.features.weights import checkpoint_pins as _pins
+from decisionlift.features.weights import reference_manifest
 
 
 def checkpoint_path(provider):
@@ -73,16 +75,19 @@ def _validate_checkpoint(provider, folder, manifest, actual):
         for name in asset_urls(provider):
             if file_sha256(folder / name) != file_sha256(paths.tokenizer_dir(provider) / name):
                 raise ValueError("Runtime source differs from the audited provider assets")
+    # A self-consistent local marker is insufficient for release participants. Compare
+    # the file maps as legacy adapter seals omit the redundant name of the base.
+    reference = reference_manifest(provider, candidate)
+    if reference is not None and (
+        actual != reference["files"]
+        or manifest.get("base", {}).get("files") != reference.get("base", {}).get("files")
+    ):
+        raise ValueError(f"{provider}: files differ from the independently verified release weights")
     return folder, digest(manifest)
 
 
 def _receipts(provider, identity):
     return paths.checkpoints_dir("decision_model_receipts", paths.output_component(provider), identity)
-
-
-def _pins(candidate):
-    names = ("model", "revision", "base_model", "base_model_revision", "runtime_revision", "tokenizer_revision")
-    return {key: candidate[key] for key in names if key in candidate}
 
 
 def inventory(provider):
@@ -189,7 +194,20 @@ def _download(provider, candidate, folder):
                     if not link.is_file() or file_sha256(link) != file_sha256(file):
                         raise ValueError("Existing base checkpoint differs from the pinned source")
                 else:
-                    link.symlink_to(file.resolve())
+                    try:
+                        link.symlink_to(file.resolve())
+                    except OSError:
+                        # Windows accounts may lack symlink privileges. Prefer a hard
+                        # link, then a verified copy if the cache is on another volume.
+                        try:
+                            link.hardlink_to(file.resolve())
+                        except OSError:
+                            import shutil
+
+                            with file.open("rb") as src, link.open("xb") as dst:
+                                shutil.copyfileobj(src, dst, length=1024 * 1024)
+                            if file_sha256(link) != file_sha256(file):
+                                raise ValueError("Base checkpoint copy differs from its source") from None
         manifest["base"] = {
             "model": candidate["base_model"],
             "revision": candidate["base_model_revision"],

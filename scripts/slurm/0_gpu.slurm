@@ -11,11 +11,10 @@
 #SBATCH --output="output/general/0/logs/%x_%j.log"
 #SBATCH --error="output/general/0/logs/%x_%j.log"
 set -euo pipefail
-source "${VSC_DATA:?}/DecisionLift/scripts/storage_environment.sh"
+source "${DECISIONLIFT_EXECUTION_ROOT:-${VSC_DATA:?}/DecisionLift}/scripts/slurm/_execution_checkout.sh"
 export DECISIONLIFT_PHASE=0
 export DECISIONLIFT_CONDA_ENV="${1:?Usage: sbatch script.slurm ENV_PREFIX [PROJECT_ROOT]}"
 export DECISIONLIFT_STAGING_ROOT="${2:-${DECISIONLIFT_DURABLE_ROOT:-${DECISIONLIFT_PROJECT_ROOT:-${VSC_PROJECT_ROOT:-${DECISIONLIFT_PROJECT_ROOT:?Select the allocated durable PROJECT root}}}}}"
-cd "${VSC_DATA:?}/DecisionLift"
 source scripts/slurm/_activate_env.sh
 decisionlift_run python -m decisionlift.platform.vsc.preflight --gpu
 echo 'GPU/import preflight finished; no model weights loaded and no modelling experiment run.'

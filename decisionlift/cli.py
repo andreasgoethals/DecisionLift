@@ -118,6 +118,26 @@ def _check_model(args) -> int:
     return 0
 
 
+def _check_platform(args) -> int:
+    from decisionlift.api import check_platform
+
+    print(json.dumps(check_platform(args.name), sort_keys=True))
+    return 0
+
+
+def _weights(args) -> int:
+    from decisionlift.api import verify_weights, weight_inventory
+
+    if args.base and not args.verify:
+        raise SystemExit("--base requires --verify")
+    if args.verify:
+        doc = verify_weights(args.name, args.verify, base=args.base, inventory=args.inventory)
+    else:
+        doc = weight_inventory(args.name, inventory=args.inventory)
+    print(json.dumps(doc, sort_keys=True))
+    return 0
+
+
 def _hosted(args) -> int:
     backend = registry.discover("hosted").get(args.provider)
     if backend is None:
@@ -563,7 +583,7 @@ def _fetch(args) -> int:
     else:
         count = fetch.fetch(suite, Path(args.root), artifacts=args.artifacts, revision=args.revision, repo=args.repo,
                             force=args.force)
-    print(f"{count} verified files of {suite.name} installed under {Path(args.root) / suite.name}")
+    print(f"{count} verified files of {suite.name} present under {Path(args.root) / suite.name} (including unchanged files)")
     return 0
 
 
@@ -767,6 +787,15 @@ def parser() -> argparse.ArgumentParser:
     p = commands.add_parser("check-model", help="check the decision adapter offline without inference")
     p.add_argument("name")
     p.set_defaults(handler=_check_model)
+    p = commands.add_parser("check-platform", help="check the platform interface without submitting work")
+    p.add_argument("name", nargs="?", help="adapter name, entry point or module (default: current adapter)")
+    p.set_defaults(handler=_check_platform)
+    p = commands.add_parser("weights", help="inspect immutable pins or verify local weights offline")
+    p.add_argument("name")
+    p.add_argument("--verify", type=Path, metavar="DIR", help="hash this complete model directory")
+    p.add_argument("--base", type=Path, metavar="DIR", help="separate base checkpoint for adapters")
+    p.add_argument("--inventory", type=Path, help="trusted JSON inventory instead of the release index")
+    p.set_defaults(handler=_weights)
     p = commands.add_parser("hosted", help="inspect a hosted provider or execute its guarded campaign")
     p.add_argument("provider")
     p.add_argument("--execute", action="store_true")

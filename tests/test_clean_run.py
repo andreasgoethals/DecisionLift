@@ -1,4 +1,4 @@
-"""`decisionlift/platform/vsc/clean_run.py` â€” the wipe."""
+"""`deployments/adapters/vsc/clean_run.py` â€” the wipe."""
 
 from __future__ import annotations
 

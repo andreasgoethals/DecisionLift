@@ -48,6 +48,15 @@ def _rounding_half_step(values, provider):
     return 0.5 / scale
 
 
+def _rounding_bounds(values, half_step):
+    """A sum-one distribution must fit between both sets of component bounds."""
+    lows = [max(0, v - half_step) for v in values]
+    highs = [min(1, v + half_step) for v in values]
+    if math.fsum(lows) > 1 + 1e-12 or math.fsum(highs) < 1 - 1e-12:
+        raise ValueError("Rounded probabilities cannot represent a distribution.")
+    return lows, highs
+
+
 def probability_distribution(values, provider):
     """Normalize only documented/observed provider rounding, retaining raw responses.
 
@@ -65,10 +74,7 @@ def probability_distribution(values, provider):
         half_step = _rounding_half_step(values, provider)
         if half_step is None or total <= 0:
             raise ValueError("Response probabilities do not sum to one.")
-        lows = [max(0, v - half_step) for v in values]
-        highs = [min(1, v + half_step) for v in values]
-        if math.fsum(lows) > 1 + 1e-12 or math.fsum(highs) < 1 - 1e-12:
-            raise ValueError("Rounded probabilities cannot represent a distribution.")
+        lows, highs = _rounding_bounds(values, half_step)
         # Projection onto the bounded probability simplex has form clip(p + shift).
         # Bisection is permutation-equivariant; class order cannot affect the repair.
         left, right = -half_step, half_step
@@ -103,17 +109,21 @@ def score_consistency(score, values, provider):
     This is an explicit compatibility
     policy, not a claim that the provider guarantees this rounding.
     """
+    values = [_number(v, 0, 1) for v in values]
     expected = sum(i * p for i, p in enumerate(values))
     lower = upper = expected
     exact = math.isclose(score, expected, abs_tol=1e-4)
-    half_step = _rounding_half_step([score, *values], provider)
-    if not exact and half_step is not None:
-        lows = [max(0, p - half_step) for p in values]
-        highs = [min(1, p + half_step) for p in values]
+    if not math.isclose(math.fsum(values), 1, rel_tol=0, abs_tol=1e-5):
+        half_step = _rounding_half_step(values, provider)
+        if half_step is None:
+            raise ValueError("Regression score is inconsistent because the probabilities do not sum to one.")
+        _rounding_bounds(values, half_step)
+    if not exact and (half_step := _rounding_half_step([score, *values], provider)) is not None:
+        lows, highs = _rounding_bounds(values, half_step)
 
         def extreme(order):
             candidate = lows.copy()
-            remaining = 1 - sum(candidate)
+            remaining = max(0, 1 - sum(candidate))
             for i in order:
                 addition = min(remaining, highs[i] - candidate[i])
                 candidate[i] += addition

@@ -19,7 +19,6 @@ from decisionlift.platform._allocation import (  # noqa: F401
 )
 
 # -- storage roots (stdlib only; paths.py calls these while importing) ---------------------
-REVIEW_ENTRYPOINTS = {"0": "decisionlift.platform.vsc.experiment_zero", "B0": "decisionlift.platform.vsc.preflight"}
 STAGING_ALIASES = ("VSC_PROJECT_ROOT", "VSC_STAGING_ROOT")
 
 
@@ -246,20 +245,9 @@ def allocation_limits(cluster="mindwell"):
         )
     if cluster != "mindwell":
         raise ValueError(f"No reviewed allocation limits for {cluster!r}")
-    return AllocationLimits(
-        cores_per_gpu=24, host_mib_per_gpu=194_400, vram_bytes=192 * 1024**3,
-        cpu_node_cores=192, cpu_mib_per_core=4_000, gpu_mib_per_core=8_000,
-    )
+    from decisionlift.platform import reference_limits
 
-
-def reviewed_execution(kind: str, receipt: dict) -> bool:
-    if kind == "preflight":
-        return receipt.get("execution_site") == "vsc_compute_node"
-    if kind == "meaning_swap":
-        job = receipt.get("job_id")
-        return (receipt.get("cluster") == "mindwell" and receipt.get("partition") == "gpu_b200"
-                and isinstance(job, str) and job.isascii() and job.isdigit())
-    raise ValueError(f"No reviewed execution policy for {kind!r}")
+    return reference_limits()
 
 
 def job_origin() -> str:
@@ -267,23 +255,10 @@ def job_origin() -> str:
     return f"mindwell:{os.environ['SLURM_JOB_ID']}"
 
 
-#: File-name tag of a validated import from VSC (`transfer`: `<stem>__vsc_<sha12><suffix>`).
-IMPORTED_COPY_TAG = r"__vsc_[0-9a-f]{12}"
-
-#: Personal VSC storage paths and the variable each is written as in saved notebook output.
-PATH_REDACTIONS = (
-    (r"/(?:vsc-hard-mounts/leuven-data|data/leuven)/\d+/vsc\d+(?=/|\b)", "$VSC_DATA"),
-    (r"/(?:gpfs1|lustre1)/project/(?:prj|stg)_\d+(?=/|\b)", "$VSC_PROJECT"),
-    (r"/(?:gpfs1|lustre1)/scratch/\d+/vsc\d+(?=/|\b)", "$VSC_SCRATCH"),
-)
-
-
 def redact_paths(text: str) -> str:
-    import re
+    from decisionlift.platform import redact_reference_paths
 
-    for pattern, variable in PATH_REDACTIONS:
-        text = re.sub(pattern, variable, text)
-    return text
+    return redact_reference_paths(text)
 
 
 def executor(kind: str = "batch"):

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "decisionlift"
-version = "0.1.0"
+version = "0.1.1"
 description = "DecisionLift: an extensible evaluation framework for decision models as text features in tabular prediction"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -106,7 +106,7 @@ exclude = ["tfm-library*", "vsc-library*", "dm-library*", "notebooks*", "data*",
 "decisionlift.models.encoders.vendor" = ["LICENSE", "SOURCE.json"]
 "decisionlift.models.decision.runtimes.upstream.mammoth" = ["LICENSE", "PROVENANCE.json", "serve.patch"]
 "decisionlift.results" = ["*.schema.json"]
-"decisionlift.suites" = ["*.yaml", "attestations/*.json"]
+"decisionlift.suites" = ["*.yaml", "reference.json", "weights.json", "attestations/*.json"]
 
 [tool.ruff]
 line-length = 100
@@ -130,6 +130,9 @@ ignore = [
     "E501",    # line length is the formatter's job, not the linter's
     "B905",    # zip(strict=) noise in numeric code
 ]
+
+[tool.ruff.lint.isort]
+known-first-party = ["decisionlift", "study", "src"]
 
 [tool.ruff.lint.per-file-ignores]
 # Process-lifetime counters deliberately retain a bounded question cache.

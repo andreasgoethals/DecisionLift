@@ -176,7 +176,7 @@ def copy(source, destination, receipt, *, writers_stopped=False, workers=4, defe
               "sqlite_files": sqlite_files, "created_utc": datetime.now(timezone.utc).isoformat(),  # noqa: UP017 - host Python 3.9
               "job_id": os.environ["SLURM_JOB_ID"], "copied_logical_bytes": sum(v["bytes"] for v in original["files"].values())}
     receipt.parent.mkdir(parents=True, exist_ok=True)
-    receipt.write_text(json.dumps(result, indent=2))
+    receipt.write_text(json.dumps(result, indent=2), encoding="utf-8")
     if not defer_verification:
         result = verify_copy(receipt, workers=workers)
     print(json.dumps({k: v for k, v in result.items() if k not in {"source_inventory", "sqlite_files"}}), flush=True)
@@ -186,7 +186,7 @@ def copy(source, destination, receipt, *, writers_stopped=False, workers=4, defe
 def verify_copy(receipt, *, workers=4, temporary_root=None, sqlite_workers=1):
     if not os.environ.get("SLURM_JOB_ID"):
         raise ValueError("Destination verification requires a CPU allocation")
-    result = json.loads(receipt.read_text())
+    result = json.loads(receipt.read_text(encoding="utf-8"))
     if result.get("status") != "copied_requires_native_verification":
         raise ValueError("Only a completed unaccepted copy can enter native verification")
     source, destination = roots(result["source"], result["destination"])
@@ -198,7 +198,7 @@ def verify_copy(receipt, *, workers=4, temporary_root=None, sqlite_workers=1):
     result.update(status="copied_and_verified_requires_relocation_and_runtime_acceptance",
                   verification_job_id=os.environ["SLURM_JOB_ID"],
                   sqlite_check_temporary_root=str(temporary_root) if temporary_root else None)
-    receipt.write_text(json.dumps(result, indent=2))
+    receipt.write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result
 
 
@@ -220,7 +220,7 @@ def main():
     elif a.action == "verify-copy":
         verify_copy(a.receipt, workers=a.workers, temporary_root=a.temporary_root, sqlite_workers=a.sqlite_workers)
     elif a.action == "inventory":
-        a.receipt.write_text(json.dumps(inventory(a.source, a.workers), indent=2))
+        a.receipt.write_text(json.dumps(inventory(a.source, a.workers), indent=2), encoding="utf-8")
     else:
         source, destination = roots(a.source, a.destination)
         print(json.dumps(rewrite_links(source, destination)))

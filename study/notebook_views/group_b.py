@@ -57,7 +57,13 @@ def _label(representation: str) -> str:
     if parts[0] == "frozen":
         return f"{ENCODER_NAMES.get(parts[1], parts[1])}, {_scope(parts[2])}"
     if parts[0] == "tar":
-        return f"TAR E5-small, {_scope(parts[2])}"
+        return f"{ENCODER_NAMES.get(parts[1], 'TAR ' + parts[1])}, {_scope(parts[2])}"
+    if parts[0] in {"decision+frozen", "decision+tar"} and len(parts) in (3, 4):
+        tar = parts[0] == "decision+tar"
+        encoder = parts[2] if len(parts) == 4 else ("e5_small_v2_tar" if tar else "e5_small_v2")
+        encoder = ENCODER_NAMES.get(encoder, ("TAR " if tar else "") + encoder)
+        provider = "median model" if parts[-1] == "median" else style.DECISION_SHORT.get(parts[-1], parts[-1])
+        return f"Decision {parts[1]} + {encoder} ({provider})"
     if parts[0] == "probe":
         return f"Classifier on {ENCODER_NAMES.get(parts[1], parts[1])}, {parts[2].replace('_', ' ')}"
     if parts[0] == "native":
@@ -257,8 +263,8 @@ def gain_landscape(models, medians, *, name, what):
         f"{what}: per dataset, the gain over the same predictor's no-text baseline of each of the "
         f"{n_models} decision models' both-view features (dots; five-fold mean gain, {MEDIAN_WORD}; "
         "each model keeps a fixed vertical offset and its architecture-family colour), and of the "
-        "per-dataset median over the complete decision-model cohort (diamond: median over the seven "
-        "predictors; bar: the four predictors' range). Panel titles count datasets on which the "
+        "per-dataset median over the complete decision-model cohort. The diamond marks the median "
+        "across predictors and the bar shows their range. Panel titles count datasets on which the "
         "median model's gain exceeds the 0.001 tie band. (a) Classification datasets in ROC-AUC "
         "(binary) or macro one-vs-rest ROC-AUC (multiclass); (b) regression datasets in R². "
         "Horizontal axes differ between panels; datasets in catalog order within task.")
@@ -334,7 +340,7 @@ def model_rank_heatmap(per_dataset, summary, *, win_rates=None, profile=None, na
     yield fig, name, (
         f"{what}: (a) rank of each decision model's {mode.replace('_', '-')}-view gain over the no-text "
         "baseline within each dataset (1 = largest gain; ranks taken within each predictor over the "
-        "complete cohort, ties sharing the mean rank, then averaged over the four predictors); "
+        "complete cohort, ties sharing the mean rank, then averaged over predictors with a complete ranking); "
         f"columns are the {table.shape[1]} datasets grouped by task (label colour). Rows are ordered by "
         "the mean rank; model names and markers carry the architecture-family colour. (b) Mean rank "
         "over datasets with its 95% dataset-bootstrap percentile interval (2,000 draws; filled) and "
@@ -643,10 +649,12 @@ def predictor_rank_agreement(agreement, *, name, what):
     if agreement is None or agreement.empty:
         return
     table = agreement.pivot_table(index="predictor_a", columns="predictor_b", values="tau_b")
-    models = [m for m in PREDICTORS if m in table.index]
+    models = [m for m in PREDICTORS if m in table.index] + sorted(set(table.index) - set(PREDICTORS))
     table = table.reindex(index=models, columns=models)
     values = table.to_numpy(float)
     lower = np.tril(np.ones_like(values, dtype=bool), k=-1)
+    if not np.isfinite(values[lower]).any():
+        return
     fig, ax = plt.subplots(figsize=(style.WIDTH_HALF, 2.9), layout="constrained")
     image = ax.imshow(np.where(lower, values, np.nan), cmap=style.AGREEMENT_DIVERGING, vmin=-1, vmax=1)
     for spine in ax.spines.values():
@@ -790,10 +798,16 @@ def compactness(table, *, name, what):
         "with separate axes.")
 
 
-# =============================================================================== B6
+# =============================================================================== B5
 
 
 SIZE_ARMS = ("decision/both/median", "frozen/e5_small_v2/per_column32", "probe/e5_small_v2/per_column")
+SIZE_POOLING = (
+    "At each size, we average the five-fold gain over draws. We use DerSimonian–Laird random effects "
+    "when every dataset has positive draw variance, dividing each variance by its number of draws. "
+    "With a single draw or an undefined or zero variance, datasets receive equal weight and the "
+    "interval uses the spread across datasets."
+)
 
 
 def _size_ticks(ax, sizes):
@@ -845,8 +859,7 @@ def size_curves(curves, *, name, what, curve="main", representations=SIZE_ARMS, 
     yield fig, name, (
         f"{what} ({scope}): gain over the same-size, same-draw no-text baseline for {who}, against the "
         "number of sampled labelled training rows (nested stratified subsamples; test rows unchanged). "
-        "Lines are DerSimonian-Laird random-effects means over datasets per size (five-fold means, "
-        "averaged over draws; draw variance as within-dataset variance) with their 95% interval "
+        f"{SIZE_POOLING} Lines give pooled means with their 95% interval "
         + ("(dark band); the faint band spans the four predictors' own pooled curves. " if model == "all"
            else "(band). ")
         + "The decision line uses the per-dataset median over the complete decision-model cohort. "
@@ -861,9 +874,13 @@ def size_curves_by_predictor(curves, *, name, what, family, representations=SIZE
                   & curves.representation.isin(representations) & curves.model_id.ne("all")]
     if data.empty:
         return
-    models = [m for m in PREDICTORS if m in set(data.model_id)]
-    fig, axes = plt.subplots(2, 4, figsize=(style.WIDTH_FULL, 3.6), layout="constrained", sharex=True,
-                             sharey=True)
+    available = set(data.model_id)
+    models = [m for m in PREDICTORS if m in available] + sorted(available - set(PREDICTORS))
+    columns = min(4, len(models))
+    rows_count = (len(models) + columns - 1) // columns
+    height = min(style.MAX_HEIGHT, 0.6 + 1.65 * rows_count)
+    fig, axes = plt.subplots(rows_count, columns, figsize=(style.WIDTH_FULL, height),
+                             layout="constrained", sharex=True, sharey=True, squeeze=False)
     arms = [r for r in representations if r in set(data.representation)]
     for ax, model in zip(axes.flat, models):
         for arm in arms:
@@ -884,16 +901,14 @@ def size_curves_by_predictor(curves, *, name, what, family, representations=SIZE
         axes.flat[-1].legend(handles=handles, loc="center", frameon=False, fontsize=6.5)
     else:
         fig.legend(handles=handles, loc="outside lower center", ncol=3, frameon=False, fontsize=6.5)
-    for ax in axes[-1]:
-        if ax.axison:
-            ax.set_xlabel("Labelled rows (log2)", fontsize=7)
-    for ax in axes.flat[len(models) - axes.shape[1]:len(models)]:
+    for ax in axes.flat[len(models) - columns:len(models)]:
+        ax.set_xlabel("Labelled rows (log2)", fontsize=7)
         ax.tick_params(labelbottom=True)
     fig.supylabel(f"Gain over same-size no text ({TASK_UNITS[family]})", fontsize=7.5)
     yield fig, name, (
-        f"{what}, {family} datasets ({TASK_UNITS[family]}), main curve: per predictor, the DerSimonian-"
-        "Laird random-effects mean gain over the same-size no-text baseline with its 95% interval, "
-        "against the number of sampled labelled training rows. The decision line is the per-dataset "
+        f"{what}, {family} datasets ({TASK_UNITS[family]}). Each panel shows the pooled mean gain over "
+        "the same-size no-text baseline with its 95% interval against the number of sampled labelled "
+        f"training rows. {SIZE_POOLING} The decision line is the per-dataset "
         "median over the complete decision-model cohort.")
 
 
@@ -925,12 +940,12 @@ def size_slopes(slopes, *, name, what, representations=SIZE_ARMS):
                         for a in arms], loc="outside lower center", ncol=3, frameon=False, fontsize=7)
     yield fig, name, (
         f"{what}: per dataset, the least-squares slope of the gain over the same-size no-text baseline on "
-        "log2 labelled rows (128 to 2,048 rows; draws averaged), as the median over the seven "
-        "predictors' slopes (dot) and their range (line). Negative slopes mean the gain shrinks as "
+        "log2 labelled rows (128 to 2,048 rows, draws averaged). Dots mark the median predictor slope "
+        "and lines show the range. Negative slopes mean the gain shrinks as "
         "labelled rows double. Separate panels and axes for classification and regression.")
 
 
-# =============================================================================== B5
+# =============================================================================== B4
 
 
 def native_references(scores, *, name, what):

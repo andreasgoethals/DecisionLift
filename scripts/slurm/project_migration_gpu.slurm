@@ -18,9 +18,9 @@ case "$requested" in
     *) echo 'Unknown migration GPU provider' >&2; exit 2 ;;
 esac
 if [[ $# -gt 1 ]]; then echo 'Pass at most one provider' >&2; exit 2; fi
-cd "${VSC_DATA:?}/DecisionLift"
-source scripts/storage_environment.sh
-retired_root="$(/usr/bin/python3 -c 'import json; from pathlib import Path; print(json.loads(Path("output/general/2_feature_creation/manifests/storage_migration/copy_verified.json").read_text())["source"])')"
+source "${DECISIONLIFT_EXECUTION_ROOT:-${VSC_DATA:?}/DecisionLift}/scripts/slurm/_execution_checkout.sh"
+receipt="${decisionlift_main:?}/output/general/2_feature_creation/manifests/storage_migration/copy_verified.json"
+retired_root="$(/usr/bin/python3 -c 'import json,sys; from pathlib import Path; print(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["source"])' "$receipt")"
 base_bindpath="${APPTAINER_BINDPATH:-}"
 decisionlift_mask_retired_project() {
     mkdir -m 700 "$XDG_CACHE_HOME/retired_project"
@@ -31,15 +31,16 @@ export VSC_SCRATCH_GPFS1="${VSC_SCRATCH_GPFS1:?}/decisionlift-migration-validati
 test -d "$VSC_SCRATCH_GPFS1/decisionlift-work"
 for provider in liquid liquid_lfm3 strands perplexity cloudflare intern h2o sii kev decision3 nimble; do
     if [[ "$requested" != all && "$requested" != "$provider" ]]; then continue; fi
-    export DECISIONLIFT_CONDA_ENV="$provider"
-    export DECISIONLIFT_STAGING_ROOT="$DECISIONLIFT_DURABLE_ROOT"
-    export APPTAINER_BINDPATH="$base_bindpath"
-    source scripts/slurm/_activate_env.sh
-    decisionlift_mask_retired_project
-    decisionlift_run "${DECISIONLIFT_MONITOR_PYTHON:?}" -m decisionlift.platform.vsc.monitor -- "${DECISIONLIFT_PYTHON:?}" -m decisionlift.platform.vsc.storage_migration gpu --provider "$provider"
-    # _activate_env owns a per-allocation disposable cache. Retire it before
-    # switching interpreters; final trap covers the last iteration/failures.
-    /usr/bin/python3 -I decisionlift/platform/vsc/runtime_cache.py cleanup "$XDG_CACHE_HOME"
+    # Each activation installs its own EXIT trap and pins read-only paths.
+    # Finish cleanup in that shell before switching to another image.
+    (
+        export DECISIONLIFT_CONDA_ENV="$provider"
+        export DECISIONLIFT_STAGING_ROOT="$DECISIONLIFT_DURABLE_ROOT"
+        export APPTAINER_BINDPATH="$base_bindpath"
+        source scripts/slurm/_activate_env.sh
+        decisionlift_mask_retired_project
+        decisionlift_run "${DECISIONLIFT_MONITOR_PYTHON:?}" -m decisionlift.platform.vsc.monitor -- "${DECISIONLIFT_PYTHON:?}" -m decisionlift.platform.vsc.storage_migration gpu --provider "$provider"
+    )
 done
 if [[ "$requested" != all && "$requested" != cloudflare ]]; then exit 0; fi
 export DECISIONLIFT_CONDA_ENV=cloudflare DECISIONLIFT_STAGING_ROOT="$DECISIONLIFT_DURABLE_ROOT"

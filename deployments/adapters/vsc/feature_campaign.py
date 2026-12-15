@@ -174,7 +174,7 @@ def run(*, execute=False, recover=False, reviewed_by=None, providers=None):
         dict(frozen=frozen, runtime_pins=runtime_pins(), steps=steps, settings=settings)
     )
     if receipt.exists():
-        report = json.loads(receipt.read_text())
+        report = json.loads(receipt.read_text(encoding="utf-8"))
         if recover:
             if not reviewed_by or not reviewed_by.strip():
                 raise ValueError("Recovery requires a named reviewer")
@@ -253,11 +253,14 @@ def run(*, execute=False, recover=False, reviewed_by=None, providers=None):
         write_json(receipt, report)
 
     def submit(step):
+        from decisionlift.platform.vsc.scheduling import submission_command
+
+        step["submission_command"] = submission_command(step["command"])
         step["status"] = "starting"
         save()
         try:
             result = subprocess.run(
-                step["command"], cwd=paths.REPO_ROOT, capture_output=True,
+                step["submission_command"], cwd=paths.REPO_ROOT, capture_output=True,
                 text=True, timeout=60, check=True,
             )
         except (subprocess.SubprocessError, OSError) as exc:

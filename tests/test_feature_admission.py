@@ -261,7 +261,7 @@ def test_recovery_restages_a_retired_runtime_without_repeating_successful_infere
 @pytest.mark.parametrize("name", ["decisionlift/features/extraction/self_hosted.py", "decisionlift/features/extraction/text_embeddings.py",
                                   "config/general/2_feature_creation/embedding_models.yaml",
                                   "config/general/0/self_hosted.yaml",
-                                  "decisionlift/platform/vsc/feature_campaign.py"])
+                                  "deployments/adapters/vsc/feature_campaign.py"])
 def test_explicit_review_cannot_override_extraction_science(tmp_path, name):
     old = {"files": {name: "a"}, "source_sha256": "old"}
     new = {"files": {name: "b"}, "source_sha256": "new"}

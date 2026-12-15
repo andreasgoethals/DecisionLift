@@ -28,7 +28,11 @@ from decisionlift.models.decision.runtimes import frozen_tokenizers
 from decisionlift.models.decision.runtimes.frozen_tokenizers import (
     ExactCounter as HistoricalCounter,
 )
-from decisionlift.models.decision.runtimes.registry import pure_functions, source_module
+from decisionlift.models.decision.runtimes.registry import (
+    publisher_import,
+    pure_functions,
+    source_module,
+)
 
 #: Declared implementation identity, carried by counter identities and response settings:
 #: the SHA-256 (LF) of this runtime as src/jev/frontier_decisions.py at 60825a1. Moving or editing the
@@ -59,7 +63,7 @@ LIMIT = 16384
 
 def vendor_files():
     root = Path(__file__).resolve().parent / "upstream" / "mammoth"
-    manifest = json.loads((root / "PROVENANCE.json").read_text())
+    manifest = json.loads((root / "PROVENANCE.json").read_text(encoding="utf-8"))
     for name, expected in manifest["files"].items():
         if file_sha256(root / name) != expected:
             raise ValueError("Vendored Mammoth runtime differs from its reviewed publisher patch")
@@ -106,14 +110,14 @@ def stage_tokenizer(provider):
             records[name] = dict(url=url, sha256=file_sha256(target), bytes=target.stat().st_size)
         manifest = dict(provider=provider, revision=MODELS[provider][1], files=records)
         target = folder / "manifest.json"
-        if target.exists() and json.loads(target.read_text()) != manifest:
+        if target.exists() and json.loads(target.read_text(encoding="utf-8")) != manifest:
             raise ValueError("Staged assets changed; preserve the previous identity")
         write_json(target, manifest)
     print(f"{provider}: pinned tokenizer and native runtime staged", flush=True)
 
 
 def verify_assets(provider, folder):
-    manifest = json.loads((folder / "manifest.json").read_text())
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     urls = asset_urls(provider)
     if (manifest.get("provider") != provider or manifest.get("revision") != MODELS[provider][1]
             or set(manifest.get("files", {})) != set(urls)):
@@ -154,11 +158,12 @@ class Counter(HistoricalCounter):
         if self.limit != LIMIT:
             raise ValueError("Unreviewed context policy")
         if provider == "mammoth":
-            package("jevpfn_mammoth", self.folder / "source/qev")
-            self.schema = source_module(self.folder, "source/qev/schema.py", "jevpfn_mammoth.schema")
-            self.renderer = source_module(self.folder, "source/qev/prompt.py", "jevpfn_mammoth.prompt")
+            with publisher_import("jevpfn_mammoth"):
+                package("jevpfn_mammoth", self.folder / "source/qev")
+                self.schema = source_module(self.folder, "source/qev/schema.py", "jevpfn_mammoth.schema")
+                self.renderer = source_module(self.folder, "source/qev/prompt.py", "jevpfn_mammoth.prompt")
         else:
-            self.config = json.loads((self.folder / "decision_config.json").read_text())
+            self.config = json.loads((self.folder / "decision_config.json").read_text(encoding="utf-8"))
             self.codes = self.config["codes"]
             if (self.config.get("attention_mode") != "noncausal_full_attention"
                     or len(self.codes) != 255 or len(set(self.codes)) != 255
@@ -195,16 +200,18 @@ class Runtime:
                 raise ValueError("Inference source differs from audited source")
         if provider == "mammoth":
             # The package already points at the verified identical tokenizer-side source.
-            for name in ("answers", "calibrate", "readout", "engine"):
-                module = source_module(counter.folder, f"source/qev/{name}.py", f"jevpfn_mammoth.{name}")
+            with publisher_import("jevpfn_mammoth"):
+                for name in ("answers", "calibrate", "readout", "engine"):
+                    module = source_module(counter.folder, f"source/qev/{name}.py", f"jevpfn_mammoth.{name}")
             self.model = module.DecisionEngine(str(folder), device="cuda:0",
                 max_branch_tokens=LIMIT, max_request_tokens=LIMIT, fork_mode="sequential")
             if self.model.info.extra["attention"] != "noncausal" or self.model.info.extra["readout"] != "slot_lm":
                 raise ValueError("Mammoth native attention/readout not active")
         else:
-            package("drex_max", folder / "code/drex_max")
-            source_module(folder, "code/drex_max/types.py", "drex_max.types")
-            module = source_module(folder, "code/drex_max/model.py", "drex_max.model")
+            with publisher_import("drex_max"):
+                package("drex_max", folder / "code/drex_max")
+                source_module(folder, "code/drex_max/types.py", "drex_max.types")
+                module = source_module(folder, "code/drex_max/model.py", "drex_max.model")
             self.model = module.DecisionModel(folder, device="cuda:0", load_in_8bit=False)
             self.decode = module.answer
 

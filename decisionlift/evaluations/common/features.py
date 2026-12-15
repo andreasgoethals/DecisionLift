@@ -68,16 +68,14 @@ def uses_embeddings(name):
 
 def decision_feature_set(name):
     """Select the decision block independently of the optional embedding addition."""
-    return (
-        dict(zip(EMBEDDING_FEATURE_SETS, DECISION_FEATURE_SETS))
-        | dict(zip(NATIVE_FEATURE_SETS, DECISION_FEATURE_SETS))
-        | {
-            DECISION_PLUS_EMBEDDING: "non_text_plus_both",
-            TAR_PLUS_DECISION: "non_text_plus_both",
-            SUPERVISED_PROBE: "non_text",
-            PER_COLUMN_WITHOUT_ONE: "non_text_plus_per_column",
-        }
-    ).get(name, name)
+    if name in EMBEDDING_FEATURE_SETS or name in NATIVE_FEATURE_SETS:
+        return "non_text"
+    return {
+        DECISION_PLUS_EMBEDDING: "non_text_plus_both",
+        TAR_PLUS_DECISION: "non_text_plus_both",
+        SUPERVISED_PROBE: "non_text",
+        PER_COLUMN_WITHOUT_ONE: "non_text_plus_per_column",
+    }.get(name, name)
 
 
 def without_text_column_block(features, text_index):
