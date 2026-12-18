@@ -150,7 +150,14 @@ def test_synthesis_ladder_win_matrix_and_compute(exports):
     extraction = pd.DataFrame({"provider": ROSTER, "gpu_hours_per_1000_requests": np.linspace(0.01, 0.5, len(ROSTER))})
     costs = views.compute_costs(b1["folds"], rows=views.dataset_rows(), extraction=extraction, roster=ROSTER)
     single = b1["summary"][b1["summary"].representation.str.startswith("decision/both/")]
-    _check(synthesis.quality_vs_compute(views.pareto_points([ladder, single], costs), name="d", what="Test"))
+    figures = _check(synthesis.quality_vs_compute(views.pareto_points([ladder, single], costs),
+                                                    name="d", what="Test"), count=2)
+    assert [entry[1] for entry in figures] == ["d", "d_fits"]
+    # A legacy summary does not distinguish an absent fold from a ceiling.
+    # Recover the eligible rows from dataset pairs, as in the actual study.
+    without_counts = {**b1, "summary": b1["summary"].drop(columns="eligible_headroom_datasets", errors="ignore")}
+    points = views.quality_cost_panel(ladder, without_counts, b2, b4, extraction=extraction, roster=ROSTER)
+    assert set(f"decision/both/{p}" for p in ROSTER) <= set(points.representation)
     no_cost = views.compute_costs(b1["folds"], rows=views.dataset_rows(), roster=ROSTER)
     assert list(synthesis.quality_vs_compute(views.pareto_points([ladder], no_cost), name="x", what="x")) == []
 

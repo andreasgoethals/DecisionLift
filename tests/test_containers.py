@@ -5,6 +5,33 @@ from decisionlift.core.utils.serialization import digest, write_json
 from decisionlift.platform.vsc import containers
 
 
+def test_failed_reseal_restores_all_wrapper_bytes(tmp_path, monkeypatch):
+    import shutil
+
+    source, target = tmp_path / "source", tmp_path / "copy"
+    source.mkdir()
+    (source / "bin").mkdir()
+    for name in ("test.sif", "env.sqfs", "bin/python"):
+        (source / name).write_text("unchanged")
+    for name in ("wrapper", "activate.sh"):
+        (source / name).write_text(str(source) + "/bin")
+    body = dict(schema="jevpfn.container.v1", provider="fixture", files=containers.files(source))
+    body["container_id"] = digest(body)
+    write_json(source / containers.MARKER, body)
+    shutil.copytree(source, target)
+
+    def fail(*args):
+        assert str(target) in (target / "wrapper").read_text()
+        raise OSError("seal failed")
+
+    with monkeypatch.context() as context:
+        context.setattr(containers, "write_json", fail)
+        with pytest.raises(OSError, match="seal failed"):
+            containers.relocate(source, target)
+    assert containers.files(target) == containers.files(source)
+    assert containers.relocate(source, target)["files"] == containers.files(target)
+
+
 def test_nested_guard_upgrade_preserves_sealed_images_and_detects_repeat(tmp_path):
     import json
     import shutil

@@ -1,0 +1,316 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B3",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "decision",
+  "name": "glide",
+  "revision": "4d32743ae96b74f0116f050d37742bbd43c04e7d"
+ },
+ "dataset": {
+  "name": "REG_TEXT_ROTTEN_TOMATOES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text_plus_tar_plus_both",
+   "predictor": "catboost",
+   "feature_set": "encoder-e5_small_v2_tar+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6800359373375414,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/catboost/fold_0.parquet",
+     "sha256": "063f30f1ef372fa4aedbb0728700ec91b870e0ffc56281ea338676d6fa135d1e",
+     "rows": 1432,
+     "score": 0.6876201577209662,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/catboost/fold_1.parquet",
+     "sha256": "583b0586a472e1a9150dbf64f59e84ddee0a6a0df82d37187bae6c3e21aae8ed",
+     "rows": 1432,
+     "score": 0.6659020421715072,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/catboost/fold_2.parquet",
+     "sha256": "b5ba8149c389c79d5281a8ad305739a83b8792df615b2954be4bc7e9db9d94ec",
+     "rows": 1432,
+     "score": 0.6949349074818967,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/catboost/fold_3.parquet",
+     "sha256": "635ef82314c476fad221642f4993649070a040fcf3798204919c4c043e543759",
+     "rows": 1431,
+     "score": 0.6528762193871004,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/catboost/fold_4.parquet",
+     "sha256": "eb152bdfd71eee85e8249cf594941d0bd5c1d6b74e5a656c7fd305138ceed65d",
+     "rows": 1431,
+     "score": 0.6988463599262369,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_tar_plus_both",
+   "predictor": "causilo_1_5",
+   "feature_set": "encoder-e5_small_v2_tar+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.7243383013607785,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/causilo_1_5/fold_0.parquet",
+     "sha256": "ac419ef986cbf72c14655eb9c55dc98537edcda8b71d91f7edee0047758eac30",
+     "rows": 1432,
+     "score": 0.7201566853965884,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/causilo_1_5/fold_1.parquet",
+     "sha256": "1b9a054b9b577e6d49364a7a585571266eb317c5c0a49f34e9e9586a51f1939b",
+     "rows": 1432,
+     "score": 0.7131086252546268,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/causilo_1_5/fold_2.parquet",
+     "sha256": "5fd5c89d12f632d18d9d8b2f4aeca60e75252c484a9244555f47339b6d1a6c59",
+     "rows": 1432,
+     "score": 0.7334938835272222,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/causilo_1_5/fold_3.parquet",
+     "sha256": "22da72e7a51985dced8c35f2b809fef1ccec3f490442a7848bdc053056a0e479",
+     "rows": 1431,
+     "score": 0.7069405016925063,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/causilo_1_5/fold_4.parquet",
+     "sha256": "44788652515ea76406d17d3c9fa0329773e348af58623528b82be75704b3c9f6",
+     "rows": 1431,
+     "score": 0.747991810932948,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_tar_plus_both",
+   "predictor": "linear",
+   "feature_set": "encoder-e5_small_v2_tar+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6480346918343012,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/linear/fold_0.parquet",
+     "sha256": "828f7c4e65ae17e8e7164ec3e202490dd8a02884a9bb46091e64a2a8c782e0de",
+     "rows": 1432,
+     "score": 0.6399063624015777,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/linear/fold_1.parquet",
+     "sha256": "68099637bf6900e52d7c3d90b6e0acac3cb05118e3d9454ea5cfc3d02699d075",
+     "rows": 1432,
+     "score": 0.6407422485760937,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/linear/fold_2.parquet",
+     "sha256": "16925c2d71043f8d8d7170a84c9f421f58cd742e7d4c7f05347d214048a9d38b",
+     "rows": 1432,
+     "score": 0.6741107481538567,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/linear/fold_3.parquet",
+     "sha256": "4c1b5ecb7e97a0e2d839e84a67d6bd526be883543c047bc92950e74434d82454",
+     "rows": 1431,
+     "score": 0.6275882630861875,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/linear/fold_4.parquet",
+     "sha256": "172f3e7aa80701d937130a5df76506378a416b1fd274fe33909989a615f0b588",
+     "rows": 1431,
+     "score": 0.6578258369537895,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_tar_plus_both",
+   "predictor": "tabpfn_3_5",
+   "feature_set": "encoder-e5_small_v2_tar+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.7025741358256139,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/tabpfn_3_5/fold_0.parquet",
+     "sha256": "111f643c1b77b4f5aa9b7b335614bf364adfd8c0fd4774123eaac162abca3f07",
+     "rows": 1432,
+     "score": 0.6995968429988029,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/tabpfn_3_5/fold_1.parquet",
+     "sha256": "c9ebfba744d5ba759e5f6c166113549cbd69e55b22483b150c2d03c6bcc9b051",
+     "rows": 1432,
+     "score": 0.6947920590567092,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/tabpfn_3_5/fold_2.parquet",
+     "sha256": "38563f44b9a8239ef4ccaf49eef05006140c7a9a3a065cd9a606456df7b1a5a0",
+     "rows": 1432,
+     "score": 0.7125205557290825,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/tabpfn_3_5/fold_3.parquet",
+     "sha256": "8a27978b5b9af73c3ae486c0d13092a38c9649cd3e07820d0eda790b2e44bab4",
+     "rows": 1431,
+     "score": 0.6866972508524005,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/tabpfn_3_5/fold_4.parquet",
+     "sha256": "f3dc7cf6caec0dc53c1186b5d45d8afdb9ab31ebe5772082ee9e82e0c716a5c4",
+     "rows": 1431,
+     "score": 0.7192639704910747,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 273.43131460106815,
+  "cpu_seconds": 825.4317854120002
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B3": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:48:04.154417+00:00",
+  "job_ids": [
+   "12100071",
+   "12100128",
+   "12102622",
+   "12103915"
+  ],
+  "artifact_checksums": {
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/catboost/fold_0.parquet": "063f30f1ef372fa4aedbb0728700ec91b870e0ffc56281ea338676d6fa135d1e",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/catboost/fold_1.parquet": "583b0586a472e1a9150dbf64f59e84ddee0a6a0df82d37187bae6c3e21aae8ed",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/catboost/fold_2.parquet": "b5ba8149c389c79d5281a8ad305739a83b8792df615b2954be4bc7e9db9d94ec",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/catboost/fold_3.parquet": "635ef82314c476fad221642f4993649070a040fcf3798204919c4c043e543759",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/catboost/fold_4.parquet": "eb152bdfd71eee85e8249cf594941d0bd5c1d6b74e5a656c7fd305138ceed65d",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/causilo_1_5/fold_0.parquet": "ac419ef986cbf72c14655eb9c55dc98537edcda8b71d91f7edee0047758eac30",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/causilo_1_5/fold_1.parquet": "1b9a054b9b577e6d49364a7a585571266eb317c5c0a49f34e9e9586a51f1939b",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/causilo_1_5/fold_2.parquet": "5fd5c89d12f632d18d9d8b2f4aeca60e75252c484a9244555f47339b6d1a6c59",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/causilo_1_5/fold_3.parquet": "22da72e7a51985dced8c35f2b809fef1ccec3f490442a7848bdc053056a0e479",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/causilo_1_5/fold_4.parquet": "44788652515ea76406d17d3c9fa0329773e348af58623528b82be75704b3c9f6",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/linear/fold_0.parquet": "828f7c4e65ae17e8e7164ec3e202490dd8a02884a9bb46091e64a2a8c782e0de",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/linear/fold_1.parquet": "68099637bf6900e52d7c3d90b6e0acac3cb05118e3d9454ea5cfc3d02699d075",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/linear/fold_2.parquet": "16925c2d71043f8d8d7170a84c9f421f58cd742e7d4c7f05347d214048a9d38b",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/linear/fold_3.parquet": "4c1b5ecb7e97a0e2d839e84a67d6bd526be883543c047bc92950e74434d82454",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/linear/fold_4.parquet": "172f3e7aa80701d937130a5df76506378a416b1fd274fe33909989a615f0b588",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/tabpfn_3_5/fold_0.parquet": "111f643c1b77b4f5aa9b7b335614bf364adfd8c0fd4774123eaac162abca3f07",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/tabpfn_3_5/fold_1.parquet": "c9ebfba744d5ba759e5f6c166113549cbd69e55b22483b150c2d03c6bcc9b051",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/tabpfn_3_5/fold_2.parquet": "38563f44b9a8239ef4ccaf49eef05006140c7a9a3a065cd9a606456df7b1a5a0",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/tabpfn_3_5/fold_3.parquet": "8a27978b5b9af73c3ae486c0d13092a38c9649cd3e07820d0eda790b2e44bab4",
+   "B3/glide/REG_TEXT_ROTTEN_TOMATOES/~lmrg433ol52gk6dul5ygy5ltl52gc4s7obwhk427mjxxi2bcfqrgk3tdn5sgk4rnmu2v643nmfwgyx3wgjpxiylsfnygk4s7mnxwy5lnnyxtgmrclu/tabpfn_3_5/fold_4.parquet": "f3dc7cf6caec0dc53c1186b5d45d8afdb9ab31ebe5772082ee9e82e0c716a5c4"
+  },
+  "dirty": false
+ }
+}

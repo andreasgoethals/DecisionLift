@@ -1,0 +1,316 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B2",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "decision",
+  "name": "mammoth",
+  "revision": "61cec44c281c693992e3d6ebeb44dd3402dfa186"
+ },
+ "dataset": {
+  "name": "MUL_TEXT_WINE_REVIEW",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "catboost",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9915465913809305,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_0.parquet",
+     "sha256": "7233676666a19fff232c58765863b13244dfe0eaaa43c7c4f86a75235d465a3a",
+     "rows": 16825,
+     "score": 0.9918108193444147,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_1.parquet",
+     "sha256": "9ec77382f0fa109bc6cef6cd18822ba363cd1f1d23110d16d4aed372747aeb95",
+     "rows": 16825,
+     "score": 0.9913036553904615,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_2.parquet",
+     "sha256": "750cab2648ce8cbe57740af27aaa853ecb74aebafb9179127047f3c7c5fd0cda",
+     "rows": 16825,
+     "score": 0.9915113782452042,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_3.parquet",
+     "sha256": "31558b4dcaab7eb2488e3ab75dbaf152c4146fa1b1a135a1e2468136d5c6cb16",
+     "rows": 16824,
+     "score": 0.9916938587606426,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_4.parquet",
+     "sha256": "90ac0cf861d349cdcf93c3786bfb9fb172a7d93f16af10dc340c7b3c5c8e0a88",
+     "rows": 16824,
+     "score": 0.9914132451639296,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "causilo_1_5",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9941125889826644,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_0.parquet",
+     "sha256": "8b02ef8bbb3c5f3400eb4591b454da53c878ca9ee781078e48277463f8baaecc",
+     "rows": 16825,
+     "score": 0.9943321990287795,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_1.parquet",
+     "sha256": "ad2f2c0c66f20c5251ff4f7fd3516e2bd60223ede7f08826972cf86c528dfefa",
+     "rows": 16825,
+     "score": 0.9940129230934717,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_2.parquet",
+     "sha256": "1091ff894bb5e8fa67088b40baebab42a80ad67427c7662f962620beac206a0f",
+     "rows": 16825,
+     "score": 0.9939906387962091,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_3.parquet",
+     "sha256": "f202e32d52808a6b0ab96ba712a10ba6cadc5d3f1750e520f7188f06ebd39d1a",
+     "rows": 16824,
+     "score": 0.9941776482572294,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_4.parquet",
+     "sha256": "d1c23765d1a3d1752bf7af9c17997deb1ea3bd234049e5874b0bbb1c73a0fea0",
+     "rows": 16824,
+     "score": 0.9940495357376328,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "linear",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9879307211301243,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_0.parquet",
+     "sha256": "bff0617793233864ffc3dae73bd42331518af7e8e74720a82585c93bbee8bdda",
+     "rows": 16825,
+     "score": 0.9885165878726945,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_1.parquet",
+     "sha256": "cf110d029a9e1bf18734f2b162d6174ef7f8a9fa1a199fe6ec20ef134675f8d6",
+     "rows": 16825,
+     "score": 0.988158891619447,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_2.parquet",
+     "sha256": "a53c046d18862da675e912dc9a17921e1b8b9411dedb9e5d3cb521ec5cf7744e",
+     "rows": 16825,
+     "score": 0.9876415220058941,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_3.parquet",
+     "sha256": "5c757d2cf2778aa63ffcd63e01ef1a43cbfe7ff9a296f582f9864e06f122913d",
+     "rows": 16824,
+     "score": 0.9880922477022767,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_4.parquet",
+     "sha256": "9b2fdc9cc227ee9cc5b3a09862c1443c53132a637e9a9ee2ba61f20f9dabb196",
+     "rows": 16824,
+     "score": 0.9872443564503085,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "tabpfn_3_5",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9936396897527049,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_0.parquet",
+     "sha256": "3e22be028f01176ab7521bae4352711d5dd53dd05a3c93c7c38dc4cfaa048ad8",
+     "rows": 16825,
+     "score": 0.9939293541190461,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_1.parquet",
+     "sha256": "303cefc8c6dfec9b5dfd2a93a7bc440a312cc8a55fb792d5862467c09e16812d",
+     "rows": 16825,
+     "score": 0.9934787718003965,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_2.parquet",
+     "sha256": "95e197c33a1d328f5e1e9ca4f4326b74c2400781266c8f659b0ff572db4ee426",
+     "rows": 16825,
+     "score": 0.993541298703662,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_3.parquet",
+     "sha256": "c96d54d9fd51ad9206b9288ba4111a42f2ff70e9c3ddd55d754c0f77b4ac2a81",
+     "rows": 16824,
+     "score": 0.9937244059638195,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_4.parquet",
+     "sha256": "5a80f626a96e5120797c525d6b771efd8ac7366d7362c2000f5b22eb71be0cd9",
+     "rows": 16824,
+     "score": 0.9935246181766006,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 3916.0381491030566,
+  "cpu_seconds": 26467.14864372698
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B2": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:34:05.167137+00:00",
+  "job_ids": [
+   "12099696",
+   "12100516",
+   "12101753",
+   "12103768"
+  ],
+  "artifact_checksums": {
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_0.parquet": "7233676666a19fff232c58765863b13244dfe0eaaa43c7c4f86a75235d465a3a",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_1.parquet": "9ec77382f0fa109bc6cef6cd18822ba363cd1f1d23110d16d4aed372747aeb95",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_2.parquet": "750cab2648ce8cbe57740af27aaa853ecb74aebafb9179127047f3c7c5fd0cda",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_3.parquet": "31558b4dcaab7eb2488e3ab75dbaf152c4146fa1b1a135a1e2468136d5c6cb16",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_4.parquet": "90ac0cf861d349cdcf93c3786bfb9fb172a7d93f16af10dc340c7b3c5c8e0a88",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_0.parquet": "8b02ef8bbb3c5f3400eb4591b454da53c878ca9ee781078e48277463f8baaecc",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_1.parquet": "ad2f2c0c66f20c5251ff4f7fd3516e2bd60223ede7f08826972cf86c528dfefa",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_2.parquet": "1091ff894bb5e8fa67088b40baebab42a80ad67427c7662f962620beac206a0f",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_3.parquet": "f202e32d52808a6b0ab96ba712a10ba6cadc5d3f1750e520f7188f06ebd39d1a",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_4.parquet": "d1c23765d1a3d1752bf7af9c17997deb1ea3bd234049e5874b0bbb1c73a0fea0",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_0.parquet": "bff0617793233864ffc3dae73bd42331518af7e8e74720a82585c93bbee8bdda",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_1.parquet": "cf110d029a9e1bf18734f2b162d6174ef7f8a9fa1a199fe6ec20ef134675f8d6",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_2.parquet": "a53c046d18862da675e912dc9a17921e1b8b9411dedb9e5d3cb521ec5cf7744e",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_3.parquet": "5c757d2cf2778aa63ffcd63e01ef1a43cbfe7ff9a296f582f9864e06f122913d",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_4.parquet": "9b2fdc9cc227ee9cc5b3a09862c1443c53132a637e9a9ee2ba61f20f9dabb196",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_0.parquet": "3e22be028f01176ab7521bae4352711d5dd53dd05a3c93c7c38dc4cfaa048ad8",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_1.parquet": "303cefc8c6dfec9b5dfd2a93a7bc440a312cc8a55fb792d5862467c09e16812d",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_2.parquet": "95e197c33a1d328f5e1e9ca4f4326b74c2400781266c8f659b0ff572db4ee426",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_3.parquet": "c96d54d9fd51ad9206b9288ba4111a42f2ff70e9c3ddd55d754c0f77b4ac2a81",
+   "B2/mammoth/MUL_TEXT_WINE_REVIEW/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_4.parquet": "5a80f626a96e5120797c525d6b771efd8ac7366d7362c2000f5b22eb71be0cd9"
+  },
+  "dirty": false
+ }
+}

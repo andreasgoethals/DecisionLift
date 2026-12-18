@@ -1,0 +1,316 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B2",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "decision",
+  "name": "decision3",
+  "revision": "a0f3e9e59ebd1202fe1d4de1c4c0f9a986758cbb"
+ },
+ "dataset": {
+  "name": "MUL_TEXT_MICHELIN_RESTAURANTS",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "catboost",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9259600126797871,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_0.parquet",
+     "sha256": "68311c04dc7159f7b6d934ecb768c0989204410c3ab9c99029f5659ad36d279c",
+     "rows": 3769,
+     "score": 0.9243399085867352,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_1.parquet",
+     "sha256": "cf7a765147477094a098a8118f7e0909c528e1b817dcb382898c8c3b3db29698",
+     "rows": 3769,
+     "score": 0.9249895024402637,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_2.parquet",
+     "sha256": "3b19c1689b80cf5e9abb5f391ca7780188314fd0eb31d9dccf08400ef93f3d9c",
+     "rows": 3769,
+     "score": 0.923630325531694,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_3.parquet",
+     "sha256": "625d07e3e89822a5a70fc1c74a84f5f5beed86ece69970bebc6e644b0c88fd86",
+     "rows": 3768,
+     "score": 0.928200648102908,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_4.parquet",
+     "sha256": "ef6706518666ac16aba9b1a2a7a07f6b33bdb48e9fb2053c0601f340620d8ee1",
+     "rows": 3768,
+     "score": 0.9286396787373346,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "causilo_1_5",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9381028403728919,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_0.parquet",
+     "sha256": "a789aa825acbb30c5833f0108e65338941f4d88a479ecb679938f48d2a60b75c",
+     "rows": 3769,
+     "score": 0.9353909086903531,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_1.parquet",
+     "sha256": "7d523f5929eb209b5ec05c27fdef42f1309b7e202f9cf1ecbe44267de24b2e62",
+     "rows": 3769,
+     "score": 0.9380281232267491,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_2.parquet",
+     "sha256": "a6cf7b4f7fd1133a60cca376c43cddf54e4f76a129eaaa3e906ab97afd40c908",
+     "rows": 3769,
+     "score": 0.9360022640271104,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_3.parquet",
+     "sha256": "ad45c351a70e235b0856089bc77f94a35b8c90453acfaa6c85fe4309401b2548",
+     "rows": 3768,
+     "score": 0.9401326368513507,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_4.parquet",
+     "sha256": "64ee4087c2f8c5fef5b0c411b1efd3336841e72af5a75b5aa0acb1c7e0579eea",
+     "rows": 3768,
+     "score": 0.9409602690688967,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "linear",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9165310028770707,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_0.parquet",
+     "sha256": "b89a4258044181be214f76abdebc33cb249560eaf6567a58996ab9e30cc54895",
+     "rows": 3769,
+     "score": 0.9166686318507231,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_1.parquet",
+     "sha256": "e28eca84f9e5e7cd7177a472c5e9a16532d610a29cdcb4ec6dfc0bd89b68e3a6",
+     "rows": 3769,
+     "score": 0.9157043917747728,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_2.parquet",
+     "sha256": "dd5f6fe26a3d90494a946eb862e7a2ada95a59ff4eb67351a01f5217b4587b1e",
+     "rows": 3769,
+     "score": 0.9132271227430524,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_3.parquet",
+     "sha256": "67a0f377a7f1e0d5fd8f846ec7d1dc3fc8ebb97bd5dd7a3db0acbcf0743e5e13",
+     "rows": 3768,
+     "score": 0.9213488394775036,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_4.parquet",
+     "sha256": "1d7d6837c01971f79d946ad8f1cdfe3842acee5ff814b658f7ffe4cae077018e",
+     "rows": 3768,
+     "score": 0.9157060285393019,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "tabpfn_3_5",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9361306401335048,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_0.parquet",
+     "sha256": "e74ceeb900777d13a2f8d3ffcd899de7923286856aa429e0bf5097f0d881626f",
+     "rows": 3769,
+     "score": 0.9345403709167304,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_1.parquet",
+     "sha256": "97549d2f5b37482bcb8e3aecafc95a7aba4d95e7e1ec9ede1fbc3fd7cb58fe91",
+     "rows": 3769,
+     "score": 0.9346483973082307,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_2.parquet",
+     "sha256": "9e3e22271cc7ca2bc2cdbf1fd216bba549c009577fa13949de7af20a347f7715",
+     "rows": 3769,
+     "score": 0.934094442421111,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_3.parquet",
+     "sha256": "90c5022f72502a03d49ec545ed260006abffb581bd81dadbb9cd9612d200a610",
+     "rows": 3768,
+     "score": 0.9382353699196926,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_4.parquet",
+     "sha256": "0ff4cf734ddd272c5b8b9fb07eb7fb0fcbec686c5756298076b4b27ca8c18528",
+     "rows": 3768,
+     "score": 0.9391346201017591,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 383.81343526598357,
+  "cpu_seconds": 1983.9059581499998
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B2": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:33:03.404782+00:00",
+  "job_ids": [
+   "12093497",
+   "12093499",
+   "12099132",
+   "12100491"
+  ],
+  "artifact_checksums": {
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_0.parquet": "68311c04dc7159f7b6d934ecb768c0989204410c3ab9c99029f5659ad36d279c",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_1.parquet": "cf7a765147477094a098a8118f7e0909c528e1b817dcb382898c8c3b3db29698",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_2.parquet": "3b19c1689b80cf5e9abb5f391ca7780188314fd0eb31d9dccf08400ef93f3d9c",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_3.parquet": "625d07e3e89822a5a70fc1c74a84f5f5beed86ece69970bebc6e644b0c88fd86",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_4.parquet": "ef6706518666ac16aba9b1a2a7a07f6b33bdb48e9fb2053c0601f340620d8ee1",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_0.parquet": "a789aa825acbb30c5833f0108e65338941f4d88a479ecb679938f48d2a60b75c",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_1.parquet": "7d523f5929eb209b5ec05c27fdef42f1309b7e202f9cf1ecbe44267de24b2e62",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_2.parquet": "a6cf7b4f7fd1133a60cca376c43cddf54e4f76a129eaaa3e906ab97afd40c908",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_3.parquet": "ad45c351a70e235b0856089bc77f94a35b8c90453acfaa6c85fe4309401b2548",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_4.parquet": "64ee4087c2f8c5fef5b0c411b1efd3336841e72af5a75b5aa0acb1c7e0579eea",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_0.parquet": "b89a4258044181be214f76abdebc33cb249560eaf6567a58996ab9e30cc54895",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_1.parquet": "e28eca84f9e5e7cd7177a472c5e9a16532d610a29cdcb4ec6dfc0bd89b68e3a6",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_2.parquet": "dd5f6fe26a3d90494a946eb862e7a2ada95a59ff4eb67351a01f5217b4587b1e",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_3.parquet": "67a0f377a7f1e0d5fd8f846ec7d1dc3fc8ebb97bd5dd7a3db0acbcf0743e5e13",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_4.parquet": "1d7d6837c01971f79d946ad8f1cdfe3842acee5ff814b658f7ffe4cae077018e",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_0.parquet": "e74ceeb900777d13a2f8d3ffcd899de7923286856aa429e0bf5097f0d881626f",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_1.parquet": "97549d2f5b37482bcb8e3aecafc95a7aba4d95e7e1ec9ede1fbc3fd7cb58fe91",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_2.parquet": "9e3e22271cc7ca2bc2cdbf1fd216bba549c009577fa13949de7af20a347f7715",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_3.parquet": "90c5022f72502a03d49ec545ed260006abffb581bd81dadbb9cd9612d200a610",
+   "B2/decision3/MUL_TEXT_MICHELIN_RESTAURANTS/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_4.parquet": "0ff4cf734ddd272c5b8b9fb07eb7fb0fcbec686c5756298076b4b27ca8c18528"
+  },
+  "dirty": false
+ }
+}

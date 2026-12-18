@@ -474,6 +474,7 @@ def _qualifying_pilots(cfg, provider, design, sources):
             tested = body["design"]
             if (tested.get("pilot") is not True or body.get("completed") is not True
                     or tested.get("parity_rule") != design.get("parity_rule")
+                    or tested.get("parity_tolerance", 0.001) != design.get("parity_tolerance", 0.001)
                     or any(tested.get(k) != design[k] for k in ("settings", "experiment_code", "config", "provider"))
                     or tested.get("source") != prior["design"]["source"] or tested.get("dataset") != dataset):
                 continue

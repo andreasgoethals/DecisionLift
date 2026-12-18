@@ -1,0 +1,109 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B4",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "native",
+  "name": "ag_mm",
+  "revision": "a69ca8d3e112eaa32292deb03bc663268520f25cfc3d5280cc3b5c7b9af55f64"
+ },
+ "dataset": {
+  "name": "MUL_TEXT_WOMEN_CLOTHING_REVIEW",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "original_features",
+   "predictor": "ag_mm",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.911969384172114,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B4/ag_mm/MUL_TEXT_WOMEN_CLOTHING_REVIEW/original_features/ag_mm/fold_0.parquet",
+     "sha256": "409e242ed4b3bd6edbfc7d022b1d5c94cfc40acc5c684b7d5013ef4f0bd0b839",
+     "rows": 3758,
+     "score": 0.9112594689137626,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 1,
+     "artifact": "B4/ag_mm/MUL_TEXT_WOMEN_CLOTHING_REVIEW/original_features/ag_mm/fold_1.parquet",
+     "sha256": "4a322fa67585f09ca085ea3895b81dceb502c5ff3d0bf6b95167621ddb1f2796",
+     "rows": 3758,
+     "score": 0.9104452833528566,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 2,
+     "artifact": "B4/ag_mm/MUL_TEXT_WOMEN_CLOTHING_REVIEW/original_features/ag_mm/fold_2.parquet",
+     "sha256": "e843f618517a270b4ec3d5a53318702e2bec155e70d75839bb36cedc9520452e",
+     "rows": 3758,
+     "score": 0.9140147892606191,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 3,
+     "artifact": "B4/ag_mm/MUL_TEXT_WOMEN_CLOTHING_REVIEW/original_features/ag_mm/fold_3.parquet",
+     "sha256": "b7d998946ee4fb840623a08b6773fe4816d315abd6f0b372dabc71524f5fca01",
+     "rows": 3757,
+     "score": 0.9138796105428053,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 4,
+     "artifact": "B4/ag_mm/MUL_TEXT_WOMEN_CLOTHING_REVIEW/original_features/ag_mm/fold_4.parquet",
+     "sha256": "8b04dcd1e2a280fa23e0e1bbb5fb9c938de1227b25282f59a9729f4be7262e15",
+     "rows": 3757,
+     "score": 0.9102477687905273,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 1482.8976281840005,
+  "cpu_seconds": 1439.0475036230005
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B4": 1,
+   "prediction_source_commits": [
+    "9758777cf51e86df6cf918235df99c3481517d20"
+   ]
+  },
+  "created": "2026-12-18T02:31:13.987997+00:00",
+  "job_ids": [
+   "12101303"
+  ],
+  "artifact_checksums": {
+   "B4/ag_mm/MUL_TEXT_WOMEN_CLOTHING_REVIEW/original_features/ag_mm/fold_0.parquet": "409e242ed4b3bd6edbfc7d022b1d5c94cfc40acc5c684b7d5013ef4f0bd0b839",
+   "B4/ag_mm/MUL_TEXT_WOMEN_CLOTHING_REVIEW/original_features/ag_mm/fold_1.parquet": "4a322fa67585f09ca085ea3895b81dceb502c5ff3d0bf6b95167621ddb1f2796",
+   "B4/ag_mm/MUL_TEXT_WOMEN_CLOTHING_REVIEW/original_features/ag_mm/fold_2.parquet": "e843f618517a270b4ec3d5a53318702e2bec155e70d75839bb36cedc9520452e",
+   "B4/ag_mm/MUL_TEXT_WOMEN_CLOTHING_REVIEW/original_features/ag_mm/fold_3.parquet": "b7d998946ee4fb840623a08b6773fe4816d315abd6f0b372dabc71524f5fca01",
+   "B4/ag_mm/MUL_TEXT_WOMEN_CLOTHING_REVIEW/original_features/ag_mm/fold_4.parquet": "8b04dcd1e2a280fa23e0e1bbb5fb9c938de1227b25282f59a9729f4be7262e15"
+  },
+  "dirty": false
+ }
+}

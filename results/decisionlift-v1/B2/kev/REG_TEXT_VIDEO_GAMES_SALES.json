@@ -1,0 +1,316 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B2",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "decision",
+  "name": "kev",
+  "revision": "af0e6d551bdc2cc724f3e9d7a8bee1cd4fb8f7bf"
+ },
+ "dataset": {
+  "name": "REG_TEXT_VIDEO_GAMES_SALES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "catboost",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.5526357886540308,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_0.parquet",
+     "sha256": "b9f2164b5319679a0ae71aa822cb5082c547998b499ef04b6d6ebc3b0668eb13",
+     "rows": 3320,
+     "score": 0.5962294057261922,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_1.parquet",
+     "sha256": "dc0a5f1ba2daa2ddd4f2ec1f3d40fcd32123195dd27b6797b9c33c1ce0129cb5",
+     "rows": 3320,
+     "score": 0.6074691173971625,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_2.parquet",
+     "sha256": "091e41c51630a1cd79d2c5fed9075b55638b710fc912e534a96fdb6aeaec1573",
+     "rows": 3320,
+     "score": 0.5060537252170136,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_3.parquet",
+     "sha256": "d1e92a8bc1f01c194208c4ba7b31239229b74971f8dca20a6919b0ff8343b49f",
+     "rows": 3319,
+     "score": 0.4528514949289557,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_4.parquet",
+     "sha256": "1042227787a285cdb9d8f7febf2ec5c88cf376cc7b443da896f421d10e8c1e36",
+     "rows": 3319,
+     "score": 0.6005752000008302,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "causilo_1_5",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6960412299409807,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_0.parquet",
+     "sha256": "b6dc0e62108a14faeb64dd5801571ecbd0f6709222bce0cc54b784b438f81e0d",
+     "rows": 3320,
+     "score": 0.7308437227491462,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_1.parquet",
+     "sha256": "56242c77e3373e047ef3cc450aaeacf7de7a106c13609d5087458ccbbabe727a",
+     "rows": 3320,
+     "score": 0.7527396089930591,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_2.parquet",
+     "sha256": "7cc392db82a421546223f5bc7c72ededa112193570a97d98807cae7598934d9c",
+     "rows": 3320,
+     "score": 0.6548133962516532,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_3.parquet",
+     "sha256": "717202f3771378a40f15668f08f0a75344050a09781927e8f0d69246cf46b65d",
+     "rows": 3319,
+     "score": 0.5588623027903414,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_4.parquet",
+     "sha256": "7837a024eeab51df37627e4483c02bfe6589b0d268e813236ac8b56fe38d10fa",
+     "rows": 3319,
+     "score": 0.7829471189207036,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "linear",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.43622587657255163,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_0.parquet",
+     "sha256": "3eee71e1c445511448411207cee1bb44d4e7bceb2698825cbe1c0fe953416b81",
+     "rows": 3320,
+     "score": 0.44383525677312075,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_1.parquet",
+     "sha256": "eacaabfee31a194c68468190acbccb8b05f3a96986f1bc59338d92cf7d0dbea3",
+     "rows": 3320,
+     "score": 0.45390116200983577,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_2.parquet",
+     "sha256": "6672961e49166ea9d81e75681805a50bfd9abc5e7c770c6c5765a9020c62dcef",
+     "rows": 3320,
+     "score": 0.410856517697895,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_3.parquet",
+     "sha256": "5180280ccac1839d41aebc90f10e96d8581b24f8dcef13d54fe383ebcfe9030b",
+     "rows": 3319,
+     "score": 0.3961217623125174,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_4.parquet",
+     "sha256": "12169b8c35698d426261ff5d13a414c3524ba0a3fa40515a224f59a62c7de23b",
+     "rows": 3319,
+     "score": 0.47641468406938936,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "tabpfn_3_5",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6661954796707334,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_0.parquet",
+     "sha256": "d17b65d9f62290dff59cb99f307d7ca0f656138b01dee2c76eb9b32416664ec2",
+     "rows": 3320,
+     "score": 0.6787626714964448,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_1.parquet",
+     "sha256": "d5767b17445c23b94f98dcbd53a7558344bd830a0fc28d12092d24ee52309240",
+     "rows": 3320,
+     "score": 0.6923571255497094,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_2.parquet",
+     "sha256": "ab05c9add69a9c9f15b1d7eef93f963f90ea950058c60ba5127932fa1feb66cf",
+     "rows": 3320,
+     "score": 0.6053028954829546,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_3.parquet",
+     "sha256": "0e470241722f6054068a7398c617b2644f13577eb7d4f4a8d68c31eda03d279d",
+     "rows": 3319,
+     "score": 0.6028200937933503,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_4.parquet",
+     "sha256": "8ab70217284a3e3e0a7521a754d3e68940f52ffa6ef8bba3cc2ec9b9ea010197",
+     "rows": 3319,
+     "score": 0.7517346120312084,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 98.2903387780243,
+  "cpu_seconds": 286.7375359049997
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B2": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:41:04.896379+00:00",
+  "job_ids": [
+   "12098811",
+   "12100026",
+   "12101731",
+   "12103848"
+  ],
+  "artifact_checksums": {
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_0.parquet": "b9f2164b5319679a0ae71aa822cb5082c547998b499ef04b6d6ebc3b0668eb13",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_1.parquet": "dc0a5f1ba2daa2ddd4f2ec1f3d40fcd32123195dd27b6797b9c33c1ce0129cb5",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_2.parquet": "091e41c51630a1cd79d2c5fed9075b55638b710fc912e534a96fdb6aeaec1573",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_3.parquet": "d1e92a8bc1f01c194208c4ba7b31239229b74971f8dca20a6919b0ff8343b49f",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_4.parquet": "1042227787a285cdb9d8f7febf2ec5c88cf376cc7b443da896f421d10e8c1e36",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_0.parquet": "b6dc0e62108a14faeb64dd5801571ecbd0f6709222bce0cc54b784b438f81e0d",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_1.parquet": "56242c77e3373e047ef3cc450aaeacf7de7a106c13609d5087458ccbbabe727a",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_2.parquet": "7cc392db82a421546223f5bc7c72ededa112193570a97d98807cae7598934d9c",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_3.parquet": "717202f3771378a40f15668f08f0a75344050a09781927e8f0d69246cf46b65d",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_4.parquet": "7837a024eeab51df37627e4483c02bfe6589b0d268e813236ac8b56fe38d10fa",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_0.parquet": "3eee71e1c445511448411207cee1bb44d4e7bceb2698825cbe1c0fe953416b81",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_1.parquet": "eacaabfee31a194c68468190acbccb8b05f3a96986f1bc59338d92cf7d0dbea3",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_2.parquet": "6672961e49166ea9d81e75681805a50bfd9abc5e7c770c6c5765a9020c62dcef",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_3.parquet": "5180280ccac1839d41aebc90f10e96d8581b24f8dcef13d54fe383ebcfe9030b",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_4.parquet": "12169b8c35698d426261ff5d13a414c3524ba0a3fa40515a224f59a62c7de23b",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_0.parquet": "d17b65d9f62290dff59cb99f307d7ca0f656138b01dee2c76eb9b32416664ec2",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_1.parquet": "d5767b17445c23b94f98dcbd53a7558344bd830a0fc28d12092d24ee52309240",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_2.parquet": "ab05c9add69a9c9f15b1d7eef93f963f90ea950058c60ba5127932fa1feb66cf",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_3.parquet": "0e470241722f6054068a7398c617b2644f13577eb7d4f4a8d68c31eda03d279d",
+   "B2/kev/REG_TEXT_VIDEO_GAMES_SALES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_4.parquet": "8ab70217284a3e3e0a7521a754d3e68940f52ffa6ef8bba3cc2ec9b9ea010197"
+  },
+  "dirty": false
+ }
+}

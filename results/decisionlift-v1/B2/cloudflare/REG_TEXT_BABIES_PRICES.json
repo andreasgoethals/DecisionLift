@@ -1,0 +1,316 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B2",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "decision",
+  "name": "cloudflare",
+  "revision": "8b2e5fd17c09fd49bc2880b805d5323ec7ff4ff3"
+ },
+ "dataset": {
+  "name": "REG_TEXT_BABIES_PRICES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "catboost",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.8126113770780001,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_0.parquet",
+     "sha256": "861365932cf4371a4dacab97e768fa5c62106661f9c48291d0a40024ea969dfd",
+     "rows": 1017,
+     "score": 0.848687972091385,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_1.parquet",
+     "sha256": "049664fca04d84ffe40f4518229896185eb57bb69453179d48b82d14e2c42ae2",
+     "rows": 1017,
+     "score": 0.8527661902966542,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_2.parquet",
+     "sha256": "4ff865a8f404b3acdbce438e7551b64c0489ef9e5034a4b2cec118a2137f22c1",
+     "rows": 1017,
+     "score": 0.8324366003785133,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_3.parquet",
+     "sha256": "fb5d1324a37fe7d73258944ef78906c97c0a8d9e904254c791cbd23e6c826fb5",
+     "rows": 1017,
+     "score": 0.7956211098234129,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_4.parquet",
+     "sha256": "2e7559b3b751690c44737d802edd151a3da60d736e95fcd10827da43d6ea87ff",
+     "rows": 1017,
+     "score": 0.7335450128000349,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "causilo_1_5",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.8966716024849353,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_0.parquet",
+     "sha256": "4016d2d1611aec24ae41c5687c901eecee0eebdecd3960420943dd116cf64266",
+     "rows": 1017,
+     "score": 0.9183871938651887,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_1.parquet",
+     "sha256": "f1106ed11dc7523f17b9371ae92dbbe59892ce3eeb92c14fbbd0bd4e102220ce",
+     "rows": 1017,
+     "score": 0.9526012556375238,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_2.parquet",
+     "sha256": "f384907abf83ef8ea0377ac939fc7fe86879e7eadc34468a2d35a5ad6bfcc87c",
+     "rows": 1017,
+     "score": 0.9207145388049194,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_3.parquet",
+     "sha256": "d14c4857dbb5f5adb54621bd044e7bcef9f5ab6ac62196b20032e32e3048a3e8",
+     "rows": 1017,
+     "score": 0.8773174447002139,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_4.parquet",
+     "sha256": "795ac0382c5533cc79cf9dbc33e46a7c145c68d1f55d8272bc3a2c28161e9c27",
+     "rows": 1017,
+     "score": 0.8143375794168302,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "linear",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.632442946004308,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_0.parquet",
+     "sha256": "316248a824015b64da932c354e3f917eae0c8854e19a3b8c0edcd596c6abc2d8",
+     "rows": 1017,
+     "score": 0.6757845732660848,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_1.parquet",
+     "sha256": "af9214276fcc16c7663e607684a577ec0ab0b9ec7d266316d2265a4bd90062f4",
+     "rows": 1017,
+     "score": 0.6356254917641171,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_2.parquet",
+     "sha256": "afb0e5478daf4ab3dd8baa71830314257cb62e845279425690388760b5379e5e",
+     "rows": 1017,
+     "score": 0.6596633978967424,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_3.parquet",
+     "sha256": "7c5d191d2bfced8f00fc9c803fd1a16617bb12b112f738af460518263f01ef44",
+     "rows": 1017,
+     "score": 0.5963845299405816,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_4.parquet",
+     "sha256": "97771d2791efa31bbedd10cc7837afb4d2093c6a49f9f0318dfd341cdf602f0b",
+     "rows": 1017,
+     "score": 0.5947567371540134,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "tabpfn_3_5",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.8841621416505407,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_0.parquet",
+     "sha256": "b84405bdf9a5cdf4cb77566912c136392ef9727fd8d0757030aa1d728a8f4f1f",
+     "rows": 1017,
+     "score": 0.8776683119795091,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_1.parquet",
+     "sha256": "312bec1a7c8a89b9549615a1576d22254c6d404103cfbc13a60864bf4b7af914",
+     "rows": 1017,
+     "score": 0.9422991406446133,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_2.parquet",
+     "sha256": "845dc2a66a8fd5ba6c11b4c1cf59e2ac0898af888823f40f2164dba7ff19f2f6",
+     "rows": 1017,
+     "score": 0.926170261046721,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_3.parquet",
+     "sha256": "9da651f09a537433e24be09d30afbc9bc87a257f5a38350bbd76527a83bde758",
+     "rows": 1017,
+     "score": 0.8708040854160493,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_4.parquet",
+     "sha256": "4bcd6d9da413d117919c9f78b97e6ba47e69ca91b7e80386c20cf3507d0a097d",
+     "rows": 1017,
+     "score": 0.8038689091658118,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 71.04632551902614,
+  "cpu_seconds": 304.826667379
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B2": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:37:05.521009+00:00",
+  "job_ids": [
+   "12098129",
+   "12099858",
+   "12101559",
+   "12103791"
+  ],
+  "artifact_checksums": {
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_0.parquet": "861365932cf4371a4dacab97e768fa5c62106661f9c48291d0a40024ea969dfd",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_1.parquet": "049664fca04d84ffe40f4518229896185eb57bb69453179d48b82d14e2c42ae2",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_2.parquet": "4ff865a8f404b3acdbce438e7551b64c0489ef9e5034a4b2cec118a2137f22c1",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_3.parquet": "fb5d1324a37fe7d73258944ef78906c97c0a8d9e904254c791cbd23e6c826fb5",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_4.parquet": "2e7559b3b751690c44737d802edd151a3da60d736e95fcd10827da43d6ea87ff",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_0.parquet": "4016d2d1611aec24ae41c5687c901eecee0eebdecd3960420943dd116cf64266",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_1.parquet": "f1106ed11dc7523f17b9371ae92dbbe59892ce3eeb92c14fbbd0bd4e102220ce",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_2.parquet": "f384907abf83ef8ea0377ac939fc7fe86879e7eadc34468a2d35a5ad6bfcc87c",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_3.parquet": "d14c4857dbb5f5adb54621bd044e7bcef9f5ab6ac62196b20032e32e3048a3e8",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_4.parquet": "795ac0382c5533cc79cf9dbc33e46a7c145c68d1f55d8272bc3a2c28161e9c27",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_0.parquet": "316248a824015b64da932c354e3f917eae0c8854e19a3b8c0edcd596c6abc2d8",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_1.parquet": "af9214276fcc16c7663e607684a577ec0ab0b9ec7d266316d2265a4bd90062f4",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_2.parquet": "afb0e5478daf4ab3dd8baa71830314257cb62e845279425690388760b5379e5e",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_3.parquet": "7c5d191d2bfced8f00fc9c803fd1a16617bb12b112f738af460518263f01ef44",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_4.parquet": "97771d2791efa31bbedd10cc7837afb4d2093c6a49f9f0318dfd341cdf602f0b",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_0.parquet": "b84405bdf9a5cdf4cb77566912c136392ef9727fd8d0757030aa1d728a8f4f1f",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_1.parquet": "312bec1a7c8a89b9549615a1576d22254c6d404103cfbc13a60864bf4b7af914",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_2.parquet": "845dc2a66a8fd5ba6c11b4c1cf59e2ac0898af888823f40f2164dba7ff19f2f6",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_3.parquet": "9da651f09a537433e24be09d30afbc9bc87a257f5a38350bbd76527a83bde758",
+   "B2/cloudflare/REG_TEXT_BABIES_PRICES/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_4.parquet": "4bcd6d9da413d117919c9f78b97e6ba47e69ca91b7e80386c20cf3507d0a097d"
+  },
+  "dirty": false
+ }
+}

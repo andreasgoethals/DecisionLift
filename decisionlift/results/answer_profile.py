@@ -12,7 +12,12 @@ def _scaled_cells(matrix, reference, higher):
         return pd.DataFrame(np.nan, index=matrix.index, columns=matrix.columns)
     span = anchors.max() - anchors.min()
     scaled = (matrix - anchors.min()) / span.where(span > 0)
-    scaled.loc[:, span == 0] = 0.5
+    # A flat reference is neutral only at the reference value. New entrants can still
+    # fall strictly above or below every member of that reference.
+    flat = span.eq(0)
+    if flat.any():
+        delta = matrix.loc[:, flat].sub(anchors.min()[flat])
+        scaled.loc[:, flat] = (np.sign(delta) + 1) / 2
     scaled = scaled.where(np.isfinite(matrix)).clip(0, 1)
     return 100 * (scaled if higher else 1 - scaled)
 

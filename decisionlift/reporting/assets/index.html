@@ -21,8 +21,8 @@
   </div>
   <div class="intro">
     <div><p class="eyebrow">BENCHMARK EXPLORER &nbsp; / &nbsp; TEXT + TABLES</p>
-      <h2>How do decision models answer, and when do their answers help?</h2>
-      <p>Compare answers to text questions, then test what their probabilities add to predictions made from the rest of the table.</p>
+      <h2>What do decision models infer from text, and when does it help?</h2>
+      <p>Group A uses known outcomes to study how models interpret text. Group B adds the same answers to a tabular predictor and measures what they contribute. Compare the gain with the cost of extracting them.</p>
     </div>
     <div class="stats" id="stats"></div>
   </div>
@@ -43,7 +43,7 @@
     <div id="download-list"></div>
   </div>
   <div id="input-files" hidden>
-    <p>Reuse one prepared table and its model outputs. Sign in to Hugging Face with access to the private Dataset.</p>
+    <p>Your access to the linked Dataset determines which prepared tables and features you can download.</p>
     <div class="file-select">
       <label>Dataset<select id="files-data"></select></label>
       <label>Decision model<select id="files-model"></select></label>
@@ -60,16 +60,16 @@
 <dialog id="guide-panel" aria-labelledby="guide-title">
   <form method="dialog"><button aria-label="Close guide">Close ×</button></form>
   <h2 id="guide-title">Reading DecisionLift</h2>
-  <p>A decision model reads text, chooses among fixed answers and gives a probability for each option. For a job advertisement, we might ask whether the posting is fraudulent. We keep the probabilities, including uncertainty, as numeric features.</p>
+  <p>A decision model reads the text in a row and assigns probabilities to a fixed set of answers. We withhold the other columns and the outcome. A tabular predictor can then learn which of those probabilities add useful information.</p>
   <h3>1 · What is in the benchmark?</h3>
   <p>The v1 study draws on MulTaBench tasks screened for useful text and an advantage from target-aware processing. That makes these tasks informative stress tests. They cannot tell us how often text helps in all tables.</p>
   <h3>2 · How do the answers behave?</h3>
-  <p>Inspect confidence, agreement, sensitivity to wording and order, and similarity to text embeddings. Each measure captures a different property. A stable answer can still be wrong. Select any model or compare two on the same datasets.</p>
-  <p>Start with the model overview. The four cards show the median for one measurement each. Open A2 to inspect wording, field order, option order and meaning separately. Check the original replay and averaging controls there. Use Normalised for group averages and Ranks to order any directional measure.</p>
+  <p>Known outcomes let us test which distinctions the models pick up from text and whether their confidence is justified. Rewording and reordering reveal what changes their answers. A model can be consistently wrong or repeat information already present in the table.</p>
+  <p>Select a card on the summary page to see the full ranking. The dashed line marks the median. Under Group A, compare answer quality (A1), responses to changes in the question (A2) and which texts receive similar answers (A3).</p>
   <h3>3 · Do the answers help prediction?</h3>
   <p>Keep the predictor, test rows and text-availability flags fixed. Add decision probabilities, then measure the change on held-out rows. The score guide lets you try an example before looking at results.</p>
   <h3>4 · What does it cost?</h3>
-  <p>Use Synthesis to compare models on two measures at once. GPU time describes feature extraction on the recorded hardware. It does not include training a downstream predictor or paying an API provider.</p>
+  <p>In Synthesis, compare prediction gain with GPU time per 1,000 distinct requests. This measures extraction on the recorded hardware. It excludes predictor training and API fees. Gains by dataset help identify where calls may be worthwhile. They do not measure the savings from calling a model on selected rows.</p>
   <p id="method-id" class="identifier"></p><a id="contribute" hidden>How to contribute a result ↗</a>
 </dialog>
 <dialog id="links-panel" aria-labelledby="link-title">
@@ -85,6 +85,31 @@
 </dialog>
 <main id="work" tabindex="-1">
   <p hidden id="mismatch" class="note" role="alert"></p>
+  <section id="home">
+    <div id="home-lede"></div>
+    <div id="home-findings" aria-label="Key findings"></div>
+    <div class="home-block" id="home-ranking">
+      <div class="heading"><h3>Ranking on one measure</h3><span id="home-ranking-key"></span>
+        <select id="home-measure" class="push" aria-label="Measure to rank by"></select></div>
+      <div id="home-chips" role="group" aria-label="Choose a measure"></div>
+      <p id="home-measure-info"></p>
+      <div id="home-chart" class="plot"></div>
+      <p id="home-readout" class="readout" aria-live="polite"></p>
+      <p id="home-unranked"></p>
+      <div id="home-deeper"></div>
+    </div>
+    <div class="home-block">
+      <div class="heading"><h3>Model scorecard</h3>
+        <span>Colour shows the position within each column, accounting for the preferred direction. There is no combined winner.</span>
+        <span class="legend push">worse <i></i> better</span></div>
+      <div id="home-scorecard"></div>
+      <p id="home-scorecard-note" class="guide">★ marks the best value in a column. A fraction such as 10/12 marks incomplete coverage, which stays unranked. Select a heading to sort, a model for its profile or a value for its datasets.</p>
+    </div>
+    <div class="home-block">
+      <div class="heading"><h3>What this release covers</h3><span>Select a tile to open that part of the study</span></div>
+      <div id="home-map"></div>
+    </div>
+  </section>
   <section id="catalogue">
     <div class="heading"><h2>Dataset explorer</h2><span id="data-count" role="status"></span></div>
     <div class="tools">
@@ -190,7 +215,7 @@
     <div class="board" id="comparison-body"></div>
     <div class="compare-caption" id="compare-caption"></div>
   </section>
-  <section id="leaderboard"><h2>Held-out predictive utility</h2><div class="workflow" id="protocol"></div>
+  <section id="leaderboard"><h2>What do decision features add?</h2><div class="workflow" id="protocol"></div>
     <p class="muted" id="headline-info"></p>
     <p class="muted">How much of the remaining gap to a perfect score do the decision features close? We compare the same predictor on the same held-out rows. Average first across predictors within each dataset, then across datasets with equal weight. Intervals resample datasets.</p>
     <div class="plot" id="leaderboard-body"></div>

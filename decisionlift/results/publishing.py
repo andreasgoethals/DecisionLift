@@ -64,6 +64,23 @@ def _commit(api, info, kind, files, title):
     return revision
 
 
+def review_digest(snapshot, documents):
+    """Cover both the scientific snapshot and the exact card and directory approved by a reviewer."""
+    hashes = {key: hashlib.sha256(value).hexdigest() for key, value in documents.items()
+              if key == "README.md" or key.startswith("catalogue/")}
+    if not {"README.md", "catalogue/results.csv", "catalogue/datasets.csv"} <= hashes.keys():
+        raise ValueError("A publication review needs the complete guide and catalogue")
+    encoded = json.dumps([snapshot, hashes], sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def stage_review(folder, snapshot, private_assets, suite):
+    from decisionlift.results import hub_catalogue
+
+    names = {"README.md"} | set(hub_catalogue.paths(private_assets, suite))
+    return review_digest(snapshot, {name: (folder / name).read_bytes() for name in names})
+
+
 def _dataset_files(folder: Path, expected: str, suite, private_assets=False) -> dict[str, bytes | Path]:
     from decisionlift.results import artifacts, hub_catalogue, resources
 
@@ -78,7 +95,7 @@ def _dataset_files(folder: Path, expected: str, suite, private_assets=False) -> 
             raise ValueError("Expected ordinary staged files")
         if path.is_file():
             files.add(path.relative_to(folder).as_posix())
-    catalogue_names = hub_catalogue.paths(private_assets)
+    catalogue_names = hub_catalogue.paths(private_assets, suite)
     supplied = files & catalogue_names
     files -= supplied
     metadata = files & names.keys()
@@ -86,7 +103,7 @@ def _dataset_files(folder: Path, expected: str, suite, private_assets=False) -> 
         raise ValueError("A compact release can contain only scores, tables, card and optional index")
     data = {names[key]: artifacts.relative_member(folder, key).read_bytes() for key in sorted(metadata)}
     release = json.loads(data["release.json"])
-    if (not re.fullmatch("[0-9a-f]{64}", expected) or release.get("snapshot_sha256") != expected
+    if (not re.fullmatch("[0-9a-f]{64}", expected or "") or (not supplied and release.get("snapshot_sha256") != expected)
             or release.get("includes_features") is not private_assets
             or ("resources_sha256" in release) != private_assets):
         raise ValueError("Staged results differ from the approved snapshot")
@@ -116,11 +133,22 @@ def _dataset_files(folder: Path, expected: str, suite, private_assets=False) -> 
         if any(artifacts.relative_member(folder, key).read_bytes() != content for key, content in catalogue.items()):
             raise ValueError("Hub catalogue differs from the staged results")
         data.update(catalogue)
+        if review_digest(release["snapshot_sha256"], data) != expected:
+            raise ValueError("Staged content or publication guide differs from the approved review")
     return {path_map.get(k, k): v for k, v in data.items()}
 
 
+def public_links(suite):
+    """Only public links belong on a board built from a private archive."""
+    from decisionlift.results import distribution
+
+    sources = distribution.register(suite)
+    ids = sorted({entry["multabench"]["repo"] for entry in sources.values() if entry.get("multabench")})
+    return {"repository": (suite.hub or {}).get("repository"), "upstream_datasets": ids}
+
+
 def publish(suite, *, api, build_site, dataset_parent, space_parent, public=False, folder=None, expected=None,
-            private_assets=False):
+            private_assets=False, public_space=False):
     """Use a fresh compact stage from the CLI or retry just the Space at the Dataset head."""
     hub = dict(suite.hub or {})
     if not hub.get("dataset") or not hub.get("space"):
@@ -130,7 +158,7 @@ def publish(suite, *, api, build_site, dataset_parent, space_parent, public=Fals
     dataset = api.repo_info(hub["dataset"], repo_type="dataset", files_metadata=True)
     space = api.repo_info(hub["space"], repo_type="space", files_metadata=True)
     _check(dataset, dataset_parent, public=public)
-    _check(space, space_parent, public=public)
+    _check(space, space_parent, public=public or public_space)
     if public and any(s.rfilename in {"resources.json", hub_layout.PATHS["resources.json"]} for s in dataset.siblings):
         raise ValueError("Use a new repository without private research history")
     if getattr(space, "sdk", None) != "static":
@@ -138,17 +166,23 @@ def publish(suite, *, api, build_site, dataset_parent, space_parent, public=Fals
     revision = dataset.sha
     if folder is not None:
         files = _dataset_files(folder, expected, suite, private_assets)
+        if "catalogue/results.csv" not in files:
+            raise ValueError("Re-stage with the current publication guide and review digest")
         hub_layout.superseded({s.rfilename for s in dataset.siblings}, files)
         revision = _commit(api, dataset, "dataset", files, f"Release {suite.name} results {expected[:12]}")
     print(f"Verified Dataset revision {revision}", flush=True)
     with tempfile.TemporaryDirectory(prefix="decisionlift-publish-") as directory:
         root = Path(directory)
         source = fetch.report_source(suite, root, revision, api=api)
+        # A public Space may display aggregate metrics from a private release.
+        # Build from an allowlist so the browser receives no private identifiers or file URLs.
+        if public_space and not public:
+            source = public_links(suite)
         build_site(summaries.load(suite.name, root), root / "site", hub=source)
         page = {name: (root / "site" / name).read_bytes() for name in ("README.md", "index.html")}
         _check(api.repo_info(dataset.id, repo_type="dataset"), revision, public=public)
-        _check(api.repo_info(space.id, repo_type="space"), space_parent, public=public)
+        _check(api.repo_info(space.id, repo_type="space"), space_parent, public=public or public_space)
         deployed = _commit(api, space, "space", page, f"Explore {suite.name} Dataset {revision[:12]}")
-        _check(api.repo_info(space.id, repo_type="space"), deployed, public=public)
+        _check(api.repo_info(space.id, repo_type="space"), deployed, public=public or public_space)
         _check(api.repo_info(dataset.id, repo_type="dataset"), revision, public=public)
         return revision, deployed

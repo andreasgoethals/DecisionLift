@@ -65,12 +65,21 @@ def evidence_names(root):
     """Match reviewed evidence even after moving a campaign from VSC to another machine."""
     protected = set()
     for path in root.rglob("*.json"):
-        if not (path.name.startswith("accepted_") or "accepted" in path.relative_to(root).parts):
+        # Owners can name receipts freely. Preserve both the receipt and its evidence,
+        # including the content-addressed copy used when moving between machines.
+        raw = path.read_bytes()
+        conventional = path.name.startswith("accepted_") or "accepted" in path.relative_to(root).parts
+        if not conventional and b'"evidence"' not in raw and b"\\u" not in raw:
             continue
-        receipt = json.loads(path.read_bytes())
-        for item in receipt.get("evidence", ()):
-            if isinstance(item, dict) and item.get("path"):
-                protected.add(Path(item["path"].replace("\\", "/")).name)
+        receipt = json.loads(raw)
+        if not isinstance(receipt, dict) or not isinstance(receipt.get("evidence"), list):
+            continue
+        for item in receipt["evidence"]:
+            if isinstance(item, dict) and isinstance(item.get("path"), str) and item["path"]:
+                name = Path(item["path"].replace("\\", "/")).name
+                protected.update((path.name, name))
+                if isinstance(item.get("sha256"), str):
+                    protected.add(item["sha256"] + Path(name).suffix)
     return protected
 
 

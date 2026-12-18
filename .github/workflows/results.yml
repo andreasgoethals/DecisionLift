@@ -57,7 +57,10 @@ jobs:
           from decisionlift import api, suites
           from decisionlift.evaluations.common import cache_lock
           from decisionlift.reporting import site
-          assert "drawAnswers" in site.PAGE and "drawPatterns" in site.PAGE
+          from importlib.resources import files
+          assert all(entry in site.PAGE for entry in ("drawHome", "drawAnswers", "drawPatterns"))
+          assert callable(api.multabench_dataset)
+          assert files("decisionlift.suites").joinpath("partitions/decisionlift-v1.parquet").is_file()
           assert callable(api.released_dataset) and callable(cache_lock.transaction_lock)
           assert suites.load().behaviour["reporting"]["version"] == 3
           PY
@@ -115,7 +118,7 @@ jobs:
           from decisionlift import suites
           from decisionlift.results import store, summaries
 
-          published = sorted(path for path in Path("results").iterdir() if path.is_dir()
+          published = sorted(path for path in Path("results").iterdir() if path.is_dir() and not path.name.startswith(".")
                              and ((path / "summaries").is_dir() or store.record_files(path.name)))
           if not published:
               raise SystemExit("No published result suites found")

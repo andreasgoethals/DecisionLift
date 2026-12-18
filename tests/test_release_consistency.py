@@ -83,8 +83,13 @@ def test_staged_file_can_recover_after_windows_sharing_failure(monkeypatch, tmp_
 
     with monkeypatch.context() as patch:
         patch.setattr(files, "os", SimpleNamespace(replace=blocked))
-        with pytest.raises(PermissionError, match="saved at"), files.staging_directory(tmp_path) as stage:
-            saved = stage / "output"
-            saved.write_bytes(b"new")
-            files.atomic_replace(saved, result)
+        def publish():
+            with files.staging_directory(tmp_path) as stage:
+                saved = stage / "output"
+                saved.write_bytes(b"new")
+                files.atomic_replace(saved, result)
+
+        with pytest.raises(files.ReplacementBlocked, match="saved at"):
+            publish()
+        saved, = tmp_path.glob(".export-*/output")
     assert result.read_bytes() == b"old" and saved.read_bytes() == b"new"

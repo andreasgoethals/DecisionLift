@@ -1,0 +1,109 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B4",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "native",
+  "name": "contexttab",
+  "revision": "bc892cbca53bf9da417fe2d2e5423bae894649698a2738f983384cf06468423a"
+ },
+ "dataset": {
+  "name": "BIN_TEXT_FAKE_JOB_POSTING",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "original_features",
+   "predictor": "contexttab",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.9122241330550855,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B4/contexttab/BIN_TEXT_FAKE_JOB_POSTING/original_features/contexttab/fold_0.parquet",
+     "sha256": "7c8d61c11d24c7118ca8112bdaeabac51f6e856131f04c651b4f883e1d9193d9",
+     "rows": 2545,
+     "score": 0.9208176218032481,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "3f7e97a3ba233090db8999b0f640096ea6f8149aa77454442f6817cf0a0354ab"
+    },
+    {
+     "fold": 1,
+     "artifact": "B4/contexttab/BIN_TEXT_FAKE_JOB_POSTING/original_features/contexttab/fold_1.parquet",
+     "sha256": "e50cbe7797cbb21cb39c917dbe4c9204d33f9e65c840e863e0e3acf7b6f3f947",
+     "rows": 2545,
+     "score": 0.9305954825462013,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "3f7e97a3ba233090db8999b0f640096ea6f8149aa77454442f6817cf0a0354ab"
+    },
+    {
+     "fold": 2,
+     "artifact": "B4/contexttab/BIN_TEXT_FAKE_JOB_POSTING/original_features/contexttab/fold_2.parquet",
+     "sha256": "e1ed1409332a90dc2c1ed934df25170e4622460afb5b7420bd098a47b9984ffe",
+     "rows": 2545,
+     "score": 0.9093895837222327,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "3f7e97a3ba233090db8999b0f640096ea6f8149aa77454442f6817cf0a0354ab"
+    },
+    {
+     "fold": 3,
+     "artifact": "B4/contexttab/BIN_TEXT_FAKE_JOB_POSTING/original_features/contexttab/fold_3.parquet",
+     "sha256": "31edb7c8c21c61b37c77ee05d41dd66366ffb862ac723b27317a0742f6f57ea6",
+     "rows": 2545,
+     "score": 0.9075340675751354,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "3f7e97a3ba233090db8999b0f640096ea6f8149aa77454442f6817cf0a0354ab"
+    },
+    {
+     "fold": 4,
+     "artifact": "B4/contexttab/BIN_TEXT_FAKE_JOB_POSTING/original_features/contexttab/fold_4.parquet",
+     "sha256": "4937fc53ca7c524d99d6cc9554c84fbea1c57b9c22e48441b622a86e340ecb7d",
+     "rows": 2545,
+     "score": 0.8927839096286098,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "3f7e97a3ba233090db8999b0f640096ea6f8149aa77454442f6817cf0a0354ab"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 119.43632880197401,
+  "cpu_seconds": 217.61655342299997
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B4": 1,
+   "prediction_source_commits": [
+    "9758777cf51e86df6cf918235df99c3481517d20"
+   ]
+  },
+  "created": "2026-12-18T02:27:04.548845+00:00",
+  "job_ids": [
+   "12100667"
+  ],
+  "artifact_checksums": {
+   "B4/contexttab/BIN_TEXT_FAKE_JOB_POSTING/original_features/contexttab/fold_0.parquet": "7c8d61c11d24c7118ca8112bdaeabac51f6e856131f04c651b4f883e1d9193d9",
+   "B4/contexttab/BIN_TEXT_FAKE_JOB_POSTING/original_features/contexttab/fold_1.parquet": "e50cbe7797cbb21cb39c917dbe4c9204d33f9e65c840e863e0e3acf7b6f3f947",
+   "B4/contexttab/BIN_TEXT_FAKE_JOB_POSTING/original_features/contexttab/fold_2.parquet": "e1ed1409332a90dc2c1ed934df25170e4622460afb5b7420bd098a47b9984ffe",
+   "B4/contexttab/BIN_TEXT_FAKE_JOB_POSTING/original_features/contexttab/fold_3.parquet": "31edb7c8c21c61b37c77ee05d41dd66366ffb862ac723b27317a0742f6f57ea6",
+   "B4/contexttab/BIN_TEXT_FAKE_JOB_POSTING/original_features/contexttab/fold_4.parquet": "4937fc53ca7c524d99d6cc9554c84fbea1c57b9c22e48441b622a86e340ecb7d"
+  },
+  "dirty": false
+ }
+}

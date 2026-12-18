@@ -87,6 +87,28 @@ def test_publication_collision_reports_where_bytes_landed(roots, capsys):
     assert len(list((durable / relative).parent.glob("*.json"))) == 2
 
 
+def test_explicit_reviewed_promotion_releases_a_conflict(roots, monkeypatch):
+    from decisionlift.platform.vsc import publication, scratch_capacity
+
+    monkeypatch.setattr(scratch_capacity, "require_runtime_idle", lambda runtime: None)
+    durable, work = roots
+    marker(durable, work)
+    path = "output/B/B1/results/check.json"
+    for root, value in [(durable, "first"), (work, "second")]:
+        (root / path).parent.mkdir(parents=True)
+        (root / path).write_text(value)
+    current, incoming = file_sha256(durable / path), file_sha256(work / path)
+    assert stage._publish(durable, work)["version_conflicts"] == 1
+    with pytest.raises(ValueError, match="changed"):
+        publication.promote("intern", path, current="0"*64, incoming=incoming)
+    with pytest.raises(ValueError, match="relative"):
+        publication.promote("intern", path + "/../escape", current=current, incoming=incoming)
+    publication.promote("intern", path, current=current, incoming=incoming)
+    assert (durable / path).read_text() == "second"
+    assert (durable / ".publication-history" / current / path).read_text() == "first"
+    assert not stage._publish(durable, work).get("version_conflicts")
+
+
 def test_publication_unions_providers_without_overwriting_paid_local_response(roots):
     durable, work = roots
     marker(durable, work)
@@ -224,7 +246,8 @@ def test_dataset_publication_does_not_scan_another_jobs_store(roots, monkeypatch
     original = stage.snapshot
 
     def native_snapshot(source, destination):
-        assert destination.is_relative_to(work)
+        assert destination.is_relative_to(work.parent) and not destination.is_relative_to(work)
+        assert source.name == "fixture.sqlite3"
         return original(source, destination)
 
     monkeypatch.setattr(stage, "snapshot", native_snapshot)

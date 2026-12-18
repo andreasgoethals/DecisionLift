@@ -80,7 +80,7 @@ function drawDuel(){
   const {lo,hi}=pairExtent(paired);
   const position=v=>100*(v-lo)/(hi-lo||1);
   const header=html("div",undefined,target,"duel-row pair-head");
-  for(const title of ["Dataset",a,fmt(lo,3)+"  —  "+fmt(hi,3),b,"Δ (1 − 2)"])html("b",title,header);
+  for(const title of ["Dataset",label(a),fmt(lo,3)+"  —  "+fmt(hi,3),label(b),"Δ (1 − 2)"])html("b",title,header);
   for(const r of rows) {
     const line=action(target,undefined,()=>openMatrix(k,"",r.dataset),"duel-row");
     const {value_a:x,value_b:y}=r;

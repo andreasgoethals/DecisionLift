@@ -1,0 +1,316 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B2",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "decision",
+  "name": "kev",
+  "revision": "af0e6d551bdc2cc724f3e9d7a8bee1cd4fb8f7bf"
+ },
+ "dataset": {
+  "name": "REG_TEXT_MERCARI_MARKETPLACE",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "catboost",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6024955742241426,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_0.parquet",
+     "sha256": "68a47eca9d75fdc5e91cffa5aee8330ed9c841b1076ce18bce6e4c91cee86378",
+     "rows": 20000,
+     "score": 0.5910690887819423,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_1.parquet",
+     "sha256": "b378ec5b0f22b0398ef98857a92f4885b932ddac42c96a61ae6f95ef632d7d24",
+     "rows": 20000,
+     "score": 0.6100119893331555,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_2.parquet",
+     "sha256": "d01833a598c1f4288f27baed98d1fa7a7215e6165d16e785aedd5deca2618c3c",
+     "rows": 20000,
+     "score": 0.597586512455436,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_3.parquet",
+     "sha256": "25162c9df73a2a885cda6d520bd16b0a7ec401859763e2aae809adf65ee5c604",
+     "rows": 20000,
+     "score": 0.6007502493237364,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_4.parquet",
+     "sha256": "e7b99f39236686b5094865e014fd7ef59e47778d84273ef4036b8b634a6a371d",
+     "rows": 20000,
+     "score": 0.6130600312264427,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "causilo_1_5",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.671886548026129,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_0.parquet",
+     "sha256": "eb7759b3c66d7e434db412d7697c1452f11ea56fbe3a5ab1e5ff8c24d9475201",
+     "rows": 20000,
+     "score": 0.6637080924088274,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_1.parquet",
+     "sha256": "4f22c87d39b0959fb974666638c5cc3fac12804d8563909462aef86b8380d5bd",
+     "rows": 20000,
+     "score": 0.6766853691233357,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_2.parquet",
+     "sha256": "c0d20f73d1231bade9ed1db5ccd4bcd9ccceb592c443fc00937ab0caba8e0667",
+     "rows": 20000,
+     "score": 0.6655530381262953,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_3.parquet",
+     "sha256": "da81e43fae1874d27e6cbaf59a4f3706ff1f7d7db3a5b4738e8ed00b0a9599ca",
+     "rows": 20000,
+     "score": 0.6695598890893983,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_4.parquet",
+     "sha256": "aa94d51271e923953ad9b287377645086071c34fd2a7e8532f7fe5e969d86fe2",
+     "rows": 20000,
+     "score": 0.6839263513827888,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "linear",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.512203977705872,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_0.parquet",
+     "sha256": "b84adb06012e7cc03c3177f972067ca1863bd5623737ea39ad2a66173f33a7bf",
+     "rows": 20000,
+     "score": 0.501736355563061,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_1.parquet",
+     "sha256": "a3d82259b1071feb04fdf2e4e17fdfd8e23b559b2c8757bf0b6ac4fe832c8e7d",
+     "rows": 20000,
+     "score": 0.5167272189633592,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_2.parquet",
+     "sha256": "c6a42df3974d5d4d9039b0cbdbc74e3d9b0866abab676cc4e81340635652dc82",
+     "rows": 20000,
+     "score": 0.5095433495914564,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_3.parquet",
+     "sha256": "47b9d69d0d6c9e20921bd3c00746333bc1e57f58107f62ea3390ab014df5f480",
+     "rows": 20000,
+     "score": 0.5095281988463618,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_4.parquet",
+     "sha256": "877998413ecd6e1326bc964b8763d9f17e339918ae10664301ded26e3ded6622",
+     "rows": 20000,
+     "score": 0.523484765565122,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "tabpfn_3_5",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6462208577893993,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_0.parquet",
+     "sha256": "f8ca4d9008ebda12caaa51e2b855d163c0ce992c2042870889c8dc1ee3dca83a",
+     "rows": 20000,
+     "score": 0.6352754586251933,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_1.parquet",
+     "sha256": "a8ebaf958ed08a05294388246ee91e18a9e6006469e5607895c20ce76a158fec",
+     "rows": 20000,
+     "score": 0.6498276478831477,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_2.parquet",
+     "sha256": "5bc73a73447da92d0bbbf6ecc2833d5fc1b804dd417b8883f1115c0fd26b00c7",
+     "rows": 20000,
+     "score": 0.6429250481215671,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_3.parquet",
+     "sha256": "3c9ce84f340d90e8a5039675aa2bb8601aa63402aab92a08672e410aedf3d2cb",
+     "rows": 20000,
+     "score": 0.64507129684859,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_4.parquet",
+     "sha256": "93d1427f9adfbaa3fa47ecc3e467ee76b5f61d371e849f47b56815f05ba9996a",
+     "rows": 20000,
+     "score": 0.6580048374684986,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 1175.2284870291041,
+  "cpu_seconds": 1894.9504866029995
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B2": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:38:05.617153+00:00",
+  "job_ids": [
+   "12099963",
+   "12102964",
+   "12103236",
+   "12104134"
+  ],
+  "artifact_checksums": {
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_0.parquet": "68a47eca9d75fdc5e91cffa5aee8330ed9c841b1076ce18bce6e4c91cee86378",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_1.parquet": "b378ec5b0f22b0398ef98857a92f4885b932ddac42c96a61ae6f95ef632d7d24",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_2.parquet": "d01833a598c1f4288f27baed98d1fa7a7215e6165d16e785aedd5deca2618c3c",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_3.parquet": "25162c9df73a2a885cda6d520bd16b0a7ec401859763e2aae809adf65ee5c604",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_4.parquet": "e7b99f39236686b5094865e014fd7ef59e47778d84273ef4036b8b634a6a371d",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_0.parquet": "eb7759b3c66d7e434db412d7697c1452f11ea56fbe3a5ab1e5ff8c24d9475201",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_1.parquet": "4f22c87d39b0959fb974666638c5cc3fac12804d8563909462aef86b8380d5bd",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_2.parquet": "c0d20f73d1231bade9ed1db5ccd4bcd9ccceb592c443fc00937ab0caba8e0667",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_3.parquet": "da81e43fae1874d27e6cbaf59a4f3706ff1f7d7db3a5b4738e8ed00b0a9599ca",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_4.parquet": "aa94d51271e923953ad9b287377645086071c34fd2a7e8532f7fe5e969d86fe2",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_0.parquet": "b84adb06012e7cc03c3177f972067ca1863bd5623737ea39ad2a66173f33a7bf",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_1.parquet": "a3d82259b1071feb04fdf2e4e17fdfd8e23b559b2c8757bf0b6ac4fe832c8e7d",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_2.parquet": "c6a42df3974d5d4d9039b0cbdbc74e3d9b0866abab676cc4e81340635652dc82",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_3.parquet": "47b9d69d0d6c9e20921bd3c00746333bc1e57f58107f62ea3390ab014df5f480",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_4.parquet": "877998413ecd6e1326bc964b8763d9f17e339918ae10664301ded26e3ded6622",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_0.parquet": "f8ca4d9008ebda12caaa51e2b855d163c0ce992c2042870889c8dc1ee3dca83a",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_1.parquet": "a8ebaf958ed08a05294388246ee91e18a9e6006469e5607895c20ce76a158fec",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_2.parquet": "5bc73a73447da92d0bbbf6ecc2833d5fc1b804dd417b8883f1115c0fd26b00c7",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_3.parquet": "3c9ce84f340d90e8a5039675aa2bb8601aa63402aab92a08672e410aedf3d2cb",
+   "B2/kev/REG_TEXT_MERCARI_MARKETPLACE/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_4.parquet": "93d1427f9adfbaa3fa47ecc3e467ee76b5f61d371e849f47b56815f05ba9996a"
+  },
+  "dirty": false
+ }
+}

@@ -141,11 +141,21 @@ def verified_intervals(experiment: str, receipt: dict, cohort: str = COHORT) -> 
     rows = []
     sha = receipt.get("sha256")
     if sha:
-        for path in sorted(output_dir(experiment, cohort).glob("*.json")):
+        names, current = datasets(experiment, cohort)
+        if current != sha:
+            raise ValueError(f"{experiment}: intervals require the current export")
+        folder = output_dir(experiment, cohort)
+        missing = []
+        for name in names:
+            path = folder / f"{name}.json"
+            if not path.is_file():
+                missing.append(name)
+                continue
             body = json.loads(path.read_bytes())
             key = identity(experiment, path.stem, sha, rules.RESAMPLES, rules.SEED)
             if (body.get("identity") != key or body.get("export_sha256") != sha
-                    or body.get("complete") is not True):
+                    or body.get("complete") is not True or not body.get("rows")):
+                missing.append(name)
                 continue
             if (body.get("rules_version") != rules.VERSION or body.get("resamples") != rules.RESAMPLES
                     or body.get("seed") != rules.SEED or body.get("experiment") != experiment
@@ -155,6 +165,8 @@ def verified_intervals(experiment: str, receipt: dict, cohort: str = COHORT) -> 
                            for row in body["rows"])):
                 raise ValueError(f"Inconsistent interval evidence for {experiment}/{path.stem}")
             rows.extend(body["rows"])
+        if missing:
+            raise ValueError(f"{experiment}: missing, empty or stale interval evidence for {', '.join(missing)}")
     result = pd.DataFrame(rows, columns=COLUMNS)
     if result.duplicated(["kind", "provider", "dataset", "arm", "feature_set", "metric"]).any():
         raise ValueError("Duplicate interval estimate")

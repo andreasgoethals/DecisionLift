@@ -1,0 +1,109 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B4",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "native",
+  "name": "tabstar",
+  "revision": "358f80299a1eb6f6f4bd28b8460acdab60944681f349b806b9bf7c4f768e29e4"
+ },
+ "dataset": {
+  "name": "REG_TEXT_BABIES_PRICES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "original_features",
+   "predictor": "tabstar",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.8617519585669762,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B4/tabstar/REG_TEXT_BABIES_PRICES/original_features/tabstar/fold_0.parquet",
+     "sha256": "08831e6c917ba18a98890cba8e21a2f4d943ddf731818f225166c16dda17f830",
+     "rows": 1017,
+     "score": 0.8741786940222503,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 1,
+     "artifact": "B4/tabstar/REG_TEXT_BABIES_PRICES/original_features/tabstar/fold_1.parquet",
+     "sha256": "5683055f801a0f69e3d49bde41e7d68d3999c35386763e1a2c76ae97e6f6c2d4",
+     "rows": 1017,
+     "score": 0.8997267739630591,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 2,
+     "artifact": "B4/tabstar/REG_TEXT_BABIES_PRICES/original_features/tabstar/fold_2.parquet",
+     "sha256": "913e1cf2041bf834ef0d1912405d17efa29b5d54323c06bf88f744fe8f8191b0",
+     "rows": 1017,
+     "score": 0.896890893684474,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 3,
+     "artifact": "B4/tabstar/REG_TEXT_BABIES_PRICES/original_features/tabstar/fold_3.parquet",
+     "sha256": "f71984b954ff6bc2d2c0dd2738179ed66dd67a8c9fc406d315ea074a6fb80926",
+     "rows": 1017,
+     "score": 0.8585029995095388,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 4,
+     "artifact": "B4/tabstar/REG_TEXT_BABIES_PRICES/original_features/tabstar/fold_4.parquet",
+     "sha256": "0d40a6a9524b84cba546ba255495cdcb4a1443f93b54b240cf96d081e5c19cb2",
+     "rows": 1017,
+     "score": 0.7794604316555585,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 226.11400058996514,
+  "cpu_seconds": 279.13342446
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B4": 1,
+   "prediction_source_commits": [
+    "9758777cf51e86df6cf918235df99c3481517d20"
+   ]
+  },
+  "created": "2026-12-18T02:31:04.159255+00:00",
+  "job_ids": [
+   "12101320"
+  ],
+  "artifact_checksums": {
+   "B4/tabstar/REG_TEXT_BABIES_PRICES/original_features/tabstar/fold_0.parquet": "08831e6c917ba18a98890cba8e21a2f4d943ddf731818f225166c16dda17f830",
+   "B4/tabstar/REG_TEXT_BABIES_PRICES/original_features/tabstar/fold_1.parquet": "5683055f801a0f69e3d49bde41e7d68d3999c35386763e1a2c76ae97e6f6c2d4",
+   "B4/tabstar/REG_TEXT_BABIES_PRICES/original_features/tabstar/fold_2.parquet": "913e1cf2041bf834ef0d1912405d17efa29b5d54323c06bf88f744fe8f8191b0",
+   "B4/tabstar/REG_TEXT_BABIES_PRICES/original_features/tabstar/fold_3.parquet": "f71984b954ff6bc2d2c0dd2738179ed66dd67a8c9fc406d315ea074a6fb80926",
+   "B4/tabstar/REG_TEXT_BABIES_PRICES/original_features/tabstar/fold_4.parquet": "0d40a6a9524b84cba546ba255495cdcb4a1443f93b54b240cf96d081e5c19cb2"
+  },
+  "dirty": false
+ }
+}

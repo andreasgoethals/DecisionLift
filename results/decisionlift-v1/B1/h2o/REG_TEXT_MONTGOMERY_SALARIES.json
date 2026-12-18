@@ -1,0 +1,860 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "decision",
+  "name": "h2o",
+  "revision": "e7b32490c9d2a994bd75a4d1ea7e45716080175e"
+ },
+ "dataset": {
+  "name": "REG_TEXT_MONTGOMERY_SALARIES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text_plus_both",
+   "predictor": "catboost",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.9819235861324318,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/catboost/fold_0.parquet",
+     "sha256": "2410482ffe55a009ab73b31c68b81c084e0fdcc15bc26f5ced9ad4ec1af8d9e1",
+     "rows": 1846,
+     "score": 0.9795871923056177,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/catboost/fold_1.parquet",
+     "sha256": "a06976a3a80fcd65cead65c52828ec8414b73435c4a4425a1ced22f263c3ac6c",
+     "rows": 1846,
+     "score": 0.9859920120510638,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/catboost/fold_2.parquet",
+     "sha256": "4f3f38cf0b0d91453b34944a72a9e8250e8d65afd1eaf9961e8852dd6f51a0dd",
+     "rows": 1846,
+     "score": 0.9772145287331901,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/catboost/fold_3.parquet",
+     "sha256": "4da0ba3c7daabbc95fc9c5d779bff5257018ddb0737f620692f249f114970b62",
+     "rows": 1845,
+     "score": 0.9855533051135691,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/catboost/fold_4.parquet",
+     "sha256": "4385233eed43364d2875489dbef12ad0f5faa61c6d106f0b279bcc3a8668ce7a",
+     "rows": 1845,
+     "score": 0.9812708924587182,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both",
+   "predictor": "causilo_1_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.9913053709997574,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/causilo_1_5/fold_0.parquet",
+     "sha256": "c7ffc597a9e4240e131dc8a5357b41f898439c598cadca9dbe193ce39cdf40d1",
+     "rows": 1846,
+     "score": 0.9890290413144979,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/causilo_1_5/fold_1.parquet",
+     "sha256": "df0ff7d8e65b2b855791b80a8f16b3ed91d43d9238f3aff30f50b3c1c6b7dcff",
+     "rows": 1846,
+     "score": 0.9933978834114473,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/causilo_1_5/fold_2.parquet",
+     "sha256": "ded6b080ac7284d1f97c69f765751d41da9fec49c89c60f11896106b932a8353",
+     "rows": 1846,
+     "score": 0.9893120833364532,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/causilo_1_5/fold_3.parquet",
+     "sha256": "1e8ba3ef4b189ec8fc96da76a0002805336b445fcc49b3a4a8e30c7b0373b127",
+     "rows": 1845,
+     "score": 0.9930580130039617,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/causilo_1_5/fold_4.parquet",
+     "sha256": "3c44abcc9836fa4699eb763e41e8b397279ee91db93266e83fc0cf11be88c5e0",
+     "rows": 1845,
+     "score": 0.9917298339324269,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both",
+   "predictor": "linear",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.9097192727047178,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/linear/fold_0.parquet",
+     "sha256": "9e796bb3833ba008e0f0ba6fdb29eaf60baa8bc02e7b8f9a86c8f11674e4cc82",
+     "rows": 1846,
+     "score": 0.9193574351759992,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/linear/fold_1.parquet",
+     "sha256": "bbedf8dc302b602774a1014dba84c17753ae824f72d6a34c53413d3103d37c7a",
+     "rows": 1846,
+     "score": 0.904692064249812,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/linear/fold_2.parquet",
+     "sha256": "fa02bd03d8d2fe8e9adf1466f56de27f81afa72cb3cddef90890a83bc776ad8b",
+     "rows": 1846,
+     "score": 0.9046120755985096,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/linear/fold_3.parquet",
+     "sha256": "fbc4f7fc20692b6376840fc686af5d4c5dab020179e7cc247cc2d20be07c7f35",
+     "rows": 1845,
+     "score": 0.9125948683892358,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/linear/fold_4.parquet",
+     "sha256": "d91ee447386468873a949b62b5366ae5312002b956d2ffccc8164ae839643362",
+     "rows": 1845,
+     "score": 0.9073399201100318,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.9869315275400755,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/tabpfn_3_5/fold_0.parquet",
+     "sha256": "5dee575665e2188cea9c798e7a06f1f92279c17f1666a60cd3d9090cf1b850c8",
+     "rows": 1846,
+     "score": 0.9902849081540148,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/tabpfn_3_5/fold_1.parquet",
+     "sha256": "7f486676c12d05dda9efefc3993b2c8405ee3002852209ed55ebb912013601b4",
+     "rows": 1846,
+     "score": 0.9889294043431979,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/tabpfn_3_5/fold_2.parquet",
+     "sha256": "15e53101d85c863a2115e0cbe5d429360a608f6bd62f015aa44b198fc87a024a",
+     "rows": 1846,
+     "score": 0.9794636831134568,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/tabpfn_3_5/fold_3.parquet",
+     "sha256": "16193536f3e12b0356f08c85e8d20f1db0f18fc351479186fd57099fba85ab19",
+     "rows": 1845,
+     "score": 0.9879869703036621,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/tabpfn_3_5/fold_4.parquet",
+     "sha256": "6b8594766832e81e8e6bde108c17a99509cdd3842684a8c7c5988d1a5ec40566",
+     "rows": 1845,
+     "score": 0.9879926717860461,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_joint",
+   "predictor": "catboost",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.9797215909269925,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/catboost/fold_0.parquet",
+     "sha256": "69a45089513c67c17b9d91759fa6161ff1d3a5cf25c7a2681d28d74acb50be8c",
+     "rows": 1846,
+     "score": 0.9763373650740377,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/catboost/fold_1.parquet",
+     "sha256": "ae553ebef4de0ddaea6b57a3362a9982bb862ce3c537c0fba4cabf72657ebaf9",
+     "rows": 1846,
+     "score": 0.9837627735883478,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/catboost/fold_2.parquet",
+     "sha256": "b6f52353b7e150d617a7b385df729be91e10029dedb7ad437941b7849f0ab2a6",
+     "rows": 1846,
+     "score": 0.9768144192485336,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/catboost/fold_3.parquet",
+     "sha256": "6035054c0b68935544cdd28933bdc4d7105f0465abfdf11da1ca017edeae1e19",
+     "rows": 1845,
+     "score": 0.982985054867953,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/catboost/fold_4.parquet",
+     "sha256": "144a25cf84c1d2774d5427f8eb20dac2b5c52582e76485ab76aaff93707b41ea",
+     "rows": 1845,
+     "score": 0.9787083418560905,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_joint",
+   "predictor": "causilo_1_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.9902728349543107,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/causilo_1_5/fold_0.parquet",
+     "sha256": "dc5e49c5e1bdf264b29e2c4a7a0350c934b744ee8e5f5b22bc74c018fef15699",
+     "rows": 1846,
+     "score": 0.9883997734663812,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/causilo_1_5/fold_1.parquet",
+     "sha256": "1327e3084571d9531f13be0f82fb5639b930b2cf3ebc1779c9bbe9e649217554",
+     "rows": 1846,
+     "score": 0.9924901559410608,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/causilo_1_5/fold_2.parquet",
+     "sha256": "e51ac4f168bba5a21f8d7329cae0a925e90080da5376468b82a442f9cf6b3605",
+     "rows": 1846,
+     "score": 0.9877730519451171,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/causilo_1_5/fold_3.parquet",
+     "sha256": "b0ce212dca1a425ef1da2da888278ed58620267cc4d7c061c889c7d5073b1583",
+     "rows": 1845,
+     "score": 0.992723273169439,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/causilo_1_5/fold_4.parquet",
+     "sha256": "ad618ec305705e51b438c62ecb42710cb25f37c94d09d29efd4fc15557ea4cee",
+     "rows": 1845,
+     "score": 0.9899779202495558,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_joint",
+   "predictor": "linear",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.9058148440543585,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/linear/fold_0.parquet",
+     "sha256": "4a662600d193a226665e0a149b027a5960f7f97fdd206d6c5812939f4973416f",
+     "rows": 1846,
+     "score": 0.9157154419730754,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/linear/fold_1.parquet",
+     "sha256": "8f8af833f367365cec75f1c35a2d71139d12b60fbdc796091ab28bcb3a0cbfec",
+     "rows": 1846,
+     "score": 0.9098541230489957,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/linear/fold_2.parquet",
+     "sha256": "78b1b319dd2c9f1a69d165921da1ce5ed7a1acd6a1576c290eec8e9f968e054c",
+     "rows": 1846,
+     "score": 0.897294238328439,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/linear/fold_3.parquet",
+     "sha256": "917f46de74f822297ded647aa931693da15a71bf7c7ae981f8853af3ce59ea29",
+     "rows": 1845,
+     "score": 0.9043891594340834,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/linear/fold_4.parquet",
+     "sha256": "aa5b12b32504dd04cff0758a74acb9d7a0bb166ba4c28894b13c0341e33a5e4d",
+     "rows": 1845,
+     "score": 0.9018212574871991,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_joint",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.9865300873303937,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/tabpfn_3_5/fold_0.parquet",
+     "sha256": "bcd1933abd66d3c8174c0ea639d0571bd0ca58671adc79da5995d3b2e04acc08",
+     "rows": 1846,
+     "score": 0.989732820271692,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/tabpfn_3_5/fold_1.parquet",
+     "sha256": "c700c7d02d90ca73ab615895d273293391185eaf3db9e34d56cd5c63508bc100",
+     "rows": 1846,
+     "score": 0.9887257678363766,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/tabpfn_3_5/fold_2.parquet",
+     "sha256": "9ff04e2975ab7b349329e0988323c9dbfa8699222e3568541281ba26f78fd13f",
+     "rows": 1846,
+     "score": 0.9828492755449456,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/tabpfn_3_5/fold_3.parquet",
+     "sha256": "609f12491ed633bd8bfcc7ff3c6d4f3ffd4a96695199d66a5131ef9319fe3697",
+     "rows": 1845,
+     "score": 0.9891069431272701,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/tabpfn_3_5/fold_4.parquet",
+     "sha256": "bb5ea492e4ba7fe2ca87b94a8c0cc7b6acae6442704c6f88a9888ef517e5b882",
+     "rows": 1845,
+     "score": 0.9822356298716846,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_per_column",
+   "predictor": "catboost",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.9825451517673081,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/catboost/fold_0.parquet",
+     "sha256": "776c1e2f8f4dad785d75ecc82731564833e1d0b8e8d564297ad9e6ce79940a63",
+     "rows": 1846,
+     "score": 0.9797310617644366,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/catboost/fold_1.parquet",
+     "sha256": "1284a49a6e6443d68df0ea855e857aa1648cc2ce53d014e68076b2f45d75ffce",
+     "rows": 1846,
+     "score": 0.9869394621278511,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/catboost/fold_2.parquet",
+     "sha256": "9b3936abb3ca113d16d8ba09e3d27f544957f9a9f2a6f4bddf50c49bc4d9a22c",
+     "rows": 1846,
+     "score": 0.9773536653330748,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/catboost/fold_3.parquet",
+     "sha256": "07f7af99304541cef9e561a71a7dc60e7f7b668bd328b45da2cb84a9e66c8081",
+     "rows": 1845,
+     "score": 0.987053190145045,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/catboost/fold_4.parquet",
+     "sha256": "851e7683258e02ccee4017e9f99e2b5586291892677c969f696810eb12a110ab",
+     "rows": 1845,
+     "score": 0.9816483794661329,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_per_column",
+   "predictor": "causilo_1_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.9912028618645021,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/causilo_1_5/fold_0.parquet",
+     "sha256": "9099aa843fa647fa4375b07826473fc339745c6dcdde6d760cdd51b356506544",
+     "rows": 1846,
+     "score": 0.9889995277745174,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/causilo_1_5/fold_1.parquet",
+     "sha256": "cb3c8b00ce5d9af620773a1258123533a8a0f5072283d00015d8b97e0a91104f",
+     "rows": 1846,
+     "score": 0.9934471162859468,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/causilo_1_5/fold_2.parquet",
+     "sha256": "b5a261fca0dd5efd612e1b8f43ec99ae10410da9476655305ffbd55f915fde4f",
+     "rows": 1846,
+     "score": 0.9881073715081375,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/causilo_1_5/fold_3.parquet",
+     "sha256": "2e49a40106d63aa1c1f241071aae0e6d6c11181a4b9bbeedd544e030085634cd",
+     "rows": 1845,
+     "score": 0.9934064856500823,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/causilo_1_5/fold_4.parquet",
+     "sha256": "f85b3b2a1f25c85702070eb37c2d407e5dd931b70afa541944d474459f170d56",
+     "rows": 1845,
+     "score": 0.9920538081038259,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_per_column",
+   "predictor": "linear",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.9067625351007533,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/linear/fold_0.parquet",
+     "sha256": "13195fdbb44e5ba5c2dacc8b7853fd1a2c59327fadb807206124a4eb10be59a2",
+     "rows": 1846,
+     "score": 0.9163880653820352,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/linear/fold_1.parquet",
+     "sha256": "e5be904076c5e3867b69ee9e959a80a688f3088592dbffff579720c247c57333",
+     "rows": 1846,
+     "score": 0.9007269270559627,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/linear/fold_2.parquet",
+     "sha256": "683127d99d8fd15af739c8d193aa2c340d40978d2a56792b174a60e00b95b309",
+     "rows": 1846,
+     "score": 0.9010757198278009,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/linear/fold_3.parquet",
+     "sha256": "ff6610300efd29edaa8e6d7ac8963269a60d06c8897e9d88d2a5fa1d4ea645cf",
+     "rows": 1845,
+     "score": 0.9103680030637604,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/linear/fold_4.parquet",
+     "sha256": "3a24e491a4069d1f2d797bf4b26c5933e4bf0c5fadfadd4aee11da444722d7c3",
+     "rows": 1845,
+     "score": 0.9052539601742078,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_per_column",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.9877143849717346,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/tabpfn_3_5/fold_0.parquet",
+     "sha256": "6b8710b07293e87e135147c548c39bb7321b9dfdf4736fa8f98909bdfa1582b9",
+     "rows": 1846,
+     "score": 0.9906312535743852,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/tabpfn_3_5/fold_1.parquet",
+     "sha256": "a3e9c73e749db1cd21586eee0c9aa7e68a756758ea01b1c33d8a6b1ddd88d1c0",
+     "rows": 1846,
+     "score": 0.9912482247745538,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/tabpfn_3_5/fold_2.parquet",
+     "sha256": "7737d9ed193da7154c6d16cdef2584c308cf6ed586939cf79ce5d09f30895a3e",
+     "rows": 1846,
+     "score": 0.9799246847478165,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/tabpfn_3_5/fold_3.parquet",
+     "sha256": "3bae79d90cc2196255e2eb890e01318eafdd44a365991030d8111ef9315e26fe",
+     "rows": 1845,
+     "score": 0.9884143102144286,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/tabpfn_3_5/fold_4.parquet",
+     "sha256": "d64a0c1c10b52b09b51bf65c72bc7549fd94f7da41b5737212db8377fdf75909",
+     "rows": 1845,
+     "score": 0.9883534515474891,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 110.4080370759475,
+  "cpu_seconds": 397.6847975049998
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:26:05.191910+00:00",
+  "job_ids": [
+   "12097766",
+   "12098622",
+   "12101483",
+   "12103804"
+  ],
+  "artifact_checksums": {
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/catboost/fold_0.parquet": "2410482ffe55a009ab73b31c68b81c084e0fdcc15bc26f5ced9ad4ec1af8d9e1",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/catboost/fold_1.parquet": "a06976a3a80fcd65cead65c52828ec8414b73435c4a4425a1ced22f263c3ac6c",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/catboost/fold_2.parquet": "4f3f38cf0b0d91453b34944a72a9e8250e8d65afd1eaf9961e8852dd6f51a0dd",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/catboost/fold_3.parquet": "4da0ba3c7daabbc95fc9c5d779bff5257018ddb0737f620692f249f114970b62",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/catboost/fold_4.parquet": "4385233eed43364d2875489dbef12ad0f5faa61c6d106f0b279bcc3a8668ce7a",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/causilo_1_5/fold_0.parquet": "c7ffc597a9e4240e131dc8a5357b41f898439c598cadca9dbe193ce39cdf40d1",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/causilo_1_5/fold_1.parquet": "df0ff7d8e65b2b855791b80a8f16b3ed91d43d9238f3aff30f50b3c1c6b7dcff",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/causilo_1_5/fold_2.parquet": "ded6b080ac7284d1f97c69f765751d41da9fec49c89c60f11896106b932a8353",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/causilo_1_5/fold_3.parquet": "1e8ba3ef4b189ec8fc96da76a0002805336b445fcc49b3a4a8e30c7b0373b127",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/causilo_1_5/fold_4.parquet": "3c44abcc9836fa4699eb763e41e8b397279ee91db93266e83fc0cf11be88c5e0",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/linear/fold_0.parquet": "9e796bb3833ba008e0f0ba6fdb29eaf60baa8bc02e7b8f9a86c8f11674e4cc82",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/linear/fold_1.parquet": "bbedf8dc302b602774a1014dba84c17753ae824f72d6a34c53413d3103d37c7a",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/linear/fold_2.parquet": "fa02bd03d8d2fe8e9adf1466f56de27f81afa72cb3cddef90890a83bc776ad8b",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/linear/fold_3.parquet": "fbc4f7fc20692b6376840fc686af5d4c5dab020179e7cc247cc2d20be07c7f35",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/linear/fold_4.parquet": "d91ee447386468873a949b62b5366ae5312002b956d2ffccc8164ae839643362",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/tabpfn_3_5/fold_0.parquet": "5dee575665e2188cea9c798e7a06f1f92279c17f1666a60cd3d9090cf1b850c8",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/tabpfn_3_5/fold_1.parquet": "7f486676c12d05dda9efefc3993b2c8405ee3002852209ed55ebb912013601b4",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/tabpfn_3_5/fold_2.parquet": "15e53101d85c863a2115e0cbe5d429360a608f6bd62f015aa44b198fc87a024a",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/tabpfn_3_5/fold_3.parquet": "16193536f3e12b0356f08c85e8d20f1db0f18fc351479186fd57099fba85ab19",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_both/tabpfn_3_5/fold_4.parquet": "6b8594766832e81e8e6bde108c17a99509cdd3842684a8c7c5988d1a5ec40566",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/catboost/fold_0.parquet": "69a45089513c67c17b9d91759fa6161ff1d3a5cf25c7a2681d28d74acb50be8c",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/catboost/fold_1.parquet": "ae553ebef4de0ddaea6b57a3362a9982bb862ce3c537c0fba4cabf72657ebaf9",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/catboost/fold_2.parquet": "b6f52353b7e150d617a7b385df729be91e10029dedb7ad437941b7849f0ab2a6",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/catboost/fold_3.parquet": "6035054c0b68935544cdd28933bdc4d7105f0465abfdf11da1ca017edeae1e19",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/catboost/fold_4.parquet": "144a25cf84c1d2774d5427f8eb20dac2b5c52582e76485ab76aaff93707b41ea",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/causilo_1_5/fold_0.parquet": "dc5e49c5e1bdf264b29e2c4a7a0350c934b744ee8e5f5b22bc74c018fef15699",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/causilo_1_5/fold_1.parquet": "1327e3084571d9531f13be0f82fb5639b930b2cf3ebc1779c9bbe9e649217554",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/causilo_1_5/fold_2.parquet": "e51ac4f168bba5a21f8d7329cae0a925e90080da5376468b82a442f9cf6b3605",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/causilo_1_5/fold_3.parquet": "b0ce212dca1a425ef1da2da888278ed58620267cc4d7c061c889c7d5073b1583",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/causilo_1_5/fold_4.parquet": "ad618ec305705e51b438c62ecb42710cb25f37c94d09d29efd4fc15557ea4cee",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/linear/fold_0.parquet": "4a662600d193a226665e0a149b027a5960f7f97fdd206d6c5812939f4973416f",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/linear/fold_1.parquet": "8f8af833f367365cec75f1c35a2d71139d12b60fbdc796091ab28bcb3a0cbfec",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/linear/fold_2.parquet": "78b1b319dd2c9f1a69d165921da1ce5ed7a1acd6a1576c290eec8e9f968e054c",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/linear/fold_3.parquet": "917f46de74f822297ded647aa931693da15a71bf7c7ae981f8853af3ce59ea29",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/linear/fold_4.parquet": "aa5b12b32504dd04cff0758a74acb9d7a0bb166ba4c28894b13c0341e33a5e4d",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/tabpfn_3_5/fold_0.parquet": "bcd1933abd66d3c8174c0ea639d0571bd0ca58671adc79da5995d3b2e04acc08",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/tabpfn_3_5/fold_1.parquet": "c700c7d02d90ca73ab615895d273293391185eaf3db9e34d56cd5c63508bc100",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/tabpfn_3_5/fold_2.parquet": "9ff04e2975ab7b349329e0988323c9dbfa8699222e3568541281ba26f78fd13f",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/tabpfn_3_5/fold_3.parquet": "609f12491ed633bd8bfcc7ff3c6d4f3ffd4a96695199d66a5131ef9319fe3697",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_joint/tabpfn_3_5/fold_4.parquet": "bb5ea492e4ba7fe2ca87b94a8c0cc7b6acae6442704c6f88a9888ef517e5b882",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/catboost/fold_0.parquet": "776c1e2f8f4dad785d75ecc82731564833e1d0b8e8d564297ad9e6ce79940a63",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/catboost/fold_1.parquet": "1284a49a6e6443d68df0ea855e857aa1648cc2ce53d014e68076b2f45d75ffce",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/catboost/fold_2.parquet": "9b3936abb3ca113d16d8ba09e3d27f544957f9a9f2a6f4bddf50c49bc4d9a22c",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/catboost/fold_3.parquet": "07f7af99304541cef9e561a71a7dc60e7f7b668bd328b45da2cb84a9e66c8081",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/catboost/fold_4.parquet": "851e7683258e02ccee4017e9f99e2b5586291892677c969f696810eb12a110ab",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/causilo_1_5/fold_0.parquet": "9099aa843fa647fa4375b07826473fc339745c6dcdde6d760cdd51b356506544",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/causilo_1_5/fold_1.parquet": "cb3c8b00ce5d9af620773a1258123533a8a0f5072283d00015d8b97e0a91104f",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/causilo_1_5/fold_2.parquet": "b5a261fca0dd5efd612e1b8f43ec99ae10410da9476655305ffbd55f915fde4f",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/causilo_1_5/fold_3.parquet": "2e49a40106d63aa1c1f241071aae0e6d6c11181a4b9bbeedd544e030085634cd",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/causilo_1_5/fold_4.parquet": "f85b3b2a1f25c85702070eb37c2d407e5dd931b70afa541944d474459f170d56",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/linear/fold_0.parquet": "13195fdbb44e5ba5c2dacc8b7853fd1a2c59327fadb807206124a4eb10be59a2",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/linear/fold_1.parquet": "e5be904076c5e3867b69ee9e959a80a688f3088592dbffff579720c247c57333",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/linear/fold_2.parquet": "683127d99d8fd15af739c8d193aa2c340d40978d2a56792b174a60e00b95b309",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/linear/fold_3.parquet": "ff6610300efd29edaa8e6d7ac8963269a60d06c8897e9d88d2a5fa1d4ea645cf",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/linear/fold_4.parquet": "3a24e491a4069d1f2d797bf4b26c5933e4bf0c5fadfadd4aee11da444722d7c3",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/tabpfn_3_5/fold_0.parquet": "6b8710b07293e87e135147c548c39bb7321b9dfdf4736fa8f98909bdfa1582b9",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/tabpfn_3_5/fold_1.parquet": "a3e9c73e749db1cd21586eee0c9aa7e68a756758ea01b1c33d8a6b1ddd88d1c0",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/tabpfn_3_5/fold_2.parquet": "7737d9ed193da7154c6d16cdef2584c308cf6ed586939cf79ce5d09f30895a3e",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/tabpfn_3_5/fold_3.parquet": "3bae79d90cc2196255e2eb890e01318eafdd44a365991030d8111ef9315e26fe",
+   "B1/h2o/REG_TEXT_MONTGOMERY_SALARIES/non_text_plus_per_column/tabpfn_3_5/fold_4.parquet": "d64a0c1c10b52b09b51bf65c72bc7549fd94f7da41b5737212db8377fdf75909"
+  },
+  "dirty": false
+ }
+}

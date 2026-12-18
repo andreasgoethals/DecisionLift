@@ -1,0 +1,588 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B3",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "encoder",
+  "name": "e5_small_v2_tar",
+  "revision": "1c3362494b72c79f0c11fb11bb2379dd607bb71b5b91b13baed0c1a48a570fbc"
+ },
+ "dataset": {
+  "name": "MUL_TEXT_WOMEN_CLOTHING_REVIEW",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text_plus_tar",
+   "predictor": "catboost",
+   "feature_set": "joint/64",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9104760845028965,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/catboost/fold_0.parquet",
+     "sha256": "57877d7129e69ba7708736b88168548a85ed9250ee02d259b480c665ae149cb7",
+     "rows": 3758,
+     "score": 0.9117455431354028,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/catboost/fold_1.parquet",
+     "sha256": "39c1ebe6b6a8778b00b74b0fc09f3b40df95879e1489fb32a8af8b59e92607c8",
+     "rows": 3758,
+     "score": 0.9139363790658381,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/catboost/fold_2.parquet",
+     "sha256": "988b21d6a8c6ce09487b0b39f2b4138359ed51078dc5b8f1fab81a9c9d1d505a",
+     "rows": 3758,
+     "score": 0.9101940651751643,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/catboost/fold_3.parquet",
+     "sha256": "210239673d93e4a17781bfd284d855e5e5dd1fba53985783f51c669dd603dfee",
+     "rows": 3757,
+     "score": 0.9088213968374104,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/catboost/fold_4.parquet",
+     "sha256": "6ac5bb77cbeb2438a92f3ff9248fe1e7ea90b958ae1f8d5ec37f7d708de8716f",
+     "rows": 3757,
+     "score": 0.9076830383006662,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_tar",
+   "predictor": "catboost",
+   "feature_set": "per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9100309723965749,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/catboost/fold_0.parquet",
+     "sha256": "a82012bbcc31bd3594c56d988276bf7a231c4d38ba46353b5eefe618d1a2afd2",
+     "rows": 3758,
+     "score": 0.9100351718682393,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/catboost/fold_1.parquet",
+     "sha256": "e7f7f210e7ae2c90852b470b29c5a7aefb0acbb77f0c6d33ab85599edbc20e38",
+     "rows": 3758,
+     "score": 0.9141355313087892,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/catboost/fold_2.parquet",
+     "sha256": "3fdf443d2648e65f819fad24c41ca95b051bc170871c0d62c82c66c930b57cbb",
+     "rows": 3758,
+     "score": 0.9083100548366778,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/catboost/fold_3.parquet",
+     "sha256": "965d26497bc4309d6fc839ca71c95f30434245d023687cee6a3ebbcf4a0a6628",
+     "rows": 3757,
+     "score": 0.9100919006303133,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/catboost/fold_4.parquet",
+     "sha256": "d4430aeb0b80404782b496935ace15ca10b8683cd24c0cbc711325916ac49f25",
+     "rows": 3757,
+     "score": 0.9075822033388541,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_tar",
+   "predictor": "causilo_1_5",
+   "feature_set": "joint/64",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9158115665470661,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/causilo_1_5/fold_0.parquet",
+     "sha256": "7052f502e0a1617c5605ffa86e9676633e210c0d374538ba49faf89f65e95b0b",
+     "rows": 3758,
+     "score": 0.9170234619963523,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/causilo_1_5/fold_1.parquet",
+     "sha256": "7b2267c62bbd2c7b06a8e6a9b39d48e875fc6605e9f6f421d5aafe6383e8acdb",
+     "rows": 3758,
+     "score": 0.9201047501846258,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/causilo_1_5/fold_2.parquet",
+     "sha256": "29bf5dc4723da77c7583084d845b25072df81b11b418e393aedef2aec8c79ab3",
+     "rows": 3758,
+     "score": 0.9141736203950283,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/causilo_1_5/fold_3.parquet",
+     "sha256": "848e3e3c7fc1b4aef03151d2ddeb121f98bc419a4e9bdd9221c69039e3c65a04",
+     "rows": 3757,
+     "score": 0.9159142045957885,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/causilo_1_5/fold_4.parquet",
+     "sha256": "d76fa65ad852e06e6a5a8c2cbdee5e9f2720182f68fbb23bb1a6f72c207693cf",
+     "rows": 3757,
+     "score": 0.9118417955635355,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_tar",
+   "predictor": "causilo_1_5",
+   "feature_set": "per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.915971328431581,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/causilo_1_5/fold_0.parquet",
+     "sha256": "98075ece081356beae267e42cf20f2f5ebdd00bc16eba923eabf139e93cd2a1c",
+     "rows": 3758,
+     "score": 0.91693598685989,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/causilo_1_5/fold_1.parquet",
+     "sha256": "69ff79222d0deaa06fe3d3f5e4c20f23eef78f1106a05068235ebf305d8cceb0",
+     "rows": 3758,
+     "score": 0.9202109065743249,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/causilo_1_5/fold_2.parquet",
+     "sha256": "0886e370cf15a04c1f134db4a0c947200b8054c61f02ea68185f7a811cf1e644",
+     "rows": 3758,
+     "score": 0.9144774851139591,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/causilo_1_5/fold_3.parquet",
+     "sha256": "b5f0f2669a9f0571bda7683a50b5cd6890b8068b24bae301547874539bf81f33",
+     "rows": 3757,
+     "score": 0.9159362765998764,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/causilo_1_5/fold_4.parquet",
+     "sha256": "4037886fee5353eb8aa13abeb2627520d8f2b29f2dec52e4ac7e0425551a1fae",
+     "rows": 3757,
+     "score": 0.9122959870098548,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_tar",
+   "predictor": "linear",
+   "feature_set": "joint/64",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9123185214145421,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/linear/fold_0.parquet",
+     "sha256": "7e20ade84dbf39a1b157624ffdfd7e9bdb4e24f9d8cd79e5b3086a378af710dc",
+     "rows": 3758,
+     "score": 0.9128672728432538,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/linear/fold_1.parquet",
+     "sha256": "f553fcc35e71075c73b762e501a0c6c27fd59744ce2654fd4491fea568d77170",
+     "rows": 3758,
+     "score": 0.9166570965136224,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/linear/fold_2.parquet",
+     "sha256": "2ce6a41b94b86ebcc1b33d5505e982e07c6d0d443bda9c4ac727985537113e1d",
+     "rows": 3758,
+     "score": 0.9115324758816717,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/linear/fold_3.parquet",
+     "sha256": "aaba3d05aa9c0b06c69c2632296fe42421874dea40a9629db0d3e078214f5772",
+     "rows": 3757,
+     "score": 0.9121019439171123,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/linear/fold_4.parquet",
+     "sha256": "1256835bfd261b0137d272857037fa8767d8f155f7a8d37e8fd2a331f43ccc19",
+     "rows": 3757,
+     "score": 0.9084338179170498,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_tar",
+   "predictor": "linear",
+   "feature_set": "per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9122335446786254,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/linear/fold_0.parquet",
+     "sha256": "3f329521119a485e343187cc1cd63892cf4376f749636503c49e08306900c0b4",
+     "rows": 3758,
+     "score": 0.912923381167522,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/linear/fold_1.parquet",
+     "sha256": "3e217d487856a57aaba923f3f1a97deb45d0556ac92c80da455700abaa9f7fc0",
+     "rows": 3758,
+     "score": 0.916489420007353,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/linear/fold_2.parquet",
+     "sha256": "882404a5eda386036df060d8ef7d8bb401dae300d9dca099b74586427d186263",
+     "rows": 3758,
+     "score": 0.9111969469799815,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/linear/fold_3.parquet",
+     "sha256": "ed83e1bd10f3582657d82104fee75773548ba0053945b1f579213d291a6a3676",
+     "rows": 3757,
+     "score": 0.9118046529147579,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/linear/fold_4.parquet",
+     "sha256": "95efa5731f187c61c9b14410ac8d7602758af48cf60c050451df107bcb974d69",
+     "rows": 3757,
+     "score": 0.9087533223235124,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_tar",
+   "predictor": "tabpfn_3_5",
+   "feature_set": "joint/64",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9154134428052645,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/tabpfn_3_5/fold_0.parquet",
+     "sha256": "dd623b11e93f75545347498fa094f1786cc67b808457dee7cb3c0c6dd25f7b48",
+     "rows": 3758,
+     "score": 0.9167110470109583,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/tabpfn_3_5/fold_1.parquet",
+     "sha256": "7149b8c22283f17db4d263b2959cba5090eedb136a0ee495960b045b18527e22",
+     "rows": 3758,
+     "score": 0.9195716354472531,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/tabpfn_3_5/fold_2.parquet",
+     "sha256": "6684a83c1ef1f0d091b8d70c7929bde575e5b828ed12a61d935beec9b1fb9f71",
+     "rows": 3758,
+     "score": 0.9140068438253426,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/tabpfn_3_5/fold_3.parquet",
+     "sha256": "6dce70a76133e5071e04db78776ad7fb868590cd382741f2cd3a9fc9d24ef9bb",
+     "rows": 3757,
+     "score": 0.9152303190467848,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/tabpfn_3_5/fold_4.parquet",
+     "sha256": "0d08e5be1828aeed5462c5c187d592060b67e15b2ed2c92df261fd25a2d27674",
+     "rows": 3757,
+     "score": 0.911547368695984,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_tar",
+   "predictor": "tabpfn_3_5",
+   "feature_set": "per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9154750653760262,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/tabpfn_3_5/fold_0.parquet",
+     "sha256": "436dcadc95816c73ea01b928cd9d9bdd932982147d5b1da241dc378091fc8f50",
+     "rows": 3758,
+     "score": 0.9165108365120964,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/tabpfn_3_5/fold_1.parquet",
+     "sha256": "c060f71c9f370038f518ceec09e36f1f937f6187e52e51ffb49a684fe49b05ff",
+     "rows": 3758,
+     "score": 0.9195546752827042,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/tabpfn_3_5/fold_2.parquet",
+     "sha256": "d7e67193d8bb2c967e3e2e30bbf0510fea0adc4cbc8d79db7804ba7a54037699",
+     "rows": 3758,
+     "score": 0.9140638277556299,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/tabpfn_3_5/fold_3.parquet",
+     "sha256": "bcbdb18fd012b59b48a0f662b380b77c118ad1b5f4a64c4714d71ea9c1ba14bf",
+     "rows": 3757,
+     "score": 0.915069001016837,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/tabpfn_3_5/fold_4.parquet",
+     "sha256": "44e1f79ad75d390cf8f9bef73bbaec70a9a9c7c7de4a82d00227b56c45d9098d",
+     "rows": 3757,
+     "score": 0.9121769863128627,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 425.23142682007165,
+  "cpu_seconds": 2005.164078262
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B3": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:44:04.580376+00:00",
+  "job_ids": [
+   "12100097",
+   "12100152",
+   "12102882",
+   "12103976"
+  ],
+  "artifact_checksums": {
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/catboost/fold_0.parquet": "57877d7129e69ba7708736b88168548a85ed9250ee02d259b480c665ae149cb7",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/catboost/fold_1.parquet": "39c1ebe6b6a8778b00b74b0fc09f3b40df95879e1489fb32a8af8b59e92607c8",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/catboost/fold_2.parquet": "988b21d6a8c6ce09487b0b39f2b4138359ed51078dc5b8f1fab81a9c9d1d505a",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/catboost/fold_3.parquet": "210239673d93e4a17781bfd284d855e5e5dd1fba53985783f51c669dd603dfee",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/catboost/fold_4.parquet": "6ac5bb77cbeb2438a92f3ff9248fe1e7ea90b958ae1f8d5ec37f7d708de8716f",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/causilo_1_5/fold_0.parquet": "7052f502e0a1617c5605ffa86e9676633e210c0d374538ba49faf89f65e95b0b",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/causilo_1_5/fold_1.parquet": "7b2267c62bbd2c7b06a8e6a9b39d48e875fc6605e9f6f421d5aafe6383e8acdb",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/causilo_1_5/fold_2.parquet": "29bf5dc4723da77c7583084d845b25072df81b11b418e393aedef2aec8c79ab3",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/causilo_1_5/fold_3.parquet": "848e3e3c7fc1b4aef03151d2ddeb121f98bc419a4e9bdd9221c69039e3c65a04",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/causilo_1_5/fold_4.parquet": "d76fa65ad852e06e6a5a8c2cbdee5e9f2720182f68fbb23bb1a6f72c207693cf",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/linear/fold_0.parquet": "7e20ade84dbf39a1b157624ffdfd7e9bdb4e24f9d8cd79e5b3086a378af710dc",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/linear/fold_1.parquet": "f553fcc35e71075c73b762e501a0c6c27fd59744ce2654fd4491fea568d77170",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/linear/fold_2.parquet": "2ce6a41b94b86ebcc1b33d5505e982e07c6d0d443bda9c4ac727985537113e1d",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/linear/fold_3.parquet": "aaba3d05aa9c0b06c69c2632296fe42421874dea40a9629db0d3e078214f5772",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/linear/fold_4.parquet": "1256835bfd261b0137d272857037fa8767d8f155f7a8d37e8fd2a331f43ccc19",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/tabpfn_3_5/fold_0.parquet": "dd623b11e93f75545347498fa094f1786cc67b808457dee7cb3c0c6dd25f7b48",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/tabpfn_3_5/fold_1.parquet": "7149b8c22283f17db4d263b2959cba5090eedb136a0ee495960b045b18527e22",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/tabpfn_3_5/fold_2.parquet": "6684a83c1ef1f0d091b8d70c7929bde575e5b828ed12a61d935beec9b1fb9f71",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/tabpfn_3_5/fold_3.parquet": "6dce70a76133e5071e04db78776ad7fb868590cd382741f2cd3a9fc9d24ef9bb",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrgu33jnz2c6nruejoq/tabpfn_3_5/fold_4.parquet": "0d08e5be1828aeed5462c5c187d592060b67e15b2ed2c92df261fd25a2d27674",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/catboost/fold_0.parquet": "a82012bbcc31bd3594c56d988276bf7a231c4d38ba46353b5eefe618d1a2afd2",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/catboost/fold_1.parquet": "e7f7f210e7ae2c90852b470b29c5a7aefb0acbb77f0c6d33ab85599edbc20e38",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/catboost/fold_2.parquet": "3fdf443d2648e65f819fad24c41ca95b051bc170871c0d62c82c66c930b57cbb",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/catboost/fold_3.parquet": "965d26497bc4309d6fc839ca71c95f30434245d023687cee6a3ebbcf4a0a6628",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/catboost/fold_4.parquet": "d4430aeb0b80404782b496935ace15ca10b8683cd24c0cbc711325916ac49f25",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/causilo_1_5/fold_0.parquet": "98075ece081356beae267e42cf20f2f5ebdd00bc16eba923eabf139e93cd2a1c",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/causilo_1_5/fold_1.parquet": "69ff79222d0deaa06fe3d3f5e4c20f23eef78f1106a05068235ebf305d8cceb0",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/causilo_1_5/fold_2.parquet": "0886e370cf15a04c1f134db4a0c947200b8054c61f02ea68185f7a811cf1e644",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/causilo_1_5/fold_3.parquet": "b5f0f2669a9f0571bda7683a50b5cd6890b8068b24bae301547874539bf81f33",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/causilo_1_5/fold_4.parquet": "4037886fee5353eb8aa13abeb2627520d8f2b29f2dec52e4ac7e0425551a1fae",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/linear/fold_0.parquet": "3f329521119a485e343187cc1cd63892cf4376f749636503c49e08306900c0b4",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/linear/fold_1.parquet": "3e217d487856a57aaba923f3f1a97deb45d0556ac92c80da455700abaa9f7fc0",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/linear/fold_2.parquet": "882404a5eda386036df060d8ef7d8bb401dae300d9dca099b74586427d186263",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/linear/fold_3.parquet": "ed83e1bd10f3582657d82104fee75773548ba0053945b1f579213d291a6a3676",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/linear/fold_4.parquet": "95efa5731f187c61c9b14410ac8d7602758af48cf60c050451df107bcb974d69",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/tabpfn_3_5/fold_0.parquet": "436dcadc95816c73ea01b928cd9d9bdd932982147d5b1da241dc378091fc8f50",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/tabpfn_3_5/fold_1.parquet": "c060f71c9f370038f518ceec09e36f1f937f6187e52e51ffb49a684fe49b05ff",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/tabpfn_3_5/fold_2.parquet": "d7e67193d8bb2c967e3e2e30bbf0510fea0adc4cbc8d79db7804ba7a54037699",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/tabpfn_3_5/fold_3.parquet": "bcbdb18fd012b59b48a0f662b380b77c118ad1b5f4a64c4714d71ea9c1ba14bf",
+   "B3/e5_small_v2_tar/MUL_TEXT_WOMEN_CLOTHING_REVIEW/~lmrg433ol52gk6dul5ygy5ltl52gc4rcfqrhazlsl5rw63dvnvxc6mzsejoq/tabpfn_3_5/fold_4.parquet": "44e1f79ad75d390cf8f9bef73bbaec70a9a9c7c7de4a82d00227b56c45d9098d"
+  },
+  "dirty": false
+ }
+}

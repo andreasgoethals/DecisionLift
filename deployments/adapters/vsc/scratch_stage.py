@@ -365,7 +365,15 @@ def _publish_stores(durable, work, *, periodic=False, dataset_id=None,
                         print(json.dumps({"event": "publication_completed", "path": relative.as_posix(),
                                           "seconds": time.monotonic() - started}), flush=True)
                         continue
-                    temporary_root = _publication_temporary_root(work, source.stat().st_size)
+                    required = source.stat().st_size
+                    if source.suffix == ".sqlite3" and merger is None and "evaluation" not in relative.parts:
+                        if destination.is_file():
+                            required += destination.stat().st_size
+                        for store in (source, destination):
+                            wal = store.with_name(store.name + "-wal")
+                            if wal.is_file():
+                                required += wal.stat().st_size
+                    temporary_root = _publication_temporary_root(work, required)
                     print(json.dumps({"event": "publication_started", "path": relative.as_posix(),
                                       "periodic": periodic,
                                       "temporary_storage": str(temporary_root)}), flush=True)
@@ -406,7 +414,11 @@ def _publish_stores(durable, work, *, periodic=False, dataset_id=None,
                             if source.suffix == ".sqlite3" and destination.is_file():
                                 original = Path(temporary) / "durable.sqlite3"
                                 snapshot(destination, original)
-                                equivalent = file_sha256(original) == file_sha256(copied)
+                                from decisionlift.platform.vsc.publication import (
+                                    equivalent_snapshots,
+                                )
+
+                                equivalent = equivalent_snapshots(original, copied)
                             actual = destination if equivalent else _publish_file(copied, destination)[1]
                             if actual != destination:
                                 # Never mark a side copy as an accepted canonical write.
@@ -535,7 +547,11 @@ def _publication_temporary_root(work, required=0):
         if fallback is None:
             raise OSError("Insufficient native space for a validated publication union")
         return fallback
-    return work
+    # Keep login-side temporary directories out of the releasable workspace.
+    parent = reject_links(work.parent)
+    if required and shutil.disk_usage(parent).free < required:
+        raise OSError("Insufficient temporary space for publication snapshots")
+    return parent
 
 
 def _merge_native_decision(incoming, destination, work, periodic=False):
@@ -1305,7 +1321,10 @@ def run(runtime, command):
             try:
                 stopped.set()
                 if started or thread.ident is not None:
-                    thread.join()
+                    thread.join(timeout=10 if stopping else None)
+                    if thread.is_alive():
+                        # Avoid racing a final publish against the interrupted publisher.
+                        raise RuntimeError("Checkpoint is still active after termination. Retaining scratch for recovery.")
                 if stopping:
                     # TERM has a short grace period. Skip busy locks and keep scratch for recovery.
                     print("Termination requested. Retaining the staged workspace for recovery.", flush=True)
@@ -1327,12 +1346,26 @@ def run(runtime, command):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("stage", "publish", "run", "path"))
+    parser.add_argument("action", choices=("stage", "publish", "run", "path", "promote"))
+    parser.add_argument("--promote-result", metavar="PATH")
+    parser.add_argument("--current-sha256")
+    parser.add_argument("--incoming-sha256")
     parser.add_argument("--runtime", required=True)
     parser.add_argument("--dataset", action="append", help="Stage only these unfinished decision datasets")
     args, command = parser.parse_known_args()
     if args.dataset and args.action != "stage":
         parser.error("--dataset applies only to stage")
+    promotion = (args.promote_result, args.current_sha256, args.incoming_sha256)
+    if args.action == "promote":
+        if not all(promotion) or command:
+            parser.error("promote needs --promote-result, --current-sha256 and --incoming-sha256")
+        from decisionlift.platform.vsc.publication import promote
+
+        print(json.dumps(promote(args.runtime, args.promote_result, current=args.current_sha256,
+                                 incoming=args.incoming_sha256)))
+        return
+    if any(promotion):
+        parser.error("Promotion options apply only to promote")
     if args.action == "path":
         print(roots(args.runtime)[1].parent)
     elif args.action == "run":

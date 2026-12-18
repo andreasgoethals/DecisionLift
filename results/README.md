@@ -1,6 +1,6 @@
 # Results bundles
 
-The versioned suite separates small, reviewable results from the larger files needed to reuse or reproduce them. The repository holds the records, summaries and response index. The default Hub repository is a private preview with compact results and independently downloadable research files. The following table describes the expanded local layout. Access requires an authorised account.
+This repository contains score records, derived summaries and a response index. The [public leaderboard](https://huggingface.co/spaces/AndreasG2001/DecisionLift) embeds the summaries needed for its charts. The larger research files live in a separate private Dataset. The following table describes the expanded local layout.
 
 | Content | Under `results/<suite>/` | When shared under `<suite>/` | Tracked |
 | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ Previous score records live under `superseded/`. Locks stay outside the release.
 
 ## Choose the smallest download
 
-In the [private Space](https://huggingface.co/spaces/AndreasG2001/DecisionLift), open **Download → Results** for the reported scores. Choose **Download → Data & features** for a prepared table, its metadata or a single model’s features. Select a dataset, a decision model and joint or separate text fields. Each link points to the exact Dataset revision behind the report. Sign in with an authorised account. The links work without the Hub table viewer.
+Use **Download** on the leaderboard for scores and comparison tables. The [input guide](../guides/reproducing.md#load-one-table) explains how to read an original MulTaBench table without an account. For an authorised user who needs the study’s processed inputs or decision features, the [private inventory](https://huggingface.co/datasets/AndreasG2001/DecisionLift/tree/main) identifies each file.
 
 For local analysis, read `summaries/leaderboard.csv` for the overview. The complete `summaries/` folder is enough to reconstruct the report, including coverage and the paired comparisons. Download the score records to audit individual measurements or add a component locally. Download a feature block to train a new predictor without paying for inference again. Only a reproduction of the original extraction needs model access.
 
@@ -180,9 +180,9 @@ A **suite** declares the evaluation protocol. A **snapshot** fixes the records a
 
 Accept contributions continuously. Review a release candidate after a meaningful addition or correction. A monthly check is enough when there are few submissions. For a paper, freeze the exact snapshot before analysis and record the Dataset and Space commit IDs alongside the software commit. Corrections get a new snapshot and a description of the affected records. Keep historical figures linked to their original snapshot.
 
-The [private Dataset](https://huggingface.co/datasets/AndreasG2001/DecisionLift) stores the reviewed release. The [Space](https://huggingface.co/spaces/AndreasG2001/DecisionLift) renders a fixed Dataset commit. Use the paired publication command below to update both. A manual Dataset edit alone leaves the live page unchanged.
+The [private Dataset](https://huggingface.co/datasets/AndreasG2001/DecisionLift) and [public Space](https://huggingface.co/spaces/AndreasG2001/DecisionLift) have independent revisions. The Space serves a reviewed snapshot and makes no live requests for private data. A change to a Dataset file cannot change the published scores until the board is rebuilt.
 
-Start in `catalogue/`. Its small CSV indexes point to files within the same Dataset commit. Use `results.csv` to choose a table by question and row count. Use `datasets.csv` to trace each archived input to the original source, read the dated assessment and see which questions about reuse remain open. Releases with feature archives also include `features.csv`. Filter it by dataset, model, revision and input view to get the path and SHA-256 of a single block.
+Start in `catalogue/`. Its small indexes refer to files in the same commit. `results.csv` lists measured tables and row counts. `datasets.csv` traces each input to its source. `partitions.parquet` gives the ordered fingerprints and folds. When included, `features.csv` lets you select a block by dataset, model, revision and input view and check its SHA-256.
 
 Use `results/csv/` for spreadsheets or `results/parquet/` for typed analysis. Both folders hold the same 12 summaries. `metadata/` holds the release, source manifest, checksums and any resource inventories. The private release adds `prepared/` and `features/` for selective downloads. The table names below are relative to the chosen format folder.
 
@@ -200,6 +200,16 @@ The private copy includes the actual study columns and targets, plus per-row mod
 
 For public distribution, review source terms, attribution, privacy and model outputs separately. Never change this private repository to public, since its history would be accessible. Create a clean release containing only cleared material. To reproduce a restricted dataset from its original source, fetch the pinned version, verify its input hashes and use the registered loader.
 
+## Input tables
+
+Each [upstream repository](https://huggingface.co/collections/multabench/multabench-6ad47e4de18e12fe3931a551) serves one dataset. [Load it directly](../guides/reproducing.md#load-one-table) or use `decisionlift stage-inputs --out dist/inputs` to prepare an independent processed edition per dataset. This command runs locally and never uploads.
+
+- `data.parquet` contains the exact study columns, labels, types, missing values and row order.
+- `metadata.json` preserves task metadata and adds the source identifiers, integrity checks and five-fold assignment.
+- `README.md` identifies the original source, the upstream study input and the MulTaBench repository. The source terms apply to the dataset.
+
+The small [partition index](../decisionlift/suites/partitions/decisionlift-v1.parquet) also ships with the package and compact catalogue. It contains no observations or targets. One table, one feature block and one score record are separate units of reuse. The private bulk backup remains a complete inventory. A table can be prepared independently without changing it or copying a user's prediction files.
+
 ## Prepare a release for Hugging Face
 
 Build a preview in a new directory. This is an offline operation.
@@ -208,7 +218,7 @@ Build a preview in a new directory. This is an offline operation.
 decisionlift stage-hub --suite decisionlift-v1 --out dist/review --compact
 ```
 
-A Dataset holds one suite. `--compact` writes `results/measurements.parquet` with evaluation, component, dataset and the complete JSON record. `results/parquet/records.parquet` is the smaller record inventory. The viewer lists only tables with rows. The client also reads older flat compact releases by commit. The publisher moves recognised flat files to the new layout in one commit and refuses to replace unknown files. Older Dataset commits remain unchanged.
+A Dataset holds one suite. `--compact` writes `results/measurements.parquet` with evaluation, component, dataset and the complete JSON record. `results/parquet/records.parquet` is the smaller record inventory. The download overview lists only tables with rows. Empty schemas stay in the verified bundle so existing readers can load it. The client also reads older flat compact releases by commit. The publisher moves recognised flat files to the new layout in one commit and refuses to replace unknown files. Older Dataset commits remain unchanged.
 
 Omit `--compact` for a directory tree with individual JSON files, including when staging a separate release of approved features. Use different destinations for the two layouts. Never make a private archive public by changing its visibility.
 
@@ -237,23 +247,23 @@ decisionlift report --suite decisionlift-v1 --site dist/space-review --dataset-r
 
 This command verifies the summaries and inventories in a temporary directory and builds the site from that Dataset commit. When the release includes research files, it checks `metadata/resources.json` for download paths and checksums. It leaves the prepared tables and features on the Hub. The command ignores local results and never writes to the Hub. Omit `--dataset-revision` to preview local summaries without the private file picker.
 
-Review the staged card and results, including the inventory and release digest. For the private release including the prepared tables and feature blocks, run the first command below from the trusted maintainer checkout. For a separate results-only destination omit `--private-assets`. Replace `DATASET_COMMIT` and `SPACE_COMMIT` with the respective current heads. `SNAPSHOT_SHA256` is the approved `snapshot_sha256` from `dataset/metadata/release.json` in the compact preview. Use an account with permission to write those two repositories.
+Review the staged card and results, including the inventory and release digest. For the private release including the prepared tables and feature blocks, run the first command below from the trusted maintainer checkout. For a separate results-only destination omit `--private-assets`. Replace `DATASET_COMMIT` and `SPACE_COMMIT` with the respective current heads. Use the `publication_sha256` from `dist/review/review.json` as `PUBLICATION_SHA256`. It covers the data snapshot and the exact Dataset card and catalogue files. A change to sources, attribution or download metadata requires a new review even if every score is unchanged. Use an account with permission to write those two repositories.
 
 ```sh
-decisionlift publish-hub --dataset-parent DATASET_COMMIT --space-parent SPACE_COMMIT --snapshot SNAPSHOT_SHA256 --private-assets
+decisionlift publish-hub --dataset-parent DATASET_COMMIT --space-parent SPACE_COMMIT --snapshot PUBLICATION_SHA256 --private-assets --public-space
 ```
 
-This command stages the local records again, checks the approved digest, publishes the selected files in one Dataset commit and checks each file against the Hub. It downloads the committed summaries and builds the Space with that exact revision. It writes only `index.html` and `README.md` to the Space. Both repositories must already be private unless explicitly targeting two public repositories with `--public`. The command never changes visibility. A competing update stops publication. Use a protected release job or a trusted maintainer session. Never provide Hub write access to contribution jobs.
+The command stages the local records again, checks the approved digest, commits and verifies the Dataset, then builds the Space from its summaries. Only `index.html` and `README.md` go to the Space. With `--public-space` the archive stays private and the code omits its links and download inventory. Without visibility flags both destinations must be private. Use `--public` for two public repositories with no private history. The publisher leaves visibility unchanged and stops on a competing update. Keep write credentials in trusted maintainer sessions.
 
-If the Dataset succeeded and the Space failed, inspect both current commits. For a retry or a presentation change, use the second command with the **new** Dataset commit. Review the site, check its pinned Dataset link, and record both commits.
+For a retry after the Dataset succeeded, read both current heads and use the new Dataset commit. Verify the served summaries and record both commits. To build the public page from reviewed local results only, run `decisionlift report --public-space --site output/site`. The release fingerprint identifies the embedded values.
 
 ```sh
-decisionlift publish-hub --dataset-parent DATASET_COMMIT --space-parent SPACE_COMMIT --space-only
+decisionlift publish-hub --dataset-parent DATASET_COMMIT --space-parent SPACE_COMMIT --space-only --public-space
 ```
 
 ## Reading the page
 
-The [builder](../decisionlift/reporting/site.py) embeds the summaries in one HTML file with [local styles and scripts](../decisionlift/reporting/assets/). The page has a light and dark theme. Use **Data** to inspect tasks and source terms, **Group A · Answers** for individual metrics and uncertainty, **Group B · Prediction** for paired gains and **Synthesis** for relationships and trade-offs. Use **Download** for CSV or JSON. The Dataset also contains Parquet. Filtered exports preserve the measurements for the selected rows. A blank entry is a missing estimate. Partial or unreviewed utility is never included in the ranking.
+The [builder](../decisionlift/reporting/site.py) assembles the [page assets](../decisionlift/reporting/assets/). **Summary** ranks models on a chosen measure. **Data** lists tasks and sources. **Group A · Behaviour** separates answer quality, sensitivity to wording, order and meaning, and similarity. **Group B · Added value** compares paired gains. **Synthesis** connects behaviour, gains and cost. Download CSV or JSON for selected rows. The [Git tables](decisionlift-v1/summaries/) include Parquet. Missing estimates stay blank. Only complete reviewed utility enters the ranking.
 
 Select two models in **Model overview** for a paired dataset view. The chart keeps an unmeasurable reversal separate from a measured zero. A complete-panel bootstrap interval appears only for its original comparison. Filtering the chart never estimates a new interval. **Link to view** saves the selected filters and a release fingerprint. A link from another snapshot opens the current defaults with a warning.
 

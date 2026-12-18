@@ -1,6 +1,8 @@
 # The DecisionLift study
 
-The [framework](../decisionlift/README.md) provides the evaluation methods. This directory applies them to the [paper configuration](../config/) and builds the [notebooks](../notebooks/). A decision model can be available in the catalogue without belonging to this study. Compare the exact roster and revisions recorded in each export.
+The [framework](../decisionlift/README.md) defines the evaluations. This study applies them to 16 decision models on 18 MulTaBench datasets. The [configuration](../config/) fixes the roster, inputs and comparisons. A registered model enters a study only when selected. The [notebooks](../notebooks/) explain the results.
+
+Known outcomes let Group A test what models infer from text. Group B measures how much the saved answers add to a tabular predictor. B5 varies the number of labelled training rows. B6 estimates gains from a 200-row pilot, removes individual fields and compares groups of rows. These analyses can suggest where calls are valuable. Quantifying savings from selectively requesting answers requires a prospective test of the selection rule.
 
 ## Where the study lives
 

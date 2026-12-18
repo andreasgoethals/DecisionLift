@@ -1,0 +1,860 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "decision",
+  "name": "decision3",
+  "revision": "a0f3e9e59ebd1202fe1d4de1c4c0f9a986758cbb"
+ },
+ "dataset": {
+  "name": "REG_TEXT_ROTTEN_TOMATOES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text_plus_both",
+   "predictor": "catboost",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6649095773701665,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/catboost/fold_0.parquet",
+     "sha256": "ce8863d50fcfe555e13f2c586d8a7cfec48707d8983ec33346bc98de5feea6c7",
+     "rows": 1432,
+     "score": 0.6552633152852545,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/catboost/fold_1.parquet",
+     "sha256": "c746781fdfc835a63cad56a25cb826bd191d58474efe1b2b191f71f694101bc2",
+     "rows": 1432,
+     "score": 0.6513498443361374,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/catboost/fold_2.parquet",
+     "sha256": "65617c7d027344bb9922f03a2577fc2f4ca18c5b908b29abe27cae54b5a8d29c",
+     "rows": 1432,
+     "score": 0.6802884468962969,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/catboost/fold_3.parquet",
+     "sha256": "861daba41cc299a13f357739f086b227239d8f134a7f255f67ea0e354f72bd12",
+     "rows": 1431,
+     "score": 0.6508811974514261,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/catboost/fold_4.parquet",
+     "sha256": "b8d4eba4544e9bad73a79bf9e82e57305b720423270b5a3e89141a1bd82c066a",
+     "rows": 1431,
+     "score": 0.6867650828817176,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both",
+   "predictor": "causilo_1_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.7004975805167615,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/causilo_1_5/fold_0.parquet",
+     "sha256": "162d90583b5be80884b929675a9219e876f95f592ed094a033797de711fc06e0",
+     "rows": 1432,
+     "score": 0.6919533946337246,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/causilo_1_5/fold_1.parquet",
+     "sha256": "36ab22c74235132a1f816b47caaf88b070f0e3556510c0f3758b6b388d376e8b",
+     "rows": 1432,
+     "score": 0.6860384515953915,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/causilo_1_5/fold_2.parquet",
+     "sha256": "64b3a04e89b6fdd418fc45e6acf213ab8080f6f3a6c6eece96368cc466dae192",
+     "rows": 1432,
+     "score": 0.7120427017143962,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/causilo_1_5/fold_3.parquet",
+     "sha256": "e33d7b7e52957c4f891773fb5df09ce8a681b34ae703aef9a4a58e0464bca3d8",
+     "rows": 1431,
+     "score": 0.6889971420149295,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/causilo_1_5/fold_4.parquet",
+     "sha256": "17fa4d30d66c58009bfd86f41c1462c3a6c69475b013887a219cb8c6b9856fa5",
+     "rows": 1431,
+     "score": 0.7234562126253663,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both",
+   "predictor": "linear",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6216422848760198,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/linear/fold_0.parquet",
+     "sha256": "238e6b275b2547aaf67bd868934b79ef56eec82a83bc3f46a569e6613b22763c",
+     "rows": 1432,
+     "score": 0.6067878174790703,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/linear/fold_1.parquet",
+     "sha256": "2fc790250cca3f457285f5049d8095a31edf1b3c6b5f9d3d7ace8c9236b7dfbe",
+     "rows": 1432,
+     "score": 0.6203022284335229,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/linear/fold_2.parquet",
+     "sha256": "650990a79dec33298863dd7c2284a0f6b38a95e22ba3c59ede9527b39153323e",
+     "rows": 1432,
+     "score": 0.6394396615751898,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/linear/fold_3.parquet",
+     "sha256": "2eb720e8c6b25d33c6c14e3ab655585d52e7a5f57edbaf8a63d0f07f15a3901a",
+     "rows": 1431,
+     "score": 0.6109136855891286,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/linear/fold_4.parquet",
+     "sha256": "045c7e46a689a78c0ac3f71a461d24f85fa691af4a38bf2b2d9dfbfe840b1ba0",
+     "rows": 1431,
+     "score": 0.6307680313031874,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6898833926168186,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/tabpfn_3_5/fold_0.parquet",
+     "sha256": "d10ae9225e9ec8847fbdb970478590d7e107fe1ad80358cc7dea8fe184ef685d",
+     "rows": 1432,
+     "score": 0.6815602454578891,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/tabpfn_3_5/fold_1.parquet",
+     "sha256": "8560ee0021c3396d76e07a41043ebeaff3e13530fea1c4a7bd1df3b2e3c00479",
+     "rows": 1432,
+     "score": 0.6801057257028652,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/tabpfn_3_5/fold_2.parquet",
+     "sha256": "1a51e67ffa94f0437e11c6de2c2eca3a255673a641bf72f14809c1b4fef67d53",
+     "rows": 1432,
+     "score": 0.698996118155504,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/tabpfn_3_5/fold_3.parquet",
+     "sha256": "048f9f7a4545a26fcc8b683c770d2919dd499773cbe147d601beab7b7e084747",
+     "rows": 1431,
+     "score": 0.6766509268822898,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/tabpfn_3_5/fold_4.parquet",
+     "sha256": "e46c594eb1e1a24c887716acf6076bd2a9908e68e158a1a017dc4ff963b2a047",
+     "rows": 1431,
+     "score": 0.7121039468855455,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_joint",
+   "predictor": "catboost",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6107253414812082,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/catboost/fold_0.parquet",
+     "sha256": "cf6438694ac5aab394f6c0d1428bbc8a7035f0fc7bce1d2ea0376b539ba22a56",
+     "rows": 1432,
+     "score": 0.6035279045285515,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/catboost/fold_1.parquet",
+     "sha256": "316417e3d492c811a1e83f399b019b41997caf81bfaa299685df06c10203481f",
+     "rows": 1432,
+     "score": 0.5843915118758063,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/catboost/fold_2.parquet",
+     "sha256": "02d4f1d57d6e9f1a0599abd294aa4baf8b38cae5165bf2033ee40f86e62cd37a",
+     "rows": 1432,
+     "score": 0.622743203481415,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/catboost/fold_3.parquet",
+     "sha256": "6a9ef8b4d21b3264355d59a9b257742a03b1a96b448de2f0f05729ee3f393dce",
+     "rows": 1431,
+     "score": 0.6056967885112877,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/catboost/fold_4.parquet",
+     "sha256": "99f44904ecbb9764bbbc9d3a79ece78d9679785ae90208b68353e6d1f44afadc",
+     "rows": 1431,
+     "score": 0.6372672990089802,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_joint",
+   "predictor": "causilo_1_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6461961587000076,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/causilo_1_5/fold_0.parquet",
+     "sha256": "8995a3cc07f91cf2c15b39bc2158b8dfb3966b0a43a78c7144993b9c5049fada",
+     "rows": 1432,
+     "score": 0.6336726326445776,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/causilo_1_5/fold_1.parquet",
+     "sha256": "619c92423496040ff27f6594f889bc27e56c9764632d30be56ce9b326a0b74bc",
+     "rows": 1432,
+     "score": 0.6303072415176876,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/causilo_1_5/fold_2.parquet",
+     "sha256": "fdf20a465769182008812459eaed2a6ed98b8ba5e507046f06237c94661e182d",
+     "rows": 1432,
+     "score": 0.6527164317581089,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/causilo_1_5/fold_3.parquet",
+     "sha256": "e13a31adb356c66d517554b0a267ca0b673ab221fb8caef3bbb8d70f32f1ae96",
+     "rows": 1431,
+     "score": 0.6422284188983495,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/causilo_1_5/fold_4.parquet",
+     "sha256": "7774784bb7a0a1a0d5a5b90e23dc2132cc377ca7b9b63da445801e2d29323bed",
+     "rows": 1431,
+     "score": 0.6720560686813142,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_joint",
+   "predictor": "linear",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.5907524932455567,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/linear/fold_0.parquet",
+     "sha256": "ffbe5efc8bc168d14f7c173a06b810a546608a84dcd1bbf8a501038dcdac3d46",
+     "rows": 1432,
+     "score": 0.5667226366959699,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/linear/fold_1.parquet",
+     "sha256": "3e23da390a85b6099223e05f0cb58c488efe50098e3c33d317436ebbc82a947a",
+     "rows": 1432,
+     "score": 0.5823236118569988,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/linear/fold_2.parquet",
+     "sha256": "7854519722587913eb25bfe230b66d8899841b7f67148fa7709ccd9b786c5b8f",
+     "rows": 1432,
+     "score": 0.6071040901237391,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/linear/fold_3.parquet",
+     "sha256": "01f1be242eff917b72b4be3612db885b2598be35259b2b3fc4d913de155b4042",
+     "rows": 1431,
+     "score": 0.5843187523426738,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/linear/fold_4.parquet",
+     "sha256": "c55c7e8d8d2131797bfe075a39c8468bcf4ed6cff0bea1a931446c44cbca09a1",
+     "rows": 1431,
+     "score": 0.6132933752084014,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_joint",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6448949136882633,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/tabpfn_3_5/fold_0.parquet",
+     "sha256": "f6b977358628f5071322d3c52c2d4e026e5ee8aa96b7aa1d7fe49aa4faf47dcd",
+     "rows": 1432,
+     "score": 0.6294113041253102,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/tabpfn_3_5/fold_1.parquet",
+     "sha256": "5aaceb7aeb7cba8d5b1851d8dad89f58e78a2fb99c8983fcd09549f1e4f5e11e",
+     "rows": 1432,
+     "score": 0.633240414879499,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/tabpfn_3_5/fold_2.parquet",
+     "sha256": "3c8b51be3ab32a8d7df452d126a49581c75e9c576b8c9221dd7989de32eb91e2",
+     "rows": 1432,
+     "score": 0.6518161776492537,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/tabpfn_3_5/fold_3.parquet",
+     "sha256": "c1ae208d6b1d31c5e0517ce347f84b766d2d6e69dee8c59e84128f0fbbad7575",
+     "rows": 1431,
+     "score": 0.6402831511859929,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/tabpfn_3_5/fold_4.parquet",
+     "sha256": "e5b491362d922dca18bdb77b5ee4b19e281762c57528291bba9fd1af0e246f17",
+     "rows": 1431,
+     "score": 0.6697235206012613,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_per_column",
+   "predictor": "catboost",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6265185392515031,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/catboost/fold_0.parquet",
+     "sha256": "05ca96cfe15b1c86cbf1b1f80f576700727d71a804704f8c6bbc1b52b46ad8f8",
+     "rows": 1432,
+     "score": 0.6154837966661374,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/catboost/fold_1.parquet",
+     "sha256": "fdf03c1a5287aa8093599c6378ec7fd46beb5243113f27720cbaf57b4141ffee",
+     "rows": 1432,
+     "score": 0.6230178215587227,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/catboost/fold_2.parquet",
+     "sha256": "1f6222497c49cc6bce0ca39a06defe216aa2b40d9f31682133659b823b27513a",
+     "rows": 1432,
+     "score": 0.6434348661643948,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/catboost/fold_3.parquet",
+     "sha256": "7f7d266b2341b57337ee40b7f56f5f9c05a1a716b65454ae5a0c4fecf334532c",
+     "rows": 1431,
+     "score": 0.610465159248848,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/catboost/fold_4.parquet",
+     "sha256": "b71ef38165f4d876d45a804ec8f78185f215843e375c71977d36584cd903d6e7",
+     "rows": 1431,
+     "score": 0.640191052619413,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_per_column",
+   "predictor": "causilo_1_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6787151266629194,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/causilo_1_5/fold_0.parquet",
+     "sha256": "df8e4de09e107cce2c93699af0a9f7d1ae2039af382858e64d6e4ee6555ab195",
+     "rows": 1432,
+     "score": 0.6733133019539319,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/causilo_1_5/fold_1.parquet",
+     "sha256": "935ba9e4a08af6a0d0b6e8e104bdf6d14ea323701926a8cfe1d250ae8a174964",
+     "rows": 1432,
+     "score": 0.663760509268037,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/causilo_1_5/fold_2.parquet",
+     "sha256": "346cf64dd7b3e3f683054aba296a436c3fe4d0a9349c1dea0951236ec0f10e84",
+     "rows": 1432,
+     "score": 0.6962810656752786,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/causilo_1_5/fold_3.parquet",
+     "sha256": "eefc330f523648d1d705201d02c1cf50aac2dc7bb28d429f64068d9f978116f2",
+     "rows": 1431,
+     "score": 0.6702997307607167,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/causilo_1_5/fold_4.parquet",
+     "sha256": "536ab7c4b89cae7f12df3f14b0f931d5101a7055611d730d96362d85bce4c9c0",
+     "rows": 1431,
+     "score": 0.6899210256566328,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_per_column",
+   "predictor": "linear",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.5584078923752557,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/linear/fold_0.parquet",
+     "sha256": "e472d2411c33efe4911b2655245c8fa82d97287e18a5d956bb506e7d5b8650a7",
+     "rows": 1432,
+     "score": 0.5524066892900894,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/linear/fold_1.parquet",
+     "sha256": "874f4a576489dc43315b1a8f38bb8545e120645246ed8aebf43578fb86301acf",
+     "rows": 1432,
+     "score": 0.565730035856207,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/linear/fold_2.parquet",
+     "sha256": "29faa1b23b46ddc509397391370ea0cd39d5c7db5fbf7cb5cd5ce1f2040c45cf",
+     "rows": 1432,
+     "score": 0.580848455013447,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/linear/fold_3.parquet",
+     "sha256": "f931b22a8c23931fe31d3ce0e75418a2049e1ecfe97e2ab5cca01b6f3d6fbf64",
+     "rows": 1431,
+     "score": 0.5361266286919028,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/linear/fold_4.parquet",
+     "sha256": "d7e9301c41b7bcf24320de13f4f0b0aa6c540767f7ca13cc3806337d42d6b8b1",
+     "rows": 1431,
+     "score": 0.5569276530246323,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_per_column",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6658399859740249,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/tabpfn_3_5/fold_0.parquet",
+     "sha256": "8532e1feed75fc983cf366ef9c74180e5fb75b2f5db4570ba21ef38acebc95dc",
+     "rows": 1432,
+     "score": 0.659677778935315,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/tabpfn_3_5/fold_1.parquet",
+     "sha256": "b791cbcbd8a6675a2acbab874d65ef45ab54ec8f0a374addc29ebb19889c1a23",
+     "rows": 1432,
+     "score": 0.6594792751622305,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/tabpfn_3_5/fold_2.parquet",
+     "sha256": "71f66e37627d530808e8002b195866a2b8220cad2cc25de2706275d30d303b74",
+     "rows": 1432,
+     "score": 0.6833910292892693,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/tabpfn_3_5/fold_3.parquet",
+     "sha256": "acaf0851004509c9be3f28c521147987f65d57bcd2a0f3eb24ea93b6d4493f10",
+     "rows": 1431,
+     "score": 0.6546205127112408,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/tabpfn_3_5/fold_4.parquet",
+     "sha256": "b202855652448a0a19cc7b8b3187aec3465fd034a6add8043dfa49ecae69f079",
+     "rows": 1431,
+     "score": 0.6720313337720693,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 136.8140612870775,
+  "cpu_seconds": 424.6099271649996
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:27:13.784743+00:00",
+  "job_ids": [
+   "12093490",
+   "12097777",
+   "12101496",
+   "12103834"
+  ],
+  "artifact_checksums": {
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/catboost/fold_0.parquet": "ce8863d50fcfe555e13f2c586d8a7cfec48707d8983ec33346bc98de5feea6c7",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/catboost/fold_1.parquet": "c746781fdfc835a63cad56a25cb826bd191d58474efe1b2b191f71f694101bc2",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/catboost/fold_2.parquet": "65617c7d027344bb9922f03a2577fc2f4ca18c5b908b29abe27cae54b5a8d29c",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/catboost/fold_3.parquet": "861daba41cc299a13f357739f086b227239d8f134a7f255f67ea0e354f72bd12",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/catboost/fold_4.parquet": "b8d4eba4544e9bad73a79bf9e82e57305b720423270b5a3e89141a1bd82c066a",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/causilo_1_5/fold_0.parquet": "162d90583b5be80884b929675a9219e876f95f592ed094a033797de711fc06e0",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/causilo_1_5/fold_1.parquet": "36ab22c74235132a1f816b47caaf88b070f0e3556510c0f3758b6b388d376e8b",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/causilo_1_5/fold_2.parquet": "64b3a04e89b6fdd418fc45e6acf213ab8080f6f3a6c6eece96368cc466dae192",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/causilo_1_5/fold_3.parquet": "e33d7b7e52957c4f891773fb5df09ce8a681b34ae703aef9a4a58e0464bca3d8",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/causilo_1_5/fold_4.parquet": "17fa4d30d66c58009bfd86f41c1462c3a6c69475b013887a219cb8c6b9856fa5",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/linear/fold_0.parquet": "238e6b275b2547aaf67bd868934b79ef56eec82a83bc3f46a569e6613b22763c",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/linear/fold_1.parquet": "2fc790250cca3f457285f5049d8095a31edf1b3c6b5f9d3d7ace8c9236b7dfbe",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/linear/fold_2.parquet": "650990a79dec33298863dd7c2284a0f6b38a95e22ba3c59ede9527b39153323e",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/linear/fold_3.parquet": "2eb720e8c6b25d33c6c14e3ab655585d52e7a5f57edbaf8a63d0f07f15a3901a",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/linear/fold_4.parquet": "045c7e46a689a78c0ac3f71a461d24f85fa691af4a38bf2b2d9dfbfe840b1ba0",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/tabpfn_3_5/fold_0.parquet": "d10ae9225e9ec8847fbdb970478590d7e107fe1ad80358cc7dea8fe184ef685d",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/tabpfn_3_5/fold_1.parquet": "8560ee0021c3396d76e07a41043ebeaff3e13530fea1c4a7bd1df3b2e3c00479",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/tabpfn_3_5/fold_2.parquet": "1a51e67ffa94f0437e11c6de2c2eca3a255673a641bf72f14809c1b4fef67d53",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/tabpfn_3_5/fold_3.parquet": "048f9f7a4545a26fcc8b683c770d2919dd499773cbe147d601beab7b7e084747",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_both/tabpfn_3_5/fold_4.parquet": "e46c594eb1e1a24c887716acf6076bd2a9908e68e158a1a017dc4ff963b2a047",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/catboost/fold_0.parquet": "cf6438694ac5aab394f6c0d1428bbc8a7035f0fc7bce1d2ea0376b539ba22a56",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/catboost/fold_1.parquet": "316417e3d492c811a1e83f399b019b41997caf81bfaa299685df06c10203481f",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/catboost/fold_2.parquet": "02d4f1d57d6e9f1a0599abd294aa4baf8b38cae5165bf2033ee40f86e62cd37a",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/catboost/fold_3.parquet": "6a9ef8b4d21b3264355d59a9b257742a03b1a96b448de2f0f05729ee3f393dce",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/catboost/fold_4.parquet": "99f44904ecbb9764bbbc9d3a79ece78d9679785ae90208b68353e6d1f44afadc",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/causilo_1_5/fold_0.parquet": "8995a3cc07f91cf2c15b39bc2158b8dfb3966b0a43a78c7144993b9c5049fada",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/causilo_1_5/fold_1.parquet": "619c92423496040ff27f6594f889bc27e56c9764632d30be56ce9b326a0b74bc",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/causilo_1_5/fold_2.parquet": "fdf20a465769182008812459eaed2a6ed98b8ba5e507046f06237c94661e182d",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/causilo_1_5/fold_3.parquet": "e13a31adb356c66d517554b0a267ca0b673ab221fb8caef3bbb8d70f32f1ae96",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/causilo_1_5/fold_4.parquet": "7774784bb7a0a1a0d5a5b90e23dc2132cc377ca7b9b63da445801e2d29323bed",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/linear/fold_0.parquet": "ffbe5efc8bc168d14f7c173a06b810a546608a84dcd1bbf8a501038dcdac3d46",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/linear/fold_1.parquet": "3e23da390a85b6099223e05f0cb58c488efe50098e3c33d317436ebbc82a947a",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/linear/fold_2.parquet": "7854519722587913eb25bfe230b66d8899841b7f67148fa7709ccd9b786c5b8f",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/linear/fold_3.parquet": "01f1be242eff917b72b4be3612db885b2598be35259b2b3fc4d913de155b4042",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/linear/fold_4.parquet": "c55c7e8d8d2131797bfe075a39c8468bcf4ed6cff0bea1a931446c44cbca09a1",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/tabpfn_3_5/fold_0.parquet": "f6b977358628f5071322d3c52c2d4e026e5ee8aa96b7aa1d7fe49aa4faf47dcd",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/tabpfn_3_5/fold_1.parquet": "5aaceb7aeb7cba8d5b1851d8dad89f58e78a2fb99c8983fcd09549f1e4f5e11e",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/tabpfn_3_5/fold_2.parquet": "3c8b51be3ab32a8d7df452d126a49581c75e9c576b8c9221dd7989de32eb91e2",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/tabpfn_3_5/fold_3.parquet": "c1ae208d6b1d31c5e0517ce347f84b766d2d6e69dee8c59e84128f0fbbad7575",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_joint/tabpfn_3_5/fold_4.parquet": "e5b491362d922dca18bdb77b5ee4b19e281762c57528291bba9fd1af0e246f17",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/catboost/fold_0.parquet": "05ca96cfe15b1c86cbf1b1f80f576700727d71a804704f8c6bbc1b52b46ad8f8",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/catboost/fold_1.parquet": "fdf03c1a5287aa8093599c6378ec7fd46beb5243113f27720cbaf57b4141ffee",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/catboost/fold_2.parquet": "1f6222497c49cc6bce0ca39a06defe216aa2b40d9f31682133659b823b27513a",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/catboost/fold_3.parquet": "7f7d266b2341b57337ee40b7f56f5f9c05a1a716b65454ae5a0c4fecf334532c",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/catboost/fold_4.parquet": "b71ef38165f4d876d45a804ec8f78185f215843e375c71977d36584cd903d6e7",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/causilo_1_5/fold_0.parquet": "df8e4de09e107cce2c93699af0a9f7d1ae2039af382858e64d6e4ee6555ab195",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/causilo_1_5/fold_1.parquet": "935ba9e4a08af6a0d0b6e8e104bdf6d14ea323701926a8cfe1d250ae8a174964",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/causilo_1_5/fold_2.parquet": "346cf64dd7b3e3f683054aba296a436c3fe4d0a9349c1dea0951236ec0f10e84",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/causilo_1_5/fold_3.parquet": "eefc330f523648d1d705201d02c1cf50aac2dc7bb28d429f64068d9f978116f2",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/causilo_1_5/fold_4.parquet": "536ab7c4b89cae7f12df3f14b0f931d5101a7055611d730d96362d85bce4c9c0",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/linear/fold_0.parquet": "e472d2411c33efe4911b2655245c8fa82d97287e18a5d956bb506e7d5b8650a7",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/linear/fold_1.parquet": "874f4a576489dc43315b1a8f38bb8545e120645246ed8aebf43578fb86301acf",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/linear/fold_2.parquet": "29faa1b23b46ddc509397391370ea0cd39d5c7db5fbf7cb5cd5ce1f2040c45cf",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/linear/fold_3.parquet": "f931b22a8c23931fe31d3ce0e75418a2049e1ecfe97e2ab5cca01b6f3d6fbf64",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/linear/fold_4.parquet": "d7e9301c41b7bcf24320de13f4f0b0aa6c540767f7ca13cc3806337d42d6b8b1",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/tabpfn_3_5/fold_0.parquet": "8532e1feed75fc983cf366ef9c74180e5fb75b2f5db4570ba21ef38acebc95dc",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/tabpfn_3_5/fold_1.parquet": "b791cbcbd8a6675a2acbab874d65ef45ab54ec8f0a374addc29ebb19889c1a23",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/tabpfn_3_5/fold_2.parquet": "71f66e37627d530808e8002b195866a2b8220cad2cc25de2706275d30d303b74",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/tabpfn_3_5/fold_3.parquet": "acaf0851004509c9be3f28c521147987f65d57bcd2a0f3eb24ea93b6d4493f10",
+   "B1/decision3/REG_TEXT_ROTTEN_TOMATOES/non_text_plus_per_column/tabpfn_3_5/fold_4.parquet": "b202855652448a0a19cc7b8b3187aec3465fd034a6add8043dfa49ecae69f079"
+  },
+  "dirty": false
+ }
+}

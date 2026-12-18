@@ -1,0 +1,177 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "causilo_1_5",
+  "revision": "a9dbe87e2025a0b0a134b39c8d30d601e7fb0ae304b8a33317606b867ab0f9c2"
+ },
+ "dataset": {
+  "name": "REG_TEXT_VANCOUVER_SALARIES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "causilo_1_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.3674002050076722,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/non_text/causilo_1_5/fold_0.parquet",
+     "sha256": "28dea214d3c096ce328b181f3966cbf52a8c87ab85d64b09504001e234921642",
+     "rows": 8915,
+     "score": 0.3453778500278212,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/non_text/causilo_1_5/fold_1.parquet",
+     "sha256": "028feed191f4b79d8cfdfc5c66f829ba17851dc96e21f4d6f18838cef1a7423e",
+     "rows": 8915,
+     "score": 0.3596852558370808,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/non_text/causilo_1_5/fold_2.parquet",
+     "sha256": "9a44c6402df7d399d63c16cb524bbb8584de0a955baf5ab1be6436e2c9128ed5",
+     "rows": 8915,
+     "score": 0.3704181283650949,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/non_text/causilo_1_5/fold_3.parquet",
+     "sha256": "514b2f7800244a666179534769523f7cbddd418ea9010a404d6c8ff4b4d8f973",
+     "rows": 8915,
+     "score": 0.3813573857938505,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/non_text/causilo_1_5/fold_4.parquet",
+     "sha256": "b314b40610ce1fee5c60a0507cc3e16646eb8012ec8ad88fc69325d8d9fc86ac",
+     "rows": 8914,
+     "score": 0.3801624050145136,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "causilo_1_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.3674002050076722,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/causilo_1_5/fold_0.parquet",
+     "sha256": "7aefdb673393ce57528a8d03cf802cdc833db413a9872a3d44da6dc7e429e7c7",
+     "rows": 8915,
+     "score": 0.3453778500278212,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/causilo_1_5/fold_1.parquet",
+     "sha256": "acaf3d78e789bc9b161a0c3c58cd5ec23a811e9ef7e8ecf2c95a9d8ead8258dc",
+     "rows": 8915,
+     "score": 0.3596852558370808,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/causilo_1_5/fold_2.parquet",
+     "sha256": "c4e4513654395ec6761c16881b06d664f01e7cf39cf3c82ef875d04fa12843a6",
+     "rows": 8915,
+     "score": 0.3704181283650949,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/causilo_1_5/fold_3.parquet",
+     "sha256": "b006eb42d5385e94315e59884379e4e73229b2b53db02e7de596c8b6ffb43486",
+     "rows": 8915,
+     "score": 0.3813573857938505,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/causilo_1_5/fold_4.parquet",
+     "sha256": "45b237546b89e4c4f6fb0b4ef52cdb9a9adbed05223aca24c73d4feb3767cb59",
+     "rows": 8914,
+     "score": 0.3801624050145136,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 61.65677683701506,
+  "cpu_seconds": 55.083246850000535
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:28:03.702040+00:00",
+  "job_ids": [
+   "12103579"
+  ],
+  "artifact_checksums": {
+   "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/non_text/causilo_1_5/fold_0.parquet": "28dea214d3c096ce328b181f3966cbf52a8c87ab85d64b09504001e234921642",
+   "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/non_text/causilo_1_5/fold_1.parquet": "028feed191f4b79d8cfdfc5c66f829ba17851dc96e21f4d6f18838cef1a7423e",
+   "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/non_text/causilo_1_5/fold_2.parquet": "9a44c6402df7d399d63c16cb524bbb8584de0a955baf5ab1be6436e2c9128ed5",
+   "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/non_text/causilo_1_5/fold_3.parquet": "514b2f7800244a666179534769523f7cbddd418ea9010a404d6c8ff4b4d8f973",
+   "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/non_text/causilo_1_5/fold_4.parquet": "b314b40610ce1fee5c60a0507cc3e16646eb8012ec8ad88fc69325d8d9fc86ac",
+   "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/causilo_1_5/fold_0.parquet": "7aefdb673393ce57528a8d03cf802cdc833db413a9872a3d44da6dc7e429e7c7",
+   "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/causilo_1_5/fold_1.parquet": "acaf3d78e789bc9b161a0c3c58cd5ec23a811e9ef7e8ecf2c95a9d8ead8258dc",
+   "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/causilo_1_5/fold_2.parquet": "c4e4513654395ec6761c16881b06d664f01e7cf39cf3c82ef875d04fa12843a6",
+   "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/causilo_1_5/fold_3.parquet": "b006eb42d5385e94315e59884379e4e73229b2b53db02e7de596c8b6ffb43486",
+   "B1/causilo_1_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/causilo_1_5/fold_4.parquet": "45b237546b89e4c4f6fb0b4ef52cdb9a9adbed05223aca24c73d4feb3767cb59"
+  },
+  "dirty": false
+ }
+}

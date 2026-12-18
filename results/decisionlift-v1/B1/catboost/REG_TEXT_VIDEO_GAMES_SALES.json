@@ -1,0 +1,177 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "catboost",
+  "revision": "2f4c9adad97e463fe42a5ece644c4300af6a79eed4159d3508c50c3cf9b7a490"
+ },
+ "dataset": {
+  "name": "REG_TEXT_VIDEO_GAMES_SALES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "catboost",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.011966028732514422,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/non_text/catboost/fold_0.parquet",
+     "sha256": "ae618a87a4021cd0cf3bebeb1b43703ad96a1ed1401419f3fd78d7a6e779aa3a",
+     "rows": 3320,
+     "score": 0.015014676391659099,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/non_text/catboost/fold_1.parquet",
+     "sha256": "ca49cc8f90abb2775db46ef6669ad4743465764fe8fe101275795dda80dba93d",
+     "rows": 3320,
+     "score": 0.03953212545583107,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/non_text/catboost/fold_2.parquet",
+     "sha256": "9bdb8b0252df2ceb99434a2c5059a4ae18b9ddc99077d9de4689afba1b20b699",
+     "rows": 3320,
+     "score": 0.015453889505057439,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/non_text/catboost/fold_3.parquet",
+     "sha256": "40f7d9df9edc8ba5d7c5b458e90c57775ffb60068a44fc423d0105a6fa2e94ff",
+     "rows": 3319,
+     "score": 0.039315951858879594,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/non_text/catboost/fold_4.parquet",
+     "sha256": "71bec523d78d71c41056444716fa62af7d5d906350c7b6d7ec98ed81acf69d4b",
+     "rows": 3319,
+     "score": -0.04948649954885509,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "catboost",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.013448401056408276,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/structured_only/catboost/fold_0.parquet",
+     "sha256": "ba0f16d41d3006b105f961dac286d9b9caccf5babd392cff1660af1fee341cc7",
+     "rows": 3320,
+     "score": 0.01901188165874601,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/structured_only/catboost/fold_1.parquet",
+     "sha256": "a79fcf0cc09bdd9d2a04cf2241448841bebd504a27fafcdae8d09d97633520fc",
+     "rows": 3320,
+     "score": 0.044562056962207386,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/structured_only/catboost/fold_2.parquet",
+     "sha256": "9a61f67b7670fae022437875ca41e0afbe60f6a720169c737cbe0f68a01ff13f",
+     "rows": 3320,
+     "score": 0.010658835469107952,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/structured_only/catboost/fold_3.parquet",
+     "sha256": "9c059e528d97f17353c7569a540e0ae30c7439ed7bb0a7489909d9de34af9495",
+     "rows": 3319,
+     "score": 0.03739022153497085,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/structured_only/catboost/fold_4.parquet",
+     "sha256": "b5fa7f964196de87dfefbe066b42b334561c1bfc8929bcf8bb49f71cb9167ba4",
+     "rows": 3319,
+     "score": -0.04438099034299081,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": null,
+  "wall_seconds": 15.981293133998406,
+  "cpu_seconds": 118.38256075499993
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:29:03.182775+00:00",
+  "job_ids": [
+   "12097973"
+  ],
+  "artifact_checksums": {
+   "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/non_text/catboost/fold_0.parquet": "ae618a87a4021cd0cf3bebeb1b43703ad96a1ed1401419f3fd78d7a6e779aa3a",
+   "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/non_text/catboost/fold_1.parquet": "ca49cc8f90abb2775db46ef6669ad4743465764fe8fe101275795dda80dba93d",
+   "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/non_text/catboost/fold_2.parquet": "9bdb8b0252df2ceb99434a2c5059a4ae18b9ddc99077d9de4689afba1b20b699",
+   "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/non_text/catboost/fold_3.parquet": "40f7d9df9edc8ba5d7c5b458e90c57775ffb60068a44fc423d0105a6fa2e94ff",
+   "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/non_text/catboost/fold_4.parquet": "71bec523d78d71c41056444716fa62af7d5d906350c7b6d7ec98ed81acf69d4b",
+   "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/structured_only/catboost/fold_0.parquet": "ba0f16d41d3006b105f961dac286d9b9caccf5babd392cff1660af1fee341cc7",
+   "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/structured_only/catboost/fold_1.parquet": "a79fcf0cc09bdd9d2a04cf2241448841bebd504a27fafcdae8d09d97633520fc",
+   "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/structured_only/catboost/fold_2.parquet": "9a61f67b7670fae022437875ca41e0afbe60f6a720169c737cbe0f68a01ff13f",
+   "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/structured_only/catboost/fold_3.parquet": "9c059e528d97f17353c7569a540e0ae30c7439ed7bb0a7489909d9de34af9495",
+   "B1/catboost/REG_TEXT_VIDEO_GAMES_SALES/structured_only/catboost/fold_4.parquet": "b5fa7f964196de87dfefbe066b42b334561c1bfc8929bcf8bb49f71cb9167ba4"
+  },
+  "dirty": false
+ }
+}

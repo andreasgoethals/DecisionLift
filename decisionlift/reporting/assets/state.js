@@ -54,7 +54,7 @@ function rememberView(id){
 function readView(){
   const [id,query]=location.hash.slice(1).split("?",2);
   if(id==="work" && document.querySelector("main section.on"))return;
-  const name=VIEWS.some(v=>v[0]===id)?id:"comparison";
+  const name=VIEWS.some(v=>v[0]===id)?id:VIEWS[0][0];
   let params=new URLSearchParams(query||"");
   const mismatch=params.has("release")&&params.get("release")!==D.snapshot.slice(0,16);
   byId("mismatch").hidden=!mismatch;

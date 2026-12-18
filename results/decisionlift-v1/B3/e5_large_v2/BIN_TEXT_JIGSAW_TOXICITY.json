@@ -1,0 +1,588 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B3",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "embedder",
+  "name": "e5_large_v2",
+  "revision": "f169b11e22de13617baa190a028a32f3493550b6"
+ },
+ "dataset": {
+  "name": "BIN_TEXT_JIGSAW_TOXICITY",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text_plus_supervised_probe",
+   "predictor": "catboost",
+   "feature_set": "probe_joint",
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.9275943216682933,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/catboost/fold_0.parquet",
+     "sha256": "870a3b5f0c569dffa498537078b9c5de9a55ab77be62d87eea29f9a17314b5fa",
+     "rows": 20000,
+     "score": 0.92657744665195,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/catboost/fold_1.parquet",
+     "sha256": "1ef2ed379b3668655f5a9e844dd5ffe7a07762ed738f1682783e5c42918f04d7",
+     "rows": 20000,
+     "score": 0.930705392419219,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/catboost/fold_2.parquet",
+     "sha256": "318394d4329681a4237f8c90f8e7cc5a33431952baf77ba0e9ab52b3e977a745",
+     "rows": 20000,
+     "score": 0.9267018171546937,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/catboost/fold_3.parquet",
+     "sha256": "4af7b61f05c1f2906c9f9343396dee625ca14660fde9e1de4889dfb425e0b4e9",
+     "rows": 20000,
+     "score": 0.92762166954342,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/catboost/fold_4.parquet",
+     "sha256": "faf76b2f874dddf91edfe04dee1af32e1d63831a094399bbbd9692b1f1c07aef",
+     "rows": 20000,
+     "score": 0.9263652825721831,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_supervised_probe",
+   "predictor": "catboost",
+   "feature_set": "probe_per_column",
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.9275943216682933,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/catboost/fold_0.parquet",
+     "sha256": "b1f5d1ef4acff376f18fce95cc96d133ab919b06b1886cb5b8ab048936c72483",
+     "rows": 20000,
+     "score": 0.92657744665195,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/catboost/fold_1.parquet",
+     "sha256": "0d45114e50c4f4343929b0523fa867f9cd7b317b2798c487f3494a4c2607cbb2",
+     "rows": 20000,
+     "score": 0.930705392419219,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/catboost/fold_2.parquet",
+     "sha256": "20b1ff9374bfa41633a2c946b748396f54b19f34d56b88b6b4fcd1636405b1bb",
+     "rows": 20000,
+     "score": 0.9267018171546937,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/catboost/fold_3.parquet",
+     "sha256": "fc08b8b9c256aaf0c29a8e8a95b1213b22f64ec6af1e9dbe4f6624c25bbcc606",
+     "rows": 20000,
+     "score": 0.92762166954342,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/catboost/fold_4.parquet",
+     "sha256": "d4c2509c961a639e80f209d9f080d612deb8d2dfb3404d21004b41d6cc8bfe76",
+     "rows": 20000,
+     "score": 0.9263652825721831,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_supervised_probe",
+   "predictor": "causilo_1_5",
+   "feature_set": "probe_joint",
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.9310415267449335,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/causilo_1_5/fold_0.parquet",
+     "sha256": "83a2a8ad632a928e7f4a13fee44d9476fc76e65188d81a07cbdef5efdbe80313",
+     "rows": 20000,
+     "score": 0.9306167429989934,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/causilo_1_5/fold_1.parquet",
+     "sha256": "98e60a8a72a5739ba99d57fb2322bd3e639e26e93053824ea850147caa6d8973",
+     "rows": 20000,
+     "score": 0.933476328068111,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/causilo_1_5/fold_2.parquet",
+     "sha256": "ab2bd97d0341425b813a03098b7b3672df499a0386f19daed6f8c8d059c205b2",
+     "rows": 20000,
+     "score": 0.9306635759450337,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/causilo_1_5/fold_3.parquet",
+     "sha256": "6aa7348c8e04de95ec0ab1ce8928c726b988f92cc0197b9647e638a68ca72461",
+     "rows": 20000,
+     "score": 0.9320384135815684,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/causilo_1_5/fold_4.parquet",
+     "sha256": "0f8181d06ae9601f9eacb0dbb57eae4e254b33a35e30d7f23db3ffb397ddf618",
+     "rows": 20000,
+     "score": 0.9284125731309608,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_supervised_probe",
+   "predictor": "causilo_1_5",
+   "feature_set": "probe_per_column",
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.9310415267449335,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/causilo_1_5/fold_0.parquet",
+     "sha256": "c541a280ed228e19891aa4218b52dc9490ec023039d5e7fbf25fe2eb7bb111ba",
+     "rows": 20000,
+     "score": 0.9306167429989934,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/causilo_1_5/fold_1.parquet",
+     "sha256": "455ca38f5a9c7967349dcf83d4d45b5e8b9db72b1c16287f578e0af4915cccb8",
+     "rows": 20000,
+     "score": 0.933476328068111,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/causilo_1_5/fold_2.parquet",
+     "sha256": "7dc2499638d52642cb60c6f84e641261eb0027a8c909f4fd3312fc43867510c2",
+     "rows": 20000,
+     "score": 0.9306635759450337,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/causilo_1_5/fold_3.parquet",
+     "sha256": "ab3ebbe47617096e88343ab50c7395fac76561c28dc25cb4bd198e4ca2d7cb79",
+     "rows": 20000,
+     "score": 0.9320384135815684,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/causilo_1_5/fold_4.parquet",
+     "sha256": "b76bd63f8001ef0bf5e27904bf2ee9b9050f170c11bc96ffbfd7d8a9b9539b7e",
+     "rows": 20000,
+     "score": 0.9284125731309608,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_supervised_probe",
+   "predictor": "linear",
+   "feature_set": "probe_joint",
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.9214691481481626,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/linear/fold_0.parquet",
+     "sha256": "2ff3c8e2b03932b9403fd2da3586c86dfb13e8120ca47ef2ac5dc7748ea286ae",
+     "rows": 20000,
+     "score": 0.9165831451456025,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/linear/fold_1.parquet",
+     "sha256": "8918dab4ca8339973eba5d10cddac8c1fd873b0f46b84fd116e27cd2d4e67303",
+     "rows": 20000,
+     "score": 0.9242190410302803,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/linear/fold_2.parquet",
+     "sha256": "80b7578077b5ab55bf3010fb84f633bbeb50f10cbd910198fd07fc0623ae5f77",
+     "rows": 20000,
+     "score": 0.9228547675556454,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/linear/fold_3.parquet",
+     "sha256": "a84c62d88c0ab91dfa3db1e44276e01f8753b4757a606ed5310d743d7a41013d",
+     "rows": 20000,
+     "score": 0.9233887859396639,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/linear/fold_4.parquet",
+     "sha256": "4c574540740424bd44992d51d5623f07b7cc49cefe76647fabb0b3620e4aef16",
+     "rows": 20000,
+     "score": 0.9203000010696214,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_supervised_probe",
+   "predictor": "linear",
+   "feature_set": "probe_per_column",
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.9214691481481626,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/linear/fold_0.parquet",
+     "sha256": "982dba16d903d4a427a267e52966269a18c8165e9f9a527fa8795c39d4013415",
+     "rows": 20000,
+     "score": 0.9165831451456025,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/linear/fold_1.parquet",
+     "sha256": "e7c5f053a89864bc9b12b140aba3446d634f2369d32d331f041b3b46a3baca7a",
+     "rows": 20000,
+     "score": 0.9242190410302803,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/linear/fold_2.parquet",
+     "sha256": "89e1fdeb761223228284a986f60567297489d32bcec1f9b2f4920617cce1ece1",
+     "rows": 20000,
+     "score": 0.9228547675556454,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/linear/fold_3.parquet",
+     "sha256": "b9603ea8c39da995cf9d63960b48727ce41e599a5f415ba52882dfa2115a225d",
+     "rows": 20000,
+     "score": 0.9233887859396639,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/linear/fold_4.parquet",
+     "sha256": "291c1c7d1cbaba89da93dcddf4c567a21ba304fdaa046a0ec80f567bd3e96fdb",
+     "rows": 20000,
+     "score": 0.9203000010696214,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_supervised_probe",
+   "predictor": "tabpfn_3_5",
+   "feature_set": "probe_joint",
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.9310092442617416,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/tabpfn_3_5/fold_0.parquet",
+     "sha256": "f55be2f27326713b8c0a1585e6e7e98ec91af6f9efc4887160b9a10554bf6b81",
+     "rows": 20000,
+     "score": 0.9308147321743223,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/tabpfn_3_5/fold_1.parquet",
+     "sha256": "bb6de9666e819507071c3dedc6e35976b1c623d7708f0551024e0334fcf0a543",
+     "rows": 20000,
+     "score": 0.9335263317677686,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/tabpfn_3_5/fold_2.parquet",
+     "sha256": "b28e3455ba7f66a6343e03c943592c2f76bf2a0adf7468d6cc3e0d72e2d378e2",
+     "rows": 20000,
+     "score": 0.9305240189646073,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/tabpfn_3_5/fold_3.parquet",
+     "sha256": "0acf6fc6d75b05247bb435ba4cbd0ac3c3a86d385c69b22aab1e2484ed2399a6",
+     "rows": 20000,
+     "score": 0.9320281135237163,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/tabpfn_3_5/fold_4.parquet",
+     "sha256": "d43dc110bef980b37f9c90edb15796d81262655eb763b012c63772d2fee0ea49",
+     "rows": 20000,
+     "score": 0.9281530248782932,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_supervised_probe",
+   "predictor": "tabpfn_3_5",
+   "feature_set": "probe_per_column",
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.9310092442617416,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/tabpfn_3_5/fold_0.parquet",
+     "sha256": "123802f792e4a3fdd952c137503451fc3b15ec2518d57ef86bb75547bab5ba91",
+     "rows": 20000,
+     "score": 0.9308147321743223,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/tabpfn_3_5/fold_1.parquet",
+     "sha256": "222283036c8402b0f60b563f7a0c82c0b8d1c40792298a0167800490664a41f2",
+     "rows": 20000,
+     "score": 0.9335263317677686,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/tabpfn_3_5/fold_2.parquet",
+     "sha256": "0ecd845f6b31af04255b670104dbfcdc8a9739a4d95952477acc8eb9f5bc7362",
+     "rows": 20000,
+     "score": 0.9305240189646073,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/tabpfn_3_5/fold_3.parquet",
+     "sha256": "22c18e7ac0209bc85140f982d6b80e2517a29593f7b91440ee627753a1ee67eb",
+     "rows": 20000,
+     "score": 0.9320281135237163,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/tabpfn_3_5/fold_4.parquet",
+     "sha256": "cabd2407564cc6d77b53a6aa1916104a2aa081ce80f7560a3f9c5ae73586f710",
+     "rows": 20000,
+     "score": 0.9281530248782932,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 466.3510888959572,
+  "cpu_seconds": 808.6985049349977
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B3": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:39:06.083420+00:00",
+  "job_ids": [
+   "12100155",
+   "12103352",
+   "12104274",
+   "12104750"
+  ],
+  "artifact_checksums": {
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/catboost/fold_0.parquet": "870a3b5f0c569dffa498537078b9c5de9a55ab77be62d87eea29f9a17314b5fa",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/catboost/fold_1.parquet": "1ef2ed379b3668655f5a9e844dd5ffe7a07762ed738f1682783e5c42918f04d7",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/catboost/fold_2.parquet": "318394d4329681a4237f8c90f8e7cc5a33431952baf77ba0e9ab52b3e977a745",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/catboost/fold_3.parquet": "4af7b61f05c1f2906c9f9343396dee625ca14660fde9e1de4889dfb425e0b4e9",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/catboost/fold_4.parquet": "faf76b2f874dddf91edfe04dee1af32e1d63831a094399bbbd9692b1f1c07aef",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/causilo_1_5/fold_0.parquet": "83a2a8ad632a928e7f4a13fee44d9476fc76e65188d81a07cbdef5efdbe80313",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/causilo_1_5/fold_1.parquet": "98e60a8a72a5739ba99d57fb2322bd3e639e26e93053824ea850147caa6d8973",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/causilo_1_5/fold_2.parquet": "ab2bd97d0341425b813a03098b7b3672df499a0386f19daed6f8c8d059c205b2",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/causilo_1_5/fold_3.parquet": "6aa7348c8e04de95ec0ab1ce8928c726b988f92cc0197b9647e638a68ca72461",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/causilo_1_5/fold_4.parquet": "0f8181d06ae9601f9eacb0dbb57eae4e254b33a35e30d7f23db3ffb397ddf618",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/linear/fold_0.parquet": "2ff3c8e2b03932b9403fd2da3586c86dfb13e8120ca47ef2ac5dc7748ea286ae",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/linear/fold_1.parquet": "8918dab4ca8339973eba5d10cddac8c1fd873b0f46b84fd116e27cd2d4e67303",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/linear/fold_2.parquet": "80b7578077b5ab55bf3010fb84f633bbeb50f10cbd910198fd07fc0623ae5f77",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/linear/fold_3.parquet": "a84c62d88c0ab91dfa3db1e44276e01f8753b4757a606ed5310d743d7a41013d",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/linear/fold_4.parquet": "4c574540740424bd44992d51d5623f07b7cc49cefe76647fabb0b3620e4aef16",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/tabpfn_3_5/fold_0.parquet": "f55be2f27326713b8c0a1585e6e7e98ec91af6f9efc4887160b9a10554bf6b81",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/tabpfn_3_5/fold_1.parquet": "bb6de9666e819507071c3dedc6e35976b1c623d7708f0551024e0334fcf0a543",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/tabpfn_3_5/fold_2.parquet": "b28e3455ba7f66a6343e03c943592c2f76bf2a0adf7468d6cc3e0d72e2d378e2",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/tabpfn_3_5/fold_3.parquet": "0acf6fc6d75b05247bb435ba4cbd0ac3c3a86d385c69b22aab1e2484ed2399a6",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_joint/tabpfn_3_5/fold_4.parquet": "d43dc110bef980b37f9c90edb15796d81262655eb763b012c63772d2fee0ea49",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/catboost/fold_0.parquet": "b1f5d1ef4acff376f18fce95cc96d133ab919b06b1886cb5b8ab048936c72483",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/catboost/fold_1.parquet": "0d45114e50c4f4343929b0523fa867f9cd7b317b2798c487f3494a4c2607cbb2",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/catboost/fold_2.parquet": "20b1ff9374bfa41633a2c946b748396f54b19f34d56b88b6b4fcd1636405b1bb",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/catboost/fold_3.parquet": "fc08b8b9c256aaf0c29a8e8a95b1213b22f64ec6af1e9dbe4f6624c25bbcc606",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/catboost/fold_4.parquet": "d4c2509c961a639e80f209d9f080d612deb8d2dfb3404d21004b41d6cc8bfe76",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/causilo_1_5/fold_0.parquet": "c541a280ed228e19891aa4218b52dc9490ec023039d5e7fbf25fe2eb7bb111ba",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/causilo_1_5/fold_1.parquet": "455ca38f5a9c7967349dcf83d4d45b5e8b9db72b1c16287f578e0af4915cccb8",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/causilo_1_5/fold_2.parquet": "7dc2499638d52642cb60c6f84e641261eb0027a8c909f4fd3312fc43867510c2",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/causilo_1_5/fold_3.parquet": "ab3ebbe47617096e88343ab50c7395fac76561c28dc25cb4bd198e4ca2d7cb79",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/causilo_1_5/fold_4.parquet": "b76bd63f8001ef0bf5e27904bf2ee9b9050f170c11bc96ffbfd7d8a9b9539b7e",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/linear/fold_0.parquet": "982dba16d903d4a427a267e52966269a18c8165e9f9a527fa8795c39d4013415",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/linear/fold_1.parquet": "e7c5f053a89864bc9b12b140aba3446d634f2369d32d331f041b3b46a3baca7a",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/linear/fold_2.parquet": "89e1fdeb761223228284a986f60567297489d32bcec1f9b2f4920617cce1ece1",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/linear/fold_3.parquet": "b9603ea8c39da995cf9d63960b48727ce41e599a5f415ba52882dfa2115a225d",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/linear/fold_4.parquet": "291c1c7d1cbaba89da93dcddf4c567a21ba304fdaa046a0ec80f567bd3e96fdb",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/tabpfn_3_5/fold_0.parquet": "123802f792e4a3fdd952c137503451fc3b15ec2518d57ef86bb75547bab5ba91",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/tabpfn_3_5/fold_1.parquet": "222283036c8402b0f60b563f7a0c82c0b8d1c40792298a0167800490664a41f2",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/tabpfn_3_5/fold_2.parquet": "0ecd845f6b31af04255b670104dbfcdc8a9739a4d95952477acc8eb9f5bc7362",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/tabpfn_3_5/fold_3.parquet": "22c18e7ac0209bc85140f982d6b80e2517a29593f7b91440ee627753a1ee67eb",
+   "B3/e5_large_v2/BIN_TEXT_JIGSAW_TOXICITY/non_text_plus_supervised_probe__probe_per_column/tabpfn_3_5/fold_4.parquet": "cabd2407564cc6d77b53a6aa1916104a2aa081ce80f7560a3f9c5ae73586f710"
+  },
+  "dirty": false
+ }
+}

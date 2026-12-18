@@ -1,0 +1,316 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B2",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "decision",
+  "name": "strands",
+  "revision": "216d1ccb46a9e9b036eb9187b248db98480f77d4"
+ },
+ "dataset": {
+  "name": "MUL_TEXT_DATA_SCIENTIST_SALARY",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "catboost",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.8142658318747291,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_0.parquet",
+     "sha256": "f02a9f39a80131b190745a9d35e43d7299b59a95a18af7776b66cfdda4b02155",
+     "rows": 3169,
+     "score": 0.812027095233225,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_1.parquet",
+     "sha256": "f6371f38a50a62dbc4da1657e98fec6552164a04665f1d9a6022e5ca5fab279b",
+     "rows": 3168,
+     "score": 0.8093382487690692,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_2.parquet",
+     "sha256": "9982a04059ff6ecf3421a87a1b654bad58ba93d251535508b3f4a724b5eb53f4",
+     "rows": 3168,
+     "score": 0.8137481661046606,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_3.parquet",
+     "sha256": "24e023ab977dff842117d9f4dea21e9960c3e0d65fe40df44f794aa1ca8724e5",
+     "rows": 3168,
+     "score": 0.8169059639527259,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_4.parquet",
+     "sha256": "8dc213dcd1c713fcfb7ad7cc06af90c8d858d02ba4c689b7cffaa1a30a6b57e0",
+     "rows": 3168,
+     "score": 0.8193096853139648,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "causilo_1_5",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.8592701697536033,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_0.parquet",
+     "sha256": "05c7be35eece02dfd8d5588b9c23985692cca51b5e80d47d94baf127f53817fe",
+     "rows": 3169,
+     "score": 0.8578467146535163,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_1.parquet",
+     "sha256": "4511e9f1479638eba4480b0504334781c330fbad38760a2519f84e4b5cf89565",
+     "rows": 3168,
+     "score": 0.852381003574069,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_2.parquet",
+     "sha256": "d49a03d52ce3e06bd4c00110568dddf99a537b03ba6f80ee2f5ac6fcd79fcdc0",
+     "rows": 3168,
+     "score": 0.8609433111239766,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_3.parquet",
+     "sha256": "7218fafd7137a6852dc118105171d30ab5a0168f0802299286e8b7d00ea5cc63",
+     "rows": 3168,
+     "score": 0.860670039169976,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_4.parquet",
+     "sha256": "45a9227c2797a9b4d53b1cbf667632f536e31648837619f83142d3c0f76f5acf",
+     "rows": 3168,
+     "score": 0.8645097802464781,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "linear",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.821842131890927,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_0.parquet",
+     "sha256": "4c6e4ad2ec249102de811039c1ed8b82221b41d3243de11bfc88e2369fcb64e0",
+     "rows": 3169,
+     "score": 0.8179160274896785,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_1.parquet",
+     "sha256": "0087d576f2d08ff71d2dc34bde6129b6603d2f651def6afc678ce048ef0190c0",
+     "rows": 3168,
+     "score": 0.8135396135572023,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_2.parquet",
+     "sha256": "5c67c59371d0e4e7835035ed857d9e9a74ea20cf273e5293172abf2e41325448",
+     "rows": 3168,
+     "score": 0.8225274205660824,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_3.parquet",
+     "sha256": "0efd4f703d2828a180a0bd5bd180bb95f01dd295f6462fa8b01c44f197cd1e4d",
+     "rows": 3168,
+     "score": 0.8309029199042155,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_4.parquet",
+     "sha256": "7253bb8b798a7771ca079b3c2cba355386ef5bf8943fc92e54ff3d651bdad604",
+     "rows": 3168,
+     "score": 0.8243246779374563,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both_plus_frozen_e5",
+   "predictor": "tabpfn_3_5",
+   "feature_set": "encoder-e5_small_v2+per_column/32",
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.8522134551605385,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_0.parquet",
+     "sha256": "ae7e2e9b632bbfc63519cbf67e6987a481c39429fbd4fd72456a40c1084723a2",
+     "rows": 3169,
+     "score": 0.8517045551304868,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_1.parquet",
+     "sha256": "28b8c96647bdd629f48d7f0db88d076fe89241261ca0095f0097e477bdc1dbb8",
+     "rows": 3168,
+     "score": 0.8456384394772658,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_2.parquet",
+     "sha256": "c2b6f6b2c0f59b07d42c87bb5cdf3dd3e4edb9cd6b0f7d8374d9fa3727b5849d",
+     "rows": 3168,
+     "score": 0.853100731900355,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_3.parquet",
+     "sha256": "ad01c694b47902172ab8592d52fb8a0ccaed470d83a2c9d872af71f7a53af135",
+     "rows": 3168,
+     "score": 0.8543549606991855,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_4.parquet",
+     "sha256": "f5c77b615b8240cc2e8c0e6848bac279ca3d07be04a920a203b92309ad72ded4",
+     "rows": 3168,
+     "score": 0.8562685885953999,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 325.63191099299,
+  "cpu_seconds": 1831.634614592001
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B2": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:32:11.553283+00:00",
+  "job_ids": [
+   "12098816",
+   "12100083",
+   "12102065",
+   "12103868"
+  ],
+  "artifact_checksums": {
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_0.parquet": "f02a9f39a80131b190745a9d35e43d7299b59a95a18af7776b66cfdda4b02155",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_1.parquet": "f6371f38a50a62dbc4da1657e98fec6552164a04665f1d9a6022e5ca5fab279b",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_2.parquet": "9982a04059ff6ecf3421a87a1b654bad58ba93d251535508b3f4a724b5eb53f4",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_3.parquet": "24e023ab977dff842117d9f4dea21e9960c3e0d65fe40df44f794aa1ca8724e5",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/catboost/fold_4.parquet": "8dc213dcd1c713fcfb7ad7cc06af90c8d858d02ba4c689b7cffaa1a30a6b57e0",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_0.parquet": "05c7be35eece02dfd8d5588b9c23985692cca51b5e80d47d94baf127f53817fe",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_1.parquet": "4511e9f1479638eba4480b0504334781c330fbad38760a2519f84e4b5cf89565",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_2.parquet": "d49a03d52ce3e06bd4c00110568dddf99a537b03ba6f80ee2f5ac6fcd79fcdc0",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_3.parquet": "7218fafd7137a6852dc118105171d30ab5a0168f0802299286e8b7d00ea5cc63",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/causilo_1_5/fold_4.parquet": "45a9227c2797a9b4d53b1cbf667632f536e31648837619f83142d3c0f76f5acf",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_0.parquet": "4c6e4ad2ec249102de811039c1ed8b82221b41d3243de11bfc88e2369fcb64e0",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_1.parquet": "0087d576f2d08ff71d2dc34bde6129b6603d2f651def6afc678ce048ef0190c0",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_2.parquet": "5c67c59371d0e4e7835035ed857d9e9a74ea20cf273e5293172abf2e41325448",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_3.parquet": "0efd4f703d2828a180a0bd5bd180bb95f01dd295f6462fa8b01c44f197cd1e4d",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/linear/fold_4.parquet": "7253bb8b798a7771ca079b3c2cba355386ef5bf8943fc92e54ff3d651bdad604",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_0.parquet": "ae7e2e9b632bbfc63519cbf67e6987a481c39429fbd4fd72456a40c1084723a2",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_1.parquet": "28b8c96647bdd629f48d7f0db88d076fe89241261ca0095f0097e477bdc1dbb8",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_2.parquet": "c2b6f6b2c0f59b07d42c87bb5cdf3dd3e4edb9cd6b0f7d8374d9fa3727b5849d",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_3.parquet": "ad01c694b47902172ab8592d52fb8a0ccaed470d83a2c9d872af71f7a53af135",
+   "B2/strands/MUL_TEXT_DATA_SCIENTIST_SALARY/~lmrg433ol52gk6dul5ygy5ltl5rg65dil5ygy5ltl5the332mvxf6zjveiwcezlomnxwizlsfvstkx3tnvqwy3c7oyzcw4dfojpwg33movww4lztgirf2/tabpfn_3_5/fold_4.parquet": "f5c77b615b8240cc2e8c0e6848bac279ca3d07be04a920a203b92309ad72ded4"
+  },
+  "dirty": false
+ }
+}

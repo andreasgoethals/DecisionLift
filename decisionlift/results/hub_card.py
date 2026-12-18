@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pyarrow.parquet as pq
+
 from decisionlift.results import hub_catalogue, hub_layout
 
 
@@ -53,8 +55,17 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
     lines += [
         f"| Audit or extend a comparison | {file('measurements.parquet', 'Measurement records')} | "
         f"{summary['records']:,} records with the original JSON in `record_json` |",
-        "",
     ]
+    if hub_catalogue.partitions(suite).is_file():
+        lines += [
+            f"| Match rows to test folds | {file('catalogue/partitions.parquet', 'Row order and folds')} | "
+            "One list per dataset. Position i is row csv:i, and the value is its held-out fold. |",
+            "",
+            "Use `decisionlift.api.multabench_dataset(dataset_id)` to load a pinned table directly from "
+            "MulTaBench. The loader checks the ordered values and exact test folds.",
+            "",
+        ]
+    lines.append("")
     if private_assets:
         lines += [
             f"**Access** · This private copy holds {len(rows)} prepared tables and "
@@ -71,6 +82,8 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
         "| Question | Table | Download |", "|---|---|---|",
     ]
     for key, (section, title) in hub_catalogue.TABLES.items():
+        if not pq.read_metadata(folder / f"{key}.parquet").num_rows:
+            continue
         links = [file(f"{key}.parquet", "Parquet")]
         if key + ".csv" in hub_layout.PATHS:
             links.insert(0, file(f"{key}.csv", "CSV"))
@@ -85,7 +98,7 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
         "Cost is measured in GPU seconds per 1,000 requests.",
         "",
         "The optional 0–100 profile gives equal weight to A1 and A2. Each measure uses fixed "
-        "reference models within a dataset. Lower errors count as better, all ties score 50 and "
+        "reference models within a dataset. Lower errors count as better, ties on a flat reference score 50 and "
         "values outside the reference range are clipped. We average across datasets for each "
         "measure, then across measures in a group. Incomplete groups stay blank. Similarity and "
         "cost are reported separately.",
@@ -115,6 +128,8 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
         key = row["dataset"]
         name = tree(f"prepared/{key}", row["name"]) if private_assets else row["name"]
         source = link("Study", row["study_input"])
+        if row["upstream_reference"]:
+            source += " · " + link("MulTaBench Parquet", row["upstream_reference"])
         if row["intermediate_data"]:
             source += " · " + link("Shi et al.", row["intermediate_data"])
         if row["original_source"] != row["study_input"]:

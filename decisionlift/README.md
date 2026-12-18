@@ -1,6 +1,6 @@
 # The `decisionlift` framework
 
-This package is the installable framework (`pip install decisionlift`). It contains the components, the evaluations and their records, and nothing specific to this paper or to one computing site. The study that uses it lives in [`study/`](../study) and [`config/`](../config). Site-specific execution sits behind the [platform adapters](platform/README.md).
+Install the framework from this checkout with `python -m pip install .`. It includes reusable model interfaces, registered suites and methods for measuring decision behaviour and added predictive value. The [study](../study/) selects models, tasks and comparisons through its [configuration](../config/). Deployment-specific execution sits behind the [platform interfaces](platform/README.md).
 
 ## Packages
 

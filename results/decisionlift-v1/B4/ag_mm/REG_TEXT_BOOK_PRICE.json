@@ -1,0 +1,109 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B4",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "native",
+  "name": "ag_mm",
+  "revision": "a69ca8d3e112eaa32292deb03bc663268520f25cfc3d5280cc3b5c7b9af55f64"
+ },
+ "dataset": {
+  "name": "REG_TEXT_BOOK_PRICE",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "original_features",
+   "predictor": "ag_mm",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.5748722158531854,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B4/ag_mm/REG_TEXT_BOOK_PRICE/original_features/ag_mm/fold_0.parquet",
+     "sha256": "03dbc278d310848d4c59d91ac6b6e6db897bd4a62a98a79a7d493b6e53d4df59",
+     "rows": 998,
+     "score": 0.5651337907383007,
+     "metric": "r2",
+     "split_id": "ae0346bd9b18cf8a0ea1fa6f65d41ff4136f6dbde1fb58d743617cdc6f0b8e62",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 1,
+     "artifact": "B4/ag_mm/REG_TEXT_BOOK_PRICE/original_features/ag_mm/fold_1.parquet",
+     "sha256": "9b0d76d49fba014ada57f16a232bf1e9e81f50fb6372eb5bf074d4d6d6372f13",
+     "rows": 998,
+     "score": 0.5601778740902512,
+     "metric": "r2",
+     "split_id": "ae0346bd9b18cf8a0ea1fa6f65d41ff4136f6dbde1fb58d743617cdc6f0b8e62",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 2,
+     "artifact": "B4/ag_mm/REG_TEXT_BOOK_PRICE/original_features/ag_mm/fold_2.parquet",
+     "sha256": "5ac891796e126b47c8679c2aa715efa6738a5bb4620dc7074c25e69e422b0b02",
+     "rows": 998,
+     "score": 0.5704014433154408,
+     "metric": "r2",
+     "split_id": "ae0346bd9b18cf8a0ea1fa6f65d41ff4136f6dbde1fb58d743617cdc6f0b8e62",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 3,
+     "artifact": "B4/ag_mm/REG_TEXT_BOOK_PRICE/original_features/ag_mm/fold_3.parquet",
+     "sha256": "77b4cab771c2d15f28516aecd6ceb610afa41807db520445c86dc567788cf5a7",
+     "rows": 998,
+     "score": 0.5364630595753304,
+     "metric": "r2",
+     "split_id": "ae0346bd9b18cf8a0ea1fa6f65d41ff4136f6dbde1fb58d743617cdc6f0b8e62",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 4,
+     "artifact": "B4/ag_mm/REG_TEXT_BOOK_PRICE/original_features/ag_mm/fold_4.parquet",
+     "sha256": "a28d08f7011436cb318248f2c9654d493191f5f9663b6bef5b044865397a2fa4",
+     "rows": 997,
+     "score": 0.6421849115466035,
+     "metric": "r2",
+     "split_id": "ae0346bd9b18cf8a0ea1fa6f65d41ff4136f6dbde1fb58d743617cdc6f0b8e62",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 1045.6408657779757,
+  "cpu_seconds": 855.1188844509999
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B4": 1,
+   "prediction_source_commits": [
+    "9758777cf51e86df6cf918235df99c3481517d20"
+   ]
+  },
+  "created": "2026-12-18T02:32:12.297628+00:00",
+  "job_ids": [
+   "12100673"
+  ],
+  "artifact_checksums": {
+   "B4/ag_mm/REG_TEXT_BOOK_PRICE/original_features/ag_mm/fold_0.parquet": "03dbc278d310848d4c59d91ac6b6e6db897bd4a62a98a79a7d493b6e53d4df59",
+   "B4/ag_mm/REG_TEXT_BOOK_PRICE/original_features/ag_mm/fold_1.parquet": "9b0d76d49fba014ada57f16a232bf1e9e81f50fb6372eb5bf074d4d6d6372f13",
+   "B4/ag_mm/REG_TEXT_BOOK_PRICE/original_features/ag_mm/fold_2.parquet": "5ac891796e126b47c8679c2aa715efa6738a5bb4620dc7074c25e69e422b0b02",
+   "B4/ag_mm/REG_TEXT_BOOK_PRICE/original_features/ag_mm/fold_3.parquet": "77b4cab771c2d15f28516aecd6ceb610afa41807db520445c86dc567788cf5a7",
+   "B4/ag_mm/REG_TEXT_BOOK_PRICE/original_features/ag_mm/fold_4.parquet": "a28d08f7011436cb318248f2c9654d493191f5f9663b6bef5b044865397a2fa4"
+  },
+  "dirty": false
+ }
+}

@@ -441,7 +441,19 @@ def build_tables(study, folds, *, cohort=None) -> dict[str, pd.DataFrame]:
     paired, gains = _gains(head)
     if study == "B6":  # refit arms enter only the column importance
         gains = gains[gains.family.ne("without_text")].reset_index(drop=True)
-    summary_options["expected_datasets"] = int(plan.dataset_id.nunique())
+    # Resolve the planned dataset set per predictor and representation. Future
+    # panels may intentionally omit a dataset for only some representations.
+    if "model_id" not in plan:
+        plan["model_id"] = plan["model"]
+    expected = {}
+    for item in plan.to_dict("records"):
+        representation = group_b.representation(item)
+        model, dataset = item["model_id"], item["dataset_id"]
+        expected.setdefault((model, representation), set()).add(dataset)
+        if item.get("provider") in roster and group_b.family(representation) in group_b.DECISION_FAMILIES:
+            median = representation.rsplit("/", 1)[0] + "/median"
+            expected.setdefault((model, median), set()).add(dataset)
+    summary_options["expected_datasets"] = expected
     tables.update(dataset_gains=gains, summary=group_b.summarize(gains, **summary_options))
     medians = group_b.median_over_decision_models(gains, roster=roster)
     if study == "B1" or study in REPRESENTATION_STUDIES:
@@ -453,8 +465,6 @@ def build_tables(study, folds, *, cohort=None) -> dict[str, pd.DataFrame]:
             if pd.isna(task) or tasks.setdefault(dataset, task) != task:
                 raise ValueError(f"Inconsistent task type for {dataset}")
         planned = plan[plan.provider.isin(roster)].copy()
-        if "model_id" not in planned:
-            planned["model_id"] = planned["model"]
         planned["task_type"] = planned.dataset_id.map(tasks)
         if planned.task_type.isna().any():
             raise ValueError("A planned dataset has no registered or measured task type")

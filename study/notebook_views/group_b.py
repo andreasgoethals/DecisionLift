@@ -631,14 +631,17 @@ def model_by_predictor(gains, *, order=None, mode="both", name, what):
         cells = part[part.provider.isin(order) & part.model_id.isin(PREDICTORS) & np.isfinite(part.raw_gain)]
         aligned = cells.pivot(index="dataset_id", columns=["provider", "model_id"], values="raw_gain")
         grid = pd.MultiIndex.from_product([order, PREDICTORS], names=["provider", "model_id"])
-        aligned = aligned.reindex(columns=grid).dropna()
-        if aligned.empty:
+        aligned = aligned.reindex(index=sorted(part.dataset_id.unique()), columns=grid)
+        means = aligned.mean(skipna=False)
+        if not means.notna().any():
             ax.set_axis_off()
-            ax.text(.5, .5, "Waiting for a shared dataset panel", ha="center", va="center", transform=ax.transAxes)
+            ax.text(.5, .5, "No complete model–predictor pairs", ha="center", va="center", transform=ax.transAxes)
             continue
-        table = aligned.mean().unstack().reindex(index=order, columns=PREDICTORS)
+        table = means.unstack().reindex(index=order, columns=PREDICTORS)
         limit = float(np.nanmax(np.abs(table.to_numpy()))) or 1.0
         image = ax.imshow(table.to_numpy(), cmap=style.EFFECT_CMAP, vmin=-limit, vmax=limit, aspect="auto")
+        for i, j in zip(*np.where(table.isna())):
+            ax.text(j, i, "×", ha="center", va="center", fontsize=7, color=style.TEXT_COLOR)
         ax.set_xticks(range(table.shape[1]), [style.PREDICTOR_LABELS.get(m, m) for m in table.columns],
                       fontsize=6.5, rotation=40, ha="right")
         decision_ticks(ax, order)
@@ -653,7 +656,7 @@ def model_by_predictor(gains, *, order=None, mode="both", name, what):
         f"{what}: equal-dataset mean gain of each decision model's {mode.replace('_', '-')}-view features "
         "over the same predictor's no-text baseline, per predictor (columns), separately for "
         "classification (ROC-AUC/macro AUC) and regression (R²) with separate diverging colour scales "
-        "centred at zero (brown = loss, teal = gain). Each panel uses only datasets shared by every cell. Rows follow the decision models' mean "
+        "centred at zero (brown = loss, teal = gain). Each cell requires every dataset in its panel. A cross marks incomplete coverage. Rows follow the decision models' mean "
         "within-dataset rank; name colour gives the architecture family.")
 
 

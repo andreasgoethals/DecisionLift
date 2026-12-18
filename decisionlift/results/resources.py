@@ -61,13 +61,14 @@ def _read(folder, dataset, expected):
     return loaded
 
 
-def _prepare(root, dataset, entry, binding):
+def _prepare(root, dataset, entry, binding, *, loaded=None):
     import pandas as pd
 
     from decisionlift.core import registry
     from decisionlift.core.splits import shared_splits
 
-    loaded = registry.dataset(dataset).load(allow_download=False)
+    if loaded is None:
+        loaded = registry.dataset(dataset).load(allow_download=False)
     if loaded.issues or loaded.metadata.dataset_id != dataset or _binding(loaded) != binding:
         raise ValueError(f"{dataset}: unverified source or different response revision")
     folder = artifacts.relative_member(root, f"prepared/{dataset}")
@@ -93,6 +94,57 @@ def _prepare(root, dataset, entry, binding):
     if (restored.metadata != loaded.metadata or min(fold_ids) < 0
             or shared_splits(restored)["split_id"] != spec["split_id"]):
         raise ValueError(f"{dataset}: changed task or split after round trip")
+
+
+def stage_inputs(suite, out, datasets=None):
+    """Build one ordinary Hub dataset directory per input, without any results or credentials."""
+    from decisionlift.core import registry
+    from decisionlift.core.utils.files import staging_directory
+    from decisionlift.results.hub_tables import frame_fingerprint
+
+    requested = list(suite.datasets if datasets is None else datasets)
+    if not requested or len(set(requested)) != len(requested) or not set(requested) <= set(suite.datasets):
+        raise ValueError("Choose distinct datasets in the selected suite")
+    policy = distribution.register(suite)
+    if out.exists() or out.is_symlink():
+        raise FileExistsError("Use a new folder for the staged datasets")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with staging_directory(out.parent) as temp:
+        prepared = temp / "prepared"
+        prepared.mkdir()
+        for key in requested:
+            artifacts._part(key, "dataset")
+            entry = policy[key]
+            ref = entry["multabench"]
+            loaded = registry.dataset(key).load(allow_download=False)
+            if frame_fingerprint(loaded.frame) != ref["study_frame_sha256"]:
+                raise ValueError(f"{key}: ordered table differs from the release")
+            _prepare(temp, key, entry, _binding(loaded), loaded=loaded)
+            folder = prepared / key
+            meta = json.loads((folder / "metadata.json").read_bytes())
+            if meta["outer_cv"]["split_id"] != ref["split_id"]:
+                raise ValueError(f"{key}: partition differs from the release")
+            # Match the upstream directory and top-level metadata keys while retaining
+            # the task types, fingerprints and folds required by DecisionLift.
+            _write(folder / "metadata.json", {**loaded.official, **meta})
+            _read(folder, key, _binding(loaded))
+            origin = entry["assessment"]["origin"]
+            hub = f"https://huggingface.co/datasets/{ref['repo']}/tree/{ref['revision']}"
+            card = (
+                f"# {loaded.metadata.dataset_name}\n\n"
+                f"DecisionLift · {key} · {len(loaded.frame):,} rows · target `{loaded.metadata.target}`\n\n"
+                "The Parquet table preserves the values, column types and order used by the benchmark. "
+                "Position i corresponds to `csv:i` in the decision features. "
+                "Use `outer_cv.test_fold_by_row` in `metadata.json` for the held-out fold.\n\n"
+                f"[Original source]({origin}) · [Study input]({entry['source']}) · [MulTaBench]({hub})\n\n"
+                "The dataset retains the terms of its original source. The MIT licence covers the code.\n"
+            )
+            (folder / "README.md").write_text(card, encoding="utf-8", newline="\n")
+            slug = ref["repo"].split("/")[-1]
+            artifacts._part(slug, "dataset directory")
+            folder.rename(prepared / slug)
+        prepared.rename(out)
+    return len(requested)
 
 
 def pack(suite, blocks, root, snapshot):

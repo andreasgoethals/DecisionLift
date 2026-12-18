@@ -27,9 +27,12 @@ function ticks(lo, hi, n = 5) {
   const step = Math.pow(10, Math.floor(Math.log10((hi - lo) / n || 1)));
   const m = [1, 2, 5, 10].find(f => (hi - lo) / (step * f) <= n) * step;
   const out = [];
-  for (let t = Math.ceil(lo / m) * m; t <= hi + m * 1e-9 && out.length <= n + 1; t += m) {
-    out.push(+t.toPrecision(10));
-    if (t + m === t) break;
+  // Multiply rather than accumulate, so a tick meant to be zero is exactly zero.
+  const first = Math.ceil(lo / m);
+  for (let i = 0; out.length <= n + 1; i++) {
+    const t = (first + i) * m;
+    if (t > hi + m * 1e-9) break;
+    out.push(Math.abs(t) < m * 1e-9 ? 0 : +t.toPrecision(10));
   }
   return out;
 }
@@ -197,6 +200,19 @@ function drawProfile() {
       html("strong", fmt(mine, m.log ? 1 : 3) + " · rank " + rank + " of " + measured.length, stat);
       if (ci && ci.every(Number.isFinite))
         html("span", confidence(m.key) + " interval " + fmt(ci[0]) + " to " + fmt(ci[1]), stat, "muted");
+      // A rank alone overstates certainty: count paired comparisons whose interval excludes zero.
+      const paired = (D.model_differences || []).filter(r => r.measure === m.key &&
+        (r.component_a === model || r.component_b === model) && Number.isFinite(r.ci_low) && Number.isFinite(r.ci_high));
+      if (paired.length) {
+        let ahead = 0, behind = 0;
+        for (const r of paired) {
+          const flip = r.component_b === model, lo = flip ? -r.ci_high : r.ci_low, hi = flip ? -r.ci_low : r.ci_high;
+          const [good, bad] = m.better === "lower" ? [hi < 0, lo > 0] : [lo > 0, hi < 0];
+          if (good) ahead++; else if (bad) behind++;
+        }
+        html("span", "Clearly ahead of " + ahead + " · clearly behind " + behind + " · not clearly different from " +
+          (paired.length - ahead - behind) + " (paired " + confidence(m.key) + " intervals)", stat, "muted paired-count");
+      }
     } else {
       const part = D.behaviour.find(r => r.axis === m.key && r.component === model && r.status === "partial");
       html("strong", part && Number.isFinite(part.observed_value)
@@ -329,7 +345,7 @@ function scatter(bodyId, xKey, yKey, front) {
   const details = html("details", undefined, body);
   html("summary", "Exact values for all " + pts.length + " models on both axes", details);
   sortableTable(html("div", undefined, details, "scroll"), pts, [
-    {name: "Model", value: p => p.c}, {name: "Release", value: p => label(p.c)},
+    {name: "Model", value: p => label(p.c)}, {name: "Component ID", value: p => p.c},
     {name: X.name, value: p => p.x, display: p => fmt(p.x, 5)},
     {name: Y.name, value: p => p.y, display: p => fmt(p.y, 5)}
   ], 0, true);

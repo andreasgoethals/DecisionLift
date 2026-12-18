@@ -224,14 +224,19 @@ def roster_gaps(gains: pd.DataFrame, *, roster, planned=None) -> pd.DataFrame:
         for key, group in data.groupby(keys, observed=True)
     }
     cells = set(observed)
+    expected = {}
     if planned is not None:
         if planned[keys].isna().any().any():
             raise ValueError("A planned decision comparison has an incomplete identity")
         cells.update(planned[keys].itertuples(index=False, name=None))
+        if "provider" in planned:
+            expected = {key: set(group.provider) & set(roster)
+                        for key, group in planned.groupby(keys, observed=True)}
     rows = []
     for key in sorted(cells):
-        present = observed.get(key, set())
-        for name in sorted(set(roster) - present):
+        required = expected.get(key, set(roster))
+        present = observed.get(key, set()) & required
+        for name in sorted(required - present):
             rows.append(dict(zip(keys, key), decision_models=len(present), missing_decision_models=name))
     return pd.DataFrame(rows, columns=columns)
 
@@ -258,6 +263,14 @@ def summarize(gains: pd.DataFrame, *, keys=("model_id", "representation"), n_boo
         raw, share = group.raw_gain.to_numpy(float), group.headroom_share.to_numpy(float)
         ceiling = int(near_ceiling(group.baseline).sum()) if "baseline" in group else 0
         count = int(group.dataset_id.nunique()) if "dataset_id" in group else len(group)
+        expected = expected_datasets
+        matched = True
+        if isinstance(expected_datasets, dict):
+            planned = expected_datasets.get(key, set())
+            expected = len(planned)
+            # Custom studies may evaluate additional datasets. Keep the measurements,
+            # without certifying a different panel of the same size as complete.
+            matched = set(group.dataset_id) == set(planned)
         raw = raw[np.isfinite(raw)]
         share = share[np.isfinite(share)]
         same_units = group.task_type.map(task_family).nunique() == 1
@@ -267,10 +280,10 @@ def summarize(gains: pd.DataFrame, *, keys=("model_id", "representation"), n_boo
         # very large on one dataset, which moves the mean but not the median.
         median_low, median_high = _bootstrap_mean(share, seed, n_boot, np.median)
         rows.append(dict(zip(keys, key if isinstance(key, tuple) else (key,))) | dict(
-            datasets=count, expected_datasets=expected_datasets, raw_gain_datasets=len(raw), headroom_datasets=len(share),
+            datasets=count, expected_datasets=expected, raw_gain_datasets=len(raw), headroom_datasets=len(share),
             eligible_headroom_datasets=count - ceiling,
-            complete_panel=(count == len(group) == len(raw) and len(share) == count - ceiling
-                            and (expected_datasets is None or count == expected_datasets)),
+            complete_panel=(matched and count == len(group) == len(raw) and len(share) == count - ceiling
+                            and (expected is None or count == expected)),
             mean_raw_gain=float(raw.mean()) if same_units and raw.size else np.nan, raw_ci_low=low, raw_ci_high=high,
             mean_headroom_share=float(share.mean()) if share.size else np.nan, share_ci_low=share_low,
             share_ci_high=share_high, median_headroom_share=float(np.median(share)) if share.size else np.nan,

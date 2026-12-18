@@ -28,14 +28,21 @@ TABLES = {
 }
 
 
+def _cell(value):
+    """Match the safe representation sent to a spreadsheet, even for revision IDs."""
+    if isinstance(value, str) and (value.lstrip().startswith(("=", "+", "-", "@"))
+                                   or value.startswith(("\r", "\t", "\n"))):
+        return "'" + value
+    return value
+
+
 def _csv(rows):
     out = io.StringIO(newline="")
     writer = csv.DictWriter(out, fieldnames=list(rows[0]), lineterminator="\n")
     writer.writeheader()
     for row in rows:
         # Keep spreadsheet applications from executing a third-party label as a formula.
-        writer.writerow({k: "'" + v if isinstance(v, str) and v.lstrip().startswith(("=", "+", "-", "@"))
-                         else v for k, v in row.items()})
+        writer.writerow({k: _cell(v) for k, v in row.items()})
     return out.getvalue().encode("utf-8")
 
 
@@ -76,20 +83,19 @@ def datasets(suite, sources, *, private_assets):
 
 def source_reviews(rows, sources):
     """Match the display notes to this revision without altering the scored inputs."""
-    inputs = {item["id"]: item for item in sources["datasets"]}
+    inputs = {_cell(item["id"]): item for item in sources["datasets"]}
     reviews = {}
     for row in rows:
-        key = row["dataset"]
-        item = inputs.get(key)
-        if (key in reviews or not item or row["study_input"] != item["source"]
-                or row["revision"] != item["revision"]):
+        item = inputs.get(row["dataset"])
+        if (not item or item["id"] in reviews or row["study_input"] != _cell(item["source"])
+                or row["revision"] != _cell(item["revision"])):
             raise ValueError("Source review differs from the release")
         scope = row["scope"]
         if row.get("intermediate_licence"):
             scope += " Shi et al. (2021) list " + row["intermediate_licence"] + "."
-        reviews[key] = {"terms": row["terms"], "finding": row["finding"],
+        reviews[item["id"]] = {"terms": row["terms"], "finding": row["finding"],
                         "scope": scope, "checked": row["checked"]}
-    if reviews.keys() != inputs.keys():
+    if reviews.keys() != {item["id"] for item in sources["datasets"]}:
         raise ValueError("Incomplete source review")
     return reviews
 
@@ -104,9 +110,19 @@ def read_reviews(root, suite):
         return source_reviews(csv.DictReader(stream), json.loads(meta.read_bytes()))
 
 
-def paths(private_assets):
-    return {"catalogue/results.csv", "catalogue/datasets.csv"} | (
-        {"catalogue/features.csv"} if private_assets else set())
+def partitions(suite):
+    """Optional, label-free assignment of each ordered row to its outer test fold."""
+    artifacts._part(suite.name, "suite")
+    return Path(__file__).parents[1] / "suites" / "partitions" / (suite.name + ".parquet")
+
+
+def paths(private_assets, suite=None):
+    names = {"catalogue/results.csv", "catalogue/datasets.csv"}
+    if private_assets:
+        names.add("catalogue/features.csv")
+    if suite is not None and partitions(suite).is_file():
+        names.add("catalogue/partitions.parquet")
+    return names
 
 
 def build(suite, folder: Path, *, private_assets):
@@ -122,15 +138,30 @@ def build(suite, folder: Path, *, private_assets):
     result_rows = []
     for key, (section, title) in TABLES.items():
         name = f"{key}.parquet"
+        count = pq.read_metadata(member(name)).num_rows
+        if not count:
+            continue
         result_rows.append({
             "section": section, "table": key, "description": title,
-            "rows": pq.read_metadata(member(name)).num_rows,
+            "rows": count,
             "parquet": hub_layout.PATHS[name], "csv": hub_layout.PATHS.get(f"{key}.csv", ""),
         })
     files = {
         "catalogue/results.csv": _csv(result_rows),
         "catalogue/datasets.csv": _csv(list(datasets(suite, sources, private_assets=private_assets))),
     }
+    assignment = partitions(suite)
+    if assignment.is_file():
+        rules = distribution.register(suite)
+        rows = pq.read_table(assignment).to_pylist()
+        if len(rows) != len(suite.datasets) or {r["dataset"] for r in rows} != set(suite.datasets):
+            raise ValueError("Fold catalogue differs from the suite")
+        for row in rows:
+            ref = rules[row["dataset"]]["multabench"]
+            if (row["split_id"] != ref["split_id"] or row["ordered_values_sha256"] != ref["study_frame_sha256"]
+                    or row["rows"] != ref["rows"] or len(row["test_fold_by_row"]) != row["rows"]):
+                raise ValueError("Fold catalogue differs from the dataset revision")
+        files["catalogue/partitions.parquet"] = assignment.read_bytes()
     if private_assets:
         inventory = json.loads(member("response-index.json").read_bytes())
         hashes = json.loads(member(resources.INDEX).read_bytes())["files"]

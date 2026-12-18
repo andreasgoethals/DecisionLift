@@ -120,7 +120,7 @@ def _code_links(hub: dict | None) -> str:
 def front_matter(summaries: dict, hub: dict | None = None) -> str:
     """Card front matter: the code licence, tags and the datasets behind the page."""
     published = (hub or {}).get("dataset")
-    datasets = [published] if published else [d["id"] for d in summaries["_sources"].get("datasets", []) if d.get("id")]
+    datasets = [published] if published else (hub or {}).get("upstream_datasets", [])
     lines = ["---", "title: DecisionLift", "short_description: Decision models for text-rich tabular data",
              "sdk: static", "app_file: index.html", "license: mit", "tags:", *(f"- {t}" for t in TAGS)]
     if datasets:
@@ -149,8 +149,9 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
     card = out / "README.md"
     card.write_text(
         front_matter(summaries, hub) + "# DecisionLift\n\n"
-        "Compare decision-model behaviour, predictive utility and measured feature-extraction cost. "
-        "The downloadable tables identify the evaluation suite and measured coverage.\n\n"
+        "Group A uses known outcomes to examine how decision models interpret text. "
+        "Group B measures what the same answers add to a tabular predictor on matched test rows. "
+        "Compare gains with extraction time to judge where additional calls may be worthwhile.\n\n"
         + _code_links(hub) +
         "Source datasets and model weights retain their publishers' licences.\n", encoding="utf-8", newline="\n")
     if labels is None:
@@ -228,9 +229,9 @@ def _page() -> str:
     def assets(*names):
         return "\n".join((_ASSETS / name).read_text(encoding="utf-8") for name in names)
 
-    code = assets("charts.js", "board.js", "explorer.js", "insights.js", "comparisons.js", "atlas.js", "answers.js", "navigation.js", "state.js")
+    code = assets("charts.js", "board.js", "explorer.js", "insights.js", "comparisons.js", "atlas.js", "answers.js", "home.js", "navigation.js", "state.js")
     script_hash = base64.b64encode(hashlib.sha256(("\n" + code + "\n").encode()).digest()).decode()
-    styles = assets("charts.css", "board.css", "explorer.css", "insights.css", "atlas.css", "answers.css")
+    styles = assets("charts.css", "board.css", "explorer.css", "insights.css", "atlas.css", "answers.css", "home.css")
     return assets("index.html").replace("__HASH__", script_hash).replace("__STYLE__", styles).replace("__CODE__", code)
 
 

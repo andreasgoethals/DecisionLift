@@ -95,7 +95,12 @@ def test_compact_corruption_fails_before_install(mirror, damage):
         rows = table.to_pylist()
         rows[0].update({"record_json": "{}"} if damage == "payload" else {"dataset": "../elsewhere"})
         pq.write_table(pa.Table.from_pylist(rows), path)
-    with pytest.raises(ValueError):
+    expected = {
+        "payload": "changed measurement", "record_path": "Invalid score record path",
+        "missing": "measurement schema or count", "release": "declared release",
+        "table": "Summary verification failed",
+    }
+    with pytest.raises(ValueError, match=expected[damage]):
         fetch.fetch(suite, root, repo="owner/toy", revision="a"*40)
     assert not root.exists()
 
@@ -185,14 +190,23 @@ def test_public_directory_matches_release_and_excludes_private_paths(mirror):
     hub_layout.arrange(folder)
     assert "catalogue/results.csv" in summary and "catalogue/features.csv" not in summary
     assert "prepared/" not in summary
-    staged = publishing._dataset_files(folder, snapshot["snapshot_sha256"], suite)
+    review = publishing.stage_review(folder, snapshot["snapshot_sha256"], False, suite)
+    staged = publishing._dataset_files(folder, review, suite)
+    original = (folder / "README.md").read_bytes()
+    (folder / "README.md").write_bytes(original + b"unreviewed")
+    with pytest.raises(ValueError, match="approved review"):
+        publishing._dataset_files(folder, review, suite)
+    (folder / "README.md").write_bytes(original)
     assert "catalogue/features.csv" not in staged
     inventory = list(csv.DictReader(staged["catalogue/datasets.csv"].decode().splitlines()))
     assert [row["dataset"] for row in inventory] == list(suite.datasets)
     assert all(not row["table"] and not row["metadata"] for row in inventory)
     assert all(row["original_source"] and row["terms"] and row["checked"] for row in inventory)
     tables = list(csv.DictReader(staged["catalogue/results.csv"].decode().splitlines()))
-    assert [row["table"] for row in tables] == list(hub_catalogue.TABLES)
+    # Each internal table keeps its schema, including tables with no measurements yet.
+    assert [row["table"] for row in tables] == [
+        name for name in hub_catalogue.TABLES if pq.read_metadata(folder / hub_layout.PATHS[name + ".parquet"]).num_rows
+    ]
     assert all(row["parquet"] in staged and (not row["csv"] or row["csv"] in staged) for row in tables)
     assert int(tables[-1]["rows"]) == snapshot["records"]
     from decisionlift.reporting import site

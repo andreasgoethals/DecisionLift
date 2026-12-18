@@ -1,0 +1,109 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B4",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "native",
+  "name": "tabstar",
+  "revision": "358f80299a1eb6f6f4bd28b8460acdab60944681f349b806b9bf7c4f768e29e4"
+ },
+ "dataset": {
+  "name": "MUL_TEXT_WINE_REVIEW",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "original_features",
+   "predictor": "tabstar",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9905630443527933,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B4/tabstar/MUL_TEXT_WINE_REVIEW/original_features/tabstar/fold_0.parquet",
+     "sha256": "23a9dee0b996335f146d28ddb93e13ec00c42a83f2453b9be9dff3e95e4563e1",
+     "rows": 16825,
+     "score": 0.9909110887640168,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 1,
+     "artifact": "B4/tabstar/MUL_TEXT_WINE_REVIEW/original_features/tabstar/fold_1.parquet",
+     "sha256": "f604336eb5182628b67bbd6ead605d8ed0c70feee5ecaa91166d2d22e70b3033",
+     "rows": 16825,
+     "score": 0.9901683866895487,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 2,
+     "artifact": "B4/tabstar/MUL_TEXT_WINE_REVIEW/original_features/tabstar/fold_2.parquet",
+     "sha256": "317568f021ed9521a202a2eee332cbe12b07ad8d29591f6325ee924fcf7a69c7",
+     "rows": 16825,
+     "score": 0.9902347513172113,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 3,
+     "artifact": "B4/tabstar/MUL_TEXT_WINE_REVIEW/original_features/tabstar/fold_3.parquet",
+     "sha256": "c8ebfdfeff1f6b721ee344b61b93f5a613653ba99c91434d30cda58d0e2e60d5",
+     "rows": 16824,
+     "score": 0.9911897773528433,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 4,
+     "artifact": "B4/tabstar/MUL_TEXT_WINE_REVIEW/original_features/tabstar/fold_4.parquet",
+     "sha256": "4828e42ce16c14084f0d4f2515d68b0f22a44354dc59c7677864edef9fd1cb7c",
+     "rows": 16824,
+     "score": 0.9903112176403464,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 3196.054208976988,
+  "cpu_seconds": 4216.122074002999
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B4": 1,
+   "prediction_source_commits": [
+    "9758777cf51e86df6cf918235df99c3481517d20"
+   ]
+  },
+  "created": "2026-12-18T02:30:03.566616+00:00",
+  "job_ids": [
+   "12101425"
+  ],
+  "artifact_checksums": {
+   "B4/tabstar/MUL_TEXT_WINE_REVIEW/original_features/tabstar/fold_0.parquet": "23a9dee0b996335f146d28ddb93e13ec00c42a83f2453b9be9dff3e95e4563e1",
+   "B4/tabstar/MUL_TEXT_WINE_REVIEW/original_features/tabstar/fold_1.parquet": "f604336eb5182628b67bbd6ead605d8ed0c70feee5ecaa91166d2d22e70b3033",
+   "B4/tabstar/MUL_TEXT_WINE_REVIEW/original_features/tabstar/fold_2.parquet": "317568f021ed9521a202a2eee332cbe12b07ad8d29591f6325ee924fcf7a69c7",
+   "B4/tabstar/MUL_TEXT_WINE_REVIEW/original_features/tabstar/fold_3.parquet": "c8ebfdfeff1f6b721ee344b61b93f5a613653ba99c91434d30cda58d0e2e60d5",
+   "B4/tabstar/MUL_TEXT_WINE_REVIEW/original_features/tabstar/fold_4.parquet": "4828e42ce16c14084f0d4f2515d68b0f22a44354dc59c7677864edef9fd1cb7c"
+  },
+  "dirty": false
+ }
+}

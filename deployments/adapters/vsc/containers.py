@@ -10,6 +10,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -272,6 +273,7 @@ def relocate(source, destination, *, source_view=None):
         else None
     )
     old, new = str(source), str(destination)
+    changes = {}
     rewritten = []
     for path in sorted(destination.rglob("*")):
         if path.name in {MARKER, "retired_source.json"}:
@@ -281,8 +283,7 @@ def relocate(source, destination, *, source_view=None):
             if image_root and target.is_absolute() and target.is_relative_to(Path(image_root)):
                 continue
             if target.is_absolute() and target.is_relative_to(source):
-                path.unlink()
-                path.symlink_to(destination / target.relative_to(source))
+                changes[path] = destination / target.relative_to(source)
                 rewritten.append(path.relative_to(destination).as_posix())
         elif path.is_file() and path.suffix not in {".sif", ".sqfs"}:
             if path.stat().st_size > 4 * 1024 * 1024:
@@ -308,24 +309,46 @@ def relocate(source, destination, *, source_view=None):
             if image_root:
                 edited = edited.replace(protected, str(image_root))
             if edited != text:
-                path.write_text(edited, encoding="utf-8", newline="\n")
+                changes[path] = edited
                 rewritten.append(path.relative_to(destination).as_posix())
-    result = {
-        **manifest,
-        "files": files(destination),
-        "relocation": {
-            "source_container_id": manifest["container_id"],
-            "source": str(source),
-            "destination": str(destination),
-            "rewritten_host_files": sorted(
-                set(previous.get("rewritten_host_files", [])) | set(rewritten)
-            ),
-            "image_internal_prefix_preserved": image_root,
-            "wrapper_policy_version": WRAPPER_POLICY_VERSION,
-        },
-    }
-    result["container_id"] = digest({k: v for k, v in result.items() if k != "container_id"})
-    write_json(destination / MARKER, result)
+    # Validate all guards before mutating a wrapper. Stage beside the destination
+    # so a replace never truncates the previous executable or follows a link.
+    with tempfile.TemporaryDirectory(prefix=".relocate-", dir=destination.parent) as temp:
+        prepared = {}
+        for i, (path, value) in enumerate(changes.items()):
+            draft, backup = Path(temp) / f"{i}.new", Path(temp) / f"{i}.original"
+            shutil.copy2(path, backup, follow_symlinks=False)
+            if isinstance(value, Path):
+                draft.symlink_to(value)
+            else:
+                draft.write_text(value, encoding="utf-8", newline="\n")
+                shutil.copymode(path, draft)
+            prepared[path] = (draft, backup)
+        installed = {}
+        try:
+            for path, (draft, backup) in prepared.items():
+                os.replace(draft, path)
+                installed[path] = backup
+            result = {
+                **manifest,
+                "files": files(destination),
+                "relocation": {
+                    "source_container_id": manifest["container_id"],
+                    "source": str(source),
+                    "destination": str(destination),
+                    "rewritten_host_files": sorted(
+                        set(previous.get("rewritten_host_files", [])) | set(rewritten)
+                    ),
+                    "image_internal_prefix_preserved": image_root,
+                    "wrapper_policy_version": WRAPPER_POLICY_VERSION,
+                },
+            }
+            result["container_id"] = digest({k: v for k, v in result.items() if k != "container_id"})
+            write_json(destination / MARKER, result)
+        except BaseException:
+            for path, backup in reversed(installed.items()):
+                os.replace(backup, path)
+            raise
     return result
 
 

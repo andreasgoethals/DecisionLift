@@ -200,6 +200,16 @@ def test_resolution_order(clean, monkeypatch):
     assert credentials.resolve_api_key(SPEC, api_key=" explicit ", local_path=local) == "explicit"
 
 
+def test_status_and_dispatch_reject_the_same_bad_source(clean, monkeypatch):
+    monkeypatch.setenv("ACME_KEY", "bad key")
+    monkeypatch.setenv("DECISIONLIFT_ACME_API_KEY", "fallback")
+    assert credentials.present(SPEC)
+    for inspect in (credentials.source, credentials.resolve_api_key):
+        with pytest.raises(credentials.CredentialFormatError, match="whitespace") as error:
+            inspect(SPEC)
+        assert "bad key" not in str(error.value)
+
+
 def test_jev_keeps_typesafe_precedence(clean, monkeypatch):
     from decisionlift.features.extraction import auth
 

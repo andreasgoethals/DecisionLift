@@ -265,17 +265,43 @@ def _install_locked(bundle, suite, root, force, members):
     priority = {"MANIFEST.json": 1, "response-index.json": 2}
     tables = target / "summaries"
     payload = [(src, dst) for src, dst in moves if dst.parent != tables]
-    for path, destination in sorted(payload, key=lambda pair: priority.get(pair[1].name, 0)):
-        with atomic_output(destination) as temporary:
-            shutil.copyfile(path, temporary)
-    if len(payload) != len(moves):
-        # A forced refresh must keep the previous reporting tables usable if any file is busy.
-        tables.mkdir(parents=True, exist_ok=True)
-        with staging_directory(root) as stage:
-            for path, destination in moves:
-                if destination.parent == tables:
-                    shutil.copyfile(path, stage / destination.name)
-            summaries.publish_tables(stage, tables)
+    if not moves:
+        return len(files)
+    from decisionlift.core.utils.files import ReplacementBlocked, atomic_replace
+
+    # Roll back records, indexes and newly installed files together with the tables.
+    # Back up changed destinations only. A first installation copies no previous data.
+    with staging_directory(root) as stage:
+        reports = stage / "tables"
+        reports.mkdir()
+        for path, destination in moves:
+            if destination.parent == tables:
+                shutil.copyfile(path, reports / destination.name)
+        changed = []
+        try:
+            for i, (path, destination) in enumerate(sorted(payload, key=lambda p: priority.get(p[1].name, 0))):
+                old = stage / str(i)
+                if destination.is_file():
+                    shutil.copyfile(destination, old)
+                with atomic_output(destination) as temporary:
+                    shutil.copyfile(path, temporary)
+                changed.append((destination, old))
+            if len(payload) != len(moves):
+                tables.mkdir(parents=True, exist_ok=True)
+                summaries.publish_tables(reports, tables)
+        except BaseException:
+            errors = []
+            for destination, old in reversed(changed):
+                try:
+                    if old.is_file():
+                        atomic_replace(old, destination)
+                    else:
+                        destination.unlink(missing_ok=True)
+                except OSError as exc:
+                    errors.append(exc)
+            if errors:
+                raise ReplacementBlocked(f"Cannot restore the entire release. Recovery files at {stage}") from errors[0]
+            raise
     return len(files)
 
 

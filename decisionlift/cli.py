@@ -611,9 +611,17 @@ def _publish_hub(args) -> int:
                                  responses=False, private_preview=False, private_assets=args.private_assets))
             folder = stage / "dataset"
         _, deployed = publish(suite, api=HfApi(), build_site=build, dataset_parent=args.dataset_parent,
-                              space_parent=args.space_parent, public=args.public,
+                              space_parent=args.space_parent, public=args.public, public_space=args.public_space,
                               folder=folder, expected=args.snapshot, private_assets=args.private_assets)
     print(f"Verified Space revision {deployed}")
+    return 0
+
+
+def _stage_inputs(args) -> int:
+    from decisionlift.results.resources import stage_inputs
+
+    processed = stage_inputs(suites.load(args.suite), Path(args.out), args.dataset)
+    print(f"Verified {processed} processed dataset folders at {args.out}. No upload performed.")
     return 0
 
 
@@ -664,7 +672,8 @@ def _stage_hub(args) -> int:
 
             sources = tables["_sources"]
             rows = hub_catalogue.datasets(suite, sources, private_assets=args.private_assets)
-            hub["source_reviews"] = hub_catalogue.source_reviews(rows, sources)
+            hub["source_reviews"] = hub_catalogue.source_reviews([{k: hub_catalogue._cell(v) for k, v in row.items()}
+                                                                 for row in rows], sources)
         site.build(tables, release / "space", hub=hub)
         if args.compact:
             from decisionlift.results import compact
@@ -704,6 +713,13 @@ def _stage_hub(args) -> int:
                 + "The code uses the MIT licence. Each dataset and model retains its source terms.\n"
             )
         (release / "dataset" / "README.md").write_text(front + card_text, encoding="utf-8", newline="\n")
+        if args.compact:
+            from decisionlift.results.publishing import stage_review
+
+            review = stage_review(release / "dataset", snapshot["snapshot_sha256"], args.private_assets, suite)
+            (release / "review.json").write_text(json.dumps({
+                "snapshot_sha256": snapshot["snapshot_sha256"], "publication_sha256": review
+            }, indent=2) + "\n", encoding="utf-8", newline="\n")
         if args.responses and not args.private_preview:
             checked = distribution.review(suite, json.loads((bundle / "response-index.json").read_bytes()),
                                           json.loads((bundle / "summaries" / "sources.json").read_bytes()))
@@ -873,6 +889,11 @@ def _verify(args) -> int:
 # -- report and export -----------------------------------------------------------------------
 def _report(args) -> int:
     revision = getattr(args, "dataset_revision", None)
+    if getattr(args, "public_space", False):
+        from decisionlift.results.publishing import public_links
+
+        if not args.site:
+            raise SystemExit("--public-space requires --site")
     if revision is not None:
         import re
         import tempfile
@@ -887,6 +908,8 @@ def _report(args) -> int:
         with tempfile.TemporaryDirectory(prefix="decisionlift-site-") as directory:
             root = Path(directory)
             hub = fetch.report_source(suite, root, revision)
+            if getattr(args, "public_space", False):
+                hub = public_links(suite)
             print(build(summaries.load(suite.name, root), Path(args.site), hub=hub))
         return 0
     if args.notebooks:
@@ -898,7 +921,8 @@ def _report(args) -> int:
         from decisionlift.reporting.site import build
         from decisionlift.results.summaries import load
 
-        print(build(load(suite.name, Path(args.root)), Path(args.site), hub=suite.hub))
+        hub = public_links(suite) if getattr(args, "public_space", False) else suite.hub
+        print(build(load(suite.name, Path(args.root)), Path(args.site), hub=hub))
         return 0
     from decisionlift.reporting import benchmark
 
@@ -1025,6 +1049,11 @@ def parser() -> argparse.ArgumentParser:
     p = commands.add_parser("rights", help="show dataset-level review status for public feature sharing")
     p.add_argument("--suite", default=suites.DEFAULT)
     p.set_defaults(handler=_rights)
+    p = commands.add_parser("stage-inputs", help="prepare independently distributable MulTaBench-style folders locally")
+    p.add_argument("--suite", default=suites.DEFAULT)
+    p.add_argument("--out", required=True, help="new directory for the prepared datasets")
+    p.add_argument("--dataset", action="append", help="one dataset ID per flag, default all suite inputs")
+    p.set_defaults(handler=_stage_inputs)
     p = commands.add_parser("stage-hub", help="prepare a local Dataset and static Space without uploading")
     p.add_argument("--suite", default=suites.DEFAULT)
     p.add_argument("--out", required=True, help="new directory for the two verified folders")
@@ -1039,10 +1068,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--dataset-parent", required=True, help="reviewed Dataset head commit")
     p.add_argument("--space-parent", required=True, help="reviewed Space head commit")
     mode = p.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--snapshot", help="approved snapshot_sha256 from a compact stage")
+    mode.add_argument("--snapshot", help="publication_sha256 from the compact stage review.json")
     mode.add_argument("--space-only", action="store_true", help="refresh only the Space at the Dataset head")
     p.add_argument("--private-assets", action="store_true", help="publish prepared data and features to a private personal Dataset")
     p.add_argument("--public", action="store_true", help="require both repositories to be public (default private)")
+    p.add_argument("--public-space", action="store_true", help="require a public Space, omit private Dataset links")
     p.set_defaults(handler=_publish_hub)
     p = commands.add_parser("fetch", help="download and verify a published result bundle (huggingface_hub)")
     p.add_argument("--suite", default=suites.DEFAULT)
@@ -1074,6 +1104,7 @@ def parser() -> argparse.ArgumentParser:
     mode.add_argument("--site", default=None, help="write the static results page into this folder")
     mode.add_argument("--notebooks", action="store_true", help="execute the notebooks instead")
     p.add_argument("--dataset-revision", help="build --site from this exact Hub Dataset commit instead of local summaries")
+    p.add_argument("--public-space", action="store_true", help="build a standalone board without private download links")
     p.set_defaults(handler=_report)
     p = commands.add_parser("restore-evidence", help="restore only missing evidence named by local score records")
     p.add_argument("--suite", required=True)

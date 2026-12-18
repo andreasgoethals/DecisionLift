@@ -7,7 +7,7 @@ const hasProfile=[2,3].includes(answerSpec?.version)&&D.leaderboard.some(r=>fini
 const hasGeometry=!!answerSpec?.geometry&&D.leaderboard.some(r=>finite(r.a3_similarity));
 const answerNames={a1_relative:"A1 score",a2_relative:"A2 score",a1_a2_relative:"A1 + A2",a3_similarity:"Distance ρ"};
 const answerGroups={
-  a1:{title:"A1 · Direct answers",view:"a1",tone:"blue",keys:answerSpec?.groups.a1||["binary_auc","multiclass_auc","regression_rho","calibration"]},
+  a1:{title:"A1 · Answer quality",view:"a1",tone:"blue",keys:answerSpec?.groups.a1||["binary_auc","multiclass_auc","regression_rho","calibration"]},
   a2:{title:"A2 · Robustness",view:"a2",tone:"teal",keys:answerSpec?.groups.a2||["validity","stability","field_order","option_order"]},
   a3:{title:"A3 · Similarity",view:"geometry",tone:"violet",keys:["a3_similarity"]},
   cost:{title:"Cost",view:"cost",tone:"orange",keys:["cost"]},
@@ -23,7 +23,7 @@ const useScale=()=>hasProfile&&scores.value==="normalised";
 const useRanks=()=>ranks.value==="on";
 const groupOfView=()=>answerView.value==="geometry"?"a3":MEASURES[answerView.value]?metricGroup(answerView.value):answerView.value;
 const isTable=()=>["overview","a1","a2","summary"].includes(answerView.value);
-for(const [v,t] of [["a1","Direct answers"],["a2","Robustness"],["geometry","Encoders"],["summary","Group averages"],["normalised","Previous 0–100 view"]])
+for(const [v,t] of [["a1","Answer quality"],["a2","Robustness"],["geometry","Encoders"],["summary","Group averages"],["normalised","Previous 0–100 view"]])
   option("axis-view",v,t);
 function scoreView(key) {
   answerView.value=key;
@@ -105,7 +105,7 @@ function drawAnswerCell(td,col,c){
 }
 
 const routeData=[
-  ["a1","A1","Direct answers","binary_auc","Binary AUC"],
+  ["a1","A1","Answer quality","binary_auc","Binary AUC"],
   ["a2","A2","Robustness","validity","Meaning-following"],
   ["a3","A3","Similarity","a3_similarity","Distance ρ"],
   ["cost","","Extraction cost","cost","GPU s per 1,000"]
@@ -222,7 +222,7 @@ byId("score-help").onclick=()=>{
   const dialog=byId("answer-detail"),body=byId("answer-inputs");body.replaceChildren();
   byId("answer-title").textContent="How to compare the models";
   const section=(name,detail)=>{html("h3",name,body);html("p",detail,body);};
-  section("A1 · Direct answers","Binary and macro AUC measure class separation. Regression ρ compares answer levels with the order of target values. Calibration error measures how closely confidence matches accuracy.");
+  section("A1 · Answer quality","Binary and macro AUC measure class separation. Regression ρ compares answer levels with the order of target values. Calibration error measures how closely confidence matches accuracy.");
   section("A2 · Robustness","Meaning-following rewards following a reversed definition when doing so changes the correct interpretation. For wording, field order and option order, smaller changes are better. Each Δ subtracts the variation on a fresh replay. Order comparisons use joint inputs.");
   section("A3 · Similarity and cost","A3 compares distances with embedding models. Higher correlation need not be better. GPU seconds per 1,000 requests exclude downstream training. Compare timing on the same hardware.");
   if(hasProfile){

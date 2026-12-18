@@ -264,6 +264,13 @@ def test_cell_failure_saves_partial_outputs_and_error(isolated_output, monkeypat
     assert executed["cells"][2]["execution_count"] is None
 
 
+def test_account_redaction_preserves_unrelated_identifiers():
+    from decisionlift.platform import redact_paths
+
+    assert redact_paths("act /act/activity impact", account="act") == (
+        "$SLURM_JOB_ACCOUNT /$SLURM_JOB_ACCOUNT/activity impact")
+
+
 def test_portable_outputs_preserve_figures_numbers_and_source(tmp_path):
     from decisionlift.reporting.execute_notebook import portable_outputs
 

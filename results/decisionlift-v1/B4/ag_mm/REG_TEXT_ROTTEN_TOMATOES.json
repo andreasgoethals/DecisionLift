@@ -1,0 +1,109 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B4",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "native",
+  "name": "ag_mm",
+  "revision": "a69ca8d3e112eaa32292deb03bc663268520f25cfc3d5280cc3b5c7b9af55f64"
+ },
+ "dataset": {
+  "name": "REG_TEXT_ROTTEN_TOMATOES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "original_features",
+   "predictor": "ag_mm",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.5423868320881332,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B4/ag_mm/REG_TEXT_ROTTEN_TOMATOES/original_features/ag_mm/fold_0.parquet",
+     "sha256": "3c5dc0c3264909ed10b8173c21348ead1c813a4ac2dd2eb885231452cf6bcfa5",
+     "rows": 1432,
+     "score": 0.5315338273637116,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 1,
+     "artifact": "B4/ag_mm/REG_TEXT_ROTTEN_TOMATOES/original_features/ag_mm/fold_1.parquet",
+     "sha256": "14f42fd3dc8faf6a40f7557a4d3a087fe47ed9a3c2bb3521478dec1e5f26582f",
+     "rows": 1432,
+     "score": 0.5259836214322686,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 2,
+     "artifact": "B4/ag_mm/REG_TEXT_ROTTEN_TOMATOES/original_features/ag_mm/fold_2.parquet",
+     "sha256": "bc504c24ae44c8510a0719fe8b2a7c2b937f4c4468e424ca0400ab06243dce11",
+     "rows": 1432,
+     "score": 0.5304963547012557,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 3,
+     "artifact": "B4/ag_mm/REG_TEXT_ROTTEN_TOMATOES/original_features/ag_mm/fold_3.parquet",
+     "sha256": "67b8922165e1bacbf2aa74aa18884a84cb7b46db9b78675d7dd7734fe5ca3fa6",
+     "rows": 1431,
+     "score": 0.5558129510518988,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 4,
+     "artifact": "B4/ag_mm/REG_TEXT_ROTTEN_TOMATOES/original_features/ag_mm/fold_4.parquet",
+     "sha256": "fff2118824678f8b53316c0a8b58e88fca411c6c871136ae567fcbb9c0907f2a",
+     "rows": 1431,
+     "score": 0.5681074058915311,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 809.1744887660316,
+  "cpu_seconds": 767.271792748
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B4": 1,
+   "prediction_source_commits": [
+    "9758777cf51e86df6cf918235df99c3481517d20"
+   ]
+  },
+  "created": "2026-12-18T02:34:09.847956+00:00",
+  "job_ids": [
+   "12101262"
+  ],
+  "artifact_checksums": {
+   "B4/ag_mm/REG_TEXT_ROTTEN_TOMATOES/original_features/ag_mm/fold_0.parquet": "3c5dc0c3264909ed10b8173c21348ead1c813a4ac2dd2eb885231452cf6bcfa5",
+   "B4/ag_mm/REG_TEXT_ROTTEN_TOMATOES/original_features/ag_mm/fold_1.parquet": "14f42fd3dc8faf6a40f7557a4d3a087fe47ed9a3c2bb3521478dec1e5f26582f",
+   "B4/ag_mm/REG_TEXT_ROTTEN_TOMATOES/original_features/ag_mm/fold_2.parquet": "bc504c24ae44c8510a0719fe8b2a7c2b937f4c4468e424ca0400ab06243dce11",
+   "B4/ag_mm/REG_TEXT_ROTTEN_TOMATOES/original_features/ag_mm/fold_3.parquet": "67b8922165e1bacbf2aa74aa18884a84cb7b46db9b78675d7dd7734fe5ca3fa6",
+   "B4/ag_mm/REG_TEXT_ROTTEN_TOMATOES/original_features/ag_mm/fold_4.parquet": "fff2118824678f8b53316c0a8b58e88fca411c6c871136ae567fcbb9c0907f2a"
+  },
+  "dirty": false
+ }
+}

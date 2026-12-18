@@ -912,6 +912,20 @@ def compute_costs(folds: pd.DataFrame, *, rows: dict | None = None, extraction: 
     return pd.concat([out, *medians], ignore_index=True)
 
 
+def quality_cost_panel(ladder, b1, alternatives, native, *, extraction, roster):
+    """Use dataset pairs even for exports predating explicit ceiling counts."""
+    fit_rows = []
+    for export in (b1, alternatives, native):
+        if export:
+            folds = export["folds"]
+            fit_rows.append(folds.loc[folds.metric.eq("seconds.fit")].dropna(how="all", axis=1))
+    costs = compute_costs(pd.concat(fit_rows, ignore_index=True), extraction=extraction, roster=roster)
+    gains = b1["dataset_gains"]
+    both = gains.loc[gains.representation.str.startswith("decision/both/")]
+    single = group_b.summarize(both)
+    return pareto_points([ladder, single], costs)
+
+
 def pareto_points(summaries, costs: pd.DataFrame) -> pd.DataFrame:
     """Per arm: mean headroom share (median over predictors, with range) beside its compute cost.
 
@@ -923,6 +937,7 @@ def pareto_points(summaries, costs: pd.DataFrame) -> pd.DataFrame:
         return pd.DataFrame()
     pooled = pd.concat([f[f.task_family.eq("all")] if "task_family" in f else f for f in frames],
                        ignore_index=True).drop_duplicates(["model_id", "representation"])
+    candidate_arms = set(pooled.representation)
     # Restrict the comparison to a shared suite and every planned predictor.
     expected = len(dataset_rows())
     if "datasets" in pooled:
@@ -942,7 +957,9 @@ def pareto_points(summaries, costs: pd.DataFrame) -> pd.DataFrame:
     points = pooled.groupby("representation", as_index=False).agg(
         value=("mean_headroom_share", "median"), low=("mean_headroom_share", "min"),
         high=("mean_headroom_share", "max"))
-    return points.merge(costs, on="representation", how="left")
+    result = points.merge(costs, on="representation", how="left")
+    result.attrs["excluded_arms"] = sorted(candidate_arms - set(result.representation))
+    return result
 
 
 def normalized_ladder(b1: dict, b2: dict, b4: dict, *, roster, n_boot=N_BOOT):

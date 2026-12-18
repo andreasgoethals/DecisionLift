@@ -92,4 +92,7 @@ def redact_paths(text: str, *, account=None) -> str:
     if os.environ.get("DECISIONLIFT_PLATFORM"):
         text = selected().redact_paths(text)
     account = account or os.environ.get("SLURM_JOB_ACCOUNT")
-    return text.replace(account, "$SLURM_JOB_ACCOUNT") if account else text
+    if not account:
+        return text
+    # Short allocation names can also occur inside model and metric names.
+    return re.sub(rf"(?<!\w){re.escape(account)}(?!\w)", "$SLURM_JOB_ACCOUNT", text)

@@ -273,17 +273,25 @@ def retire_publication_snapshots(work):
             retained.append(str(folder))
             continue
         files = [p for p in folder.rglob("*") if p.is_file() or p.is_symlink()]
-        valid = bool(files)
+        valid = folder.is_dir()
         for copied in files:
             reject_links(copied)
             relative = copied.relative_to(folder)
             source = reject_links(work / relative)
-            if (relative.parts[:2] != ("data", "jev_cache") or len(relative.parts) != 3
-                    or copied.suffix != ".sqlite3" or not source.is_file()):
+            known_store = (relative.parts[:2] in {("data", "jev_cache"), ("data", "text_embeddings")}
+                           and len(relative.parts) == 3 and copied.suffix == ".sqlite3")
+            result = relative.parts[0] == "output" and "results" in relative.parts[1:-1]
+            if not (known_store or result) or not source.is_file():
                 valid = False
                 break
-            copied_identity = identity(copied)
-            if copied_identity is None or copied_identity != identity(source):
+            if copied.suffix == ".sqlite3":
+                copied_identity = identity(copied)
+                equal = copied_identity is not None and copied_identity == identity(source)
+            else:
+                from decisionlift.core.utils.serialization import file_sha256
+
+                equal = file_sha256(copied) == file_sha256(source)
+            if not equal:
                 valid = False
                 break
         if not valid:
@@ -368,7 +376,11 @@ def release(runtime, *, apply=False):
                                    "DATA logs/manifests", "workspace identity and lease"]
         if not apply:
             if shared:
-                preview = retire_published_mutable(work, preview=True, inputs=targets)
+                try:
+                    preview = retire_published_mutable(work, preview=True, inputs=targets)
+                except ValueError as exc:
+                    report.update(status="blocked", blocker=str(exc), removable_bytes=0)
+                    return report
                 report["mutable_after_verified_publication"] = preview
                 report["removable_bytes"] += preview["bytes"]
             return report

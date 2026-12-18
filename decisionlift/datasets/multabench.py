@@ -136,6 +136,11 @@ class MulTaBenchDataset:
     def load(self, *, allow_download: bool = False) -> LoadedDataset:
         return self.collection.load(self.catalog_entry, allow_download=allow_download)
 
+    def from_study_frame(self, frame, official, source):
+        """Apply the registered schema to a verified copy of the ordered study input."""
+        return assemble_dataset(self.catalog_entry, frame, official, source,
+                                data_identity=digest(self.catalog_entry["sha256"]))
+
 
 def catalog() -> dict:
     """The former datasets.yaml document, reassembled from the dataset modules."""
@@ -249,6 +254,11 @@ def load_dataset(entry: dict, *, allow_download: bool = False) -> LoadedDataset:
         paths.dataset_file(entry.get("directory", entry["slug"]), "data.csv"),
         low_memory=False,
     )
+    return assemble_dataset(entry, frame, official, source, data_identity=digest(source["sha256"]))
+
+
+def assemble_dataset(entry, frame, official, source, *, data_identity):
+    """Use one task and schema validation path for both verified input formats."""
     if official.get("image_col") is not None:
         raise ValueError("An image dataset is outside the configured collection.")
     if len(frame) != official["num_rows"] or len(frame.columns) - 1 != official["num_features"]:
@@ -277,6 +287,6 @@ def load_dataset(entry: dict, *, allow_download: bool = False) -> LoadedDataset:
         **source,
         "dataset_id": entry["id"],
         "schema_sha256": metadata.fingerprint,
-        "data_identity": digest(source["sha256"]),
+        "data_identity": data_identity,
     }
     return LoadedDataset(frame, metadata, official, source, issues)

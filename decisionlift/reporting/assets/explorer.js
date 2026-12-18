@@ -170,12 +170,12 @@ if(D.dataset_revision)html("p","Dataset commit "+D.dataset_revision,byId("downlo
 for(const [key,title] of Object.entries(tableNames)) {
   const rows = D[key] || [];
   const count = key==="all_tests" ? (D.panels||[]).reduce((n,p)=>n+p.cells.length,0) : rows.length;
+  if (!count) continue;
   const row = html("div",undefined,byId("download-list"));
   html("span",title,row);
-  html("small",count ? integer(count) : "No data",row);
+  html("small",integer(count),row);
   for (const type of ["csv","json"]) {
     const b = html("button",type.toUpperCase(),row);
-    b.disabled = !count;
     b.setAttribute("aria-label", "Download " + title + " " + type);
     b.onclick = () => download(key,key==="all_tests"?testRecords():rows,type);
   }

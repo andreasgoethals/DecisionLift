@@ -109,19 +109,26 @@ def _local_file_value(path: Path):
         ) from None
 
 
-def source(spec: CredentialSpec, *, api_key: str | None = None, local_path=None) -> str | None:
-    """The NAME of the source that would supply the key (never its value), or None."""
+def _configured(spec, api_key, local_path):
+    """Use one precedence and validation rule for status and dispatch."""
     if api_key is not None:
-        return "argument"
+        return "argument", validate_key(api_key)
     for name in filter(None, (spec.env_var, standard_env(spec.provider))):
         if name in os.environ:
-            return name
-    if _secrets_entry(spec)[1]:
-        return SECRETS_FILE_ENV if SECRETS_FILE_ENV in os.environ else str(DEFAULT_FILE)
+            return name, validate_key(os.environ[name])
+    value, found = _secrets_entry(spec)
+    if found:
+        origin = SECRETS_FILE_ENV if SECRETS_FILE_ENV in os.environ else str(DEFAULT_FILE)
+        return origin, validate_key(value)
     path = _local_path(spec, local_path)
     if path is not None and not paths.on_cluster() and path.is_file():
-        return str(path)
-    return None
+        return str(path), validate_key(_local_file_value(path))
+    return None, None
+
+
+def source(spec: CredentialSpec, *, api_key: str | None = None, local_path=None) -> str | None:
+    """Name of the validated source, or None when absent. Never returns a secret."""
+    return _configured(spec, api_key, local_path)[0]
 
 
 def present(spec: CredentialSpec, *, local_path=None) -> bool:
@@ -149,23 +156,12 @@ def options(spec: CredentialSpec) -> str:
 
 def resolve_api_key(spec: CredentialSpec, *, api_key: str | None = None, local_path=None) -> str:
     """The validated key from the first present source (see the module docstring)."""
-    value, found = api_key, api_key is not None
-    if not found:
-        for name in filter(None, (spec.env_var, standard_env(spec.provider))):
-            if name in os.environ:
-                value, found = os.environ[name], True
-                break
-    if not found:
-        value, found = _secrets_entry(spec)
-    if not found:
-        path = _local_path(spec, local_path)
-        if path is not None and not paths.on_cluster() and path.is_file():
-            value, found = _local_file_value(path), True
-    if not found:
+    _, value = _configured(spec, api_key, local_path)
+    if value is None:
         raise CredentialMissingError(
             f"No API key is configured for {spec.provider} (empty). To provide one, {options(spec)}."
         )
-    return validate_key(value)
+    return value
 
 
 def validate_key(value) -> str:

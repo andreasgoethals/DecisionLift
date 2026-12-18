@@ -15,7 +15,7 @@ def test_compact_upload_disallows_artifacts_and_unapproved_changes(tmp_path):
     (tmp_path / "release.json").write_text(json.dumps({"snapshot_sha256": "1"*64, "includes_features": False}))
     with pytest.raises(ValueError, match="approved"):
         publishing._dataset_files(tmp_path, "2"*64, Obj(name="example"))
-    with pytest.raises(ValueError):
+    with pytest.raises(json.JSONDecodeError, match="Expecting value"):
         publishing._dataset_files(tmp_path, "1"*64, Obj(name="example"))
     (tmp_path / "local.key").write_text("extra")
     with pytest.raises(ValueError, match="only"):
@@ -41,7 +41,7 @@ def test_publish_pins_download_and_preserves_audience(monkeypatch, tmp_path):
         for name in ("README.md", "index.html", "ignored.txt"):
             (directory / name).write_bytes(b"test")
 
-    monkeypatch.setattr(publishing, "_dataset_files", lambda *args: {"one": b"x"})
+    monkeypatch.setattr(publishing, "_dataset_files", lambda *args: {"catalogue/results.csv": b"x"})
     monkeypatch.setattr(publishing, "_commit", commit)
     def read(*args, **kwargs):
         assert kwargs["snapshot"].keywords["api"] is api
@@ -57,8 +57,42 @@ def test_publish_pins_download_and_preserves_audience(monkeypatch, tmp_path):
         publishing.publish(suite, **{**options, "space_parent": "f"*40})
     assert not events
     assert publishing.publish(suite, **options) == (next_dataset, next_space)
-    assert events == [("dataset", dataset, {"one"}), ("read", next_dataset), ("build", next_dataset),
+    assert events == [("dataset", dataset, {"catalogue/results.csv"}), ("read", next_dataset), ("build", next_dataset),
                       ("space", space, {"index.html", "README.md"})]
+
+
+def test_public_space_gets_only_aggregate_data_and_public_links(monkeypatch):
+    from decisionlift import suites
+
+    suite = suites.load()
+    dataset, space = ("d" * 40, "e" * 40)
+    info = {"dataset": Obj(id=suite.hub["dataset"], private=True, sha=dataset, siblings=[]),
+            "space": Obj(id=suite.hub["space"], private=False, sha=space, sdk="static", siblings=[])}
+    api = Obj(repo_info=lambda name, *, repo_type, **kwargs: info[repo_type])
+    monkeypatch.setattr(publishing.fetch, "report_source",
+                        lambda *a, **k: {"dataset": "owner/private", "downloads": {"private.zip": "secret"}})
+    monkeypatch.setattr(publishing.summaries, "load", lambda *args: {"only": "summaries"})
+
+    def build(tables, directory, hub):
+        assert tables == {"only": "summaries"}
+        assert set(hub) == {"repository", "upstream_datasets"}
+        assert len(hub["upstream_datasets"]) == 18
+        directory.mkdir()
+        for name in ("README.md", "index.html"):
+            (directory / name).write_bytes(b"summary")
+
+    def commit(client, target, kind, files, message):
+        assert target is info["space"] and kind == "space"
+        assert files == {"index.html": b"summary", "README.md": b"summary"}
+        info["space"].sha = "f" * 40
+        return info["space"].sha
+
+    monkeypatch.setattr(publishing, "_commit", commit)
+    options = dict(api=api, build_site=build, dataset_parent=dataset, space_parent=space)
+    with pytest.raises(ValueError, match="visibility"):
+        publishing.publish(suite, **options)
+    assert publishing.publish(suite, public_space=True, **options) == (dataset, "f" * 40)
+    assert info["dataset"].private and info["dataset"].sha == dataset
 
 
 def test_verified_remote_hash_required():

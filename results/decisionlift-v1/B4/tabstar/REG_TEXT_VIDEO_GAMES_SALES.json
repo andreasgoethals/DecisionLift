@@ -1,0 +1,109 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B4",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "native",
+  "name": "tabstar",
+  "revision": "358f80299a1eb6f6f4bd28b8460acdab60944681f349b806b9bf7c4f768e29e4"
+ },
+ "dataset": {
+  "name": "REG_TEXT_VIDEO_GAMES_SALES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "original_features",
+   "predictor": "tabstar",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.4235651970910059,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B4/tabstar/REG_TEXT_VIDEO_GAMES_SALES/original_features/tabstar/fold_0.parquet",
+     "sha256": "dc013f6d0f5ab15b8821c63522aace18846102856d92ef5c8aecaad3a9f8d059",
+     "rows": 3320,
+     "score": 0.42551750796475907,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 1,
+     "artifact": "B4/tabstar/REG_TEXT_VIDEO_GAMES_SALES/original_features/tabstar/fold_1.parquet",
+     "sha256": "69beddcef16b6b859515b9a8c04e88c85ea26326268dd01254ad39d4bb80c919",
+     "rows": 3320,
+     "score": 0.5207674954158757,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 2,
+     "artifact": "B4/tabstar/REG_TEXT_VIDEO_GAMES_SALES/original_features/tabstar/fold_2.parquet",
+     "sha256": "38c67a681ed9344d8174960f0458f36ee6659c906a722350629d45cedcada2ad",
+     "rows": 3320,
+     "score": 0.3880429275045093,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 3,
+     "artifact": "B4/tabstar/REG_TEXT_VIDEO_GAMES_SALES/original_features/tabstar/fold_3.parquet",
+     "sha256": "62974e969062f6e1003e5cc17afbcdf5b480def90ddce9f9d16c133b6eddb381",
+     "rows": 3319,
+     "score": 0.3354623665163976,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 4,
+     "artifact": "B4/tabstar/REG_TEXT_VIDEO_GAMES_SALES/original_features/tabstar/fold_4.parquet",
+     "sha256": "d322683b664d2cfbae3d37de76e8f3a2cdc1849e955e0a0fcaae1950cc4c6f4d",
+     "rows": 3319,
+     "score": 0.4480356880534875,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 352.434379266022,
+  "cpu_seconds": 424.10748945299986
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B4": 1,
+   "prediction_source_commits": [
+    "9758777cf51e86df6cf918235df99c3481517d20"
+   ]
+  },
+  "created": "2026-12-18T02:35:04.237506+00:00",
+  "job_ids": [
+   "12101424"
+  ],
+  "artifact_checksums": {
+   "B4/tabstar/REG_TEXT_VIDEO_GAMES_SALES/original_features/tabstar/fold_0.parquet": "dc013f6d0f5ab15b8821c63522aace18846102856d92ef5c8aecaad3a9f8d059",
+   "B4/tabstar/REG_TEXT_VIDEO_GAMES_SALES/original_features/tabstar/fold_1.parquet": "69beddcef16b6b859515b9a8c04e88c85ea26326268dd01254ad39d4bb80c919",
+   "B4/tabstar/REG_TEXT_VIDEO_GAMES_SALES/original_features/tabstar/fold_2.parquet": "38c67a681ed9344d8174960f0458f36ee6659c906a722350629d45cedcada2ad",
+   "B4/tabstar/REG_TEXT_VIDEO_GAMES_SALES/original_features/tabstar/fold_3.parquet": "62974e969062f6e1003e5cc17afbcdf5b480def90ddce9f9d16c133b6eddb381",
+   "B4/tabstar/REG_TEXT_VIDEO_GAMES_SALES/original_features/tabstar/fold_4.parquet": "d322683b664d2cfbae3d37de76e8f3a2cdc1849e955e0a0fcaae1950cc4c6f4d"
+  },
+  "dirty": false
+ }
+}

@@ -248,7 +248,11 @@ class _DispatchStop:
 
     def set(self, status=None):
         with self._lock:
-            if self._reason is None or status != "budget_stop":
+            # A waiting worker can observe the shared flag before the failing worker
+            # returns. Prefer the first concrete failure over a stop echo or budget cap.
+            if (self._reason is None or
+                    (self.cause in {"account_stopped", "budget_stop"}
+                     and status not in {None, "account_stopped", "budget_stop"})):
                 self.cause = status or "interrupted"
                 self._reason = "budget_stop" if status == "budget_stop" else "account_stopped"
 

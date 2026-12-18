@@ -1,0 +1,109 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B4",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "native",
+  "name": "ag_mm",
+  "revision": "a69ca8d3e112eaa32292deb03bc663268520f25cfc3d5280cc3b5c7b9af55f64"
+ },
+ "dataset": {
+  "name": "BIN_TEXT_FAKE_JOB_POSTING",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "original_features",
+   "predictor": "ag_mm",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.9203553381860223,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B4/ag_mm/BIN_TEXT_FAKE_JOB_POSTING/original_features/ag_mm/fold_0.parquet",
+     "sha256": "fd1b2a99dd2fa27c14f946bb6787d19c2141f0655ee05428b40b50b397e49637",
+     "rows": 2545,
+     "score": 0.9247657270860556,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 1,
+     "artifact": "B4/ag_mm/BIN_TEXT_FAKE_JOB_POSTING/original_features/ag_mm/fold_1.parquet",
+     "sha256": "8a05ae913c2d6e1ab586e7bf2cef88c9ec1d5e41956dc9045d59d1be8396deee",
+     "rows": 2545,
+     "score": 0.9475844689191713,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 2,
+     "artifact": "B4/ag_mm/BIN_TEXT_FAKE_JOB_POSTING/original_features/ag_mm/fold_2.parquet",
+     "sha256": "a3a139363443baaa88893e00ab525ebc0e07bb3a0ee42b09f13f0d4d83725de4",
+     "rows": 2545,
+     "score": 0.9201213365689752,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 3,
+     "artifact": "B4/ag_mm/BIN_TEXT_FAKE_JOB_POSTING/original_features/ag_mm/fold_3.parquet",
+     "sha256": "8dc29ee4a94cec8d0f772ac68d832cf10e6c1da7e8378c7f41ce78b730019fe8",
+     "rows": 2545,
+     "score": 0.9120963225686018,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    },
+    {
+     "fold": 4,
+     "artifact": "B4/ag_mm/BIN_TEXT_FAKE_JOB_POSTING/original_features/ag_mm/fold_4.parquet",
+     "sha256": "40eb205e8be066d44f7e64ba728afdb7a8ab861956cc7aa7730f9db7c7d998a3",
+     "rows": 2545,
+     "score": 0.8972088357873075,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "cdfa69d9c61276ac597dd14efa72a32de00b3103d2ef9fc561b61e45e46f1df6"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 2997.4489271421626,
+  "cpu_seconds": 2683.7319463930007
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B4": 1,
+   "prediction_source_commits": [
+    "9758777cf51e86df6cf918235df99c3481517d20"
+   ]
+  },
+  "created": "2026-12-18T02:27:04.548845+00:00",
+  "job_ids": [
+   "12100798"
+  ],
+  "artifact_checksums": {
+   "B4/ag_mm/BIN_TEXT_FAKE_JOB_POSTING/original_features/ag_mm/fold_0.parquet": "fd1b2a99dd2fa27c14f946bb6787d19c2141f0655ee05428b40b50b397e49637",
+   "B4/ag_mm/BIN_TEXT_FAKE_JOB_POSTING/original_features/ag_mm/fold_1.parquet": "8a05ae913c2d6e1ab586e7bf2cef88c9ec1d5e41956dc9045d59d1be8396deee",
+   "B4/ag_mm/BIN_TEXT_FAKE_JOB_POSTING/original_features/ag_mm/fold_2.parquet": "a3a139363443baaa88893e00ab525ebc0e07bb3a0ee42b09f13f0d4d83725de4",
+   "B4/ag_mm/BIN_TEXT_FAKE_JOB_POSTING/original_features/ag_mm/fold_3.parquet": "8dc29ee4a94cec8d0f772ac68d832cf10e6c1da7e8378c7f41ce78b730019fe8",
+   "B4/ag_mm/BIN_TEXT_FAKE_JOB_POSTING/original_features/ag_mm/fold_4.parquet": "40eb205e8be066d44f7e64ba728afdb7a8ab861956cc7aa7730f9db7c7d998a3"
+  },
+  "dirty": false
+ }
+}

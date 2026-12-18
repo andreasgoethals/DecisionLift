@@ -545,72 +545,69 @@ def labelled_data(curves, *, name, what, representations=None):
 
 
 def quality_vs_compute(points, *, name, what):
-    """(a) Each decision model's usefulness against its extraction GPU time per request;
-    (b) every arm's usefulness against predictor fit time per training row."""
+    """Align gains and costs by row. Extraction and predictor fits have different units."""
     if points is None or points.empty:
         return
-    cost = "gpu_hours_per_1000_requests"
-    data = points.loc[points.representation.str.startswith("decision/both/")].dropna(subset=[cost, "value"])
-    data = data[data[cost].gt(0)]
-    if data.empty:
+    extraction, training = "gpu_hours_per_1000_requests", "fit_hours_per_1000_rows"
+    models = points.loc[points.representation.str.startswith("decision/both/")]
+    if not (models[extraction] > 0).any():
         return
-    single = data[data.representation.str.match(r"^decision/[a-z_]+/(?!median)")]
-    named = data.drop(index=single.index)
-    fit = points.dropna(subset=["fit_hours_per_1000_rows", "value"]) if "fit_hours_per_1000_rows" in points else None
-    fit = fit[fit.fit_hours_per_1000_rows.gt(0) & ~fit.representation.str.match(r"^decision(\+frozen)?/[a-z_]+/(?!median)")] \
-        if fit is not None else None
-    two = fit is not None and not fit.empty
-    fig, axes = plt.subplots(1, 2 if two else 1, figsize=(style.WIDTH_FULL, 3.1), layout="constrained",
-                             squeeze=False, sharey=True)
-    ax = axes[0, 0]
-    providers = single.representation.str.split("/").str[2]
-    colors = [style.decision_color(p) for p in providers]
-    ax.vlines(single[cost], single.low, single.high, colors=colors, lw=0.6, alpha=0.4)
-    ax.scatter(single[cost], single.value, s=22, c=colors, linewidths=0.4, edgecolors="white", zorder=3)
-    for (_, row), provider in zip(single.iterrows(), providers):
-        ax.annotate(style.DECISION_SHORT.get(provider, provider), (row[cost], row.value), xytext=(3, 2),
-                    textcoords="offset points", fontsize=5.8, color=style.decision_color(provider))
-    for _, row in named.iterrows():
-        ax.vlines(row[cost], row.low, row.high, color=style.PREDICTOR_INK, lw=1.0)
-        ax.scatter(row[cost], row.value, s=34, marker="D", color=style.PREDICTOR_INK, zorder=4,
-                   edgecolors="white", linewidths=0.5)
-    ax.set_xscale("log")
-    _zero(ax, "y")
-    layout.light_grid(ax, axis="both")
-    ax.tick_params(labelsize=6.5)
-    ax.set_xlabel("Extraction GPU-hours per 1,000 distinct requests\n(log scale; ← cheaper)", fontsize=7)
-    ax.set_ylabel("Mean headroom share gained (all datasets;\nmedian over predictors, line: range)", fontsize=7)
-    ax.set_title(f"{LETTERS[0]}  Decision models (both view)", loc="left", fontsize=8)
-    handles = style.family_handles(sorted(set(providers)), marker="o", size=4)
-    if not named.empty:
-        handles.append(Line2D([], [], ls="none", marker="D", ms=4, color=style.PREDICTOR_INK,
-                              label="Cohort median"))
-    if two:
-        ax = axes[0, 1]
-        for _, row in fit.iterrows():
-            color = color_of(row.representation)
-            ax.vlines(row.fit_hours_per_1000_rows, row.low, row.high, color=color, lw=0.8, alpha=0.6)
-            ax.scatter(row.fit_hours_per_1000_rows, row.value, s=30, color=color, zorder=3,
-                       edgecolors="white", linewidths=0.5,
-                       marker=NATIVE_MARKER if row.representation.startswith("native/") else "o")
-            ax.annotate(short_label(row.representation), (row.fit_hours_per_1000_rows, row.value),
-                        xytext=(3, 2), textcoords="offset points", fontsize=5.8, color=color)
-        ax.set_xscale("log")
-        _zero(ax, "y")
-        layout.light_grid(ax, axis="both")
-        ax.tick_params(labelsize=6.5)
-        ax.set_xlabel("Predictor fit hours per 1,000 training rows\n(median over fits; log scale; ← cheaper)",
-                      fontsize=7)
-        ax.set_title(f"{LETTERS[1]}  Every arm (fit cost only)", loc="left", fontsize=8)
-    fig.legend(handles=handles, loc="outside lower center", ncol=4, frameon=False, fontsize=6.5)
-    cohort = (
-        "The diamond pairs the full cohort’s median extraction rate with the median-model utility arm. "
-        if not named.empty else "The cohort median is unavailable with the current coverage. ")
-    yield fig, name, (
-        f"{what}: (a) each decision model (colour = architecture family) pairs its both-view gain with the "
-        "GPU-hours recorded for its successful extraction jobs per 1,000 distinct requests in the "
-        "audited workload. The vertical coordinate is the median across predictors of the "
-        f"equal-dataset mean headroom share gained (line: range over predictors). {cohort}"
-        + ("(b) Every arm's same utility against the median predictor fit wall time per 1,000 training "
-           "rows; extraction and encoding costs are not included there. " if two else "")
-        + "The table identifies missing rates. Requests and training rows are different denominators.")
+    panels = [(models, extraction, "a  Decision models · combined inputs", "GPU-hours per 1,000 requests")]
+    if training in points:
+        individual = points.representation.str.match(r"^decision(?:\+\w+)?/") & ~points.representation.str.endswith("/median")
+        compares = points.loc[~individual]
+        if (compares[training] > 0).any():
+            panels.append((compares, training, "b  Representations · predictor fit", "Fit seconds per 1,000 rows"))
+    for frame, cost, title, unit in panels:
+        height = min(style.MAX_HEIGHT, max(2.1, len(frame) * .18 + .81))
+        fig, (quality, timing) = plt.subplots(1, 2, figsize=(style.WIDTH_FULL, height), layout="constrained")
+        table = frame.sort_values(["value", "representation"], ascending=[False, True])
+        names = []
+        for y, row in enumerate(table.itertuples()):
+            arm = row.representation
+            key = arm.rsplit("/", 1)[-1]
+            median = key == "median"
+            if cost == extraction:
+                label = "Cohort median" if median else style.DECISION_SHORT.get(key, key)
+                colour = style.PREDICTOR_INK if median else style.decision_color(key)
+            else:
+                label = "Decision · " + short_label(arm) if arm.startswith("decision/") else short_label(arm)
+                colour = color_of(arm)
+            names.append(label)
+            marker = "D" if median else NATIVE_MARKER if arm.startswith("native/") else "o"
+            dot = dict(s=23, marker=marker, color=colour, linewidths=0.4, edgecolors="white", zorder=3)
+            quality.hlines(y, row.low, row.high, color=colour, lw=1.15, alpha=0.72)
+            quality.scatter(row.value, y, **dot)
+            value = getattr(row, cost) * (3600 if cost == training else 1)
+            if np.isfinite(value) and value > 0:
+                timing.scatter(value, y, **dot)
+                timing.text(1.02, y, f"{value:.3g}", va="center", transform=timing.get_yaxis_transform(),
+                            color=style.PREDICTOR_INK, fontsize=6.4)
+            else:
+                timing.text(0.5, y, "unmeasured", transform=timing.get_yaxis_transform(),
+                            ha="center", va="center", fontsize=6.4)
+        for ax in (quality, timing):
+            ax.set_ylim(len(table) - .5, -.5)
+            shade_rows(ax, len(table))
+            layout.light_grid(ax, axis="x")
+            ax.tick_params(labelsize=6.6)
+            ax.margins(x=.08)
+        quality.set_yticks(range(len(names)), labels=names, fontsize=6.7)
+        timing.set_yticks([])
+        timing.set_xscale("log")
+        quality.set_title(title, fontsize=8, loc="left")
+        timing.set_title(unit, fontsize=8, loc="left")
+        quality.set_xlabel("Mean share of headroom gained  →", fontsize=7)
+        timing.set_xlabel("←  Lower cost  (log scale)", fontsize=7)
+        detail = (
+            "Joint and per-column features together. Colours identify model families. GPU time covers "
+            "successful extraction jobs per 1,000 distinct requests. The cohort diamond uses the median rate."
+            if cost == extraction else
+            "Colours identify representations. Median fitting time per 1,000 training rows excludes "
+            "feature extraction and encoding. Stars denote native-text systems.")
+        yield fig, name if cost == extraction else name + "_fits", (
+            f"{what}. Each row pairs the gain with its cost. Left dots show the median of predictor-specific "
+            "means across eligible datasets. Lines span the predictor range. Diamonds denote the cohort "
+            f"median. {detail}"
+            + (f" Omitted for incomplete coverage or undefined shares: {', '.join(points.attrs['excluded_arms'])}."
+               if points.attrs.get("excluded_arms") else ""))

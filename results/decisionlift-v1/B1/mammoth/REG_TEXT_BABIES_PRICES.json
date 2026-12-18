@@ -1,0 +1,860 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "decision",
+  "name": "mammoth",
+  "revision": "61cec44c281c693992e3d6ebeb44dd3402dfa186"
+ },
+ "dataset": {
+  "name": "REG_TEXT_BABIES_PRICES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text_plus_both",
+   "predictor": "catboost",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.777699618320952,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/catboost/fold_0.parquet",
+     "sha256": "a673943129d9ec2808ad4d1e8b223528c69e4aaa3bce2cf5ca1d864dcaca15db",
+     "rows": 1017,
+     "score": 0.793132146131887,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/catboost/fold_1.parquet",
+     "sha256": "fd557a6bb761b9d87877cc7c521501c142d3d7cfd4d66ae503109622d7eb3088",
+     "rows": 1017,
+     "score": 0.8353814117282186,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/catboost/fold_2.parquet",
+     "sha256": "f3172110bdc842d40953d9c4034ecb19d10642c75e3531f766d8e3ee94f6b3fe",
+     "rows": 1017,
+     "score": 0.7563942527276061,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/catboost/fold_3.parquet",
+     "sha256": "1453c472cfc3524c600ea8ebde14fbdaa47226e9ee149b9c48dd66851a9f7655",
+     "rows": 1017,
+     "score": 0.7844092350654066,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/catboost/fold_4.parquet",
+     "sha256": "ed735d4e7697997a2bd29de2906a081b01ed5485b8274683bc4f0b76db8f4e91",
+     "rows": 1017,
+     "score": 0.7191810459516419,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both",
+   "predictor": "causilo_1_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.88087336057608,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/causilo_1_5/fold_0.parquet",
+     "sha256": "7938025ad6aa5d910c4fe79956c45a4929721ffa1f6520785388accc72bb64f7",
+     "rows": 1017,
+     "score": 0.9093091928037188,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/causilo_1_5/fold_1.parquet",
+     "sha256": "61660cf13606ed85afe273b9d83a59b5c1de732155354dabeeaf4687c76a930d",
+     "rows": 1017,
+     "score": 0.9368459092637899,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/causilo_1_5/fold_2.parquet",
+     "sha256": "7c9b3ed40450198fe7a6d5c18e9ec5d5e799de276f7d4df22fbbc94b9fae10e1",
+     "rows": 1017,
+     "score": 0.8864108687437074,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/causilo_1_5/fold_3.parquet",
+     "sha256": "ba15386f962f151eedac2d13e3c4e527ea3ba9854b5ae7903e86da0ab50e003d",
+     "rows": 1017,
+     "score": 0.8775770516112579,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/causilo_1_5/fold_4.parquet",
+     "sha256": "9b77467fbf477283eeea914e3e92a982206dde2150f8ccfb98bbca6d97e60ac4",
+     "rows": 1017,
+     "score": 0.7942237804579263,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both",
+   "predictor": "linear",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.5129801481469505,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/linear/fold_0.parquet",
+     "sha256": "4c4dc3c6257a6fb32933dfd465fd149ff76970a133187931719d1ff6c251262a",
+     "rows": 1017,
+     "score": 0.5440039487016095,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/linear/fold_1.parquet",
+     "sha256": "f97744cefdc8b62c7971df004d0d11064a2d4d640b0901cbe7029e6493a24d59",
+     "rows": 1017,
+     "score": 0.5242736846959559,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/linear/fold_2.parquet",
+     "sha256": "d09cf4cb84eda0ac53bb0a44c6605304054a34c56d670a137aee57d86f6b9970",
+     "rows": 1017,
+     "score": 0.5046906960285117,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/linear/fold_3.parquet",
+     "sha256": "13a3d4d80f28b27c6f1ef1dc9b13e8dbec1c96d96c167584f0e91f69c1ccb2a2",
+     "rows": 1017,
+     "score": 0.517936499838273,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/linear/fold_4.parquet",
+     "sha256": "6c6e4e315cd9b13447e1827573b350a5b2b976d1661d64b64ee3dbfef7222cab",
+     "rows": 1017,
+     "score": 0.47399591147040276,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_both",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.86763444426299,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/tabpfn_3_5/fold_0.parquet",
+     "sha256": "a328d5d00f16c3996caa262551572c86b248fe0188a6fd359113674b87657025",
+     "rows": 1017,
+     "score": 0.901436920156185,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/tabpfn_3_5/fold_1.parquet",
+     "sha256": "28c877f4429d02fdd24f18e336c67cfd93063abba9bcbdf4d27d6b2e5ea0339d",
+     "rows": 1017,
+     "score": 0.9278762877391487,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/tabpfn_3_5/fold_2.parquet",
+     "sha256": "27f82c7bb7f6262bed65609df45661bf7fd8b29726b8552ce59c71b10f150fb5",
+     "rows": 1017,
+     "score": 0.854799606648046,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/tabpfn_3_5/fold_3.parquet",
+     "sha256": "8028a2f1750246845c56d4f596e9311d35e478a9e919ac1348ba696d722466b3",
+     "rows": 1017,
+     "score": 0.8704550825403828,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/tabpfn_3_5/fold_4.parquet",
+     "sha256": "fc48712cf3db54d03a5876e34443754700f9bc61ba77ea5eb25283255ce1ffb5",
+     "rows": 1017,
+     "score": 0.7836043242311873,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_joint",
+   "predictor": "catboost",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.6826906590051512,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/catboost/fold_0.parquet",
+     "sha256": "f07588973f21d2810dc342a6f785a371a6a370af7cc78415e0f4e185bead36c1",
+     "rows": 1017,
+     "score": 0.7063214446364472,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/catboost/fold_1.parquet",
+     "sha256": "9752e161fdbf14294f201f12f1b7247ab58b6ba9c27d7ad5f0640c9eedbe6401",
+     "rows": 1017,
+     "score": 0.7164588866550091,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/catboost/fold_2.parquet",
+     "sha256": "95481cbfaec0033836f1b2077c770ff2f8b975f0b32455e6800d52f8f0f55655",
+     "rows": 1017,
+     "score": 0.6726184998482586,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/catboost/fold_3.parquet",
+     "sha256": "e1d98a7fa25e81aadb352d2aa57e144c8b30a511f206b92df044e21211cbc1a5",
+     "rows": 1017,
+     "score": 0.6768009455895445,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/catboost/fold_4.parquet",
+     "sha256": "5e192d79c460ae9a04dd42e4115a9af55a43e981a4b2e536d6628e401de44a4d",
+     "rows": 1017,
+     "score": 0.6412535182964967,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_joint",
+   "predictor": "causilo_1_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.8189538480185996,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/causilo_1_5/fold_0.parquet",
+     "sha256": "f282891875163a1cb01fe9c733499fcfa2e593ff835aa352b9685292e218cd7c",
+     "rows": 1017,
+     "score": 0.8622423388084126,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/causilo_1_5/fold_1.parquet",
+     "sha256": "7470bb9249f4d874105cdfb5bf1fa3160bf399e13cf069a418c515e8e65ca056",
+     "rows": 1017,
+     "score": 0.8581881710353827,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/causilo_1_5/fold_2.parquet",
+     "sha256": "39d0ae9b835525525c6266b94a9ce2c016ad77c30f2e7b338f7a118f9d85516a",
+     "rows": 1017,
+     "score": 0.8211079504216094,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/causilo_1_5/fold_3.parquet",
+     "sha256": "7b23d9d828fcc38e13c5edd544cfafdc9c27a1b1af4df2b9030b105da94a1de2",
+     "rows": 1017,
+     "score": 0.7913064221353316,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/causilo_1_5/fold_4.parquet",
+     "sha256": "51eb0829f1b2aa625a72806cd86dea8f8d8974de571a4b3a901dd31b7e4fc21b",
+     "rows": 1017,
+     "score": 0.7619243576922624,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_joint",
+   "predictor": "linear",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.48803366189434094,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/linear/fold_0.parquet",
+     "sha256": "607815aeb3ec0ef97ea84526deb33fefeadada4bbd395b995680c98e4bf42a23",
+     "rows": 1017,
+     "score": 0.5352705480827116,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/linear/fold_1.parquet",
+     "sha256": "cf655a15fcfb326e49602f76d7071fc6579544ce7c4a436007c868396c7445b9",
+     "rows": 1017,
+     "score": 0.48703977285676725,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/linear/fold_2.parquet",
+     "sha256": "ddb8d99839d9d6a4897a2131f6d7f851eeda3c3bd64142f058af20921384d1de",
+     "rows": 1017,
+     "score": 0.49800580505869163,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/linear/fold_3.parquet",
+     "sha256": "cc9ff19b94557a7859e56bd681f686aaaabd8da2ff9f8f224e20c01de1111b49",
+     "rows": 1017,
+     "score": 0.4814905933139322,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/linear/fold_4.parquet",
+     "sha256": "585888d155d143be97606febecce2b64c95a0c9488f2a5619edd6ee2343c9399",
+     "rows": 1017,
+     "score": 0.4383615901596022,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_joint",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.810590527998292,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/tabpfn_3_5/fold_0.parquet",
+     "sha256": "a59ebadc0a78e4c6d641521f9972c615b9889245c5c57bfeed7547c9cd866b36",
+     "rows": 1017,
+     "score": 0.8569640188730122,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/tabpfn_3_5/fold_1.parquet",
+     "sha256": "33ea19321767772685593585ad2a9de117fddbdde0ef81b2c653b1fe19844fdd",
+     "rows": 1017,
+     "score": 0.8560566601663359,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/tabpfn_3_5/fold_2.parquet",
+     "sha256": "583816c9625d579850cc97dcf4091c81df29653215d1a04f8cb22b9b8f41d50d",
+     "rows": 1017,
+     "score": 0.8100047842093532,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/tabpfn_3_5/fold_3.parquet",
+     "sha256": "deacc44a39bc63fd1d6fdfe9c0038d6ae129ed2d97fa43099e47fac497d6a801",
+     "rows": 1017,
+     "score": 0.7822463798643418,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/tabpfn_3_5/fold_4.parquet",
+     "sha256": "376190e0263e4fc607dfd05f82eeead13017af610299d9a37749c5df83ad5a00",
+     "rows": 1017,
+     "score": 0.7476807968784178,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_per_column",
+   "predictor": "catboost",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.7808659918822098,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/catboost/fold_0.parquet",
+     "sha256": "45e615c697c7550fa3ce018c9a0ee9d11dad958313ae5c155df03b5d1cbbac5d",
+     "rows": 1017,
+     "score": 0.8013108047937841,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/catboost/fold_1.parquet",
+     "sha256": "a96dcf68ae5970c2412d6061dcf48860000d38542e882a13759a7957a9ca00c5",
+     "rows": 1017,
+     "score": 0.8320923166625713,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/catboost/fold_2.parquet",
+     "sha256": "99c1587ffd0257cf03a199b1aeac067890680d58fd10e737552e227cc76319d5",
+     "rows": 1017,
+     "score": 0.778943378589126,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/catboost/fold_3.parquet",
+     "sha256": "f485eaabc11d8a10c048cef4e0b622a4f6e06716150d0b0de0fd9a15a4660ae3",
+     "rows": 1017,
+     "score": 0.7767816902281358,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/catboost/fold_4.parquet",
+     "sha256": "6ac2064a9ac2ccad1463f87980397adc5124d6cb81c1a8fd4e9aead954c49883",
+     "rows": 1017,
+     "score": 0.715201769137432,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "cc4312326e0de92d2c3d28f68ea126aab26f4d68f65b47648ab4b3cfea83b49e"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_per_column",
+   "predictor": "causilo_1_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.8743620374176182,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/causilo_1_5/fold_0.parquet",
+     "sha256": "d49a2782fad0bc5de9bf64f64744f0d970a51bfba8c480502a6e563d88e12f9a",
+     "rows": 1017,
+     "score": 0.8900574519285891,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/causilo_1_5/fold_1.parquet",
+     "sha256": "e3be5a87cc9346233d60377aaaa129c7a79455ab11bfe294f621c614ca1c02b1",
+     "rows": 1017,
+     "score": 0.9259911970860616,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/causilo_1_5/fold_2.parquet",
+     "sha256": "94f1f61ccb6c82686ffab96ddf008ab1fc361d25e4d757a944bbb283ef44ad64",
+     "rows": 1017,
+     "score": 0.8837994190180928,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/causilo_1_5/fold_3.parquet",
+     "sha256": "b3924d1eac1506fa2008e4419f5cf631468aa4512b9658e1c038d7dac1f6475b",
+     "rows": 1017,
+     "score": 0.881639795104143,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/causilo_1_5/fold_4.parquet",
+     "sha256": "cc1da4423450530b7b72846b2eed5d630e3b29cac0200b52a084022c60f3f955",
+     "rows": 1017,
+     "score": 0.7903223239512044,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "3693acda66faac8781ecb215696f314873dee04457db6c005d016f7c83f74328"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_per_column",
+   "predictor": "linear",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.4848238984276055,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/linear/fold_0.parquet",
+     "sha256": "a6932565ccd706d3d288fc5f2ce9ef5f3a4d814c6edb03c96d5ca479c54b7c97",
+     "rows": 1017,
+     "score": 0.5171339054287798,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/linear/fold_1.parquet",
+     "sha256": "c5b0ea36befbeaf3624886feecd8ce93f736dafa50f23abe1b6426eabebb0e7e",
+     "rows": 1017,
+     "score": 0.49131809783931646,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/linear/fold_2.parquet",
+     "sha256": "cf01de613c109d547fc1101c4790fc6484981318b9285ea96708091bce336bd1",
+     "rows": 1017,
+     "score": 0.4860425207570138,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/linear/fold_3.parquet",
+     "sha256": "8e6f7d48c1ede4e68464560457570affc81e78117d175445f5df640d130b7bc1",
+     "rows": 1017,
+     "score": 0.49040551334905635,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/linear/fold_4.parquet",
+     "sha256": "1dfc91be7d2f57a362f19fe3bd983409a6a5ec0486c8b1db711120b48944ce42",
+     "rows": 1017,
+     "score": 0.4392194547638608,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "dd6d8a19d4d6c05822b7101f525ece534ac7aaa3650bb72a73b3dcaa175b43f5"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "non_text_plus_per_column",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.8655752590901165,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/tabpfn_3_5/fold_0.parquet",
+     "sha256": "7c59bbe3bf5b31f1f72e26cf77ffb5212b2bc1786577e7549a6481f7878089ad",
+     "rows": 1017,
+     "score": 0.8913181612965122,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/tabpfn_3_5/fold_1.parquet",
+     "sha256": "dc048449cb273722429c1ccad018bd41d72c37d02ef6f1b4582fbdf327bb67a7",
+     "rows": 1017,
+     "score": 0.9172815281947414,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/tabpfn_3_5/fold_2.parquet",
+     "sha256": "8235ab2de9e2c48bd1e967725cd53991ba1032a6aee971278388ce45336b2df8",
+     "rows": 1017,
+     "score": 0.8599420791952128,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/tabpfn_3_5/fold_3.parquet",
+     "sha256": "84a424bf2b87430cba052a68e638fc577d168a0f91820bb8677d95b4382510bc",
+     "rows": 1017,
+     "score": 0.8732097444608047,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/tabpfn_3_5/fold_4.parquet",
+     "sha256": "2d26442c8aeac0e554127dc75312ea59d5e7ef76041eac31b7482358166eccb2",
+     "rows": 1017,
+     "score": 0.7861247823033112,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 95.33800970407901,
+  "cpu_seconds": 389.4344495069996
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:23:04.025687+00:00",
+  "job_ids": [
+   "12096221",
+   "12097972",
+   "12101446",
+   "12103569"
+  ],
+  "artifact_checksums": {
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/catboost/fold_0.parquet": "a673943129d9ec2808ad4d1e8b223528c69e4aaa3bce2cf5ca1d864dcaca15db",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/catboost/fold_1.parquet": "fd557a6bb761b9d87877cc7c521501c142d3d7cfd4d66ae503109622d7eb3088",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/catboost/fold_2.parquet": "f3172110bdc842d40953d9c4034ecb19d10642c75e3531f766d8e3ee94f6b3fe",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/catboost/fold_3.parquet": "1453c472cfc3524c600ea8ebde14fbdaa47226e9ee149b9c48dd66851a9f7655",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/catboost/fold_4.parquet": "ed735d4e7697997a2bd29de2906a081b01ed5485b8274683bc4f0b76db8f4e91",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/causilo_1_5/fold_0.parquet": "7938025ad6aa5d910c4fe79956c45a4929721ffa1f6520785388accc72bb64f7",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/causilo_1_5/fold_1.parquet": "61660cf13606ed85afe273b9d83a59b5c1de732155354dabeeaf4687c76a930d",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/causilo_1_5/fold_2.parquet": "7c9b3ed40450198fe7a6d5c18e9ec5d5e799de276f7d4df22fbbc94b9fae10e1",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/causilo_1_5/fold_3.parquet": "ba15386f962f151eedac2d13e3c4e527ea3ba9854b5ae7903e86da0ab50e003d",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/causilo_1_5/fold_4.parquet": "9b77467fbf477283eeea914e3e92a982206dde2150f8ccfb98bbca6d97e60ac4",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/linear/fold_0.parquet": "4c4dc3c6257a6fb32933dfd465fd149ff76970a133187931719d1ff6c251262a",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/linear/fold_1.parquet": "f97744cefdc8b62c7971df004d0d11064a2d4d640b0901cbe7029e6493a24d59",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/linear/fold_2.parquet": "d09cf4cb84eda0ac53bb0a44c6605304054a34c56d670a137aee57d86f6b9970",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/linear/fold_3.parquet": "13a3d4d80f28b27c6f1ef1dc9b13e8dbec1c96d96c167584f0e91f69c1ccb2a2",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/linear/fold_4.parquet": "6c6e4e315cd9b13447e1827573b350a5b2b976d1661d64b64ee3dbfef7222cab",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/tabpfn_3_5/fold_0.parquet": "a328d5d00f16c3996caa262551572c86b248fe0188a6fd359113674b87657025",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/tabpfn_3_5/fold_1.parquet": "28c877f4429d02fdd24f18e336c67cfd93063abba9bcbdf4d27d6b2e5ea0339d",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/tabpfn_3_5/fold_2.parquet": "27f82c7bb7f6262bed65609df45661bf7fd8b29726b8552ce59c71b10f150fb5",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/tabpfn_3_5/fold_3.parquet": "8028a2f1750246845c56d4f596e9311d35e478a9e919ac1348ba696d722466b3",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_both/tabpfn_3_5/fold_4.parquet": "fc48712cf3db54d03a5876e34443754700f9bc61ba77ea5eb25283255ce1ffb5",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/catboost/fold_0.parquet": "f07588973f21d2810dc342a6f785a371a6a370af7cc78415e0f4e185bead36c1",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/catboost/fold_1.parquet": "9752e161fdbf14294f201f12f1b7247ab58b6ba9c27d7ad5f0640c9eedbe6401",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/catboost/fold_2.parquet": "95481cbfaec0033836f1b2077c770ff2f8b975f0b32455e6800d52f8f0f55655",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/catboost/fold_3.parquet": "e1d98a7fa25e81aadb352d2aa57e144c8b30a511f206b92df044e21211cbc1a5",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/catboost/fold_4.parquet": "5e192d79c460ae9a04dd42e4115a9af55a43e981a4b2e536d6628e401de44a4d",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/causilo_1_5/fold_0.parquet": "f282891875163a1cb01fe9c733499fcfa2e593ff835aa352b9685292e218cd7c",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/causilo_1_5/fold_1.parquet": "7470bb9249f4d874105cdfb5bf1fa3160bf399e13cf069a418c515e8e65ca056",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/causilo_1_5/fold_2.parquet": "39d0ae9b835525525c6266b94a9ce2c016ad77c30f2e7b338f7a118f9d85516a",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/causilo_1_5/fold_3.parquet": "7b23d9d828fcc38e13c5edd544cfafdc9c27a1b1af4df2b9030b105da94a1de2",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/causilo_1_5/fold_4.parquet": "51eb0829f1b2aa625a72806cd86dea8f8d8974de571a4b3a901dd31b7e4fc21b",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/linear/fold_0.parquet": "607815aeb3ec0ef97ea84526deb33fefeadada4bbd395b995680c98e4bf42a23",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/linear/fold_1.parquet": "cf655a15fcfb326e49602f76d7071fc6579544ce7c4a436007c868396c7445b9",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/linear/fold_2.parquet": "ddb8d99839d9d6a4897a2131f6d7f851eeda3c3bd64142f058af20921384d1de",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/linear/fold_3.parquet": "cc9ff19b94557a7859e56bd681f686aaaabd8da2ff9f8f224e20c01de1111b49",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/linear/fold_4.parquet": "585888d155d143be97606febecce2b64c95a0c9488f2a5619edd6ee2343c9399",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/tabpfn_3_5/fold_0.parquet": "a59ebadc0a78e4c6d641521f9972c615b9889245c5c57bfeed7547c9cd866b36",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/tabpfn_3_5/fold_1.parquet": "33ea19321767772685593585ad2a9de117fddbdde0ef81b2c653b1fe19844fdd",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/tabpfn_3_5/fold_2.parquet": "583816c9625d579850cc97dcf4091c81df29653215d1a04f8cb22b9b8f41d50d",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/tabpfn_3_5/fold_3.parquet": "deacc44a39bc63fd1d6fdfe9c0038d6ae129ed2d97fa43099e47fac497d6a801",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_joint/tabpfn_3_5/fold_4.parquet": "376190e0263e4fc607dfd05f82eeead13017af610299d9a37749c5df83ad5a00",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/catboost/fold_0.parquet": "45e615c697c7550fa3ce018c9a0ee9d11dad958313ae5c155df03b5d1cbbac5d",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/catboost/fold_1.parquet": "a96dcf68ae5970c2412d6061dcf48860000d38542e882a13759a7957a9ca00c5",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/catboost/fold_2.parquet": "99c1587ffd0257cf03a199b1aeac067890680d58fd10e737552e227cc76319d5",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/catboost/fold_3.parquet": "f485eaabc11d8a10c048cef4e0b622a4f6e06716150d0b0de0fd9a15a4660ae3",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/catboost/fold_4.parquet": "6ac2064a9ac2ccad1463f87980397adc5124d6cb81c1a8fd4e9aead954c49883",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/causilo_1_5/fold_0.parquet": "d49a2782fad0bc5de9bf64f64744f0d970a51bfba8c480502a6e563d88e12f9a",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/causilo_1_5/fold_1.parquet": "e3be5a87cc9346233d60377aaaa129c7a79455ab11bfe294f621c614ca1c02b1",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/causilo_1_5/fold_2.parquet": "94f1f61ccb6c82686ffab96ddf008ab1fc361d25e4d757a944bbb283ef44ad64",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/causilo_1_5/fold_3.parquet": "b3924d1eac1506fa2008e4419f5cf631468aa4512b9658e1c038d7dac1f6475b",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/causilo_1_5/fold_4.parquet": "cc1da4423450530b7b72846b2eed5d630e3b29cac0200b52a084022c60f3f955",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/linear/fold_0.parquet": "a6932565ccd706d3d288fc5f2ce9ef5f3a4d814c6edb03c96d5ca479c54b7c97",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/linear/fold_1.parquet": "c5b0ea36befbeaf3624886feecd8ce93f736dafa50f23abe1b6426eabebb0e7e",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/linear/fold_2.parquet": "cf01de613c109d547fc1101c4790fc6484981318b9285ea96708091bce336bd1",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/linear/fold_3.parquet": "8e6f7d48c1ede4e68464560457570affc81e78117d175445f5df640d130b7bc1",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/linear/fold_4.parquet": "1dfc91be7d2f57a362f19fe3bd983409a6a5ec0486c8b1db711120b48944ce42",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/tabpfn_3_5/fold_0.parquet": "7c59bbe3bf5b31f1f72e26cf77ffb5212b2bc1786577e7549a6481f7878089ad",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/tabpfn_3_5/fold_1.parquet": "dc048449cb273722429c1ccad018bd41d72c37d02ef6f1b4582fbdf327bb67a7",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/tabpfn_3_5/fold_2.parquet": "8235ab2de9e2c48bd1e967725cd53991ba1032a6aee971278388ce45336b2df8",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/tabpfn_3_5/fold_3.parquet": "84a424bf2b87430cba052a68e638fc577d168a0f91820bb8677d95b4382510bc",
+   "B1/mammoth/REG_TEXT_BABIES_PRICES/non_text_plus_per_column/tabpfn_3_5/fold_4.parquet": "2d26442c8aeac0e554127dc75312ea59d5e7ef76041eac31b7482358166eccb2"
+  },
+  "dirty": false
+ }
+}

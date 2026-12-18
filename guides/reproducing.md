@@ -2,6 +2,26 @@
 
 For an initial look, use the [summary tables](../results/decisionlift-v1/summaries/) or [build the results page](../README.md#install-or-explore). Neither requires the original tables, model weights, an API key or a cluster account. A fresh run of the study notebooks also needs the pinned source data and the local evidence described below.
 
+## Load one table
+
+Use Python 3.12 and install `python -m pip install ".[staging,evaluation]"` from the checkout. The following example downloads only the named MulTaBench table and metadata from the version used for verification.
+
+```python
+from decisionlift import api
+from decisionlift.core.splits import shared_splits
+
+table = api.multabench_dataset("BIN_TEXT_KICKSTARTER_FUNDING")
+print(table.frame.shape, shared_splits(table)["split_id"])
+```
+
+For offline access, pass `data_dir=...` pointing to the parent of the original MulTaBench repository folders. Each folder needs `data.parquet` and `metadata.json` from the [pinned revision](../decisionlift/suites/redistribution/decisionlift-v1.json). The loader checks both files, restores the exact types and timestamp strings seen in the study, and verifies the ordered values and folds. The study's original inputs remain valid.
+
+The [partition index](../decisionlift/suites/partitions/decisionlift-v1.parquet) contains one row per dataset. Position `i` in `test_fold_by_row` gives the outer test fold for row `csv:i`. The table fingerprint covers values, column order, types and row order. Match this fingerprint before joining predictions or features. Equal row counts alone cannot detect a reordered table.
+
+To prepare the processed tables from a study checkout with local inputs, run `decisionlift stage-inputs --out dist/inputs` in a fresh directory. Repeat `--dataset ID` to select specific tables. Each output folder is self-contained and follows MulTaBench's layout. The [release guide](../results/README.md#input-tables) describes the files.
+
+## Reproduce the full study
+
 From the local repository root in Windows PowerShell, create a Python 3.12 environment. The editable install (distribution `decisionlift`) reads configuration from the checkout; run commands from the repository root. The library submodules are optional background material. They are unnecessary for installing the package or running the tests.
 
 Use a separate environment for each model runtime. Native models can require incompatible Torch or Transformers versions. The checkout contains four pinned source dependencies in dependency groups (`strands`, `contexttab`, `kumo` and `limix`). In the appropriate runtime, use a recent pip with `python -m pip install --group strands`, substituting the group name as needed. The standalone package excludes Git dependencies and the VSC adapter.

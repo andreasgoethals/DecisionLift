@@ -15,7 +15,7 @@ import re
 import shlex
 import subprocess
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 FIELDS = ("JobIDRaw", "JobName", "State", "ElapsedRaw", "AllocTRES", "Partition", "Start",
@@ -157,7 +157,11 @@ def unique_jobs(rows: list[dict]) -> list[dict]:
 
 def collect(since: str, clusters=("mindwell", "wice")) -> list[dict]:
     """Bound each accounting query to 28 days, including on long campaigns."""
-    start = date.fromisoformat(since)
+    instant = datetime.fromisoformat(since)
+    if instant.tzinfo is not None:
+        raise ValueError("Use a cluster-local date or time for --since")
+    start = instant.date()
+    first = instant.isoformat() if instant.time() != datetime.min.time() else start.isoformat()
     today = date.today()
     rows = []
     while start <= today:
@@ -166,17 +170,18 @@ def collect(since: str, clusters=("mindwell", "wice")) -> list[dict]:
         for cluster in clusters:
             text = subprocess.check_output(
                 ["sacct", f"--clusters={cluster}", "--allocations", "--noheader", "--parsable2",
-                 f"--starttime={start}", f"--endtime={end}", "--format=" + ",".join(FIELDS)],
+                 f"--starttime={first}", f"--endtime={end}", "--format=" + ",".join(FIELDS)],
                 text=True, timeout=300,
             )
             rows.extend(parse_sacct(text))
         start = stop
+        first = start.isoformat()
     return unique_jobs(rows)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--since", required=True, help="Earliest job start, e.g. 2026-10-01")
+    parser.add_argument("--since", required=True, help="Earliest cluster-local date or time, e.g. 2026-10-01T10:00:00")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     rows = collect(args.since)

@@ -1,0 +1,109 @@
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B4",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "native",
+  "name": "tabstar",
+  "revision": "358f80299a1eb6f6f4bd28b8460acdab60944681f349b806b9bf7c4f768e29e4"
+ },
+ "dataset": {
+  "name": "MUL_TEXT_DATA_SCIENTIST_SALARY",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "original_features",
+   "predictor": "tabstar",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.8395838191001322,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B4/tabstar/MUL_TEXT_DATA_SCIENTIST_SALARY/original_features/tabstar/fold_0.parquet",
+     "sha256": "c919d0634262a885856b04c712a1dcf3547f94909dd1127bcee1f5987bfaf094",
+     "rows": 3169,
+     "score": 0.8355325285654658,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 1,
+     "artifact": "B4/tabstar/MUL_TEXT_DATA_SCIENTIST_SALARY/original_features/tabstar/fold_1.parquet",
+     "sha256": "c1abec8526c5253974dc18b953fed659bdf8c3b1d8e943a2ddc094c5f9289adc",
+     "rows": 3168,
+     "score": 0.8327060709009159,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 2,
+     "artifact": "B4/tabstar/MUL_TEXT_DATA_SCIENTIST_SALARY/original_features/tabstar/fold_2.parquet",
+     "sha256": "5604f7371b9b7e2b270aa7fa4913a2cd67138cb1a69ea226400d1d3bd1345c18",
+     "rows": 3168,
+     "score": 0.8387338724981045,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 3,
+     "artifact": "B4/tabstar/MUL_TEXT_DATA_SCIENTIST_SALARY/original_features/tabstar/fold_3.parquet",
+     "sha256": "d8cbbc4fdd6b8ec988cb00f217e1b447a10524cb6156b9d77ae0048e25e35675",
+     "rows": 3168,
+     "score": 0.8451626197973444,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    },
+    {
+     "fold": 4,
+     "artifact": "B4/tabstar/MUL_TEXT_DATA_SCIENTIST_SALARY/original_features/tabstar/fold_4.parquet",
+     "sha256": "8bc4771bd0e46b7d0248afa67b6f38a19f3e529a9d8e243acf82e139bc564b68",
+     "rows": 3168,
+     "score": 0.845784003738831,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "65bad4c5eaa247176bb889c1da39b9af81a2bcbff63ac2213fd586ac42b72ab3"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 414.47479524300434,
+  "cpu_seconds": 570.841850844
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B4": 1,
+   "prediction_source_commits": [
+    "9758777cf51e86df6cf918235df99c3481517d20"
+   ]
+  },
+  "created": "2026-12-18T02:28:05.176688+00:00",
+  "job_ids": [
+   "12101436"
+  ],
+  "artifact_checksums": {
+   "B4/tabstar/MUL_TEXT_DATA_SCIENTIST_SALARY/original_features/tabstar/fold_0.parquet": "c919d0634262a885856b04c712a1dcf3547f94909dd1127bcee1f5987bfaf094",
+   "B4/tabstar/MUL_TEXT_DATA_SCIENTIST_SALARY/original_features/tabstar/fold_1.parquet": "c1abec8526c5253974dc18b953fed659bdf8c3b1d8e943a2ddc094c5f9289adc",
+   "B4/tabstar/MUL_TEXT_DATA_SCIENTIST_SALARY/original_features/tabstar/fold_2.parquet": "5604f7371b9b7e2b270aa7fa4913a2cd67138cb1a69ea226400d1d3bd1345c18",
+   "B4/tabstar/MUL_TEXT_DATA_SCIENTIST_SALARY/original_features/tabstar/fold_3.parquet": "d8cbbc4fdd6b8ec988cb00f217e1b447a10524cb6156b9d77ae0048e25e35675",
+   "B4/tabstar/MUL_TEXT_DATA_SCIENTIST_SALARY/original_features/tabstar/fold_4.parquet": "8bc4771bd0e46b7d0248afa67b6f38a19f3e529a9d8e243acf82e139bc564b68"
+  },
+  "dirty": false
+ }
+}

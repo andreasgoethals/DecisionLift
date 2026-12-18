@@ -1,11 +1,11 @@
 # DecisionLift
 
-DecisionLift is an evaluation framework for decision models on text-rich tables. The accompanying study asks two questions using the same saved answers.
+DecisionLift is an evaluation framework for studying how decision models interpret text and when their answers improve a tabular predictor. A decision model reads the text in a row and assigns probabilities to a fixed set of possible answers. We use those probabilities twice.
 
-- **How do decision models behave on common requests?** Group A measures how closely their answers track outcomes, how they respond to controlled changes in the request and which texts they treat as similar.
-- **What do those answers add to a tabular predictor?** Group B compares predictions on the same held-out rows with and without the decision features.
+- **Group A studies model behaviour.** Known outcomes let us test which distinctions a model makes from text alone, how well its confidence reflects accuracy, what makes an answer change and which texts receive similar answers.
+- **Group B measures added value.** The tabular predictor makes the final prediction. We train it with and without the saved probabilities and measure the difference on the same held-out rows.
 
-A model can answer accurately using information the structured columns already contain. It can also assign useful probabilities even when its top choice is wrong. Linking the two evaluations lets us examine when these patterns occur and how they vary across datasets.
+An accurate answer may repeat information already present in the structured columns. A weaker signal may help precisely where the tabular predictor struggles. The [live leaderboard](https://huggingface.co/spaces/AndreasG2001/DecisionLift) lets you compare behaviour, prediction gains and extraction cost. The [first study](study/README.md) also tests whether a 200-row pilot can anticipate gains on an unseen dataset.
 
 The study compares 16 open-weight decision models across 18 MulTaBench datasets. Each model sees a task description and the available text, once per text column and once with the available fields together. Row labels and structured predictors stay outside the request. The primary prediction comparison uses the positive-class probability for binary tasks, the class probabilities for multiclass tasks and nine ordered probabilities for regression. Empty text leaves the corresponding block missing.
 
@@ -17,6 +17,7 @@ The [extractor registry](config/general/2_feature_creation/extractors.yaml) free
 
 | To do this | Start with |
 | --- | --- |
+| Load one MulTaBench table with the study's exact row order and folds | [Data access and checks](guides/reproducing.md#load-one-table) |
 | See the measured behaviour and missing comparisons | [Published tables in Git](results/decisionlift-v1/summaries/) |
 | Load one saved feature matrix or verify a release | [Results guide](results/README.md) |
 | Write a model adapter, including a hosted service | [Contribution guide](CONTRIBUTING.md) |
@@ -26,9 +27,11 @@ The [extractor registry](config/general/2_feature_creation/extractors.yaml) free
 
 Use Python 3.12. This version has not been published to PyPI. Run `python -m pip install .` from the checkout for the standalone package. It includes the plug-in interfaces, registered suite, result readers and reporting commands. The paper's study configuration and native runtime setup stay in the checkout. Add a model through [the contribution guide](CONTRIBUTING.md).
 
+The [MulTaBench collection](https://huggingface.co/collections/multabench/multabench-6ad47e4de18e12fe3931a551) publishes one dataset per repository. DecisionLift pins those files and verifies the study representation against the [partition index](decisionlift/suites/partitions/decisionlift-v1.parquet). Each dataset retains its original terms, listed alongside its [source](decisionlift/suites/redistribution/decisionlift-v1.json). The MIT licence covers the code.
+
 Open the checked-in [summary tables](results/decisionlift-v1/summaries/) or run `decisionlift report --site output/site` from the repository root and open `output/site/index.html`. The page works offline. Explore the data, compare decision behaviour, inspect predictive utility and relate the results to extraction cost. Filters change the view and preserve the protocol. Models with incomplete measurements or pending review remain visible without a utility rank.
 
-The [Dataset](https://huggingface.co/datasets/AndreasG2001/DecisionLift) and [Space](https://huggingface.co/spaces/AndreasG2001/DecisionLift) are private previews. One Dataset holds the result tables, 18 prepared datasets and 576 reusable decision blocks. The summary tables reproduce all charts. In the Space, choose **Download → Data & features** to select a dataset, model and text input. The links use the same Dataset revision as the charts. You can also [download one verified block from the command line](results/README.md#fetching-a-published-bundle).
+The public Space embeds the reviewed summaries. You can explore and download scores without a Hub account. The separate [private Dataset](https://huggingface.co/datasets/AndreasG2001/DecisionLift) holds an internal snapshot, 18 prepared tables and 576 reusable feature blocks. With access, [download a single verified block](results/README.md#fetching-a-published-bundle). The original MulTaBench tables are independently available.
 
 ## Running and verifying a release
 
@@ -58,7 +61,7 @@ For a fresh inference check, `verify --plan-reexecution --suite decisionlift-v1`
 
 Group B measures what the same answers add to a fitted predictor. Moving from 0.80 to 0.82 closes 10% of the remaining gap to one. The primary B1 score averages this share across the four fixed predictors within a dataset and then gives each eligible dataset equal weight. Baselines above 0.98 keep only the raw change. Ranking requires complete coverage and independent review. The optional 0–1 score depends on the participants in that release. The paper’s planned tests compare a typical decision model with three alternatives separately for each predictor.
 
-Use the [Dataset](https://huggingface.co/datasets/AndreasG2001/DecisionLift) for versioned tables and the [Space](https://huggingface.co/spaces/AndreasG2001/DecisionLift) to explore the same revision. Both previews currently require access. See the [release guide](results/README.md#update-the-space-from-a-reviewed-dataset).
+The [release guide](results/README.md#update-the-space-from-a-reviewed-dataset) explains how to rebuild the public page from reviewed summaries. A contributor can submit a model without write access to either Hugging Face repository.
 
 To prepare a portable copy from verified source stores, export both views and check them against the release index. The resulting tables omit raw text, outcomes and non-text predictors.
 

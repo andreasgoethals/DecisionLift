@@ -1,11 +1,13 @@
 
 const GROUPS = {
+  home:["Summary","Benchmark results"],
   data:["Data","Which prediction tasks and text fields are in the benchmark?"],
-  answers:["Group A · Answers","How accurate, stable and informative are the model’s answers?"],
-  utility:["Group B · Prediction","Do the same answers improve predictions on held-out rows?"],
+  answers:["Group A · Behaviour","What does the model recognise in text, and what changes its answers?"],
+  utility:["Group B · Added value","How much does a tabular predictor gain from the same answers?"],
   synthesis:["Synthesis","How do behaviour, prediction and the cost of extracting features relate?"]
 };
 const VIEWS = [
+  ["home","Release summary",drawHome,"home"],
   ["catalogue","Datasets",drawCatalogue,"data"],
   ["comparison","Model overview",drawComparison,"answers"],
   ["datasets","Scores by dataset",drawDatasets,"answers"],
@@ -30,7 +32,7 @@ const ds = document.getElementById("dataset-measure");
 [...new Set(D.site_per_dataset.map(r => r.measure))].forEach(m => { const o = html("option", MEASURES[m] ? MEASURES[m].name : m, ds); o.value = m; });
 const nav = document.getElementById("nav");
 function show(id) {
-  const view=VIEWS.find(v=>v[0]===id) || VIEWS.find(v=>v[0]==="comparison");
+  const view=VIEWS.find(v=>v[0]===id) || VIEWS[0];
   const [name,,render,group]=view;
   const compact=byId("compact-nav");
   if(compact.dataset.group!==group){
@@ -40,6 +42,7 @@ function show(id) {
   }
   compact.value=name;
   byId("question").textContent=GROUPS[group][1];
+  byId("nav").parentNode.classList.toggle("single",VIEWS.filter(v=>v[3]===group).length<2);
   byId("coverage-note").textContent=coverageLabels[group];
   for (const btn of byId("sections").children) {
     const active=btn.dataset.group===group;
@@ -93,7 +96,7 @@ if (inconclusive.length || drifted.length) {
     for (const r of rows) {
       const tr = html("tr", undefined, checks);
       const count = replay ? r.archive_above_tolerance + " / " + r.archive_checked : "0 / " + r.measured;
-      for (const field of [label(r.component), r.dataset, replay ? "Above tolerance" : "Informative", count,
+      for (const field of [label(r.component), dataName(r.dataset), replay ? "Above tolerance" : "Informative", count,
           replay ? fmt(r.archive_max_difference, 5) : "–", replay ? fmt(r.archive_tolerance, 4) : "–"]) html("td", field, tr);
     }
   }
@@ -101,6 +104,7 @@ if (inconclusive.length || drifted.length) {
 const reviewedUtility = D.leaderboard.filter(r => Number.isFinite(r.utility)).length;
 if(!reviewedUtility)byId("coverage").querySelector('[value="utility"]')?.remove();
 const coverageLabels={
+  home:measuredModels.size+" models · "+D.dataset_count+" datasets",
   data:"Catalogue counts · "+D.dataset_count+" datasets",
   answers:measuredModels.size+" measured models"+(incomplete?" · "+incomplete+" with partial meaning checks":""),
   utility:reviewedUtility ? reviewedUtility+" ranked models" : "No reviewed Group B scores in this release",
