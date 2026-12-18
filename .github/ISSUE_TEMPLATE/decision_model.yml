@@ -1,0 +1,44 @@
+name: Propose a decision model
+description: Answer the benchmark questions with another checkpoint or API.
+title: "[decision model] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Start here before a full run. See the [contribution guide](https://github.com/andreasgoethals/DecisionLift/blob/main/CONTRIBUTING.md).
+        Please keep keys, private logs, model files and raw examples out of this public issue.
+  - type: input
+    id: component
+    attributes:
+      label: Proposed short name
+      placeholder: my_decider
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Official source and exact revision
+      description: Link the checkpoint commit or dated API version and its terms.
+    validations:
+      required: true
+  - type: dropdown
+    id: route
+    attributes:
+      label: Where does inference run?
+      options:
+        - Local open weights
+        - Hosted API
+    validations:
+      required: true
+  - type: textarea
+    id: support
+    attributes:
+      label: What does this add to the benchmark?
+      description: Describe supported tasks, probability output, context limits, hardware or fees.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and evidence
+      description: Which checks can you run for option order, missing text, replay and cost? Mention any help you need.

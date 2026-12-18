@@ -4,6 +4,10 @@ DecisionLift accepts one versioned result per suite, evaluation, component and d
 
 Use your own fork and storage. The maintainer alone writes to the canonical branch, Dataset and Space. A submission never needs a project write token.
 
+## Start with a proposal
+
+Choose [a decision model](https://github.com/andreasgoethals/DecisionLift/issues/new?template=decision_model.yml) or [a tabular predictor](https://github.com/andreasgoethals/DecisionLift/issues/new?template=predictor.yml). Describe what it adds, the exact version, supported tasks and how to verify it. Agree on coverage before spending compute. An issue is useful for coordination. You can also send a small adapter pull request directly.
+
 ## A contribution in five steps
 
 1. Choose a suite and pin its snapshot. Inspect the roster and available measurements.
@@ -17,6 +21,8 @@ Use your own fork and storage. The maintainer alone writes to the canonical bran
 An installed `decisionlift` carries the framework without this paper's `config/` or `study/`. A plug-in project needs only the API and the packaged suite. Define the component in a Python module using the contracts in [decisionlift.api](decisionlift/api.py). Export `MODEL` for a decision model, `EMBEDDER` for a frozen text encoder, `ENCODER` for a supervised encoder, `PREDICTOR` for a structured learner or `SYSTEM` for a native-text learner. A hosted provider supplies a `HOSTED_BACKEND` with its own client and guarded campaign. An empty argument list must run offline. Pin the model revision and identify the prepared inputs. Python callers can preview an evaluation with `decisionlift.api.plan`, rebuild summaries with `collect` and inspect the evidence with `verify`.
 
 A frozen text encoder supplies `open_encoder(settings)`. The returned runtime implements `embed(texts)` and records its checkpoint identity. For a Transformer with mean or last-token pooling, the bundled encoder checks the declared width and token limit against the pinned checkpoint. A model with a different pooling procedure can implement its own runtime.
+
+For a decision model, start with `decisionlift init-model my_decider --access open_weight` or `decisionlift init-model my_decider --access api`. Both routes create a single `my_plugins/my_decider.py` without overwriting existing files. Set the publisher ID and revision, implement the marked methods and test them. Use a distinct identifier for each route. An unfinished starter fails registration until its identifiers are supplied. Offline checks validate declarations and call signatures only.
 
 Use the `decisionlift.plugins` package entry-point group or pass a plug-in directory. These commands discover the adapter, check its contract offline and preview the missing measurements.
 

@@ -1,0 +1,44 @@
+name: Propose a tabular predictor
+description: Evaluate a learner on the same features and splits.
+title: "[tabular predictor] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Start here before a full run. See the [contribution guide](https://github.com/andreasgoethals/DecisionLift/blob/main/CONTRIBUTING.md).
+        Please keep keys, private logs, model files and raw examples out of this public issue.
+  - type: input
+    id: component
+    attributes:
+      label: Proposed short name
+      placeholder: my_predictor
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Official source and exact revision
+      description: Link the model or package and identify its version and licence.
+    validations:
+      required: true
+  - type: dropdown
+    id: route
+    attributes:
+      label: What does the predictor read?
+      options:
+        - Structured inputs and numerical features
+        - Native text and structured inputs
+    validations:
+      required: true
+  - type: textarea
+    id: support
+    attributes:
+      label: What does this add to the benchmark?
+      description: Describe supported tasks, class and feature limits, hardware and training requirements.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and evidence
+      description: Which existing feature blocks can you reuse? How will you verify the training folds? Mention any help you need.

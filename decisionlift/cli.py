@@ -1,6 +1,7 @@
 """`python -m decisionlift {list,run,cell,score,collect,verify,report,export}`.
 
     list [KIND] [--json]                registered datasets, models, evaluations and suites
+    init-model NAME --access ROUTE     create an open_weight or api plug-in starter
     check-model NAME                   validate a decision adapter without inference
     run EVALUATION [--plan] [-- ARGS]   print the registry plan, or run the evaluation's entry
                                         point (arguments after `--` pass to it unchanged)
@@ -108,6 +109,20 @@ def listing(kind: str) -> list[dict]:
                 row[field] = value
         rows.append({**row, **_origin(kind, name)})
     return rows
+
+
+def _init_model(args) -> int:
+    from decisionlift.core.scaffold import init_model
+
+    try:
+        if args.name in registry.decision_models():
+            raise ValueError("This name already identifies a registered decision model")
+        path = init_model(args.name, args.access, args.out)
+    except (ValueError, OSError) as exc:
+        raise SystemExit(str(exc)) from None
+    print(f"Created {path}. Fill in the identifiers and implement the adapter before running")
+    print(f'decisionlift --include "{args.out}" check-model {args.name}')
+    return 0
 
 
 def _check_model(args) -> int:
@@ -1022,6 +1037,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("kind", nargs="?", choices=LIST_KINDS)
     p.add_argument("--json", action="store_true")
     p.set_defaults(handler=_list)
+    p = commands.add_parser("init-model", help="create a decision model starter without contacting a provider")
+    p.add_argument("name")
+    p.add_argument("--access", choices=("open_weight", "api"), required=True)
+    p.add_argument("--out", type=Path, default=Path("my_plugins"), metavar="DIR")
+    p.set_defaults(handler=_init_model)
     p = commands.add_parser("check-model", help="check the decision adapter offline without inference")
     p.add_argument("name")
     p.set_defaults(handler=_check_model)
