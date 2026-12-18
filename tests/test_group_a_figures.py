@@ -6,10 +6,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
-from group_a_fixtures import a1_tables, a2_tables, a3_tables, design
 
 from decisionlift.evaluations.A import group_a, model_properties
 from decisionlift.reporting import layout, style
+from tests.group_a_fixtures import a1_tables, a2_tables, a3_tables, design
 
 NOTEBOOKS = Path(__file__).resolve().parents[1] / "notebooks" / "A"
 

@@ -83,6 +83,9 @@ def test_headline_needs_reviewed_controls_and_scores_even_after_method_qualified
     def row(attestations):
         tables = summaries.build(replace(suite, attestations=attestations), tmp_path)
         return tables["leaderboard"].set_index("component").loc["liquid"]
+    no_gates = summaries.build(replace(suite, gates=(), attestations={}), tmp_path)["leaderboard"].iloc[0]
+    assert no_gates.qualification == "not_required"
+    assert no_gates.score_review == "pending_review" and pd.isna(no_gates.utility)
     provisional = row(digests)
     assert provisional.observed_utility == pytest.approx(.2)
     # Complete and gate-passing, but the control scores are not yet reviewed: the observed

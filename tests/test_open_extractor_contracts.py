@@ -320,6 +320,7 @@ def test_hash_memo_invalidates_same_size_replacement_and_inventory(
 @pytest.mark.parametrize("provider", registry.ADDED)
 def test_compressed_token_cache_reuse_and_corruption(provider):
     counter = object.__new__(registry.ExtendedCounter)
+    counter.provider = provider
     counter._prepared = lru_cache(maxsize=64)(counter._prepared)
     counter.cache_db = sqlite3.connect(":memory:")
     counter.cache_writable = True

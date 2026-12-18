@@ -245,5 +245,6 @@ def historical_workspace_limits(monkeypatch, request):
         return value
 
     for module in list(sys.modules.values()):
-        if getattr(module, "__name__", "").startswith(("decisionlift.", "study.", "test_")) and getattr(module, "load_yaml", None) is original:
+        if (getattr(module, "__name__", "").startswith(("decisionlift.", "deployments.", "study.", "tests.", "test_"))
+                and getattr(module, "load_yaml", None) is original):
             monkeypatch.setattr(module, "load_yaml", load)

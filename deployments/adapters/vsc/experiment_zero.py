@@ -21,7 +21,7 @@ from decisionlift.core.utils.logging_setup import get_logger
 from decisionlift.core.utils.serialization import digest, write_json
 from decisionlift.features.catalog import SELF_HOSTED
 from decisionlift.features.extraction.token_shards import plan as token_plan
-from decisionlift.platform.vsc.accounting import terminal_state
+from decisionlift.platform.vsc.accounting import diagnostic_tail, terminal_state
 from decisionlift.platform.vsc.job_graph import AccountingUnavailable, advance
 from decisionlift.platform.vsc.maintenance import require_idle_vsc
 
@@ -213,7 +213,7 @@ def run(site, *, execute=False, dataset_pilot=False, config="feature_creation/je
                                             capture_output=True, text=True, check=True, timeout=60)
                 except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
                     step["submission_diagnostics"] = {
-                        key: str(getattr(exc, key, None) or "")[-4096:]
+                        key: diagnostic_tail(getattr(exc, key, None))
                         for key in ("stdout", "stderr")
                     }
                     log.error("Submission of %s failed; inspect Slurm before retrying. %s",
@@ -288,7 +288,7 @@ def scheduler_state(job_id, *, cluster="wice"):
         raise AccountingUnavailable({
             "cluster": cluster, "job_id": job_id, "command": command,
             "error_type": type(exc).__name__, "returncode": getattr(exc, "returncode", None),
-            **{key: str(getattr(exc, key, None) or "")[-4096:]
+            **{key: diagnostic_tail(getattr(exc, key, None))
                for key in ("stdout", "stderr")},
         }) from exc
     matches = []

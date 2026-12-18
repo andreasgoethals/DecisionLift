@@ -54,6 +54,29 @@ def submission_command(command):
     return ["env", *unset, *(f"{key}={value}" for key, value in values.items()), *flags]
 
 
+def recorded_sbatch(command):
+    """Compare Slurm's SubmitLine with the sbatch portion of our recorded env wrapper."""
+    allowed = {"DECISIONLIFT_DURABLE_ROOT", "DECISIONLIFT_EXECUTION_ROOT", "DECISIONLIFT_PUBLISH_DATASET"}
+    clear = allowed | {"SLURM_GET_USER_ENV", "SLURM_EXPORT_ENV"}
+    i = 1
+    seen = set()
+    while command[i:i+1] == ["-u"] and i + 1 < len(command):
+        key = command[i+1]
+        if key not in clear or key in seen:
+            raise ValueError("Unexpected submission environment")
+        seen.add(key)
+        i += 2
+    while i < len(command) and "=" in command[i]:
+        key, value = command[i].split("=", 1)
+        if key not in allowed or key in seen or not value:
+            raise ValueError("Unexpected submission environment")
+        seen.add(key)
+        i += 1
+    if not allowed <= seen or command[i:i+1] != ["sbatch"]:
+        raise ValueError("Incomplete submission environment")
+    return command[i:]
+
+
 def gpu_profile(name=None, *, runtime=None):
     """Resolve a native route; scratch workspaces are isolated per model runtime.
 

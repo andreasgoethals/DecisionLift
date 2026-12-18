@@ -157,8 +157,10 @@ class RateGate:
         self.sleep, self.clock = sleep, clock
         self.lock, self.next_start = Lock(), 0.0
 
-    def acquire(self):
+    def acquire(self, *, stopped=None):
         while True:
+            if stopped is not None and stopped():
+                return
             with self.lock:
                 now = self.clock()
                 delay = self.next_start - now
@@ -166,7 +168,7 @@ class RateGate:
                     self.next_start = now + self.interval
                     return
             # A different worker can extend Retry-After while we wait.
-            self.sleep(delay)
+            self.sleep(min(delay, 0.25) if stopped is not None and self.sleep is time.sleep else delay)
 
     def defer(self, seconds):
         """Share server backoff across workers instead of each continuing to dispatch."""
@@ -221,12 +223,12 @@ class TypeSafeTransport:
                 raise credit_error from exc
             # Only a known rejected request is retried; unknown billing stays reserved.
             if exc.status == 429:
-                retry_after = exc.headers.get("retry-after")
+                retry_after = (getattr(exc, "headers", None) or {}).get("retry-after")
                 try:
                     delay = float(retry_after) if retry_after else None
                     if delay is not None and (not math.isfinite(delay) or delay < 0):
                         delay = None
-                except ValueError:
+                except (TypeError, ValueError):
                     delay = None
                 raise RejectedRetryable("Rate-limit rejection", retry_after_seconds=delay) from exc
             raise
@@ -234,6 +236,25 @@ class TypeSafeTransport:
 
     def close(self):
         self.client.close()
+
+
+class _DispatchStop:
+    """Share one run's stop reason. An uncertain payment always takes precedence."""
+
+    def __init__(self):
+        self._lock = Lock()
+        self._reason = None
+        self.cause = None
+
+    def set(self, status=None):
+        with self._lock:
+            if self._reason is None or status != "budget_stop":
+                self.cause = status or "interrupted"
+                self._reason = "budget_stop" if status == "budget_stop" else "account_stopped"
+
+    def reason(self):
+        with self._lock:
+            return self._reason
 
 
 class DatasetExtractor:
@@ -396,7 +417,12 @@ class DatasetExtractor:
             self._update(request, "billing_bound_exceeded", error="BillingBoundViolation")
             raise RuntimeError("Verified billing-token bound was exceeded; stop extraction")
 
-    def evaluate(self, request):
+    def evaluate(self, request, *, dispatch_stop=None):
+        def stop_reason():
+            if self.account_stopped.is_set():
+                return "account_stopped"
+            return dispatch_stop.reason() if dispatch_stop is not None else None
+
         settings = json.loads(request.settings_json)
         # A backend may require per-reply release evidence (hosted Liquid's model-list check).
         from decisionlift.core.registry import discover
@@ -454,8 +480,8 @@ class DatasetExtractor:
         api_preview(request)
         self.validate_context(request)  # Fails BEFORE reserving money or calling a client.
         for attempt in range(self.limits.max_attempts):
-            if self.account_stopped.is_set():
-                return "account_stopped"
+            if reason := stop_reason():
+                return reason
             status = self._reserve(request)
             if status != "claimed":
                 append_event(self.log, status, request_key=request.cache_key)
@@ -463,15 +489,20 @@ class DatasetExtractor:
             started = None
             try:
                 with self.timings.measure("rate_limit_wait", dataset_id=self.cache.dataset_id):
-                    self.gate.acquire()
-                if self.account_stopped.is_set():
-                    return self._release_unsent(request)
+                    if isinstance(self.gate, RateGate):
+                        self.gate.acquire(stopped=stop_reason)
+                    else:
+                        self.gate.acquire()
+                if reason := stop_reason():
+                    return self._release_unsent(request, reason)
                 append_event(
                     self.log,
                     "request_started",
                     request_key=request.cache_key,
                     policy_sha256=self.policy_sha256,
                 )
+                if reason := stop_reason():
+                    return self._release_unsent(request, reason)
                 started = time.perf_counter()
                 response = self.client.evaluate(request)
                 seconds = time.perf_counter() - started
@@ -504,9 +535,16 @@ class DatasetExtractor:
                 if callable(getattr(self.gate, "defer", None)):
                     self.gate.defer(delay)
                 elif attempt + 1 < self.limits.max_attempts:
-                    self.sleep(delay)
+                    if self.sleep is time.sleep:
+                        deadline = time.monotonic() + delay
+                        while (remaining := deadline - time.monotonic()) > 0 and not stop_reason():
+                            self.account_stopped.wait(min(remaining, 0.25))
+                    else:
+                        self.sleep(delay)
                 continue
             except Exception as exc:
+                if dispatch_stop is not None:
+                    dispatch_stop.set()
                 if started is None:
                     self._release_unsent(request, "failed")
                     raise
@@ -546,41 +584,55 @@ class DatasetExtractor:
             return self._update(request, "completed")
         return "attempt_limit"
 
+    _STOP_STATUSES = frozenset({
+        "budget_stop",
+        "account_stopped",
+        "ambiguous",
+        "ambiguous_usage",
+        "billing_bound_exceeded",
+        "invalid_response",
+        "release_unverified",
+        "sending",
+        "attempt_limit",
+        "resolved_no_response",
+    })
+
+    def _dispatch(self, request, stop):
+        # Signal waiting workers immediately, before the coordinator consumes the future.
+        try:
+            status = self.evaluate(request, dispatch_stop=stop)
+        except BaseException:
+            stop.set()
+            raise
+        if status in self._STOP_STATUSES:
+            stop.set(status)
+        return status
+
     def run(self, requests):
         """Bound queued futures by worker count; accept a streaming request iterator."""
         iterator = iter(requests)
+        stop = _DispatchStop()
         counts = {}
         with ThreadPoolExecutor(max_workers=self.limits.workers) as pool:
             pending = set()
             exhausted = False
-            stop = False
-            while pending or not exhausted:
-                while not exhausted and not stop and len(pending) < self.limits.workers:
-                    try:
-                        pending.add(pool.submit(self.evaluate, next(iterator)))
-                    except StopIteration:
-                        exhausted = True
-                if not pending:
-                    break
-                done, pending = wait(pending, return_when=FIRST_COMPLETED)
-                for future in done:
-                    status = future.result()
-                    counts[status] = counts.get(status, 0) + 1
-                    stop |= status in {
-                        "budget_stop",
-                        "account_stopped",
-                        "ambiguous",
-                        "ambiguous_usage",
-                        "billing_bound_exceeded",
-                        "invalid_response",
-                        "release_unverified",
-                        "sending",
-                        "attempt_limit",
-                        "resolved_no_response",
-                    }
-                if stop:
-                    exhausted = True
-        append_event(self.log, "dispatch_finished", counts=counts,
+            try:
+                while pending or not exhausted:
+                    while not exhausted and stop.reason() is None and len(pending) < self.limits.workers:
+                        try:
+                            pending.add(pool.submit(self._dispatch, next(iterator), stop))
+                        except StopIteration:
+                            exhausted = True
+                    if not pending:
+                        break
+                    done, pending = wait(pending, return_when=FIRST_COMPLETED)
+                    for future in done:
+                        status = future.result()
+                        counts[status] = counts.get(status, 0) + 1
+            except BaseException:
+                stop.set()
+                raise
+        append_event(self.log, "dispatch_finished", counts=counts, stop_cause=stop.cause,
                      timing=self.timings.write_summary())
         return counts
 

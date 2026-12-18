@@ -58,10 +58,9 @@ def test_apply_is_idempotent() -> None:
 def test_a_project_can_override_without_editing_the_a4_part() -> None:
     """`_PROJECT_RC` is applied last, so this project's look wins over the defaults but the A4
     geometry stays where the template put it."""
-    style._PROJECT_RC["axes.grid"] = True
-    try:
+    import unittest.mock
+
+    with mpl.rc_context(), unittest.mock.patch.dict(style._PROJECT_RC, {"axes.grid": True}):
         style.apply()
         assert mpl.rcParams["axes.grid"] is True
         assert mpl.rcParams["pdf.fonttype"] == 42
-    finally:
-        style._PROJECT_RC.clear()

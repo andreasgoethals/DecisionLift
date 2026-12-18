@@ -266,7 +266,7 @@ def iter_prepared_inputs(path, *, input_set_id=None, after_input_no=-1, input_nu
             selected = set()
             for n in input_numbers:
                 if isinstance(n, bool) or not isinstance(n, int) or n < 0:
-                    raise ValueError("Pilot selection must contain at most 1000 nonnegative input IDs")
+                    raise ValueError("Pilot input IDs must be nonnegative integers")
                 if n >= summary["unique_inputs"]:
                     raise ValueError("Requested input is outside the prepared input set")
                 selected.add(n)
@@ -274,7 +274,7 @@ def iter_prepared_inputs(path, *, input_set_id=None, after_input_no=-1, input_nu
             if not numbers:
                 return
             if len(numbers) > 1000:
-                raise ValueError("Pilot selection must contain at most 1000 nonnegative input IDs")
+                raise ValueError("Select at most 1000 distinct pilot input IDs")
             expected = (n for n in numbers if n > after_input_no)
             subset = " AND input_no IN (" + ",".join("?" for _ in numbers) + ")"
             parameters.extend(numbers)

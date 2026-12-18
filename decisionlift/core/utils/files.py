@@ -9,6 +9,30 @@ from contextlib import contextmanager
 from pathlib import Path
 
 
+class ReplacementBlocked(PermissionError):
+    """The completed output should remain available for manual recovery."""
+
+
+@contextmanager
+def staging_directory(parent: Path):
+    """Clean scratch space unless a completed replacement needs recovery."""
+    import shutil
+
+    stage = Path(tempfile.mkdtemp(dir=parent, prefix=".export-"))
+    try:
+        yield stage
+    except ReplacementBlocked:
+        raise
+    except BaseException as original:
+        try:
+            shutil.rmtree(stage)
+        except OSError as cleanup:
+            original.add_note(f"Staging cleanup failed at {stage}: {cleanup}")
+        raise
+    else:
+        shutil.rmtree(stage)
+
+
 def atomic_replace(temporary: Path, path: Path) -> None:
     """Retry sharing violations; retain both old output and recovery copy on failure."""
     for attempt in range(7):
@@ -17,7 +41,7 @@ def atomic_replace(temporary: Path, path: Path) -> None:
             return
         except PermissionError as exc:
             if attempt == 6:
-                raise PermissionError(
+                raise ReplacementBlocked(
                     f"Cannot replace {path}. Close any application locking it and retry. "
                     f"Any previous output is intact; the new content is saved at {temporary}."
                 ) from exc

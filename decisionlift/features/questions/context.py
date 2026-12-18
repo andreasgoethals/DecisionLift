@@ -97,7 +97,7 @@ def screen_prepared(folder=None, *, progress=print):
                     }
                 )
             if progress and n % 100000 == 0:
-                progress(f"  {entry['id']}: {n:,} unique inputs screened", flush=True)
+                progress(f"  {entry['id']}: {n:,} unique inputs screened")
         datasets.append(
             {
                 "dataset_id": entry["id"],
@@ -110,7 +110,7 @@ def screen_prepared(folder=None, *, progress=print):
             }
         )
         if progress:
-            progress(f"{entry['id']}: {n:,} unique inputs; char/3 flags {counts['3']}", flush=True)
+            progress(f"{entry['id']}: {n:,} unique inputs; char/3 flags {counts['3']}")
     return {
         "schema": "jevpfn.context_screen.v1",
         "created_utc": datetime.now(UTC).isoformat(),

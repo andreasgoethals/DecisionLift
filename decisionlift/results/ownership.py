@@ -106,7 +106,7 @@ def base_owners(base: str) -> dict[str, set[int]]:
             owners[component] = set()
         elif PurePosixPath(path).parent == PurePosixPath("decisionlift/suites") and path.endswith(".yaml"):
             suite = yaml.safe_load(_git("show", f"{base}:{path}"))
-            for component in suite.get("release_identities", {}).get("component_revisions", {}):
+            for component in (suite.get("release_identities") or {}).get("component_revisions") or {}:
                 owners[component] = set()
     for component, ids in json.loads(_git("show", f"{base}:{GRANTS}")).items():
         if not isinstance(ids, list) or not all(type(v) is int and v > 0 for v in ids):

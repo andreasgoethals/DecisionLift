@@ -118,7 +118,7 @@ def build_requests(
         raise ValueError("Only dry-run construction is enabled.")
     if jev["template_version"] != TEMPLATE_VERSION:
         raise ValueError("Unknown template version.")
-    row = features.iloc[row_position]
+    # Column access preserves integral text values in an otherwise floating-point row.
     if jev["include_non_text_features"] is not False:
         raise ValueError("Non-text features are excluded from Jev requests.")
     settings = {
@@ -132,7 +132,7 @@ def build_requests(
     requests = []
     groups = text_groups(metadata, jev["representation"])
     for slot, group in enumerate(groups):
-        text = {c: value for c in group if (value := text_value(row[c])) is not None}
+        text = {c: value for c in group if (value := text_value(features[c].iat[row_position])) is not None}
         if not text:
             continue
         payload = make_payload(

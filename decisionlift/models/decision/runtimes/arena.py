@@ -65,9 +65,10 @@ def stage_tokenizer(provider):
                     data = response.read(40 * 1024**2 + 1)
                 if len(data) > 40 * 1024**2:
                     raise ValueError("Unexpected asset size")
-                temp = target.with_suffix(target.suffix + ".partial")
-                temp.write_bytes(data)
-                temp.replace(target)
+                from decisionlift.core.utils.files import atomic_output
+
+                with atomic_output(target) as temporary:
+                    temporary.write_bytes(data)
             files[name] = {"url": url, "sha256": file_sha256(target), "bytes": target.stat().st_size}
         manifest = {"provider": provider, "revision": MODELS[provider][1], "files": files}
         marker = directory / "manifest.json"
@@ -174,6 +175,8 @@ class Runtime:
             return {"answers": answers, "usage": usage}
         self.lengths.clear()
         result, _ = self.engine(request["state"], request["questions"])
+        if not self.lengths:
+            raise ValueError("Sieve did not report native token counts for this decision")
         result["usage"] = {"input_tokens": max(self.lengths), "output_tokens": 0,
                            "total_forward_input_tokens": sum(self.lengths)}
         return result

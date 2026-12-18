@@ -23,6 +23,17 @@ def output(isolated_output, monkeypatch):
     return isolated_output
 
 
+def test_project_cleanup_reads_windows_paths_from_data_receipts(output):
+    import json
+
+    name = "reviewed-evidence.csv"
+    (paths.large_outputs_dir() / name).write_bytes(b"keep")
+    (paths.outputs_dir() / "accepted_test.json").write_text(json.dumps({
+        "evidence": [{"path": "C:\\work\\results\\" + name}],
+    }))
+    assert not cleanup.plan(tier="project", pattern=name)[-1]
+
+
 def test_preview_and_phase_category_tier_selection(output):
     selection = dict(tier="project", phases=["0"], kinds=["logs"])
     preview = cleanup.run(**selection)
@@ -97,7 +108,7 @@ def test_full_cleanup_removes_archives_preserves_inputs(output):
     assert len(list(output.rglob("paid.sqlite3"))) == 2
 
 
-def test_failed_gpfs_stage_output_cleaned_without_touching_assets(output, monkeypatch):
+def test_incomplete_gpfs_stage_requires_separate_publication_review(output, monkeypatch):
     scratch = output / "gpfs_scratch"
     monkeypatch.setenv("VSC_SCRATCH_GPFS1", str(scratch))
     work = scratch / "decisionlift-work/liquid/DecisionLift"
@@ -109,9 +120,9 @@ def test_failed_gpfs_stage_output_cleaned_without_touching_assets(output, monkey
         path.write_text("keep unless explicitly selected output")
     # No stage receipt: this is precisely the partial-copy failure case.
     preview = cleanup.run(tier="both")
-    assert str(token) in {f["path"] for f in preview["files"]}
+    assert str(token) not in {f["path"] for f in preview["files"]}
     cleanup.run(tier="both", apply=True, writers_stopped=True)
-    assert not token.exists() and weight.exists() and foreign.exists()
+    assert token.exists() and weight.exists() and foreign.exists()
 
 
 def test_partial_figure_cleanup_invalidates_combined_reports(output):
@@ -159,3 +170,37 @@ def test_figure_records_pair_figures_with_notebook_reports(tmp_path):
     assert cleanup.classify(Path("general/0/manifests/a.json")) == "manifests"
     assert cleanup.phase_of(Path("B/B5/results/a.json")) == "B5"
     assert cleanup.figure_records(root, root / "general/0/results/a.pdf") is None
+
+
+def test_cleanup_preserves_signed_evidence_and_recoverable_stores(output):
+    import json
+
+    from decisionlift.platform.vsc import fresh_start
+
+    root = paths.outputs_dir()
+    proof = root / "B/B0/manifests/preflight_reviewed.json"
+    files = {
+        proof: "evidence",
+        proof.parent / "accepted/open_weight.json": json.dumps({"evidence": [{"path": "../" + proof.name}]}),
+        root / "general/0/manifests/before_extraction/accepted_demo.json": "{}",
+        root / "general/0/manifests/frozen_revision.json": "{}",
+        root / "B/B3/results/probe.sqlite3": "data",
+        root / "B/B3/results/probe.sqlite3-journal": "pending",
+    }
+    for path, data in files.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(data)
+    with pytest.raises(ValueError, match="Protected"):
+        fresh_start.run(delete=True)
+    cleanup.run(apply=True, writers_stopped=True)
+    assert all(p.read_text() == data for p, data in files.items())
+
+
+def test_workspace_is_never_a_maintenance_target(output, monkeypatch):
+    staging = paths.staging_root()
+    monkeypatch.setenv("VSC_SCRATCH_GPFS1", str(staging))
+    with pytest.raises(ValueError, match="Scratch"):
+        cleanup.plan()
+    monkeypatch.setenv("DECISIONLIFT_DURABLE_ROOT", str(staging.parent / "distinct"))
+    with pytest.raises(ValueError, match="durable"):
+        cleanup.plan()

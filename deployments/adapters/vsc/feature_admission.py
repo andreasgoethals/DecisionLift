@@ -29,6 +29,7 @@ from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.features.catalog import SELF_HOSTED
+from decisionlift.platform.vsc.accounting import diagnostic_tail
 from decisionlift.platform.vsc.experiment_zero import scheduler_state
 from decisionlift.platform.vsc.feature_campaign import capacity_rejection, plan
 from decisionlift.platform.vsc.freeze import check_if_present, runtime_pins
@@ -190,7 +191,7 @@ def submit_step(step, *, save, policy_sha256, datasets=None):
     except (subprocess.SubprocessError, OSError) as exc:
         diagnostic = {
             "error_type": type(exc).__name__,
-            **{k: str(getattr(exc, k, None) or "")[-4096:] for k in ("stdout", "stderr")},
+            **{k: diagnostic_tail(getattr(exc, k, None)) for k in ("stdout", "stderr")},
         }
         step["submission_diagnostics"] = diagnostic
         if isinstance(exc, subprocess.CalledProcessError) and capacity_rejection(

@@ -26,7 +26,7 @@ def within_tolerance(deviation, tolerance, design):
     Preserve the raw difference. An explicit zero tolerance still requires equality.
     """
     rule = design.get("parity_rule")
-    if "parity_rule" in design and rule != PARITY_RULE:
+    if rule is not None and rule != PARITY_RULE:
         raise ValueError(f"Unknown archive parity rule: {rule!r}")
     if not (0 <= deviation <= 1 and 0 <= tolerance <= 1):
         return False
@@ -135,10 +135,18 @@ def native_pilot_matches(report, extraction, tolerance):
     replay_batches.verify_receipt(report)
     planned = Counter(v for row in sample.values() for v in row["variants"])
     measured = Counter()
+    field_order_reached_model = False
     for row in report.get("counts", []):
-        if row.get("status") != "measured" or type(row.get("count")) is not int or row["count"] < 1:
+        # A field permutation that the native tokenizer sorts away is a valid
+        # observation. It is never counted as a measured delta by the export.
+        canonical = row.get("variant") == "field_order" and row.get("status") == "canonicalized_by_runtime"
+        if (row.get("status") != "measured" and not canonical) or type(row.get("count")) is not int or row["count"] < 1:
             return False
         measured[row["variant"]] += row["count"]
+        if row["variant"] == "field_order" and not canonical:
+            field_order_reached_model = True
+    if planned["field_order"] and not field_order_reached_model:
+        return False
     bridge = report.get("extraction_comparison") or {}
     difference = bridge.get("max_abs_difference")
     return (planned == measured and planned["original"] == len(sample)

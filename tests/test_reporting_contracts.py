@@ -270,10 +270,10 @@ def test_row_benefits_use_the_same_models_and_equal_dataset_weights():
 
 
 def test_a2_canonicalized_field_order_and_descriptive_jensen_are_distinguished():
-    import test_learner_scores as fx
     from matplotlib import pyplot as plt
 
     from study.notebook_views import critical_difference
+    from tests import test_learner_scores as fx
 
     values = fx.averaging_quality()
     rows = pd.DataFrame([{"dataset": d, "provider": p, "variant": "field_order",

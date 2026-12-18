@@ -24,6 +24,7 @@ from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, write_json
 from decisionlift.features.catalog import SELF_HOSTED
+from decisionlift.platform.vsc.accounting import diagnostic_tail
 from decisionlift.platform.vsc.experiment_zero import scheduler_state
 from decisionlift.platform.vsc.freeze import check_if_present, runtime_pins
 from decisionlift.platform.vsc.job_graph import SubmissionDeferred, advance
@@ -266,7 +267,7 @@ def run(*, execute=False, recover=False, reviewed_by=None, providers=None):
         except (subprocess.SubprocessError, OSError) as exc:
             step["submission_diagnostics"] = {
                 "error_type": type(exc).__name__,
-                **{key: str(getattr(exc, key, None) or "")[-4096:] for key in ("stdout", "stderr")},
+                **{key: diagnostic_tail(getattr(exc, key, None)) for key in ("stdout", "stderr")},
             }
             diagnostic = step["submission_diagnostics"]
             if isinstance(exc, subprocess.CalledProcessError) and capacity_rejection(

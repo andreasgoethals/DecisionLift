@@ -1,0 +1,70 @@
+/* Group A uses a consistent task palette and a separate, zero-centred scale for signed results. */
+#routes,.context-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+#routes button,.context-grid article{padding:10px 14px;text-align:left;border-radius:10px;border:1px solid var(--line);border-left:4px solid var(--tone,var(--blue));background:var(--bg)}
+#routes button:hover{background:color-mix(in srgb,var(--tone) 9%,var(--bg))}
+#routes b,.context-grid b{color:var(--tone,var(--blue));display:block}
+#routes small{display:block;color:var(--muted);margin-top:3px;font-size:12px;font-weight:450}
+#routes .direct{--tone:var(--blue)}#routes .robust{--tone:var(--teal)}#routes .geometry{--tone:var(--violet)}
+[data-key=binary_auc]{--metric:var(--teal)}[data-key=multiclass_auc]{--metric:var(--violet)}[data-key=regression_rho]{--metric:var(--orange)}
+#metric-strip{grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+#metric-strip button{min-width:0;padding:8px 10px}
+#metric-strip b{font-size:12px}
+#metric-strip small{font-size:11px}
+#metric-strip[hidden],#comparison-body[hidden],#comparison:has(#axis-plot:not([hidden])) :is(.board-note,.board + .guide),#panel-more{display:none}
+.axis-tools{align-items:center;gap:12px;margin:8px 0 14px}
+.axis-tools label{flex-shrink:0;display:flex;align-items:center;gap:8px}
+#axis-hint{flex:1;min-width:220px}
+.strip-row{display:grid;grid-template-columns:minmax(135px,24%) 1fr 88px;gap:20px;align-items:center;width:100%;padding:7px 10px;text-align:left;background:transparent;color:var(--fg);border:0;border-bottom:1px solid var(--line);border-radius:0;font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
+button.strip-row:hover{background:var(--panel);color:var(--ink)}
+.strip-row>span:first-child{overflow-wrap:anywhere;font-weight:550}
+.strip-row>:last-child{text-align:right}
+.axis-label{font-size:12px;color:var(--muted);background:var(--panel)}
+.axis-label span:nth-child(2){display:flex;justify-content:space-between}
+.lane{position:relative;display:block;height:1px;background:var(--line)}
+.lane i{position:absolute;display:block;background:var(--tone);top:0;transform:translate(-50%,-50%);border-radius:50%;width:9px;height:9px}
+.lane .bound{height:3px;border-radius:3px;transform:translateY(-50%);opacity:.7}
+.lane .zero{height:30px;width:1px;background:var(--muted);border-radius:0}
+.lane .dot{opacity:.68}
+.lane .point{outline:1px solid var(--bg)}
+#test-chart,#reference-band{margin-bottom:16px}
+#test-name{scroll-margin:20px}
+.task-dots{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;font-size:12px;margin:10px 0}
+#reference-band [aria-pressed=true],#presets button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--panel)}
+#duel-info .callout{font-weight:600;font-size:15px}
+#panel-table th button,#dataset-body th button{white-space:normal;max-width:145px;line-height:1.2}
+#panel-table th:not(:first-child){min-width:93px}
+#difference-body{max-height:none}
+#test-scope{font-size:12px;overflow-wrap:anywhere}
+.context-grid article{font-size:13px;line-height:1.5}
+@media(min-width:721px) and (max-width:1130px){#metric-strip{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:720px){
+ #routes{gap:4px;margin:7px 0}#routes button{padding:7px 6px;font-size:11px;border-left:0;border-top:3px solid var(--tone)}
+ #routes small{display:none}
+ .context-grid{grid-template-columns:1fr}
+ #metric-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #panel-more{display:block}
+ #panel-tools:not(.expanded){display:none}
+ #presets{display:flex;flex-flow:row nowrap;overflow:auto;scrollbar-width:thin;padding-bottom:8px}
+ #presets button{flex-shrink:0}
+ .strip-row{padding:8px 0;grid-template-columns:minmax(78px,32%) 1fr 61px;gap:10px;font-size:12px}
+ .axis-label{font-size:10px}
+ .lane .dot{width:7px;height:7px}
+ .axis-tools{gap:5px;margin:6px 0}
+ .axis-tools label{width:100%}.axis-tools select{flex:1}
+ #test-chart .guide,#panel-guide,#axis-hint{font-size:12px;line-height:1.4;margin:6px 0}
+ #patterns .heading{gap:6px}
+ #panel-detail{position:static}
+ #test-scope{font-size:11px}
+ #axis-plot .guide{margin-block:5px}
+}
+
+@media(max-width:720px){
+  .axis-tools label select#axis-view{width:100%;max-width:none;flex-basis:0}
+  .axis-tools label{flex:1 1 100%}
+  #routes button{font-size:11px;display:grid;place-items:center;min-height:44px}
+  .intro .stats{display:none}
+  #nav{display:flex;flex-flow:row nowrap;overflow-x:auto;min-width:0;max-width:100%}
+  #nav button{flex-shrink:0}
+  .intro{padding-block:10px}
+  #patterns #presets button[aria-pressed=true]{color:var(--bg);background:var(--accent)}
+}

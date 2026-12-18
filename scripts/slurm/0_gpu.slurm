@@ -16,5 +16,5 @@ export DECISIONLIFT_PHASE=0
 export DECISIONLIFT_CONDA_ENV="${1:?Usage: sbatch script.slurm ENV_PREFIX [PROJECT_ROOT]}"
 export DECISIONLIFT_STAGING_ROOT="${2:-${DECISIONLIFT_DURABLE_ROOT:-${DECISIONLIFT_PROJECT_ROOT:-${VSC_PROJECT_ROOT:-${DECISIONLIFT_PROJECT_ROOT:?Select the allocated durable PROJECT root}}}}}"
 source scripts/slurm/_activate_env.sh
-decisionlift_run python -m decisionlift.platform.vsc.preflight --gpu
+decisionlift_run "${DECISIONLIFT_MONITOR_PYTHON:?}" -m decisionlift.platform.vsc.monitor --host-step -- "${DECISIONLIFT_PYTHON:?}" -m decisionlift.platform.vsc.preflight --gpu
 echo 'GPU/import preflight finished; no model weights loaded and no modelling experiment run.'

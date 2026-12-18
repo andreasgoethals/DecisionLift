@@ -94,9 +94,12 @@ def source_snapshot():
                 for cell in notebook["cells"]
             ]
         )
-    git = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=False
-    )
+    try:
+        git = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=False
+        )
+    except FileNotFoundError as exc:
+        raise ValueError("Git is required to identify the checkout for execution") from exc
     release = _release_checkout()
     if release and git.stdout.strip() != release.name:
         raise ValueError("Execution checkout HEAD differs from its release name")
@@ -137,6 +140,11 @@ def check_if_present():
 
 
 def record(*, expected_file=None):
+    with file_lock(receipt_path().with_suffix(".lock"), timeout=60):
+        return _record(expected_file=expected_file)
+
+
+def _record(*, expected_file=None):
     current = source_snapshot()
     if expected_file is not None:
         expected = json.loads(expected_file.read_text(encoding="utf-8"))

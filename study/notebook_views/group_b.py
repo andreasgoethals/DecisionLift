@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import MaxNLocator
@@ -280,10 +281,11 @@ def model_rank_heatmap(per_dataset, summary, *, win_rates=None, profile=None, na
     ids, tasks, names = ordered_datasets(set(per_dataset.dataset_id))
     table = per_dataset.pivot_table(index="provider", columns="dataset_id", values="rank").reindex(
         index=order, columns=ids)
-    margins = 2 + (win_rates is not None and not win_rates.empty)
+    has_wins = win_rates is not None and not win_rates.empty and win_rates.model_id.eq("all").any()
     fig = plt.figure(figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.95 + 0.16 * len(order))),
                      layout="constrained")
-    grid = fig.add_gridspec(1, 1 + margins, width_ratios=[len(ids) * 0.2, 1.05, *([1.05] * (margins - 1))])
+    widths = [len(ids) * 0.2, 1.05] + ([1.05] if has_wins else [])
+    grid = fig.add_gridspec(1, len(widths), width_ratios=widths)
     ax = fig.add_subplot(grid[0])
     image = ax.imshow(table.to_numpy(float), cmap=plt.get_cmap(style.AGREEMENT_CMAP + "_r"),
                       vmin=1, vmax=len(order), aspect="auto")
@@ -315,7 +317,7 @@ def model_rank_heatmap(per_dataset, summary, *, win_rates=None, profile=None, na
     rank_ax.tick_params(axis="y", labelleft=False, length=0)
     rank_ax.tick_params(axis="x", labelsize=6.5)
     layout.light_grid(rank_ax)
-    if margins == 3:
+    if has_wins:
         win_ax = fig.add_subplot(grid[2], sharey=ax)
         w = win_rates[win_rates.model_id.eq("all")].assign(
             provider=lambda t: t.learner.str.split("/").str[2]).set_index("provider").reindex(order)
@@ -330,13 +332,13 @@ def model_rank_heatmap(per_dataset, summary, *, win_rates=None, profile=None, na
         win_ax.tick_params(axis="y", labelleft=False, length=0)
         win_ax.tick_params(axis="x", labelsize=6.5)
         layout.light_grid(win_ax)
-        if profile is not None and not profile.empty and "parameters_billion" in profile:
-            sizes = profile.drop_duplicates("provider").set_index("provider").parameters_billion.reindex(order)
-            right = win_ax.secondary_yaxis("right")
-            right.set_yticks(y, [f"{v:.3g}B" if np.isfinite(v) else "–" for v in sizes.astype(float)],
-                             fontsize=6.5)
-            right.tick_params(length=0)
-            right.spines["right"].set_visible(False)
+    has_sizes = profile is not None and not profile.empty and "parameters_billion" in profile
+    if has_sizes:
+        sizes = profile.drop_duplicates("provider").set_index("provider").parameters_billion.reindex(order)
+        right = (win_ax if has_wins else rank_ax).secondary_yaxis("right")
+        right.set_yticks(y, [f"{v:.3g}B" if np.isfinite(v) else "–" for v in sizes.astype(float)], fontsize=6.5)
+        right.tick_params(length=0)
+        right.spines["right"].set_visible(False)
     fig.legend(handles=style.family_handles(order, marker="o", size=4), loc="outside lower center",
                ncol=3, frameon=False, fontsize=7)
     yield fig, name, (
@@ -349,8 +351,8 @@ def model_rank_heatmap(per_dataset, summary, *, win_rates=None, profile=None, na
         "the median rank (open); the dotted line is the rank expected without differences"
         + ("; (c) fold-level win rate against the same predictor without text over dataset × "
            "predictor × fold cells, with a 95% interval from resampling datasets with all their folds"
-           if margins == 3 else "")
-        + ("; right margin: parameter count where verified (– not stated)." if profile is not None else "."))
+           if has_wins else "")
+        + ("; right margin: parameter count where verified (– not stated)." if has_sizes else "."))
 
 
 def view_contrast(contrasts, *, name, what, single_text=()):
@@ -596,13 +598,15 @@ def fold_win_rate_forest(win_rates, learners, *, name, what):
     handles = predictor_handles(models) + [Line2D([], [], ls="none", marker="D", ms=4,
                                                   color=style.PREDICTOR_INK, label="All predictors pooled")]
     fig.legend(handles=handles, loc="outside lower center", ncol=4, frameon=False, fontsize=7)
+    level = float(data.ci_level.drop_duplicates().item())
+    draws = int(data.bootstrap_resamples.drop_duplicates().item())
     cells = int(data.fold_cells.max())
     excluded = int(data.excluded_incomplete_cells.max())
     yield fig, name, (
         f"{what}: share of paired (dataset, outer fold) cells on which the arm's headline score exceeds "
         "the same predictor's no-text score (ties count as not won), per predictor and pooled over "
-        f"predictors (diamond; up to {cells} cells). Lines are 95% percentile intervals from resampling "
-        "datasets with all their folds (cluster bootstrap, 2,000 draws); folds are never resampled "
+        f"predictors (diamond, up to {cells} cells). Lines are {level:.1%} percentile intervals from resampling "
+        f"datasets with all their folds ({draws:,} bootstrap draws). Folds are never resampled "
         f"alone. Descriptive, no p-value; at most {excluded} incomplete cells were excluded.")
 
 
@@ -624,8 +628,15 @@ def model_by_predictor(gains, *, order=None, mode="both", name, what):
                              layout="constrained", squeeze=False, sharey=True)
     for k, (ax, family) in enumerate(zip(axes[0], families)):
         part = data[data.task_family.eq(family)]
-        table = part.pivot_table(index="provider", columns="model_id", values="raw_gain", aggfunc="mean")
-        table = table.reindex(index=order, columns=[m for m in PREDICTORS if m in table.columns])
+        cells = part[part.provider.isin(order) & part.model_id.isin(PREDICTORS) & np.isfinite(part.raw_gain)]
+        aligned = cells.pivot(index="dataset_id", columns=["provider", "model_id"], values="raw_gain")
+        grid = pd.MultiIndex.from_product([order, PREDICTORS], names=["provider", "model_id"])
+        aligned = aligned.reindex(columns=grid).dropna()
+        if aligned.empty:
+            ax.set_axis_off()
+            ax.text(.5, .5, "Waiting for a shared dataset panel", ha="center", va="center", transform=ax.transAxes)
+            continue
+        table = aligned.mean().unstack().reindex(index=order, columns=PREDICTORS)
         limit = float(np.nanmax(np.abs(table.to_numpy()))) or 1.0
         image = ax.imshow(table.to_numpy(), cmap=style.EFFECT_CMAP, vmin=-limit, vmax=limit, aspect="auto")
         ax.set_xticks(range(table.shape[1]), [style.PREDICTOR_LABELS.get(m, m) for m in table.columns],
@@ -634,7 +645,7 @@ def model_by_predictor(gains, *, order=None, mode="both", name, what):
         ax.tick_params(length=0)
         for spine in ax.spines.values():
             spine.set_visible(False)
-        _family_title(ax, family, int(part.dataset_id.nunique()), letter=LETTERS[k])
+        _family_title(ax, family, len(aligned), letter=LETTERS[k])
         bar = fig.colorbar(image, ax=ax, shrink=0.7, pad=0.02)
         bar.set_label(f"Equal-dataset mean {TASK_UNITS[family]}", fontsize=7)
         bar.ax.tick_params(labelsize=6.5)
@@ -642,7 +653,7 @@ def model_by_predictor(gains, *, order=None, mode="both", name, what):
         f"{what}: equal-dataset mean gain of each decision model's {mode.replace('_', '-')}-view features "
         "over the same predictor's no-text baseline, per predictor (columns), separately for "
         "classification (ROC-AUC/macro AUC) and regression (R²) with separate diverging colour scales "
-        "centred at zero (brown = loss, teal = gain). Rows follow the decision models' mean "
+        "centred at zero (brown = loss, teal = gain). Each panel uses only datasets shared by every cell. Rows follow the decision models' mean "
         "within-dataset rank; name colour gives the architecture family.")
 
 

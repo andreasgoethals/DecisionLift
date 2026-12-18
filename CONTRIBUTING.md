@@ -2,6 +2,16 @@
 
 DecisionLift accepts one versioned result per suite, evaluation, component and dataset. You can measure a new component without repeating earlier models. Keep the release's original splits, task definitions and comparison arms when submitting to an existing suite.
 
+Use your own fork and storage. The maintainer alone writes to the canonical branch, Dataset and Space. A submission never needs a project write token.
+
+## A contribution in five steps
+
+1. Choose a suite and pin its snapshot. Inspect the roster and available measurements.
+2. Register one stable component name and revision. Add the adapter and its tests in a code change if needed.
+3. Preview the missing cells. Complete the applicable qualification checks and run only the new measurements. Reuse matching feature blocks when evaluating a new predictor.
+4. Verify the records locally. Submit the score records in a separate pull request with reproduction instructions and a reference to the reviewable evidence. Keep credentials, inputs, weights and private logs out of the request.
+5. The maintainer checks ownership and evidence, records an independent review when applicable and rebuilds the [next snapshot](results/README.md#release-policy). Review and inclusion in a ranking are separate decisions.
+
 ## Register and preview
 
 An installed `decisionlift` carries the framework without this paper's `config/` or `study/`. A plug-in project needs only the API and the packaged suite. Define the component in a Python module using the contracts in [decisionlift.api](decisionlift/api.py). Export `MODEL` for a decision model, `EMBEDDER` for a frozen text encoder, `ENCODER` for a supervised encoder, `PREDICTOR` for a structured learner or `SYSTEM` for a native-text learner. A hosted provider supplies a `HOSTED_BACKEND` with its own client and guarded campaign. An empty argument list must run offline. Pin the model revision and identify the prepared inputs. Python callers can preview an evaluation with `decisionlift.api.plan`, rebuild summaries with `collect` and inspect the evidence with `verify`.
@@ -154,7 +164,27 @@ decisionlift collect --suite decisionlift-v1
 decisionlift report --suite decisionlift-v1 --site output/site
 ```
 
-The verifier checks evidence installed on the machine. The separate `--records-only` check can run on a public checkout with the compact records. Missing measurements stay visible as partial coverage and do not enter a complete-panel ranking. A verified paper utility requires separate review of the method's qualification, its scores and the reference scores. Each review applies to the exact record it names. The predictor matrix, rank agreement and per-dataset utility use the same reviewed evidence. A qualified method with complete coverage can show a provisional utility while its score awaits review. Partial submissions show dataset counts. New predictive records require a clean source commit and traceable outer-fold evidence. If the underlying data cannot be redistributed, have a maintainer verify the exact record against the original evidence. Otherwise the pull-request verifier can replay available evidence under `results/<suite>/artifacts/predictions/` with the original labels and folds installed. Re-execution plans record their sampling seed so another reviewer can reproduce the selected rows. For a result submission, send only your component's score records. Keep the local summary preview out of the pull request. CI rebuilds it for review. The maintainer incorporates the verified records and regenerates the canonical tables together in a release change. Submit adapter code separately. For later edits to an existing component, the maintainer must grant your numeric GitHub account ID access on the base branch. See [review and branch protection](results/README.md#review-and-branch-protection).
+Use `decisionlift verify --suite decisionlift-v1 --records-only` to check record structure without installing evidence. The full verifier needs the evidence on your machine. Predictive records need a clean source commit and traceable test folds. A maintainer can reproduce restricted evidence privately and attest to the exact record. Keep the originals available for that review.
+
+## Submit the files
+
+Fork the repository on GitHub and work on a branch of your fork. A private repository requires access and may restrict forks. If you already have write access, you can use a contributor branch in the repository. The example below assumes that `origin` is your fork, the adapter is already registered and the verified A1 records for `my_decider` are on disk.
+
+```sh
+git switch -c results-my-decider
+git add -- results/decisionlift-v1/A1/my_decider/*.json
+git diff --cached --name-only
+git commit -m "Submit A1 records for my_decider"
+git push -u origin results-my-decider
+```
+
+Stage each additional evaluation folder the same way. Inspect the staged paths before committing. Submit only the canonical score JSON files for your component. A cell lives at `results/<suite>/<evaluation>/<component>/<dataset>.json`. Keep generated summaries, inputs, features, weights and evidence outside the pull request.
+
+Open a pull request from that branch to the benchmark’s `main` branch. In the description give the suite and Dataset snapshot, component revision, command, coverage, known failures and how the reviewer can reproduce the evidence. Ask the maintainer for a grant to your numeric GitHub account ID before changing records for an existing component. Submit a new adapter in a separate code review.
+
+For a large evidence package, ask the maintainer which restricted archive to use. When sharing is allowed, upload to your own access-controlled Dataset and include the immutable commit, filenames, byte counts and SHA-256 hashes in the pull request. Arrange reviewer access separately. Keep restricted data with its original provider. If reviewers already have legitimate access, give the upstream IDs and exact reproduction commands. Do not send API keys, raw requests or local caches. A Hub upload on its own does not put a result on the board.
+
+The maintainer checks the evidence and regenerates the canonical tables for the [next release](results/README.md#release-policy). Partial coverage remains visible. Ranking requires complete coverage and independent review of qualification, scores and reference scores. A complete qualifying submission can display an unranked provisional utility while awaiting review. See [review and branch protection](results/README.md#review-and-branch-protection).
 
 Code changes follow the layout rules in [README.md](README.md#framework-and-study). Framework modules reach a cluster only through `decisionlift.core.platform` hooks. New platform behaviour adds a hook and implements it in `decisionlift/platform/local.py` and the platform module. Study code imports `decisionlift.api`. Extend the API, or justify a new entry in `STUDY_PUBLIC_MODULES`, instead of importing framework internals.
 

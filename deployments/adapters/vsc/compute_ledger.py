@@ -15,6 +15,7 @@ import re
 import shlex
 import subprocess
 from collections import defaultdict
+from datetime import date, timedelta
 from pathlib import Path
 
 FIELDS = ("JobIDRaw", "JobName", "State", "ElapsedRaw", "AllocTRES", "Partition", "Start",
@@ -31,7 +32,13 @@ STAGES = (
     ("decisionlift-tar-pca", "tar"),
     ("decisionlift-tar", "tar"),
     ("decisionlift-benchmark", "benchmark"),
-    ("decisionlift-A", "label_free_studies"),  # A0 pilots and A1-A3 exports (26-11-2026 onwards)
+    ("decisionlift-dispatch-", "infrastructure"),
+    ("decisionlift-scores-", "result_export"),
+    ("decisionlift-paired-", "result_export"),
+    ("decisionlift-b0-prepare-tar", "tar"),
+    ("decisionlift-b0-prepare-pca", "fold_pca"),
+    ("decisionlift-b0-prepare-probe", "label_trained_classifier"),
+    ("decisionlift-b0-", "qualification"),
     ("decisionlift-rq1", "label_free_studies"),  # Job names of Group A jobs before 26-11-2026.
     ("decisionlift-0b-replay", "label_free_studies"),
     ("decisionlift-exp0", "qualification"),
@@ -62,12 +69,23 @@ def stage_of(name: str) -> str | None:
         name = "decisionlift-" + name.partition("-")[2]
     if not name.startswith("decisionlift-"):
         return None
-    return next((stage for prefix, stage in STAGES if name.lower().startswith(prefix.lower())), "other")
+    if re.match(r"decisionlift-b[1-6](?:-|$)", name):
+        return "benchmark"
+    if re.match(r"decisionlift-a[0-3]?(?:-|$)", name):
+        return "label_free_studies"
+    if name == "decisionlift-b0":
+        return "qualification"
+    return next((stage for prefix, stage in STAGES if name.startswith(prefix)), "other")
 
 
 def _tres(value: str, key: str) -> int:
     match = re.search(rf"(?:^|,){re.escape(key)}=(\d+)", value or "")
-    return int(match.group(1)) if match else 0
+    if match:
+        return int(match.group(1))
+    # Some clusters report only typed resources. Never add them to the generic total.
+    if key == "gres/gpu":
+        return sum(map(int, re.findall(r"(?:^|,)gres/gpu:[^,=]+=(\d+)", value or "")))
+    return 0
 
 
 def _feature_job(submit_line: str) -> tuple[str | None, str | None]:
@@ -127,16 +145,33 @@ def summarize(rows: list[dict]) -> list[dict]:
             for (stage, model), values in sorted(totals.items())]
 
 
+def unique_jobs(rows: list[dict]) -> list[dict]:
+    """Slurm returns allocations that overlap both sides of a time boundary."""
+    unique = {}
+    for row in rows:
+        key = (row["cluster"], row["job_id"], row["start"])
+        if unique.setdefault(key, row) != row:
+            raise ValueError(f"Conflicting Slurm records for {key}")
+    return list(unique.values())
+
+
 def collect(since: str, clusters=("mindwell", "wice")) -> list[dict]:
+    """Bound each accounting query to 28 days, including on long campaigns."""
+    start = date.fromisoformat(since)
+    today = date.today()
     rows = []
-    for cluster in clusters:
-        text = subprocess.check_output(
-            ["sacct", f"--clusters={cluster}", "--allocations", "--noheader", "--parsable2",
-             f"--starttime={since}", "--format=" + ",".join(FIELDS)],
-            text=True, timeout=300,
-        )
-        rows += parse_sacct(text)
-    return rows
+    while start <= today:
+        stop = start + timedelta(days=28)
+        end = stop.isoformat() if stop <= today else "now"
+        for cluster in clusters:
+            text = subprocess.check_output(
+                ["sacct", f"--clusters={cluster}", "--allocations", "--noheader", "--parsable2",
+                 f"--starttime={start}", f"--endtime={end}", "--format=" + ",".join(FIELDS)],
+                text=True, timeout=300,
+            )
+            rows.extend(parse_sacct(text))
+        start = stop
+    return unique_jobs(rows)
 
 
 def main():

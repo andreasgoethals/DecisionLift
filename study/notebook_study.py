@@ -189,6 +189,48 @@ def _passing_profile_identities(folder, compatible):
     return evidence
 
 
+def recorded_campaign(*, cohort, plan):
+    """Report a reviewed frozen run without changing this checkout's admission."""
+    from decisionlift.api import digest, file_sha256, reviewed_acceptance
+
+    folder = paths.phase_path("B0", "manifests")
+    latest = folder / "accepted" / f"{cohort}.json"
+    if not latest.is_file():
+        return None
+    receipt = file_sha256(latest)
+    archive = latest.with_name(f"{cohort}-{receipt}.json")
+    if not archive.is_file() or file_sha256(archive) != receipt:
+        raise ValueError("Missing or changed archived B0 review")
+    body = reviewed_acceptance(archive, stage="B0", expected={"decision_cohort": cohort})
+    frozen = body.get("frozen", {})
+    if not frozen.get("frozen") or not frozen.get("git_head"):
+        raise ValueError("B0 review does not name a frozen revision")
+    profiles, contracts, preflight = set(), set(), 0
+    for item in body["evidence"]:
+        target = (archive.parent / item["path"]).resolve()
+        if target.parent != folder.resolve():
+            raise ValueError("A local B0 evidence file must be in the campaign manifests")
+        doc = json.loads(target.read_bytes())
+        if doc.get("status") == "predictor_contracts_passed_requires_full_fold_profile":
+            contracts.add(doc["model"])
+        elif doc.get("status") == "full_fold_profile_passed":
+            profiles.add(digest(doc["arm"]))
+        elif doc.get("status") == "preflight_passed":
+            preflight += 1
+        else:
+            raise ValueError("Unexpected report in the frozen B0 acceptance")
+    approved = set(body["qualified_predictors"])
+    if preflight != 1 or contracts != approved or len(body["evidence"]) != 1 + len(contracts) + len(profiles):
+        raise ValueError("B0 approval does not match the recorded evidence")
+    expected = {digest(arm) for arm in plan}
+    return {"revision": frozen["git_head"][:12], "review_sha256": receipt,
+            "verification_job": str(body["verification_job"]), "contracts": len(contracts),
+            "profiles": len(profiles), "expected_profiles": len(expected),
+            "matches_plan": bool(expected) and profiles == expected and not body.get("pending_qualification")
+                            and contracts == {a["model"] for a in plan},
+            "models": sorted(approved), "preflight": "passed"}
+
+
 def predictor_evidence(*, cohort=None, plan=None):
     from decisionlift.api import digest
     from decisionlift.evaluations.common.acceptance import evaluation_identity

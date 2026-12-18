@@ -126,7 +126,7 @@ def model_fingerprint(measures: pd.DataFrame):
                 Patch(facecolor=style.FAINT_COLOR, hatch=style.EXCLUDED_HATCH, edgecolor="white", label="not measured")]
     fig.legend(handles=handles, loc="outside lower center", ncol=4, fontsize=7, columnspacing=1.0,
                handletextpad=0.4, handlelength=1.1)
-    ax.set_title(f"Group A fingerprint of {n_rows} decision models (best mean quality first)", pad=34, fontsize=9)
+    ax.set_title(f"{n_rows} models ordered by direct answer quality", pad=34, fontsize=9)
     counts = {k: int(measures[f"n_{k}"].max()) for k in keys if f"n_{k}" in measures}
     a2 = [k for k in keys if synth.MEASURE_BLOCK[k] == "A2 robustness"]
     a2_models = int(measures[a2[0]].notna().sum()) if a2 else 0

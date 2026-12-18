@@ -155,16 +155,6 @@ def perplexity(client, payload):
     return Presentation(digest([ids]), len(ids), partial(_perplexity_predict, client, row), batch_row=row)
 
 
-def perplexity_batch(client, payloads, questions, counts, position, presentation):
-    rows = [{"state": canonical_json(p["state"]), "question": q} for p, q in zip(payloads, questions, strict=True)]
-    rows[position] = presentation.batch_row
-    if client.model.prepare(rows).input_tokens != sum(counts):
-        raise ValueError("Ordered-field batch token count differs from the native input")
-    vectors = client.model.predict(rows, batch_size=len(rows))
-    return [dict(answers={QUESTION_ID: client.decode(q, v)}, usage=dict(input_tokens=n, output_tokens=0),
-                 raw_probabilities=v) for q, n, v in zip(questions, counts, vectors, strict=True)]
-
-
 # -- Arena (KnowLine, Sieve) native units --------------------------------------------------------
 def arena_inputs(counter, payload, *, engine_render=False):
     require_nonempty_text(payload)

@@ -1,83 +1,105 @@
-// Only the checked summary tables supply values. Filters never refit or reweight a score.
+// The same table supports original units, fixed-reference scores and column ranks.
 const board = {key:"name", ascending:true};
 const byId = id => document.getElementById(id);
-function drawComparison() {
-  const container = byId("comparison-body");
-  container.replaceChildren();
-  const query = byId("find").value.toLowerCase().trim(), filter = byId("coverage").value;
-  const verified = new Map(D.leaderboard.map(r=>[r.component,r]));
-  const perAxis = new Map(D.behaviour.map(r=>[r.component+"|"+r.axis,r]));
-  const hasMeasure = c => Object.keys(MEASURES).some(k=>
-    Number.isFinite(MEASURES[k].values[c]) || Number.isFinite(perAxis.get(c+"|"+k)?.observed_value));
-  const all = COMPONENTS.filter(hasMeasure);
-  const columns = [
-    ["name","Decision model"], ["validity","Meaning ↑"], ["stability","Wording Δ ↓"],
-    ["calibration","Calibration error ↓"], ["cost","GPU s / 1k ↓"], ["utility","Utility ↑"]
-  ].filter(([key])=>key==="name" || MEASURES[key]);
-  const value = (c,k)=>k==="name" ? label(c) : MEASURES[k].values[c];
-  const rows = all.filter(c=>(label(c)+" "+c).toLowerCase().includes(query) &&
-    (filter==="all" || (filter==="utility" ? Number.isFinite(value(c,"utility")) :
-      perAxis.get(c+"|validity")?.status===filter)));
-  rows.sort((a,b)=>{
-    const av=value(a,board.key), bv=value(b,board.key);
-    if(board.key!=="name" && (!Number.isFinite(av)||!Number.isFinite(bv)))
-      return Number(Number.isFinite(bv))-Number(Number.isFinite(av)) || label(a).localeCompare(label(b));
-    const diff = board.key==="name" ? av.localeCompare(bv) : av-bv;
-    return (board.ascending ? diff : -diff) || label(a).localeCompare(label(b));
+function rankColumn(entries,lower) {
+  // Standard competition ranks (1, 2, 2, 4) using unrounded values, before filtering.
+  const sorted=entries.filter(([,v])=>Number.isFinite(v)).sort((a,b)=>(a[1]-b[1])*(lower?1:-1));
+  const places=new Map();
+  let place=0;
+  sorted.forEach(([id,value],i)=>{
+    if(!i||value!==sorted[i-1][1])place=i+1;
+    places.set(id,place);
   });
-  byId("match-count").textContent=rows.length+" of "+all.length+" measured models";
-  if (!rows.length) {note(container,"No measured models match these filters.");return;}
-  const table=html("table",undefined,container);
+  return places;
+}
+function toggleOrder(key,lower) {
+  board.ascending=board.key===key?!board.ascending:lower;
+  board.key=key;
+  drawComparison();
+  byId("comparison-body").querySelector("th:not([aria-sort=none])[aria-sort] button")?.focus({preventScroll:true});
+}
+function sortModels(rows,cols) {
+  const selector=byId("answer-sort"), items=[{key:"name",title:"Model",lower:true},...cols];
+  if(!items.some(x=>x.key===board.key)){board.key="name";board.ascending=true;}
+  selector.replaceChildren();
+  for(const item of items)for(const asc of [item.lower,!item.lower])
+    option("answer-sort",item.key+(asc?".asc":".desc"),item.title+(asc?" ↑":" ↓"));
+  selector.value=board.key+(board.ascending?".asc":".desc");
+  const sortCol=cols.find(d=>d.key===board.key);
+  rows.sort((a,b)=>{
+    const x=sortCol?.cell(a),y=sortCol?.cell(b);
+    const alpha=label(a).localeCompare(label(b));
+    if(sortCol && (!finite(x)||!finite(y)))return Number(finite(y))-Number(finite(x))||alpha;
+    return (board.ascending?1:-1)*(sortCol?x-y:alpha)||alpha;
+  });
+}
+function drawComparison(){
+  const target=byId("comparison-body");
+  target.replaceChildren();
+  const query=byId("find").value.toLowerCase().trim(), filter=byId("coverage").value;
+  const eligible=byId("model-access").value;
+  const all=COMPONENTS.filter(c=>Object.keys(MEASURES).some(k=>k!=="utility"&&
+    (finite(MEASURES[k].values[c])||finite(axes.get(c+"|"+k)?.observed_value)))||finite(answerRecords.get(c)?.a3_similarity));
+  const selected=all.filter(c=>(label(c)+" "+c+" "+board.search(c)).toLowerCase().includes(query)&&
+    (filter==="all"||(filter==="utility"?finite(MEASURES.utility.values[c]):axes.get(c+"|validity")?.status===filter))&&
+    (!eligible||modelIndex.get(c)?.access===eligible)&&board.refine(c));
+  if(answerView.value==="normalised"){scores.value="normalised";answerView.value="summary";}
+  if(!hasProfile)scores.value="raw";
+  if(!answerView.value||answerView.value==="summary"&&!useScale()||answerView.value==="geometry"&&!hasGeometry)answerView.value="overview";
+  const cols=answerColumns(all);
+  sortModels(selected,cols);
+  byId("match-count").textContent=selected.length+" of "+all.length+(all.length===1?" model":" models");
+  board.rows=selected.map(c=>{
+    const row=board.record(c,answerRecords.get(c));
+    row.view=byId("axis-view").value;
+    row.display_scale=isTable()?byId("score-scale").value:"raw";
+    if(isTable()&&useRanks())for(const col of cols)if(col.ranked)row["rank_"+col.source]=col.cell(c)??null;
+    return row;
+  });
+  board.onResults(selected);
+  byId("selection").disabled=!selected.length;
+  if(target.hidden)return;
+  if(!selected.length){note(target,"No models match these filters. Reset the filters to see all models.");return;}
+  const table=html("table",undefined,target);
+  table.classList.toggle("narrow-table",cols.length<=6);
   table.setAttribute("aria-label","Decision model comparison");
-  const tr=html("tr",undefined,html("thead",undefined,table));
-  const scales={};
-  for (const [k,title] of columns) {
-    const th=html("th",undefined,tr), btn=html("button",title,th);
-    th.setAttribute("aria-sort",board.key===k ? (board.ascending ? "ascending":"descending"):"none");
-    if (k!=="name") {
-      const m=MEASURES[k];
-      btn.title=m.name;
-      if(k==="cost" && D.cost_metric!=="gpu_seconds_per_1000_requests") btn.textContent=m.name;
-      const values=Object.values(m.values).filter(Number.isFinite);
-      scales[k]=[Math.min(0,...values), Math.max(k==="validity"?1:0,...values)];
-      btn.disabled=!m.has;
-    }
-    btn.onclick=()=>{
-      board.ascending=board.key===k ? !board.ascending : (k==="name"||MEASURES[k].better==="lower");
-      board.key=k;
-      drawComparison();
-      container.querySelector("th:not([aria-sort=none]) button")?.focus({preventScroll:true});
-    };
+  const head=html("thead",undefined,table);
+  const groups=html("tr",undefined,head,"group-head"),fields=html("tr",undefined,head);
+  function sortable(parent,key,title,lower,group,guide) {
+    const th=html("th",undefined,parent),btn=action(th,undefined,()=>toggleOrder(key,lower));
+    th.dataset.key=key;th.dataset.group=group;th.scope="col";
+    th.setAttribute("aria-sort",board.key===key?(board.ascending?"ascending":"descending"):"none");
+    const line=html("span",title,btn);
+    if(board.key===key)html("i",board.ascending?" ▲":" ▼",line);
+    if(guide)html("small",guide,btn);
+    return th;
   }
-  const tbody=html("tbody",undefined,table);
-  for (const c of rows) {
-    const row=html("tr",undefined,tbody);
-    for (const [k] of columns) {
-      const td=html("td",undefined,row);
-      if(k==="name"){
-        const link=html("button",undefined,td,"link");
-        html("span",undefined,link,"swatch").style.background=color(c);
-        link.append(document.createTextNode(label(c)));
-        link.onclick=()=>{pm.value=c;nav.querySelector('[data-view="profiles"]').click();};
-        continue;
-      }
-      const r=perAxis.get(c+"|"+k), v=value(c,k);
-      if(!Number.isFinite(v)) {
-        td.className="partial";
-        const pending = verified.get(c)?.score_review==="pending_review";
-        td.textContent=r?.status==="partial" ? "Partial · "+r.datasets+"/"+r.expected_datasets :
-          k==="utility" ? (pending?"In review":"Pending") : "–";
-        continue;
-      }
-      const cell=html("span",fmt(v,k==="cost"?1:k==="utility"?4:3),td,"cell"+(v<0?" loss":""));
-      const [lo,hi]=scales[k], bar=html("i",undefined,cell);
-      bar.style.left=(100*(Math.min(0,v)-lo)/(hi-lo||1))+"%";
-      bar.style.width=(100*Math.abs(v)/(hi-lo||1))+"%";
-      const info=k==="utility" ? verified.get(c):r;
-      if(info) td.title=(info.datasets??"–")+" datasets"+(Number.isFinite(info.ci_low)&&Number.isFinite(info.ci_high) ?
-        " · interval ["+fmt(info.ci_low)+", "+fmt(info.ci_high)+"]":"");
-    }
+  sortable(groups,"name","Decision model",true,"model","Pick two to compare").rowSpan=2;
+  for(const group of new Set(cols.map(col=>col.group))){
+    const th=html("th",undefined,groups);
+    th.scope="colgroup";th.colSpan=cols.filter(c=>c.group===group).length;th.dataset.group=group;
+    const g=answerGroups[group];
+    if(g.view)action(th,g.title,()=>scoreView(g.view)).title="Explore "+g.title;
+    else th.textContent=g.title;
   }
+  for(const col of cols){
+    const th=sortable(fields,col.key,col.title,col.lower,col.group,col.sub);
+    th.querySelector("button").title=col.info+" Click to sort.";
+  }
+  const body=html("tbody",undefined,table);
+  for(const c of selected){
+    const tr=html("tr",undefined,body),name=html("td",undefined,tr);
+    name.dataset.key="name";board.checkbox(name,c);
+    const link=action(name,undefined,()=>openProfile(c),"link");
+    html("span",undefined,link,"swatch").style.background=color(c);
+    link.append(document.createTextNode(label(c)));link.title=fullLabel(c)+" · open profile";
+    for(const col of cols)drawAnswerCell(html("td",undefined,tr),col,c);
+  }
+  pinBar();
 }
 byId("find").addEventListener("input",drawComparison);
 byId("coverage").addEventListener("change",drawComparison);
+byId("answer-sort").onchange=e=>{
+  const [key,direction]=e.target.value.split(".");
+  board.key=key;board.ascending=direction==="asc";drawComparison();
+};

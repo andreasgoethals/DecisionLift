@@ -12,7 +12,7 @@ nothing else and shows an explicit waiting state when it is absent.
 | B1 decision features | B/B1 | B1 |
 | B2 frozen embeddings and decision + embedding | B/B2 | B1, B2 |
 | B3 TAR and the label-trained classifier | B/B3 | B1, B3 |
-| B6 when decision features help | B/B6 | B1-B6 (+ Group A exports, row cohorts) |
+| B6 when decision features help | B/B6 | B1, B2, B3, B6 (+ Group A exports, row cohorts) |
 | B5 amount of labelled data | B/B5 | B5 |
 | B4 native-text systems | B/B4 | B1, B4 |
 """
@@ -120,6 +120,8 @@ def _fold_metrics(batch):
     phase, recipes, metrics, *_ = batch
     rows = []
     for recipe in recipes:
+        if type(recipe["outer_fold"]) is not int or recipe["outer_fold"] not in range(5):
+            raise ValueError("Stored outer fold is outside the registered five-fold protocol")
         records = completed_fold(recipe, phase)
         if records is None:
             continue
@@ -199,10 +201,10 @@ def collect_folds(phases, *, metrics=None, cohort=None, providers=None, workers=
     return frame.reset_index(drop=True)
 
 
-def coverage(folds, phases, *, cohort=None) -> pd.DataFrame:
+def coverage(folds, phases, *, cohort=None, plan=None) -> pd.DataFrame:
     """Planned versus complete (five-fold) comparison arms per phase and predictor."""
 
-    planned = pd.DataFrame([a for a in comparison_plan(cohort) if a["phase"] in phases])
+    planned = pd.DataFrame([a for a in comparison_plan(cohort) if a["phase"] in phases]) if plan is None else plan
     providers = planned.provider.dropna().unique()
     planned = planned.groupby(["phase", "model"]).size().rename("planned_arms").reset_index()
     planned = planned.rename(columns={"model": "model_id"})
@@ -384,7 +386,8 @@ def b6_tables(gains, head, *, roster, properties, redundancy, group_a, measured,
         dataset_model_associations=group_b.dataset_model_associations(
             gains, per_dataset, diagnostics=cfg["dataset_model"]["diagnostics"], roster=roster,
             n_permutations=mod["n_permutations"], n_boot=mod["n_boot"], seed=mod["seed"],
-            min_units=cfg["dataset_model"]["min_models_per_dataset"], unavailable=unavailable),
+            min_units=cfg["dataset_model"]["min_models_per_dataset"], min_datasets=mod["min_datasets"],
+            unavailable=unavailable),
         column_importance=group_b.text_column_importance(head),
         row_cohorts=row_cohort_cells(measured, roster=roster, headline_folds=head),
         lodo_predictions=predictions[predictions.contrast.eq(primary)].reset_index(drop=True),
@@ -415,7 +418,9 @@ def build_tables(study, folds, *, cohort=None) -> dict[str, pd.DataFrame]:
     roster = decision_roster(cohort)
     folds = folds[folds.provider.isna() | folds.provider.isin(roster)]
     head = group_b.headline(folds)
-    tables = {"coverage": coverage(folds, STUDIES[study]["phases"], cohort=cohort), "folds": folds}
+    phases = STUDIES[study]["phases"]
+    plan = pd.DataFrame([a for a in comparison_plan(cohort) if a["phase"] in phases])
+    tables = {"coverage": coverage(folds, phases, cohort=cohort, plan=plan), "folds": folds}
     if study == "B5":
         paired, gains = _gains(head, extra_keys=("training_size", "draw"))
         from decisionlift.evaluations.common import data_efficiency
@@ -436,9 +441,26 @@ def build_tables(study, folds, *, cohort=None) -> dict[str, pd.DataFrame]:
     paired, gains = _gains(head)
     if study == "B6":  # refit arms enter only the column importance
         gains = gains[gains.family.ne("without_text")].reset_index(drop=True)
+    summary_options["expected_datasets"] = int(plan.dataset_id.nunique())
     tables.update(dataset_gains=gains, summary=group_b.summarize(gains, **summary_options))
     medians = group_b.median_over_decision_models(gains, roster=roster)
-    gaps = group_b.roster_gaps(gains, roster=roster) if not gains.empty else pd.DataFrame()
+    if study == "B1" or study in REPRESENTATION_STUDIES:
+        from decisionlift.api import discover
+
+        tasks = {name: plugin.meta.task_type for name, plugin in discover("datasets").items()}
+        # A local study can supply a comparison plan for a dataset outside the catalogue.
+        for dataset, task in folds[["dataset_id", "task_type"]].drop_duplicates().itertuples(index=False, name=None):
+            if pd.isna(task) or tasks.setdefault(dataset, task) != task:
+                raise ValueError(f"Inconsistent task type for {dataset}")
+        planned = plan[plan.provider.isin(roster)].copy()
+        if "model_id" not in planned:
+            planned["model_id"] = planned["model"]
+        planned["task_type"] = planned.dataset_id.map(tasks)
+        if planned.task_type.isna().any():
+            raise ValueError("A planned dataset has no registered or measured task type")
+        planned["mode"] = [group_b.representation(a).rsplit("/", 1)[0] for a in planned.to_dict("records")]
+        planned = planned[planned["mode"].str.split("/").str[0].isin(group_b.DECISION_FAMILIES)]
+        gaps = group_b.roster_gaps(gains, roster=roster, planned=planned)
     if study == "B1":
         tables.update(median_gains=medians, median_summary=group_b.summarize(medians, **summary_options),
                       median_roster_gaps=gaps)

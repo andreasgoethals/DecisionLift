@@ -47,6 +47,10 @@ def _accounting(job_id, cluster):
 
 def _validate(step, evidence):
     command = step.get("command", [])
+    if command and command[0] == "env":
+        from decisionlift.platform.vsc.scheduling import recorded_sbatch
+
+        command = recorded_sbatch(command)
     if not command or PurePosixPath(command[0]).name != "sbatch":
         raise ValueError("Recorded step has no sbatch command")
     account = [part.split("=", 1)[1] for part in command if part.startswith("--account=")]

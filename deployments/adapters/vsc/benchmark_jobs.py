@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import shlex
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -465,15 +466,31 @@ def execute(path, expected, index, worker=None):
             raise SystemExit(1)
         return
     processes = []
+    stopping = False
+
+    def stop_workers(*_):
+        nonlocal stopping
+        stopping = True
+        for child in processes:
+            if child.poll() is None:
+                child.terminate()
+
+    previous = signal.signal(signal.SIGTERM, stop_workers)
     try:
         for w in range(workers):
+            if stopping:
+                raise SystemExit(128 + signal.SIGTERM)
             processes.append(subprocess.Popen(
                 [sys.executable, "-m", "decisionlift.platform.vsc.benchmark_jobs", "--run-manifest", str(path),
                  "--sha256", expected, "--index", str(index), "--worker", str(w)],
                 env=worker_environment(dict(os.environ), threads=threads, workers=workers, worker=w,
                                        gpu=body["gpu"], devices=task.get("gpus", 1)),
             ))
+            if stopping:  # TERM during Popen, before the child entered the list.
+                raise SystemExit(128 + signal.SIGTERM)
         codes = [p.wait() for p in processes]
+        if stopping:
+            raise SystemExit(128 + signal.SIGTERM)
     except BaseException:
         # A failed launch or interrupted wait must not leave a worker writing
         # after the publisher takes its final snapshot and releases the lease.
@@ -487,6 +504,8 @@ def execute(path, expected, index, worker=None):
                 process.kill()
                 process.wait()
         raise
+    finally:
+        signal.signal(signal.SIGTERM, previous)
     if any(codes):
         raise SystemExit(1)
 

@@ -17,3 +17,6 @@ def __getattr__(name: str):
     if name == "MAIN_PREDICTORS":
         return predictors
     return dict(zip(predictors, ("o", "s", "D", "^", "v", "P", "X")))
+
+FROZEN_ENCODERS = {"e5_small_v2": "E5-small-v2", "e5_large_v2": "E5-large-v2",
+                   "qwen3_embedding_0_6b": "Qwen3-Emb-0.6B"}

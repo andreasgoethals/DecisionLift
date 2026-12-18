@@ -16,8 +16,10 @@ from decisionlift.evaluations.common.records import (
 )
 
 
-def save(index):
+def save(index, *, settings=None):
     recipe = {"dataset_id": "fixture", "task_type": "regression", "outer_fold": index}
+    if settings is not None:
+        recipe["estimator_settings"] = settings
     values = pd.DataFrame(
         {"row_id": ["csv:1", "csv:4"], "y_true": [1.0, 2.0], "prediction": [1.1, 2.1]}
     )

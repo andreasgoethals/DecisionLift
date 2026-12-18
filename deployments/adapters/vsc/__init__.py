@@ -252,7 +252,10 @@ def allocation_limits(cluster="mindwell"):
 
 def job_origin() -> str:
     """The export origin recorded by a Mindwell job (`mindwell:<Slurm job ID>`)."""
-    return f"mindwell:{os.environ['SLURM_JOB_ID']}"
+    job = os.environ.get("SLURM_JOB_ID")
+    if not job:
+        raise RuntimeError("A VSC export requires a Slurm allocation and job ID")
+    return f"mindwell:{job}"
 
 
 def redact_paths(text: str) -> str:

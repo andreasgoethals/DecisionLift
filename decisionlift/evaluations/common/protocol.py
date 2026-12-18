@@ -170,6 +170,7 @@ def evaluate_cv(
     feature_set: str,
     allow_model_runs: bool = False,
     inner_folds: int = 3,
+    calibration_bins: int = 15,
     binary_threshold_policy: str = "inner_oof_f1",
     phase: str = "B1",
     synchronize=None,
@@ -276,6 +277,9 @@ def evaluate_cv(
         or any(type(i) is not int or not 0 <= i < len(specification["folds"]) for i in fold_numbers)
     ):
         raise ValueError("Invalid requested outer-fold subset")
+    from decisionlift.evaluations.common.cohorts import scientific_settings
+    from decisionlift.evaluations.common.predictions import matches_replay, resume_recipe
+
     recipe = {
         "schema": "resumable-cv-v1",
         "dataset_id": metadata.dataset_id,
@@ -296,6 +300,10 @@ def evaluate_cv(
         # Declared versions, not source checksums: a bump refuses earlier folds on resume.
         "protocol_versions": versions("B1/protocol"),
     }
+    # Archived prediction-metrics-v2 folds used exactly 15 bins. Keep their recipe
+    # stable, but never reuse them if a different diagnostic is requested.
+    if calibration_bins != 15 and metadata.task_type != "regression":
+        recipe["calibration_bins"] = calibration_bins
     # Stored with every record; commit and dirty flag are provenance, not resume identity.
     # A Group B arm outside B1 records its own experiment version beside the predictor's.
     run = run_identity("B1/protocol", *(estimator_settings.get("versions") or {}),
@@ -305,10 +313,11 @@ def evaluate_cv(
             continue
         fold_recipe = {**recipe, "outer_fold": number}
         # Fixed lock stripes bound filesystem entries independently of campaign size.
-        lock_slot = int(digest(fold_recipe)[:8], 16) % 256
+        lock_recipe = {**fold_recipe, "estimator_settings": scientific_settings(estimator_settings)}
+        lock_slot = int(digest(lock_recipe)[:8], 16) % 256
         if replay is not None:
             requested = replay["request_ids"]
-            if (replay["fold_recipe_id"] != digest(fold_recipe) or len(requested) != len(set(requested))
+            if (not matches_replay(fold_recipe, replay["fold_recipe_id"]) or len(requested) != len(set(requested))
                     or not set(requested) <= {row_ids[i] for i in fold["test"]}):
                 raise ValueError("Re-execution inputs or test rows differ from the published fold")
         lock = nullcontext() if replay is not None else file_lock(
@@ -316,14 +325,18 @@ def evaluate_cv(
             timeout=86400,
         )
         with lock:
-            reused = None if replay is not None else completed_fold(fold_recipe, phase)
+            if replay is None:
+                saved_recipe = resume_recipe(fold_recipe, phase)
+                reused = completed_fold(saved_recipe, phase)
+            else:
+                reused = None
             if reused is not None:
                 records.extend(reused)
                 if prediction_artifact is not None:
 
                     outer = next(r for r in reused if json.loads(r.read_text())["metadata"]["prediction_role"] == "outer_test")
                     _write_prediction_artifact(prediction_artifact, outer, metadata, phase,
-                                               model_id, number, positive, fold_recipe)
+                                               model_id, number, positive, saved_recipe)
                 continue
             attempt_id = uuid4().hex
             record_start = len(records)
@@ -468,6 +481,7 @@ def evaluate_cv(
                                 classes=classes,
                                 positive_class=positive,
                                 selected_threshold=threshold if tune_threshold else None,
+                                calibration_bins=calibration_bins,
                             )
                             for i in range(len(classes)):
                                 table[f"p_c{i:03d}"] = predictions[:, i]
@@ -487,6 +501,7 @@ def evaluate_cv(
                                 predictions,
                                 overlap,
                                 selected_threshold=threshold if tune_threshold else None,
+                                calibration_bins=calibration_bins,
                             )
                     identity = {**base, "prediction_role": role}
                     records.append(

@@ -29,16 +29,18 @@ from tests.test_b0_identity_bridge import (
     BRIDGE,
     BRIDGE_81D689F,
     EVALUATION_IDENTITY,
+    FROZEN_PROTOCOL,
     NATIVE_SYSTEMS,
     PAPER_PREDICTORS,
+    PROTOCOL_IDENTITY,
     REGISTERED_EXTENSIONS,
+    frozen_build,  # noqa: F401
 )
 
 CATALOGUE = ("xgboost", "random_forest", "extra_trees", "realmlp", "tabm", "tabdpt")
 #: Optional package imported by each catalogue builder (None: core evaluation extra).
 MODULES = {"xgboost": "xgboost", "random_forest": "sklearn", "extra_trees": "sklearn",
            "realmlp": "pytabkit", "tabm": "pytabkit", "tabdpt": "tabdpt"}
-PROTOCOL_IDENTITY = "645d1eae0c8220edca8691d291e840cec27f6c397e1cbb468ac94595bcd38e62"
 
 
 def _pyproject():
@@ -80,12 +82,14 @@ def test_catalogue_plugins_never_change_the_release_suite_or_identities():
     revisions = registry.component_revisions()
     for name, revision in document["release_identities"]["component_revisions"].items():
         assert revisions[name] == revision, name
-    # Both B0 bridges still match every study predictor identity.
+
+
+def test_catalogue_plugins_stay_out_of_both_frozen_bridges(frozen_build):  # noqa: F811
     import json
 
     for path in (BRIDGE, BRIDGE_81D689F):
         bridge = json.loads(path.read_text(encoding="utf-8"))
-        assert bridge["protocol_identity"] == PROTOCOL_IDENTITY
+        assert bridge["protocol_identity"] == FROZEN_PROTOCOL
         assert not set(CATALOGUE) & set(bridge["predictor_identities"])
         for model in REGISTERED_EXTENSIONS:
             assert bridge["predictor_identities"][model] == acceptance.predictor_identity(model), model

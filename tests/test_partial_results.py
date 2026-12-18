@@ -53,20 +53,32 @@ def test_comparison_includes_models_with_only_partial_observations():
     if not node:
         pytest.skip("Rendering this static site's comparison requires JavaScript")
     board = site.PAGE[site.PAGE.index("const board ="):].split('byId("find").addEventListener', 1)[0]
+    comparisons = site.PAGE[site.PAGE.index("const answerSpec="):].split("for(const [v,t]", 1)[0]
+    cells = site.PAGE[site.PAGE.index("function answerColumns("):].split("const routeData=", 1)[0]
     fixture = """
-const D = {leaderboard: [], behaviour: [
+const D = {leaderboard: [], cost:[], behaviour: [
   {component:"partial", axis:"validity", status:"partial", observed_value:.5, datasets:1, expected_datasets:2}]};
-const COMPONENTS = ["partial","absent"], MEASURES = {validity: {values:{}}};
-const output = [], ids = {};
-const document = {getElementById: k => ids[k] ??= {value:k==="coverage"?"partial":"", replaceChildren(){}},
+const COMPONENTS = ["partial","absent"], MEASURES = {validity: {has:false,values:{}}};
+const axes = new Map([["partial|validity",D.behaviour[0]]]);
+const finite=Number.isFinite, panels=[], distinct=x=>x, axisInfo={}, caption=String, matrixKeys=[];
+const ids={}, output=[], option=()=>{}, pinBar=()=>{};
+const element=()=>({querySelector:element,dataset:{},style:{},classList:{add(){},toggle(){}},setAttribute(){},append(){},replaceChildren(){}});
+const document = {getElementById: k => ids[k] ??= { ...element(), value:k==="coverage"?"partial":""},
   createTextNode: String};
-const label = String, color = String, html = () => ({style:{}, setAttribute(){}, append(){},
-  set textContent(t){output.push(t);}});
+const label=String, color=String, fullLabel=String, html=element;
+const action=(parent,text)=>{if(parent.dataset.key==="validity")output.push(text);return element();};
 """
-    driver = "\ndrawComparison(); console.log(JSON.stringify([ids['match-count'].textContent, output]));"
+    driver = comparisons + cells + """
+Object.assign(board,{search:()=>"",refine:()=>true,record:c=>({component:c}),onResults(){},checkbox(){}});
+drawComparison();
+console.log(JSON.stringify([ids['match-count'].textContent,board.rows,output]));
+"""
     result = subprocess.run([node, "-"], input=fixture + board + driver, capture_output=True,
                             encoding="utf-8", timeout=15, check=True)
-    assert json.loads(result.stdout) == ["1 of 1 measured models", ["Partial · 1/2"]]
+    count, models, shown = json.loads(result.stdout)
+    assert count == "1 of 1 model"
+    assert [row["component"] for row in models] == ["partial"]
+    assert shown == ["1/2"]
 
 
 def test_profile_reverses_real_intervals_and_preserves_missing_ones():
@@ -79,8 +91,8 @@ const MEASURES = {}, document = {getElementById: () => ({value:"b"})}, fmt = Str
 const D = {models: [], confidence_levels:{utility:.8}, model_differences: [
   {component_a:"a", component_b:"b", measure:"utility", difference:null, ci_low:null, ci_high:null},
   {component_a:"a", component_b:"b", measure:"utility", difference:1, ci_low:-2, ci_high:3}]};
-function sortableTable(parent, rows, columns) {
-  console.log(JSON.stringify(rows.map(r => [r.difference, r.low, r.high, columns[3].display(r)])));
+function profileDifferences(parent, rows) {
+  console.log(JSON.stringify(rows.map(r => [r.difference, r.low, r.high, r.interval])));
 }
 """
     out = subprocess.run([node, "-"], input=script + renderer + "\ndrawProfile();", encoding="utf-8",

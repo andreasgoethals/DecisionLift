@@ -8,6 +8,12 @@ _FINAL = frozenset({
 })
 
 
+def diagnostic_tail(value):
+    """TimeoutExpired can carry raw bytes even when subprocess text mode was requested."""
+    text = value.decode("utf-8", errors="replace") if isinstance(value, bytes) else str(value or "")
+    return text[-4096:]
+
+
 def terminal_state(value: str) -> str | None:
     """Keep unknown, truncated and potentially requeued allocations pending."""
     state = value.strip()

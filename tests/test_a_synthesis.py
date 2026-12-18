@@ -4,13 +4,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
-from group_a_fixtures import a1_tables, a2_tables, a3_tables
 
 from decisionlift.evaluations.A import group_a, model_properties
 from decisionlift.evaluations.A import synthesis as a_synthesis
 from decisionlift.reporting import style
 from study.notebook_views import a_synthesis as figures
 from study.notebook_views import model_map
+from tests.group_a_fixtures import a1_tables, a2_tables, a3_tables
 
 
 @pytest.fixture(scope="module")

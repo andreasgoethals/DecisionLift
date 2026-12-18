@@ -9,7 +9,8 @@ import sys
 from pathlib import Path
 
 import pytest
-from shell_support import bash_executable
+
+from tests.shell_support import bash_executable
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
     (0, b"", False),
 ])
 def test_git_bash_skip_recognizes_only_the_blocked_startup_probe(monkeypatch, code, error, denied):
-    from shell_support import _msys_access_denied
+    from tests.shell_support import _msys_access_denied
 
     def probe(argv, **kwargs):
         assert argv[1:] == ["--noprofile", "--norc", "-c", ":"]
@@ -349,7 +350,7 @@ def test_all_monitored_jobs_separate_host_monitor_from_workload_interpreter():
             assert call.lstrip().startswith(prefix)
             expected_flags = ("--host-step -- " if script.name in {
                 "B0_predictor.slurm", "B0_predictor_cpu.slurm", "benchmark_array.slurm",
-                "prepare_tar.slurm", "A0_robustness.slurm", "A2_robustness.slurm", "A2_meaning_swap.slurm",
+                "0_gpu.slurm", "prepare_tar.slurm", "A0_robustness.slurm", "A2_robustness.slurm", "A2_meaning_swap.slurm",
             } else "-- ")
             assert call.lstrip()[len(prefix):].startswith(expected_flags)
             model_env = ('"${decisionlift_host_model_env[@]}" ' if script.name in

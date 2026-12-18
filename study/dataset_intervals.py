@@ -128,11 +128,37 @@ def collect(experiment: str, cohort: str = COHORT) -> pd.DataFrame:
         rows.extend(body["rows"])
     table = pd.DataFrame(rows, columns=COLUMNS)
     if rows:
-        temporary = folder / "dataset_intervals.csv.partial"
-        table.to_csv(temporary, index=False)
-        temporary.replace(folder / "dataset_intervals.csv")
+        from decisionlift.api import atomic_output
+
+        with atomic_output(folder / "dataset_intervals.csv") as temporary:
+            table.to_csv(temporary, index=False)
     table.attrs["missing_datasets"] = missing
     return table
+
+
+def verified_intervals(experiment: str, receipt: dict, cohort: str = COHORT) -> pd.DataFrame:
+    """Read per-dataset receipts only for the exact export and default resampling plan."""
+    rows = []
+    sha = receipt.get("sha256")
+    if sha:
+        for path in sorted(output_dir(experiment, cohort).glob("*.json")):
+            body = json.loads(path.read_bytes())
+            key = identity(experiment, path.stem, sha, rules.RESAMPLES, rules.SEED)
+            if (body.get("identity") != key or body.get("export_sha256") != sha
+                    or body.get("complete") is not True):
+                continue
+            if (body.get("rules_version") != rules.VERSION or body.get("resamples") != rules.RESAMPLES
+                    or body.get("seed") != rules.SEED or body.get("experiment") != experiment
+                    or body.get("dataset") != path.stem or body.get("cohort") != cohort
+                    or not body.get("checks") or any(not item.get("equal") for item in body["checks"])
+                    or any(row["experiment"] != experiment or row["dataset"] != path.stem
+                           for row in body["rows"])):
+                raise ValueError(f"Inconsistent interval evidence for {experiment}/{path.stem}")
+            rows.extend(body["rows"])
+    result = pd.DataFrame(rows, columns=COLUMNS)
+    if result.duplicated(["kind", "provider", "dataset", "arm", "feature_set", "metric"]).any():
+        raise ValueError("Duplicate interval estimate")
+    return result
 
 
 def read_intervals(experiment: str, cohort: str = COHORT) -> pd.DataFrame:

@@ -301,7 +301,7 @@ const D = {models: [], behaviour: Object.keys(MEASURES).flatMap(axis => [
 const document = {getElementById: () => ({value:"a"})};
 const fmt = String, label = String, color = () => "", extent = a => [Math.min(...a), Math.max(...a)];
 const scale = (lo,hi) => {domains.push([lo,hi]); return x => x;};
-const note = () => {}, sortableTable = () => {};
+const note = () => {}, profileDifferences = () => {};
 const html = (tag, text) => {
   if (text) output.push(text);
   return {getBoundingClientRect: () => ({width: 350})};
@@ -420,17 +420,58 @@ def test_publisher_sources_match_the_reviewed_git_snapshot(directory, expected):
     assert result.hexdigest() == expected
 
 
+def test_decision3_keeps_all_nine_levels_and_rejects_collapsed_keys_before_cache():
+    from decisionlift.models.decision.runtimes.registry import ExtendedCounter
+
+    counter = object.__new__(ExtendedCounter)
+    counter.provider = "decision3"
+    counter.cache_db = None
+    counter.candidate = {"max_options": 9}
+    counter.tokenizer = SimpleNamespace(encode=lambda text, **kw: [len(text)])
+    counter.labels = []
+    counter.renderer = SimpleNamespace(render=lambda tok, state, question, labels: "|".join(question["criteria"]),
+                                       encode_split=lambda *args: ([], 1))
+    levels = [{"score": i, "meaning": str(i)} for i in range(-4, 5)]
+    payload = dict(state={"text": {"field": "sample"}},
+                   question=dict(kind="ordered_choice", text="Rate it", allowed_answers=levels))
+    prepared = counter.prepare(payload)
+    assert prepared["keys"] == [str(i) for i in range(9)]
+    assert prepared["ids"] == [len("-4|-3|-2|-1|0|1|2|3|4")]
+    counter.cache_db = object()
+    levels[-1]["meaning"] = levels[0]["meaning"]
+    with pytest.raises(ValueError, match="distinct description"):
+        counter.prepare(payload)
+
+
+def test_sieve_requires_observed_native_token_usage():
+    from decisionlift.models.decision.runtimes.arena import Runtime
+
+    runtime = object.__new__(Runtime)
+    runtime.provider, runtime.lengths = "sieve", []
+    request = dict(questions={"one": {}}, state={})
+    runtime.engine = lambda *args: ({}, None)
+    with pytest.raises(ValueError, match="native token counts"):
+        runtime.predict(request)
+
+    def engine(*args):
+        runtime.lengths.extend([4, 8])
+        return {}, None
+
+    runtime.engine = engine
+    assert runtime.predict(request)["usage"] == dict(input_tokens=8, output_tokens=0, total_forward_input_tokens=12)
+
+
 # Cache identities in these runtimes are stable across relocations. Separately guard
 # the implementation we reviewed. For numerical or prompt changes also version the
 # runtime identity before replacing the corresponding reviewed source hash here.
 @pytest.mark.parametrize(("filename", "expected"), [
-    ("arena.py", "69e49a13e0c928229e9a8596f5d012531bdd2b0445bdee983e02e599f308bed3"),
+    ("arena.py", "496fa68b273ca9b2ae73646d6afb6a490ef16ff8fe867da0f4c4813d31b672be"),
     ("extended.py", "da8b93393c43c348ebf1428c6bdf0f73fff73f810dd29e526fad85f7fc763901"),
     ("frontier.py", "6643d32030b587564882d139c020f5c207ff541bd4e41bb00fefe065e1c24a27"),
     ("glide.py", "a4b7686a9eb78122987cc352fd923bddd3305e50a1bf1eb9094f00fbecfd37f8"),
-    ("liquid_lfm3.py", "201d5ec08c6510bd560dede0536cb2b9302535da82b2ecb61e4f903867b43d02"),
+    ("liquid_lfm3.py", "f02a417a511dfc95e4f7fac262538c7bfa6bcfe4501aa26bd73c2d56a484ac1c"),
     ("open.py", "ec1a2a7ca0c1cdbdeabfdd2ca95d2c001d42a59afc176afb8fde684522c0c8be"),
-    ("registry.py", "7282108dae7c6d28a8edd172834c88ce2d4c6b46df03186ab459d34fce314558"),
+    ("registry.py", "4885b681e862259cc51eb84be82ad00603b486780131737915acbfc564881d1e"),
 ])
 def test_reviewed_decision_runtime_source(filename, expected):
     from decisionlift.core.provenance import source_hash

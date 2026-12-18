@@ -1,7 +1,6 @@
 """Headline utility of decision models, from score records only (configured per suite).
 
-The suite's `headline:` section (status `proposed_pending_owner_confirmation` until the owner
-confirms the aggregate) declares:
+The suite declares the following choices and their review status in `headline`.
 
 * the paired gain: a decision model's features added to the SAME predictor, against that
   predictor's `baseline_arm` (identical text-availability flags, no decision block), as a share
@@ -167,6 +166,36 @@ def primary_utility(gains: pd.DataFrame, strong: list[str], interval: dict) -> p
                      "ci_low": low, "ci_high": high, "datasets": int(per_dataset.notna().sum()),
                      "strong_predictors_used": ",".join(strong) if len(per_dataset) else ""})
     return pd.DataFrame(rows, columns=columns)
+
+
+def relative_panel(gains: pd.DataFrame, ranked, predictors) -> tuple[pd.DataFrame, pd.Series]:
+    """Secondary sensitivity check on one fixed, complete roster.
+
+    Rescale within each dataset and predictor. Missing, near-ceiling, tied or unequal
+    controls cannot define a range. A dataset enters the summary only when every
+    declared predictor has a range for all ranked models. No rounding before scaling.
+    """
+    frame = gains.assign(relative=np.nan)
+    roster = set(ranked)
+    predictors = list(dict.fromkeys(predictors))
+    empty = pd.Series(dtype=float, name="relative_score")
+    if len(roster) < 2 or not predictors or frame.empty:
+        return frame, empty
+    measured = frame[frame.component.isin(roster)]
+    for _, block in measured.groupby(["dataset", "predictor"], sort=False):
+        if (len(block) != len(roster) or set(block.component) != roster
+                or not np.isfinite(block[["baseline", "raw_gain", "gain"]].astype(float)).all().all()
+                or block.baseline.nunique() != 1):
+            continue
+        lo, hi = block.raw_gain.min(), block.raw_gain.max()
+        if hi > lo:
+            frame.loc[block.index, "relative"] = (block.raw_gain - lo) / (hi - lo)
+    rows = frame[frame.relative.notna() & frame.predictor.isin(predictors)]
+    if rows.empty:
+        return frame, empty
+    panel = rows.pivot(index=["component", "dataset"], columns="predictor", values="relative")
+    values = panel.reindex(columns=predictors).dropna().mean(axis=1)
+    return frame, values.groupby(level="component").mean().rename("relative_score")
 
 
 def predictor_matrix(gains: pd.DataFrame) -> pd.DataFrame:

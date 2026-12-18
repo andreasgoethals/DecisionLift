@@ -6,9 +6,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from test_cache_merge import cache, request, response
-from test_scratch_stage import marker
-from test_scratch_stage import roots as roots_fixture
 
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
@@ -16,6 +13,9 @@ from decisionlift.platform.vsc import job_graph
 from decisionlift.platform.vsc import scratch_capacity as cap
 from decisionlift.platform.vsc import scratch_stage as stage
 from decisionlift.platform.vsc.workspace_graph import add_releases
+from tests.test_cache_merge import cache, request, response
+from tests.test_scratch_stage import marker
+from tests.test_scratch_stage import roots as roots_fixture
 
 roots = roots_fixture
 
@@ -506,3 +506,22 @@ def test_nested_unpublished_store_blocks_retirement(tmp_path):
     with pytest.raises(ValueError, match="Unpublished working file"):
         retire_published_mutable(work)
     assert nested.is_file()
+
+
+def test_shared_preview_shows_retirement_and_conflict_preserves_copies(roots):
+    durable, work = roots
+    marker(durable, work)
+    receipt = work / stage.MARKER
+    receipt.write_text(json.dumps({**json.loads(receipt.read_bytes()), "shared_immutable_root": str(durable)}))
+    relative = Path("output/B/B1/results/check.json")
+    for folder, data in [(durable, b"old"), (work, b"replacement")]:
+        (folder / relative).parent.mkdir(parents=True, exist_ok=True)
+        (folder / relative).write_bytes(data)
+    preview = cap.release("intern")
+    assert preview["mutable_after_verified_publication"]["files"] == [relative.as_posix()]
+    assert preview["removable_bytes"] == len(b"replacement")
+    with pytest.raises(ValueError, match="conflicting publication"):
+        cap.release("intern", apply=True)
+    assert (work / relative).read_bytes() == b"replacement"
+    assert (durable / relative).read_bytes() == b"old"
+    assert json.loads(receipt.read_bytes())["status"] == "staged_requires_b200_contracts"

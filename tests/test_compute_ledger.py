@@ -47,3 +47,35 @@ def test_stage_mapping_prefers_specific_prefixes():
     assert stage_of("decisionlift-tar-pca") == "tar"
     assert stage_of("jevpfn-A1-outputs") == stage_of("decisionlift-A1-outputs") == "label_free_studies"
     assert stage_of("creditpfn-x") is None
+
+
+def test_live_phase_names_and_typed_gpu_resources():
+    for phase in range(1, 7):
+        assert stage_of(f"decisionlift-B{phase}-catboost") == "benchmark"
+    assert stage_of("jevpfn-B0-profiles-B1-linear") == "qualification"
+    assert stage_of("decisionlift-B0-prepare-probe") == "label_trained_classifier"
+    assert stage_of("decisionlift-scores-B2") == "result_export"
+    assert stage_of("decisionlift-audit") == stage_of("decisionlift-B11") == "other"
+    sample = SAMPLE.splitlines()[0]
+    for resources in ("gres/gpu:b200=1", "gres/gpu=1,gres/gpu:b200=1"):
+        assert parse_sacct(sample.replace("gres/gpu=1", resources))[0]["gpus"] == 1
+
+
+def test_long_campaign_uses_bounded_windows_and_counts_boundary_jobs_once(monkeypatch):
+    from datetime import date, timedelta
+
+    from decisionlift.platform.vsc import compute_ledger
+
+    calls = []
+
+    def accounting(cmd, **kwargs):
+        calls.append(cmd)
+        return SAMPLE
+
+    monkeypatch.setattr(compute_ledger.subprocess, "check_output", accounting)
+    since = date.today() - timedelta(days=61)
+    assert compute_ledger.collect(str(since), clusters=("mindwell",)) == parse_sacct(SAMPLE)
+    assert len(calls) == 3
+    assert f"--endtime={since + timedelta(days=28)}" in calls[0]
+    assert f"--starttime={since + timedelta(days=28)}" in calls[1]
+    assert "--endtime=now" in calls[2]

@@ -73,6 +73,8 @@ def burden_figures(table):
     if table.empty or "seconds.fit" not in table or "columns.representation" not in table:
         return
     table = table.dropna(subset=["seconds.fit", "columns.representation"])
+    table = table[table["columns.representation"].gt(0) & table["seconds.fit"].ge(0)]
+    log_time = table["seconds.fit"].gt(0).all()
     models = [m for m in style.PREDICTOR_LABELS if m in set(table.model_id)]
     if not models:
         return
@@ -86,7 +88,7 @@ def burden_figures(table):
             ax.scatter(part["columns.representation"], part["seconds.fit"], s=8, alpha=0.5,
                        linewidths=0, color=style.FAMILY_COLORS[phase])
         ax.set_xscale("log")
-        if group["seconds.fit"].gt(0).all():
+        if log_time:
             ax.set_yscale("log")
         ax.set_title(style.PREDICTOR_LABELS[model], fontsize=8)
         layout.light_grid(ax, axis="both")
@@ -95,12 +97,12 @@ def burden_figures(table):
     for ax in axes[-1]:
         ax.set_xlabel("input columns (log)", fontsize=7)
     for ax in axes[:, 0]:
-        ax.set_ylabel("fit time (s, log)", fontsize=7)
+        ax.set_ylabel("fit time (s, log)" if log_time else "fit time (s)", fontsize=7)
     names = {"B1": "Decision features", "B2": "Frozen embedding",
-             "B3": "Supervised TAR", "B4": "Native text"}
+             "B3": "Supervised TAR", "B4": "Native text", "B5": "Training size", "B6": "Column refits"}
     handles = [Line2D([], [], linestyle="none", marker="o", markersize=4, color=c, label=names[p])
                for p, c in style.FAMILY_COLORS.items() if p in set(table.phase)]
-    fig.legend(handles=handles, loc="outside upper center", ncols=len(handles), fontsize=7,
+    fig.legend(handles=handles, loc="outside upper center", ncols=min(3, len(handles)), fontsize=7,
                frameon=False)
     yield fig, "fit_burden", (
         "Mean outer-fold fit time against the number of input columns after representation and "

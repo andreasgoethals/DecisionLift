@@ -344,6 +344,12 @@ class ExtendedCounter:
 
     def _prepared(self, serialized):
         payload = json.loads(serialized)
+        if self.provider == "decision3" and payload["question"]["kind"] == "ordered_choice":
+            # The renderer uses description strings as keys. Reject a collapsed
+            # scale even when an old prepared-token entry exists.
+            descriptions = semantic_question(payload["question"])["criteria"]
+            if any(not isinstance(d, str) or not d.strip() for d in descriptions) or len(set(descriptions)) != len(descriptions):
+                raise ValueError("Decision3 requires a distinct description for every score level")
         if self.cache_db is not None:
             key = digest(payload)
             row = self.cache_db.execute(

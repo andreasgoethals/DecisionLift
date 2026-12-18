@@ -187,7 +187,7 @@ def confirmatory_tests(datasets, plan):
                 "holm_family_size": len(plan["contrasts"]),
             }
         )
-    order = np.argsort([r["p_raw"] for r in results])
+    order = np.argsort([r["p_raw"] for r in results], kind="stable")
     adjusted = 0.0
     for rank, index in enumerate(order):
         adjusted = min(1.0, max(adjusted, results[index]["p_raw"] * (len(results) - rank)))
@@ -329,7 +329,7 @@ def bayesian_signed_rank(differences, rope, *, prior_strength=0.5, samples=50_00
 
 
 def compare_learners(scores, *, higher_is_better, control=None, rope, alpha=0.05, pairwise=True,
-                     comparisons=None):
+                     comparisons=None, seed=0):
     """Full multi-learner report on per-dataset scores (columns dataset_id, learner, score).
 
     Returns the omnibus test and one row per pairwise comparison (with `control`, only
@@ -366,7 +366,7 @@ def compare_learners(scores, *, higher_is_better, control=None, rope, alpha=0.05
     rows = []
     for first, second in pairs if pairwise else ():
         differences = (matrix[first] - matrix[second]).to_numpy()
-        bayes = bayesian_signed_rank(differences, rope)
+        bayes = bayesian_signed_rank(differences, rope, seed=seed)
         rows.append({
             "learner": first,
             "versus": second,
@@ -494,7 +494,7 @@ def pooled_confirmatory_tests(pooled, plan, *, datasets=None):
             "zero_method": "wilcox",
         }
         if rope.get(score) is not None:
-            bayes = bayesian_signed_rank(differences, float(rope[score]))
+            bayes = bayesian_signed_rank(differences, float(rope[score]), seed=plan.get("seed", 0))
             row |= {f"bayes_{k}": bayes[k] for k in ("p_worse", "p_equivalent", "p_better", "rope")}
         results.append(row)
     if standard:

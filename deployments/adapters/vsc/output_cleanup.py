@@ -23,7 +23,8 @@ from decisionlift.core.utils import paths, structure
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import write_json
 from decisionlift.platform.vsc.fresh_start import output_roots, validate_deletion_tree
-from decisionlift.platform.vsc.maintenance import reject_links, require_idle_vsc
+from decisionlift.platform.vsc.maintenance import evidence_names, reject_links, require_idle_vsc
+from decisionlift.platform.vsc.maintenance import protected_output as protected
 
 KINDS = ("logs", "manifests", "results", "figures", "reports", "transfers")
 #: Generated aggregate documents: current names and previous names.
@@ -38,23 +39,8 @@ def selected_roots(tier="auto"):
         raise ValueError("Run --tier local on the laptop, not on VSC")
     roots = output_roots(local=local)
     selected = {k: v for k, v in roots.items() if tier in {"auto", "both", "local"} or k.lower() == tier}
-    if not local and tier in {"auto", "both", "project"}:
-        scratch = os.environ.get("VSC_SCRATCH_GPFS1")
-        if scratch:
-            from decisionlift.platform.vsc.containers import RUNTIMES
-            from decisionlift.platform.vsc.scratch_stage import MARKER
-
-            base = reject_links(Path(scratch) / "decisionlift-work")
-            for marker in sorted(base.glob(f"*/DecisionLift/{MARKER}")):
-                root = reject_links(marker.parent)
-                selected["GPFS_" + root.parent.name] = root / paths.OUTPUT_DIR_NAME
-            # A failed initial stage can copy token output before writing its marker.
-            # Include only named project runtime workspaces, never arbitrary scratch.
-            for runtime in RUNTIMES:
-                root = base / runtime / paths.PROJECT_NAME
-                output = root / paths.OUTPUT_DIR_NAME
-                if output.exists():
-                    selected["GPFS_" + runtime] = reject_links(output)
+    # Scratch may be the only copy after interrupted publication. Only
+    # scratch_capacity.release owns its retirement, including the lease check.
     return selected
 
 
@@ -65,7 +51,7 @@ def classify(relative):
         return "reports"
     if parts[0] in KINDS:
         return parts[0]
-    # `<group>/<folder>/<kind>/...` (groups general, A, B and C).
+    # `<group>/<folder>/<kind>/...` in the registered groups.
     offset = 2 if parts[0] in structure.ALL_GROUPS else 1
     return parts[offset] if len(parts) > offset and parts[offset] in KINDS else "other"
 
@@ -100,19 +86,21 @@ def plan(*, tier="auto", phases=(), kinds=(), pattern="*", older_than_days=None,
         targets += [(label, root.parent / "archived_output_JEVPFN") for label, root in roots.items()]
     cutoff = None if older_than_days is None else time.time() - older_than_days * 86400
     files = []
+    evidence = set()
+    for _, root in targets:
+        validate_deletion_tree(root)
+    # A DATA receipt may refer to a PROJECT file (and conversely).
+    receipt_roots = set(selected_roots("auto").values())
+    receipt_roots.update(path.parent / "archived_output_JEVPFN" for path in tuple(receipt_roots))
+    for root in receipt_roots:
+        if root.exists():
+            evidence.update(evidence_names(reject_links(root)))
     for label, root in targets:
-        validate_deletion_tree(root)  # Validate every tier before applying any change.
         for file in sorted(root.rglob("*")) if root.exists() else ():
             if not file.is_file():
                 continue
             relative = file.relative_to(root)
-            # Shared PROJECT and laptop copies include durable, expensive inputs alongside
-            # generated results. GPFS_<runtime> entries are disposable staging mirrors.
-            if not label.startswith("GPFS_") and any(
-                left == "results" and right in {"tar", "tar_pca",
-                                                "supervised_probe", "pca", "token_audit", "hosted_ledgers"}
-                for left, right in zip(relative.parts, relative.parts[1:])
-            ):
+            if protected(relative, evidence):
                 continue
             if selected and phase_of(relative) not in selected:
                 continue
@@ -131,7 +119,8 @@ def plan(*, tier="auto", phases=(), kinds=(), pattern="*", older_than_days=None,
             record = figure_records(root, file) if file.suffix == ".pdf" else None
             if record is not None:
                 report_file = record[1]
-                if report_file.is_file() and str(report_file) not in known:
+                if (report_file.is_file() and str(report_file) not in known
+                        and not protected(report_file.relative_to(root), evidence)):
                     files.append({"tier": label, "path": str(report_file), "bytes": report_file.stat().st_size,
                                   "reason": "invalidate notebook report describing removed figures"})
                     known.add(str(report_file))
@@ -142,7 +131,8 @@ def plan(*, tier="auto", phases=(), kinds=(), pattern="*", older_than_days=None,
         known = {f["path"] for f in files}
         for label, root in targets:
             for file in root.rglob("*.md") if root.exists() else ():
-                if file.name in REPORT_NAMES and str(file) not in known:
+                if (file.name in REPORT_NAMES and str(file) not in known
+                        and not protected(file.relative_to(root), evidence)):
                     files.append({"tier": label, "path": str(file), "bytes": file.stat().st_size,
                                   "reason": "invalidate aggregate after partial cleanup"})
     return roots, targets, files
@@ -229,8 +219,8 @@ def run(*, apply=False, writers_stopped=False, **selection):
             preserve_smoke_state()
         for entry in files:
             file = Path(entry["path"])
-            if not any(file.is_relative_to(root) for _, root in targets):
-                raise ValueError("Cleanup target escaped output")
+            if not any(file.is_relative_to(root) and not protected(file.relative_to(root)) for _, root in targets):
+                raise ValueError("Cleanup target escaped generated output")
             remove_file(file)
         for manifest, entries in updates.items():
             write_json(manifest, entries)
@@ -239,7 +229,7 @@ def run(*, apply=False, writers_stopped=False, **selection):
             for directory, _, _ in os.walk(root, topdown=False, followlinks=False):
                 folder = Path(directory)
                 reject_links(folder)
-                if folder != root and not any(folder.iterdir()):
+                if folder != root and not protected(folder.relative_to(root)) and not any(folder.iterdir()):
                     if os.name == "nt":
                         folder.chmod(folder.stat().st_mode | stat.S_IWRITE)
                     folder.rmdir()

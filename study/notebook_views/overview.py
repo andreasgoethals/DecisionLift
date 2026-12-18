@@ -91,7 +91,7 @@ def study_at_a_glance(table):
            "comparison set. " if normalized else "")
         + "Right: raw gains within each task family (binary and multiclass ROC-AUC; regression R²), "
         "never averaged across families. Decision rows use the per-dataset median over the selected decision "
-        "models; the Strands row is the prespecified LoRA + head cell, not a selected best arm."
+        "models."
     )
 
 

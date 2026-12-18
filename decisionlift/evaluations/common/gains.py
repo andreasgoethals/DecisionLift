@@ -214,19 +214,25 @@ def median_over_decision_models(gains: pd.DataFrame, *, roster) -> pd.DataFrame:
     return out.drop(columns="mode").reset_index(drop=True)
 
 
-def roster_gaps(gains: pd.DataFrame, *, roster) -> pd.DataFrame:
-    """Dataset x predictor x decision mode cells whose median lacks configured models, by name."""
+def roster_gaps(gains: pd.DataFrame, *, roster, planned=None) -> pd.DataFrame:
+    """Name missing providers even when a whole planned cell lacks a paired gain."""
+    keys = ["dataset_id", "task_type", "model_id", "mode"]
+    columns = [*keys, "decision_models", "missing_decision_models"]
     data = _decision_modes(gains)
-    columns = ["dataset_id", "task_type", "model_id", "mode", "decision_models",
-               "missing_decision_models"]
-    if data.empty:
-        return pd.DataFrame(columns=columns)
+    observed = {} if data.empty else {
+        key: set(group.provider) & set(roster)
+        for key, group in data.groupby(keys, observed=True)
+    }
+    cells = set(observed)
+    if planned is not None:
+        if planned[keys].isna().any().any():
+            raise ValueError("A planned decision comparison has an incomplete identity")
+        cells.update(planned[keys].itertuples(index=False, name=None))
     rows = []
-    for key, group in data.groupby(["dataset_id", "task_type", "model_id", "mode"], sort=True):
-        missing = sorted(set(roster) - set(group.provider))
-        if missing:
-            rows += [dict(zip(columns[:4], key), decision_models=int(group.provider.nunique()),
-                          missing_decision_models=name) for name in missing]
+    for key in sorted(cells):
+        present = observed.get(key, set())
+        for name in sorted(set(roster) - present):
+            rows.append(dict(zip(keys, key), decision_models=len(present), missing_decision_models=name))
     return pd.DataFrame(rows, columns=columns)
 
 
@@ -237,28 +243,34 @@ def _bootstrap_mean(values, rng, n_boot, statistic=np.mean):
 
 
 def summarize(gains: pd.DataFrame, *, keys=("model_id", "representation"), n_boot=N_BOOT,
-              seed=SEED, tie=TIE_TOLERANCE) -> pd.DataFrame:
+              seed=SEED, tie=TIE_TOLERANCE, expected_datasets=None) -> pd.DataFrame:
     """Equal-dataset means and medians with dataset-bootstrap 95% intervals, and win/tie/loss counts."""
     if gains.empty:
         return pd.DataFrame()
+    from decisionlift.results.metrics import near_ceiling
+
     rows = []
     for key, group in gains.groupby(list(keys), sort=True):
         # Shared resampling indices across comparably ordered panels. Neither the order
         # of the surrounding groups nor the presence of other arms changes this interval.
         if "dataset_id" in group:
             group = group.sort_values("dataset_id", kind="stable")
-        rng = np.random.default_rng(seed)
         raw, share = group.raw_gain.to_numpy(float), group.headroom_share.to_numpy(float)
+        ceiling = int(near_ceiling(group.baseline).sum()) if "baseline" in group else 0
+        count = int(group.dataset_id.nunique()) if "dataset_id" in group else len(group)
         raw = raw[np.isfinite(raw)]
         share = share[np.isfinite(share)]
         same_units = group.task_type.map(task_family).nunique() == 1
-        low, high = _bootstrap_mean(raw, rng, n_boot) if same_units else (np.nan, np.nan)
-        share_low, share_high = _bootstrap_mean(share, rng, n_boot)
+        low, high = _bootstrap_mean(raw, seed, n_boot) if same_units else (np.nan, np.nan)
+        share_low, share_high = _bootstrap_mean(share, seed, n_boot)
         # The median sits next to the mean: a near-perfect baseline makes the headroom share
         # very large on one dataset, which moves the mean but not the median.
-        median_low, median_high = _bootstrap_mean(share, rng, n_boot, np.median)
+        median_low, median_high = _bootstrap_mean(share, seed, n_boot, np.median)
         rows.append(dict(zip(keys, key if isinstance(key, tuple) else (key,))) | dict(
-            datasets=len(group), raw_gain_datasets=len(raw), headroom_datasets=len(share),
+            datasets=count, expected_datasets=expected_datasets, raw_gain_datasets=len(raw), headroom_datasets=len(share),
+            eligible_headroom_datasets=count - ceiling,
+            complete_panel=(count == len(group) == len(raw) and len(share) == count - ceiling
+                            and (expected_datasets is None or count == expected_datasets)),
             mean_raw_gain=float(raw.mean()) if same_units and raw.size else np.nan, raw_ci_low=low, raw_ci_high=high,
             mean_headroom_share=float(share.mean()) if share.size else np.nan, share_ci_low=share_low,
             share_ci_high=share_high, median_headroom_share=float(np.median(share)) if share.size else np.nan,
@@ -843,7 +855,7 @@ def model_relations(usefulness: pd.DataFrame, diagnostics: pd.DataFrame, *, deci
 
 def dataset_model_associations(gains: pd.DataFrame, dataset_diagnostics: pd.DataFrame, *, diagnostics,
                                roster, outcome="headroom_share", n_permutations=5000, n_boot=2000,
-                               seed=SEED, min_units=5, unavailable=None) -> pd.DataFrame:
+                               seed=SEED, min_units=5, min_datasets=5, unavailable=None) -> pd.DataFrame:
     """Per predictor and dataset x model diagnostic: does the decision model whose both-view
     gain is larger on a dataset also differ on the diagnostic there?
 
@@ -879,7 +891,7 @@ def dataset_model_associations(gains: pd.DataFrame, dataset_diagnostics: pd.Data
             within = [(x, y) for x, y in blocks if len(x) >= min_units and np.ptp(x) > 0 and np.ptp(y) > 0]
             row.update(datasets=len(within), cells=len(pair))
             rng = np.random.default_rng(seed)
-            if len(within) >= min_units:
+            if len(within) >= min_datasets:
                 rhos = np.array([spearman_rows(x, y)[0] for x, y in within])
                 observed = float(rhos.mean())
                 draws = rng.integers(0, len(rhos), (n_boot, len(rhos)))

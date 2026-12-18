@@ -11,14 +11,13 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import pandas as pd
 
-from decisionlift.core.utils.files import atomic_replace
+from decisionlift.core.utils.files import atomic_output
 from decisionlift.core.utils.serialization import digest, file_sha256
 
 #: Well under the 200 MB transfer target; a larger export is refused, not truncated.
@@ -78,8 +77,7 @@ def write_export(target, tables: dict[str, pd.DataFrame], *, schema: str, identi
 
     target = Path(target)
     target.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=target.parent) as work:
-        candidate = Path(work) / target.name
+    with atomic_output(target, suffix=".zip") as candidate:
         with ZipFile(candidate, "w", compression=ZIP_DEFLATED) as out:
             hashes = {}
             for name, frame in tables.items():
@@ -93,7 +91,6 @@ def write_export(target, tables: dict[str, pd.DataFrame], *, schema: str, identi
         if candidate.stat().st_size > max_bytes:
             raise ValueError(f"{target.name} is {candidate.stat().st_size:,} bytes; the limit is {max_bytes:,}")
         read_export(candidate, schema=schema, tables=tuple(tables))
-        atomic_replace(candidate, target)
     return target
 
 

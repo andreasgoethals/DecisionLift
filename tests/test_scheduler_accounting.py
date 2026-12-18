@@ -17,7 +17,7 @@ def test_query_failure_is_distinct_and_retains_diagnostics(monkeypatch, timeout)
     def fail(command, **kwargs):
         assert command[0] == "sacct" and kwargs["timeout"] == 30
         if timeout:
-            raise subprocess.TimeoutExpired(command, 30, stderr="Connection refused")
+            raise subprocess.TimeoutExpired(command, 30, stderr=b"Connection refused")
         raise subprocess.CalledProcessError(1, command, stderr="Connection refused")
 
     monkeypatch.setattr(experiment_zero.subprocess, "run", fail)
@@ -74,7 +74,7 @@ def test_watchers_preserve_jobs_during_outage_and_resume_without_duplicates(
             queries.append(command)
             if phase == "outage":
                 if timeout:
-                    raise subprocess.TimeoutExpired(command, 30, stderr="Connection refused")
+                    raise subprocess.TimeoutExpired(command, 30, stderr=b"Connection refused")
                 raise subprocess.CalledProcessError(1, command, stderr="Connection refused")
             job = command[command.index("-j") + 1]
             return SimpleNamespace(stdout=f"{job}|COMPLETED|0:0\n")

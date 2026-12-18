@@ -8,11 +8,11 @@ from threading import Timer
 from types import SimpleNamespace
 
 import pytest
-from test_cache_merge import cache, request, response
 
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import file_sha256
 from decisionlift.platform.vsc import scratch_stage as stage
+from tests.test_cache_merge import cache, request, response
 
 
 @pytest.fixture
@@ -46,6 +46,45 @@ def marker(durable, work):
             }
         )
     )
+
+
+def test_equivalent_sqlite_snapshots_are_not_version_conflicts(roots):
+    import sqlite3
+    from contextlib import closing
+
+    durable, work = roots
+    marker(durable, work)
+    relative = Path("output/B/B1/results/extra.sqlite3")
+    for folder in (durable, work):
+        (folder / relative).parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(folder / relative)) as db:
+            db.execute("CREATE TABLE scores(value INTEGER)")
+            db.execute("INSERT INTO scores VALUES (1)")
+            db.commit()
+    assert not stage._publish(durable, work).get("version_conflicts")
+    with closing(sqlite3.connect(work / relative)) as db:
+        db.execute("INSERT INTO scores VALUES (2)")
+        db.commit()
+    for _ in range(2):
+        assert stage._publish(durable, work)["version_conflicts"] == 1
+
+
+def test_publication_collision_reports_where_bytes_landed(roots, capsys):
+    durable, work = roots
+    marker(durable, work)
+    relative = Path("output/B/B1/results/check.json")
+    for folder, data in [(durable, b"old"), (work, b"replacement")]:
+        (folder / relative).parent.mkdir(parents=True, exist_ok=True)
+        (folder / relative).write_bytes(data)
+    for _ in range(2):
+        counts = stage._publish(durable, work)
+        assert counts["version_conflicts"] == 1
+        lines = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
+        conflict, = [e for e in lines if e["event"] == "publication_conflict"]
+        assert conflict["path"] == relative.as_posix()
+        assert (durable / conflict["preserved_as"]).read_bytes() == b"replacement"
+        assert (durable / relative).read_bytes() == b"old"
+    assert len(list((durable / relative).parent.glob("*.json"))) == 2
 
 
 def test_publication_unions_providers_without_overwriting_paid_local_response(roots):
@@ -221,9 +260,8 @@ def test_delta_union_validates_incoming_rows_and_includes_durable_wal(roots):
 
 def test_delta_reads_artifacts_while_no_writer_holds_the_delta(roots, monkeypatch):
     """Campaign jobs failed with 'database is locked' reading artifacts mid-write (24-11-2026)."""
-    from test_cache_merge import feature
-
     from decisionlift.features.stores import features
+    from tests.test_cache_merge import feature
 
     durable, work = roots
     marker(durable, work)
@@ -294,9 +332,8 @@ def test_publication_readback_detects_valid_sqlite_with_changed_content(roots, m
 
 
 def test_provider_warm_cache_keeps_only_matching_responses_origins_and_features(roots):
-    from test_cache_merge import feature
-
     from decisionlift.platform.vsc.scratch_capacity import provider_cache_bound
+    from tests.test_cache_merge import feature
 
     durable, work = roots
     marker(durable, work)
@@ -315,7 +352,7 @@ def test_provider_warm_cache_keeps_only_matching_responses_origins_and_features(
 
 
 def test_incremental_warm_retains_new_origin_and_old_artifact_dependency(roots):
-    from test_cache_merge import feature
+    from tests.test_cache_merge import feature
 
     durable, work = roots
     source = cache(durable / "data/jev_cache/fixture.sqlite3", request("glide"))
@@ -1166,3 +1203,67 @@ def test_new_benchmark_phases_are_restored_into_fresh_workspaces():
     source = inspect.getsource(scratch_stage.stage)
     for phase in ("B6", "B5"):
         assert f'"{phase}"' in source
+
+
+@pytest.mark.parametrize("event", ["term_during_launch", "failed_thread"])
+def test_runner_reaps_child_before_releasing_lease(roots, monkeypatch, event):
+    import signal
+    import subprocess
+    import threading
+
+    durable, work = roots
+    marker(durable, work)
+    monkeypatch.setenv("DECISIONLIFT_STAGING_ROOT", str(work.parent))
+    events = []
+    previous = signal.getsignal(signal.SIGTERM)
+
+    class Child:
+        def __init__(self, *args, **kwargs):
+            if event == "term_during_launch":
+                signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
+
+        def terminate(self):
+            events.append("terminate")
+
+        def wait(self):
+            events.append("wait")
+            return -signal.SIGTERM
+
+        def poll(self):
+            return None
+
+    def fail(_):
+        raise RuntimeError("thread unavailable")
+
+    monkeypatch.setattr(subprocess, "Popen", Child)
+    monkeypatch.setattr(stage, "_publish", lambda *a, **k: events.append(("publish", k["periodic"])))
+    if event == "failed_thread":
+        monkeypatch.setattr(threading.Thread, "start", fail)
+        with pytest.raises(RuntimeError, match="thread unavailable"):
+            stage.run("intern", ["model"])
+    else:
+        assert stage.run("intern", ["model"]) == 128 + signal.SIGTERM
+    assert events == ["terminate", "wait", ("publish", True)]
+    assert signal.getsignal(signal.SIGTERM) is previous
+
+
+def test_periodic_prediction_merge_defers_busy_destination_and_final_merge_fails_loudly(roots, monkeypatch):
+    from decisionlift.evaluations.common import predictions
+
+    durable, work = roots
+    marker(durable, work)
+    source = work / "output/B/B1/results/evaluation/fixture.sqlite3"
+    source.parent.mkdir(parents=True)
+    with closing(sqlite3.connect(source)) as db:
+        db.execute("CREATE TABLE sample (n INTEGER PRIMARY KEY)")
+    waits = []
+
+    def busy(src, dst, *, timeout):
+        waits.append(timeout)
+        raise TimeoutError("busy destination")
+
+    monkeypatch.setattr(predictions, "merge", busy)
+    assert stage._publish(durable, work, periodic=True)["busy_skipped"] == 1
+    with pytest.raises(TimeoutError, match="busy destination"):
+        stage._publish(durable, work)
+    assert waits == [0, stage.LOCK_WAIT_SECONDS] and source.exists()

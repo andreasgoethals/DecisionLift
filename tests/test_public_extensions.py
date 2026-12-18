@@ -21,8 +21,9 @@ def test_external_package_enters_registered_fits_and_keeps_release_stable(tmp_pa
         "from .helper import VERSION\n"
         "from decisionlift.models.decision.liquid import MODEL as base\n"
         "from decisionlift.models.predictors.lightgbm import PREDICTOR as learner\n"
-        "MODEL = replace(base, name='extra_decision', model='example/open', version=VERSION)\n"
+        "MODEL = replace(base, name='extra_decision', model='example/open', revision=VERSION)\n"
         "PREDICTOR = replace(learner, name='extra_predictor')\n", encoding="utf-8")
+    previous = registry._INCLUDE
     monkeypatch.setattr(registry, "_INCLUDE", [])
     try:
         registry.include(tmp_path)
@@ -39,7 +40,7 @@ def test_external_package_enters_registered_fits_and_keeps_release_stable(tmp_pa
         assert len(plan_cells("decisionlift-v1", "extra_decision", tmp_path, "B1", cohort="registered")) == 18
         assert checkpoint_settings("extra_decision")["revision"] == "a" * 40
     finally:
-        registry._INCLUDE.clear()
+        monkeypatch.setattr(registry, "_INCLUDE", previous)
         registry.refresh()
 
 

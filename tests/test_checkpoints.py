@@ -80,6 +80,9 @@ def test_publisher_import_does_not_mutate_pinned_checkpoint(isolated_output, mon
     from decisionlift.models.decision.runtimes.open import _module
 
     monkeypatch.setattr(sys, "dont_write_bytecode", False)
+    for name in ("HF_HOME", "HF_HUB_CACHE", "HF_XET_CACHE", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE",
+                 "PYTHONDONTWRITEBYTECODE", "TORCH_HOME"):
+        monkeypatch.setenv(name, os.environ.get(name, ""))
     folder = paths.checkpoints_dir("decision_models", "intern")
     tokenizer = paths.tokenizer_dir("intern")
     for directory in (folder, tokenizer):

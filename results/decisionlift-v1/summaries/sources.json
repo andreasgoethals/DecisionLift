@@ -1,4 +1,145 @@
 {
+ "answer_reporting": {
+  "axes": {
+   "binary_auc": {
+    "arm": "profile",
+    "better": "higher",
+    "evaluation": "A1",
+    "feature_set": "joint",
+    "label": "Binary ROC AUC (A1)",
+    "metric": "classification_auc",
+    "task_types": [
+     "binary_classification"
+    ]
+   },
+   "calibration": {
+    "arm": "calibration",
+    "better": "lower",
+    "evaluation": "A1",
+    "feature_set": "joint",
+    "label": "Expected calibration error (A1)",
+    "metric": "ece",
+    "task_types": [
+     "binary_classification",
+     "multiclass_classification"
+    ]
+   },
+   "field_order": {
+    "arm": "stability/field_order",
+    "better": "lower",
+    "evaluation": "A2",
+    "exclude_datasets": [
+     "BIN_TEXT_JIGSAW_TOXICITY",
+     "MUL_TEXT_PRODUCT_SENTIMENT"
+    ],
+    "feature_set": "joint",
+    "label": "Field order excess change over replay (A2)",
+    "metric": "excess_tv"
+   },
+   "multiclass_auc": {
+    "arm": "profile",
+    "better": "higher",
+    "evaluation": "A1",
+    "feature_set": "joint",
+    "label": "Multiclass macro OvR AUC (A1)",
+    "metric": "classification_auc",
+    "task_types": [
+     "multiclass_classification"
+    ]
+   },
+   "option_order": {
+    "arm": "stability/option_order",
+    "better": "lower",
+    "evaluation": "A2",
+    "feature_set": "joint",
+    "label": "Option order excess change over replay (A2)",
+    "metric": "excess_tv",
+    "task_types": [
+     "multiclass_classification"
+    ]
+   },
+   "regression_rho": {
+    "arm": "profile",
+    "better": "higher",
+    "evaluation": "A1",
+    "feature_set": "joint",
+    "label": "Regression rank correlation (A1)",
+    "metric": "regression_spearman",
+    "task_types": [
+     "regression"
+    ]
+   },
+   "stability": {
+    "arm": "stability/wording",
+    "better": "lower",
+    "evaluation": "A2",
+    "feature_set": "joint",
+    "label": "Wording excess change over replay (A2)",
+    "metric": "excess_tv"
+   },
+   "validity": {
+    "arm": "meaning_swap",
+    "better": "higher",
+    "companion": {
+     "label": "Meaning-following ratio (unbounded)",
+     "metric": "meaning_following_ratio"
+    },
+    "evaluation": "A2",
+    "feature_set": "all_requests",
+    "label": "Meaning-following rate (single and joint requests)",
+    "metric": "meaning_following_rate",
+    "task_types": [
+     "binary_classification",
+     "regression"
+    ]
+   }
+  },
+  "geometry": [
+   "e5_large_v2",
+   "e5_small_v2",
+   "qwen3_embedding_0_6b"
+  ],
+  "groups": {
+   "a1": [
+    "binary_auc",
+    "multiclass_auc",
+    "regression_rho",
+    "calibration"
+   ],
+   "a2": [
+    "validity",
+    "stability",
+    "field_order",
+    "option_order"
+   ]
+  },
+  "omit_from_validity_reference": [
+   "h2o",
+   "intern",
+   "liquid_lfm3",
+   "strands"
+  ],
+  "reference": {
+   "cloudflare": "8b2e5fd17c09fd49bc2880b805d5323ec7ff4ff3",
+   "decision3": "a0f3e9e59ebd1202fe1d4de1c4c0f9a986758cbb",
+   "drex_max": "005d4eb46cd2f2f56ae0e82c6444fba8363c9c17",
+   "glide": "4d32743ae96b74f0116f050d37742bbd43c04e7d",
+   "h2o": "e7b32490c9d2a994bd75a4d1ea7e45716080175e",
+   "intern": "0e5e6aa7d6d750e2b1504ba11a8136cb58aeb3cd",
+   "kev": "af0e6d551bdc2cc724f3e9d7a8bee1cd4fb8f7bf",
+   "knowline": "a45b64060e1d6928e7e20bdffd2c482e4ebf7de6",
+   "liquid": "051bcc464b01b9f92942b364d9586b0ef5912432",
+   "liquid_lfm3": "cfe5760ff5d5998f91d9ac56bd4b2dbd96996d41",
+   "mammoth": "61cec44c281c693992e3d6ebeb44dd3402dfa186",
+   "nimble": "bd792f44ec8e265be861bfcdf4e05967ffe0e858",
+   "perplexity": "14c9d90137962d300f3de95633f7b6535e80c5ce",
+   "sieve": "ed0a046788205f0457918af8dbae3c6e8c3ee9f5",
+   "sii": "8f5a51dcde7b0fd6a2eea3ab423bad5e3b11dfda",
+   "strands": "216d1ccb46a9e9b036eb9187b248db98480f77d4"
+  },
+  "scale": "within_dataset_minmax",
+  "version": 3
+ },
  "cost_metric": "gpu_seconds_per_1000_requests",
  "datasets": [
   {
@@ -148,7 +289,7 @@
  ],
  "headline": {
   "mean_kendall_tau": null,
-  "status": "proposed_pending_owner_confirmation",
+  "status": "confirmed",
   "strong_predictor_rule": "fixed",
   "strong_predictors": [
    "linear",

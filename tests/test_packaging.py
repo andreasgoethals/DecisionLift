@@ -42,6 +42,12 @@ def built_package(tmp_path_factory):
     subprocess.run([sys.executable, "setup.py", "-q", "egg_info", "--egg-base", str(base / "egg"),
                     "build_py", "--build-lib", str(base / "lib")], cwd=ROOT, check=True,
                    capture_output=True, text=True)
+    from email.parser import BytesParser
+
+    metadata, = (base / "egg").glob("*.egg-info/PKG-INFO")
+    package = BytesParser().parsebytes(metadata.read_bytes())
+    assert package["License-Expression"] == "MIT"
+    assert "LICENSE" in package.get_all("License-File", [])
     return base / "lib"
 
 

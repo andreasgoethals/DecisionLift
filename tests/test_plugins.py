@@ -218,7 +218,7 @@ def test_perplexity_counts_the_native_batch_without_preparing_extra_inputs():
                 hook(self, (SimpleNamespace(inputs={"attention_mask": mask}),))
             return [[0.4, 0.6]] * len(rows)
 
-    plugin = Perplexity(name="test", model="fixture", version="fixture", provider="fixture", order=1)
+    plugin = Perplexity(name="test", model="fixture", revision="fixture", provider="fixture", order=1)
     client = SimpleNamespace(model=Publisher(), decode=lambda q, p: p)
     payloads, questions = [{"state": {}}, {"state": {}}], [{}, {}]
     replies = plugin.predict_many(client, payloads, questions, counts=[1, 2])
@@ -226,4 +226,7 @@ def test_perplexity_counts_the_native_batch_without_preparing_extra_inputs():
     assert plugin.predict(client, payloads[0], questions[0])["raw_probabilities"] == [0.4, 0.6]
     with pytest.raises(ValueError, match="differs from audit"):
         plugin.predict_many(client, payloads, questions, counts=[2, 1])
-    assert calls == [2, 1, 2] and hooks == []
+    ordered = SimpleNamespace(batch_row={"state": "{}", "question": {}})
+    with pytest.raises(ValueError, match="differs from audit"):
+        plugin.present_fields_in_batch(client, payloads, questions, [2, 1], 0, ordered)
+    assert calls == [2, 1, 2, 2] and hooks == []

@@ -220,10 +220,11 @@ def test_extraction_workload_pools_timed_requests_and_never_estimates_untimed_mo
 
     # Near-complete coverage must remain distinguishable from an exact workload match.
     work.loc[work.model_id.eq(timed.model_id.iloc[0]), "distinct_requests"] = part.requests.sum() + 1
-    fig, name, caption = extraction_figure(work, study_audit.dataset_rates(timings), jev_charges=4.2)
+    fig, name, caption = extraction_figure(work, study_audit.dataset_rates(timings), charges_usd={"jev": 4.2})
     assert name == "extraction_compute" and "audited number of distinct inputs" in caption
     assert any(label.get_text().endswith(" <100%") for label in fig.axes[1].texts)
     assert len(fig.axes[1].patches) == len(timed)
+    assert any("4.20 charged" in label.get_text() for label in fig.axes[1].texts)
     plt.close(fig)
 
 
@@ -520,3 +521,53 @@ def test_overview_retains_passed_contracts_of_the_frozen_b0_revision():
     status, note = _b0_status(contracts, profiles)
     assert status == "partial" and "4 from compatible runs" in note
     assert _b0_status(contracts.assign(qualification="qualified"), profiles)[0] == "verified"
+
+
+def test_shared_baselines_are_audited_once_and_conflicts_are_visible():
+    from study.group_b_export import _fold_metrics
+
+    plan = fixture_plan(("B1",)).head(1)
+    folds = fixture_folds(plan, drop_models=())
+    frames = {"B1": {"folds": folds}, "B2": {"folds": folds.copy()}}
+    merged = study_audit.exported_audit_folds(frames)
+    assert len(merged) == len(folds)
+    assert len(study_audit.fit_seconds(merged)) == 1
+    assert study_audit.arm_completeness(merged, plan, roster=[]).complete.sum() == 1
+    frames["B2"]["folds"].loc[0, "value"] = 0.9
+    with pytest.raises(ValueError, match="disagree"):
+        study_audit.exported_audit_folds(frames)
+    with pytest.raises(ValueError, match="Duplicate"):
+        study_audit.exported_audit_folds({"B1": {"folds": pd.concat([folds, folds])}})
+    for broken in (folds[folds.metric.eq("seconds.fit")], folds.replace({"outer_fold": {4: 5}})):
+        assert study_audit.arm_completeness(broken, plan, roster=[]).complete.sum() == 0
+        assert study_audit.fold_checks(broken, "B1")["arms_without_five_folds"] == 1
+    with pytest.raises(ValueError, match="five-fold"):
+        _fold_metrics(("B1", [{"outer_fold": 5}], None))
+
+
+def test_progress_is_scoped_to_the_plan_and_never_uses_metrics(tmp_path):
+    from decisionlift.api import file_sha256
+    from decisionlift.evaluations.common.cohorts import cohort_key
+
+    plan = fixture_plan(("B1",)).head(2)
+    assert study_audit.campaign_progress(plan, folder=tmp_path).empty
+    one = fixture_folds(plan.head(1), drop_models=()).iloc[::3].assign(recipe_id="test")
+    source = tmp_path / "outer_folds.parquet"
+    receipt = tmp_path / "progress.json"
+
+    def save(rows):
+        rows.drop(columns=["value", "metric"]).to_parquet(source, index=False)
+        receipt.write_text(json.dumps({"schema": "decisionlift.progress.v1", "cohort": cohort_key(),
+                                       "as_of": "2026-12-17", "sha256": file_sha256(source)}))
+
+    save(one)
+    row = study_audit.campaign_progress(plan, folder=tmp_path).iloc[0]
+    assert (row.stored, row.planned, row.percent) == (5, 10, 50)
+    with pytest.raises(ValueError, match="selected plan"):
+        study_audit.campaign_progress(plan.tail(1), folder=tmp_path)
+    save(pd.concat([one, one]))
+    with pytest.raises(ValueError, match="duplicate"):
+        study_audit.campaign_progress(plan, folder=tmp_path)
+    source.write_bytes(b"truncated")
+    with pytest.raises(ValueError, match="Invalid"):
+        study_audit.campaign_progress(plan, folder=tmp_path)

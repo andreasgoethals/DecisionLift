@@ -60,7 +60,7 @@ def fold_overlap(identities, train, test):
     return flags
 
 
-def cohort_scores(metadata, y_true, predictions, flags, *, selected_threshold=None):
+def cohort_scores(metadata, y_true, predictions, flags, *, selected_threshold=None, calibration_bins=15):
     """Rescore already-made predictions; thresholds remain fixed, with no extra fit."""
     y, prediction = np.asarray(y_true), np.asarray(predictions)
     if len(flags) != len(y) or len(prediction) != len(y):
@@ -94,6 +94,7 @@ def cohort_scores(metadata, y_true, predictions, flags, *, selected_threshold=No
                 if metadata.task_type == "binary_classification"
                 else None,
                 selected_threshold=selected_threshold,
+                calibration_bins=calibration_bins,
             )
         result[name] = {**scores, "fraction_of_outer_test": count / len(y) if len(y) else 0.0}
     return {

@@ -98,9 +98,10 @@ def stage_tokenizer():
                     content = response.read(40 * 1024 * 1024 + 1)
                 if len(content) > 40 * 1024 * 1024:
                     raise ValueError("Unexpectedly large tokenizer/source asset")
-                tmp = target.with_suffix(target.suffix + ".partial")
-                tmp.write_bytes(content)
-                tmp.replace(target)
+                from decisionlift.core.utils.files import atomic_output
+
+                with atomic_output(target) as temporary:
+                    temporary.write_bytes(content)
             records[name] = dict(url=url, sha256=file_sha256(target), bytes=target.stat().st_size)
         manifest = dict(provider=PROVIDER, revision=PINS[PROVIDER], files=records)
         destination = folder / "manifest.json"

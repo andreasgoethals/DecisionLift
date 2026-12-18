@@ -109,6 +109,7 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
     """`(records, failures, messages)` for every record under ROOT (or one suite)."""
     from decisionlift.results import SchemaError, ScoreRecord, artifacts, scoring, store
 
+    root = Path(root).resolve()
     labels = labels or scoring.dataset_labels
     evaluations = registry.evaluations()
     names = (*suite.gates, *suite.evaluations) if suite else evaluations.keys()
@@ -120,7 +121,8 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
     folders = [suite.name] if suite else ([p.name for p in sorted(root.iterdir()) if p.is_dir()] if root.is_dir() else [])
     files = [p for name in folders for p in store.record_files(name, root)
              if not component or p.parent.name in owners.get(p.parent.parent.name, (component,))]
-    versions = {n: evaluations[n].version() for n in names if n in evaluations}
+    present_evaluations = {path.parent.parent.name for path in files}
+    versions = {n: evaluations[n].version() for n in names if n in evaluations and n in present_evaluations}
     revisions = registry.component_revisions()
     datasets = {n: d.meta.revision for n, d in registry.datasets().items()}
     references, export_count = {}, 0
@@ -197,10 +199,15 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
                 export_count += 1
         partition = getattr(spec, "test_folds", None)
         if scoring.has_predictions(record) or (suite is not None and partition and any(c.status == "ok" for c in record.configurations)):
-            where = (artifacts_root or store.installed_predictions(record.suite, root, record.evaluation)
-                     or fold_predictions_dir(record.evaluation))
-            problems += scoring.recompute(record, where, labels=labels, test_folds=partition)
-            recomputed += 1
+            where = artifacts_root or store.installed_predictions(record.suite, root, record.evaluation)
+            if where is None:
+                try:
+                    where = fold_predictions_dir(record.evaluation)
+                except (KeyError, ValueError, FileNotFoundError):
+                    problems.append("No prediction directory for this evaluation. Supply --artifacts.")
+            if where is not None:
+                problems += scoring.recompute(record, where, labels=labels, test_folds=partition)
+                recomputed += 1
         if problems:
             invalid.add(path)
             failures += 1

@@ -15,10 +15,11 @@ MODES = ["non_text_plus_joint", "non_text_plus_per_column", "non_text_plus_both"
 def _complete_headlines(folds, phases):
     chosen = folds[folds.phase.isin(phases) & folds.metric.eq(folds.task_type.map(HEADLINES))]
     validate_outer_folds(chosen.outer_fold)
-    if chosen.duplicated(["arm_id", "outer_fold"]).any():
+    if chosen.duplicated(["phase", "arm_id", "outer_fold"]).any():
         raise ValueError("Multiple headline records for one arm and fold; select one campaign")
-    complete = np.isfinite(chosen.value).groupby(chosen.arm_id, observed=True).sum()
-    return chosen[chosen.arm_id.isin(complete[complete.eq(5)].index)]
+    chosen = chosen.assign(value=pd.to_numeric(chosen.value, errors="raise").astype(float))
+    complete = np.isfinite(chosen.value).groupby([chosen.phase, chosen.arm_id], observed=True).transform("sum")
+    return chosen[complete.eq(5)]
 
 
 def decision_vs_embedding(folds, phase="B2"):

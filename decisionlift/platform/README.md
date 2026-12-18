@@ -15,6 +15,10 @@ The framework runs on any hardware through one interface, [`decisionlift.core.pl
 
 An installed wheel defaults to `local`. The study checkout can detect VSC automatically. Its optional adapter search path is relative to the source package and never taken from the working directory of an installed wheel. `decisionlift run --component X` shows each missing cell with the submission the selected adapter would make. `--submit` hands the cells to that adapter's executor.
 
+## Checking an implementation
+
+Run `decisionlift check-platform local`, then repeat with the name of the new adapter. The checker validates required hooks and any optional hook the adapter exposes against the positional calls made by the framework. A missing optional hook uses the framework default. An incompatible signature fails before dispatch. The check cannot establish filesystem permissions, queue access, accelerator availability or runtime compatibility. Verify those with a small allocation at the target site.
+
 ## The interface
 
 An adapter is a module, or any object, that provides every name in `core.platform.HOOKS` with the signature of the `Platform` protocol:

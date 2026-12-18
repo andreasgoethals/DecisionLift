@@ -375,10 +375,10 @@ def _publish_stores(durable, work, *, periodic=False, dataset_id=None,
                         copied = Path(temporary) / relative
                         copied.parent.mkdir(parents=True, exist_ok=True)
                         if source.suffix == ".sqlite3" and "evaluation" in relative.parts:
-                            from decisionlift.evaluations.common.predictions import _gate
+                            from decisionlift.evaluations.common.cache_lock import transaction_lock
 
                             try:
-                                with _gate(source, timeout=0 if periodic else LOCK_WAIT_SECONDS):
+                                with transaction_lock(source, timeout=0 if periodic else LOCK_WAIT_SECONDS):
                                     snapshot(source, copied)
                             except TimeoutError:
                                 if not periodic:
@@ -392,9 +392,30 @@ def _publish_stores(durable, work, *, periodic=False, dataset_id=None,
                         if merger is not None:
                             merger(copied, destination)
                         elif source.suffix == ".sqlite3" and "evaluation" in relative.parts:
-                            merge_evaluations(copied, destination)
+                            try:
+                                merge_evaluations(copied, destination, timeout=0 if periodic else LOCK_WAIT_SECONDS)
+                            except TimeoutError:
+                                if not periodic:
+                                    raise
+                                counts["busy_skipped"] += 1
+                                continue
                         else:
-                            _publish_file(copied, destination)
+                            # Compare two SQLite backups before declaring a conflict. Backing
+                            # up a database may change the header despite identical contents.
+                            equivalent = False
+                            if source.suffix == ".sqlite3" and destination.is_file():
+                                original = Path(temporary) / "durable.sqlite3"
+                                snapshot(destination, original)
+                                equivalent = file_sha256(original) == file_sha256(copied)
+                            actual = destination if equivalent else _publish_file(copied, destination)[1]
+                            if actual != destination:
+                                # Never mark a side copy as an accepted canonical write.
+                                before_snapshot = None
+                                counts["version_conflicts"] = counts.get("version_conflicts", 0) + 1
+                                print(json.dumps({"event": "publication_conflict", "path": relative.as_posix(),
+                                                  "preserved_as": actual.relative_to(durable).as_posix(),
+                                                  "action": "review_before_promotion"}), flush=True)
+                                relative = actual.relative_to(durable)
                     # Remember only a source that stayed closed and unchanged across
                     # the whole snapshot and merge; any later write changes its identity.
                     if before_snapshot is not None and _closed_db_identity(source) == before_snapshot:
@@ -904,7 +925,8 @@ def publish(runtime):
         if marker["durable_root"] != str(durable) or marker["runtime"] != runtime:
             raise ValueError("Workspace publication destination differs from its stage receipt")
         counts = _publish(durable, work)
-    report = {"runtime": runtime, "status": "published", "durable_root": str(durable), **counts}
+    status = "review_required" if counts.get("version_conflicts") else "published"
+    report = {"runtime": runtime, "status": status, "durable_root": str(durable), **counts}
     write_json(
         paths.manifests_dir("0") / "scratch" / f"{runtime}_publication.json", report
     )
@@ -940,7 +962,9 @@ def stage(runtime, *, datasets=None):
             if previous.get("runtime") != runtime or previous.get("durable_root") != str(durable):
                 raise ValueError("Workspace publication destination differs from its stage receipt")
             if previous.get("status") != "staging":
-                _publish(durable, work, resume=True)  # Protect earlier inference before restaging.
+                previous_counts = _publish(durable, work, resume=True)
+                if (previous_counts or {}).get("version_conflicts"):
+                    raise ValueError("Review conflicting published files before restaging the workspace")
         warm = previous.get("warm_cache_progress", {}) if previous.get("status") == "staging" else {}
         # Durable rowids already copied into each scratch store (24-11-2026); kept across restages.
         previous_warm = previous.get("warm_rowids", {})
@@ -1142,11 +1166,12 @@ def stage(runtime, *, datasets=None):
                     merge(snapshot(source, Path(temp) / source.name), destination)
                 files[relative.as_posix()] = file_sha256(destination)
             elif source.suffix == ".sqlite3" and "evaluation" in relative.parts:
-                from decisionlift.evaluations.common.predictions import _gate, merge
+                from decisionlift.evaluations.common.cache_lock import transaction_lock
+                from decisionlift.evaluations.common.predictions import merge
 
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 with tempfile.TemporaryDirectory(prefix=".merge-", dir=destination.parent) as temp:
-                    with _gate(source):
+                    with transaction_lock(source):
                         copied = snapshot(source, Path(temp) / source.name)
                     merge(copied, destination)
                 files[relative.as_posix()] = file_sha256(destination)
@@ -1214,7 +1239,8 @@ def run(runtime, command):
     from decisionlift.platform.vsc.runtime_profiles import selected
 
     durable, work = roots(runtime)
-    if Path(os.environ["DECISIONLIFT_STAGING_ROOT"]).resolve() != work.parent.resolve():
+    stage_root = os.environ.get("DECISIONLIFT_STAGING_ROOT")
+    if not stage_root or Path(stage_root).resolve() != work.parent.resolve():
         raise ValueError("GPU job did not select its native working set")
     with workspace_lease(work, shared=True):
         # Read after acquiring the lease: a CPU restage can otherwise replace the
@@ -1232,7 +1258,7 @@ def run(runtime, command):
         dataset_id = os.environ.get("DECISIONLIFT_PUBLISH_DATASET")
         if marker.get("datasets") is not None and dataset_id not in marker["datasets"]:
             raise ValueError("Requested dataset is outside the staged recovery scope")
-        process = subprocess.Popen(child_command(command), env=child_environment())
+        process = None
         stopped = threading.Event()
         publication_errors = []
 
@@ -1248,28 +1274,50 @@ def run(runtime, command):
                     return
 
         thread = threading.Thread(target=checkpoint, daemon=True)
-        thread.start()
-        terminated = threading.Event()
+        stopping = started = False
 
         def terminate(*_):
-            terminated.set()
-            process.terminate()
+            nonlocal stopping
+            stopping = True
+            if process is not None and process.poll() is None:
+                process.terminate()
 
         previous = signal.signal(signal.SIGTERM, terminate)
         code = None
         try:
-            code = process.wait()
+            if not stopping:
+                process = subprocess.Popen(child_command(command), env=child_environment())
+                # A signal may arrive before Popen returns a handle to the child.
+                if stopping:
+                    process.terminate()
+                else:
+                    thread.start()
+                    started = True
+                code = process.wait()
+        except BaseException:
+            from decisionlift.platform.vsc.monitor import terminate_and_wait
+
+            stopping = True
+            if process is not None:
+                terminate_and_wait(process)
+            raise
         finally:
-            stopped.set()
-            thread.join()
-            signal.signal(signal.SIGTERM, previous)
-            if terminated.is_set():
-                # TERM has a short grace period. Skip busy locks and keep scratch for recovery.
-                print("Termination requested. Retaining the staged workspace for recovery.", flush=True)
-                _publish(durable, work, periodic=True, dataset_id=dataset_id)
-                code = code or 128 + signal.SIGTERM
-            else:
-                _publish(durable, work, dataset_id=dataset_id)
+            try:
+                stopped.set()
+                if started or thread.ident is not None:
+                    thread.join()
+                if stopping:
+                    # TERM has a short grace period. Skip busy locks and keep scratch for recovery.
+                    print("Termination requested. Retaining the staged workspace for recovery.", flush=True)
+                final = _publish(durable, work, periodic=stopping, dataset_id=dataset_id)
+                if (final or {}).get("version_conflicts") and code == 0:
+                    raise RuntimeError("Published output differs from PROJECT. Review the preserved versions before release.")
+                if stopping and not code:
+                    code = 128 + signal.SIGTERM
+                if code is not None and code < 0:
+                    code = 128 - code
+            finally:
+                signal.signal(signal.SIGTERM, previous)
         if publication_errors:
             raise RuntimeError(
                 "Periodic durable publication failed; scratch is retained"
@@ -1303,6 +1351,8 @@ def main():
         try:
             report = stage(args.runtime, datasets=args.dataset) if args.action == "stage" else publish(args.runtime)
             print(json.dumps(report, indent=2))
+            if report.get("version_conflicts"):
+                raise SystemExit("Review the preserved versions before release")
         except (ScratchCapacityUnavailable, WorkspaceBusy, TimeoutError) as exc:
             # A distinct status lets the dispatcher wait and retry instead of failing.
             print(exc, flush=True)

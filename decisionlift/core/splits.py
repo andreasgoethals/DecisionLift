@@ -6,6 +6,17 @@ import pandas as pd
 from decisionlift.core.utils.serialization import canonical_json, digest, scalar
 
 
+def benchmark_folds(config) -> int:
+    """Check the study protocol before preparing inputs for its five-fold scorers.
+
+    Standalone callers can use shared_splits with their own fold count.
+    """
+    count = config["evaluation"]["outer_folds"]
+    if type(count) is not int or count != 5:
+        raise ValueError("This benchmark requires five outer folds for paired scoring")
+    return count
+
+
 def binary_validation(target, train, *, folds, seed):
     """Return labels and relative splits shared by PCA preparation and threshold fitting."""
     from sklearn.model_selection import StratifiedKFold

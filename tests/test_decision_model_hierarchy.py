@@ -268,6 +268,7 @@ def test_contributing_examples_register_as_their_access_route(tmp_path):
     for block in blocks:
         name = re.search(r"\(my_plugins/(\w+)\.py\)", block).group(1)
         (tmp_path / f"{name}.py").write_text(block, encoding="utf-8")
+    previous = registry._INCLUDE.copy()
     registry.include(tmp_path)
     try:
         registry.refresh()
@@ -277,7 +278,7 @@ def test_contributing_examples_register_as_their_access_route(tmp_path):
         assert (routes["acme_api"], routes["example_decider"]) == ("API", "open weights")
         assert registry.checkpoint_pins("example_decider")["context_tokens"] == 8192
     finally:
-        registry._INCLUDE.clear()
+        registry._INCLUDE[:] = previous
         registry.refresh()
 
 

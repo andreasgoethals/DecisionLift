@@ -10,7 +10,7 @@ import hashlib
 import io
 import json
 import sqlite3
-from contextlib import closing, contextmanager, nullcontext
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,6 +19,7 @@ import pandas as pd
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import canonical_json, digest, write_json
+from decisionlift.evaluations.common.cache_lock import transaction_lock as _gate
 
 SCHEMA = "jevpfn.evaluation.v1"
 
@@ -61,23 +62,6 @@ def _initialize(db):
 def readonly(path):
     with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=120)) as db:
         yield db
-
-
-def _gate(path, *, write=False, timeout=3600):
-    """Coordinate active fold stores across workers, including the first schema creation.
-
-    On shared storage a read-only connection can meet another worker's rollback journal.
-    Take a separate POSIX lock before opening SQLite and release it after close. Readers
-    of archived stores can use the original read-only path without creating sidecars.
-    Keep this lock separate from the per-recipe locks held during a fit.
-    """
-    if not paths.on_cluster():
-        return nullcontext()
-    path = Path(path).resolve()
-    lock = path.with_name(f".{path.name}.transactions.lock")
-    if not write and not lock.is_file():
-        return nullcontext()
-    return file_lock(lock, shared=not write, timeout=timeout)
 
 
 @dataclass(frozen=True)
@@ -143,8 +127,10 @@ def save(record, payload, run_id, phase):
         "project_relative_path": f"results/evaluation/{path.name}",
         "description": "Predictions, metrics, timings and completion records are in SQLite.",
     }
-    if not locator.is_file() or json.loads(locator.read_text(encoding="utf-8")) != expected:
-        write_json(locator, expected)
+    # Concurrent local workers may otherwise replace the same open file on Windows.
+    with file_lock(locator.with_suffix(".lock")):
+        if not locator.is_file() or json.loads(locator.read_text(encoding="utf-8")) != expected:
+            write_json(locator, expected)
     return RecordRef(path, run_id)
 
 
@@ -159,6 +145,61 @@ def complete(recipe, records, phase):
         if old is not None and old != row:
             raise ValueError("Conflicting completed fold")
         db.execute("INSERT OR IGNORE INTO folds VALUES (?, ?, ?)", row)
+
+
+def allocation_variants(recipe, threads):
+    """Enumerate only the CPU caps allowed by the same scientific thread request."""
+    declared = {**recipe["estimator_settings"], "threads": threads}
+    declared.pop("requested_threads", None)
+    for cap in range(1, threads + 1):
+        yield {**recipe, "estimator_settings": declared if cap == threads else
+               {**declared, "threads": cap, "requested_threads": threads}}
+
+
+def matches_replay(recipe, expected):
+    if digest(recipe) == expected:
+        return True
+    settings = recipe.get("estimator_settings") or {}
+    threads = settings.get("requested_threads", settings.get("threads"))
+    return (type(threads) is int and 1 < threads <= 128
+            and any(digest(candidate) == expected for candidate in allocation_variants(recipe, threads)))
+
+
+def resume_recipe(recipe, phase):
+    """Match historic CPU caps without rewriting a completed record or its digest.
+
+    The scheduler can only reduce the declared thread count. Look up possible keys
+    through the primary index, keeping estimator, split and feature settings exact.
+    """
+    settings = recipe.get("estimator_settings") or {}
+    threads = settings.get("requested_threads", settings.get("threads"))
+    if type(threads) is not int or threads <= 1:
+        return recipe
+    path = database(recipe["dataset_id"], phase)
+    legacy = paths.results_dir("cv_folds", phase=phase)
+    has_markers = legacy.is_dir()
+    if not path.exists() and not has_markers:
+        return recipe
+    if threads > 128:
+        # Keep the query bounded even for an arbitrary user-provided thread count.
+        from decisionlift.evaluations.common.cohorts import arm_recipe_id
+
+        key = arm_recipe_id(recipe)
+        return next((r for r in all_recipes(phase, dataset_id=recipe["dataset_id"])
+                     if r["outer_fold"] == recipe["outer_fold"] and arm_recipe_id(r) == key), recipe)
+    candidates = {digest(item): item for item in allocation_variants(recipe, threads)}
+    matches = set()
+    if path.exists():
+        with _gate(path), readonly(path) as db:
+            if _has_folds(db):
+                params = ",".join("?" for _ in candidates)
+                matches.update(row[0] for row in db.execute(
+                    f"SELECT id FROM folds WHERE id IN ({params})", tuple(candidates)))
+    if has_markers:
+        matches.update(k for k in candidates if (legacy / (k + ".json")).is_file())
+    if len(matches) > 1:
+        raise ValueError(f"Conflicting attempts for {phase} outer fold {recipe['outer_fold']}")
+    return candidates[matches.pop()] if matches else recipe
 
 
 def completed(recipe, phase):
@@ -282,7 +323,7 @@ def attribution_bodies(phase, *, dataset_id=None):
             yield json.loads(body)
 
 
-def merge(source, destination):
+def merge(source, destination, *, timeout=3600):
     """Atomically union immutable records; refuse conflicts without changing destination."""
     source, destination = Path(source).resolve(), Path(destination).resolve()
     if source == destination:
@@ -290,8 +331,8 @@ def merge(source, destination):
     # Staging and publication can run in opposite directions. Use one lock order.
     first, second = sorted((source, destination))
     with (
-        _gate(first, write=first == destination),
-        _gate(second, write=second == destination),
+        _gate(first, write=first == destination, timeout=timeout),
+        _gate(second, write=second == destination, timeout=timeout),
         readonly(source) as incoming,
     ):
         incoming.execute("BEGIN")

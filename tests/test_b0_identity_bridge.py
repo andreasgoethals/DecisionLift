@@ -25,7 +25,10 @@ BRIDGE_81D689F = (paths.REPO_ROOT / "study/qualification/bridges"
                   / "evaluation_identity_a546fd4cea47604e47c02a2e9811a14f8288c9b947d83869ca098a224ec3d5c2.json")
 BRIDGE_81D689F_SHA256 = "b75cd2fcb46fa67e17ea2f1f50ef7c3ee3374f5c7a6a0fd4ff7dd3a7278048ab"
 #: Evaluation identity of the four-predictor paper roster (owner decision 9 December 2026).
-EVALUATION_IDENTITY = "075114a7e0ce47d6394df50e0cca899c60ea23e9d130899cf5425ae8eefd3fd3"
+FROZEN_EVALUATION = "075114a7e0ce47d6394df50e0cca899c60ea23e9d130899cf5425ae8eefd3fd3"
+FROZEN_PROTOCOL = "645d1eae0c8220edca8691d291e840cec27f6c397e1cbb468ac94595bcd38e62"
+EVALUATION_IDENTITY = "c5199b670dae89b708462e3cb2fe8c062daa35d450de857ce6527d3b626308f2"
+PROTOCOL_IDENTITY = "67c3417709d357d34f780671c03c15e3121d91f90cc8287e4666298a18956879"
 PAPER_PREDICTORS = ("linear", "catboost", "causilo_1_5", "tabpfn_3_5")
 SHARED_PREDICTORS = ("linear", "catboost", "tabpfn_3_5")
 NATIVE_SYSTEMS = ("tabstar", "contexttab", "ag_mm")
@@ -49,11 +52,37 @@ def test_evaluation_identity_of_the_four_predictor_roster():
     assert tuple(acceptance.load_yaml("B1")["candidate_models"]) == PAPER_PREDICTORS
     assert tuple(acceptance.load_yaml("B4")["candidate_models"]) == NATIVE_SYSTEMS
     assert acceptance.evaluation_identity() == EVALUATION_IDENTITY
-    # Only the roster changed on 9 December 2026: the protocol of both earlier bridges holds.
-    assert acceptance.protocol_identity() == "645d1eae0c8220edca8691d291e840cec27f6c397e1cbb468ac94595bcd38e62"
+    assert acceptance.protocol_identity() == PROTOCOL_IDENTITY
 
 
-def test_re_adding_kumo_is_a_configuration_change(configuration):
+@pytest.fixture
+def frozen_build(tmp_path, monkeypatch):
+    """Replay the two archived bridges under the original build requirement only."""
+    from decisionlift.core.provenance import environment_identity
+
+    source = (paths.REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    old = tmp_path / "pyproject.toml"
+    old.write_text(source.replace("setuptools>=77.0.3", "setuptools>=68"), encoding="utf-8")
+    legacy = acceptance._pyproject()
+    legacy["build-system"]["requires"] = ["setuptools>=68", "wheel"]
+    monkeypatch.setattr(acceptance, "environment_identity", lambda path: environment_identity(old))
+    monkeypatch.setattr(acceptance, "_pyproject", lambda: legacy)
+    assert acceptance.evaluation_identity() == FROZEN_EVALUATION
+    assert acceptance.protocol_identity() == FROZEN_PROTOCOL
+
+
+def test_new_build_cannot_reuse_frozen_bridge_evidence():
+    for path in (BRIDGE, BRIDGE_81D689F):
+        bridge = json.loads(path.read_text(encoding="utf-8"))
+        before = bridge["evaluation_identity"]
+        match = q.identity_matcher(acceptance.evaluation_identity(), {before: bridge})
+        for identity in (before, FROZEN_EVALUATION):
+            assert not match({"evaluation_identity": identity, "job_id": "42", "model": "linear"})
+        assert bridge["protocol_identity"] != acceptance.protocol_identity()
+        assert bridge["predictor_identities"]["linear"] != acceptance.predictor_identity("linear")
+
+
+def test_re_adding_kumo_is_a_configuration_change(frozen_build, configuration):
     """KumoTabular keeps its catalogue entry and plug-in; one roster edit restores its arms."""
     from decisionlift.core.registry import predictors
     from decisionlift.evaluations.common.campaign import benchmark_plan
@@ -121,7 +150,7 @@ def test_predictor_identity_changes_only_for_the_edited_predictor(configuration)
         acceptance.native_identity("catboost")
 
 
-def test_the_46f99dc_bridge_matches_the_current_protocol_and_unchanged_predictors():
+def test_the_46f99dc_bridge_matches_the_frozen_protocol_and_unchanged_predictors(frozen_build):
     bridge = json.loads(BRIDGE.read_text(encoding="utf-8"))
     assert acceptance.bridge_checksum(BRIDGE) == BRIDGE_SHA256
     assert bridge["source_commit"] == "46f99dc6ccee5f532d8059b987f0dcc62cba99a2"
@@ -141,7 +170,7 @@ def test_the_46f99dc_bridge_matches_the_current_protocol_and_unchanged_predictor
 
 
 
-def test_the_81d689f_bridge_admits_five_predictor_evidence_under_the_four_predictor_roster():
+def test_the_81d689f_bridge_admits_five_predictor_evidence_under_the_four_predictor_roster(frozen_build):
     bridge = json.loads(BRIDGE_81D689F.read_text(encoding="utf-8"))
     assert acceptance.bridge_checksum(BRIDGE_81D689F) == BRIDGE_81D689F_SHA256
     assert bridge["source_commit"] == "81d689fc633ef25066c4c808f5aaf9529c597951"

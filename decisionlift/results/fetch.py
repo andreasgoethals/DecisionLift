@@ -25,14 +25,49 @@ import tempfile
 from pathlib import Path
 
 
-def _snapshot(repo: str, revision: str | None, patterns: list[str], target: Path) -> Path:
+def hub_snapshot(repo: str, revision: str | None, patterns: list[str], target: Path, *, api=None, downloads=None,
+                 reviews=None) -> Path:
     try:
         from huggingface_hub import snapshot_download
     except ImportError as exc:  # pragma: no cover - depends on the environment
         raise SystemExit("decisionlift fetch needs the optional package huggingface_hub "
                          "(pip install huggingface_hub)") from exc
-    return Path(snapshot_download(repo_id=repo, repo_type="dataset", revision=revision,
-                                  allow_patterns=patterns, local_dir=str(target)))
+    from decisionlift.results import compact, hub_layout
+
+    suite = patterns[0].split("/", 1)[0]
+    tables = f"{suite}/summaries/**" in patterns
+    records = f"{suite}/records/**" in patterns
+    from decisionlift.results import resources
+
+    selection = resources.feature_patterns(patterns[-1]) if not tables else []
+    selected = [*patterns, *selection]
+    if tables:
+        selected.extend(["release.json", *compact.TABLE_FILES])
+        if downloads is not None:
+            selected.append(resources.INDEX)
+        if reviews is not None:
+            selected.append("catalogue/datasets.csv")
+        if records:
+            selected.extend([compact.MEASUREMENTS, "response-index.json"])
+    download = api.snapshot_download if api is not None else snapshot_download
+    root = Path(download(repo_id=repo, repo_type="dataset", revision=revision,
+                         allow_patterns=hub_layout.patterns(selected), local_dir=str(target)))
+    hub_layout.unpack_download(root)
+    if tables and (root / "MANIFEST.json").exists():
+        if f"{suite}/artifacts/**" in patterns:
+            raise ValueError("This compact release has no prediction artifacts. Fetch the records without --artifacts.")
+        compact.restore(root, suite, records=records)
+    if tables and downloads is not None and (root / "release.json").is_file():
+        downloads.update(resources.download_index(root, suite))
+    if tables and reviews is not None:
+        from decisionlift.results.hub_catalogue import read_reviews
+
+        reviews.update(read_reviews(root, suite))
+    if selection and (root / resources.INDEX).is_file():
+        resources.restore_feature(root, suite, selection[-1])
+    if not tables and not (root / suite / "response-index.json").is_file():
+        raise ValueError("No downloadable feature blocks in this revision. An inventory alone cannot supply features.")
+    return root
 
 
 def _prediction_refs(record):
@@ -104,6 +139,15 @@ def bundle_problems(bundle: Path, *, artifacts: bool, responses: bool = False, s
             raise ValueError("Summary inventory does not match the selected release")
     except (OSError, ValueError) as exc:
         return problems + [f"summaries/sources.json: unreadable ({exc})"]
+    if (summaries / "records.parquet").is_file():
+        import pandas as pd
+
+        from decisionlift.results.summaries import check_inventory
+
+        try:
+            check_inventory(pd.read_parquet(summaries / "records.parquet"), sources)
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            problems.append(f"summaries/records.parquet: {exc}")
     records = bundle / "records"
     present = {p.relative_to(records).as_posix(): p for p in records.rglob("*.json")} if records.is_dir() else {}
     for name in sorted(listed.keys() - present.keys()):
@@ -158,8 +202,14 @@ def bundle_problems(bundle: Path, *, artifacts: bool, responses: bool = False, s
 
             pred = bundle / evidence.BUNDLE_ARTIFACTS / "predictions"
             _check_predictions(pred, predictions)
+            checked = set()
             for name in predictions:
                 path = pred / name
+                manifest = path.parent / evidence.MANIFEST
+                if path.is_file() and manifest.is_file() and manifest not in checked:
+                    problems.extend(evidence.verify_manifest(path.parent))
+                    allowed_artifacts.add(manifest.relative_to(bundle).as_posix())
+                    checked.add(manifest)
                 physical = path if path.is_file() else path.parents[2] / packed_predictions.NAME
                 allowed_artifacts.add(physical.relative_to(bundle).as_posix())
         except (OSError, ValueError) as exc:
@@ -184,12 +234,15 @@ def install(bundle: Path, suite: str, root: Path, *, force: bool = False, member
     from decisionlift.results import artifacts, store
 
     artifacts._part(suite, "suite")
-    with file_lock(store.lock_path(root, f"response-index-{suite}")):
+    root = Path(root).resolve()
+    with (file_lock(store.lock_path(root, f"response-index-{suite}")),
+          file_lock(store.lock_path(root, f"summaries/{suite}"))):
         return _install_locked(bundle, suite, root, force, members)
 
 
 def _install_locked(bundle, suite, root, force, members):
-    from decisionlift.core.utils.files import atomic_output
+    from decisionlift.core.utils.files import atomic_output, staging_directory
+    from decisionlift.results import summaries
     from decisionlift.results.artifacts import relative_member, sha256_file
 
     target = relative_member(root, suite)
@@ -210,9 +263,19 @@ def _install_locked(bundle, suite, root, force, members):
         moves.append((path, destination))
     # Install the index last so a first download cannot expose a partial block as complete.
     priority = {"MANIFEST.json": 1, "response-index.json": 2}
-    for path, destination in sorted(moves, key=lambda pair: priority.get(pair[1].name, 0)):
+    tables = target / "summaries"
+    payload = [(src, dst) for src, dst in moves if dst.parent != tables]
+    for path, destination in sorted(payload, key=lambda pair: priority.get(pair[1].name, 0)):
         with atomic_output(destination) as temporary:
             shutil.copyfile(path, temporary)
+    if len(payload) != len(moves):
+        # A forced refresh must keep the previous reporting tables usable if any file is busy.
+        tables.mkdir(parents=True, exist_ok=True)
+        with staging_directory(root) as stage:
+            for path, destination in moves:
+                if destination.parent == tables:
+                    shutil.copyfile(path, stage / destination.name)
+            summaries.publish_tables(stage, tables)
     return len(files)
 
 
@@ -290,7 +353,7 @@ def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False, respons
 
 
 def fetch_features(suite, root: Path, *, component: str, dataset: str, representation: str,
-                   revision=None, repo=None, snapshot=_snapshot):
+                   revision=None, repo=None, snapshot=hub_snapshot):
     """Fetch one verified block, without downloading other models, evidence or weights."""
     from decisionlift.results import artifacts, response_release
 
@@ -321,7 +384,45 @@ def fetch_features(suite, root: Path, *, component: str, dataset: str, represent
         return install(bundle.resolve(), suite.name, root, members=[index.resolve(), *folder.iterdir()])
 
 
-def fetch_summaries(suite, root: Path, *, revision=None, repo=None, force=False, snapshot=_snapshot) -> int:
+def _check_release(suite, local: Path, *, tables_only: bool):
+    """Match the selected revision's release metadata when provided. Older exports lack this file."""
+    from decisionlift.results import artifacts, distribution
+
+    path = artifacts.relative_member(local, "release.json")
+    if not path.exists():
+        return
+    release = json.loads(path.read_bytes())
+    if not isinstance(release, dict) or not isinstance(release.get("includes_features"), bool):
+        raise ValueError("Invalid release metadata")
+    actual = distribution.release_snapshot(suite, local / suite.name, responses=release["includes_features"])
+    if tables_only:
+        # The index is intentionally absent from a tables-only download.
+        from decisionlift.core.utils.serialization import digest
+
+        actual.pop("snapshot_sha256")
+        actual["response_index_sha256"] = release.get("response_index_sha256")
+        actual["snapshot_sha256"] = digest(actual)
+    if "resources_sha256" in release:
+        from decisionlift.results.resources import bind
+
+        actual = bind(actual, release["resources_sha256"])
+    if actual != release:
+        raise ValueError("Downloaded files do not match the declared release")
+
+
+def report_source(suite, root, revision, *, api=None):
+    """Use one pinned download for summary verification and optional resource links."""
+    from functools import partial
+
+    hub = dict(suite.hub or {})
+    downloads = {}
+    reviews = {}
+    fetch_summaries(suite, root, revision=revision,
+                    snapshot=partial(hub_snapshot, api=api, downloads=downloads, reviews=reviews))
+    return {**hub, "dataset_revision": revision, "downloads": downloads, "source_reviews": reviews}
+
+
+def fetch_summaries(suite, root: Path, *, revision=None, repo=None, force=False, snapshot=hub_snapshot) -> int:
     """Download only the report tables and their inventories. No records, features or weights."""
     from decisionlift.results import artifacts, summaries
 
@@ -343,13 +444,14 @@ def fetch_summaries(suite, root: Path, *, revision=None, repo=None, force=False,
         if ((sources.get("suite"), sources.get("suite_version")) != (suite.name, suite.version)
                 or sources.get("records") != len(sources.get("record_sha256", {}))):
             raise ValueError("Summary inventory does not match the selected release")
+        _check_release(suite, local, tables_only=True)
         if summaries.stale_records(suite.name, root, sources):
             raise ValueError("Local records differ from the release. Use a separate --root")
         return install(bundle, suite.name, Path(root), force=force, members=files)
 
 
 def fetch(suite, root: Path, *, artifacts: bool = False, revision: str | None = None, repo: str | None = None,
-          force: bool = False, snapshot=_snapshot) -> int:
+          force: bool = False, snapshot=hub_snapshot) -> int:
     """Download one suite and return the verified file count, including unchanged files."""
     from decisionlift.results.artifacts import _part
 
@@ -366,4 +468,5 @@ def fetch(suite, root: Path, *, artifacts: bool = False, revision: str | None = 
         problems = bundle_problems(bundle, artifacts=artifacts, suite=suite)
         if problems:
             raise SystemExit("The published bundle failed verification:\n  " + "\n  ".join(problems[:20]))
+        _check_release(suite, local, tables_only=False)
         return install(bundle, suite.name, Path(root), force=force)

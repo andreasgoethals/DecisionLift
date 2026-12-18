@@ -1,6 +1,7 @@
 """Read-only notebook inputs copied from completed VSC feature publications."""
 
 import json
+import os
 import shutil
 import sqlite3
 import tempfile
@@ -137,6 +138,38 @@ def import_bundle(bundle, expected_sha256, *, add_providers=False):
                 if set(feature_inventory(candidate).artifact_id) != set(previous.artifact_id) | set(inventory.artifact_id):
                     raise ValueError("Portable feature union is incomplete")
             checked.append((candidate, destination))
-        for candidate, destination in checked:
-            candidate.replace(destination)
+        _install_stores(checked, Path(staging))
     return report
+
+
+def _install_stores(checked, staging):
+    """Roll back earlier dataset swaps if installing a later one fails."""
+    backups = staging / "previous"
+    backups.mkdir()
+    installed = []
+    try:
+        for candidate, destination in checked:
+            previous = None
+            if destination.exists():
+                previous = backups / destination.name
+                try:
+                    os.link(destination, previous)
+                except OSError:
+                    shutil.copyfile(destination, previous)
+            candidate.replace(destination)
+            installed.append((destination, previous))
+    except BaseException as original:
+        for destination, previous in reversed(installed):
+            try:
+                if previous is None:
+                    destination.unlink()
+                else:
+                    previous.replace(destination)
+            except OSError as exc:
+                if previous is not None:
+                    recovery = destination.with_suffix(".sqlite3.recovery-" + staging.name)
+                    previous.rename(recovery)
+                    original.add_note(f"Restore {destination} from {recovery}. {exc}")
+                else:
+                    original.add_note(f"Could not roll back new file {destination}. {exc}")
+        raise

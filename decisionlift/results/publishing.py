@@ -1,0 +1,154 @@
+"""Publish a reviewed compact release, then project its exact Hub commit into a static Space.
+
+The source of the live page is always a downloaded, checked revision. No credentials,
+inference code, raw data or contributor-supplied scripts go into the frontend.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import tempfile
+from pathlib import Path
+
+from decisionlift.results import compact, fetch, hub_layout, summaries
+
+
+def _check(info, parent, *, public):
+    if not re.fullmatch("[0-9a-f]{40}", parent) or info.sha != parent:
+        raise ValueError("Unexpected Hub commit. Review current changes before retrying.")
+    if info.private is not (not public):
+        raise ValueError("Unexpected Hub visibility. Both destinations must match the intended audience.")
+
+
+def _matches(entry, data):
+    if entry is None:
+        return False
+    if isinstance(data, Path):
+        if entry.lfs:
+            from decisionlift.results.artifacts import sha256_file
+
+            return sha256_file(data) == entry.lfs.sha256
+        data = data.read_bytes()
+    if entry.lfs:
+        return hashlib.sha256(data).hexdigest() == entry.lfs.sha256
+    git_blob = b"blob %d\0" % len(data) + data
+    return hashlib.sha1(git_blob, usedforsecurity=False).hexdigest() == entry.blob_id
+
+
+def _commit(api, info, kind, files, title):
+    from huggingface_hub import CommitOperationAdd, CommitOperationDelete
+
+    entries = {item.rfilename: item for item in info.siblings}
+    changed = [CommitOperationAdd(path_in_repo=name, path_or_fileobj=data)
+               for name, data in files.items() if not _matches(entries.get(name), data)]
+    retired = hub_layout.superseded(entries, files) if kind == "dataset" else []
+    revision = info.sha
+    if len(changed) > 100:
+        # Send large payloads in retryable batches before one atomic repository commit.
+        for start in range(0, len(changed), 80):
+            api.preupload_lfs_files(info.id, repo_type=kind, additions=changed[start:start + 80],
+                                    free_memory=False, num_threads=6)
+            print(f"Prepared {min(len(changed), start + 80)} of {len(changed)} files", flush=True)
+        _check(api.repo_info(info.id, repo_type=kind), info.sha, public=not info.private)
+    if changed or retired:
+        operations = [*changed, *(CommitOperationDelete(path_in_repo=name, is_folder=False) for name in retired)]
+        revision = api.create_commit(info.id, repo_type=kind, parent_commit=info.sha, operations=operations,
+                                     commit_message=title).oid
+    remote = api.repo_info(info.id, repo_type=kind, revision=revision, files_metadata=True)
+    by_name = {item.rfilename: item for item in remote.siblings}
+    if (remote.sha != revision or remote.private != info.private
+            or (kind == "dataset" and set(by_name) - {".gitattributes"} != set(files))
+            or any(not _matches(by_name.get(key), data) for key, data in files.items())):
+        raise RuntimeError(f"Could not verify {kind} files at commit {revision}")
+    return revision
+
+
+def _dataset_files(folder: Path, expected: str, suite, private_assets=False) -> dict[str, bytes | Path]:
+    from decisionlift.results import artifacts, hub_catalogue, resources
+
+    required = {"release.json", "README.md", compact.MEASUREMENTS, *compact.TABLE_FILES}
+    if private_assets:
+        required.update({resources.INDEX, "response-index.json"})
+    path_map = hub_layout.PATHS if hub_layout.organised(folder) else {}
+    names = {path_map.get(key, key): key for key in required | {"response-index.json"}}
+    files = set()
+    for path in folder.rglob("*"):
+        if path.is_symlink() or path.is_junction():
+            raise ValueError("Expected ordinary staged files")
+        if path.is_file():
+            files.add(path.relative_to(folder).as_posix())
+    catalogue_names = hub_catalogue.paths(private_assets)
+    supplied = files & catalogue_names
+    files -= supplied
+    metadata = files & names.keys()
+    if not required <= {names[key] for key in metadata} or (files != metadata and not private_assets):
+        raise ValueError("A compact release can contain only scores, tables, card and optional index")
+    data = {names[key]: artifacts.relative_member(folder, key).read_bytes() for key in sorted(metadata)}
+    release = json.loads(data["release.json"])
+    if (not re.fullmatch("[0-9a-f]{64}", expected) or release.get("snapshot_sha256") != expected
+            or release.get("includes_features") is not private_assets
+            or ("resources_sha256" in release) != private_assets):
+        raise ValueError("Staged results differ from the approved snapshot")
+    # Verify a private copy of the exact bytes that the commit will use. An old release.json
+    # cannot authorize a different table, index or set of measurement records.
+    with tempfile.TemporaryDirectory(prefix="decisionlift-verify-") as directory:
+        root = Path(directory)
+        for key, raw in data.items():
+            (root / key).write_bytes(raw)
+        compact.restore(root, suite.name, records=True)
+        fetch._check_release(suite, root, tables_only=False)
+        problems = fetch.bundle_problems(root / suite.name, artifacts=False, suite=suite)
+        if problems:
+            raise ValueError(f"Unverified upload: {problems[:3]}")
+    if private_assets:
+        doc, selected = resources.check(folder, suite.name)
+        if set(doc["dataset_sha256"]) != set(suite.datasets) or doc["suite_version"] != suite.version:
+            raise ValueError("Unexpected private dataset inventory")
+        if files != metadata | set(selected):
+            raise ValueError("Unexpected files in the private resource tree")
+        data.update(selected)
+    # Older stages have no directory. New ones must describe these exact files.
+    if supplied:
+        if supplied != catalogue_names:
+            raise ValueError("Incomplete Hub catalogue")
+        catalogue = hub_catalogue.build(suite, folder, private_assets=private_assets)
+        if any(artifacts.relative_member(folder, key).read_bytes() != content for key, content in catalogue.items()):
+            raise ValueError("Hub catalogue differs from the staged results")
+        data.update(catalogue)
+    return {path_map.get(k, k): v for k, v in data.items()}
+
+
+def publish(suite, *, api, build_site, dataset_parent, space_parent, public=False, folder=None, expected=None,
+            private_assets=False):
+    """Use a fresh compact stage from the CLI or retry just the Space at the Dataset head."""
+    hub = dict(suite.hub or {})
+    if not hub.get("dataset") or not hub.get("space"):
+        raise ValueError("Configure both the Dataset and Space IDs before publishing")
+    if private_assets and (public or folder is None or api.whoami()["name"] != hub["dataset"].split("/")[0]):
+        raise ValueError("Resources require the owner's private personal Dataset and a reviewed stage")
+    dataset = api.repo_info(hub["dataset"], repo_type="dataset", files_metadata=True)
+    space = api.repo_info(hub["space"], repo_type="space", files_metadata=True)
+    _check(dataset, dataset_parent, public=public)
+    _check(space, space_parent, public=public)
+    if public and any(s.rfilename in {"resources.json", hub_layout.PATHS["resources.json"]} for s in dataset.siblings):
+        raise ValueError("Use a new repository without private research history")
+    if getattr(space, "sdk", None) != "static":
+        raise ValueError("Expected a static Space")
+    revision = dataset.sha
+    if folder is not None:
+        files = _dataset_files(folder, expected, suite, private_assets)
+        hub_layout.superseded({s.rfilename for s in dataset.siblings}, files)
+        revision = _commit(api, dataset, "dataset", files, f"Release {suite.name} results {expected[:12]}")
+    print(f"Verified Dataset revision {revision}", flush=True)
+    with tempfile.TemporaryDirectory(prefix="decisionlift-publish-") as directory:
+        root = Path(directory)
+        source = fetch.report_source(suite, root, revision, api=api)
+        build_site(summaries.load(suite.name, root), root / "site", hub=source)
+        page = {name: (root / "site" / name).read_bytes() for name in ("README.md", "index.html")}
+        _check(api.repo_info(dataset.id, repo_type="dataset"), revision, public=public)
+        _check(api.repo_info(space.id, repo_type="space"), space_parent, public=public)
+        deployed = _commit(api, space, "space", page, f"Explore {suite.name} Dataset {revision[:12]}")
+        _check(api.repo_info(space.id, repo_type="space"), deployed, public=public)
+        _check(api.repo_info(dataset.id, repo_type="dataset"), revision, public=public)
+        return revision, deployed

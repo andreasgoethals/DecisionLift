@@ -8,7 +8,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 from decisionlift.core.registry import load_catalog
-from decisionlift.core.utils.files import atomic_replace
+from decisionlift.core.utils.files import atomic_replace, staging_directory
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256
 from decisionlift.evaluations.A import comparison_report as report
@@ -102,7 +102,7 @@ def merge(cfg, entries, folder, target):
             result.frames.setdefault(key, []).append(frame)
     result.frames["model_profile"] = [report.model_profile(cfg)]
     with file_lock(target.with_suffix(".lock"), timeout=600):
-        with tempfile.TemporaryDirectory(dir=target.parent) as work:
+        with staging_directory(target.parent) as work:
             rows = result.table("row_diagnostics")
             temp = Path(work) / "rows.parquet"
             rows.to_parquet(temp, index=False)

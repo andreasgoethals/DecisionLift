@@ -588,6 +588,35 @@ def _rights(args):
     return 0
 
 
+def _publish_hub(args) -> int:
+    import tempfile
+    from argparse import Namespace
+
+    try:
+        from huggingface_hub import HfApi
+    except ImportError as exc:
+        raise SystemExit("Install huggingface_hub to publish a release") from exc
+
+    if args.private_assets and (args.public or not args.snapshot):
+        raise SystemExit("--private-assets requires a private --snapshot upload")
+    from decisionlift.reporting.site import build
+    from decisionlift.results.publishing import publish
+
+    suite = suites.load(args.suite)
+    with tempfile.TemporaryDirectory(prefix="decisionlift-release-") as directory:
+        folder = None
+        if args.snapshot:
+            stage = Path(directory) / "checked"
+            _stage_hub(Namespace(root=args.root, suite=suite.name, out=stage, compact=True, dataset_id=None,
+                                 responses=False, private_preview=False, private_assets=args.private_assets))
+            folder = stage / "dataset"
+        _, deployed = publish(suite, api=HfApi(), build_site=build, dataset_parent=args.dataset_parent,
+                              space_parent=args.space_parent, public=args.public,
+                              folder=folder, expected=args.snapshot, private_assets=args.private_assets)
+    print(f"Verified Space revision {deployed}")
+    return 0
+
+
 def _stage_hub(args) -> int:
     """Prepare separate, local Dataset and Static Space folders. Never upload."""
     import re
@@ -602,6 +631,10 @@ def _stage_hub(args) -> int:
     out = Path(args.out).absolute()
     if out.exists() or out.is_symlink():
         raise SystemExit("Choose a new directory so separate releases cannot mix")
+    if args.private_assets and (not args.compact or args.dataset_id or args.responses or args.private_preview):
+        raise SystemExit("Use --private-assets with --compact and the configured private destination")
+    if args.compact and args.responses:
+        raise SystemExit("--compact is limited to results. Use the directory layout for reviewed features.")
     if args.private_preview and not args.responses:
         raise SystemExit("--private-preview is for local feature verification with --responses")
     if args.responses and not args.private_preview:
@@ -619,21 +652,58 @@ def _stage_hub(args) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as temp:
         release = Path(temp) / "release"
-        bundle = fetch.stage(suite.name, root, release / "dataset", responses=args.responses)
-        problems = fetch.bundle_problems(bundle, artifacts=False, responses=args.responses)
+        workspace = Path(temp) / "expanded" if args.compact else release / "dataset"
+        bundle = fetch.stage(suite.name, root, workspace, responses=args.responses)
+        problems = fetch.bundle_problems(bundle, artifacts=False, responses=args.responses, suite=suite)
         if problems:
             raise SystemExit("Release verification failed\n" + "\n".join(problems[:20]))
-        site.build(summaries.load(suite.name, release / "dataset"), release / "space", hub=hub)
-        (release / "dataset" / "README.md").write_text(
-            ("# PRIVATE PREVIEW · Do not distribute\n\n" if args.private_preview else "")
-            + f"# DecisionLift · {suite.name}\n\n"
-            "The records contain measurements. The summary tables report coverage and review status. "
-            "Use the same dataset revision for all downloads.\n\n"
-            + ("This release includes indexed feature blocks and request identifiers.\n" if args.responses else
-               "This release contains compact results. Feature files are separate.\n")
-            + "Source data and model weights remain subject to their own licences.\n",
-            encoding="utf-8", newline="\n",
-        )
+        snapshot = distribution.release_snapshot(suite, bundle, responses=args.responses)
+        tables = summaries.load(suite.name, workspace)
+        if args.compact:
+            from decisionlift.results import hub_catalogue
+
+            sources = tables["_sources"]
+            rows = hub_catalogue.datasets(suite, sources, private_assets=args.private_assets)
+            hub["source_reviews"] = hub_catalogue.source_reviews(rows, sources)
+        site.build(tables, release / "space", hub=hub)
+        if args.compact:
+            from decisionlift.results import compact
+
+            front = compact.pack(bundle, release / "dataset")
+            if args.private_assets:
+                from decisionlift.results import resources
+
+                snapshot = resources.pack(suite, store.artifacts_dir(suite.name, root) / "responses",
+                                          release / "dataset", snapshot)
+                front = resources.card(suite, front)
+        else:
+            front = "# PRIVATE PREVIEW · Do not distribute\n\n" if args.private_preview else ""
+            layout = (f"- `{suite.name}/summaries/` contains CSV and Parquet tables, sources and checksums.\n"
+                      f"- `{suite.name}/records/` contains one JSON file per evaluation, component and dataset.\n")
+        (release / "dataset" / "release.json").write_text(
+            json.dumps(snapshot, sort_keys=True, indent=2) + "\n", encoding="utf-8", newline="\n")
+        space = hub.get("space")
+        link = ""
+        if (space and not args.dataset_id and re.fullmatch(r"[a-zA-Z0-9][\w.-]*/[a-zA-Z0-9][\w.-]*", space)):
+            link = f"[Explore the results](https://huggingface.co/spaces/{space}) · "
+        if args.compact:
+            from decisionlift.results import hub_card, hub_layout
+
+            card_text = hub_card.guide(suite, release / "dataset", snapshot, repo=hub.get("dataset"),
+                                       space_link=link, private_assets=args.private_assets)
+            hub_catalogue.write(suite, release / "dataset", private_assets=args.private_assets)
+            hub_layout.arrange(release / "dataset")
+        else:
+            card_text = (
+                f"# DecisionLift · {suite.name}\n\nProtocol {suite.version} · {snapshot['records']} records · "
+                f"snapshot `{snapshot['snapshot_sha256']}`\n\n{link}"
+                "[Code and protocol](https://github.com/andreasgoethals/DecisionLift)\n\n"
+                f"{layout}- `release.json` binds the results and any feature index to this snapshot.\n\n"
+                + ("This release includes indexed feature blocks and request identifiers.\n" if args.responses else
+                   "The index describes feature blocks held separately.\n")
+                + "The code uses the MIT licence. Each dataset and model retains its source terms.\n"
+            )
+        (release / "dataset" / "README.md").write_text(front + card_text, encoding="utf-8", newline="\n")
         if args.responses and not args.private_preview:
             checked = distribution.review(suite, json.loads((bundle / "response-index.json").read_bytes()),
                                           json.loads((bundle / "summaries" / "sources.json").read_bytes()))
@@ -663,6 +733,12 @@ def _fetch(args) -> int:
     suite = suites.load(args.suite)
     if args.summaries_only:
         count = fetch.fetch_summaries(suite, Path(args.root), revision=args.revision, repo=args.repo, force=args.force)
+    elif args.prepared:
+        from decisionlift.results.resources import fetch_prepared
+
+        if args.force:
+            raise SystemExit("Install a different prepared dataset in a separate --root")
+        count = fetch_prepared(suite, Path(args.root), args.prepared, revision=args.revision, repo=args.repo)
     elif args.features:
         if args.force:
             raise SystemExit("Install a different feature release in a separate --root")
@@ -796,6 +872,23 @@ def _verify(args) -> int:
 
 # -- report and export -----------------------------------------------------------------------
 def _report(args) -> int:
+    revision = getattr(args, "dataset_revision", None)
+    if revision is not None:
+        import re
+        import tempfile
+
+        if not args.site or not re.fullmatch(r"[0-9a-f]{40}", revision):
+            raise SystemExit("--dataset-revision needs --site and a full lowercase Dataset commit SHA")
+        from decisionlift.reporting.site import build
+        from decisionlift.results import fetch, summaries
+
+        suite = suites.load(args.suite)
+        # Bind the actual verified files to the link. A local --root may have newer results.
+        with tempfile.TemporaryDirectory(prefix="decisionlift-site-") as directory:
+            root = Path(directory)
+            hub = fetch.report_source(suite, root, revision)
+            print(build(summaries.load(suite.name, root), Path(args.site), hub=hub))
+        return 0
     if args.notebooks:
         from decisionlift.reporting import run_notebooks
 
@@ -936,14 +1029,27 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--suite", default=suites.DEFAULT)
     p.add_argument("--out", required=True, help="new directory for the two verified folders")
     p.add_argument("--responses", action="store_true", help="include the full set of verified feature blocks")
+    p.add_argument("--compact", action="store_true", help="bundle JSON records into a single lossless Parquet file")
+    p.add_argument("--private-assets", action="store_true", help="include prepared tables and features for private storage")
     p.add_argument("--private-preview", action="store_true", help="locally test unapproved features, never distribute")
     p.add_argument("--dataset-id", help="optional owner/name for Space metadata")
     p.set_defaults(handler=_stage_hub)
+    p = commands.add_parser("publish-hub", help="publish approved compact results and refresh the static Space")
+    p.add_argument("--suite", default=suites.DEFAULT)
+    p.add_argument("--dataset-parent", required=True, help="reviewed Dataset head commit")
+    p.add_argument("--space-parent", required=True, help="reviewed Space head commit")
+    mode = p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--snapshot", help="approved snapshot_sha256 from a compact stage")
+    mode.add_argument("--space-only", action="store_true", help="refresh only the Space at the Dataset head")
+    p.add_argument("--private-assets", action="store_true", help="publish prepared data and features to a private personal Dataset")
+    p.add_argument("--public", action="store_true", help="require both repositories to be public (default private)")
+    p.set_defaults(handler=_publish_hub)
     p = commands.add_parser("fetch", help="download and verify a published result bundle (huggingface_hub)")
     p.add_argument("--suite", default=suites.DEFAULT)
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--artifacts", action="store_true", help="also fetch the content-addressed evidence and artifacts")
     mode.add_argument("--summaries-only", action="store_true", help="verified tables for the report and site")
+    mode.add_argument("--prepared", metavar="DATASET", help="download one exact study table at a pinned revision")
     mode.add_argument("--features", nargs=3, metavar=("MODEL", "DATASET", "VIEW"),
                       help="fetch the index and one verified joint or per_column feature block")
     p.add_argument("--revision", default=None, help="dataset revision (default: latest)")
@@ -967,6 +1073,7 @@ def parser() -> argparse.ArgumentParser:
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--site", default=None, help="write the static results page into this folder")
     mode.add_argument("--notebooks", action="store_true", help="execute the notebooks instead")
+    p.add_argument("--dataset-revision", help="build --site from this exact Hub Dataset commit instead of local summaries")
     p.set_defaults(handler=_report)
     p = commands.add_parser("restore-evidence", help="restore only missing evidence named by local score records")
     p.add_argument("--suite", required=True)

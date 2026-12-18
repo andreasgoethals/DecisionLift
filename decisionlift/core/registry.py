@@ -348,7 +348,7 @@ def release_identity(section: str, name: str):
     Used only when the study configuration that normally declares it is absent (an installed
     framework outside a study checkout). Suites that declare different values fail loudly.
     """
-    values = {doc.get("release_identities", {}).get(section, {}).get(name)
+    values = {((doc.get("release_identities") or {}).get(section) or {}).get(name)
               for doc in suite_documents().values()} - {None}
     if len(values) > 1:
         raise ValueError(f"Suites declare different release {section} for {name}: {sorted(map(str, values))}")

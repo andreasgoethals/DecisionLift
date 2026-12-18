@@ -96,24 +96,35 @@ def check_platform(adapter=None) -> dict:
 
     from decisionlift.core.utils.paths import platform_registry
 
-    if isinstance(adapter, str):
-        adapter = platform_registry().resolve(adapter)
-    if adapter is None:
-        adapter = platform_module()
+    try:
+        if isinstance(adapter, str):
+            adapter = platform_registry().resolve(adapter)
+        if adapter is None:
+            adapter = platform_module()
+    except (ImportError, RuntimeError) as exc:
+        raise ValueError(f"Cannot load platform {adapter!r}: {exc}") from exc
     if isclass(adapter):
         raise ValueError("Provide a platform module or an instance of the platform class")
     failures = []
-    for name in HOOKS:
+    # Validate exactly the positional calls made by the public wrappers.
+    optional_arity = {"require_training_allocation": 2, "predictor_checkpoint": 1, "publisher_checkpoint": 1}
+    for name in (*HOOKS, *OPTIONAL_HOOKS):
+        if name in OPTIONAL_HOOKS and not hasattr(adapter, name):
+            continue
         method = getattr(adapter, name, None)
-        contract = getattr(Platform, name)
+        contract = getattr(Platform, name, None)
         if not callable(method) or getattr(method, "__func__", method) is contract:
             failures.append(name)
             continue
-        args = list(signature(contract).parameters.values())[1:]
+        if contract is None:
+            arities = (optional_arity.get(name, 0),)
+        else:
+            args = list(signature(contract).parameters.values())[1:]
+            arities = (len(args), sum(arg.default is arg.empty for arg in args))
         try:
             implementation = signature(method)
-            implementation.bind(*([None] * len(args)))
-            implementation.bind(*(None for arg in args if arg.default is arg.empty))
+            for arity in arities:
+                implementation.bind(*([None] * arity))
         except (ValueError, TypeError):
             failures.append(name)
     if failures:
@@ -187,8 +198,13 @@ def predictor_checkpoint(value):
     """Resolve a local predictor file under the selected checkpoint root."""
     from decisionlift.core.utils import paths
 
+    # Local users may name an explicit absolute asset. A relative pin always
+    # starts at the configured checkpoint tree, including on shared filesystems.
+    pin = Path(value)
+    if not pin.is_absolute() and (pin.anchor or ".." in pin.parts):
+        raise ValueError("Relative predictor asset escapes the checkpoint tree")
     hook = getattr(platform_module(), "predictor_checkpoint", None)
-    return hook(value) if hook else paths.checkpoints_dir() / Path(value)
+    return hook(value) if hook else paths.checkpoints_dir() / pin
 
 
 def publisher_checkpoint(value):

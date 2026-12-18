@@ -112,8 +112,23 @@ class _Counter:
 class _Model:
     def __init__(self, log):
         self.log = log
+        self.hooks = []
+
+    def register_forward_pre_hook(self, hook):
+        self.hooks.append(hook)
+        return SimpleNamespace(remove=lambda: self.hooks.remove(hook))
 
     def predict(self, *args, **kwargs):
+        if self.hooks:
+            # The pinned Perplexity runtime prepares its padded batch inside predict.
+            # The mock deliberately counts five tokens per row, including the witness.
+            import numpy as np
+
+            rows = args[0]
+            batch = self.prepare(rows)
+            mask = np.ones((len(rows), batch.input_tokens // len(rows)), dtype=int)
+            for hook in self.hooks:
+                hook(self, (SimpleNamespace(inputs={"attention_mask": mask}),))
         self.log.add("predict", args, kwargs)
         rows = args[0] if args else []
         return [[0.5, 0.5] for _ in rows] if isinstance(rows, list) else {"usage": {}}

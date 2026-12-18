@@ -187,13 +187,11 @@ def save_pilot_manifest(manifest):
 
 
 def main():
-    from decisionlift.features.questions.preparation import prepare_questions
 
     pilot_cfg = load_yaml("decision_pilot")
     cfg = load_config(pilot_cfg["feature_config"])
     catalog = load_yaml(pilot_cfg["extractor_catalog"])
-    bank, _, _ = prepare_questions(cfg)
-    manifest = prepare_pilot(cfg, pilot_cfg, catalog, question_bank=bank)
+    manifest = prepare_pilot(cfg, pilot_cfg, catalog)
     destination = save_pilot_manifest(manifest)
     print(json.dumps(manifest["providers"], indent=2))
     print(f"Offline manifest: {destination}")

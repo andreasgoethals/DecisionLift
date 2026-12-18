@@ -111,6 +111,9 @@ def integration_test():
     from decisionlift.core.utils.config import load_yaml
     from decisionlift.core.utils.serialization import write_json
 
+    for key in ("DECISIONLIFT_CONTROL_IMAGE", "SLURM_CLUSTER_NAME", "DECISIONLIFT_STAGING_ROOT"):
+        if not os.environ.get(key):
+            raise ValueError(f"Control integration test requires {key}")
     image = Path(os.environ["DECISIONLIFT_CONTROL_IMAGE"])
     cluster = os.environ["SLURM_CLUSTER_NAME"]
     manifest = verify(image)

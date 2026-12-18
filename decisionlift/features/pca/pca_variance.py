@@ -20,7 +20,7 @@ def outer_variance_table(encoders=None) -> pd.DataFrame:
     skipped; the caller reports coverage. Nothing is fitted or written.
     """
     from decisionlift.core.registry import load_catalog, load_dataset, selected_entries
-    from decisionlift.core.splits import shared_splits
+    from decisionlift.core.splits import benchmark_folds, shared_splits
     from decisionlift.core.utils.config import load_yaml
     from decisionlift.features.extraction.text_embeddings import cache_path as embedding_path
     from decisionlift.features.extraction.text_embeddings import encoder_config
@@ -35,7 +35,7 @@ def outer_variance_table(encoders=None) -> pd.DataFrame:
         if not any(p.is_file() for p in stores.values()):
             continue
         dataset = load_dataset(entry, allow_download=False)
-        split = shared_splits(dataset, seed=cfg["random_seed"], folds=5)
+        split = shared_splits(dataset, seed=cfg["random_seed"], folds=benchmark_folds(cfg))
         n_text = len(dataset.metadata.text_columns)
         for encoder, store in stores.items():
             config = encoder_config(encoder)

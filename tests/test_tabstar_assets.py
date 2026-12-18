@@ -73,8 +73,9 @@ def test_http_rejections_are_not_download_retries(tmp_path, monkeypatch, status)
 def staged(isolated_output, monkeypatch):
     monkeypatch.setattr(predictor_assets, "check_if_present", lambda: {"frozen": False})
     monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
-    monkeypatch.delenv("HF_HUB_CACHE", raising=False)
-    for name in ("HF_HOME", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE"):
+    monkeypatch.setenv("HF_HUB_CACHE", "")
+    monkeypatch.delenv("HF_HUB_CACHE")
+    for name in ("HF_HOME", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "HF_XET_CACHE"):
         monkeypatch.setenv(name, os.environ.get(name, ""))
     calls = []
 

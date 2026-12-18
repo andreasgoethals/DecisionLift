@@ -29,6 +29,7 @@ as checksummed evidence instead); summaries read only the per-dataset configurat
 
 from __future__ import annotations
 
+import hashlib
 import json
 import warnings
 from pathlib import Path
@@ -53,14 +54,15 @@ def _task_types() -> dict:
     return {name: d.meta.task_type for name, d in registry.datasets().items()}
 
 
-def record_table(items) -> pd.DataFrame:
+def record_table(items, *, hashes=None) -> pd.DataFrame:
     rows = []
     for path, record in items:
         rows.append({"evaluation": record.evaluation, "evaluation_version": record.evaluation_version,
                      "kind": record.component.kind, "component": record.component.name,
                      "revision": record.component.revision, "dataset": record.dataset.name,
                      "dataset_revision": record.dataset.revision, "configurations": len(record.configurations),
-                     "created": record.provenance.created, "sha256": artifacts.sha256_file(path)})
+                     "created": record.provenance.created,
+                     "sha256": hashes[path] if hashes is not None else artifacts.sha256_file(path)})
     return pd.DataFrame(rows, columns=["evaluation", "evaluation_version", "kind", "component", "revision", "dataset",
                                        "dataset_revision", "configurations", "created", "sha256"])
 
@@ -115,9 +117,10 @@ def _axis_values(per_dataset: pd.DataFrame, axis: dict) -> pd.DataFrame:
 
 
 def _axis_datasets(axis: dict, dataset_types: dict) -> set:
-    """The prespecified panel of one behaviour axis: suite datasets of the axis task types."""
+    """Use the declared task and input requirements, independent of observed coverage."""
     tasks = axis.get("task_types")
-    return {d for d, task in dataset_types.items() if not tasks or task in tasks}
+    excluded = set(axis.get("exclude_datasets", ()))
+    return {d for d, task in dataset_types.items() if d not in excluded and (not tasks or task in tasks)}
 
 
 def _panel_values(per_dataset: pd.DataFrame, axis: dict, dataset_types: dict | None) -> pd.DataFrame:
@@ -314,7 +317,16 @@ def site_per_dataset(per_dataset: pd.DataFrame, gains: pd.DataFrame, strong: lis
 def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
     """Every summary table of one suite (a loaded `decisionlift.suites.Suite`), in memory."""
     suite_name = suite.name
-    items = list(store.iter_records(suite_name, root))
+    from decisionlift.results.schema import ScoreRecord
+
+    items, hashes = [], {}
+    for path in store.record_files(suite_name, root):
+        data = path.read_bytes()
+        record = ScoreRecord.from_dict(json.loads(data))
+        if path != record.path(root or store.default_root()):
+            raise ValueError(f"Result identity differs from its stored path: {path}")
+        items.append((path, record))
+        hashes[path] = hashlib.sha256(data).hexdigest()
     records = [r for _, r in items]
     for record in records:
         if record.suite != suite_name:
@@ -339,7 +351,7 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
                        if getattr(registry_evaluations()[gate], "gate_scope", "component") != "campaign"]
     if component_gates:
         qualified = models[models.kind.eq("decision")].set_index("component")[component_gates].eq("accepted").all(axis=1)
-    if component_gates and suite.headline:
+    if suite.headline:
         def panel_values(frame):
             frame = frame[frame.dataset.isin(suite.datasets)]
             strong, _ = headline.strong_predictors(frame, config)
@@ -351,7 +363,8 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
         checked = [r for r in records if r.evaluation in relevant and _independently_reviewed(r, reviews)]
         scores = headline.headline_scores(checked, task_types)
         reviewed = panel_values(scores).utility
-        scores = scores[scores.kind.ne("decision") | scores.component.isin(qualified[qualified].index)]
+        if component_gates:
+            scores = scores[scores.kind.ne("decision") | scores.component.isin(qualified[qualified].index)]
 
     table, context = headline.leaderboard(scores, config)
     leaderboard = pd.DataFrame({"component": pd.Series(decision_components, dtype=object)}).merge(
@@ -359,23 +372,25 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
     if component_gates:
         gate_rows = models[models.kind.eq("decision")].set_index("component")[component_gates]
         leaderboard["qualification"] = leaderboard.component.map(gate_rows.apply(qualification, axis=1))
-        if suite.headline:
-            # Coverage always describes the full observed panel (reviewed or not); only the
-            # ranked utility waits for review. A complete submission that passed its gates
-            # shows its observed utility labelled `pending_review`, never as `partial`.
-            for column in ("coverage_status", "datasets", "eligible_datasets", "observed_utility"):
-                leaderboard[column] = (leaderboard.component.map(observed[column]) if column in observed
-                                       else pd.Series(np.nan, index=leaderboard.index, dtype=object))
-            complete = leaderboard.coverage_status.eq("complete")
-            passing = leaderboard.qualification.isin(["verified", "self_reported"])
-            verified = leaderboard.component.map(reviewed).notna() & leaderboard.qualification.eq("verified")
-            leaderboard["score_review"] = np.select(
-                [verified & complete, complete & passing, complete, leaderboard.coverage_status.eq("partial")],
-                ["verified", "pending_review", "gate_not_passed", "partial"], "not_measured")
-            ranked = leaderboard.score_review.eq("verified")
-            leaderboard.loc[~ranked, ["utility", "ci_low", "ci_high"]] = np.nan
-            leaderboard.loc[~ranked, "strong_predictors_used"] = ""
-            leaderboard.loc[~leaderboard.score_review.isin(["verified", "pending_review"]), "observed_utility"] = np.nan
+    elif suite.headline:
+        leaderboard["qualification"] = "not_required"
+    if suite.headline:
+        # Coverage always describes the full observed panel (reviewed or not); only the
+        # ranked utility waits for review. A complete submission that passed its gates
+        # shows its observed utility labelled `pending_review`, never as `partial`.
+        for column in ("coverage_status", "datasets", "eligible_datasets", "observed_utility"):
+            leaderboard[column] = (leaderboard.component.map(observed[column]) if column in observed
+                                   else pd.Series(np.nan, index=leaderboard.index, dtype=object))
+        complete = leaderboard.coverage_status.eq("complete")
+        passing = leaderboard.qualification.isin(["verified", "self_reported", "not_required"])
+        verified = leaderboard.component.map(reviewed).notna() & leaderboard.qualification.isin(["verified", "not_required"])
+        leaderboard["score_review"] = np.select(
+            [verified & complete, complete & passing, complete, leaderboard.coverage_status.eq("partial")],
+            ["verified", "pending_review", "gate_not_passed", "partial"], "not_measured")
+        ranked = leaderboard.score_review.eq("verified")
+        leaderboard.loc[~ranked, ["utility", "ci_low", "ci_high"]] = np.nan
+        leaderboard.loc[~ranked, "strong_predictors_used"] = ""
+        leaderboard.loc[~leaderboard.score_review.isin(["verified", "pending_review"]), "observed_utility"] = np.nan
     axes = tuple((suite.behaviour.get("axes") or {}).keys())
     for axis in axes:
         values = behaviour[behaviour.axis == axis].set_index("component").value
@@ -384,6 +399,9 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
     if cost_metric and not cost.empty:
         leaderboard[cost_metric] = leaderboard.component.map(cost.set_index("component")[cost_metric])
         leaderboard["hardware"] = leaderboard.component.map(cost.set_index("component").hardware)
+    gains, relative = headline.relative_panel(
+        context["gains"], leaderboard.loc[leaderboard.utility.notna(), "component"], context["strong_predictors"])
+    leaderboard["relative_score"] = leaderboard.component.map(relative)
     leaderboard["status"] = context["status"]
     shown_axes = [column for column in ("utility", "observed_utility", *axes, cost_metric)
                   if column in leaderboard]
@@ -394,41 +412,95 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
                                           na_position="last", kind="mergesort").reset_index(drop=True)
     sources = {"suite": suite_name, "suite_version": suite.version, "records": len(items), "datasets": attributions,
                "record_sha256": {str(p.relative_to(store.suite_root(suite_name, root)).as_posix()):
-                                 artifacts.sha256_file(p) for p, _ in items},
+                                 hashes[p] for p, _ in items},
                "headline": {k: context[k] for k in ("status", "strong_predictors", "strong_predictor_rule",
                                                      "mean_kendall_tau")},
                "cost_metric": cost_metric, "metrics": HEADLINE_METRICS}
+    observations = site_per_dataset(per_dataset, context["gains"], context["strong_predictors"],
+                                    suite.behaviour, dataset_types=suite_types)
+    if suite.behaviour.get("reporting"):
+        from decisionlift.results.answer_profile import profile
+
+        sources["answer_reporting"] = {**suite.behaviour["reporting"], "axes": suite.behaviour["axes"]}
+        leaderboard, observations = profile(leaderboard, observations, per_dataset, models, suite.behaviour, suite_types)
     # Existing releases use the default 95% for both panels. Preserve their manifests.
     levels = {label: float(section.get("interval", {}).get("level", .95))
               for label, section in (("utility", suite.headline), ("behaviour", suite.behaviour))}
     if any(level != .95 for level in levels.values()):
         sources["confidence_levels"] = levels
-    return {"records": record_table(items), "per_dataset": per_dataset, "leaderboard": leaderboard,
-            "paired_gains": context["gains"], "metric_intervals": interval_table(records),
+    return {"records": record_table(items, hashes=hashes), "per_dataset": per_dataset, "leaderboard": leaderboard,
+            "paired_gains": gains, "metric_intervals": interval_table(records),
             "predictor_matrix": context["matrix"], "rank_agreement": context["rank_agreement"],
             "behaviour": behaviour, "cost": cost, "models": models,
             "model_differences": model_differences(
                 per_dataset, context["gains"], context["strong_predictors"],
                 {**suite.behaviour, "headline_interval": suite.headline.get("interval", {})}, behaviour,
                 leaderboard.loc[leaderboard.utility.notna(), "component"], dataset_types=suite_types),
-            "site_per_dataset": site_per_dataset(per_dataset, context["gains"], context["strong_predictors"],
-                                                 suite.behaviour, dataset_types=suite_types),
+            "site_per_dataset": observations,
             "_sources": sources}
+
+
+def check_inventory(table, sources):
+    """The record table must identify the exact same cells and hashes as the manifest."""
+    columns = ["evaluation", "component", "dataset", "sha256"]
+    if not set(columns) <= set(table):
+        raise ValueError("Missing summary record identities")
+    rows = {f"{e}/{c}/{d}.json": h for e, c, d, h in table[columns].itertuples(index=False, name=None)}
+    if (len(rows) != len(table) or len(table) != sources.get("records")
+            or rows != sources.get("record_sha256")):
+        raise ValueError("Summary record rows differ from the source inventory")
+
+
+def publish_tables(stage, folder):
+    """Replace the manifest last. Restore the entire previous set on an interrupted replacement."""
+    import shutil
+
+    from decisionlift.core.utils.files import ReplacementBlocked, atomic_replace
+
+    files = sorted(stage.iterdir(), key=lambda p: (p.name == artifacts.MANIFEST, p.name))
+    backup = stage / "previous"
+    backup.mkdir()
+    updated = []
+    try:
+        for path in files:
+            dest = folder / path.name
+            if dest.exists():
+                shutil.copyfile(dest, backup / path.name)
+            atomic_replace(path, dest)
+            updated.append(dest)
+    except BaseException:
+        try:
+            for dest in reversed(updated):
+                previous = backup / dest.name
+                if previous.is_file():
+                    atomic_replace(previous, dest)
+                else:
+                    dest.unlink(missing_ok=True)
+        except OSError as exc:
+            raise ReplacementBlocked(f"Cannot restore all previous tables. Recovery files retained at {stage}") from exc
+        raise
 
 
 def collect(suite, root: Path | None = None) -> Path:
     """Rebuild `results/<suite>/summaries/` from the score records; returns the folder."""
-    suite_name = suite.name
-    built = build(suite, root)
-    folder = store.summaries_dir(suite_name, root)
+    from decisionlift.core.utils.files import staging_directory
+    from decisionlift.core.utils.locking import file_lock
+
+    folder = store.summaries_dir(suite.name, root)
     folder.mkdir(parents=True, exist_ok=True)
-    for name in TABLES:
-        table = built[name]
-        table.to_csv(folder / f"{name}.csv", index=False, lineterminator="\n")
-        table.to_parquet(folder / f"{name}.parquet", index=False)
-    (folder / "sources.json").write_text(json.dumps(built["_sources"], indent=1, sort_keys=True) + "\n",
-                                         encoding="utf-8", newline="\n")
-    artifacts.write_manifest(folder)
+    with file_lock(folder.parents[1] / ".locks" / "summaries" / (suite.name + ".lock")):
+        built = build(suite, root)
+        with staging_directory(folder.parents[1]) as stage:
+            for name in TABLES:
+                table = built[name]
+                table.to_csv(stage / f"{name}.csv", index=False, lineterminator="\n")
+                table.to_parquet(stage / f"{name}.parquet", index=False)
+            (stage / "sources.json").write_text(json.dumps(built["_sources"], indent=1, sort_keys=True) + "\n",
+                                                encoding="utf-8", newline="\n")
+            artifacts.write_manifest(stage)
+            if stale_records(suite.name, root, built["_sources"], records_required=True):
+                raise ValueError("Score records changed during collection. Rebuild the summaries.")
+            publish_tables(stage, folder)
     return folder
 
 
@@ -438,11 +510,15 @@ def load(suite_name: str, root: Path | None = None) -> dict[str, pd.DataFrame]:
     missing = [n for n in TABLES if not (folder / f"{n}.parquet").is_file()]
     if missing:
         raise FileNotFoundError(f"Summaries missing in {folder}: {missing}; run `decisionlift collect`")
+    revision = artifacts.sha256_file(folder / artifacts.MANIFEST) if (folder / artifacts.MANIFEST).is_file() else None
     problems = artifacts.verify_manifest(folder)
     if problems:
         raise ValueError(f"Summary files differ from their release manifest: {problems[:3]}")
     out = {name: pd.read_parquet(folder / f"{name}.parquet") for name in TABLES}
     out["_sources"] = json.loads((folder / "sources.json").read_text(encoding="utf-8"))
+    check_inventory(out["records"], out["_sources"])
+    if revision != artifacts.sha256_file(folder / artifacts.MANIFEST) or artifacts.verify_manifest(folder):
+        raise ValueError("Summary release changed during read. Retry after collection finishes.")
     out["_stale"] = stale_records(suite_name, root, out["_sources"])
     if out["_stale"]:
         warnings.warn(f"{len(out['_stale'])} score records changed since the summaries were collected "
@@ -450,12 +526,12 @@ def load(suite_name: str, root: Path | None = None) -> dict[str, pd.DataFrame]:
     return out
 
 
-def stale_records(suite_name: str, root: Path | None, sources: dict) -> list[str]:
+def stale_records(suite_name: str, root: Path | None, sources: dict, *, records_required=False) -> list[str]:
     """Score records added, changed or removed since `collect` (empty when none are present,
     as in a bundle that ships only its summaries)."""
     base = store.suite_root(suite_name, root)
     current = {p.relative_to(base).as_posix(): p for p in store.record_files(suite_name, root)}
-    if not current:
+    if not current and not records_required:
         return []
     collected = sources.get("record_sha256") or {}
     changes = [f"added {name}" for name in current if name not in collected]

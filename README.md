@@ -1,6 +1,11 @@
 # DecisionLift
 
-DecisionLift evaluates decision models on text-rich tables. It asks two questions. **How do decision models behave when they answer the same requests?** And **when do their probabilities improve predictions beyond the structured columns?** The framework defines both evaluations and the evidence they require. The accompanying study applies them to one fixed benchmark. Both evaluations use the same stored probabilities, so a change in downstream performance can be interpreted alongside what the model actually answered.
+DecisionLift is an evaluation framework for decision models on text-rich tables. The accompanying study asks two questions using the same saved answers.
+
+- **How do decision models behave on common requests?** Group A measures how closely their answers track outcomes, how they respond to controlled changes in the request and which texts they treat as similar.
+- **What do those answers add to a tabular predictor?** Group B compares predictions on the same held-out rows with and without the decision features.
+
+A model can answer accurately using information the structured columns already contain. It can also assign useful probabilities even when its top choice is wrong. Linking the two evaluations lets us examine when these patterns occur and how they vary across datasets.
 
 The study compares 16 open-weight decision models across 18 MulTaBench datasets. Each model sees a task description and the available text, once per text column and once with the available fields together. Row labels and structured predictors stay outside the request. The primary prediction comparison uses the positive-class probability for binary tasks, the class probabilities for multiclass tasks and nine ordered probabilities for regression. Empty text leaves the corresponding block missing.
 
@@ -21,7 +26,9 @@ The [extractor registry](config/general/2_feature_creation/extractors.yaml) free
 
 Use Python 3.12. This version has not been published to PyPI. Run `python -m pip install .` from the checkout for the standalone package. It includes the plug-in interfaces, registered suite, result readers and reporting commands. The paper's study configuration and native runtime setup stay in the checkout. Add a model through [the contribution guide](CONTRIBUTING.md).
 
-Run `decisionlift stage-hub --out dist/review` to build a local preview. Open `dist/review/space/index.html`. Filter the board by model or coverage and sort the measured columns. A missing utility score stays blank until the supporting results and reviews are available. The separate Dataset folder contains the results and feature index. No public Hub repository is configured yet. See [preparing a release](results/README.md#prepare-a-release-for-hugging-face) for feature sharing and versioned downloads.
+Open the checked-in [summary tables](results/decisionlift-v1/summaries/) or run `decisionlift report --site output/site` from the repository root and open `output/site/index.html`. The page works offline. Explore the data, compare decision behaviour, inspect predictive utility and relate the results to extraction cost. Filters change the view and preserve the protocol. Models with incomplete measurements or pending review remain visible without a utility rank.
+
+The [Dataset](https://huggingface.co/datasets/AndreasG2001/DecisionLift) and [Space](https://huggingface.co/spaces/AndreasG2001/DecisionLift) are private previews. One Dataset holds the result tables, 18 prepared datasets and 576 reusable decision blocks. The summary tables reproduce all charts. In the Space, choose **Download → Data & features** to select a dataset, model and text input. The links use the same Dataset revision as the charts. You can also [download one verified block from the command line](results/README.md#fetching-a-published-bundle).
 
 ## Running and verifying a release
 
@@ -47,7 +54,11 @@ A fresh clone can verify record schemas, component revisions and the published i
 
 For a fresh inference check, `verify --plan-reexecution --suite decisionlift-v1` records its sample seed and held-out row IDs. Pass the same seed with `--seed` to repeat the selection. Use `--reexecute` in the qualified runtime to refit the original fold and compare its predictions by row ID. The full test batch is predicted before selecting the sample. Compact historical evidence can be supplied under `results/<suite>/artifacts/evidence/sha256/<digest>`.
 
-The paper compares gains separately for each predictor. The proposed public ranking would instead average gains across the selected predictors and give each dataset equal weight. For a baseline score of 0.80 and an augmented score of 0.82, the gain is 0.02 and the share of the remaining gap closed is 10%. Baselines above 0.98 contribute only raw differences. The paired-gains table retains the raw differences. The aggregate awaits approval. For a defensible ranking, freeze a common set of eligible predictor and dataset pairs before seeing scores. Incomplete submissions must show their coverage. The median over decision models used to study a representation answers a separate question. Behaviour and cost remain separate. Every axis reports coverage, including incomplete submissions.
+**How to read the scores.** Group A measures the answers themselves. Direct ROC AUC separates binary and multiclass tasks. Spearman correlation measures the ordering of regression targets. A1 also reports calibration. A2 tests whether answers follow changed meanings and how much they shift when wording, field order or option order changes. An optional [normalised comparison](results/README.md#reading-the-page) gives A1 and A2 equal weight when both are complete. A3 reports how similarly the decision model and text encoders represent the same observations. Greater similarity has no preferred direction and stays separate.
+
+Group B measures what the same answers add to a fitted predictor. Moving from 0.80 to 0.82 closes 10% of the remaining gap to one. The primary B1 score averages this share across the four fixed predictors within a dataset and then gives each eligible dataset equal weight. Baselines above 0.98 keep only the raw change. Ranking requires complete coverage and independent review. The optional 0–1 score depends on the participants in that release. The paper’s planned tests compare a typical decision model with three alternatives separately for each predictor.
+
+Use the [Dataset](https://huggingface.co/datasets/AndreasG2001/DecisionLift) for versioned tables and the [Space](https://huggingface.co/spaces/AndreasG2001/DecisionLift) to explore the same revision. Both previews currently require access. See the [release guide](results/README.md#update-the-space-from-a-reviewed-dataset).
 
 To prepare a portable copy from verified source stores, export both views and check them against the release index. The resulting tables omit raw text, outcomes and non-text predictors.
 
@@ -137,12 +148,16 @@ The signed Strands audit counted 4,909 of 16,876 original requests above the 0.0
 
 [Experiment 0](notebooks/general/0.ipynb) qualifies extraction and [A0](notebooks/A/A0.ipynb) qualifies the behavioural comparisons. [B0](notebooks/B/B0.ipynb) qualified all seven predictor runtimes after review of their contracts and 174 full-fold profiles on real data. Each reported Group B result still requires five verified outer folds.
 
-The compact results in this repository currently cover Group A. Group B benchmark scores and full hosted Jev extraction are pending. The [study-status notebook](notebooks/general/4_synthesis.ipynb) shows the evidence available at each stage.
+The compact release covers Group A. Group B prediction scores and full hosted Jev extraction are pending. The [study audit](notebooks/general/3_study_audit.ipynb) distinguishes saved folds from verified comparisons. The [synthesis](notebooks/general/4_synthesis.ipynb) uses verified exports. A fitted model only enters a comparison once its predictions and matching baseline pass the study checks.
 
 ## Sources and citation
 
 Prior work evaluates typed decisions on full table rows, and tab-jev already feeds Jev outputs to tabular predictors. This study isolates the contribution of text-derived decisions within fixed downstream predictors and examines how those decisions behave on common inputs. MulTaBench selected datasets on which supervised text adaptation added signal. The results describe this selected population. [Typed Decision Models on Tabular Data](https://arxiv.org/abs/2610.19536) · [tab-jev](https://github.com/edamame-labs/tab-jev) · [MulTaBench](https://arxiv.org/abs/2605.10616v3)
 
-The optional research submodules contain study notes in `dm-library/SYNTHESIS.md` and `tfm-library/SYNTHESIS.md`. A standalone checkout runs without them. Cite the software using [CITATION.cff](CITATION.cff). The [MIT licence](LICENSE) covers project code. Datasets, weights and vendored code retain their own licences.
+The optional research submodules contain study notes in `dm-library/SYNTHESIS.md` and `tfm-library/SYNTHESIS.md`. A standalone checkout runs without them. Cite the software using [CITATION.cff](CITATION.cff).
+
+## Licence
+
+The [MIT licence](LICENSE) covers DecisionLift code. Each dataset retains its original terms, linked in the [source register](decisionlift/suites/redistribution/decisionlift-v1.json). Weights and vendored code remain under their respective licences.
 
 DecisionLift follows the [research project template](https://github.com/andreasgoethals/0.-Template).

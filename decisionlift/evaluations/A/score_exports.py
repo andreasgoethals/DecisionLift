@@ -158,12 +158,12 @@ class Builder:
                 duplicates = sorted({k for k in keys if keys.count(k) > 1}, key=str)[:5]
                 raise ValueError(f"{self.evaluation}/{component}/{dataset}: duplicate configurations {duplicates}")
             plugin = registry.component(component)
-            revision = getattr(plugin, "version", None) or getattr(plugin, "revision", None)
+            revision = registry.component_revision(plugin, required=True)
             revision_dataset = (datasets[dataset].meta.revision if dataset != store.ALL_DATASETS
                                 else f"suite:{self.suite}")
             out.append(ScoreRecord(
                 evaluation=self.evaluation, evaluation_version=self.version, suite=self.suite,
-                component=Component(kind=kind, name=component, revision=str(revision)),
+                component=Component(kind=kind, name=component, revision=revision),
                 dataset=DatasetRef(name=dataset, revision=revision_dataset),
                 configurations=tuple(configurations),
                 cost=Cost(**(cost or {}).get(component, {})) if dataset == store.ALL_DATASETS else Cost(),

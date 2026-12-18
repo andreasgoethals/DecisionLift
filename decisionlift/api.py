@@ -37,6 +37,7 @@ from decisionlift.core.platform import Platform, check_platform
 from decisionlift.core.registry import decision_routes, discover, include, select
 from decisionlift.core.spec import EvaluationSpec, Selection
 from decisionlift.core.utils import paths, structure
+from decisionlift.core.utils.files import atomic_output
 from decisionlift.results.response_release import load_features
 from decisionlift.results.schema import (
     Component,
@@ -94,6 +95,13 @@ def feature_inventory(*, suite="decisionlift-v1", root=None, verify=False):
                                       store.artifacts_dir(suite, root) / "responses", suite, verify=verify)
 
 
+def released_dataset(dataset: str, *, suite: str = "decisionlift-v1", root: Path | None = None) -> LoadedDataset:
+    """Open one verified, installed study table in its original row and column order."""
+    from decisionlift.results import resources, store
+
+    return resources.load_prepared(store.suite_root(suite, root), dataset)
+
+
 def released_features(component: str, dataset: str, representation: str, *,
                       suite: str = "decisionlift-v1", root: Path | None = None,
                       row_ids=None, data_identity=None, revision=None):
@@ -147,8 +155,8 @@ __all__ = [
     "EmbeddingRuntime", "Evaluation", "EvaluationSpec", "Selection", "Executor", "HiddenStates", "HostedBackend", "HostedDecisionModel", "Intervention",
     "LabelTrainedEncoder", "Loaded", "LoadedDataset", "TaskMetadata", "NativeTextSystem", "OpenWeightDecisionModel", "Predictor", "Pricing", "Provenance", "RateLimits",
     "ReexecutableEvaluation", "ReexecutionUnavailable", "Resources", "ScoreRecord",
-    "Platform", "check_platform", "check_decision_model", "collect", "decision_routes", "discover", "load_features", "native_response",
-    "feature_inventory", "include", "plan", "publish_evidence", "released_features", "select", "verify", "verify_weights", "weight_inventory",
+    "Platform", "atomic_output", "check_platform", "check_decision_model", "collect", "decision_routes", "discover", "load_features", "native_response",
+    "feature_inventory", "include", "plan", "publish_evidence", "released_dataset", "released_features", "select", "verify", "verify_weights", "weight_inventory",
     # Study-facing utilities.
     "analysis_entries", "canonical_json", "digest", "evidence_path", "file_lock", "file_sha256", "identity_view", "load_catalog",
     "load_config", "load_dataset", "load_yaml", "paths", "reviewed_acceptance", "run_identity",

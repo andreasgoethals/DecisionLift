@@ -192,9 +192,14 @@ def publish_evidence(source: Path, *, root: Path, suite: str, name: str | None =
                 if sha256_file(final) != checksum:
                     raise ValueError("Existing evidence is corrupt")
             else:
-                atomic_replace(temp, final)
+                try:
+                    atomic_replace(temp, final)
+                except PermissionError:
+                    temp = None  # The exception points at the complete recovery copy.
+                    raise
     finally:
-        temp.unlink(missing_ok=True)
+        if temp is not None:
+            temp.unlink(missing_ok=True)
     return {evidence_key(checksum): checksum}
 
 
@@ -294,6 +299,11 @@ def relative_member(root, name):
     ):
         raise ValueError(f"Invalid relative artifact reference: {name!r}")
     original = Path(root)
+    cursor = original
+    for part in ("", *name.split("/")):
+        cursor = cursor / part
+        if cursor.is_symlink() or cursor.is_junction():
+            raise ValueError(f"Linked paths are not permitted in artifact references: {name!r}")
     root = original.resolve()
     member = (root / name).resolve()
     # Windows can leave an extended path prefix on only one side when a
@@ -547,7 +557,9 @@ def _publish_response(folder: Path, manifest: dict, tables: dict[str, bytes], ou
                     or any(sha256_file(folder / name) != manifest["sha256"][name] for name in tables)):
                 raise FileExistsError(f"Different or incomplete response export already exists: {folder}")
             return
-        with tempfile.TemporaryDirectory(dir=folder.parent, prefix=".export-") as work:
+        from decisionlift.core.utils.files import staging_directory
+
+        with staging_directory(folder.parent) as work:
             staged = Path(work) / "artifact"
             staged.mkdir()
             for name, payload in tables.items():

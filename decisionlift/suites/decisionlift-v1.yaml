@@ -37,9 +37,9 @@ datasets:
   - REG_TEXT_VIDEO_GAMES_SALES
 
 # Headline utility (decisionlift/results/headline.py). Declared before any Group B result
-# exists; the aggregate awaits the owner's confirmation and is used as the configurable default.
+# was reviewed. The secondary relative scale is display-only, on a fixed comparison roster.
 headline:
-  status: proposed_pending_owner_confirmation
+  status: confirmed
   evaluation: B1
   # Paired gain of a decision model's features on the SAME predictor: (S_arm - S_base) /
   # (1 - S_base) on five-fold means of the task's headline metric (ROC-AUC, macro one-vs-rest
@@ -63,9 +63,42 @@ headline:
 # Behaviour profile: one value per decision model and axis (equal-dataset mean, dataset
 # bootstrap interval). Never combined with utility or cost into a composite score.
 behaviour:
-  status: proposed_pending_owner_confirmation
+  status: confirmed
+  # Version this exploratory display separately from measurement protocol v1.
+  reporting:
+    version: 3  # Adds both order interventions to the exploratory profile.
+    scale: within_dataset_minmax
+    groups:
+      a1: [binary_auc, multiclass_auc, regression_rho, calibration]
+      a2: [validity, stability, field_order, option_order]
+    geometry: [e5_large_v2, e5_small_v2, qwen3_embedding_0_6b]
+    omit_from_validity_reference: [h2o, intern, liquid_lfm3, strands]
+    reference:
+      cloudflare: "8b2e5fd17c09fd49bc2880b805d5323ec7ff4ff3"
+      decision3: "a0f3e9e59ebd1202fe1d4de1c4c0f9a986758cbb"
+      drex_max: "005d4eb46cd2f2f56ae0e82c6444fba8363c9c17"
+      glide: "4d32743ae96b74f0116f050d37742bbd43c04e7d"
+      h2o: "e7b32490c9d2a994bd75a4d1ea7e45716080175e"
+      intern: "0e5e6aa7d6d750e2b1504ba11a8136cb58aeb3cd"
+      kev: "af0e6d551bdc2cc724f3e9d7a8bee1cd4fb8f7bf"
+      knowline: "a45b64060e1d6928e7e20bdffd2c482e4ebf7de6"
+      liquid: "051bcc464b01b9f92942b364d9586b0ef5912432"
+      liquid_lfm3: "cfe5760ff5d5998f91d9ac56bd4b2dbd96996d41"
+      mammoth: "61cec44c281c693992e3d6ebeb44dd3402dfa186"
+      nimble: "bd792f44ec8e265be861bfcdf4e05967ffe0e858"
+      perplexity: "14c9d90137962d300f3de95633f7b6535e80c5ce"
+      sieve: "ed0a046788205f0457918af8dbae3c6e8c3ee9f5"
+      sii: "8f5a51dcde7b0fd6a2eea3ab423bad5e3b11dfda"
+      strands: "216d1ccb46a9e9b036eb9187b248db98480f77d4"
   interval: {resamples: 2000, seed: 0}
   axes:
+    # No fitted predictor. Separate task families and keep the original units.
+    binary_auc: {label: Binary ROC AUC (A1), evaluation: A1, arm: profile,
+                 feature_set: joint, metric: classification_auc, better: higher, task_types: [binary_classification]}
+    multiclass_auc: {label: Multiclass macro OvR AUC (A1), evaluation: A1, arm: profile,
+                     feature_set: joint, metric: classification_auc, better: higher, task_types: [multiclass_classification]}
+    regression_rho: {label: Regression rank correlation (A1), evaluation: A1, arm: profile,
+                     feature_set: joint, metric: regression_spearman, better: higher, task_types: [regression]}
     # Bounded meaning-following rate in [0, 1] (decisionlift/evaluations/A/meaning_swap.py,
     # `bounded_summary`): the share of informative swapped requests whose answer moved towards
     # the reversed meaning (0.5 = no preference). The unbounded ratio of the paper's A2 summary
@@ -76,11 +109,18 @@ behaviour:
                companion: {metric: meaning_following_ratio, label: Meaning-following ratio (unbounded)}}
     stability: {label: Wording excess change over replay (A2), evaluation: A2, arm: stability/wording,
                 feature_set: joint, metric: excess_tv, better: lower}
+    # Only the two single-text datasets lack an order intervention. Fix eligibility
+    # here rather than inferring it from which models happen to have measurements.
+    field_order: {label: Field order excess change over replay (A2), evaluation: A2, arm: stability/field_order,
+                  feature_set: joint, metric: excess_tv, better: lower,
+                  exclude_datasets: [BIN_TEXT_JIGSAW_TOXICITY, MUL_TEXT_PRODUCT_SENTIMENT]}
+    option_order: {label: Option order excess change over replay (A2), evaluation: A2, arm: stability/option_order,
+                   feature_set: joint, metric: excess_tv, better: lower, task_types: [multiclass_classification]}
     calibration: {label: Expected calibration error (A1), evaluation: A1, arm: calibration,
                   feature_set: joint, metric: ece, better: lower, task_types: [binary_classification, multiclass_classification]}
 
-# Published dataset of the result bundle (`decisionlift fetch`); the owner fills in the repo id.
-hub: {dataset: null}
+# Preview access is private until a reviewed public release. Pin downloads with --revision.
+hub: {dataset: AndreasG2001/DecisionLift, space: AndreasG2001/DecisionLift, repository: "https://github.com/andreasgoethals/DecisionLift"}
 
 # Cost axis: measured GPU time of decision-feature creation per 1,000 requests, with hardware.
 cost:

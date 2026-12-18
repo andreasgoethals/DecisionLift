@@ -12,7 +12,6 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from shell_support import bash_executable
 
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import digest
@@ -23,6 +22,7 @@ from decisionlift.platform.vsc import (
     job_environment,
     transfer,
 )
+from tests.shell_support import bash_executable
 
 SLURM = Path(__file__).resolve().parents[1] / "scripts/slurm"
 

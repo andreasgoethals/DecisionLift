@@ -124,6 +124,17 @@ def test_review_needs_all_three_pairs_and_in_tolerance_controls(tmp_path):
     assert not evidence.native_pilot_matches(report, "old", .001)
     report["extraction_comparison"]["max_abs_difference"] = 0
     assert evidence.native_pilot_matches(report, "old", .001)
+    original_sample = report["sample"]
+    expanded = {15: {"variants": [*original_sample[15]["variants"], "field_order"]}}
+    report["sample"] = expanded
+    report["design"]["sample"] = digest(expanded)
+    report["counts"].append(dict(variant="field_order", status="canonicalized_by_runtime", count=1))
+    assert not evidence.native_pilot_matches(report, "old", .001)
+    report["counts"][-1]["status"] = "measured"
+    assert evidence.native_pilot_matches(report, "old", .001)
+    report["counts"].pop()
+    report["sample"] = original_sample
+    report["design"]["sample"] = digest(original_sample)
     report["design"]["purpose"] = "strands_full_sample_archive_audit"
     assert not evidence.native_pilot_matches(report, "old", .001)
     del report["design"]["purpose"]

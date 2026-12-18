@@ -4,12 +4,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from test_token_audit import inputs as _inputs
 
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import file_sha256, write_json
 from decisionlift.features.extraction import token_audit as audit
 from decisionlift.features.extraction import token_shards as shards
+from tests.test_token_audit import inputs as _inputs
 
 inputs = _inputs
 

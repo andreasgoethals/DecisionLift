@@ -37,7 +37,7 @@ from decisionlift.results.schema import MergeError, ScoreRecord
 #: Dataset name of a component-level record (values over the whole suite, not per dataset).
 ALL_DATASETS = "_all"
 #: Folders of `results/<suite>/` that never hold current score records.
-RESERVED = ("superseded", "summaries", "artifacts", "site", "receipts")
+RESERVED = ("prepared", "superseded", "summaries", "artifacts", "site", "receipts")
 WRITE_STATUSES = ("written", "unchanged", "merged", "superseded")
 
 

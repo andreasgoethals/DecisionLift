@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DecisionLift · Benchmark results</title>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__HASH__'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<style>__STYLE__</style>
+</head>
+<body>
+<a class="skip" href="#work">Skip to results</a>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="currentColor"/><path d="M10 28v-6m9 6V16m9 12V9M10 13l7-5" fill="none" stroke="var(--bg)" stroke-width="4" stroke-linecap="round"/></svg>
+    <h1>DecisionLift</h1><span id="subtitle"></span>
+    <a id="repo" hidden target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    <button id="manual">Guide</button>
+    <button id="theme" type="button" aria-label="Toggle dark mode"></button>
+    <button class="primary" id="downloads">Download ↓</button>
+  </div>
+  <div class="intro">
+    <div><p class="eyebrow">BENCHMARK EXPLORER &nbsp; / &nbsp; TEXT + TABLES</p>
+      <h2>How do decision models answer, and when do their answers help?</h2>
+      <p>Compare answers to text questions, then test what their probabilities add to predictions made from the rest of the table.</p>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+  <nav id="sections" aria-label="Research questions"></nav>
+  <div class="context"><p id="question"></p><span id="coverage-note" role="status"></span></div>
+  <div class="subnav"><select id="compact-nav" aria-label="Choose a view"></select><nav id="nav" aria-label="Views"></nav><button id="share">Link to view ↗</button></div>
+</header>
+<dialog id="download-panel" aria-labelledby="download-title">
+  <form method="dialog"><button class="quiet" aria-label="Close">Close ×</button></form>
+  <h2 id="download-title">Download benchmark files</h2>
+  <p id="release-id"></p>
+  <div id="file-switch" role="group" aria-label="Download type" hidden>
+    <button aria-pressed="true" aria-controls="result-files">Results</button>
+    <button aria-pressed="false" aria-controls="input-files">Data &amp; features</button>
+  </div>
+  <div id="result-files">
+    <p>CSV and JSON include all models and datasets in this snapshot. Empty cells indicate missing measurements.</p>
+    <div id="download-list"></div>
+  </div>
+  <div id="input-files" hidden>
+    <p>Reuse one prepared table and its model outputs. Sign in to Hugging Face with access to the private Dataset.</p>
+    <div class="file-select">
+      <label>Dataset<select id="files-data"></select></label>
+      <label>Decision model<select id="files-model"></select></label>
+      <label>Text input<select id="files-view"></select></label>
+    </div>
+    <div id="file-links" aria-live="polite"></div>
+    <details><summary>How to join the files</summary>
+      <p>Assign row IDs in the original order, starting at <code>csv:0</code>. Match features on <code>row_id</code> before filtering or sorting. The metadata includes the held-out fold for each row.</p>
+      <p>The ZIP contains the probability features, request index, model identity and file checksums. Missing text leaves missing features.</p>
+    </details>
+  </div>
+  <a id="hub" hidden target="_blank" rel="noopener noreferrer">Release files on Hugging Face ↗</a>
+</dialog>
+<dialog id="guide-panel" aria-labelledby="guide-title">
+  <form method="dialog"><button aria-label="Close guide">Close ×</button></form>
+  <h2 id="guide-title">Reading DecisionLift</h2>
+  <p>A decision model reads text, chooses among fixed answers and gives a probability for each option. For a job advertisement, we might ask whether the posting is fraudulent. We keep the probabilities, including uncertainty, as numeric features.</p>
+  <h3>1 · What is in the benchmark?</h3>
+  <p>The v1 study draws on MulTaBench tasks screened for useful text and an advantage from target-aware processing. That makes these tasks informative stress tests. They cannot tell us how often text helps in all tables.</p>
+  <h3>2 · How do the answers behave?</h3>
+  <p>Inspect confidence, agreement, sensitivity to wording and order, and similarity to text embeddings. Each measure captures a different property. A stable answer can still be wrong. Select any model or compare two on the same datasets.</p>
+  <p>Start with the model overview. The four cards show the median for one measurement each. Open A2 to inspect wording, field order, option order and meaning separately. Check the original replay and averaging controls there. Use Normalised for group averages and Ranks to order any directional measure.</p>
+  <h3>3 · Do the answers help prediction?</h3>
+  <p>Keep the predictor, test rows and text-availability flags fixed. Add decision probabilities, then measure the change on held-out rows. The score guide lets you try an example before looking at results.</p>
+  <h3>4 · What does it cost?</h3>
+  <p>Use Synthesis to compare models on two measures at once. GPU time describes feature extraction on the recorded hardware. It does not include training a downstream predictor or paying an API provider.</p>
+  <p id="method-id" class="identifier"></p><a id="contribute" hidden>How to contribute a result ↗</a>
+</dialog>
+<dialog id="links-panel" aria-labelledby="link-title">
+  <form method="dialog"><button aria-label="Close link">Close ×</button></form>
+  <h2 id="link-title">Reopen this view</h2>
+  <p>Includes the record fingerprint and selected filters. Paste the fragment after the page address to reopen it on a different copy of the same benchmark. The recipient needs access to the Space.</p>
+  <input id="link-text" aria-label="View address" readonly><button id="copy-view">Copy link</button>
+  <p id="copied" role="status"></p>
+</dialog>
+<dialog id="answer-detail" aria-labelledby="answer-title">
+  <button id="answer-close" class="close" aria-label="Close score details">Close</button>
+  <h2 id="answer-title"></h2><div id="answer-inputs"></div>
+</dialog>
+<main id="work" tabindex="-1">
+  <p hidden id="mismatch" class="note" role="alert"></p>
+  <section id="catalogue">
+    <div class="heading"><h2>Dataset explorer</h2><span id="data-count" role="status"></span></div>
+    <div class="tools">
+      <input id="dataset-search" type="search" placeholder="Dataset or field" aria-label="Find a dataset or text field">
+      <select id="task" aria-label="Task"><option value="">All tasks</option></select>
+      <select id="fields" aria-label="Text fields"><option value="">Any text fields</option><option value="1">One text field</option><option value="2">Multiple text fields</option></select>
+      <select id="rights" aria-label="Terms"><option value="">All source labels</option><option value="known">Label recorded</option><option value="check">No label recorded</option></select>
+      <select id="order" aria-label="Order by"><option value="rows">Most rows</option><option value="fields">Most text fields</option><option value="name">Name A–Z</option><option value="small">Fewest rows</option><option value="structured">Most structured fields</option><option value="task">Task type</option></select>
+      <select id="scale-data" aria-label="Dataset size"><option value="">All sizes</option><option value="s">Under 10k rows</option><option value="m">10k to &lt;50k rows</option><option value="l">50k+ rows</option></select>
+      <button id="clear-data">Reset</button><button id="data-export">CSV ↓</button>
+    </div>
+    <div class="data-band"><div><div class="heading"><h3>Dataset map</h3><select id="map-y" aria-label="Vertical dimension"><option value="fields">Text fields</option><option value="structured">Structured fields</option></select></div>
+        <div id="map" class="plot"></div></div><div id="data-totals"></div></div>
+    <div class="explore"><div id="dataset-list"></div><aside id="dataset-card"></aside></div>
+    <p class="guide">Bar lengths use log row count across the suite. Counts come from the pinned catalogue. Source terms apply separately to data and derived features.</p>
+  </section>
+  <section id="predictors">
+    <h2>Paired gains by predictor</h2><p class="guide">Each cell compares one fixed predictor with and without decision features on matching test folds. The selector only changes what is displayed.</p>
+    <div class="controls"><label>Predictor <select id="predictor"><option value="">All predictors</option></select></label>
+    <label>Dataset <select id="gain-dataset"><option value="">All datasets</option></select></label></div>
+    <div class="tools"><label>Scale <select id="gain-scale"><option value="gain">Share of headroom</option><option value="raw_gain">Raw change</option><option value="relative">Relative 0–1 · exploratory</option></select></label>
+    <select id="gain-model" aria-label="Filter decision model"><option value="">All decision models</option></select>
+    <select id="gain-sign" aria-label="Direction of gain"><option value="">All changes</option><option value="gain">Improved</option><option value="loss">Declined</option></select></div>
+    <p class="guide" id="gain-guide"></p><div id="paired-view"></div>
+  </section>
+  <section id="patterns">
+    <div class="heading"><h2>Group A · Explore every test</h2><button id="panel-more" aria-controls="panel-tools" aria-expanded="false">Select a test &amp; filters</button></div>
+    <div id="presets" class="tools"></div><div id="panel-tools">
+    <div class="controls">
+      <label>Question <select id="panel-study"><option value="A1">A1 · Answers and context</option><option value="A2">A2 · Robustness</option><option value="A3">A3 · Similarity to embeddings</option></select></label>
+      <label>Test <select id="panel-arm"></select></label>
+      <label>Measure <select id="panel-metric"></select></label>
+    </div>
+    <div class="tools">
+      <select id="panel-task" aria-label="Prediction task"><option value="">All tasks</option></select>
+      <select id="panel-model" aria-label="Decision model"><option value="">All measured models</option></select>
+      <select id="panel-focus" aria-label="Limit to one dataset"><option value="">All datasets</option></select>
+      <select id="panel-order" aria-label="Sort dataset rows"><option value="">Dataset A–Z</option><option value="range">Widest spread</option><option value="top">Largest maximum</option><option value="bottom">Smallest minimum</option><option value="rows">Most source rows</option></select>
+      <button id="panel-clear">Reset</button><button id="panel-csv">CSV ↓</button><button id="panel-json">JSON ↓</button>
+    </div>
+    </div><div class="heading"><h3 id="test-name"></h3><span id="test-scope" class="muted"></span></div>
+    <p id="panel-guide" class="guide"></p>
+    <div id="test-chart"></div><div id="reference-band"></div>
+    <div id="panel-key"></div>
+    <div id="panel-detail" class="readout" aria-live="polite"></div><div id="panel-table" class="scroll"></div>
+  </section>
+  <section id="duel">
+    <div class="heading"><h2>Compare two models</h2><span id="pair-count" role="status"></span></div>
+    <div class="controls">
+      <label class="a">First model<select id="duel-a"></select></label><button id="swap" aria-label="Swap models">⇄</button>
+      <label class="b">Second model<select id="duel-b"></select></label>
+      <label>Measure<select id="duel-metric"></select></label>
+    </div>
+    <div class="tools">
+      <select id="duel-task" aria-label="Compare on task"><option value="">All tasks</option></select>
+      <select id="duel-order" aria-label="Order comparisons"><option value="gap">Largest gap</option><option value="a">Favour first</option><option value="b">Favour second</option><option value="name">Dataset A–Z</option></select>
+      <select id="duel-show" aria-label="Comparison result"><option value="">All outcomes</option><option value="a">First ahead</option><option value="b">Second ahead</option><option value="tie">Tied</option></select>
+      <button id="pair-reset">Reset</button><button id="pair-csv">CSV ↓</button><button id="pair-json">JSON ↓</button>
+    </div>
+    <div id="duel-info"></div><div id="duel-chart"></div>
+  </section>
+  <section id="comparison">
+    <div class="compare-head">
+      <div><h2>Compare decision models</h2><span id="match-count" aria-live="polite"></span></div>
+      <div class="scale-row">
+        <div class="scale-switch" role="group" aria-label="Score scale">
+          <button data-scale="raw">Raw values</button><button data-scale="normalised">Normalised <small>0–100</small></button>
+        </div>
+        <button id="ranking" aria-pressed="false" title="Toggle ranks across the full release"><span aria-hidden="true">#</span> Ranks</button>
+        <button id="score-help" aria-label="How scores, costs and ranks work">?</button>
+      </div>
+    </div>
+    <select id="score-scale" hidden aria-label="Table scale"><option value="raw">Raw values</option><option value="normalised">Normalised</option></select>
+    <select id="rank-state" hidden aria-label="Ranks"><option value="off">Values</option><option value="on">Ranks</option></select>
+    <select id="axis-view" hidden aria-label="Measure"><option value="overview">Overview</option></select>
+    <div id="routes" role="group" aria-label="Explore a group"></div>
+    <div id="view-path"></div>
+    <div id="metric-strip" hidden></div>
+    <div id="answer-switch" hidden></div>
+    <p id="axis-hint" class="guide" aria-live="polite"></p>
+    <div id="mobile-tools" class="tools"><button id="expand-board" aria-controls="board-tools" aria-expanded="false">Search &amp; filters</button><button id="phone-pair">Compare two →</button></div>
+    <div id="board-tools" class="tools"><input type="search" placeholder="Model, provider or version" id="find" aria-label="Find a model">
+    <select id="coverage" aria-label="Filter by coverage">
+      <option value="all">All measured models</option><option value="measured">Complete meaning checks</option>
+      <option value="partial">Partial meaning checks</option><option value="utility">Ranked utility</option>
+    </select>
+    <select id="model-access" aria-label="Model access"><option value="">Any access</option></select>
+    <select id="display-mode" aria-label="Cell display"><option value="bars">Bars &amp; values</option><option value="intervals">Show intervals</option><option value="numbers">Numbers only</option></select>
+    <button id="filters" aria-expanded="false" aria-controls="extra-filters">More filters</button>
+    <button id="reset">Reset</button><button id="selection">CSV ↓</button><button id="selected-json">JSON ↓</button></div>
+    <div id="extra-filters" hidden class="tools">
+      <label>Provider<select id="provider"><option value="">All providers</option></select></label>
+      <label>Runtime family<select id="family"><option value="">All families</option></select></label>
+      <label>Replay<select id="replay"><option value="">All outcomes</option><option value="above">Exceeded tolerance</option><option value="within">Within tolerance</option></select></label>
+      <label>Filter raw values by<select id="threshold-metric"></select></label>
+      <label>Minimum<input type="number" step="any" id="threshold-min" placeholder="No limit"></label>
+      <label>Maximum<input type="number" step="any" id="threshold-max" placeholder="No limit"></label>
+      <label>Rows<select id="density"><option value="regular">Regular</option><option value="compact">Compact</option></select></label></div>
+    <div id="selection-info" class="tools" hidden></div>
+    <div class="board-note"><label>Sort <select id="answer-sort" aria-label="Sort the comparison"></select></label><span id="board-hint">Select a heading to sort, a value for evidence or two models to compare.</span><button id="pair-start">Compare two models →</button></div>
+    <div id="answer-plot" hidden></div>
+    <div id="axis-plot" hidden></div>
+    <div class="board" id="comparison-body"></div>
+    <div class="compare-caption" id="compare-caption"></div>
+  </section>
+  <section id="leaderboard"><h2>Held-out predictive utility</h2><div class="workflow" id="protocol"></div>
+    <p class="muted" id="headline-info"></p>
+    <p class="muted">How much of the remaining gap to a perfect score do the decision features close? We compare the same predictor on the same held-out rows. Average first across predictors within each dataset, then across datasets with equal weight. Intervals resample datasets.</p>
+    <div class="plot" id="leaderboard-body"></div>
+    <div class="context-grid">
+      <article><b>B1 · Main comparison</b><p>Add both joint and single-field answers to structured columns and text-presence indicators. The baseline keeps the indicators.</p><button id="paired-link">Explore gains &amp; scales →</button></article>
+      <article><b>B1 · Which inputs help?</b><p>Compare joint answers, separate answers and both. A second baseline removes the text-presence indicators. A1 scores the answers directly, without fitting a predictor.</p><a id="b1-ref" hidden>Study notebook ↗</a></article>
+      <article><b>B2–B4 · Alternatives</b><p>Compare with frozen embeddings, representations fitted on training labels and models that read text directly. These give context to the B1 ranking.</p><a id="b-ref" hidden>Study synthesis ↗</a></article>
+    </div>
+    <div class="lab"><div class="heading"><h3>Try the scoring rule</h3><span>Illustration only · no study results</span></div>
+    <div class="lab-grid"><div>
+      <label>Baseline score <output id="base-out" for="base"></output><input type="range" min="0.50" max="1" step="0.01" value=".80" id="base"></label>
+      <label>With decision features <output id="plus-out" for="plus"></output><input type="range" min="0.50" max="1" step="0.01" value=".82" id="plus"></label></div>
+      <div id="example" aria-live="polite"></div></div>
+    <p class="guide">Each score is a five-fold mean. Classification uses ROC AUC (macro one-vs-rest for multiple classes). Regression uses R². A baseline above 0.98 leaves too little room to scale reliably, so we keep the raw change only. Negative changes count.</p></div></section>
+  <section id="profiles"><h2>Model profiles</h2>
+    <div class="controls"><label>Model <select id="profile-model"></select></label></div>
+    <p class="muted">The coloured dot marks the selected model. Grey dots show other models with complete coverage.
+      Lines show bootstrap intervals across datasets when available.</p>
+    <details><summary>How to read the meaning-following rate</summary>
+      <p id="validity-note">After we reverse the answer meanings, how often does the model move closer to the
+      reversed answer than to its original answer? The rate includes only requests where that shift would be
+      large enough to measure. A dataset with no such requests has an undefined rate. A model with incomplete
+      coverage stays unranked on this axis.</p>
+      <p>For DecisionLift v1 the original answer and its reversal must differ by at least 0.10 in total
+      variation. Reversing a 50/50 answer leaves it unchanged. An 80/20 answer would become 20/80.
+      An inconclusive comparison carries no score.</p>
+      <p>The companion ratio is one minus the total distance to the reversed answer divided by the total distance
+      to the original answer. It can be negative when answers barely move.</p></details>
+    <details id="checks" hidden><summary id="check-count"></summary>
+      <p>These requests ran. A zero count means the original answers did not distinguish the two
+      meanings well enough to score them. A replay difference means the new original answered
+      differently from the archived original. Paired effects use the original from the same run.</p>
+      <div id="check-table" style="overflow:auto"></div>
+    </details>
+    <div id="profile-body"></div><div id="profile-actions" class="tools"></div>
+    <div class="heading"><h3>Paired differences</h3><select id="difference-measure" aria-label="Measure for paired differences"></select></div>
+    <p class="muted">Each difference subtracts the other model's score from the selected model's score. Within each measure, all pairs use the same bootstrap draws over datasets.</p>
+    <div class="scroll" id="difference-body"></div></section>
+  <section id="datasets"><h2>Per-dataset results</h2>
+    <div class="controls"><label>Measure <select id="dataset-measure"></select></label><label>Focus <select id="dataset-focus"><option value="">All datasets</option></select></label></div>
+    <div class="tools"><select id="matrix-task" aria-label="Matrix task"><option value="">All tasks</option></select><select id="matrix-model" aria-label="Matrix model"><option value="">All models</option></select><button id="matrix-reset">Reset</button><button id="matrix-csv">CSV ↓</button><button id="matrix-json">JSON ↓</button></div>
+    <p class="guide" id="matrix-caption"></p><div class="readout" id="matrix-detail" role="status"></div><div class="scroll" id="dataset-body"></div></section>
+  <section id="pareto"><h2>Model trade-offs</h2>
+    <div class="controls"><label>x <select id="pareto-x"></select></label><label>y <select id="pareto-y"></select></label></div>
+    <p class="muted">The step line connects models for which no other model matches or improves both measures while improving at least one.</p>
+    <div class="tools" id="pareto-tools"></div><div class="plot" id="pareto-body"></div></section>
+  <section id="behaviour"><h2>Compare behaviour with another measure</h2>
+    <div class="controls"><label>Behaviour axis <select id="behaviour-x"></select></label><label>versus <select id="behaviour-y"></select></label></div>
+    <div class="tools" id="behaviour-tools"></div><div class="plot" id="behaviour-body"></div></section>
+</main>
+<footer id="footer"></footer>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+__CODE__
+</script>
+</body>
+</html>

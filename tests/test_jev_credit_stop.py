@@ -215,6 +215,28 @@ def test_hosted_receipt_explains_credit_stop_and_preserves_safe_restart(isolated
     assert json.loads(manifest.read_text())["stop_details"] == first["stop_details"]
 
 
+def test_stopping_worker_does_not_wait_a_day_or_retry_early(workload):
+    import threading
+
+    _, _, limits = workload
+    gate = RateGate(limits)
+    gate.defer(86400)
+    stopped = threading.Event()
+    entered = threading.Event()
+
+    def cancel():
+        entered.set()
+        return stopped.is_set()
+
+    worker = threading.Thread(target=lambda: gate.acquire(stopped=cancel), daemon=True)
+    worker.start()
+    assert entered.wait(2)
+    stopped.set()
+    worker.join(2)
+    assert not worker.is_alive()
+    assert gate.next_start - gate.clock() > 86000
+
+
 def test_faster_gate_caps_rps_and_shares_backoff_without_changing_money_bound(workload):
     _, _, limits = workload
     limits = replace(limits, requests_per_second=20, workers=8)
@@ -297,3 +319,56 @@ def test_allocated_budget_stops_can_continue_without_materializing_partial_datas
     assert report["status"] == "stopped_requires_budget"
     assert len(report["datasets"]) == len(report["budget_stopped_datasets"]) == 2
     assert all(set(d["counts"]) == {"budget_stop"} for d in report["datasets"])
+
+
+def test_waiting_worker_releases_budget_without_reporting_an_account_failure(workload):
+    from decisionlift.features.extraction.extraction import _DispatchStop
+
+    requests, cache, limits = workload
+    stop = _DispatchStop()
+    gate = SimpleNamespace(acquire=lambda: stop.set("budget_stop"))
+    extractor = make_extractor(cache, SimpleNamespace(), limits, gate=gate)
+    assert extractor.evaluate(requests[0], dispatch_stop=stop) == "budget_stop"
+    assert extractor.evaluate(requests[1], dispatch_stop=stop) == "budget_stop"
+    with cache._connect() as db:
+        assert db.execute("SELECT status,attempts,reserved_usd FROM extraction_jobs").fetchall() == [
+            ("pending", 0, 0)
+        ]
+    stop.set("ambiguous")
+    stop.set("budget_stop")
+    assert extractor.evaluate(requests[2], dispatch_stop=stop) == "account_stopped"
+
+
+def test_ambiguous_dispatch_blocks_waiting_worker(workload, monkeypatch):
+    from threading import Lock
+
+    requests, cache, limits = workload
+    waiting, release = Event(), Event()
+    admission = Lock()
+    calls = []
+
+    def acquire():
+        if admission.acquire(blocking=False):
+            assert waiting.wait(5)
+        else:
+            waiting.set()
+            assert release.wait(5)
+
+    def evaluate(req):
+        calls.append(req.cache_key)
+        raise TimeoutError("Unknown billing")
+
+    extractor = make_extractor(cache, SimpleNamespace(evaluate=evaluate), replace(limits, workers=2),
+                               gate=SimpleNamespace(acquire=acquire))
+    update = extractor._update
+
+    def observe(*args, **kwargs):
+        result = update(*args, **kwargs)
+        release.set()
+        return result
+
+    monkeypatch.setattr(extractor, "_update", observe)
+    assert extractor.run(requests) == {"ambiguous": 1, "account_stopped": 1}
+    assert len(calls) == 1
+    with cache._connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM extraction_jobs WHERE status='pending' AND reserved_usd=0").fetchone()[0] == 1

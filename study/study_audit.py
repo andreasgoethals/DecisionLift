@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from decisionlift.api import load_yaml, paths
+from decisionlift.api import file_sha256, load_yaml, paths
 from decisionlift.evaluations.common.endpoints import HEADLINES
 from decisionlift.features.extraction.spending import (
     JEV_CEILING_USD,
@@ -330,11 +330,14 @@ def ledger_tables(ledger: dict | None):
     jobs["stage"] = jobs.job_name.map(stage_of)
     jobs["study"] = jobs.stage.map(STAGE_STUDY).fillna("Other")
     jobs["successful"] = jobs.state.eq("COMPLETED")
-    by_study = jobs.groupby("study").apply(lambda g: pd.Series({
-        "jobs": len(g), "successful_jobs": int(g.successful.sum()),
-        "gpu_hours": g.gpu_hours.sum(), "successful_gpu_hours": g.gpu_hours[g.successful].sum(),
-        "cpu_core_hours": g.cpu_core_hours.sum(),
-        "successful_cpu_core_hours": g.cpu_core_hours[g.successful].sum()}), include_groups=False)
+    by_study = jobs.assign(
+        successful_gpu=jobs.gpu_hours.where(jobs.successful, 0.0),
+        successful_cpu=jobs.cpu_core_hours.where(jobs.successful, 0.0),
+    ).groupby("study").agg(
+        jobs=("job_id", "size"), successful_jobs=("successful", "sum"),
+        gpu_hours=("gpu_hours", "sum"), successful_gpu_hours=("successful_gpu", "sum"),
+        cpu_core_hours=("cpu_core_hours", "sum"), successful_cpu_core_hours=("successful_cpu", "sum"),
+    )
     return jobs, by_study.reset_index()
 
 
@@ -410,6 +413,58 @@ def _key_value(value):
     return str(value)
 
 
+def exported_audit_folds(frames: dict) -> pd.DataFrame:
+    """Count a shared baseline once across ZIPs. Reject conflicting or repeated source rows."""
+    keys = [*ARM_KEYS, "outer_fold", "metric"]
+    parts = []
+    for phase in PHASE_STUDY:
+        folds = (frames.get(phase) or {}).get("folds")
+        if folds is None or folds.empty:
+            continue
+        headline = folds.metric.eq(folds.task_type.astype(str).map(HEADLINES))
+        timing = folds.metric.isin(["seconds.fit", "columns.representation"])
+        part = _arm_frame(folds.loc[headline | timing])
+        if part.duplicated(keys).any():
+            raise ValueError(f"Duplicate fold metric within {phase}")
+        parts.append(part)
+    if not parts:
+        return pd.DataFrame()
+    merged = pd.concat(parts, ignore_index=True).drop_duplicates()
+    if merged.duplicated(keys).any():
+        raise ValueError("Overlapping exports disagree on a fold metric")
+    return merged
+
+
+def campaign_progress(plan: pd.DataFrame, *, folder=None) -> pd.DataFrame:
+    """Private, dated coverage only. No metric values enter the study from a transfer."""
+    from decisionlift.evaluations.common.cohorts import cohort_key
+
+    folder = Path(folder) if folder is not None else paths.outputs_dir() / "transfers" / "group_b"
+    receipt = folder / "progress.json"
+    if not receipt.is_file():
+        return pd.DataFrame()
+    meta = json.loads(receipt.read_text(encoding="utf-8"))
+    if meta["cohort"] != cohort_key():
+        return pd.DataFrame()
+    source = folder / "outer_folds.parquet"
+    if meta["schema"] != "decisionlift.progress.v1" or file_sha256(source) != meta["sha256"]:
+        raise ValueError("Invalid Group B progress transfer")
+    observed = _arm_frame(pd.read_parquet(source, columns=[*ARM_KEYS, "outer_fold", "recipe_id"]))
+    expected = _arm_frame(plan.rename(columns={"model": "model_id"}))
+    keys = pd.MultiIndex.from_frame(expected[ARM_KEYS])
+    if not keys.is_unique or not pd.MultiIndex.from_frame(observed[ARM_KEYS]).isin(keys).all():
+        raise ValueError("Group B progress does not match the selected plan")
+    if (observed.duplicated([*ARM_KEYS, "outer_fold"]).any() or
+            not observed.outer_fold.isin(range(5)).all() or observed.recipe_id.isna().any() or
+            observed.groupby(ARM_KEYS, dropna=False).recipe_id.nunique().gt(1).any()):
+        raise ValueError("Group B progress has duplicate, invalid or mixed folds")
+    counts = expected.groupby("phase").size().mul(5).rename("planned").to_frame()
+    counts["stored"] = observed.groupby("phase").size().reindex(counts.index, fill_value=0)
+    counts["remaining"] = counts.planned - counts.stored
+    counts["percent"] = (100 * counts.stored / counts.planned).round(1)
+    return counts.reset_index().assign(as_of=meta["as_of"])
+
+
 def arm_completeness(folds: pd.DataFrame, plan: pd.DataFrame, *, roster) -> pd.DataFrame:
     """Status per study, dataset, arm family and predictor from the export fold tables.
 
@@ -423,9 +478,10 @@ def arm_completeness(folds: pd.DataFrame, plan: pd.DataFrame, *, roster) -> pd.D
     if not folds.empty:
         head = folds[folds.metric.astype(str).eq(folds.task_type.astype(str).map(HEADLINES))]
         head = _arm_frame(head)
+        head["valid"] = head.outer_fold.isin(range(5)) & np.isfinite(pd.to_numeric(head.value, errors="coerce"))
         counts = head.groupby(ARM_KEYS, dropna=False).agg(
-            folds=("outer_fold", "nunique"), defined=("value", lambda v: int(np.isfinite(v.astype(float)).sum())))
-        done = _arm_frame(counts[counts.folds.eq(5) & counts.defined.eq(5)].reset_index()[ARM_KEYS])
+            folds=("outer_fold", "nunique"), rows=("outer_fold", "size"), valid=("valid", "all"))
+        done = _arm_frame(counts[counts.folds.eq(5) & counts.rows.eq(5) & counts.valid].reset_index()[ARM_KEYS])
     done_keys = set(map(tuple, done[ARM_KEYS].itertuples(index=False)))
     plan["complete"] = [tuple(r) in done_keys for r in plan[ARM_KEYS].itertuples(index=False)]
     datasets = sorted(plan.dataset_id.unique())
@@ -457,7 +513,9 @@ def fold_checks(folds: pd.DataFrame, study: str) -> dict:
     keys = [*ARM_KEYS, "outer_fold", "metric"]
     head = frame[frame.metric.eq(frame.task_type.astype(str).map(HEADLINES))]
     values = pd.to_numeric(head.value, errors="coerce")
-    per_arm = head.groupby(ARM_KEYS, dropna=False).outer_fold.nunique()
+    # Include arms that have timing records but no headline score at all.
+    valid = frame.outer_fold.isin(range(5)) & frame.metric.eq(frame.task_type.astype(str).map(HEADLINES))
+    per_arm = frame.assign(fold=frame.outer_fold.where(valid)).groupby(ARM_KEYS, dropna=False).fold.nunique()
     return {"study": study, "rows": len(frame),
             "duplicate_records": int(frame.duplicated(keys).sum()),
             "non_finite_headline": int((~np.isfinite(values)).sum()),
@@ -641,11 +699,17 @@ def study_status(exports=None):
 
     def b0():
         from decisionlift.evaluations.common.cohorts import cohort_name
-        from study.notebook_study import predictor_evidence, profile_evidence
+        from decisionlift.evaluations.common.qualification import profile_plan
+        from study.notebook_study import predictor_evidence, profile_evidence, recorded_campaign
 
         cohort = cohort_name()
-        predictors = predictor_evidence(cohort=cohort)
-        profiles = profile_evidence(predictors, cohort=cohort)
+        plan = profile_plan(cohort=cohort)
+        campaign = recorded_campaign(cohort=cohort, plan=plan)
+        if campaign and campaign["matches_plan"]:
+            return ("verified", f"Frozen {campaign['revision']} · {campaign['contracts']} contracts, "
+                    f"{campaign['profiles']} profiles")
+        predictors = predictor_evidence(cohort=cohort, plan=plan)
+        profiles = profile_evidence(predictors, cohort=cohort, plan=plan)
         return _b0_status(predictors, profiles)
 
     def confirmatory():

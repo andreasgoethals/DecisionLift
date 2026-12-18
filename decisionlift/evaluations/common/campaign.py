@@ -349,8 +349,8 @@ def experiment_versions(arm):
 
 def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, cohort=None, replay=None,
             b0_release=None):
-    if outer_fold is not None and (profile or type(outer_fold) is not int or outer_fold not in range(5)):
-        raise ValueError("A scientific fold must be 0 through 4 and cannot override a profile")
+    from decisionlift.core.splits import benchmark_folds
+
     cfg = load_yaml(ARM_CONFIGS.get(arm["phase"], arm["phase"]))
     enabled = (
         load_yaml("0/debug")["full_fold_profile_enabled"] if profile else cfg["enabled"]
@@ -386,6 +386,9 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
             lambda: benchmark_evidence(acceptance, arm, **evidence_options),
             copy_result=False,
         )
+    folds = benchmark_folds(cfg)
+    if outer_fold is not None and (profile or type(outer_fold) is not int or outer_fold not in range(folds)):
+        raise ValueError("A scientific fold must be 0 through 4 and cannot override a profile")
     scope = cohort or os.environ.get("DECISIONLIFT_DECISION_COHORT") or "registered"
     planned = _cached(
         ("plan_keys", scope, arm["phase"], arm["model"]),
@@ -480,9 +483,9 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
     features.attrs["decision_artifact_checksums"] = checksums
     settings["execution_runtime"] = _cached(("runtime",), execution_runtime)
     split_key = ("outer_split", dataset.metadata.dataset_id, dataset.source["data_identity"],
-                 dataset.metadata.fingerprint, cfg["random_seed"])
+                 dataset.metadata.fingerprint, cfg["random_seed"], folds)
     specification = parent_specification = _cached(
-        split_key, lambda: shared_splits(dataset, seed=cfg["random_seed"], folds=5), copy_result=False)
+        split_key, lambda: shared_splits(dataset, seed=cfg["random_seed"], folds=folds), copy_result=False)
     if subsampled:
         from decisionlift.evaluations.common.data_efficiency import subsample_specification
 
@@ -500,7 +503,7 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
 
         trained = label_trained_encoder(arm["encoder"])
         bundles = [_cached((trained.name, entry["id"], digest(specification["split_id"]), i),
-                           lambda i=i: trained.read_bundle(dataset, specification, i)) for i in range(5)]
+                           lambda i=i: trained.read_bundle(dataset, specification, i)) for i in range(folds)]
         # TAR + decision keeps the decision artifacts beside the five TAR fold bundles.
         features.attrs["feature_artifact_ids"] = [
             *features.attrs.get("feature_artifact_ids", []), *(b["artifact_id"] for b in bundles)]
@@ -613,6 +616,7 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
             feature_set=arm["feature_set"],
             allow_model_runs=True,
             inner_folds=cfg["evaluation"]["inner_validation"]["folds"],
+            calibration_bins=cfg["evaluation"]["metric_conventions"]["calibration_bins"],
             binary_threshold_policy="fixed_0_5" if fixed_threshold else "inner_oof_f1",
             phase=phase,
             synchronize=synchronize,

@@ -158,7 +158,7 @@ def summarize(effects):
 
 #: Pre-declared informativeness threshold of the bounded metric: a request is informative when
 #: the meaning-following answer differs from the original answer by at least this total
-#: variation (binary: the original probability lies outside [0.45, 0.55]).
+#: variation (binary: the original probability is at most 0.45 or at least 0.55).
 INFORMATIVE_TARGET_SHIFT = 0.1
 _TIE = 1e-12
 
@@ -361,7 +361,10 @@ def _pilot_sample(dataset, full_sample, limit):
 
 def trials_for(path, dataset, limit):
     """Draw the registered A2 wording sample. Each pilot checks members of that same sample."""
-    identity, wording, trials = robustness.sample(path, dataset, config()["requests_per_dataset"])
+    registered = load_yaml("A2")["requests_per_dataset"]
+    if config()["requests_per_dataset"] != registered:
+        raise ValueError("The meaning reversal must use the registered A2 wording sample")
+    identity, wording, trials = robustness.sample(path, dataset, registered)
     full_sample = _wording_sample(trials)
     chosen = _pilot_sample(dataset, full_sample, limit) if limit < len(full_sample) else full_sample
     return identity, wording, chosen
@@ -453,7 +456,8 @@ def _expected_swaps(dataset, source, sample, kind):
 
 
 def _archive_summary(deviations, settings, design):
-    tolerance = load_yaml("0/gpu_contracts")["batch_probability_tolerance"]
+    # Legacy archived runs predate the tolerance field. Their qualified limit was 0.001.
+    tolerance = design.get("parity_tolerance", 0.001)
     return dict(checked=len(deviations), exact=sum(d == 0 for d in deviations), extraction_settings=settings,
                 max_abs_difference=max(deviations), tolerance=tolerance, above_tolerance=sum(
                     not replay_evidence.within_tolerance(d, tolerance, design) for d in deviations))
@@ -627,6 +631,7 @@ def run(dataset, provider, *, pilot, client=None):
         source=identity,
         experiment_code=experiment_code(),
         parity_rule=replay_evidence.PARITY_RULE,
+        parity_tolerance=load_yaml("0/gpu_contracts")["batch_probability_tolerance"],
         sample=digest(trials),
         pilot=pilot,
         config=digest(identity_view(cfg)),

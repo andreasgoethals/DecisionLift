@@ -5,8 +5,6 @@
 `benchmark_export.read`. Values are synthetic and only exercise shapes, units and layout.
 """
 
-import sys
-from pathlib import Path
 
 import matplotlib
 
@@ -15,9 +13,6 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
-
-sys.path.insert(0, str(Path(__file__).parent))
-import group_b_fixture as fx  # noqa: E402
 
 from decisionlift.evaluations.common import data_efficiency
 from decisionlift.evaluations.common import gains as group_b
@@ -31,6 +26,7 @@ from study import notebook_views as paper  # noqa: E402
 from study.notebook_views import group_b as figures  # noqa: E402
 from study.notebook_views import group_b_synthesis as synthesis  # noqa: E402
 from study.notebook_views import when_text_helps as b3  # noqa: E402
+from tests import group_b_fixture as fx  # noqa: E402
 
 ROSTER = fx.roster()
 

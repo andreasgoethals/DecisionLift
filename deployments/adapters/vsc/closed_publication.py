@@ -182,9 +182,16 @@ def union_closed_stores(sources, destination, temporary_root, *, writers_stopped
                 with exclusive_database(destination):
                     if sha(destination) != original_hash:
                         raise ValueError("Durable data changed during stopped-writer publication")
+                    if os.name == "posix":
+                        os.replace(candidate, destination)
+                if os.name != "posix":
+                    # Windows forbids replacing an open database. Keep the enclosing
+                    # extraction lease and require the same stopped-writer handover.
+                    os.replace(candidate, destination)
             elif original_hash is not None:
                 raise ValueError("Durable data disappeared during stopped-writer publication")
-            os.replace(candidate, destination)
+            else:
+                os.replace(candidate, destination)
             if os.name == "posix":
                 fd = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY)
                 try:

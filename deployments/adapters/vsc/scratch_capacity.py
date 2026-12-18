@@ -211,7 +211,10 @@ def require_runtime_idle(runtime):
             if not name.startswith(("decisionlift-", "jevpfn-")) and not {"DecisionLift", "JEVPFN"}.intersection(Path(directory).parts):
                 continue
             detail = _scheduler_read(["scontrol", "--clusters=" + cluster, "show", "job", job, "-o"])
-            tokens = shlex.split(detail)
+            try:
+                tokens = shlex.split(detail)
+            except ValueError as exc:
+                raise ScratchConsumerActive(f"Cannot parse queued job {job}. Retain the workspace.") from exc
             # These exact project entrypoints never consume an extraction workspace.
             # TAR uses fold-specific PROJECT bundles and its own temporary job cache;
             # CPU contracts use PROJECT directly. Both can overlap workspace release.
@@ -359,21 +362,31 @@ def release(runtime, *, apply=False):
                 "DATA logs/manifests",
             ],
         )
+        shared = marker.get("shared_immutable_root") == str(durable)
+        if shared:
+            report["preserved"] = ["durable assets, unioned responses/features and recovery state",
+                                   "DATA logs/manifests", "workspace identity and lease"]
         if not apply:
+            if shared:
+                preview = retire_published_mutable(work, preview=True, inputs=targets)
+                report["mutable_after_verified_publication"] = preview
+                report["removable_bytes"] += preview["bytes"]
             return report
         require_runtime_idle(runtime)
         report["snapshot_retirement"] = retire_publication_snapshots(work)
         report["publication"] = _publish(durable, work, resume=True)
-        # A conflict or failed publication above leaves every input copy intact.
-        shared = marker.get("shared_immutable_root") == str(durable)
+        if report["publication"].get("version_conflicts") or report["publication"].get("busy_skipped"):
+            raise ValueError("Incomplete or conflicting publication. Keep the workspace for review.")
         if shared and report["snapshot_retirement"]["retained_requires_review"]:
             raise ValueError("Unreviewed recovery snapshots prevent retiring mutable copies")
+        if shared:
+            # Publish valid responses even if a different, unrecognised file blocks retirement.
+            preview = retire_published_mutable(work, preview=True, inputs=targets)
+            report["removable_bytes"] += preview["bytes"]
         # A crash during retirement must never leave a partially emptied workspace runnable.
         write_json(marker_path, {**marker, "status": "releasing"})
         if shared:
-            report["published_mutable_retirement"] = retire_published_mutable(work)
-            report["preserved"] = ["durable assets, unioned responses/features and recovery state",
-                                   "DATA logs/manifests", "workspace identity and lease"]
+            report["published_mutable_retirement"] = retire_published_mutable(work, inputs=targets)
         for target in targets:
             if not target.resolve().is_relative_to(work.resolve()):
                 raise ValueError("Scratch cleanup target escaped the validated workspace")
@@ -386,7 +399,7 @@ def release(runtime, *, apply=False):
         return report
 
 
-def retire_published_mutable(work):
+def retire_published_mutable(work, *, preview=False, inputs=()):
     """Called only after idle/exclusive lease and successful transactional publication.
 
     Shared-asset workspaces must not accumulate every finished provider's response
@@ -404,6 +417,10 @@ def retire_published_mutable(work):
         if not p.is_file():
             continue
         relative = p.relative_to(work)
+        if any(p.is_relative_to(target) for target in inputs):
+            continue
+        if preview and relative.parts[0].startswith(".publish-"):
+            continue  # Recovery snapshots have their own identity check and retirement path.
         if relative.as_posix() in {MARKER, PUBLICATION_PROGRESS, ".workspace.lock"}:
             continue
         if p.suffix == ".lock":
@@ -425,12 +442,15 @@ def retire_published_mutable(work):
             raise ValueError("Unpublished working file prevents retirement: " + str(relative))
         candidates.append(p)
     total = sum(p.stat().st_size for p in candidates)
+    report = {"files": sorted(p.relative_to(work).as_posix() for p in candidates), "bytes": total}
+    if preview:
+        return report
     for p in candidates:
         p.unlink()
     for p in sorted((p for p in work.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
-        if not any(p.iterdir()):
+        if not any(p.iterdir()) and not any(p == t or p.is_relative_to(t) for t in inputs):
             p.rmdir()
-    return {"files": [p.relative_to(work).as_posix() for p in candidates], "bytes": total}
+    return report
 
 
 def main():

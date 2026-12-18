@@ -20,13 +20,18 @@ def _column_attention_forward(forward):
             shape = getattr(attention_mask, "shape", ())
             if len(shape) != 4 or shape[0] not in (1, count):
                 return forward(rows, attention_mask)
-        output = rows.new_empty(rows.shape)
+        output = None
         for start in range(0, rows.shape[0], 8192):
             part = slice(start, start + 8192)
             mask = attention_mask
             if mask is not None and mask.shape[0] == count:
                 mask = mask[part]
-            output[part] = forward(rows[part], mask)[0]
+            chunk = forward(rows[part], mask)
+            if not isinstance(chunk, (tuple, list)) or not chunk or chunk[0].shape[0] != len(rows[part]):
+                raise ValueError("Unexpected ConTextTab column-attention output contract")
+            if output is None:
+                output = chunk[0].new_empty((count, *chunk[0].shape[1:]))
+            output[part] = chunk[0]
         return (output,)
 
     return bounded

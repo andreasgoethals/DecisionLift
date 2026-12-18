@@ -28,6 +28,13 @@ COMPONENT_KINDS = ("decision", "embedder", "encoder", "predictor", "native")
 ORIGINS = ("native", "historical_conversion")
 
 
+def score_part(value):
+    """Use one portable identifier rule for record creation and compact restoration."""
+    if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", value) or ".." in value:
+        raise SchemaError(f"Invalid score record path component: {value!r}")
+    return value
+
+
 class SchemaError(ValueError):
     """A record does not match `decisionlift.score/1`."""
 
@@ -147,8 +154,7 @@ class ScoreRecord:
     def path(self, root: Path) -> Path:
         """`<root>/<suite>/<evaluation>/<component>/<dataset>.json`."""
         for value in (self.suite, self.evaluation, self.component.name, self.dataset.name):
-            if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", value) or ".." in value:
-                raise SchemaError(f"Invalid score record path component: {value!r}")
+            score_part(value)
         return Path(root) / self.suite / self.evaluation / self.component.name / f"{self.dataset.name}.json"
 
     def write(self, root: Path) -> Path:

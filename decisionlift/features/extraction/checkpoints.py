@@ -186,6 +186,8 @@ def _download(provider, candidate, folder):
 
         base = paths.checkpoints_dir("decision_models", provider + "_base")
         base.mkdir(parents=True, exist_ok=True)
+        if any(base.rglob(".copy-*")):
+            raise ValueError("Unfinished base checkpoint copy. Inspect the staging directory before sealing.")
         for file in Path(source).rglob("*"):
             if file.is_file():
                 link = base / file.relative_to(source)

@@ -52,3 +52,34 @@ def test_null_secondary_section_is_treated_as_absent():
     assert "secondary" in suite.headline
     tables = summaries.build(replace(suite, headline={**suite.headline, "secondary": None}), store.default_root())
     assert "tar_gain_share" in tables["leaderboard"]
+
+
+def test_relative_scale_uses_complete_fixed_roster_and_common_predictors():
+    from decisionlift.results.headline import relative_panel
+
+    rows = pd.DataFrame([
+        dict(component=c, predictor=p, dataset=d, gain=v, raw_gain=v/2, baseline=.5)
+        for d in ("first", "tie", "partial", "ceiling", "changed")
+        for p in ("linear", "tree")
+        for c, v in zip("abc", (0, .1, .2) if p == "linear" or d != "first" else (.2, .15, 0))
+    ])
+    tree = rows.predictor.eq("tree")
+    rows.loc[tree & rows.dataset.eq("tie"), "raw_gain"] = .1
+    rows.loc[tree & rows.dataset.eq("changed") & rows.component.eq("b"), "baseline"] = .4
+    rows.loc[tree & rows.dataset.eq("ceiling"), "gain"] = float("nan")
+    rows = rows[~(tree & rows.dataset.eq("partial") & rows.component.eq("a"))]
+    table, scores = relative_panel(rows, "abc", ["linear", "tree"])
+    assert table.loc[table.predictor.eq("tree") & table.dataset.ne("first"), "relative"].isna().all()
+    assert scores.to_dict() == {"a": .5, "b": .625, "c": .5}
+    assert "relative" not in rows
+
+def test_field_order_excludes_only_ineligible_inputs_and_retains_missing_evidence():
+    axis = {"evaluation": "A2", "arm": "order", "metric": "delta", "better": "lower",
+            "exclude_datasets": ["single"]}
+    types = dict(single="binary", left="binary", right="binary")
+    frame = pd.DataFrame([dict(dataset=d, component="c", evaluation="A2", kind="decision",
+                               variant=None, arm="order", metric="delta", value=.3)
+                          for d in ("single", "left")])
+    result = summaries.behaviour_table(frame, {"axes": {"order": axis}}, ["c"], dataset_types=types)
+    assert result.loc[0, "expected_datasets"] == 2 and result.loc[0, "datasets"] == 1
+    assert result.loc[0, "status"] == "partial" and pd.isna(result.loc[0, "value"])

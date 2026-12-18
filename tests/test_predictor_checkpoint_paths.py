@@ -84,6 +84,8 @@ def test_local_and_wice_arguments_remain_compatible(trees, monkeypatch):
         monkeypatch.setenv("SLURM_CLUSTER_NAME", cluster)
         assert checkpoint_paths.checkpoint_path(durable / "weights.bin") == durable / "weights.bin"
         assert checkpoint_paths.checkpoint_path("weights.bin") == native / "weights.bin"
+        with pytest.raises(ValueError, match="escapes"):
+            checkpoint_paths.checkpoint_path("../weights.bin")
         assert (
             checkpoint_paths.model_checkpoint_argument("publisher-local-alias")
             == "publisher-local-alias"

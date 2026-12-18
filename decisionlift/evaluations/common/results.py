@@ -180,6 +180,7 @@ def collect(phases=("B1", "B2", "B3", "B4")):
         on=keys,
         how="left",
         validate="many_to_one",
+        indicator="_paired",
     )
     paired["difference_from_non_text"] = paired.value - paired.non_text_value
     paired["reference"] = "non_text"
@@ -187,7 +188,7 @@ def collect(phases=("B1", "B2", "B3", "B4")):
     paired["difference"] = paired.difference_from_non_text
     # Arms whose run identity (e.g. estimator settings or code hash) matches no baseline
     # would otherwise vanish from effect tables without a trace.
-    unpaired = paired.loc[paired.non_text_value.isna(), "arm_id"].nunique()
+    unpaired = paired.loc[paired.pop("_paired").ne("both"), "arm_id"].nunique()
     return (
         {
             "status": "collected",

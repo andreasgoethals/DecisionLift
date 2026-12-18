@@ -10,12 +10,12 @@ from contextlib import contextmanager
 from types import SimpleNamespace
 
 import pytest
-from shell_support import bash_executable
 
 from decisionlift.core.utils.serialization import digest, write_json
 from decisionlift.platform.vsc import containers
 from decisionlift.platform.vsc import runtime_profiles as rp
 from decisionlift.platform.vsc.container_templates import MINIFORGE_VERSION, pinned_miniforge
+from tests.shell_support import bash_executable
 
 
 def test_profiles_do_not_overwrite_h100_images(isolated_output, monkeypatch):

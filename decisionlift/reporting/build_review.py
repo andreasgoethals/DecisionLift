@@ -7,9 +7,6 @@ from matplotlib.lines import Line2D
 
 from decisionlift.reporting import style
 
-ENCODER_NAMES = {"e5_small_v2": "E5-small-v2", "e5_large_v2": "E5-large-v2",
-                 "qwen3_embedding_0_6b": "Qwen3-Emb-0.6B"}
-
 
 def _ink(model_id):
     return style.DECISION_COLORS.get(model_id, style.EMBEDDING_COLORS.get(model_id, style.TEXT_COLOR))
@@ -20,11 +17,11 @@ def _label_ink(model_id):
     return style.ARCHITECTURE_COLORS[family] if family else _ink(model_id)
 
 
-def extraction_figure(workload, rates, *, jev_charges=None, store=None):
+def extraction_figure(workload, rates, *, charges_usd=None, labels=None, store=None):
     """Measured extraction cost per decision model and frozen encoder, with feature completeness.
 
     (a) Inference GPU-hours per 1,000 timed inputs: one light dot per dataset, a diamond for the
-    pooled rate and an open circle for the whole-job Slurm ledger when available. (b) Total
+    pooled rate and an open circle for the whole-job job ledger when available. (b) Total
     recorded inference GPU-hours, labelled with timed inputs as a share of the audited workload.
     (c) With ``store`` (`study_audit.feature_store_status`): complete and partial feature views.
     Decision models are ordered by pooled rate (cheapest first) and coloured by architecture family.
@@ -33,7 +30,7 @@ def extraction_figure(workload, rates, *, jev_charges=None, store=None):
 
     from decisionlift.reporting import layout
 
-    labels = {**style.DECISION_SHORT, **ENCODER_NAMES}
+    labels = {**style.DECISION_SHORT, **(labels or {})}
     data = workload.copy()
     data["_group"] = data.kind.map({"decision": 0, "hosted": 1, "encoder": 2}).fillna(1)
     data = data.sort_values(["_group", "inference_gpu_hours_per_1000"], kind="stable",
@@ -70,7 +67,8 @@ def extraction_figure(workload, rates, *, jev_charges=None, store=None):
     axes[1].set_title("b  Total inference", fontsize=8)
     for i, row in data.iterrows():
         if row.kind == "hosted":
-            note = "hosted API" + (f" · \\${jev_charges:.2f} charged" if jev_charges is not None else "")
+            charge = (charges_usd or {}).get(row.model_id)
+            note = "hosted API" + (f" · \\${charge:.2f} charged" if charge is not None else "")
         elif pd.isna(row.inference_gpu_hours):
             note = "no measured inference"
         else:
@@ -124,7 +122,7 @@ def extraction_figure(workload, rates, *, jev_charges=None, store=None):
                     markeredgecolor=style.MEDIAN_COLOR, label="pooled")]
     if ledger.any():
         marks.append(Line2D([], [], linestyle="none", marker="o", markersize=5, markerfacecolor="none",
-                            color=style.MEDIAN_COLOR, label="Slurm ledger (whole jobs)"))
+                            color=style.MEDIAN_COLOR, label="job ledger (whole jobs)"))
     if store is not None:
         marks += [Patch(color=style.EVIDENCE_MARKS["observed"], label="complete view"),
                   Patch(color=style.EVIDENCE_MARKS["review"], label="partial view")]
@@ -136,19 +134,19 @@ def extraction_figure(workload, rates, *, jev_charges=None, store=None):
     texts = data.loc[data.kind.eq("encoder"), "distinct_requests"].dropna().unique()
     caption = [
         "Recorded extraction cost for the decision models (ordered by pooled cost, coloured by "
-        "architecture family, darker = larger) and the three frozen encoders, on one B200. "
+        "architecture family, darker = larger) and the frozen encoders in the workload. "
         "(a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides "
         "total recorded inference time by the pooled input count.",
     ]
     if ledger.any():
-        caption.append("Open circles divide successful Slurm job time, including setup and publication, by the "
+        caption.append("Open circles divide successful job time, including setup and publication, by the "
                        "audited workload in thousands of inputs.")
     caption.append("(b) Total recorded inference GPU-hours, labelled with successful timed input executions "
                    "as a percentage of the audited number of distinct inputs.")
     if store is not None:
         caption.append("(c) Feature views (per-column and joint, per dataset) with a complete published "
-                       "feature block (green, count at right) or with recorded requests but no complete block (amber, "
-                       "Jev under its fixed per-dataset allocation); encoders use a separate vector store.")
+                       "feature block (green, count at right) or with recorded requests but no complete block (amber). "
+                       "Encoder vectors have a separate store.")
     coverage = workload.attrs.get("timing_coverage")
     if coverage:
         if coverage["native_journals"]:
@@ -169,7 +167,8 @@ def extraction_figure(workload, rates, *, jev_charges=None, store=None):
         caption.append(f"The decision-model workload is {int(requests[0]):,} distinct requests per model.")
     if len(texts) == 1:
         caption.append(f"The encoder workload is {int(texts[0]):,} distinct texts per encoder.")
-    caption.append("Jev uses a hosted API and is charged in USD.")
+    if data.kind.eq("hosted").any():
+        caption.append("Hosted model charges are recorded separately in USD.")
     return (
         fig, "extraction_compute", " ".join(caption),
     )

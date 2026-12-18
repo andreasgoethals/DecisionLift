@@ -62,6 +62,13 @@ def gpu_sample():
     return list(csv.reader(io.StringIO(result.stdout), skipinitialspace=True))
 
 
+def terminate_and_wait(child):
+    """Retain the workspace lease until the child and its workers have stopped."""
+    if child.poll() is None:
+        child.terminate()
+    return child.wait()
+
+
 def run(command, *, interval=10, host_step=False):
     if not command or interval < 1:
         raise ValueError("A command and positive sampling interval are required")
@@ -106,11 +113,14 @@ def run(command, *, interval=10, host_step=False):
                     if type(exc).__name__ not in errors:
                         errors.append(type(exc).__name__)
                     detail = {"type": type(exc).__name__}
-                    if isinstance(exc, subprocess.CalledProcessError):
+                    if isinstance(exc, (subprocess.CalledProcessError, subprocess.TimeoutExpired)):
+                        def excerpt(value):
+                            return (value.decode("utf-8", errors="replace") if isinstance(value, bytes)
+                                    else str(value or ""))[:2000]
+
                         detail.update(
-                            returncode=exc.returncode, command=exc.cmd,
-                            stderr=str(exc.stderr or "")[:2000],
-                            stdout=str(exc.stdout or "")[:2000],
+                            returncode=getattr(exc, "returncode", None), command=exc.cmd,
+                            stderr=excerpt(exc.stderr), stdout=excerpt(exc.stdout),
                         )
                     else:
                         detail["message"] = str(exc)[:2000]
@@ -124,7 +134,11 @@ def run(command, *, interval=10, host_step=False):
     code, child = None, None
     previous = signal.getsignal(signal.SIGTERM)
 
+    stopping = False
+
     def terminate(signum, frame):
+        nonlocal stopping
+        stopping = True
         if child is not None and child.poll() is None:
             child.terminate()
 
@@ -132,16 +146,29 @@ def run(command, *, interval=10, host_step=False):
     try:
         print(f"GPU telemetry -> {target}", flush=True)
         effective_command = child_command(command)
+        # Scratch jobs can reuse an unrelocated PROJECT wrapper. Only the
+        # model command needs the host. A relocated scratch image stays nested.
+        if (os.environ.get("DECISIONLIFT_SHARED_IMMUTABLES") == "1"
+                and command[0] == os.environ.get("DECISIONLIFT_PYTHON")):
+            host_step = True
         if host_step:
             # Direct PROJECT images retain their publisher wrappers. Launch them
             # through the current allocation's host rather than nesting in control.
             effective_command = host_step_command(effective_command)
         child = subprocess.Popen(effective_command, env=child_environment())
+        if stopping:
+            child.terminate()
         code = child.wait()
+        if stopping and not code:
+            code = 128 + signal.SIGTERM
         return code if code >= 0 else 128 - code
+    except BaseException:
+        if child is not None:
+            code = terminate_and_wait(child)
+        raise
     finally:
         stop.set()
-        thread.join(timeout=10)
+        thread.join()
         signal.signal(signal.SIGTERM, previous)
         write_json(
             receipt,

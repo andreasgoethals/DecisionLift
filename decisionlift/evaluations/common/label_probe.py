@@ -59,6 +59,7 @@ from sklearn.preprocessing import StandardScaler
 
 from decisionlift.core import platform as _platform
 from decisionlift.core.utils.serialization import canonical_json, digest, scalar
+from decisionlift.evaluations.common.cache_lock import transaction_lock
 
 VERSION = "supervised-probe-v5"
 #: Probe version with warm starts along the inner-CV C path (`warm_start_c_path: true`).
@@ -402,7 +403,10 @@ def write(path, key, table, diagnostics, *, part=False, completed_parts=()):
                         diagnostics=json.dumps(diagnostics))
     data = payload.getvalue()
     path.parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(path, timeout=60)) as db, db:
+    with transaction_lock(path, write=True), closing(sqlite3.connect(path, timeout=120)) as db, db:
+        db.execute("PRAGMA journal_mode=DELETE")
+        db.execute("PRAGMA synchronous=FULL")
+        db.execute("BEGIN IMMEDIATE")
         db.execute("CREATE TABLE IF NOT EXISTS features (key TEXT PRIMARY KEY, payload BLOB, sha256 TEXT)")
         relation = "partial_blocks" if part else "features"
         if part:
@@ -426,7 +430,9 @@ def read(path, key, *, part=False):
     if not path.is_file():
         return None
     relation = "partial_blocks" if part else "features"
-    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=60)) as db:
+    with transaction_lock(path), closing(
+        sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=120)
+    ) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (relation,)).fetchone():
             return None
         row = db.execute(f"SELECT payload, sha256 FROM {relation} WHERE key=?", (key,)).fetchone()
@@ -592,32 +598,38 @@ def run_views(function, tasks, *, processes, threads):
         return list(pool.map(_limited, work))
 
 
-def _fold_inputs(dataset_id, encoder, number):
+def _fold_plan(dataset_id, number):
     """The outer fold's training embeddings/targets, all rows and probe options (no labels
     outside the fold's training rows enter a fit)."""
     from decisionlift.core.registry import load_catalog, load_dataset, selected_entries
     from decisionlift.core.utils.config import load_yaml
     from decisionlift.evaluations.common.protocol import shared_splits
-    from decisionlift.features.extraction.text_embeddings import encoder_config, load
 
     cfg = load_yaml("B3")
     entry = next((e for e in selected_entries(load_catalog(), cfg) if e["id"] == dataset_id), None)
     if entry is None:
         raise ValueError("Unselected dataset")
     dataset = load_dataset(entry, allow_download=False)
-    vectors = load(dataset, encoder_config(encoder))
-    target = pd.Series(dataset.frame[dataset.metadata.target].to_numpy(), index=vectors.index)
     split = shared_splits(dataset, seed=cfg["random_seed"], folds=5)
     if number is not None and (type(number) is not int or number not in range(len(split["folds"]))):
         raise ValueError("Invalid probe outer fold")
+    return dataset, split["folds"], cfg["random_seed"]
+
+
+def _fold_inputs(dataset, encoder, seed):
+    from decisionlift.features.extraction.text_embeddings import encoder_config, load
+
+    vectors = load(dataset, encoder_config(encoder))
+    target = pd.Series(dataset.frame[dataset.metadata.target].to_numpy(), index=vectors.index)
     options = {"task_type": dataset.metadata.task_type, "classes": dataset.metadata.classes,
-               "seed": cfg["random_seed"], "embedding_artifacts": vectors.attrs["feature_artifact_ids"]}
-    return vectors, target, split["folds"], options
+               "seed": seed, "embedding_artifacts": vectors.attrs["feature_artifact_ids"]}
+    return vectors, target, options
 
 
 def _prepare_stored_view(dataset_id, encoder, number, view, warm_start):
     """One view of one outer fold, read from the stores in this process (no frame transfer)."""
-    vectors, target, folds, options = _fold_inputs(dataset_id, encoder, number)
+    dataset, folds, seed = _fold_plan(dataset_id, number)
+    vectors, target, options = _fold_inputs(dataset, encoder, seed)
     train = folds[number]["train"]
     return prepare_view(vectors.iloc[train], target.iloc[train], vectors, vectors.attrs["embedding_groups"],
                         view, {**options, "warm_start": warm_start,
@@ -633,12 +645,13 @@ def run(dataset_id, encoder, *, outer_fold=None, cpus=None):
         raise RuntimeError("Probe preparation needs a CPU allocation")
     check_if_present()
     warm = warm_start_setting()
-    vectors, target, folds, options = _fold_inputs(dataset_id, encoder, outer_fold)
-    groups = vectors.attrs["embedding_groups"]
-    processes, threads = view_plan(groups, allocated_cpus() if cpus is None else cpus)
-    if processes > 1:
-        del vectors, target  # each view process reads the stores itself
-    options = {**options, "warm_start": warm, "prepared_cache": cache_path(dataset_id, encoder, warm_start=warm)}
+    dataset, folds, seed = _fold_plan(dataset_id, outer_fold)
+    processes, threads = view_plan(dataset.metadata.text_columns, allocated_cpus() if cpus is None else cpus)
+    if processes == 1:
+        vectors, target, options = _fold_inputs(dataset, encoder, seed)
+        groups = vectors.attrs["embedding_groups"]
+        options.update(warm_start=warm, prepared_cache=cache_path(dataset_id, encoder, warm_start=warm))
+    del dataset  # Parallel workers each read their own embeddings. Never load a third matrix here.
     for number, fold in enumerate(folds):
         if outer_fold is not None and number != outer_fold:
             continue

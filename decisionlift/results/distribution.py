@@ -49,3 +49,27 @@ def review(suite, index, sources):
             date.fromisoformat(approval["reviewed"])
         yield {"dataset": dataset, "panel_sha256": fingerprint, "approved": approved,
                "source": entry.get("evidence"), "action": entry.get("action", "Obtain documented permission.")}
+
+
+def release_snapshot(suite, bundle, *, responses: bool):
+    """Fingerprint a *verified* suite bundle independently of the viewer and date.
+
+    The summary manifest binds every table and the inventory of individual records.
+    The optional response index binds the feature identities and file checksums.
+    """
+    sources = json.loads((bundle / "summaries" / "sources.json").read_bytes())
+    index = bundle / "response-index.json"
+    if (sources["suite"], sources["suite_version"]) != (suite.name, suite.version):
+        raise ValueError("A release must match its declared suite and protocol")
+    body = {
+        "schema": "decisionlift.release/1",
+        "suite": suite.name,
+        "suite_version": suite.version,
+        "records": sources["records"],
+        "records_sha256": digest(sources["record_sha256"]),
+        "summaries_sha256": artifacts.sha256_file(bundle / "summaries" / artifacts.MANIFEST),
+        "response_index_sha256": artifacts.sha256_file(index) if index.is_file() else None,
+        "includes_features": responses,
+        "headline_status": sources["headline"]["status"],
+    }
+    return {**body, "snapshot_sha256": digest(body)}

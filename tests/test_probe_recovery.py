@@ -61,3 +61,39 @@ def test_study_submission_runs_one_fold_and_caps_blas_after_activation():
     assert wrapper.index("source scripts/slurm/_activate_env.sh") < wrapper.index("threads=$(( ${SLURM_CPUS_PER_TASK:-8} / 2 ))")
     assert 'OPENBLAS_NUM_THREADS="$threads"' in wrapper and "--fold" in wrapper and "--progress" in wrapper
     assert 'exec "${DECISIONLIFT_PYTHON' not in wrapper  # The shell must run its EXIT cleanup.
+
+
+def test_final_probe_wins_over_late_partial_and_conflicts_are_atomic(tmp_path, monkeypatch):
+    import pandas as pd
+
+    from decisionlift.core.utils import paths
+    from decisionlift.evaluations.common import label_probe as probe
+
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
+    path = tmp_path / "cache.sqlite3"
+    table = pd.DataFrame({"p": [0.2, 0.3]}, index=["a", "b"])
+    probe.write(path, "fold:field", table, {}, part=True)
+    assert (tmp_path / ".cache.sqlite3.transactions.lock").exists()
+    probe.write(path, "fold", table, {}, completed_parts=["fold:field"])
+    probe.write(path, "fold:field", table, {}, part=True)
+    assert probe.read(path, "fold:field", part=True) is None
+    with pytest.raises(ValueError, match="Conflicting"):
+        probe.write(path, "fold", table * 2, {})
+    pd.testing.assert_frame_equal(probe.read(path, "fold")[0], table)
+
+
+def test_parallel_probe_parent_never_materializes_dense_vectors(monkeypatch):
+    from types import SimpleNamespace
+
+    from decisionlift.core import platform
+    from decisionlift.evaluations.common import label_probe as probe
+
+    dataset = SimpleNamespace(metadata=SimpleNamespace(text_columns=["a", "b"]))
+    calls = []
+    monkeypatch.setattr(platform, "check_if_present", lambda: None)
+    monkeypatch.setattr(probe, "_fold_plan", lambda *args: (dataset, [{}, {}], 1))
+    monkeypatch.setattr(probe, "_fold_inputs", lambda *args: pytest.fail("unnecessary dense read"))
+    monkeypatch.setattr(probe, "run_views", lambda func, tasks, **kw: calls.append((tasks, kw["processes"])))
+    probe.run("example", "small", outer_fold=1, cpus=4)
+    assert len(calls) == 1 and calls[0][1] == 2
+    assert {task[2:4] for task in calls[0][0]} == {(1, view) for view in probe.VIEWS}

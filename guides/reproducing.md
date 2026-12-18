@@ -1,5 +1,7 @@
 # Reproduce the study
 
+For an initial look, use the [summary tables](../results/decisionlift-v1/summaries/) or [build the results page](../README.md#install-or-explore). Neither requires the original tables, model weights, an API key or a cluster account. A fresh run of the study notebooks also needs the pinned source data and the local evidence described below.
+
 From the local repository root in Windows PowerShell, create a Python 3.12 environment. The editable install (distribution `decisionlift`) reads configuration from the checkout; run commands from the repository root. The library submodules are optional background material. They are unnecessary for installing the package or running the tests.
 
 Use a separate environment for each model runtime. Native models can require incompatible Torch or Transformers versions. The checkout contains four pinned source dependencies in dependency groups (`strands`, `contexttab`, `kumo` and `limix`). In the appropriate runtime, use a recent pip with `python -m pip install --group strands`, substituting the group name as needed. The standalone package excludes Git dependencies and the VSC adapter.
@@ -33,6 +35,10 @@ Dataset preparation does require access to the original sources. Preparation reu
 `decisionlift.features.questions.preparation --rebuild` regenerates the question stores transactionally while
 preserving paid responses and features. The [CPU runtime specification](../config/general/0/control_runtime.yaml) records the shared dependencies.
 
+## Check the runtime
+
+`decisionlift check-platform local` verifies the adapter's call signatures without executing jobs. The [adapter guide](../decisionlift/platform/README.md) explains how to add a site. Choose the reference deployment only inside a checkout on the corresponding cluster. Saved data and results keep the same relative names when their physical roots change.
+
 ## Results and storage
 
 Each notebook opens with its research question. Each group has a synthesis notebook. Decision models keep one colour family per architecture throughout, with darker shades for larger models; `decisionlift/reporting/style.py` defines every colour. The local notebook runner executes fresh kernels and ends each notebook with its full printed summary. Use `--only GROUP/NAME` to execute one notebook or `--summaries-only` to rebuild the aggregate from saved reports. Paper figures are under `output/figures/<group>/<name>/`. Captions are in `output/figures/CAPTIONS.md` and collected summaries in `output/All_Results.md`.
@@ -43,9 +49,12 @@ Each notebook opens with its research question. Each group has a synthesis noteb
 | Response and feature stores, portable snapshots and frozen vectors | `data/jev_cache/`, `data/decision_features/`, `data/text_embeddings/` |
 | Operational logs and receipts | `output/<group>/<folder>/{logs,manifests}/` |
 | Retained scientific records and compact exports | `output/<group>/<folder>/results/` |
+| Portable release for a suite | `results/<suite>/` |
+| Model files and verified retrieval receipts | `checkpoints/` in the selected store |
+| Local website and paper charts | `output/site/` and `output/figures/` |
 
 VSC uses DATA for Git and compact records, GPFS PROJECT for persistent inputs, sealed runtimes and results, and native scratch for temporary working stores. Large joins and model runs execute on VSC. Local notebooks render verified results. [Transfer and validation tools](../deployments/adapters/vsc/transfer.py)
 
 ## Check the evidence
 
-Read [the evidence notes](../README.md#available-evidence) before comparing experiments. Empty Group B panels indicate that the corresponding verified exports are unavailable. Use [the release guide](../results/README.md) to distinguish locally computed results, public score records and the evidence required for independent verification.
+Read [the evidence notes](../README.md#available-evidence) before comparing experiments. The [study audit](../notebooks/general/3_study_audit.ipynb) can show a dated count of stored folds when a private progress snapshot is available. The [Group B notebooks](../notebooks/B/) require verified experiment exports. A panel stays empty until its inputs are available. Fold counts alone tell you neither the performance of a model nor how much compute time remains. Use [the release guide](../results/README.md) to distinguish locally computed results, public score records and the evidence required for independent verification.

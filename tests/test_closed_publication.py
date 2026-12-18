@@ -7,10 +7,10 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
-from test_cache_merge import cache, feature, request, response
 
 from decisionlift.core.utils.serialization import file_sha256
 from decisionlift.platform.vsc.closed_publication import union_closed_stores
+from tests.test_cache_merge import cache, feature, request, response
 
 
 def test_closed_union_preserves_providers_artifacts_recovery_and_reuses_rows(tmp_path):

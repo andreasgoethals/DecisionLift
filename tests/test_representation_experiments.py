@@ -255,10 +255,9 @@ def test_encoder_namespaces_are_distinct_and_recipes_match_publishers(isolated_o
 def test_all_encoder_caches_transfer_without_namespace_collision(
     isolated_output, tmp_path, monkeypatch
 ):
-    from test_frozen_text import Encoder, fixture_data
-
     from decisionlift.core.utils import paths
     from decisionlift.platform.vsc.transfer import export_bundle, import_bundle
+    from tests.test_frozen_text import Encoder, fixture_data
 
     recipes = [
         text_embeddings.encoder_config(i) | {"dimensions": 3, "batch_size": 2}

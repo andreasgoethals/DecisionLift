@@ -20,7 +20,7 @@ from uuid import uuid4
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import write_json
-from decisionlift.platform.vsc.maintenance import reject_links, require_idle_vsc
+from decisionlift.platform.vsc.maintenance import protected_output, reject_links, require_idle_vsc
 
 
 def archive_directory(source, destination):
@@ -47,7 +47,18 @@ def output_roots(*, local=False):
             raise RuntimeError(
                 "Use --local on the local computer; otherwise use the VSC login shell"
             )
+        from decisionlift.platform.vsc.scratch_stage import MARKER
+
+        durable = paths.durable_project_override()
+        active = paths.staging_root().resolve()
+        if durable and active != durable.resolve():
+            raise ValueError("Reset requires the durable PROJECT root, outside staged workspaces")
+        scratch = ("VSC_SCRATCH_GPFS1", "VSC_SCRATCH_LUSTRE1", "VSC_SCRATCH")
+        if any(active.is_relative_to(Path(os.environ[k]).resolve()) for k in scratch if os.environ.get(k)):
+            raise ValueError("Scratch retirement requires the workspace lease and verified publication")
         roots = {"DATA": paths.outputs_dir(), "PROJECT": paths.large_outputs_dir()}
+        if (roots["PROJECT"].parent / MARKER).exists():
+            raise ValueError("A staged workspace cannot be reset as durable PROJECT")
         if roots["DATA"].resolve() == roots["PROJECT"].resolve():
             raise ValueError("DATA and PROJECT outputs must be separate")
     for tier, root in roots.items():
@@ -79,11 +90,21 @@ def validate_deletion_tree(root):
         raise error
 
     for directory, folders, files in os.walk(root, followlinks=False, onerror=fail):
+        # Check each ancestor once per directory, then inspect each leaf directly.
+        reject_links(directory)
         for name in (*folders, *files):
             entry = Path(directory) / name
-            reject_links(entry)
+            if entry.is_symlink() or entry.is_junction():
+                raise ValueError(f"Linked maintenance path is not allowed: {entry}")
             if entry.is_mount():
                 raise ValueError(f"Refusing to delete a mounted output entry: {entry}")
+
+
+def validate_reset(root):
+    validate_deletion_tree(root)
+    for path in root.rglob("*"):
+        if path.is_file() and protected_output(path.relative_to(root), selective=False):
+            raise ValueError(f"Protected output requires separate retirement. Archive instead: {path}")
 
 
 def delete_directory(root):
@@ -135,6 +156,9 @@ def run(*, apply=False, writers_stopped=False, local=False, delete=False, includ
     if include_archives and not delete:
         raise ValueError("--include-archives requires --delete")
     roots = output_roots(local=local)
+    for root in roots.values():
+        if any((root / "manifests" / name).exists() for name in ("execution_sources", "execution_freezes")):
+            raise ValueError("Retire frozen worktrees and execution receipts separately before resetting outputs")
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "_" + uuid4().hex[:8]
     report = {
         "run_id": run_id,
@@ -176,7 +200,7 @@ def run(*, apply=False, writers_stopped=False, local=False, delete=False, includ
         # Preview checks the same boundaries as execution, without writing anything.
         if not apply:
             for _, target in deletion_targets:
-                validate_deletion_tree(target)
+                validate_reset(target)
     if not apply:
         return report
     if not writers_stopped:
@@ -189,7 +213,7 @@ def run(*, apply=False, writers_stopped=False, local=False, delete=False, includ
             # Validate every tier before deleting any of them. Paths are exact output
             # siblings of the validated project roots, never user-supplied subpaths.
             for _, target in deletion_targets:
-                validate_deletion_tree(target)
+                validate_reset(target)
             if local:
                 from decisionlift.features.extraction.smoke import preserve_smoke_state
 

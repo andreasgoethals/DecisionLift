@@ -1,5 +1,6 @@
 """Shared safety checks for explicit, quiescent VSC file maintenance."""
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -58,3 +59,28 @@ def reject_links(path):
         if part.is_symlink() or getattr(part, "is_junction", lambda: False)():
             raise ValueError(f"Linked maintenance path is not allowed: {part}")
     return path
+
+
+def evidence_names(root):
+    """Match reviewed evidence even after moving a campaign from VSC to another machine."""
+    protected = set()
+    for path in root.rglob("*.json"):
+        if not (path.name.startswith("accepted_") or "accepted" in path.relative_to(root).parts):
+            continue
+        receipt = json.loads(path.read_bytes())
+        for item in receipt.get("evidence", ()):
+            if isinstance(item, dict) and item.get("path"):
+                protected.add(Path(item["path"].replace("\\", "/")).name)
+    return protected
+
+
+def protected_output(relative, evidence=(), *, selective=True):
+    """Preserve signed reviews, reproducibility evidence and irreplaceable stores as a unit."""
+    parts, name = relative.parts, relative.name
+    if (name in evidence or name.startswith(("accepted_", "frozen_revision"))
+            or (selective and name.endswith(".sqlite3"))
+            or name.endswith((".lock", ".pending", ".partial", "-journal", "-wal", "-shm"))
+            or {"execution_sources", "execution_freezes", ".git", "launches", "accepted"} & set(parts)):
+        return True
+    reusable = {"tar", "tar_pca", "supervised_probe", "pca", "token_audit", "hosted_ledgers"}
+    return any(a == "results" and b in reusable for a, b in zip(parts, parts[1:]))

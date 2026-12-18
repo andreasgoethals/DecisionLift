@@ -6,8 +6,8 @@ returns a printable text summary; `--site` adds the static results page (`report
 A view whose data are not yet measured is named in the text and omitted from the figures,
 never drawn as an empty panel. There is no composite score.
 
-    leaderboard        primary utility with its 95% dataset-bootstrap interval
-    behaviour_profile  one panel per measured behaviour axis (validity, stability, calibration)
+    leaderboard        primary utility with its dataset-bootstrap interval
+    behaviour_profile  three behaviour axes per page, each on its applicable tasks
     cost               measured GPU-seconds per 1,000 requests with the recorded hardware
     predictor_matrix   mean paired gain per decision model and predictor (robustness view)
     utility_vs_cost    utility against cost, with the Pareto front
@@ -66,7 +66,7 @@ def measured(summaries: dict) -> dict:
 
 
 # -- figures ---------------------------------------------------------------------------------
-def leaderboard_figure(board: pd.DataFrame, names: dict, status: str):
+def leaderboard_figure(board: pd.DataFrame, names: dict, status: str, *, level=.95):
     import matplotlib.pyplot as plt
 
     part = board[board.utility.notna()].sort_values("utility")
@@ -84,7 +84,7 @@ def leaderboard_figure(board: pd.DataFrame, names: dict, status: str):
     ax.set_xlabel("Headroom-normalised gain over the same predictor without decision features")
     ax.grid(axis="x", color=style.GRID_COLOR, lw=0.5)
     caption = ("Paired gain is averaged first over the predictors selected for the headline score, then equally "
-               "over datasets. Bars show 95% percentile bootstrap intervals over datasets. "
+               f"over datasets. Bars show {level * 100:g}% percentile bootstrap intervals over datasets. "
                f"Aggregate status: {status}.")
     return fig, "leaderboard", caption
 
@@ -96,31 +96,59 @@ def _axis_label(label: str, better: str, panels: int) -> str:
     return f"{metric}\n({better} is better)"
 
 
-def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str]):
+def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str], *, observations=None, level=.95):
     import matplotlib.pyplot as plt
 
+    partial = behaviour[behaviour.axis.isin(axes) & behaviour.status.eq("partial")]
     behaviour = behaviour[behaviour.axis.isin(axes) & behaviour.status.eq("measured")]
     fig, panels = plt.subplots(1, len(axes), sharey=True, squeeze=False,
-                               figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.0 + 0.2 * behaviour.component.nunique())))
+                               figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.23 + 0.21 * behaviour.component.nunique())))
     order = sorted(behaviour.component.unique(), key=lambda c: _label(c, names).lower(), reverse=True)
     y = {c: i for i, c in enumerate(order)}
     for ax, axis in zip(panels[0], axes):
         part = behaviour[(behaviour.axis == axis) & (behaviour.status == "measured")]
+        for i in range(0, len(order), 2):
+            ax.axhspan(i - .5, i + .5, color=style.FAINT_COLOR, zorder=-2, lw=0)
+        if observations is not None:
+            raw = observations[observations.measure.eq(axis) & observations.component.isin(part.component)]
+            raw = raw[np.isfinite(raw.value.astype(float))].sort_values(["component", "dataset"])
+            offset = raw.groupby("component").cumcount().mod(3).sub(1).mul(.17)
+            ax.scatter(raw.value, raw.component.map(y) + offset, s=6, c=style.MEDIAN_COLOR,
+                       linewidths=0, alpha=.42, zorder=1)
+        for row in partial[partial.axis.eq(axis) & partial.component.isin(order)].itertuples():
+            ax.text(.5, y[row.component], f"{row.datasets}/{row.expected_datasets} datasets",
+                    transform=ax.get_yaxis_transform(), ha="center", va="center", fontsize=6.5,
+                    color=style.MEDIAN_COLOR)
         ys = part.component.map(y).to_numpy()
         err = np.vstack([part.value - part.ci_low, part.ci_high - part.value])
         has_interval = np.isfinite(err).all(axis=0)
         if has_interval.any():
-            ax.errorbar(part.value[has_interval], ys[has_interval], xerr=err[:, has_interval].clip(min=0),
-                        fmt="none", ecolor=style.MEDIAN_COLOR, elinewidth=0.8, capsize=2)
+            ax.hlines(ys[has_interval], part.ci_low[has_interval], part.ci_high[has_interval],
+                      color=style.TEXT_COLOR, linewidth=.95, zorder=2)
         ax.scatter(part.value, ys, c=[style.decision_color(c) for c in part.component], s=20, zorder=3)
         better = part.better.iloc[0] if len(part) else "higher"
-        ax.set_xlabel(_axis_label(part.label.iloc[0] if len(part) else axis, better, len(axes)))
+        n = part.expected_datasets.iloc[0] if len(part) and "expected_datasets" in part else None
+        unit = f"{int(n)} datasets · " if pd.notna(n) else ""
+        ax.set_xlabel(f"{unit}{better} is better", fontsize=7)
+        ax.tick_params(labelsize=7)
+        ax.locator_params(axis="x", nbins=4)
+        ax.set_ylim(-.5, len(order)-.5)
         ax.grid(axis="x", color=style.GRID_COLOR, lw=0.5)
     panels[0][0].set_yticks(list(y.values()), [_label(c, names) for c in order])
     for i, ax in enumerate(panels[0]):
-        ax.set_title(f"{chr(97 + i)}  {axes[i].replace('_', ' ').capitalize()}", loc="left", fontsize=8)
-    caption = ("Each point averages the available datasets equally for one model. The bars show 95% "
-               "intervals from resampling datasets. Only models with measured values appear.")
+        column = behaviour[behaviour.axis.eq(axes[i])]
+        label = column.label.iloc[0] if len(column) else axes[i]
+        title = {"binary_auc": "Binary ROC AUC", "multiclass_auc": "Macro OvR AUC",
+                 "regression_rho": "Regression ρ", "validity": "Meaning-following",
+                 "stability": "Wording excess TV", "calibration": "Calibration error"}.get(axes[i], fill(label, 18))
+        ax.set_title(f"{chr(97 + i)}  {title}", loc="left", fontsize=8)
+    caption = ("Each coloured point is the mean over the complete set of eligible datasets for that model and measure. "
+               f"Lines show {level:.0%} bootstrap intervals from resampling datasets. "
+               + ("Small grey points show individual datasets, offset vertically to separate overlapping values. "
+                  if observations is not None else "")
+               + ("Counts show incomplete coverage. These cells have no mean. " if len(partial) else "")
+               + "Panels from left to right report " + ", ".join(
+                   str(behaviour.loc[behaviour.axis.eq(k), "label"].iloc[0]) for k in axes) + ".")
     return fig, "behaviour_profile", caption
 
 
@@ -224,9 +252,12 @@ def figures(summaries: dict):
     board, behaviour = summaries["leaderboard"], summaries["behaviour"]
     status = summaries["_sources"]["headline"]["status"]
     if have["utility"]:
-        yield leaderboard_figure(board, names, status)
-    if have["axes"]:
-        yield behaviour_figure(behaviour, names, have["axes"])
+        yield leaderboard_figure(board, names, status, level=summaries["_sources"].get("confidence_levels", {}).get("utility", .95))
+    for start in range(0, len(have["axes"]), 3):
+        fig, stem, caption = behaviour_figure(
+            behaviour, names, have["axes"][start:start + 3], observations=summaries.get("site_per_dataset"),
+            level=summaries["_sources"].get("confidence_levels", {}).get("behaviour", .95))
+        yield fig, stem + (f"_{start // 3 + 1}" if start else ""), caption
     if have["cost"]:
         metric = cost_metric(summaries)
         yield cost_figure(summaries["cost"], names, metric)
@@ -235,8 +266,9 @@ def figures(summaries: dict):
     if have["utility"] and have["cost"] and (board.utility.notna() & board[metric].notna()).any():
         yield utility_cost_figure(board, names, metric)
     common_axes = [axis for axis in have["axes"] if have["utility"] and board[[axis, "utility"]].notna().all(axis=1).any()]
-    if common_axes:
-        yield behaviour_utility_figure(board, behaviour, names, common_axes)
+    for start in range(0, len(common_axes), 3):
+        fig, stem, caption = behaviour_utility_figure(board, behaviour, names, common_axes[start:start + 3])
+        yield fig, stem + (f"_{start // 3 + 1}" if start else ""), caption
 
 
 # -- text ------------------------------------------------------------------------------------
@@ -253,7 +285,8 @@ def text_summary(summaries: dict) -> str:
                      f"({head['strong_predictor_rule']}).")
     board = summaries["leaderboard"]
     if have["utility"]:
-        lines.append("Primary utility (95% dataset-bootstrap interval):")
+        level = summaries["_sources"].get("confidence_levels", {}).get("utility", .95)
+        lines.append(f"Primary utility ({level * 100:g}% dataset-bootstrap interval):")
         for row in board[board.utility.notna()].itertuples():
             lines.append(f"  {_label(row.component, names):<22} {row.utility:+.4f} [{row.ci_low:+.4f}, {row.ci_high:+.4f}] "
                          f"over {int(row.datasets)} datasets")

@@ -374,7 +374,10 @@ class Perplexity(_RegistryAssets):
         return _presentation().perplexity(client, payload)
 
     def present_fields_in_batch(self, client, payloads, questions, counts, position, presentation):
-        return _presentation().perplexity_batch(client, payloads, questions, counts, position, presentation)
+        # Measure the actual mask for every companion, as in ordinary inference.
+        # Equal batch totals can hide two rows with swapped token counts.
+        return self._predict_rows(client, payloads, questions, expected=list(counts),
+                                  ordered=(position, presentation.batch_row))
 
     def preview(self, request):
         _, state, questions = _request_parts(request)
@@ -418,9 +421,12 @@ class Perplexity(_RegistryAssets):
         return self._predict_rows(client, payloads, questions, expected=list(counts))
 
     @staticmethod
-    def _predict_rows(client, payloads, questions, expected):
+    def _predict_rows(client, payloads, questions, expected, *, ordered=None):
         rows = [{"state": canonical_json(p["state"]), "question": q}
                 for p, q in zip(payloads, questions, strict=True)]
+        if ordered is not None:
+            position, row = ordered
+            rows[position] = row
         owner = threading.get_ident()
         observed = []
 
@@ -429,6 +435,8 @@ class Perplexity(_RegistryAssets):
                 # The pinned publisher prepares this padded batch inside predict().
                 # Count the actual non-padding tokens before running the backbone.
                 counts = args[0].inputs["attention_mask"].sum(1).tolist()
+                if ordered is not None and sum(counts) != sum(expected):
+                    raise ValueError("Ordered-field batch token count differs from the native input")
                 if len(counts) != len(rows) or (expected is not None and counts != expected):
                     raise ValueError("Per-request inference token count differs from audit")
                 observed.append(counts)

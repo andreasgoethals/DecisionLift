@@ -10,7 +10,7 @@ import pandas as pd
 
 from decisionlift.core import platform as _platform
 from decisionlift.core.registry import load_catalog, load_dataset
-from decisionlift.core.splits import binary_validation, shared_splits
+from decisionlift.core.splits import benchmark_folds, binary_validation, shared_splits
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.features.extraction.text_embeddings import encoder_config, load
 from decisionlift.features.pca import pca_grid
@@ -34,8 +34,8 @@ def training_partitions(dataset, splits):
 
 def _partition_keys(dataset, encoder, artifact_id, *, implementation=None):
     """Every prepared-partition key of one dataset/encoder store, without dense features."""
-    seed = load_yaml("B2")["random_seed"]
-    split = shared_splits(dataset, seed=seed, folds=5)
+    cfg = load_yaml("B2")
+    split = shared_splits(dataset, seed=cfg["random_seed"], folds=benchmark_folds(cfg))
     groups = [
         [f"frozen_e5__text_{i:03d}__{j:03d}" for j in range(encoder["dimensions"])]
         for i in range(len(dataset.metadata.text_columns))
@@ -46,7 +46,7 @@ def _partition_keys(dataset, encoder, artifact_id, *, implementation=None):
         rows = pd.DataFrame(index=[f"csv:{i}" for i in train])
         for scope, components in pca_grid():
             for group in groups if scope == "per_column" else joint:
-                keys.append(identity(rows, group, components, scope, seed, [artifact_id],
+                keys.append(identity(rows, group, components, scope, cfg["random_seed"], [artifact_id],
                                      implementation=implementation))
     return keys
 
@@ -111,7 +111,7 @@ def run(dataset_id, encoder):
     dataset = load_dataset(entry, allow_download=False)
     vectors = load(dataset, encoder_config(encoder))
     groups = vectors.attrs["embedding_groups"]
-    splits = shared_splits(dataset, seed=cfg["random_seed"], folds=5)
+    splits = shared_splits(dataset, seed=cfg["random_seed"], folds=benchmark_folds(cfg))
     for number, train in enumerate(training_partitions(dataset, splits)):
         for scope, components in pca_grid():
             EmbeddingControl(

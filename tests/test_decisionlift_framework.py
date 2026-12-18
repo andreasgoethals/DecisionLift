@@ -43,19 +43,17 @@ DATASET = ToyDataset()
 
 TOY_DECISION_MODEL = '''
 from decisionlift.core.capabilities import HiddenStates
-from decisionlift.core.interfaces import Resources
+from decisionlift.core.interfaces import OpenWeightDecisionModel, Resources
 
 
-class ToyDecisionModel:
+class ToyDecisionModel(OpenWeightDecisionModel):
     name = "toy_decider"
-    kind = "open_weight"
     family = "toy"
     provider = "Tests"
     model = "tests/toy-decider"
-    version = "0" * 40
+    revision = "0" * 40
     resources = Resources(gpu=None, torch=None)
     order = 999
-    access = "open_weight"
     training = "zero_shot"
     capabilities = frozenset({"hidden_states"})
     hidden_states = HiddenStates(layers="last", token="last", pooling="none", dimension=8)

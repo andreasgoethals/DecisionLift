@@ -4,7 +4,7 @@ from decisionlift.core.utils import paths
 from decisionlift.platform.vsc import freeze, output_cleanup
 
 
-def test_output_reset_includes_registered_scratch_only_and_preserves_features(
+def test_output_reset_never_removes_staged_evidence_or_features(
     tmp_path, monkeypatch
 ):
     personal, project, scratch = [tmp_path / p for p in ("data", "lustre", "gpfs")]
@@ -29,9 +29,9 @@ def test_output_reset_includes_registered_scratch_only_and_preserves_features(
     other.parent.mkdir(parents=True)
     other.write_text("other project")
     assert "GPFS_intern" not in output_cleanup.selected_roots("data")
-    assert "GPFS_intern" in output_cleanup.selected_roots("both")
+    assert "GPFS_intern" not in output_cleanup.selected_roots("both")
     output_cleanup.run(tier="both", apply=True, writers_stopped=True)
-    assert not output.exists()
+    assert output.read_text() == "generated"
     assert cache.read_text() == "permanent features"
     assert other.read_text() == "other project"
 

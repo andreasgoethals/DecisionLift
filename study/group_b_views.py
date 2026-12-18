@@ -20,7 +20,7 @@ from decisionlift.evaluations.common import gains as group_b
 MODES = ("per_column", "joint", "both")
 N_BOOT = group_b.N_BOOT
 SEED = group_b.SEED
-WIN_RESAMPLES = 2000
+WIN_RESAMPLES = 10_000
 #: Arm order of every Group B figure: no text, decision, frozen, label-trained, native.
 FAMILY_ORDER = ("baseline", "structured", "decision", "decision+frozen", "decision+tar", "frozen", "probe",
                 "tar", "native")
@@ -740,8 +740,13 @@ def wtl_over_predictors(gains: pd.DataFrame, arms, *, tie=group_b.TIE_TOLERANCE)
     if data.empty:
         return pd.DataFrame()
     per = data[["dataset_id", "model_id", "representation", "raw_gain"]]
-    median = (per[per.model_id.ne("native")].groupby(["dataset_id", "representation"], as_index=False)
-              .raw_gain.median().assign(model_id="median"))
+    predictors = _paper_predictors()
+    cells = per[per.model_id.isin(predictors) & np.isfinite(per.raw_gain)]
+    if cells.duplicated(["dataset_id", "representation", "model_id"]).any():
+        raise ValueError("A predictor can contribute only once to a dataset median")
+    median = cells.groupby(["dataset_id", "representation"], as_index=False, observed=True).agg(
+        raw_gain=("raw_gain", "median"), predictors=("model_id", "nunique"))
+    median = median[median.predictors.eq(len(predictors))].drop(columns="predictors").assign(model_id="median")
     native = per[per.model_id.eq("native")].assign(model_id="median")
     rows = []
     per = per[per.model_id.ne("native")]
@@ -918,6 +923,22 @@ def pareto_points(summaries, costs: pd.DataFrame) -> pd.DataFrame:
         return pd.DataFrame()
     pooled = pd.concat([f[f.task_family.eq("all")] if "task_family" in f else f for f in frames],
                        ignore_index=True).drop_duplicates(["model_id", "representation"])
+    # Restrict the comparison to a shared suite and every planned predictor.
+    expected = len(dataset_rows())
+    if "datasets" in pooled:
+        pooled = pooled[pooled.datasets.eq(expected)]
+    if "headroom_datasets" in pooled:
+        # A near-ceiling control still needs all paired observations. Never
+        # interpret a missing fit as a planned exclusion in a legacy table.
+        eligible = pooled.get("eligible_headroom_datasets", pd.Series(expected, index=pooled.index)).fillna(expected)
+        pooled = pooled[pooled.headroom_datasets.eq(eligible) & eligible.gt(0)]
+    if "raw_gain_datasets" in pooled:
+        pooled = pooled[pooled.raw_gain_datasets.eq(expected)]
+    pooled = pooled[np.isfinite(pooled.mean_headroom_share)]
+    predictors = set(_paper_predictors())
+    allowed = pooled.groupby("representation", observed=True).model_id.agg(lambda x: set(x))
+    complete = {name for name, models in allowed.items() if models == predictors or models == {"native"}}
+    pooled = pooled[pooled.representation.isin(complete)]
     points = pooled.groupby("representation", as_index=False).agg(
         value=("mean_headroom_share", "median"), low=("mean_headroom_share", "min"),
         high=("mean_headroom_share", "max"))

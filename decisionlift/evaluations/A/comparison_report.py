@@ -9,7 +9,6 @@ stand-alone quality/calibration tables (labels used for scoring only) and the mo
 
 import argparse
 import json
-import tempfile
 from pathlib import Path
 
 import pandas as pd
@@ -18,7 +17,7 @@ from decisionlift.core import platform as _platform
 from decisionlift.core.provenance import run_identity, versions
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_config, load_yaml
-from decisionlift.core.utils.files import atomic_replace
+from decisionlift.core.utils.files import atomic_replace, staging_directory
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256
 from decisionlift.evaluations.A.zero_shot import direct_scores
@@ -224,7 +223,7 @@ def build(*, cohort=None):
         result.frames["reliability"] = [reliability]
         result.frames["model_profile"] = [model_profile(cfg)]
         rows = result.table("row_diagnostics")
-        with tempfile.TemporaryDirectory(dir=target.parent) as work:
+        with staging_directory(target.parent) as work:
             candidate = Path(work) / "joint_rows.parquet"
             rows.to_parquet(candidate, index=False)
             checksum = file_sha256(candidate)

@@ -1,151 +1,586 @@
 {
   "suite": "decisionlift-v1",
   "suite_version": 1,
-  "checked": "2026-12-15",
+  "checked": "2026-12-18",
   "datasets": {
     "BIN_TEXT_FAKE_JOB_POSTING": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-fake-job-posting",
       "catalogue_licence": "CC0 1.0",
       "evidence": "https://www.kaggle.com/datasets/shivamb/real-or-fake-fake-jobposting-prediction",
-      "action": "Confirm the source terms cover the exact version, model outputs and request identifiers. Check attribution and any restrictions before signing.",
-      "approval": null
+      "action": "Check the EMSCAD terms and remove personal contact details where appropriate before mirroring job advertisements.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-cls-fake-job-posting",
+        "revision": "5e9b376cdc42b2a54ec7023a8dd70069059c888e",
+        "rows": 12725,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": "CC0: Public Domain",
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "source_label",
+        "summary": "CC0 on the Kaggle copy",
+        "origin": "https://www.kaggle.com/shivamb/real-or-fake-fake-jobposting-prediction",
+        "reason": "The uploader credits the University of the Aegean EMSCAD collection. The review found no separate grant from the creators for the underlying job descriptions.",
+        "sources": [
+          "https://www.mdpi.com/1999-5903/9/1/6",
+          "https://www.openml.org/api/v1/json/data/46655"
+        ],
+        "intermediate": {
+          "dataset": "https://www.openml.org/api/v1/json/data/46655",
+          "work": "Shi et al. (2021), Benchmarking Multimodal AutoML for Tabular Data with Text Fields",
+          "licence": "CC BY-NC-SA 4.0 on the benchmark modifications",
+          "evidence": "https://github.com/sxjscience/automl_multimodal_benchmark#license",
+          "scope": "https://arxiv.org/pdf/2111.02705#page=19"
+        }
+      }
     },
     "BIN_TEXT_JIGSAW_TOXICITY": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-jigsaw-toxicity",
       "catalogue_licence": null,
       "evidence": "https://www.kaggle.com/competitions/jigsaw-unintended-bias-in-toxicity-classification/rules",
-      "action": "Check Jigsaw competition terms for the exact Civil Comments subset, annotations and fields in OpenML 46654.",
-      "approval": null
+      "action": "Align all fields with the CC0 release or obtain a grant covering the exact competition-derived table. Review personal text separately.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-cls-jigsaw-toxicity",
+        "revision": "e376c8428bebcd10c4366f0377f16de1c4c23845",
+        "rows": 100000,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": null,
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "different_release",
+        "summary": "CC0 for the separate Jigsaw release",
+        "origin": "https://www.kaggle.com/c/jigsaw-unintended-bias-in-toxicity-classification",
+        "reason": "Google lists the Civil Comments data and comment text under CC0. The competition rules allow broad use but section 7.B restricts onward sharing. This study also uses identity annotations, reaction counts and dates.",
+        "sources": [
+          "https://huggingface.co/datasets/google/jigsaw_unintended_bias/blob/main/jigsaw_unintended_bias.py",
+          "https://www.tensorflow.org/datasets/catalog/civil_comments",
+          "https://www.openml.org/api/v1/json/data/46654"
+        ],
+        "intermediate": {
+          "dataset": "https://www.openml.org/api/v1/json/data/46654",
+          "work": "Shi et al. (2021), Benchmarking Multimodal AutoML for Tabular Data with Text Fields",
+          "licence": "CC BY-NC-SA 4.0 on the benchmark modifications",
+          "evidence": "https://github.com/sxjscience/automl_multimodal_benchmark#license",
+          "scope": "https://arxiv.org/pdf/2111.02705#page=19"
+        }
+      }
     },
     "BIN_TEXT_KICKSTARTER_FUNDING": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-kickstarter-funding",
       "catalogue_licence": null,
       "evidence": "https://www.kaggle.com/datasets/codename007/funding-successful-projects",
-      "action": "OpenML 46668 points to this Kaggle source. Obtain the original project and description permissions.",
-      "approval": null
+      "action": "Request the original challenge terms. Preserve the two timestamp strings used by the study when reproducing it.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-cls-kickstarter-funding",
+        "revision": "4823a0268d8be89f4736d862cc36412189c94581",
+        "rows": 86502,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {
+          "deadline": 86502,
+          "created_at": 86502
+        },
+        "hub_licence": null,
+        "note": "The archived CSV encodes Unix seconds as nanoseconds in two timestamp strings. Reinterpreting both values as Unix seconds matches the later Parquet dates in every row. Preserve the CSV values used by this study."
+      },
+      "source_label": "Other (specified in description)",
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "unresolved",
+        "summary": "No clear grant",
+        "origin": "https://www.kaggle.com/codename007/funding-successful-projects",
+        "reason": "Kaggle labels the file Other. Its description explains the challenge and dates without granting redistribution. The newer benchmark copy changes the encoding of deadline and created_at.",
+        "sources": [
+          "https://www.openml.org/api/v1/json/data/46668"
+        ],
+        "intermediate": {
+          "dataset": "https://www.openml.org/api/v1/json/data/46668",
+          "work": "Shi et al. (2021), Benchmarking Multimodal AutoML for Tabular Data with Text Fields",
+          "licence": "CC BY-NC-SA 4.0 on the benchmark modifications",
+          "evidence": "https://github.com/sxjscience/automl_multimodal_benchmark#license",
+          "scope": "https://arxiv.org/pdf/2111.02705#page=19"
+        }
+      }
     },
     "MUL_TEXT_DATA_SCIENTIST_SALARY": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-data-scientist-salary",
       "catalogue_licence": null,
       "evidence": "https://www.openml.org/d/46664",
-      "action": "Obtain the MachineHack challenge terms and permission for derivatives from its organizer. A mirror label alone is insufficient.",
-      "approval": null
+      "action": "Obtain the original salary challenge rules or a grant for sharing the job descriptions. Current terms for another contest do not settle this.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-cls-data-scientist-salary",
+        "revision": "80e128ffe694237b6b6b65bba10b4ad8251a0a5f",
+        "rows": 15841,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": "MachineHack",
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "unresolved",
+        "summary": "MachineHack contest, terms missing",
+        "origin": "https://machinehack.com/hackathons/predict_the_data_scientists_salary_in_india_hackathon/overview",
+        "reason": "OpenML 46664 names the competition platform in its licence field. The historical contest page now returns 404.",
+        "sources": [
+          "https://www.openml.org/api/v1/json/data/46664"
+        ],
+        "intermediate": {
+          "dataset": "https://www.openml.org/api/v1/json/data/46664",
+          "work": "Shi et al. (2021), Benchmarking Multimodal AutoML for Tabular Data with Text Fields",
+          "licence": "CC BY-NC-SA 4.0 on the benchmark modifications",
+          "evidence": "https://github.com/sxjscience/automl_multimodal_benchmark#license",
+          "scope": "https://arxiv.org/pdf/2111.02705#page=19"
+        }
+      }
     },
     "MUL_TEXT_MICHELIN_RESTAURANTS": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-michelin-restaurants",
       "catalogue_licence": "CC BY-NC 4.0",
       "evidence": "https://www.kaggle.com/datasets/ngshiheng/michelin-guide-restaurants-2021",
-      "action": "Confirm the source terms cover the exact version, model outputs and request identifiers. Check attribution and any restrictions before signing.",
-      "approval": null
+      "action": "Check rights in the descriptions and contact fields. Credit the source and document changes and the noncommercial limit.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-cls-michelin-restaurants",
+        "revision": "b8d1c811b98d3e2c3d14eced166e32828f8a7f98",
+        "rows": 18843,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": "Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)",
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "source_label",
+        "summary": "CC BY-NC 4.0 on Kaggle",
+        "origin": "https://www.kaggle.com/datasets/ngshiheng/michelin-guide-restaurants-2021",
+        "reason": "The Kaggle uploader identifies the Michelin Guide as the source. The licence for the extraction software covers a different work.",
+        "sources": [
+          "https://github.com/ngshiheng/michelin-my-maps"
+        ]
+      }
     },
     "MUL_TEXT_PRODUCT_SENTIMENT": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-product-sentiment",
       "catalogue_licence": null,
       "evidence": "https://www.openml.org/d/46651",
-      "action": "Obtain the MachineHack challenge terms and permission for derivatives from its organizer. A mirror label alone is insufficient.",
-      "approval": null
+      "action": "Recover the contest-specific terms for the product reviews or ask MachineHack for written permission.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-cls-product-sentiment",
+        "revision": "d5b055573bf145637c8514f7f50712597f9ce04f",
+        "rows": 5091,
+        "ordered_columns": true,
+        "same_dtypes": true,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": "MachineHack prediction competition",
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "unresolved",
+        "summary": "MachineHack contest, terms missing",
+        "origin": "https://machinehack.com/hackathons/product_sentiment_classification_weekend_hackathon_19/overview",
+        "reason": "OpenML 46651 identifies a MachineHack prediction competition. The original Weekend Hackathon 19 page now returns 404.",
+        "sources": [
+          "https://www.openml.org/api/v1/json/data/46651"
+        ],
+        "intermediate": {
+          "dataset": "https://www.openml.org/api/v1/json/data/46651",
+          "work": "Shi et al. (2021), Benchmarking Multimodal AutoML for Tabular Data with Text Fields",
+          "licence": "CC BY-NC-SA 4.0 on the benchmark modifications",
+          "evidence": "https://github.com/sxjscience/automl_multimodal_benchmark#license",
+          "scope": "https://arxiv.org/pdf/2111.02705#page=19"
+        }
+      }
     },
     "MUL_TEXT_US_ACCIDENTS": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-us-accidents",
       "catalogue_licence": "CC BY-NC-SA 4.0",
       "evidence": "https://www.kaggle.com/datasets/sobhanmoosavi/us-accidents",
-      "action": "Confirm the source terms cover the exact version, model outputs and request identifiers. Check attribution and any restrictions before signing.",
-      "approval": null
+      "action": "Cite the requested papers, credit the author, describe transformations and retain noncommercial and share-alike terms. Check the research-use notice.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-cls-us-accidents",
+        "revision": "d1430ed9e36171244e4d16dc7d413bac8f752b33",
+        "rows": 100001,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": "CC BY-NC-SA 4.0",
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "research_terms",
+        "summary": "CC BY-NC-SA 4.0",
+        "origin": "https://www.kaggle.com/datasets/sobhanmoosavi/us-accidents",
+        "reason": "The author also specifies research use and requests citation of the dataset papers on the Kaggle page.",
+        "sources": [
+          "https://smoosavi.org/datasets/us_accidents"
+        ]
+      }
     },
     "MUL_TEXT_WINE_REVIEW": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-wine-review",
       "catalogue_licence": "CC BY-NC-SA 4.0",
       "evidence": "https://www.kaggle.com/datasets/zynicide/wine-reviews",
-      "action": "Confirm the source terms cover the exact version, model outputs and request identifiers. Check attribution and any restrictions before signing.",
-      "approval": null
+      "action": "Confirm permission for the published review text with Wine Enthusiast before distributing a copy.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-cls-wine-review",
+        "revision": "e8d79f9dbb8e3082d2b54ef2680b6266880e0cfb",
+        "rows": 84123,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": "CC BY-NC-SA 4.0",
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "conflicting_terms",
+        "summary": "CC BY-NC-SA 4.0 on Kaggle, publisher restrictions",
+        "origin": "https://www.kaggle.com/zynicide/wine-reviews",
+        "reason": "The uploader scraped Wine Enthusiast. Its current terms restrict aggregation of reviews and tasting notes. The Kaggle label alone does not resolve rights in the underlying text.",
+        "sources": [
+          "https://www.wineenthusiast.com/terms-of-use/",
+          "https://www.openml.org/api/v1/json/data/46653"
+        ],
+        "intermediate": {
+          "dataset": "https://www.openml.org/api/v1/json/data/46653",
+          "work": "Shi et al. (2021), Benchmarking Multimodal AutoML for Tabular Data with Text Fields",
+          "licence": "CC BY-NC-SA 4.0 on the benchmark modifications",
+          "evidence": "https://github.com/sxjscience/automl_multimodal_benchmark#license",
+          "scope": "https://arxiv.org/pdf/2111.02705#page=19"
+        }
+      }
     },
     "MUL_TEXT_WOMEN_CLOTHING_REVIEW": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-women-clothing-review",
       "catalogue_licence": "CC0 1.0",
       "evidence": "https://www.kaggle.com/datasets/nicapotato/womens-ecommerce-clothing-reviews",
-      "action": "Confirm the source terms cover the exact version, model outputs and request identifiers. Check attribution and any restrictions before signing.",
-      "approval": null
+      "action": "Check the uploader's authority and screen the review text for personal information before mirroring.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-cls-women-clothing-review",
+        "revision": "23946c2f5d1379a3a06cd13c30391d1e17358456",
+        "rows": 18788,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": "CC0: Public Domain",
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "source_label",
+        "summary": "CC0 on the Kaggle copy",
+        "origin": "https://www.kaggle.com/nicapotato/womens-ecommerce-clothing-reviews",
+        "reason": "The uploader reports anonymising customer reviews and replacing the company name. Free text can still contain identifying details.",
+        "sources": [
+          "https://www.openml.org/api/v1/json/data/46659"
+        ],
+        "intermediate": {
+          "dataset": "https://www.openml.org/api/v1/json/data/46659",
+          "work": "Shi et al. (2021), Benchmarking Multimodal AutoML for Tabular Data with Text Fields",
+          "licence": "CC BY-NC-SA 4.0 on the benchmark modifications",
+          "evidence": "https://github.com/sxjscience/automl_multimodal_benchmark#license",
+          "scope": "https://arxiv.org/pdf/2111.02705#page=19"
+        }
+      }
     },
     "REG_TEXT_BABIES_PRICES": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-babies-prices",
       "catalogue_licence": null,
       "evidence": "https://pages.cs.wisc.edu/~anhai/data/784_data/baby_products/",
-      "action": "Identify the original product records and get permission from the database owner. The Wisconsin directory is a download location.",
-      "approval": null
+      "action": "Check with the archive maintainer and the product content owner before mirroring descriptions.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-reg-babies-prices",
+        "revision": "6e7a295a70fd857c2fd205bb93e8c410b0adb2d8",
+        "rows": 5085,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": null,
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "unresolved",
+        "summary": "No explicit licence located",
+        "origin": "https://pages.cs.wisc.edu/~anhai/data/784_data/baby_products/csv_files/babies_r_us.csv",
+        "reason": "The Wisconsin course archive exposes the Babies R Us CSV. The review found no redistribution grant accompanying the catalogue text.",
+        "sources": [
+          "https://pages.cs.wisc.edu/~anhai/data/784_data/"
+        ]
+      }
     },
     "REG_TEXT_BOOK_PRICE": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-book-price",
       "catalogue_licence": null,
       "evidence": "https://www.openml.org/d/46663",
-      "action": "Obtain the MachineHack challenge terms and permission for derivatives from its organizer. A mirror label alone is insufficient.",
-      "approval": null
+      "action": "Obtain the original competition rules and confirm rights in book synopses before redistributing.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-reg-book-price",
+        "revision": "e10d77f2241c8341f6d305e3bcdd9e663cab7c96",
+        "rows": 4989,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": "Machinehack",
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "unresolved",
+        "summary": "MachineHack contest, terms missing",
+        "origin": "https://machinehack.com/hackathons/predict_the_price_of_books/overview",
+        "reason": "OpenML 46663 identifies MachineHack. The original book price challenge page now returns 404. The table includes book synopses.",
+        "sources": [
+          "https://www.openml.org/api/v1/json/data/46663"
+        ],
+        "intermediate": {
+          "dataset": "https://www.openml.org/api/v1/json/data/46663",
+          "work": "Shi et al. (2021), Benchmarking Multimodal AutoML for Tabular Data with Text Fields",
+          "licence": "CC BY-NC-SA 4.0 on the benchmark modifications",
+          "evidence": "https://github.com/sxjscience/automl_multimodal_benchmark#license",
+          "scope": "https://arxiv.org/pdf/2111.02705#page=19"
+        }
+      }
     },
     "REG_TEXT_BOOK_READABILITY": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-book-readability",
       "catalogue_licence": "CC BY-SA 4.0",
       "evidence": "https://www.kaggle.com/datasets/verracodeguacas/clear-corpus",
-      "action": "Confirm the source terms cover the exact version, model outputs and request identifiers. Check attribution and any restrictions before signing.",
-      "approval": null
+      "action": "Preserve passage-level credits and licences. Check the exact corpus version, transformations and no-derivatives rows individually.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-reg-book-readability",
+        "revision": "cf2c716a4bea29d02d0d53bc341abee9f64c2276",
+        "rows": 4724,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": "CC BY-SA 4.0",
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "conflicting_terms",
+        "summary": "CC BY-NC-SA 4.0 for the corpus, mixed passage terms",
+        "origin": "https://www.kaggle.com/datasets/verracodeguacas/clear-corpus",
+        "reason": "The authors list CC BY-NC-SA 4.0 while the Kaggle copy says CC BY-SA 4.0. The prepared License column includes public domain and multiple licences, including six CC BY-NC-ND 4.0 rows.",
+        "sources": [
+          "https://github.com/scrosseye/CLEAR-Corpus",
+          "https://www.commonlit.org/blog/introducing-the-clear-corpus-an-open-dataset-to-advance-research-28ff8cfea84a/"
+        ]
+      }
     },
     "REG_TEXT_MERCARI_MARKETPLACE": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-mercari-marketplace",
       "catalogue_licence": null,
       "evidence": "https://www.kaggle.com/competitions/mercari-price-suggestion-challenge/rules",
-      "action": "Confirm permission with Mercari for the competition subset in OpenML 46660.",
-      "approval": null
+      "action": "Seek a separate grant from Mercari for this research use and any redistribution, or document another applicable basis before relying on this copy.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-reg-mercari-marketplace",
+        "revision": "aa6fabd3d877680dd50f45318ef649e592da5f02",
+        "rows": 100000,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": null,
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "restricted",
+        "summary": "Competition-only terms",
+        "origin": "https://www.kaggle.com/c/mercari-price-suggestion-challenge",
+        "reason": "The competition-specific access clause overrides section 7.A and restricts use to the competition. Section 7.B restricts redistribution. OpenML and the benchmark point back to this source.",
+        "sources": [
+          "https://www.openml.org/api/v1/json/data/46660",
+          "https://engineering.mercari.com/en/blog/entry/2018-11-14-172509/"
+        ],
+        "intermediate": {
+          "dataset": "https://www.openml.org/api/v1/json/data/46660",
+          "work": "Shi et al. (2021), Benchmarking Multimodal AutoML for Tabular Data with Text Fields",
+          "licence": "CC BY-NC-SA 4.0 on the benchmark modifications",
+          "evidence": "https://github.com/sxjscience/automl_multimodal_benchmark#license",
+          "scope": "https://arxiv.org/pdf/2111.02705#page=19"
+        }
+      }
     },
     "REG_TEXT_MONTGOMERY_SALARIES": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-montgomery-salaries",
       "catalogue_licence": "Public Domain (CC0)",
       "evidence": "https://www.openml.org/d/42125",
-      "action": "Confirm the source terms cover the exact version, model outputs and request identifiers. Check attribution and any restrictions before signing.",
-      "approval": null
+      "action": "Check personal-data obligations before sharing named pay records. Identify the source, year and modifications. Avoid implying endorsement.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-reg-montgomery-salaries",
+        "revision": "9ec74b0d3a3b1d5c031e1eee4612456996e3cf85",
+        "rows": 9228,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": "Public Domain (CC0)",
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "privacy_review",
+        "summary": "OpenML CC0 and county open data",
+        "origin": "https://data.montgomerycountymd.gov/api/views/xj3h-s2i7/rows.csv?accessType=DOWNLOAD",
+        "reason": "The county open-data policy permits reuse of published public data. OpenML labels the 2016 table CC0. The study retains full_name and salary information.",
+        "sources": [
+          "https://codelibrary.amlegal.com/codes/montgomerycounty/latest/montgomeryco_md/0-0-0-118700",
+          "https://data.montgomerycountymd.gov/terms-of-use",
+          "https://www.openml.org/api/v1/json/data/42125"
+        ]
+      }
     },
     "REG_TEXT_ROTTEN_TOMATOES": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-rotten-tomatoes",
       "catalogue_licence": null,
       "evidence": "https://pages.cs.wisc.edu/~anhai/data/784_data/movies1/",
-      "action": "Check the original film database and review rights separately from access to the university copy.",
-      "approval": null
+      "action": "Check the archive provenance and obtain appropriate permission for copyrighted synopsis or review content.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-reg-rotten-tomatoes",
+        "revision": "910b0982f6698f10cacca7f1244973ee4a16340e",
+        "rows": 7158,
+        "ordered_columns": true,
+        "same_dtypes": true,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": null,
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "unresolved",
+        "summary": "No general grant located",
+        "origin": "https://pages.cs.wisc.edu/~anhai/data/784_data/movies1/csv_files/rotten_tomatoes.csv",
+        "reason": "The Wisconsin course archive provides a CSV. Rotten Tomatoes publishes a separate content licensing process. Neither the file listing nor the mirror identifies a reuse licence for this extract.",
+        "sources": [
+          "https://www.rottentomatoes.com/help_desk/licensing"
+        ]
+      }
     },
     "REG_TEXT_SCIMAGOJR_IMPACT": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-scimagojr-impact",
       "catalogue_licence": null,
       "evidence": "https://www.scimagojr.com/journalrank.php",
-      "action": "Obtain the terms for the actual ranking export and its year from SCImago, including derived records.",
-      "approval": null
+      "action": "Request terms specific to the 2024 journal data before redistribution or document a separate basis covering the extract.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-reg-scimagojr-impact",
+        "revision": "6fae2fd821abd8c5b14655f5b3a7acea83bcb307",
+        "rows": 31136,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": null,
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "restricted",
+        "summary": "Prior written authorisation in site terms",
+        "origin": "https://www.scimagojr.com/journalrank.php?out=xls",
+        "reason": "The legal notice reserves rights in site compilations and calls for prior written authorisation. It allows linking. The review found no separate open grant for this ranking export.",
+        "sources": [
+          "https://www.scimagojr.com/legal-notice.php"
+        ]
+      }
     },
     "REG_TEXT_VANCOUVER_SALARIES": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-vancouver-salaries",
       "catalogue_licence": "Open Government Licence – Vancouver",
       "evidence": "https://opendata.vancouver.ca/pages/licence/",
-      "action": "Confirm the source terms cover the exact version, model outputs and request identifiers. Check attribution and any restrictions before signing.",
-      "approval": null
+      "action": "Review the named records separately. Include the attribution and a licence link for covered information.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-reg-vancouver-salaries",
+        "revision": "5d23a36a52d46397edaa10ec1e8ce434175b1ac7",
+        "rows": 44574,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": null,
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "privacy_review",
+        "summary": "Open Government Licence – Vancouver, exclusions",
+        "origin": "https://opendata.vancouver.ca/api/records/1.0/download/?dataset=employee-remuneration-and-expenses-earning-over-75000&format=csv",
+        "reason": "City terms require attribution and exclude personal information and some third-party material. The prepared table retains names and remuneration.",
+        "sources": [
+          "https://opendata.vancouver.ca/explore/dataset/employee-remuneration-and-expenses-earning-over-75000/"
+        ]
+      }
     },
     "REG_TEXT_VIDEO_GAMES_SALES": {
       "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1",
       "source": "https://www.kaggle.com/datasets/chico89/multabench-video-games-sales",
       "catalogue_licence": null,
       "evidence": "https://www.kaggle.com/datasets/gregorut/videogamesales",
-      "action": "The uploader reports an unknown license. Resolve reuse with the uploader and VGChartz.",
-      "approval": null
+      "action": "Ask VGChartz for permission covering the historical extract or document a separate basis. Include a citation.",
+      "approval": null,
+      "multabench": {
+        "repo": "multabench/core-text-reg-video-games-sales",
+        "revision": "e96c33cb9b9e49b4fb66bcf782069fd3e46337cf",
+        "rows": 16598,
+        "ordered_columns": true,
+        "same_dtypes": false,
+        "differences": {},
+        "hub_licence": null
+      },
+      "source_label": "Unknown",
+      "assessment": {
+        "checked": "2026-12-18",
+        "finding": "restricted",
+        "summary": "Unknown on Kaggle, consent in site terms",
+        "origin": "https://www.kaggle.com/datasets/gregorut/videogamesales",
+        "reason": "Kaggle lists Unknown and credits VGChartz. The current site terms require consent and a reference for reproduction and distribution.",
+        "sources": [
+          "https://www.vgchartz.com/terms-of-use.php"
+        ]
+      }
     }
   }
 }

@@ -4,11 +4,11 @@ import json
 import zipfile
 
 import pytest
-from test_cache_merge import cache, request, response
 
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import file_sha256
 from decisionlift.platform.vsc.transfer import export_bundle, import_bundle
+from tests.test_cache_merge import cache, request, response
 
 
 def test_project_and_data_roundtrip(tmp_path, monkeypatch):
