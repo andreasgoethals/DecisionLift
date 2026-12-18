@@ -27,7 +27,7 @@
     </svg><span>Decision<b>Lift</b></span>
   </a>
   <nav id="nav" aria-label="Explore results"></nav>
-  <div class="tools"><a id="repo" hidden>GitHub ↗</a><button id="theme" aria-label="Toggle dark mode"></button><button id="downloads" class="solid">Download ↓</button></div>
+  <div class="tools"><a id="repo" hidden>GitHub ↗</a><button id="propose" hidden aria-label="Contribute a model or predictor">+ <span>Contribute</span></button><button id="theme" aria-label="Toggle dark mode"></button><button id="downloads" class="solid">Download ↓</button></div>
 </div></header>
 <main id="work" tabindex="-1">
   <div id="mismatch" class="note" hidden></div>
@@ -67,6 +67,17 @@
   <a id="hub" hidden target="_blank" rel="noopener noreferrer">Release files on Hugging Face ↗</a>
 </dialog>
 
+<dialog id="contribution-panel" aria-labelledby="join-title">
+  <form method="dialog"><button aria-label="Close contribution guide">Close ×</button></form>
+  <h2 id="join-title">What would you like to add?</h2>
+  <p>Start with a proposal. You can contribute from a fork without write access or a large upload.</p>
+  <div class="join-options">
+    <a hidden id="model-issue">Decision model ↗<span>Answer the same questions with a new checkpoint or API.</span></a>
+    <a hidden id="predictor-issue">Tabular predictor ↗<span>Test a different learner on the same features and splits.</span></a>
+  </div>
+  <p>Agree on a revision and a test plan before running a full benchmark. Submit a small adapter and tests for review. Keep credentials, raw inputs and weights out of the issue and pull request.</p>
+  <a hidden id="workflow">Contribution guide and checks ↗</a>
+</dialog>
 <dialog id="guide-panel" aria-labelledby="guide-title">
   <form method="dialog"><button aria-label="Close guide">Close ×</button></form>
   <h2 id="guide-title">Reading DecisionLift</h2>
@@ -76,6 +87,8 @@
   <p>Group A checks whether answers distinguish outcomes, whether they change appropriately when the question changes and which texts get similar answers. These measurements describe different properties. The individual measures are the primary evidence.</p>
   <h3>What does it add?</h3>
   <p>Group B compares the same tabular predictor on the same held-out rows. Both versions use structured inputs and text availability. One also gets the decision probabilities. The study uses five folds and combines answers from all fields together and from each field separately.</p>
+  <h3>Why compare two kinds of embeddings?</h3>
+  <p>A generic encoder summarises the text without the task. Fine-tuning uses training labels to adapt that encoder. A decision model learns what to look for from the question alone. Adding its answers to each embedding tests what the question still contributes.</p>
   <h3>How should I read the numbers?</h3>
   <p>A change from 0.80 to 0.85 closes 25% of the gap to 1. We average this fraction across the designated predictors, then weight each eligible dataset equally. Where the remaining gap is below 0.02 the ratio is unstable, so the raw scores are shown separately.</p>
   <p>Dataset bootstrap intervals describe variability across tasks. Paired comparisons use the same tasks on both sides. They are descriptive and unadjusted for multiple comparisons.</p>

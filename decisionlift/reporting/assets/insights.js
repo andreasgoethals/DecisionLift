@@ -25,9 +25,8 @@ function scatter(box,rows,key,yKey,chosen,peer,select){
   el("line",{x1:left,x2:right,y1:bottom,y2:bottom,class:"axis"},svg);
   el("text",{x:left,y:15,class:"axis-label"},svg,titleOf(yKey)+(lower(yKey)?" ↓":" ↑"));
   el("text",{x:(left+right)/2,y:H-5,class:"axis-label","text-anchor":"middle"},svg,xName);
-  const frontier=key==="cost"&&yKey==="utility"&&hardware.length===1?pts.filter(r=>
-    !pts.some(p=>p.x<=r.x&&p.y>=r.y&&(p.x<r.x||p.y>r.y))).sort((a,b)=>a.x-b.x):[];
-  if(frontier.length>1)el("polyline",{points:frontier.map(r=>x(r.x)+","+y(r.y)).join(" "),class:"frontier"},svg);
+  const frontier=key==="cost"&&yKey==="utility"&&hardware.length===1?efficientSet(pts):[];
+  if(frontier.length>1)el("path",{d:stairPath(frontier,x,y,right),class:"frontier",fill:"none"},svg);
   const tip=node(area,"tooltip");tip.hidden=true;
   const hover=(r,visible)=>{
     tip.hidden=!visible;
@@ -55,7 +54,8 @@ function scatter(box,rows,key,yKey,chosen,peer,select){
     g.onkeydown=e=>{if(["Enter"," "].includes(e.key)){e.preventDefault();select(r.id);}};
   }
   const cap=node(box,"under");
-  html("small",frontier.length?"The line connects models for which no cheaper model has as much lift.":"Each dot represents one model. Choose a dot or a row to inspect it.",cap);
+  html("small",frontier.length?"Each step marks the best lift at that budget.":"Each dot represents one model. Choose a dot or a row to inspect it.",cap);
+  if(frontier.length)button(cap,"Explore frontier →",()=>goTo("frontier",{focus:chosen}),"link");
   button(cap,"SVG ↓",()=>savePlot(svg,"comparison"),"link");
 }
 function pairedGap(c,other,key){

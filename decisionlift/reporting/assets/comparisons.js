@@ -1,6 +1,6 @@
 function gains(){
-  intro("Group B · Prediction gains","What does the text add to a tabular predictor?",
-    "The baseline sees the structured columns and which text fields are present. We keep the predictor and test rows fixed, then add the model’s answer probabilities.");
+  intro("Group B · Prediction gains","When do the answers still improve prediction?",
+    "Start with structured columns and text availability. In Compare inputs, give the predictor generic or fine-tuned text embeddings too. Adding the same probabilities to each baseline reveals what the answers still contribute.");
   const views=[["matrix","Across predictors"],["averages","Compare inputs"],["paired","One dataset"],["context","Text methods by task"]];
   const available=views.filter(([k])=>k==="matrix"?ranked.length:k==="paired"?sensitivity.length:D.context_scores?.length);
   if(!available.length){html("p","No paired scores in this snapshot.",root,"note");return;}

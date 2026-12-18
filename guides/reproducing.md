@@ -2,6 +2,8 @@
 
 For an initial look, use the [summary tables](../results/decisionlift-v1/summaries/) or [build the results page](../README.md#install-or-explore). Neither requires the original tables, model weights, an API key or a cluster account. A fresh run of the study notebooks also needs the pinned source data and the local evidence described below.
 
+To reproduce the question about information beyond text embeddings, call `decisionlift.reporting.benchmark.matched_text_gains` on the loaded summaries. It pairs each predictor and task with generic E5-small and with the same encoder fine-tuned inside the training fold. It first takes the median gain of the reference decision models, then averages over predictors. The paired figure uses raw units separately for classification and regression. No near-perfect baseline is excluded from that raw comparison. `within_task_links` uses the same fixed panel and ranks the decision models against each other on each dataset and predictor. Both tables are displayed in [the framework notebook](../notebooks/general/5_framework_results.ipynb).
+
 ## Load one table
 
 Use Python 3.12 and install `python -m pip install ".[staging,evaluation]"` from the checkout. The following example downloads only the named MulTaBench table and metadata from the version used for verification.

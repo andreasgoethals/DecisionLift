@@ -1,3 +1,46 @@
+// The same exploratory contrast as the framework notebook. No rank or eligibility changes.
+function rankAgreementPanel(){
+  const data=D.within_task_links||[];
+  if(!data.length)return;
+  const card=node(root,"card association-card");
+  const head=heading(card,"Linking A and B   /   Exploratory","Which behaviours go with more useful features?",
+    "For one dataset and predictor, rank the same "+data[0].models+" models by behaviour and by what their answers add. Compare the rankings again after giving the predictor text embeddings.");
+  const filter=node(card,"controls");
+  const choices=distinct(data.map(r=>r.predictor));
+  const predictor=loadLabel("linkpred",choices,"all");
+  choose(filter,"link-predictor","Predictor",[["all","All predictors"],...entries(choices,learner)],predictor,linkpred=>setState({linkpred}));
+  const tasks=distinct(data.map(r=>r.dataset));
+  const dataset=loadLabel("linkdata",tasks,"all");
+  choose(filter,"link-dataset","Dataset",[["all","All datasets"],...entries(tasks,dataName)],dataset,linkdata=>setState({linkdata}));
+  const subset=data.filter(p=>(predictor==="all"||p.predictor===predictor)&&(dataset==="all"||p.dataset===dataset));
+  exportRows(head,subset,"within-task-correlations");
+  const rows=node(card,"association-grid");
+  const grid=node(rows,"link-table");
+  const hdr=node(grid,"link-band band-head");
+  for(const name of ["Measure · tasks","Structured","With generic E5","With fine-tuned E5"])html("span",name,hdr);
+  for(const axis of [...groups.A1.keys,...groups.A2.keys]){
+    const ms=subset.filter(p=>p.axis===axis);
+    if(!ms.length)continue;
+    const ids=distinct(ms.map(p=>p.dataset));
+    const band=button(grid,undefined,()=>goTo("behaviour",{phase:groups.A1.keys.includes(axis)?"A1":"A2",
+      measure:axis,detail:"measure",data:dataset==="all"?"":dataset}),"link-band");
+    const title=html("span",titleOf(axis),band);
+    html("small"," · "+ids.length,title);
+    for(const k of ["B1","B2","B3"]){
+      const rho=mean(ids.map(id=>mean(ms.filter(p=>p.dataset===id).map(p=>p[k]))));
+      const cell=html("b",delta(rho,2),band);
+      cell.style.background="color-mix(in srgb, "+(rho>=0?"var(--accent)":"var(--violet)")+" "+Math.abs(rho)*34+"%,var(--paper))";
+    }
+    band.title=helpOf(axis)+" Open this measure in Group A.";
+  }
+  const read=node(rows,"read-link");
+  html("h3","How to read the ranks",read);
+  html("p","Positive · Larger values go with larger gains. For AUC, this means better discrimination tends to help.",read,"positive-link");
+  html("p","Negative · Smaller values go with larger gains. For error and sensitivity, this favours more reliable answers.",read,"negative-link");
+  html("p","Near zero · The rankings have little agreement. Click a measure to inspect it in Group A.",read);
+  html("small","Mean Spearman ρ, from −1 to +1. We average predictors first, then tasks with complete model scores. Discrimination and calibration require outcomes. These patterns alone cannot tell us which model to choose in advance.",card);
+}
+
 // The banner is decorative. All result marks below it come from the release.
 function banner(tag,title,message){
   const outer=node(root,"mast "+page);

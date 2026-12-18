@@ -1,0 +1,174 @@
+// The frontier uses complete measurements for one metric and one cost basis.
+// Always find efficient points on the full cohort before zooming or hiding labels.
+function efficientSet(points){
+  return points.filter(r=>!points.some(p=>p.x<=r.x&&p.y>=r.y&&(p.x<r.x||p.y>r.y)))
+    .sort((a,b)=>a.x-b.x);
+}
+function stairPath(points,x,y,end){
+  return points.map((p,i)=>i?"H"+x(p.x)+"V"+y(p.y):"M"+x(p.x)+","+y(p.y)).join("")+
+    (points.length&&end!=null?"H"+end:"");
+}
+function priceScenario(box,price){
+  const field=html("label","USD per B200 hour",box);
+  const input=html("input",undefined,field);
+  Object.assign(input,{id:"hourly",type:"number",value:String(price),min:"0.01",max:"999",step:"0.01"});
+  input.required=true;
+  const submit=()=>{
+    if(input.reportValidity()&&input.valueAsNumber!==price)setState({rate:input.value});
+  };
+  input.onchange=submit;
+  input.onkeydown=e=>{if(e.key==="Enter")submit();};
+}
+function marketNote(box){
+  const note=html("p","Reference rate on 18 Dec 2026 · Median of three on-demand B200 quotes per GPU-hour — ",box,"fine");
+  for(const [name,url,site] of [
+    ["Lambda $7.69","https://lambda.ai/pricing","lambda.ai"],
+    ["Nebius $8.50","https://nebius.com/prices","nebius.com"],
+    ["CoreWeave $14.38","https://www.coreweave.com/pricing","www.coreweave.com"],
+  ]){
+    if(note.children.length)note.append(" · ");
+    linkOut(html("a",name+" ↗",note),url,site);
+  }
+  note.append(". GPU seconds × hourly rate ÷ 3,600. This estimates extraction only. It excludes training, idle capacity, storage and discounts. Hosted APIs need separate billing records.");
+}
+function frontier(){
+  banner("Efficiency frontier    /    Extraction cost","What fits your compute budget?",
+    "Compare the cost of answering 1,000 distinct questions with the information those answers provide. The steps show the best observed score you can afford at each budget.");
+  const measures=["utility","binary_auc","multiclass_auc","regression_rho","validity"].filter(k=>scoreKeys.includes(k));
+  if(!measures.length){html("p","This release has no eligible performance measurements.",root,"note");return;}
+  const measure=loadLabel("measure",measures),units=loadLabel("units",["gpu","usd"]);
+  const usd=units==="usd",rate=Number(state.rate);
+  const price=rate>=.01&&rate<=999&&Math.abs(rate*100-Math.round(rate*100))<1e-8?rate:8.5;
+  const axis=loadLabel("scale",["linear","log"]),names=loadLabel("marks",["frontier","all","focus"]);
+  const plotMode=loadLabel("view",["all","detail"]);
+  const unit=usd?"Estimated USD":"B200 seconds";
+  const priceOf=x=>usd?"$"+fmt(x,x<.01?5:3):fmt(x,1)+" s";
+  const description=k=>k==="utility"?"B1 · Gap closed":"A"+(k==="validity"?"2":"1")+" · "+titleOf(k);
+  const card=node(root,"card budget");
+  const controls=node(card,"front-controls");
+  choose(controls,"front-score","Outcome",entries(measures,description),measure,measure=>setState({measure,zoom:""}));
+  choose(controls,"front-cost","Cost per 1,000 requests",[["gpu","B200 time"],["usd","Market estimate · USD"]],units,units=>setState({units}));
+  if(usd)priceScenario(controls,price);
+  choose(controls,"front-scale","Cost scale",[["linear","Linear"],["log","Logarithmic"]],axis,scale=>setState({scale}));
+  choose(controls,"front-labels","Model labels",[["frontier","On frontier"],["all","All models"],["focus","Selected model"]],names,marks=>setState({marks}));
+  if(usd)marketNote(card);
+  const rows=[];
+  for(const id of baseOrder){
+    const c=D.cost.find(t=>t.component===id&&t.kind==="decision"&&t.hardware?.toLowerCase()==="b200");
+    const seconds=c?.gpu_seconds_per_1000_requests,y=val(id,measure);
+    if(!finite(seconds)||seconds<=0||!finite(y))continue;
+    rows.push({id,x:usd?seconds*price/3600:seconds,y,seconds});
+  }
+  if(!rows.length){html("p","No matched B200 timing and score measurements.",card,"note");return;}
+  const best=efficientSet(rows),selected=rows.find(p=>p.id===state.focus)||best[best.length-1];
+  const zoom=Number(loadLabel("zoom",["1","2","3","4"]));
+  const top=node(card,"front-top"),header=node(top);
+  html("h2",unit+" per 1,000 requests",header);
+  html("p",rows.length+" of "+models.length+" models with both measures · "+best.length+" on the frontier · Upper left is better",header,"muted");
+  const tools=node(top,"front-tools");
+  const key=(name,action,desc)=>{
+    const b=button(tools,name,action);
+    b.title=desc;b.setAttribute("aria-label",desc);b.dataset.control="front-"+name;return b;
+  };
+  key("Frontier detail",()=>setState({view:"detail",zoom:"1"}),"Focus on the efficient range").setAttribute("aria-pressed",plotMode==="detail");
+  key("−",()=>setState({zoom:String(zoom-1)}),"Zoom out").disabled=zoom===1;
+  key("+",()=>setState({zoom:String(zoom+1)}),"Zoom in around the selected model").disabled=zoom===4;
+  key("Fit all",()=>setState({view:"all",zoom:"1"}),"Show every measured model");
+  const area=node(card,"front-plot");
+  const svg=plotFrontier(area,{rows,best,measure,axis,names,selected,zoom,plotMode,priceOf,unit});
+  key("SVG ↓",()=>savePlot(svg,"frontier-"+measure+"-"+units),"Download frontier as SVG");
+  const bar=node(card,"front-info");
+  choose(bar,"front-model","Selected model",entries(rows.map(r=>r.id),label),selected.id,focus=>setState({focus}));
+  const facts=node(bar,"front-facts");
+  html("strong",showVal(selected.y,measure)+"  ·  "+priceOf(selected.x),facts);
+  const alternative=best.filter(p=>p.x<=selected.x).at(-1);
+  html("span",best.includes(selected)?"On the frontier. No equally good model costs less and none scores higher for the same cost.":
+    label(alternative.id)+" reaches "+showVal(alternative.y,measure)+" for "+priceOf(alternative.x)+" at the same or lower cost.",facts);
+  button(bar,"Model profile →",()=>openProfile(selected.id),"link");
+  exportRows(bar,rows.map(r=>({component:r.id,model:label(r.id),[measure]:r.y,frontier:best.includes(r),b200_seconds_per_1000:r.seconds,
+    ...(usd?{usd_per_b200_hour:price,estimated_usd_per_1000:r.x}:{})})),"frontier-"+measure);
+  html("p",helpOf(measure)+" Costs cover the full extraction workload. One row can need several requests. Repeated inputs can share one answer. Small differences in the plotted averages may be within sampling uncertainty.",card,"fine");
+}
+function plotFrontier(box,{rows,best,measure,axis,names,selected,zoom,plotMode,priceOf,unit}){
+  const w=Math.max(210,Math.floor(box.getBoundingClientRect().width)),small=w<540;
+  const h=small?365:425,l=small?44:62,t=36,r=w-(small?14:35),b=h-56,log=axis==="log";
+  const svg=el("svg",{width:"100%",viewBox:[0,0,w,h].join(" "),role:"group","aria-label":titleOf(measure)+" versus "+unit},box);
+  const scope=plotMode==="detail"?best:rows,xf=v=>log?Math.log(v):v;
+  function limits(k,convert){
+    const vals=scope.map(p=>convert(p[k])),lo=Math.min(...vals),hi=Math.max(...vals);
+    const span=(hi-lo||Math.max(Math.abs(hi)*.2,.01));
+    const a=lo-span*(small?.15:.07),z=hi+span*(small?.15:.08);
+    if(zoom===1)return [a,z];
+    const radius=(z-a)/2**zoom,mid=Math.max(a+radius,Math.min(z-radius,convert(selected[k])));
+    return [mid-radius,mid+radius];
+  }
+  const [x0,x1]=limits("x",xf),[y0,y1]=limits("y",v=>v);
+  const sx=scale(x0,x1,l,r),x=v=>sx(xf(v)),y=scale(y0,y1,b,t);
+  const visible=p=>x(p.x)>=l&&x(p.x)<=r&&y(p.y)>=t&&y(p.y)<=b;
+  const inside=rows.filter(visible);
+  for(const v of ticks(y0,y1,7)){
+    el("line",{x1:l,x2:r,y1:y(v),y2:y(v),class:"grid"},svg);
+    el("text",{x:l-7,y:y(v)+4,"text-anchor":"end"},svg,
+      ["utility","validity"].includes(measure)?pct(v,y1-y0<.08?1:0):fmt(v,2));
+  }
+  const min=log?Math.exp(x0):x0,max=log?Math.exp(x1):x1;
+  let last=-100;
+  const step=Math.max(3,Math.floor((r-l)/64));
+  for(const v of ticks(min,max,log?step*2:step)){
+    if(v<=0||x(v)-last<53||x(v)>w-21)continue;
+    last=x(v);
+    el("line",{x1:x(v),x2:x(v),y1:t,y2:b,class:"grid"},svg);
+    el("text",{x:x(v),y:b+18,"text-anchor":"middle"},svg,String(+v.toPrecision(4)));
+  }
+  el("text",{x:l,y:18,class:"axis-label"},svg,titleOf(measure)+" ↑");
+  el("text",{x:(l+r)/2,y:h-9,"text-anchor":"middle",class:"axis-label"},svg,unit+" / 1,000 requests");
+  const clip=el("clipPath",{id:"frontier-window"},el("defs",{},svg));
+  el("rect",{x:l,y:t,width:r-l,height:b-t},clip);
+  const path=stairPath(best,x,y,Math.max(r,x(best.at(-1).x)));
+  el("path",{d:path,fill:"none",stroke:"var(--accent)","stroke-width":1.8,"stroke-dasharray":"5 4","clip-path":"url(#frontier-window)"},svg);
+  const tip=node(box,"tooltip");tip.hidden=true;
+  const show=p=>{
+    tip.hidden=false;
+    tip.textContent=label(p.id)+" · "+priceOf(p.x)+" · "+showVal(p.y,measure);
+    tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,x(p.x)-tip.offsetWidth/2))+"px";
+    tip.style.top=(y(p.y)>80?y(p.y)-tip.offsetHeight-13:y(p.y)+14)+"px";
+  };
+  const collision=inside.map(p=>[x(p.x)-11,y(p.y)-10,x(p.x)+11,y(p.y)+10]);
+  // Label the selection first. Test measured text boxes against the dots and prior labels.
+  for(const p of [selected,...best,...inside.filter(p=>!best.includes(p))].filter((p,i,a)=>a.indexOf(p)===i)){
+    if(!visible(p)||(p!==selected&&names!=="all"&&(!best.includes(p)||names==="focus")))continue;
+    const tag=el("text",{class:"front-name"},svg,label(p.id));
+    const size=tag.getComputedTextLength(),cx=x(p.x),cy=y(p.y);
+    let ok=false;
+    for(const dy of [0,-19,20,-38,39,-56,57]){
+      for(const dx of [13,-size-13,...(dy?[-size/2]:[])]){
+        const a=cx+dx,z=cy+dy;
+        if(a<l||a+size>r+6||z<t+4||z>b-4)continue;
+        if(collision.some(([x0,y0,x1,y1])=>a<x1&&a+size>x0&&z+8>y0&&z-8<y1))continue;
+        tag.setAttribute("x",a);tag.setAttribute("y",z+4);
+        collision.push([a-5,z-9,a+size+5,z+9]);
+        if(dy)el("line",{x1:cx,y1:cy,x2:Math.min(a+size,Math.max(cx,a)),y2:z-Math.sign(dy)*7,stroke:"var(--muted)","stroke-width":.7},svg);
+        ok=true;break;
+      }
+      if(ok)break;
+    }
+    if(!ok)tag.remove();
+  }
+  for(const p of [...inside].sort((a,b)=>Number(a===selected)-Number(b===selected))){
+    const cx=x(p.x),cy=y(p.y),chosen=p===selected;
+    const g=el("g",{tabindex:"0",role:"button",class:"front-dot","aria-pressed":chosen,"data-control":"cost-"+p.id,
+      "aria-label":[label(p.id),priceOf(p.x),showVal(p.y,measure),best.includes(p)?"on frontier":""].join(" ")},svg);
+    if(chosen)el("circle",{cx,cy,r:11,stroke:"var(--blue)","stroke-width":1.8,fill:"var(--wash)"},g);
+    el("circle",{cx,cy,r:best.includes(p)?6.5:5,fill:best.includes(p)?"var(--accent)":"var(--blue)",stroke:"var(--paper)",
+      "stroke-width":1.5,opacity:best.includes(p)||chosen?1:.73},g);
+    el("circle",{cx,cy,r:10,fill:"transparent"},g);
+    g.onfocus=g.onmouseenter=()=>show(p);
+    g.onblur=g.onmouseleave=()=>{tip.hidden=true;};
+    g.onclick=()=>setState({focus:p.id});
+    g.onkeydown=e=>{if(["Enter"," "].includes(e.key)){e.preventDefault();g.onclick();}};
+  }
+  const key=node(box,"front-key");
+  html("span","Efficient",key);html("span","Alternative",key);
+  html("small",inside.length+" of "+rows.length+" in view"+(visible(selected)?"":" · Selection outside view"),key);
+  return svg;
+}

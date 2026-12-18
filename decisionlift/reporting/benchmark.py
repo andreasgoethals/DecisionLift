@@ -232,6 +232,205 @@ def matrix_figure(matrix: pd.DataFrame, names: dict, strong: list[str]):
     return fig, "predictor_matrix", caption
 
 
+_PREDICTION_COLUMNS = {"dataset", "predictor", "metric", "evaluation", "status", "arm", "component", "variant", "value"}
+
+
+def _matched_panels(scores: pd.DataFrame, sources: dict, models: pd.DataFrame):
+    """Describe the benefit of adding both sets of answers to three fixed baselines.
+
+    Use the original reference roster so adding a contributor cannot change the
+    comparison. Release only complete predictor-by-dataset panels. Preserve raw
+    task units and the exact matched arms in the public download.
+    """
+    refs = (sources.get("answer_reporting") or {}).get("reference", {})
+    predictors = sources["headline"].get("strong_predictors", [])
+    tasks = [d["id"] for d in sources["datasets"]]
+    if not refs or not predictors or not tasks or scores.empty:
+        return
+    revisions = models[models.kind.eq("decision")].set_index("component").revision.to_dict()
+    if any(revisions.get(c) != rev for c, rev in refs.items()):
+        return
+    design = [
+        ("B1", "non_text", None, None, "non_text_plus_both", None),
+        ("B2", "non_text_plus_frozen_e5", "e5_small_v2", "per_column/32",
+         "non_text_plus_both_plus_frozen_e5", "encoder-e5_small_v2+per_column/32"),
+        ("B3", "non_text_plus_tar", "e5_small_v2_tar", "per_column/32",
+         "non_text_plus_tar_plus_both", "encoder-e5_small_v2_tar+per_column/32"),
+    ]
+    keys = ["dataset", "predictor"]
+    expected = pd.MultiIndex.from_product([tasks, predictors], names=keys)
+    for phase, base_arm, component, variant, combined_arm, combined_view in design:
+        phase_scores = scores[scores.evaluation.eq(phase)]
+        base = phase_scores[phase_scores.arm.eq(base_arm)]
+        if component is None:
+            base = base[base.component.eq(base.predictor) & base.variant.isna()]
+        else:
+            base = base[base.component.eq(component) & base.variant.eq(variant)]
+        plus = phase_scores[phase_scores.arm.eq(combined_arm) & phase_scores.component.isin(refs)]
+        plus = plus[plus.variant.eq(combined_view) if combined_view else plus.variant.isna()]
+        if base.duplicated(keys).any() or plus.duplicated(keys + ["component"]).any() or plus.empty:
+            continue
+        baseline = base.set_index(keys).reindex(expected)
+        values = plus.pivot(index=keys, columns="component", values="value").reindex(index=expected, columns=list(refs))
+        metrics = plus.pivot(index=keys, columns="component", values="metric").reindex(index=expected, columns=list(refs))
+        if (not np.isfinite(values.to_numpy(dtype=float)).all()
+                or not np.isfinite(baseline.value.to_numpy(dtype=float)).all()
+                or not metrics.eq(baseline.metric, axis=0).all(axis=None)):
+            continue
+        yield phase, baseline, values, combined_arm
+
+
+def complement_cells(scores: pd.DataFrame, sources: dict, models: pd.DataFrame) -> list[dict]:
+    """Give each reference decision model one vote within a matched predictor and dataset."""
+    rows = []
+    for _, baseline, values, combined_arm in _matched_panels(scores, sources, models):
+        panel = baseline[["evaluation", "metric", "arm", "value"]].rename(columns={"value": "baseline"})
+        panel["augmented_arm"] = combined_arm
+        panel["models"] = len(values.columns)
+        panel["median_score"] = values.median(axis=1)
+        panel["change"] = panel.median_score - panel.baseline
+        rows.extend(panel.reset_index().to_dict("records"))
+    return rows
+
+
+_DIAGNOSTICS = {
+    "binary_auc": "Binary AUC", "multiclass_auc": "Multiclass AUC",
+    "regression_rho": "Outcome ordering", "calibration": "Calibration error",
+    "validity": "Meaning followed", "stability": "Wording change",
+    "field_order": "Field order change", "option_order": "Option order change",
+}
+
+
+def within_task_links(summaries: dict) -> pd.DataFrame:
+    """Descriptive Spearman correlations across the fixed models within each task.
+
+    Correlate each raw Group A diagnostic with the extra score over the same
+    predictor and representation. Preserve the sign of errors and instability.
+    Keep a common set of complete models across the three contrasts, including
+    for near-perfect baselines where the normalised gain would be undefined.
+    """
+    axes = summaries.get("site_per_dataset")
+    scores = summaries.get("per_dataset")
+    columns = ["dataset", "predictor", "axis", "models", "B1", "B2", "B3"]
+    empty = pd.DataFrame(columns=columns)
+    if (axes is None or scores is None or axes.empty or scores.empty
+            or not {"dataset", "component", "measure", "value"} <= set(axes)
+            or not _PREDICTION_COLUMNS.issubset(scores)):
+        return empty
+    ok = scores[scores.status.eq("ok") & scores.metric.isin(("roc_auc", "roc_auc_ovr_macro", "r2"))]
+    panels = list(_matched_panels(ok, summaries["_sources"], summaries["models"]))
+    if len(panels) != 3:
+        return empty
+    _, first, reference, _ = panels[0]
+    if any(not first.metric.equals(base.metric) for _, base, _, _ in panels[1:]):
+        return empty
+    # Subtracting a single matched baseline preserves the ordering of models.
+    ranks = {phase: values.rank(axis=1) for phase, _, values, _ in panels}
+    subset = axes[axes.component.isin(reference.columns) & axes.measure.isin(_DIAGNOSTICS)]
+    if subset.duplicated(["dataset", "component", "measure"]).any() or subset.empty:
+        return empty
+    diagnostics = subset.pivot(index=["dataset", "measure"], columns="component", values="value")
+    diagnostics = diagnostics.reindex(columns=reference.columns).astype(float)
+    diagnostics = diagnostics[np.isfinite(diagnostics).all(axis=1)]
+    if diagnostics.empty or len(reference.columns) < 3:
+        return empty
+    x = diagnostics.rank(axis=1)
+    records = []
+    for predictor in first.index.unique("predictor"):
+        frame = pd.DataFrame(index=x.index)
+        for phase, table in ranks.items():
+            y = table.xs(predictor, level="predictor").reindex(x.index.get_level_values("dataset"))
+            y.index = x.index
+            # A constant rank vector has no defined correlation.
+            with np.errstate(divide="ignore", invalid="ignore"):
+                frame[phase] = x.corrwith(y, axis=1)
+        records.append(frame.dropna().assign(predictor=predictor, models=len(reference.columns)))
+    return pd.concat(records).reset_index().rename(columns={"measure": "axis"})[columns]
+
+
+def within_task_figure(links: pd.DataFrame):
+    import matplotlib.pyplot as plt
+
+    cols = ["B1", "B2", "B3"]
+    grouped = links.groupby(["axis", "dataset"])[cols].mean().groupby("axis")
+    means, counts = grouped.mean(), grouped.size()
+    axes = [k for k in _DIAGNOSTICS if k in means.index]
+    values = means.loc[axes].to_numpy()
+    fig, ax = plt.subplots(figsize=(style.WIDTH_FULL, 1.05 + .32 * len(axes)))
+    image = ax.imshow(values, cmap=style.EFFECT_CMAP, vmin=-1, vmax=1, aspect="auto")
+    ax.grid(False)
+    ax.set_yticks(range(len(axes)), [f"{_DIAGNOSTICS[k]}  ({counts[k]})" for k in axes])
+    ax.set_xticks(range(3), ["Structured + flags", "With generic E5", "With fine-tuned E5"])
+    ax.xaxis.tick_top()
+    ax.tick_params(length=0, pad=5)
+    for (i, j), value in np.ndenumerate(values):
+        r, g, b = image.cmap(image.norm(value))[:3]
+        ink = style.BACKGROUND_COLOR if .299*r + .587*g + .114*b < .50 else style.TEXT_COLOR
+        ax.text(j, i, f"{value:+.2f}", ha="center", va="center", color=ink, fontsize=8)
+    ax.set_title("Does behaviour track which model adds more on the same task?", pad=12)
+    return fig, "within_task_links", (
+        "Each cell averages Spearman correlations across decision models within one task and predictor. "
+        "We average predictors first, then datasets. Parentheses give the number of datasets with "
+        "complete model measurements. A negative sign for error or sensitivity means lower values "
+        "tend to accompany larger gains. These exploratory associations do not validate a selection rule.")
+
+
+def matched_text_gains(summaries: dict) -> pd.DataFrame:
+    """Compare the same question-derived features on top of frozen and adapted E5."""
+    scores = summaries.get("per_dataset")
+    if scores is None or not _PREDICTION_COLUMNS.issubset(scores):
+        return pd.DataFrame()
+    ok = scores[scores.status.eq("ok") & scores.evaluation.isin(("B2", "B3"))
+                & scores.metric.isin(("roc_auc", "roc_auc_ovr_macro", "r2"))]
+    cells = pd.DataFrame(complement_cells(ok, summaries["_sources"], summaries["models"]))
+    if cells.empty or set(cells.evaluation) != {"B2", "B3"}:
+        return pd.DataFrame()
+    pairs = cells.pivot(index=["dataset", "metric", "predictor"], columns="evaluation", values="change")
+    if pairs.isna().any(axis=None):
+        return pd.DataFrame()
+    return pairs.groupby(level=["dataset", "metric"])[["B2", "B3"]].mean().reset_index()
+
+
+def text_gain_figure(gains: pd.DataFrame):
+    """Show the residual signal above each embedding without pooling outcome scales."""
+    import matplotlib.pyplot as plt
+    from matplotlib.ticker import MaxNLocator
+
+    groups = [(title, part.sort_values("B3")) for title, part in (
+        ("Classification  ·  change in AUC", gains[gains.metric.ne("r2")]),
+        ("Regression  ·  change in R²", gains[gains.metric.eq("r2")]),
+    ) if not part.empty]
+    fig, axes = plt.subplots(len(groups), 1, squeeze=False, layout="none", figsize=(style.WIDTH_FULL, min(
+        style.MAX_HEIGHT, .8 + .44 * len(groups) + .17 * len(gains))))
+    for ax, (title, part) in zip(axes[:, 0], groups):
+        positions = np.arange(len(part))
+        names = [name.split("_TEXT_")[-1].replace("_", " ").title().replace("Us Accidents", "US Accidents")
+                 .replace("Scimagojr", "SCImago")
+                 for name in part.dataset]
+        ax.grid(axis="y", visible=False)
+        ax.axvline(0, color=style.MEDIAN_COLOR, lw=.8)
+        ax.plot([part.B2, part.B3], [positions - .12, positions + .12], color=style.MISSING_COLOR, lw=1.2)
+        for column, marker, colour, label in [
+            ("B2", "o", style.DECISION_EMBEDDING_COLOR, "Added to generic E5"),
+            ("B3", "D", style.DECISION_TAR_COLOR, "Added to fine-tuned E5"),
+        ]:
+            ax.scatter(part[column], positions + (-.12 if column == "B2" else .12), marker=marker, s=19, facecolors=colour,
+                       edgecolors=style.BACKGROUND_COLOR, linewidth=.45, zorder=3, label=label)
+        ax.set_yticks(positions, names)
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=7))
+        ax.tick_params(length=0, pad=3)
+        ax.set_title(title, loc="left")
+        ax.margins(x=.06, y=.09)
+    fig.subplots_adjust(left=.30, right=.97, top=.86, bottom=.07, hspace=.45)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncols=2, frameon=False)
+    return fig, "answers_beyond_embeddings", (
+        "How much do decision probabilities add when the predictor already has text? "
+        "Each point compares the same predictor with and without the answers. We take the median "
+        "change across the fixed model roster, then the mean across predictors for each dataset. "
+        "Both versions use E5-small with 32 components per field. Points left of zero indicate harm. "
+        "The two task families have separate scales.")
+
+
 def pareto(points: pd.DataFrame, x: str, y: str) -> pd.Series:
     """True for points not dominated by a cheaper-or-equal point with higher-or-equal utility."""
     keep = []
@@ -273,10 +472,7 @@ def association_figure(associations):
     import matplotlib.pyplot as plt
 
     fig, ax = plt.subplots(figsize=style.figsize(style.WIDTH_FULL, .53))
-    names = {"binary_auc": "Binary AUC", "multiclass_auc": "Multiclass AUC",
-             "regression_rho": "Outcome ordering", "calibration": "Calibration error",
-             "validity": "Meaning followed", "stability": "Wording change",
-             "field_order": "Field order change", "option_order": "Option order change"}
+    names = _DIAGNOSTICS
     rows = associations.iloc[::-1].reset_index(drop=True)
     y = np.arange(len(rows))
     ax.set_yticks(y, [names.get(k, k) for k in rows.axis])
@@ -334,10 +530,17 @@ def figures(summaries: dict, section=None):
                                  metric=metric if inline_cost else None)
     if section in (None, "gain") and have["matrix"]:
         yield matrix_figure(summaries["predictor_matrix"], names, summaries["_sources"]["headline"]["strong_predictors"])
+    if section in (None, "gain"):
+        gains = matched_text_gains(summaries)
+        if not gains.empty:
+            yield text_gain_figure(gains)
     if section in (None, "association") and have["utility"] and have["axes"] and "site_per_dataset" in summaries:
         associations = matched_associations(summaries)
         if not associations.empty:
             yield association_figure(associations)
+        links = within_task_links(summaries)
+        if not links.empty:
+            yield within_task_figure(links)
     if section in (None, "gain") and have["cost"] and not inline_cost:
         yield cost_figure(summaries["cost"], names, metric)
     if section not in (None, "behaviour"):

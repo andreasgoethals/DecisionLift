@@ -1,13 +1,15 @@
 # DecisionLift
 
-DecisionLift is an evaluation framework for studying how decision models interpret text and when their answers improve a tabular predictor. A decision model reads the text in a row and assigns probabilities to a fixed set of possible answers. We use those probabilities twice.
+Which parts of a text matter for predicting a particular outcome? A generic embedding represents the passage without knowing the target. Fine-tuning teaches an encoder what matters using labelled rows. A **decision model** takes a third route. It reads a question and the row’s text, then assigns probabilities to fixed answer options. The question makes the representation target-aware without training the model on task labels.
+
+**DecisionLift** is an open evaluation framework and [live leaderboard](https://huggingface.co/spaces/AndreasG2001/DecisionLift). One set of answers supports two investigations.
 
 - **Group A studies model behaviour.** Known outcomes let us test which distinctions a model makes from text alone, how well its confidence reflects accuracy, what makes an answer change and which texts receive similar answers.
-- **Group B measures added value.** The tabular predictor makes the final prediction. We train it with and without the saved probabilities and measure the difference on the same held-out rows.
+- **Group B measures added value.** What do those probabilities add to a tabular predictor? We compare the same predictor on the same test rows, first with structured inputs and text availability, then with generic or fine-tuned embeddings already present.
 
-An accurate answer may repeat information already present in the structured columns. A weaker signal may help precisely where the tabular predictor struggles. The [live leaderboard](https://huggingface.co/spaces/AndreasG2001/DecisionLift) lets you compare behaviour, prediction gains and extraction cost. The [first study](study/README.md) also tests whether a 200-row pilot can anticipate gains on an unseen dataset.
+Our [first study](study/README.md) asks whether good behaviour identifies the most useful features and whether a small pilot can anticipate the gain on an unseen dataset. An accurate answer can duplicate information the predictor already has. Measuring the additional gain tells us when the cost of obtaining answers might be justified.
 
-The study compares 16 open-weight decision models across 18 MulTaBench datasets. Each model sees a task description and the available text, once per text column and once with the available fields together. Row labels and structured predictors stay outside the request. The primary prediction comparison uses the positive-class probability for binary tasks, the class probabilities for multiclass tasks and nine ordered probabilities for regression. Empty text leaves the corresponding block missing.
+The study compares 16 open-weight decision models and four tabular predictors across 18 MulTaBench datasets. Each model sees a task description and the available text, once per text column and once with the available fields together. Row labels and structured predictors stay outside the request. The primary prediction comparison uses the positive-class probability for binary tasks, the class probabilities for multiclass tasks and nine ordered probabilities for regression. Empty text leaves the corresponding block missing.
 
 [MulTaBench](https://arxiv.org/abs/2605.10616) screened for tasks where combining frozen text features with structured columns improved on either source alone and target-aware adaptation improved on that combination. These datasets give the two evaluations a useful starting point. The text has demonstrated predictive value, but how much of that information survives in a decision model's answer is an empirical question. The selection limits generalisation to other tables.
 
@@ -25,7 +27,7 @@ The [extractor registry](config/general/2_feature_creation/extractors.yaml) free
 
 ## Install or explore
 
-Use Python 3.12. This version has not been published to PyPI. Run `python -m pip install .` from the checkout for the standalone package. It includes the plug-in interfaces, registered suite, result readers and reporting commands. The paper's study configuration and native runtime setup stay in the checkout. Add a model through [the contribution guide](CONTRIBUTING.md).
+Use Python 3.12. This version has not been published to PyPI. Run `python -m pip install .` from the checkout for the standalone package. It includes the plug-in interfaces, registered suite, result readers and reporting commands. The paper's study configuration and native runtime setup stay in the checkout. Run `decisionlift init-model my_decider --access open_weight` to start a local adapter, or use `--access api` for a hosted model. Follow [the contribution guide](CONTRIBUTING.md) to propose and check it.
 
 The [MulTaBench collection](https://huggingface.co/collections/multabench/multabench-6ad47e4de18e12fe3931a551) publishes one dataset per repository. DecisionLift pins those files and verifies the study representation against the [partition index](decisionlift/suites/partitions/decisionlift-v1.parquet). Each dataset retains its original terms, listed alongside its [source](decisionlift/suites/redistribution/decisionlift-v1.json). The MIT licence covers the code.
 

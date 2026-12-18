@@ -38,3 +38,55 @@ def test_rank_associations_use_intersecting_datasets_and_preserve_raw_direction(
     assert row == {"axis": "error", "datasets": 1, "models": 3, "rho": pytest.approx(-1)}
     tables["site_per_dataset"] = cells[cells.measure != "utility"]
     assert benchmark.matched_associations(tables).empty
+
+
+def test_gain_figure_requires_both_embeddings_and_keeps_raw_units_separate():
+    models = pd.DataFrame([{"component": name, "kind": "decision", "revision": name*40} for name in "ab"])
+    sources = {"datasets": [{"id": name} for name in ("job", "price")],
+               "headline": {"strong_predictors": ["linear", "tree"]},
+               "answer_reporting": {"reference": {"a": "a"*40, "b": "b"*40}}}
+    rows = []
+    for group, base, extra, encoder in [
+        ("B2", "non_text_plus_frozen_e5", "non_text_plus_both_plus_frozen_e5", "e5_small_v2"),
+        ("B3", "non_text_plus_tar", "non_text_plus_tar_plus_both", "e5_small_v2_tar"),
+    ]:
+        for name, metric, diff in [("job", "roc_auc", .01), ("price", "r2", -.04)]:
+            for predictor in ("linear", "tree"):
+                row = dict(evaluation=group, dataset=name, predictor=predictor, metric=metric, status="ok")
+                rows.append(dict(row, arm=base, component=encoder, variant="per_column/32", value=.7))
+                for model, offset in [("a", 0), ("b", .02)]:
+                    change = diff + offset if group == "B2" else diff
+                    rows.append(dict(row, arm=extra, component=model, variant=f"encoder-{encoder}+per_column/32",
+                                     value=.7 + change))
+    tables = {"models": models, "_sources": sources, "per_dataset": pd.DataFrame(rows)}
+    actual = benchmark.matched_text_gains(tables).set_index("dataset")
+    assert actual.loc["job", "B2"] == pytest.approx(.02)
+    assert actual.loc["price", "B3"] == pytest.approx(-.04)
+    tables["per_dataset"] = tables["per_dataset"].iloc[:-1]
+    assert benchmark.matched_text_gains(tables).empty
+
+
+def test_within_task_links_keep_raw_direction_and_require_the_fixed_model_roster():
+    refs = {c: c*40 for c in "abcd"}
+    rows = []
+    for group, arm, base, encoder in [
+        ("B1", "non_text_plus_both", "non_text", None),
+        ("B2", "non_text_plus_both_plus_frozen_e5", "non_text_plus_frozen_e5", "e5_small_v2"),
+        ("B3", "non_text_plus_tar_plus_both", "non_text_plus_tar", "e5_small_v2_tar"),
+    ]:
+        shared = dict(dataset="task", predictor="tree", status="ok", metric="roc_auc", evaluation=group)
+        rows.append(dict(shared, component=encoder or "tree", arm=base, value=.992,
+                         variant="per_column/32" if encoder else None))
+        for i, c in enumerate(refs):
+            rows.append(dict(shared, component=c, arm=arm, value=.99 + (.001 if group == "B3" else -.001)*i,
+                             variant=f"encoder-{encoder}+per_column/32" if encoder else None))
+    tables = {"models": pd.DataFrame([dict(component=c, revision=r, kind="decision") for c, r in refs.items()]),
+              "_sources": {"datasets": [{"id": "task"}], "headline": {"strong_predictors": ["tree"]},
+                           "answer_reporting": {"reference": refs}},
+              "site_per_dataset": pd.DataFrame({"component": list(refs), "value": range(len(refs))})
+                                 .assign(dataset="task", measure="stability"),
+              "per_dataset": pd.DataFrame(rows)}
+    actual, = benchmark.within_task_links(tables).to_dict("records")
+    assert [actual[k] for k in ("B1", "B2", "B3")] == pytest.approx([-1., -1., 1.])
+    tables["site_per_dataset"] = tables["site_per_dataset"].iloc[:-1]
+    assert benchmark.within_task_links(tables).empty

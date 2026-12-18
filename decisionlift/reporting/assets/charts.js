@@ -159,7 +159,7 @@ function savePlot(svg,name){
   const background=getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
   [copy,...copy.querySelectorAll("*")].forEach((item,i)=>{
     const style=getComputedStyle(source[i]);
-    for(const key of ["fill","stroke","stroke-width","font-family","font-size","font-weight","paint-order"])
+    for(const key of ["fill","stroke","stroke-width","stroke-dasharray","opacity","font-family","font-size","font-weight","paint-order"])
       item.style.setProperty(key,style.getPropertyValue(key));
     item.removeAttribute("tabindex");item.removeAttribute("role");
   });

@@ -1,5 +1,5 @@
-const pages={findings:["Findings",findings],behaviour:["Model behaviour",answers],gains:["Prediction gains",gains],datasets:["Datasets",datasets]};
-const legacy={home:"findings",summary:"findings",synthesis:"findings",pareto:"findings",catalogue:"datasets",comparison:"behaviour",
+const pages={findings:["Findings",findings],behaviour:["Model behaviour",answers],gains:["Prediction gains",gains],frontier:["Efficiency frontier",frontier],datasets:["Datasets",datasets]};
+const legacy={home:"findings",summary:"findings",synthesis:"findings",pareto:"frontier",catalogue:"datasets",comparison:"behaviour",
   duel:"behaviour",patterns:"behaviour",profiles:"behaviour",leaderboard:"gains",predictors:"gains"};
 let page="findings",state={};
 function intro(tag,title,message){
@@ -54,7 +54,7 @@ function readUrl(){
   mismatch.textContent="The link used a different snapshot. Showing current results with the default filters.";
   state={};
   if(!changed){
-    for(const k of ["q","focus","peer","subset","task","fields","sort","x","phase","data","units","measure","mode","predictor","family","method","detail","encoder","lens","section"]){
+    for(const k of ["q","focus","peer","subset","task","fields","sort","x","phase","data","units","measure","mode","predictor","family","method","detail","encoder","lens","section","view","marks","scale","rate","zoom","linkpred","linkdata"]){
       const value=values.get(k);if(value&&value.length<=180)state[k]=value;
     }
     if(values.has("asc"))state.asc=values.get("asc")==="true";
@@ -69,7 +69,17 @@ for(const [id,[name]] of Object.entries(pages)){
 }
 byId("guide").onclick=()=>byId("guide-panel").showModal();
 byId("release").textContent=D.suite+"  ·  "+integer(D.records)+" records  ·  "+D.snapshot.slice(0,10);
-if(D.repository)linkOut(byId("contribute"),D.repository.replace(/\/$/,"")+"/blob/main/CONTRIBUTING.md","github.com");
+if(D.repository){
+  const repo=D.repository.replace(/\/$/,"");
+  linkOut(byId("contribute"),repo+"/blob/main/CONTRIBUTING.md","github.com");
+  linkOut(byId("model-issue"),repo+"/issues/new?template=decision_model.yml","github.com");
+  linkOut(byId("predictor-issue"),repo+"/issues/new?template=predictor.yml","github.com");
+  linkOut(byId("workflow"),repo+"/blob/main/CONTRIBUTING.md","github.com");
+  if(!byId("workflow").hidden){
+    byId("propose").hidden=false;
+    byId("propose").onclick=()=>byId("contribution-panel").showModal();
+  }
+}
 byId("share").onclick=async()=>{
   const text=location.href.split("#")[0]+address();
   try{

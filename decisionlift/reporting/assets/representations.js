@@ -1,5 +1,5 @@
 // Match every method to the same tasks before averaging. A missing result stays missing.
-const embeddingName=k=>({e5_small_v2:"E5-small",e5_large_v2:"E5-large",qwen3_embedding_0_6b:"Qwen3 0.6B",e5_small_v2_tar:"Adapted E5-small"})[k]||asText(k);
+const embeddingName=k=>({e5_small_v2:"E5-small",e5_large_v2:"E5-large",qwen3_embedding_0_6b:"Qwen3 0.6B",e5_small_v2_tar:"Fine-tuned E5-small"})[k]||asText(k);
 function preferredBaseline(data,sets,candidates){
   const rank=new Map(candidates.map(id=>[id,0]));
   if(!sets.length)return candidates[0];
@@ -34,7 +34,7 @@ function inputRows(data,sets,predictor,model,method,extended){
     }else if(k==="non_text_plus_both_plus_frozen_e5"&&v==="encoder-e5_small_v2+per_column/32")
       [name,group,order]=["E5-small + decisions","stack",40];
     else if(k==="non_text_plus_tar_plus_both"&&v==="encoder-e5_small_v2_tar+per_column/32")
-      [name,group,order]=["Adapted E5-small + decisions","stack",41];
+      [name,group,order]=["Fine-tuned E5-small + decisions","stack",41];
     else if(native&&k==="original_features")[name,group,order]=[learner(r.component),"native",50];
     else continue;
     const id=JSON.stringify([r.evaluation,k,v,r.component]);
@@ -52,7 +52,7 @@ function incrementalGains(rows,sets){
   const comparisons=[];
   for(const [caption,encoder,arm] of [
     ["Frozen E5-small","e5_small_v2","non_text_plus_both_plus_frozen_e5"],
-    ["Adapted E5-small","e5_small_v2_tar","non_text_plus_tar_plus_both"]]){
+    ["Fine-tuned E5-small","e5_small_v2_tar","non_text_plus_tar_plus_both"]]){
     const before=rows.find(r=>r.component===encoder&&r.variant==="per_column/32");
     const after=rows.find(r=>r.arm===arm);
     if(!before||!after)continue;
@@ -117,8 +117,8 @@ function inputComparison(box,compact,focus){
   const selected=catalogue.filter(d=>(d.task==="regression")===(family==="regression"));
   const unit=family==="regression"?"R²":"AUC";
   const title=heading(box,compact?"Group B   /   Prediction gains":"Average held-out scores",
-    compact?"What does a predictor gain from text?":"Which text inputs help the same predictor?",
-    compact?null:"Keep one predictor and one decision model fixed across datasets. Native systems read the original table directly and run their own prediction pipeline.");
+    compact?"Do answers add to text embeddings?":"Which text inputs help the same predictor?",
+    compact?null:"Compare answers alone, generic embeddings and embeddings fine-tuned with training labels. Add the answers to each representation on the same test rows. Native systems change the entire pipeline.");
   const controls=node(box,"controls recipe");
   choose(controls,"recipe-predictor","Tabular predictor",entries(pids,learner),p,predictor=>setState({predictor}));
   if(!compact)choose(controls,"recipe-model","Decision model",entries(names,label),id,focus=>setState({focus}));
@@ -128,6 +128,15 @@ function inputComparison(box,compact,focus){
   segment(controls,"Average by task",families,family,family=>setState({family}));
   const rows=inputRows(data,selected,p,id,method,!compact);
   if(!compact)incrementalPlot(box,rows,selected,unit,p,id);
+  else{
+    // Keep the registered matched E5-small contrast even if the viewer swaps the frozen reference.
+    const extra=incrementalGains(method==="e5_small_v2"?rows:inputRows(data,selected,p,id,"e5_small_v2",false),selected);
+    if(extra.length===2&&extra.every(r=>finite(r.avg))){
+      const callout=node(box,"recipe-note");
+      html("span","Extra "+unit+" from "+label(id)+" answers",callout);
+      for(const row of extra)html("b",delta(row.avg,4)+" over "+row.caption,callout);
+    }
+  }
   const base=rows.find(r=>r.arm==="non_text")?.score;
   const detail=node(box,"recipe-context");
   html("b",unit+" · "+count(selected.length,"dataset"),detail);

@@ -2,6 +2,8 @@
 
 Install the framework from this checkout with `python -m pip install .`. It includes reusable model interfaces, registered suites and methods for measuring decision behaviour and added predictive value. The [study](../study/) selects models, tasks and comparisons through its [configuration](../config/). Deployment-specific execution sits behind the [platform interfaces](platform/README.md).
 
+A task question directs the model to the target without using row labels for extraction. Both groups read the same probability columns. Group A studies the answers themselves. Group B compares a tabular predictor with and without those columns, including when a text encoder has already seen training labels. The [shared reporting code](reporting/benchmark.py) matches the reference model revisions, datasets, predictors and input variants before computing added value for the notebook and Space.
+
 ## Packages
 
 | Package | Contents | May import |
