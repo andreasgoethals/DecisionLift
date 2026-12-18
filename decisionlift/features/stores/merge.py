@@ -28,19 +28,6 @@ LEDGER_SQL = """CREATE TABLE IF NOT EXISTS imported_extraction_records (
     snapshot_sha256 TEXT NOT NULL, table_name TEXT NOT NULL,
     record_key TEXT NOT NULL, record_json TEXT NOT NULL,
     PRIMARY KEY(snapshot_sha256,table_name,record_key))"""
-TABLES = {
-    "dataset_identity",
-    "responses",
-    "origins",
-    "feature_artifacts",
-    "extraction_policy",
-    "extraction_policy_history",
-    "extraction_jobs",
-    "extraction_recoveries",
-    "imported_extraction_records",
-    "failures",
-}
-
 
 def snapshot(source: Path, destination: Path, *, progress=None) -> Path:
     """SQLite's backup API includes committed WAL pages, unlike copying the main file."""
@@ -79,12 +66,9 @@ def validate_cache(source: Path) -> str:
         db.execute("PRAGMA trusted_schema=OFF")
         if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
             raise ValueError("Invalid SQLite cache")
-        schema = db.execute(
-            "SELECT type,name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
-        ).fetchall()
-        tables = {name for kind, name in schema if kind == "table"}
-        if tables - TABLES or any(kind != "table" for kind, _ in schema):
-            raise ValueError("Unknown cache schema; refusing automatic merge")
+        from decisionlift.features.stores.compact import check_tables
+
+        tables = check_tables(db)
         expected = {
             "failures": [
                 "event_id",

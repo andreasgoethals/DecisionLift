@@ -312,3 +312,102 @@ def test_merge_on_vsc_requires_project_storage(isolated_output):
         merge_cache(remote.path, paths.outputs_dir() / "wrong.sqlite3")
     result = merge_cache(remote.path, paths.dataset_cache_path("fixture"))
     assert result["responses_added"] == 1
+
+def test_compact_round_trip_preserves_ids_and_supports_frozen_sql(tmp_path):
+    from decisionlift.features.stores.compact import convert, packed
+    from decisionlift.features.stores.merge import validate_cache
+    from decisionlift.platform.vsc.scratch_capacity import provider_cache_bound
+    from decisionlift.platform.vsc.scratch_stage import _provider_cache, _store_rowids
+
+    store = cache(tmp_path / "fixture.sqlite3")
+    store.record_failure(request(), RuntimeError())
+    feature(store)
+    with store._connect() as db:
+        db.execute("UPDATE responses SET rowid=31")
+        before = db.execute("SELECT rowid, * FROM responses").fetchall()
+        before_features = db.execute("SELECT * FROM feature_artifacts").fetchall()
+    assert convert(store.path)["status"] == "checked"
+    assert convert(store.path, apply=True)["counts"]["responses"] == 1
+    assert validate_cache(store.path) == "fixture"
+    assert convert(store.path, apply=True)["status"].startswith("already")
+    assert _store_rowids(store.path)["responses"] == 31
+    store = ResponseCache(store.path, "fixture")
+    assert store.get(request(), kind="verified_response") == response()
+    assert store.failure_count(request()) == 1
+    with store._connect() as db:
+        assert packed(db)
+        assert db.execute("SELECT * FROM responses").fetchall() == [before[0][1:]]
+        assert db.execute("SELECT * FROM feature_artifacts").fetchall() == before_features
+    flat = tmp_path / "other.sqlite3"
+    added = cache(flat, request(text="a second row"))
+    assert merge_cache(added.path, store.path)["responses_added"] == 1
+    assert merge_cache(store.path, flat)["responses_added"] == 1
+    store.put(request("other"), response(), kind="verified_response")
+    with store._connect() as db:
+        assert db.execute("SELECT count(*) FROM response_settings").fetchone()[0] == 2
+    stage = tmp_path / "stage.sqlite3"
+    _provider_cache(store.path, stage, "jev")
+    assert stage.stat().st_size <= provider_cache_bound(store.path, "jev")
+    with ResponseCache(stage)._connect() as db:
+        assert db.execute("SELECT count(*) FROM responses").fetchone()[0] == 2
+    assert convert(store.path, apply=True, expand=True)["counts"]["responses"] == 3
+    with store._connect() as db:
+        assert db.execute("SELECT rowid,* FROM responses WHERE rowid=31").fetchall() == before
+    assert validate_cache(store.path) == "fixture"
+
+
+def test_compact_failure_does_not_replace_cache(tmp_path, monkeypatch):
+    from decisionlift.features.stores import compact
+
+    store = cache(tmp_path / "fixture.sqlite3")
+    original = file_sha256(store.path)
+    copy = compact._copy_responses
+
+    def corrupt(db):
+        copy(db)
+        db.execute("UPDATE response_records SET response_json='{}'")
+
+    monkeypatch.setattr(compact, "_copy_responses", corrupt)
+    with pytest.raises(ValueError, match="Changed row"):
+        compact.convert(store.path, apply=True)
+    assert file_sha256(store.path) == original
+    assert not list(tmp_path.glob("*.compact"))
+
+
+def test_compact_rejects_modified_view_or_trigger(tmp_path):
+    from decisionlift.features.stores import compact
+    from decisionlift.features.stores.merge import validate_cache
+
+    store = cache(tmp_path / "fixture.sqlite3")
+    compact.convert(store.path, apply=True)
+    with store._connect() as db:
+        db.execute("DROP TRIGGER response_append")
+        db.execute("CREATE TRIGGER response_append INSTEAD OF INSERT ON responses BEGIN SELECT 1; END")
+    with pytest.raises(ValueError, match="Unknown compact"):
+        validate_cache(store.path)
+
+
+def test_compact_scratch_isolated_round_trip_and_copy_failure(tmp_path, monkeypatch):
+    from decisionlift.features.stores import compact
+
+    store = cache(tmp_path / "fixture.sqlite3")
+    scratch = tmp_path / "staging"
+    scratch.mkdir()
+    original_sha = file_sha256(store.path)
+    verify = compact._copy_verified
+
+    def incomplete(src, dst):
+        verify(src, dst)
+        raise OSError("copy failed after writing")
+
+    monkeypatch.setattr(compact, "_copy_verified", incomplete)
+    with pytest.raises(OSError, match="copy failed"):
+        compact.convert(store.path, work_dir=scratch, apply=True)
+    assert file_sha256(store.path) == original_sha
+    assert not list(scratch.iterdir())
+    monkeypatch.setattr(compact, "_copy_verified", verify)
+    for expand in (False, True):
+        converted = compact.convert(store.path, work_dir=scratch, apply=True, expand=expand)
+        assert converted["counts"]["responses"] == 1
+        assert ResponseCache(store.path, "fixture").get(request(), kind="verified_response") == response()
+        assert not list(scratch.iterdir())

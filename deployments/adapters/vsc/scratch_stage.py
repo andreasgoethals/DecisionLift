@@ -636,8 +636,13 @@ def _store_rowids(path):
     """Highest rowid per delta table; durable stores only grow, never delete or rewrite."""
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        return {t: db.execute(f"SELECT COALESCE(MAX(rowid),0) FROM {t}").fetchone()[0]
+        from decisionlift.features.stores.compact import packed
+
+        high = {t: db.execute(f"SELECT COALESCE(MAX(rowid),0) FROM {t}").fetchone()[0]
                 for t in DELTA_TABLES if t in tables}
+        if packed(db):
+            high["responses"] = db.execute("SELECT COALESCE(MAX(sequence),0) FROM response_records").fetchone()[0]
+        return high
 
 
 def _stage_cutoff(work, relative):
@@ -720,6 +725,10 @@ def _copy_append_only_delta(source, delta, destination, cutoff, published, perio
         durable_ids = {r[0] for r in dst.execute("SELECT artifact_id FROM feature_artifacts")} if has_artifacts else set()
     with reader(source) as src:
         src.execute("BEGIN")
+        from decisionlift.features.stores.compact import packed
+
+        if packed(src):
+            raise ValueError("A scratch delta source must use the flat response table")
         schema = dict(src.execute("SELECT name,sql FROM sqlite_master WHERE type='table' "
                                   "AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%'"))
         identity = src.execute("SELECT * FROM dataset_identity").fetchall()
@@ -818,7 +827,11 @@ def _copy_sealed_delta(source, delta, destination, cutoff, published):
     with closing(sqlite3.connect(delta.as_uri(), uri=True)) as db:
         db.execute("ATTACH DATABASE ? AS src", (source.resolve().as_uri() + "?mode=ro",))
         db.execute("ATTACH DATABASE ? AS dst", (destination.resolve().as_uri() + "?mode=ro",))
+        from decisionlift.features.stores.compact import packed
+
         db.execute("BEGIN")  # Assemble the delta from the independent snapshot.
+        if packed(db, "src"):
+            raise ValueError("A sealed delta source must use the flat response table")
         schema = dict(db.execute(
             "SELECT name, sql FROM src.sqlite_master WHERE type='table' AND sql IS NOT NULL "
             "AND name NOT LIKE 'sqlite_%'"))
@@ -908,9 +921,19 @@ def _provider_cache_locked(source, destination, provider, after=None):
     cache = ResponseCache(destination, dataset_id)
     with cache._connect() as db:
         db.execute("ATTACH DATABASE ? AS upstream", (source.resolve().as_uri() + "?mode=ro",))
-        db.execute("INSERT INTO responses SELECT * FROM upstream.responses "
-                   "WHERE rowid > ? AND json_extract(settings_json,'$.provider')=?",
-                   (after.get("responses", 0), provider))
+        from decisionlift.features.stores.compact import packed
+
+        # Views do not expose rowid. Filter the one settings dictionary before
+        # walking the matching response keys instead of re-parsing each JSON.
+        if packed(db, "upstream"):
+            sql = ("SELECT r.request_key,r.kind,r.payload_json,s.settings_json,r.response_json,r.created_at "
+                   "FROM upstream.response_records r JOIN upstream.response_settings s ON r.settings_id=s.id "
+                   "WHERE r.sequence > ? AND r.settings_id IN (SELECT id FROM upstream.response_settings "
+                   "WHERE json_extract(settings_json,'$.provider')=?)")
+        else:
+            sql = ("SELECT * FROM upstream.responses WHERE rowid > ? "
+                   "AND json_extract(settings_json,'$.provider')=?")
+        db.execute("INSERT INTO responses " + sql, (after.get("responses", 0), provider))
         db.execute("INSERT INTO origins SELECT o.* FROM upstream.origins o "
                    "JOIN upstream.responses r ON r.request_key=o.request_key AND r.kind=o.kind "
                    "WHERE o.rowid > ? AND json_extract(r.settings_json,'$.provider')=?",

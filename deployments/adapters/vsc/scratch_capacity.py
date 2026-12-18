@@ -91,6 +91,11 @@ def _provider_cache_bound_locked(source, provider):
     """
     with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        from decisionlift.features.stores.compact import packed
+
+        compact = packed(db)
+        if compact:
+            tables.add("responses")
         size = 16 * 2**20
         for table, predicate, columns in (
             ("responses", "json_extract(settings_json,'$.provider')=?",
@@ -109,7 +114,8 @@ def _provider_cache_bound_locked(source, provider):
                     (provider,),
                 ).fetchone()
                 size += 4 * (payload + 4096 * count)
-    return min(source.stat().st_size, size)
+    # The worker expands its provider's settings into a flat, append-only table.
+    return size if compact else min(source.stat().st_size, size)
 
 
 def check_capacity(work, candidates, source_container, *, additional_containers=(), cache_provider=None,
