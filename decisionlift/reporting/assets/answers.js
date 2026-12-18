@@ -104,7 +104,7 @@ function answers(){
     html("span","Spearman ρ = "+fmt(assoc.rho,2)+" across "+assoc.models+
       " models, averaging both scores on the same "+count(assoc.datasets,"dataset")+". "+
       (Math.abs(assoc.rho)<.15?"The rank association is close to zero.":lower(k)?"A negative value means models with smaller raw "+(k==="calibration"?"errors":"changes")+" tend to add more.":"A positive value means higher scores tend to go with larger gains."),summary);
-    button(summary,"Compare with overall lift →",()=>goTo("findings",{x:k,focus:state.focus,section:"comparison"}),"link");
+    button(summary,"Compare with overall lift →",()=>goTo("ranking",{x:k,focus:state.focus}),"link");
   }
   const where=selected&&k==="validity"?"Requests":"Tasks";
   const hasInterval=!relative&&!a3&&!selected;

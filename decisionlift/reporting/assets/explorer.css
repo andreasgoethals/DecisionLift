@@ -34,14 +34,11 @@ a:hover,.link:hover,.name:hover{text-decoration:underline;text-underline-offset:
 .skip:focus{top:0}
 header{background:var(--paper);border-bottom:1px solid var(--rule)}
 .top,main,footer{width:min(1360px,94%);margin:auto}
-.top,.brand,nav,.tools,.links,.under,.heading,footer,.controls,.segment,.scope,.hero{display:flex;align-items:center}
+.top,.brand,.tools,.links,.under,.heading,footer,.controls,.segment{display:flex;align-items:center}
 .top{min-height:70px;gap:clamp(16px,3vw,54px)}
 .brand{font-size:21px;font-weight:750;letter-spacing:-.05em;gap:9px;color:var(--ink)}
 .brand svg{color:var(--accent)}
 .brand:hover{text-decoration:none}
-nav{align-self:stretch;gap:clamp(14px,2vw,38px)}
-nav button{color:var(--muted);font-size:14px;padding:4px 0 0;border-bottom:3px solid transparent;text-align:center}
-nav button[aria-current],nav button:hover{color:var(--accent);border-color:var(--accent)}
 .tools,.links,.under,footer{gap:16px;font-size:13px;font-weight:550}
 .tools{margin-left:auto}
 .tools a,.tools button:not(.solid),footer button,footer a{color:var(--muted)}
@@ -49,14 +46,6 @@ nav button[aria-current],nav button:hover{color:var(--accent);border-color:var(-
 .solid{border-radius:8px;color:var(--paper);background:var(--accent);padding:10px 15px;font-size:14px;text-align:center}
 .solid:hover{background:var(--blue)}
 .link{color:var(--blue);font-size:13px;white-space:normal}
-.intro,.hero{padding:30px 3px 23px}
-.intro p,.hero p{margin:9px 0 0;max-width:89ch;font-size:15px}
-.hero{gap:30px;justify-content:space-between}
-.scope{gap:22px}
-.scope>div{padding-left:22px;border-left:1px solid var(--rule)}
-.scope strong,.scope span{display:block;white-space:nowrap}
-.scope strong{font-size:27px;font-weight:670;letter-spacing:-.04em}
-.scope span{color:var(--muted);font-size:13px}
 .card{background:var(--paper);border:1px solid var(--rule);border-radius:16px;box-shadow:var(--shadow);padding:clamp(16px,1.7vw,27px);min-width:0}
 .heading,.under,.links{justify-content:space-between;gap:15px}
 .heading .link,.under .link{flex-shrink:0}
@@ -89,22 +78,10 @@ summary{font-weight:620;color:var(--ink);padding:13px 0;font-size:14px}
 .fold+.fold{margin-top:0}
 .fold[open]{padding-bottom:12px}
 summary:hover{color:var(--blue)}
-@media(max-width:1080px){
-  .top{flex-wrap:wrap;gap:0;min-height:56px;padding-top:12px}
-  nav{order:3;flex:1 0 100%;min-height:47px;margin-top:3px}
-  .hero{align-items:flex-start;flex-direction:column;gap:11px}
-  .scope>div{display:flex;align-items:baseline;gap:5px}
-  .scope>div:first-child{padding-left:0;border-left:none}
-  .scope strong{font-size:18px}
-}
 @media(max-width:680px){
   .brand{font-size:18px;gap:5px}.brand svg{width:26px;height:26px}
   .tools{gap:9px;font-size:12px}.tools .solid{font-size:12px;padding:7px 9px}
   .tools a{font-size:0}.tools a:after{content:"GitHub";font-size:11px}
-  nav{justify-content:space-between;gap:8px;min-height:49px}
-  nav button{font-size:12px;line-height:1.25}
-  .intro,.hero{padding:22px 3px 17px}.intro p,.hero p{font-size:14px}
-  .scope{gap:8px;flex-wrap:wrap}.scope>div{padding-left:8px}.scope span{font-size:12px}
   .card{padding:15px;border-radius:12px}
   .controls{gap:8px}.controls label{flex:1 1 145px}
   .segment{width:100%}.segment button,#content>.segment button{padding:8px 5px;font-size:12px}

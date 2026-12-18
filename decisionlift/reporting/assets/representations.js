@@ -105,7 +105,31 @@ function incrementalPlot(box,rows,sets,unit,predictor,model){
     }
   }
 }
-function inputComparison(box,compact,focus){
+function compareAddedValue(box,rows,data,selected,p,id,other,method,unit){
+  const comparison=inputRows(data,selected,p,other,method,false);
+  const pairs=node(box,"paired-inputs");
+  // For both stacks the reference stays E5-small even when a different generic encoder is displayed.
+  const refs=inputRows(data,selected,p,id,"e5_small_v2",false);
+  const ref=arm=>refs.find(r=>r.arm===arm)?.score;
+  const gain=(v,base)=>finite(v)&&finite(base)?delta(v-base,4):"—";
+  const line=(left,a,b,cls)=>{
+    const row=node(pairs,cls);
+    html("span",left,row);html("b",a,row,"one");html("b",b,row,"two");
+  };
+  line("Added "+unit,label(id),label(other),"pair-title");
+  for(const [text,arm,reference] of [["Over structured","non_text_plus_both","non_text"],
+      ["Over generic E5-small","non_text_plus_both_plus_frozen_e5","non_text_plus_frozen_e5"],
+      ["Over fine-tuned E5-small","non_text_plus_tar_plus_both","non_text_plus_tar"]]){
+    const base=ref(reference);
+    line(text,...[rows,comparison].map(all=>gain(all.find(r=>r.arm===arm)?.score,base)),"pair-effect");
+  }
+  for(const row of rows.filter(r=>r.group==="answer"||r.group==="stack")){
+    const twin=comparison.find(r=>r.arm===row.arm);
+    row.name=row.name.replace(/Decision features|decisions/,()=>label(id));
+    if(twin)rows.splice(rows.indexOf(row)+1,0,{...twin,name:twin.name.replace(/Decision features|decisions/,()=>label(other)),peer:true});
+  }
+}
+function inputComparison(box,compact,focus,peer){
   const data=D.context_scores||[];
   const pids=preds.filter(p=>data.some(r=>r.arm==="non_text"&&r.predictor===p));
   const names=baseOrder.filter(id=>data.some(r=>r.arm==="non_text_plus_both"&&r.component===id));
@@ -117,7 +141,7 @@ function inputComparison(box,compact,focus){
   const selected=catalogue.filter(d=>(d.task==="regression")===(family==="regression"));
   const unit=family==="regression"?"R²":"AUC";
   const title=heading(box,compact?"Group B   /   Prediction gains":"Average held-out scores",
-    compact?"Do answers add to text embeddings?":"Which text inputs help the same predictor?",
+    compact?"Which model adds more to this predictor?":"Which text inputs help the same predictor?",
     compact?null:"Compare answers alone, generic embeddings and embeddings fine-tuned with training labels. Add the answers to each representation on the same test rows. Native systems change the entire pipeline.");
   const controls=node(box,"controls recipe");
   choose(controls,"recipe-predictor","Tabular predictor",entries(pids,learner),p,predictor=>setState({predictor}));
@@ -127,7 +151,9 @@ function inputComparison(box,compact,focus){
   if(compact&&embs.length)choose(controls,"short-embedding","Frozen encoder",entries(embs,embeddingName),method,method=>setState({method}));
   segment(controls,"Average by task",families,family,family=>setState({family}));
   const rows=inputRows(data,selected,p,id,method,!compact);
+  const other=compact&&peer&&peer!==id&&names.includes(peer)?peer:null;
   if(!compact)incrementalPlot(box,rows,selected,unit,p,id);
+  else if(other)compareAddedValue(box,rows,data,selected,p,id,other,method,unit);
   else{
     // Keep the registered matched E5-small contrast even if the viewer swaps the frozen reference.
     const extra=incrementalGains(method==="e5_small_v2"?rows:inputRows(data,selected,p,id,"e5_small_v2",false),selected);
@@ -140,7 +166,7 @@ function inputComparison(box,compact,focus){
   const base=rows.find(r=>r.arm==="non_text")?.score;
   const detail=node(box,"recipe-context");
   html("b",unit+" · "+count(selected.length,"dataset"),detail);
-  html("span","Answers from "+label(id),detail);
+  html("span",other?label(id)+" and "+label(other):"Answers from "+label(id),detail);
   const finiteValues=rows.map(r=>r.score).filter(finite);
   const lo=Math.min(0,...finiteValues),hi=Math.max(1,...finiteValues);
   const position=v=>100*(v-lo)/(hi-lo)+"%";
@@ -150,7 +176,7 @@ function inputComparison(box,compact,focus){
       native=true;
       html("div","Native text systems   /   Independent predictors",box,"separate");
     }
-    const row=node(box,"recipe-row "+r.group);
+    const row=node(box,"recipe-row "+r.group+(r.peer?" paired-second":""));
     const text=html("span",r.name,row);text.title=r.arm+" "+r.variant;
     const strip=node(row,"answerStrip");
     if(finite(r.score)){

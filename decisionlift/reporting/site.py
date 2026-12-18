@@ -159,7 +159,11 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
         "A question tells a decision model what to look for in text without training on task labels. "
         "Group A examines what the answers capture and when to trust them. "
         "Group B measures what the answers add to a tabular predictor, even alongside generic or "
-        "fine-tuned text embeddings. Compare gains with extraction time on the efficiency frontier.\n\n"
+        "fine-tuned text embeddings.\n\n"
+        "Start with **Findings** for patterns across the models and datasets. Open Group A for the "
+        "individual behaviour tests, or Group B to compare text representations, predictors and "
+        "the contribution of each text field. Use **Head to head** for a pair of models and the "
+        "**Efficiency frontier** to compare gains with extraction cost.\n\n"
         + _code_links(hub) +
         "Source datasets and model weights retain their publishers' licences.\n", encoding="utf-8", newline="\n")
     if labels is None:
@@ -250,10 +254,10 @@ def _page() -> str:
 
     code = assets("charts.js", "board.js", "explorer.js", "state.js", "insights.js", "comparisons.js",
                   "atlas.js", "answers.js", "home.js", "overview.js", "representations.js",
-                  "frontier.js", "navigation.js")
+                  "field-effects.js", "findings.js", "frontier.js", "navigation.js")
     script_hash = base64.b64encode(hashlib.sha256(("\n" + code + "\n").encode()).digest()).decode()
     styles = assets("charts.css", "board.css", "explorer.css", "insights.css", "atlas.css", "answers.css", "home.css",
-                    "overview.css", "frontier.css")
+                    "overview.css", "frontier.css", "study.css")
     return assets("index.html").replace("__HASH__", script_hash).replace("__STYLE__", styles).replace("__CODE__", code)
 
 

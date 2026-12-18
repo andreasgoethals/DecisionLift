@@ -23,6 +23,10 @@ def run_js():
         "const learner=x=>x; const asText=x=>x;\n"
         "function rankColumn(" + code("function rankColumn(", "function toggleOrder(")
         + "function mean(" + code("function mean(", "function median(")
+        + "function median(" + code("function median(", "function strip(")
+        + "const distinct =" + code("const distinct =", "function option(")
+        + "function gainBreakdown(" + code("function gainBreakdown(", "function complementSummary(")
+        + "function matchedFieldEffects(" + code("function matchedFieldEffects(", "const fieldEffects=")
         + "function pairedBehaviour(" + code("function pairedBehaviour(", "function behaviourLink(")
         + "const embeddingName=" + code("const embeddingName=", "function inputComparison(")
         + "function matchedRanks(" + code("function matchedRanks(", "function rankPaths(")
@@ -98,4 +102,40 @@ const rows=[{arm:"non_text",dataset:"task",predictor:p[0],value:.5},
             {arm:"non_text_plus_both",dataset:"task",predictor:p[0],value:1}];
 assert.equal(preferredBaseline(rows,["task"],p),"second");
 assert.equal(preferredBaseline(rows,["task","extra"],p),"first");
+""")
+
+def test_field_panel_pairs_before_median_and_rejects_missing_or_tied_winners(run_js):
+    run_js("""
+const sets=[{id:"d",fields:["foo","bar"],task:"regression"}];
+const providers=["a","b","c"];
+const full=providers.map((component,i)=>({
+    dataset:"d",predictor:"p",kind:"decision",component,arm:"non_text_plus_per_column",
+    evaluation:"B1",metric:"r2",value:[.125,.75,.875][i],status:"ok"}));
+const omit=full.flatMap((r,i)=>[0,1].map(j=>({...r,arm:"non_text_plus_per_column_without_one_text",evaluation:"B6",
+    value:j?r.value-.125:[0,0,.8125][i],variant:"without_text_"+j})));
+const sample=[...full,...omit];
+const effects=rs=>matchedFieldEffects(rs,sets,["p"],providers);
+const rows=effects(sample);
+assert.deepEqual(rows.map(r=>r.effect),[.125,.125]);
+assert(!leadingFields(rows,["p"]).consistent);
+assert(leadingFields([{...rows[0],effect:.25},rows[1]],["p"]).consistent);
+assert(!leadingFields([{...rows[0],effect:-.1}],["p"]).consistent);
+assert.deepEqual(effects(sample.slice(1)),[]);
+assert.deepEqual(effects(sample.concat(omit[0])),[]);
+assert.deepEqual(effects(sample.concat(full[0])),[]);
+assert.deepEqual(effects(sample.slice(0,-1).concat({...omit.at(-1),metric:"roc_auc"})),[]);
+assert.deepEqual(effects(sample.slice(0,-1).concat({...omit.at(-1),status:"missing"})),[]);
+""")
+
+
+def test_findings_separate_units_and_give_each_dataset_one_vote(run_js):
+    run_js("""
+const changes = gainBreakdown([{dataset:"x",metric:"roc_auc",change:.25},
+  {dataset:"x",metric:"roc_auc",change:0},{dataset:"y",metric:"roc_auc_ovr_macro",change:.5},
+  {dataset:"z",metric:"r2",change:-.125}]);
+assert.deepEqual(changes,{n:4,higher:2,lower:1,tied:1,auc:.3125,r2:-.125});
+const close=gainBreakdown([.001,-.001].map(change=>({dataset:"r",change,metric:"r2"})));
+assert.equal(close.tied,2);
+assert.equal(close.auc,null);
+assert.equal(close.r2,0);
 """)

@@ -1,12 +1,13 @@
 function gains(){
   intro("Group B · Prediction gains","When do the answers still improve prediction?",
     "Start with structured columns and text availability. In Compare inputs, give the predictor generic or fine-tuned text embeddings too. Adding the same probabilities to each baseline reveals what the answers still contribute.");
-  const views=[["matrix","Across predictors"],["averages","Compare inputs"],["paired","One dataset"],["context","Text methods by task"]];
-  const available=views.filter(([k])=>k==="matrix"?ranked.length:k==="paired"?sensitivity.length:D.context_scores?.length);
+  const views=[["matrix","Across predictors"],["averages","Compare inputs"],["paired","One dataset"],["context","Text methods by task"],["columns","Text fields · B6"]];
+  const available=views.filter(([k])=>k==="columns"?fieldEffects.length:k==="matrix"?ranked.length:k==="paired"?sensitivity.length:D.context_scores?.length);
   if(!available.length){html("p","No paired scores in this snapshot.",root,"note");return;}
   const mode=loadLabel("mode",available.map(x=>x[0]));
   segment(root,"Prediction comparison",available,mode,mode=>setState({mode,sort:"",units:""}));
   const card=node(root,"card");
+  if(mode==="columns"){fieldPanel(card);return;}
   if(mode==="matrix"){matrix(card);return;}
   if(mode==="averages"){inputComparison(card,false,state.focus);return;}
   const controls=node(card,"controls"),ids=distinct((mode==="paired"?sensitivity:D.context_scores).map(r=>r.dataset));

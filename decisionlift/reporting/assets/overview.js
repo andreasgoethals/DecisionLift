@@ -3,8 +3,8 @@ function rankAgreementPanel(){
   const data=D.within_task_links||[];
   if(!data.length)return;
   const card=node(root,"card association-card");
-  const head=heading(card,"Linking A and B   /   Exploratory","Which behaviours go with more useful features?",
-    "For one dataset and predictor, rank the same "+data[0].models+" models by behaviour and by what their answers add. Compare the rankings again after giving the predictor text embeddings.");
+  const head=heading(card,"Linking A and B   /   Exploratory","Do better answers make better features?",
+    "Within each dataset and predictor, we rank "+data[0].models+" models twice. We compare the ranking on each behaviour with the ranking by added predictive value.");
   const filter=node(card,"controls");
   const choices=distinct(data.map(r=>r.predictor));
   const predictor=loadLabel("linkpred",choices,"all");
@@ -34,33 +34,50 @@ function rankAgreementPanel(){
     band.title=helpOf(axis)+" Open this measure in Group A.";
   }
   const read=node(rows,"read-link");
-  html("h3","How to read the ranks",read);
+  const order=["binary_auc","multiclass_auc","regression_rho"];
+  const matched=order.map(axis=>{
+    const a=subset.filter(p=>p.axis===axis);
+    return mean(distinct(a.map(p=>p.dataset)).map(d=>mean(a.filter(p=>p.dataset===d).map(p=>p.B3))));
+  });
+  const sensitivity=subset.filter(p=>p.axis==="stability");
+  const shift=mean(distinct(sensitivity.map(p=>p.dataset)).map(d=>mean(sensitivity.filter(p=>p.dataset===d).map(p=>p.B3))));
+  if(matched.every(v=>finite(v)&&v>.5)&&finite(shift)&&Math.abs(shift)<.2){
+    html("h3","Outcome ranking stands out",read);
+    html("p","With fine-tuned embeddings, the correlations for separating or ordering outcomes range from "+delta(Math.min(...matched),2)+" to "+delta(Math.max(...matched),2)+". For rewording sensitivity the correlation is "+delta(shift,2)+".",read);
+  }else html("h3","How to read the ranks",read);
   html("p","Positive · Larger values go with larger gains. For AUC, this means better discrimination tends to help.",read,"positive-link");
   html("p","Negative · Smaller values go with larger gains. For error and sensitivity, this favours more reliable answers.",read,"negative-link");
   html("p","Near zero · The rankings have little agreement. Click a measure to inspect it in Group A.",read);
   html("small","Mean Spearman ρ, from −1 to +1. We average predictors first, then tasks with complete model scores. Discrimination and calibration require outcomes. These patterns alone cannot tell us which model to choose in advance.",card);
 }
 
-// The banner is decorative. All result marks below it come from the release.
-function banner(tag,title,message){
-  const outer=node(root,"mast "+page);
-  const copy=node(outer,"mast-copy");
-  html("div",tag,copy,"eyebrow");
-  html("h1",title,copy);
-  html("p",message,copy);
-  const drawing=el("svg",{viewBox:"0 0 510 188",preserveAspectRatio:"xMaxYMid slice",class:"filaments","aria-hidden":"true"},outer);
-  for(let i=0;i<32;i++){
-    const u=i/31;
-    const d="M -10 "+(82+u*100)+" C 120 "+(170-115*u)+" 155 "+(120-150*u)+" 248 "+(93-10*u)+
-      " S 358 "+(189-168*u)+" 534 "+(132-166*u);
-    const tone=i<16?"#7eb2ff":"#58f1cf";
-    el("path",{d,fill:"none",stroke:tone,"stroke-width":i%8===0?1.6:.8,opacity:.2+.32*u},drawing);
-    if(i%4===0){
-      const dot=el("path",{d,fill:"none",class:"pulse",stroke:tone,"stroke-width":3.6,
-        "stroke-dasharray":"1 670","stroke-linecap":"round"},drawing);
+// The two destinations use the same probabilities. The line art is decorative.
+function studyTile(b,id,name){
+  const first=id==="behaviour";
+  html("span",first?"A":"B",b,"group-id");
+  const desc=html("span",undefined,b,"study-name");
+  html("b",name,desc);
+  html("span",first?"Quality, robustness and similarity":"Value beyond text embeddings",desc);
+  const figure=el("svg",{viewBox:"0 0 270 106",preserveAspectRatio:"xMaxYMid slice",class:"filaments","aria-hidden":"true"},b);
+  for(let i=0;i<22;i++){
+    const u=i/21;
+    const d=first?
+      "M -10 "+(65+u*50)+" C 95 "+(156-u*185)+" 114 "+(18+u*151)+" 227 "+(64-u*33)+" S 265 20 294 -12":
+      "M -10 "+(99-u*37)+" C 100 "+(33+u*142)+" 138 "+(138-u*158)+" 217 "+(55+u*12)+" S 274 42 310 -27";
+    el("path",{d,fill:"none",stroke:"currentColor","stroke-width":i%5===0?1.2:.75,opacity:.26+.42*u},figure);
+    if(i%3===0){
+      const dot=el("path",{d,fill:"none",class:"pulse",stroke:"currentColor","stroke-width":3,
+        "stroke-dasharray":"1 670","stroke-linecap":"round"},figure);
       dot.style.animationDelay=-i*.73+"s";
     }
   }
+  html("i","↗",b).setAttribute("aria-hidden","true");
+}
+function banner(tag,title,message){
+  const outer=node(root,"mast "+page);
+  const copy=node(outer,"mast-copy");
+  html("h1",title,copy);
+  html("p",message,copy);
   return outer;
 }
 function scopeLinks(box){
@@ -126,7 +143,7 @@ function pairedOverview(focus,peer){
   if(!D.behaviour.length||!D.context_scores?.length)return;
   const first=node(root,"pairGrid");
   behaviourSummary(node(first,"card pillar behaviour"),focus,peer);
-  inputComparison(node(first,"card pillar gains"),true,focus);
+  inputComparison(node(first,"card pillar gains"),true,focus,peer);
 }
 function robustnessOverview(box,chosen){
   const axes=groups.A2.keys.filter(k=>scoreKeys.includes(k));

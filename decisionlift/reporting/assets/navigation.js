@@ -1,6 +1,10 @@
-const pages={findings:["Findings",findings],behaviour:["Model behaviour",answers],gains:["Prediction gains",gains],frontier:["Efficiency frontier",frontier],datasets:["Datasets",datasets]};
-const legacy={home:"findings",summary:"findings",synthesis:"findings",pareto:"frontier",catalogue:"datasets",comparison:"behaviour",
-  duel:"behaviour",patterns:"behaviour",profiles:"behaviour",leaderboard:"gains",predictors:"gains"};
+const pages={
+  behaviour:["Model behaviour",answers],gains:["Prediction gains",gains],
+  findings:["Findings",findings],ranking:["Leaderboard",ranking],compare:["Head to head",comparePage],
+  frontier:["Efficiency frontier",frontier],datasets:["Datasets",datasets]
+};
+const legacy={home:"findings",summary:"findings",synthesis:"findings",pareto:"frontier",catalogue:"datasets",comparison:"compare",
+  duel:"compare",patterns:"behaviour",profiles:"behaviour",leaderboard:"ranking",predictors:"gains"};
 let page="findings",state={};
 function intro(tag,title,message){
   banner(tag,title,message);
@@ -10,7 +14,7 @@ function display(preserve=false){
   root.dataset.page=page;
   const top=scrollY,oldMin=root.style.minHeight;
   if(preserve)root.style.minHeight=root.offsetHeight+"px";
-  for(const entry of byId("nav").children){
+  for(const entry of byId("nav").querySelectorAll("[data-page]")){
     if(entry.dataset.page===page)entry.setAttribute("aria-current","page");
     else entry.removeAttribute("aria-current");
   }
@@ -37,11 +41,10 @@ function setState(values){
   display(true);
 }
 function goTo(id,values={}){
-  page=id;state=values;byId("mismatch").hidden=true;
+  page=id==="findings"&&values.section==="comparison"?"ranking":id;state=values;byId("mismatch").hidden=true;
   try{history.pushState(null,"",address());}catch{}
   display();
-  if(page==="findings"&&state.section==="comparison")root.querySelector(".section-break")?.scrollIntoView();
-  else window.scrollTo(0,0);
+  window.scrollTo(0,0);
 }
 function readUrl(){
   const [id,query]=location.hash.slice(1).split("?",2);
@@ -54,23 +57,27 @@ function readUrl(){
   mismatch.textContent="The link used a different snapshot. Showing current results with the default filters.";
   state={};
   if(!changed){
-    for(const k of ["q","focus","peer","subset","task","fields","sort","x","phase","data","units","measure","mode","predictor","family","method","detail","encoder","lens","section","view","marks","scale","rate","zoom","linkpred","linkdata"]){
+    for(const k of ["q","focus","peer","subset","task","fields","sort","x","phase","data","units","measure","mode","predictor","family","method","detail","encoder","lens","section","view","marks","scale","rate","zoom","linkpred","linkdata","insight","over","outcome","fieldset"]){
       const value=values.get(k);if(value&&value.length<=180)state[k]=value;
     }
     if(values.has("asc"))state.asc=values.get("asc")==="true";
     if(id==="predictors")state.mode="paired";
   }
+  if(page==="findings"&&state.section==="comparison")page="ranking";
   display();
-  if(page==="findings"&&state.section==="comparison")root.querySelector(".section-break")?.scrollIntoView();
 }
 for(const [id,[name]] of Object.entries(pages)){
-  const b=button(byId("nav"),name,()=>goTo(id));b.dataset.page=id;
-  if(id==="behaviour"||id==="gains")b.prepend(html("span",id==="behaviour"?"A":"B",null,"navMark"));
+  const study=id==="behaviour"||id==="gains";
+  const b=button(byId(study?"studies":"sections"),study?undefined:name,()=>goTo(id));
+  b.dataset.page=id;
+  if(study)studyTile(b,id,name);
 }
-byId("guide").onclick=()=>byId("guide-panel").showModal();
+byId("version").textContent="v"+D.suite_version;
+byId("how").onclick=byId("guide").onclick=()=>byId("guide-panel").showModal();
 byId("release").textContent=D.suite+"  ·  "+integer(D.records)+" records  ·  "+D.snapshot.slice(0,10);
 if(D.repository){
   const repo=D.repository.replace(/\/$/,"");
+  linkOut(byId("footer-repo"),repo,"github.com");
   linkOut(byId("contribute"),repo+"/blob/main/CONTRIBUTING.md","github.com");
   linkOut(byId("model-issue"),repo+"/issues/new?template=decision_model.yml","github.com");
   linkOut(byId("predictor-issue"),repo+"/issues/new?template=predictor.yml","github.com");
