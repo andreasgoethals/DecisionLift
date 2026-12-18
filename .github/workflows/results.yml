@@ -54,11 +54,21 @@ jobs:
         run: |
           python -m pip install .
           python -I - <<'PY'
+          import base64
+          import hashlib
+
           from decisionlift import api, suites
           from decisionlift.evaluations.common import cache_lock
           from decisionlift.reporting import site
           from importlib.resources import files
-          assert all(entry in site.PAGE for entry in ("drawHome", "drawAnswers", "drawPatterns"))
+          # Verify the bundled script against the page policy without relying on function names.
+          script = site.PAGE.split("<script>", 1)[1].split("</script>", 1)[0]
+          digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+          assert f"script-src 'sha256-{digest}'" in site.PAGE
+          assert site.PAGE.count("__DATA__") == 1 and "__STYLE__" not in site.PAGE
+          folds = api.partition_index("BIN_TEXT_KICKSTARTER_FUNDING")
+          assert folds.index[0] == "csv:0" and folds["test_fold"].nunique() == 5
+          assert folds.attrs["decisionlift"]["ordered_values_sha256"]
           assert callable(api.multabench_dataset)
           assert files("decisionlift.suites").joinpath("partitions/decisionlift-v1.parquet").is_file()
           assert callable(api.released_dataset) and callable(cache_lock.transaction_lock)
