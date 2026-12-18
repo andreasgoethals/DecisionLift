@@ -323,7 +323,8 @@ def test_glance_adds_the_normalized_scope_when_fold_tables_exist(exports):
     assert NO_TEXT in set(normalized.arm) and normalized.datasets.eq(18).all()
     assert normalized.estimate.between(0, 1).all()
     fig, name, caption = study_at_a_glance(table)
-    assert name == "study_at_a_glance" and len(fig.axes) == 4 and "MulTaBench" in caption
+    assert name == "study_at_a_glance" and len(fig.axes) == 2 and "ROC AUC" in caption
+    assert [a.get_xlabel() for a in fig.axes] == ["Change in AUC", "Change in R²"]
     assert NO_TEXT not in [t.get_text() for t in fig.axes[0].get_yticklabels()]
     plt.close(fig)
 

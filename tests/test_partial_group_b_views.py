@@ -86,6 +86,21 @@ def test_synthesis_keeps_declared_moderators_and_distinguishes_test_label_use():
         plt.close(fig)
 
 
+def test_extra_columns_subtract_the_matched_baseline_before_pooling():
+    rows = pd.DataFrame([
+        dict(dataset_id="d", model_id="linear", outer_fold=k, split_id="s", feature_set=arm,
+             provider="x", metric="columns.representation", value=value)
+        for k, (baseline, augmented) in enumerate([(10, 110), (50, 51), (70, 71)])
+        for arm, value in [("non_text", baseline), ("non_text_plus_joint", augmented)]
+    ])
+    by_arm = views.arm_widths(rows, roster=["x"], incremental=True).set_index("representation")["columns"]
+    assert by_arm["decision/joint/x"] == 1
+    assert by_arm["baseline"] == 0
+    rows.loc[0, "split_id"] = "elsewhere"
+    with pytest.raises(ValueError, match="matching structured baseline"):
+        views.arm_widths(rows, roster=["x"], incremental=True)
+
+
 def test_lodo_draws_predictions_without_inventing_regrets_on_tiny_cohorts():
     predictions = pd.DataFrame([dict(input_set="label_free", model_id=group_b.PREDICTORS[0],
                                      actual=.1, predicted=.2, outcome="headroom_share")])

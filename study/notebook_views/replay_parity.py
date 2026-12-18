@@ -13,11 +13,11 @@ import numpy as np
 from matplotlib.lines import Line2D
 
 from decisionlift.reporting import layout, style
-from study.notebook_views.decision_diagnostics import model_ticks
+from study.notebook_views.decision_diagnostics import model_ticks, row_guides
 
-SERIES = (("singleton_gap_pp", "Fresh singleton replay", "o", "#3D4248", True),
-          ("batch_gap_pp", "Archived batch restored", "D", "#2166AC", False),
-          ("repeat_gap_pp", "Two identical singleton calls", "x", "#B35806", True))
+SERIES = (("singleton_gap_pp", "Fresh singleton replay", "o", style.MEDIAN_COLOR, True),
+          ("batch_gap_pp", "Archived batch restored", "D", style.A2_DIAGNOSTIC_COLORS[0], False),
+          ("repeat_gap_pp", "Two identical singleton calls", "x", style.A2_DIAGNOSTIC_COLORS[2], True))
 
 
 def replay_parity_figure(gaps, tolerance_pp: float):
@@ -27,6 +27,8 @@ def replay_parity_figure(gaps, tolerance_pp: float):
     gaps = gaps.sort_values(["singleton_gap_pp", "provider"], ascending=[False, True]).reset_index(drop=True)
     names = gaps.provider.tolist()
     fig, ax = plt.subplots(figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.25 + 0.2 * len(names))))
+    fig.suptitle("Can the model reproduce its archived answers?", x=.01, ha="left")
+    row_guides(ax, len(names))
     y = np.arange(len(names))
     offsets = {"singleton_gap_pp": -0.2, "batch_gap_pp": 0.0, "repeat_gap_pp": 0.2}
     for column, label, marker, color, filled in SERIES:
@@ -37,31 +39,31 @@ def replay_parity_figure(gaps, tolerance_pp: float):
         ax.scatter(values[shown], y[shown] + offsets[column], s=20, marker=marker, linewidths=1.0, zorder=3,
                    label=label, **paint)
     ax.axvline(tolerance_pp, color=style.A_TOLERANCE_COLOR, lw=0.9, ls="--", zorder=1)
-    top = float(np.nanmax(gaps[[c for c, *_ in SERIES]].to_numpy(float)))
-    ax.set_xlim(-0.03 * max(top, tolerance_pp), max(top, tolerance_pp) * 1.32)
-    ax.text(tolerance_pp, -0.75, f" tolerance {tolerance_pp:g} pp", color=style.A_TOLERANCE_COLOR, fontsize=7,
-            va="bottom", ha="left")
-    right = ax.get_xlim()[1]
+    top = max(tolerance_pp, float(np.nanmax(gaps[[c for c, *_ in SERIES]].to_numpy(float))), .01)
+    ax.set_xlim(-.03 * top, top * 1.06)
+    ax.text(tolerance_pp, -.85, f" {tolerance_pp:g} pp", color=style.A_TOLERANCE_COLOR, fontsize=8,
+            va="bottom", ha="left" if tolerance_pp < top / 2 else "right")
+    for x, name in [(1.025, "Alone"), (1.19, "Batch")]:
+        ax.text(x, -.85, name, ha="left", va="bottom", fontsize=8, fontweight="semibold",
+                transform=ax.get_yaxis_transform())
     for i, row in gaps.iterrows():
-        text = f"{int(row.exact)}/{int(row.requests)} exact"
-        if np.isfinite(row.batch_exact):
-            text += f" · batch {int(row.batch_exact)}/{int(row.requests)}"
-        ax.text(right, i, text, ha="right", va="center", fontsize=7, color=style.QUANTITY_COLOR)
+        for x, value in [(1.025, row.exact), (1.19, row.batch_exact)]:
+            text = f"{int(value)}/{int(row.requests)}" if np.isfinite(value) else "—"
+            ax.text(x, i, text, ha="left", va="center", fontsize=8, color=style.QUANTITY_COLOR,
+                    transform=ax.get_yaxis_transform())
     model_ticks(ax, names)
     ax.set_ylim(len(names) - 0.5, -1.0)
-    ax.set_xlabel("Largest absolute probability difference from the saved extraction (percentage points)")
+    ax.set_xlabel("Largest absolute probability difference (percentage points)")
     layout.light_grid(ax)
     handles = [Line2D([], [], ls="none", marker=m, ms=5, mfc=c if f else "white", mec=c, color=c, label=label)
                for _, label, m, c, f in SERIES]
     handles.append(Line2D([], [], color=style.A_TOLERANCE_COLOR, ls="--", lw=0.9, label="Registered tolerance"))
-    fig.legend(handles=handles, loc="outside lower center", ncol=4, frameon=False, fontsize=7.5)
+    fig.legend(handles=handles, loc="outside lower center", ncol=2, frameon=False, fontsize=8)
     datasets = int(gaps.datasets.max())
     yield fig, "replay_parity", (
-        f"Reproduction of archived original probabilities for {len(names)} decision models: {int(gaps.requests.max())} "
-        f"sampled original requests per model across {datasets} pilot datasets. Circles: the largest absolute "
-        "difference, over every answer probability and request, between the saved extraction and a fresh singleton "
-        "replay. Open diamonds (models diagnosed further only): the same after restoring each request's archived "
-        "extraction batch. Crosses: two identical singleton calls of the same requests. Dashed line: the registered "
-        "batch-probability tolerance. The right margin counts requests reproduced exactly (singleton; batch "
-        "restored). Rows are ordered by the singleton difference; name colour = architecture family."
+        f"For each of {len(names)} models, we replay the original requests across {datasets} pilot datasets. "
+        "Circles compare a fresh answer to the archived answer. For models with further checks, diamonds "
+        "show the gap after restoring the original batch and crosses compare two identical singleton calls. "
+        "The dashed line marks tolerance. Counts give exact matches to the archive when called alone and in "
+        "the original batch. A dash means no additional check."
     )

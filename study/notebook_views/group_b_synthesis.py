@@ -4,14 +4,10 @@ Inputs come from `group_b_views` (ladder summaries, per-dataset gains, win/tie/l
 ranks, B6 properties, B5 curves, compute costs). Each function yields ``(figure, name, caption)``
 and nothing for an empty table, so the notebook shows a waiting state instead of an empty axes.
 
-Fixed encodings (shared with the experiment notebooks): colour = representation (decision view,
-encoder, label-trained route, native system; `group_b.color_of`), marker shape = predictor
-(`style.PREDICTOR_MARKERS`), decision models individually = architecture-family colour. The
-headline estimand is the headroom-normalised gain, (score - no-text score) / (1 - no-text score),
-over the same predictor's no-text baseline, averaged with equal dataset weight (mean AND median,
-percentile dataset-bootstrap intervals); decision features enter as the per-dataset median over the
-complete decision-model cohort, never a selected winner; raw AUC and R^2 gains are never averaged
-together.
+Decision features and reference inputs are compared on the same held-out rows.
+Individual models use the B1 score over the common eligible datasets. In the
+representation comparison each predictor keeps its own eligible set and every
+decision input is summarised by the median over the complete cohort.
 """
 
 from __future__ import annotations
@@ -25,24 +21,21 @@ from decisionlift.reporting import layout, style
 from study.notebook_views.group_b import (
     LETTERS,
     MARKERS,
-    NATIVE_MARKER,
     PREDICTORS,
     _label,
+    _matrix,
+    _side_value,
     _zero,
+    arm_label,
     color_of,
     gain_forest,
     normalized_score_forest,
     ordered_datasets,
-    predictor_handles,
+    reading,
     shade_rows,
 )
 from study.notebook_views.when_text_helps import PROPERTY_LABELS
 
-LADDER_GROUPS = ("decision", "decision+frozen", "frozen", "probe", "tar", "native")
-GROUP_TITLES = {"decision": "Decision features (median model)", "decision+frozen": "Decision + frozen",
-                "decision+tar": "Decision + TAR",
-                "frozen": "Frozen embeddings (per-column PCA32)", "probe": "Trained with labels",
-                "tar": "Trained with labels", "native": "Native-text systems (vs median no-text)"}
 SHORT = {"decision/per_column/median": "Per column", "decision/joint/median": "Joint",
          "decision/both/median": "Both", "decision+frozen/both/median": "Both + E5-small",
          "frozen/e5_small_v2/per_column32": "E5-small", "frozen/e5_large_v2/per_column32": "E5-large",
@@ -59,11 +52,6 @@ def short_label(arm: str) -> str:
     return _label(arm).replace(" (median model)", "")
 
 
-def _group(arm: str) -> str:
-    head = arm.split("/")[0]
-    return "probe" if head == "tar" else head
-
-
 def _ladder_rows(summary):
     from study.group_b_views import LADDER
 
@@ -75,109 +63,79 @@ def _ladder_rows(summary):
     return rows, separators
 
 
-def _grouped_rows(arms):
-    """Rows with a header row before every representation group: [(kind, value)]."""
-    rows, last = [], None
-    for arm in arms:
-        group = _group(arm)
-        if group != last:
-            rows.append(("header", GROUP_TITLES.get(group, group)))
-            last = group
-        rows.append(("arm", arm))
-    return rows
-
-
-def _grouped_axis(ax, rows):
-    ax.set_yticks(range(len(rows)), [short_label(v) if k == "arm" else v for k, v in rows], fontsize=7)
-    for tick, (kind, value) in zip(ax.get_yticklabels(), rows):
-        if kind == "header":
-            tick.set_fontweight("semibold")
-            tick.set_color(style.MEDIAN_COLOR)
-            tick.set_fontsize(6.5)
-        else:
-            tick.set_color(color_of(value))
-    ax.set_ylim(len(rows) - 0.5, -0.5)
-    ax.tick_params(axis="y", length=0)
-    for i, (kind, _) in enumerate(rows):
-        if kind == "header" and i:
-            ax.axhline(i - 0.5, color=style.GRID_COLOR, lw=0.8, zorder=0)
-
-
-# ------------------------------------------------------------------------- the ladders
-
-
 def headline_ladder(summary, arms, *, name, what):
-    """The representation ladder on the headline estimand: equal-dataset mean (a) and median (b)
-    headroom-normalised gain per arm and predictor, with dataset-bootstrap 95% intervals."""
+    """Compare the same inputs within each predictor at a shared scale."""
     if summary is None or summary.empty:
         return
     data = summary[summary.representation.isin(arms)]
     if "task_family" in data:
         data = data[data.task_family.eq("all")]
-    arms = [a for a in arms if a in set(data.representation)]
-    if data.empty or not arms:
-        return
-    rows = _grouped_rows(arms)
-    y_of = {v: i for i, (k, v) in enumerate(rows) if k == "arm"}
     models = [m for m in PREDICTORS if m in set(data.model_id)]
-    offsets = dict(zip(models, np.linspace(-0.3, 0.3, max(len(models), 1)))) if len(models) > 1 else {
-        m: 0.0 for m in models}
-    fig, axes = plt.subplots(1, 2, sharey=True, sharex=True, layout="constrained",
-                             figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.2 + 0.27 * len(rows))))
-    panels = (("mean_headroom_share", "share_ci_low", "share_ci_high", "a  Equal-dataset mean"),
-              ("median_headroom_share", "median_share_ci_low", "median_share_ci_high", "b  Equal-dataset median"))
-    for ax, (value, low, high, title) in zip(axes, panels):
-        for i, (kind, _) in enumerate(rows):
-            if kind == "arm" and i % 2 == 0:
-                ax.axhspan(i - 0.5, i + 0.5, color=style.FAINT_COLOR, lw=0, zorder=0)
-        for arm in arms:
-            part = data[data.representation.eq(arm)]
-            color, y = color_of(arm), y_of[arm]
-            if arm.startswith("native/"):
-                row = part.iloc[0]
-                ax.hlines(y, row[low], row[high], color=color, lw=1.0, alpha=0.7)
-                ax.scatter(row[value], y, marker=NATIVE_MARKER, s=48, color=color, zorder=4, linewidths=0)
+    rows = [a for a in arms if a in set(data.representation) and not a.startswith("native/")]
+    if not models or not rows:
+        return
+    fig, axes = plt.subplots(1, len(models), sharey=True, sharex=True, squeeze=False, layout="constrained",
+                             figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.24 + .38 * len(rows))))
+    for ax, model in zip(axes[0], models):
+        part = data[data.model_id.eq(model)].set_index("representation").reindex(rows)
+        shade_rows(ax, len(rows), start=0)
+        for i, row in enumerate(part.itertuples()):
+            if not np.isfinite(row.mean_headroom_share):
                 continue
-            across = part.set_index("model_id")[value].reindex(models)
-            if across.notna().sum() > 1:  # summary over predictors: median tick with their range
-                ax.hlines(y, across.min(), across.max(), color=color, lw=5, alpha=0.18, zorder=1)
-                ax.vlines(across.median(), y - 0.4, y + 0.4, color=color, lw=1.6, zorder=3)
-            for model in models:
-                row = part[part.model_id.eq(model)]
-                if row.empty:
-                    continue
-                row = row.iloc[0]
-                yy = y + offsets[model]
-                ax.hlines(yy, row[low], row[high], color=color, lw=0.6, alpha=0.45, zorder=2)
-                ax.scatter(row[value], yy, marker=MARKERS[model], s=13, color=color, zorder=4,
-                           linewidths=0.3, edgecolors="white")
-        _zero(ax)
+            color = style.MODE_COLORS["both"] if rows[i].startswith("decision") else style.PREDICTOR_INK
+            ax.hlines(i + .16, row.share_ci_low, row.share_ci_high, color=color, alpha=.72, lw=1.3)
+            ax.scatter(row.mean_headroom_share, i + .16, s=22, color=color, linewidths=.5,
+                       edgecolors="white", zorder=3)
+            ax.text(row.mean_headroom_share, i - .19, f"{row.mean_headroom_share:.1%}",
+                    fontsize=7.1, color=color, va="center", ha="center")
+        counts = part["headroom_datasets" if "headroom_datasets" in part else "datasets"].dropna()
+        subtitle = f"{int(counts.min())} datasets" if counts.nunique() == 1 else "Coverage varies"
+        title = style.PREDICTOR_LABELS.get(model, model)
+        ax.set_title(f"{title}\n{subtitle}", fontsize=7.8)
+        ax.tick_params(length=0, labelsize=7.2)
+        ax.set_yticks(range(len(rows)), [arm_label(a) for a in rows], fontsize=7.4)
+        ax.set_ylim(len(rows) - .5, -.5)
+        ax.axvline(0, color=style.NON_TEXT_COLOR, lw=.5, zorder=0)
+        ax.spines["left"].set_visible(False)
         layout.light_grid(ax)
-        ax.tick_params(axis="x", labelsize=7)
-        ax.set_title(title, loc="left", fontsize=8)
-        ax.set_xlabel("Share of no-text headroom gained (→ better)", fontsize=7)
-    _grouped_axis(axes[0], rows)
-    handles = predictor_handles(models)
-    handles += [Line2D([], [], color=style.MEDIAN_COLOR, lw=1.6, marker="|", ms=7, ls="none",
-                       label="Median over predictors"),
-                Patch(color=style.MEDIAN_COLOR, alpha=0.18, label="Range over predictors")]
-    if any(a.startswith("native/") for a in arms):
-        handles.append(Line2D([], [], ls="none", marker=NATIVE_MARKER, ms=6, color=style.PREDICTOR_INK,
-                              label="Native system"))
-    fig.legend(handles=handles, loc="outside lower center", ncol=5, frameon=False, fontsize=7)
-    n = data.datasets
-    span = str(int(n.min())) if n.min() == n.max() else f"{int(n.min())}–{int(n.max())}"
+    lower = data.share_ci_low.min()
+    upper = data.share_ci_high.max()
+    axes[0, 0].set_xlim(min(-.02, lower - .08), max(1.02, upper + .08))
+    axes[0, 0].xaxis.set_major_formatter("{x:.0%}")
+    fig.supxlabel("Share of the gap to a perfect score closed by adding text", fontsize=8)
     yield fig, name, (
-        f"{what}: share of the baseline headroom gained, (score − no-text score) / (1 − no-text score), "
-        "over the same predictor's no-text baseline in the fixed headline metric (binary ROC-AUC, "
-        "multiclass macro one-vs-rest ROC-AUC, regression R²), pooled over "
-        f"{span} datasets with equal weight: (a) mean, (b) median. Small markers are the four predictors "
-        "(shape) with their 95% percentile dataset-bootstrap interval (2,000 draws; thin line); the "
-        "vertical tick and the pale bar give the median and range over predictors. Colour marks the "
-        "representation. Decision rows take the per-dataset median over the complete decision-model "
-        "cohort; frozen rows use the per-column PCA32 recipe; native systems (stars) are compared with "
-        "the median no-text baseline over the four predictors, since they share no predictor. Both "
-        "panels share one axis.")
+        f"{what}. Each column keeps the tabular predictor fixed. Dots show mean gains divided within "
+        "each dataset by the gap between the structured baseline and 1. Lines give 95% bootstrap "
+        "intervals across datasets. Green rows use decision features, with the median over all decision "
+        "models computed separately for each dataset and predictor. Grey rows use other representations. "
+        "A baseline gap below 0.02 excludes that dataset for the predictor in question.")
+
+
+def describe_reference_gains(summary):
+    """Contrast the same tabular predictor with and without added decisions."""
+    rows = summary.loc[summary.task_family.eq("all") & summary.model_id.isin(PREDICTORS)]
+    if rows.empty:
+        return
+    scores = rows.pivot(index="model_id", columns="representation", values="mean_headroom_share")
+    main = "decision/both/median"
+    if main not in scores or scores[main].isna().any():
+        return
+    scores = scores.reindex(PREDICTORS)
+    if scores[main].isna().any():
+        return
+    notes = [f"With both views the typical decision model closes **{scores[main].min():.1%} to "
+             f"{scores[main].max():.1%}** of the remaining gap, depending on the predictor."]
+    for reference, combined, label in [
+        ("frozen/e5_small_v2/per_column32", "decision+frozen/both/median", "frozen E5-small"),
+        ("tar/e5_small_v2_tar/per_column32", "decision+tar/both/median", "TAR"),
+    ]:
+        if not {reference, combined} <= set(scores.columns):
+            continue
+        change = (scores[combined] - scores[reference]) * 100
+        if change.notna().all():
+            notes.append(f"Adding decisions to {label} changes the share by "
+                         f"**{change.min():+.1f} to {change.max():+.1f} percentage points**.")
+    reading(" ".join(notes))
 
 
 def representation_ladder(summary, *, name, what, share=False):
@@ -202,63 +160,39 @@ def normalized_ladder(summary, *, name, what):
 
 
 def dataset_arm_heatmap(matrix, arms, *, name, what):
-    """Datasets (rows, task order) x arms (columns): median over predictors of the headroom share."""
+    """Compare representations on each dataset without losing group or coverage labels."""
     if matrix is None or matrix.empty:
         return
-    arms = [a for a in arms if a in set(matrix.representation)]
-    ids, tasks, names = ordered_datasets(set(matrix.dataset_id))
-    table = matrix.pivot_table(index="dataset_id", columns="representation", values="value").reindex(
-        index=ids, columns=arms)
-    values = table.to_numpy(float)
-    finite = np.abs(values[np.isfinite(values)])
-    limit = float(np.quantile(finite, 0.95)) if len(finite) else 1.0
-    limit = limit or 1.0
-    summary_rows = np.vstack([np.nanmean(values, axis=0), np.nanmedian(values, axis=0)])
-    fig = plt.figure(figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.9 + 0.165 * len(ids))),
-                     layout="constrained")
-    grid = fig.add_gridspec(2, 1, height_ratios=[len(ids), 2.3])
-    ax = fig.add_subplot(grid[0])
-    image = ax.imshow(values, cmap=style.EFFECT_CMAP, vmin=-limit, vmax=limit, aspect="auto")
-    for (i, j), v in np.ndenumerate(values):
-        if np.isfinite(v):
-            ax.text(j, i, f"{100 * v:.0f}", ha="center", va="center", fontsize=6,
-                    color="white" if abs(v) > 0.6 * limit else style.TEXT_COLOR)
-    layout.dataset_axis(ax, [names.get(d, d) for d in ids], tasks, fontsize=6.5, separators=False)
+    ids, tasks, names = ordered_datasets(matrix.dataset_id)
+    rows = [a for a in arms if a in set(matrix.representation)]
+    if not ids or not rows:
+        return
+    table = matrix.pivot(index="dataset_id", columns="representation", values="value").reindex(
+        index=ids, columns=rows)
+    if not table.notna().any().any():
+        return
+    fig, ax = plt.subplots(figsize=(style.WIDTH_FULL, style.MAX_HEIGHT), layout="constrained")
+    _matrix(ax, table.to_numpy(float), limit=1, fmt=".0%")
+    labels = [short_label(a) for a in rows]
+    ax.set_xticks(range(len(rows)), labels, rotation=40 if len(rows) > 6 else 0,
+                  ha="left" if len(rows) > 6 else "center", fontsize=7.2)
+    ax.xaxis.tick_top()
+    grouped = matrix[matrix.representation.isin(rows) & ~matrix.representation.str.startswith("native/")]
+    counts = grouped.groupby("dataset_id").predictors.min()
+    limited = counts[counts.lt(len(PREDICTORS))].index
+    ax.set_yticks(range(len(ids)), [names[d] + (" *" if d in limited else "") for d in ids], fontsize=7.4)
     for position in range(1, len(tasks)):
         if tasks[position] != tasks[position - 1]:
-            ax.axhline(position - 0.5, color="white", lw=1.6)
-    for position in range(1, len(arms)):
-        if _group(arms[position]) != _group(arms[position - 1]):
-            ax.axvline(position - 0.5, color="white", lw=1.6)
-    ax.set_xticks([])
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-    ax.set_title("a  Per dataset (median over predictors; % of headroom)", loc="left", fontsize=8)
-    low = fig.add_subplot(grid[1])
-    low.imshow(summary_rows, cmap=style.EFFECT_CMAP, vmin=-limit, vmax=limit, aspect="auto")
-    for (i, j), v in np.ndenumerate(summary_rows):
-        if np.isfinite(v):
-            low.text(j, i, f"{100 * v:.0f}", ha="center", va="center", fontsize=6.5, fontweight="semibold",
-                     color="white" if abs(v) > 0.6 * limit else style.TEXT_COLOR)
-    low.set_yticks([0, 1], ["Mean", "Median"], fontsize=7)
-    low.set_xticks(range(len(arms)), [short_label(a) for a in arms], rotation=40, ha="right", fontsize=6.5)
-    for tick, arm in zip(low.get_xticklabels(), arms):
-        tick.set_color(color_of(arm))
-    low.tick_params(length=0)
-    for spine in low.spines.values():
-        spine.set_visible(False)
-    low.set_title("b  Over datasets (equal weight)", loc="left", fontsize=8)
-    bar = fig.colorbar(image, ax=[ax, low], shrink=0.6, pad=0.01, extend="both")
-    bar.set_label("Headroom share gained (→ teal = text helps)", fontsize=7)
-    bar.ax.tick_params(labelsize=6.5)
+            ax.axhline(position - .5, color="white", lw=1.8)
+    ax.set_title("Gap closed by adding text   ·   median across eligible predictors", loc="left",
+                 fontsize=8.5, pad=9)
+    if len(limited):
+        ax.set_xlabel("* Fewer predictors have a baseline gap of at least 0.02", fontsize=7.2, labelpad=5)
     yield fig, name, (
-        f"{what}: (a) for each dataset (rows, grouped by task, label colour) and arm (columns), the "
-        "median over the four predictors of the five-fold mean share of the no-text baseline's "
-        "headroom gained, (score − no-text score) / (1 − no-text score); native systems use their one "
-        "comparison with the median no-text baseline. Numbers are percent of headroom; the diverging "
-        f"colour scale is centred at 0 and saturates at ±{100 * limit:.0f}% (95th percentile of |values|). "
-        "Decision columns are the per-dataset median over the complete decision-model cohort. (b) Equal-"
-        "dataset mean and median of the column above. Blank cells: arm not available for that dataset.")
+        f"{what}. Each cell gives the median share of the gap to a perfect score closed across eligible "
+        "tabular predictors. Teal shows gains and brown shows losses. Decision inputs use the median "
+        "over the full model cohort within each predictor. An asterisk marks reduced coverage and a "
+        "cross marks missing data. Compare cells within the same row to hold the dataset fixed.")
 
 
 def win_tie_loss(counts, arms, *, name, what):
@@ -544,70 +478,84 @@ def labelled_data(curves, *, name, what, representations=None):
         "classifier arms use E5-small per column. Both panels share one axis.")
 
 
-def quality_vs_compute(points, *, name, what):
-    """Align gains and costs by row. Extraction and predictor fits have different units."""
+def quality_vs_compute(points, *, name, what, fit_arms=None):
+    """Use distinct units and independent row orders for two different resource questions."""
     if points is None or points.empty:
         return
     extraction, training = "gpu_hours_per_1000_requests", "fit_hours_per_1000_rows"
-    models = points.loc[points.representation.str.startswith("decision/both/")]
+    models = points.loc[points.representation.str.startswith("decision/both/") &
+                        ~points.representation.str.endswith("/median")].copy()
     if not (models[extraction] > 0).any():
         return
-    panels = [(models, extraction, "a  Decision models · combined inputs", "GPU-hours per 1,000 requests")]
+    aligned = "utility" in models.columns
+    if aligned:
+        models = models[np.isfinite(models.utility)].assign(value=lambda t: t.utility)
+    panels = [(models, extraction, "GPU-seconds per 1,000 requests")]
     if training in points:
         individual = points.representation.str.match(r"^decision(?:\+\w+)?/") & ~points.representation.str.endswith("/median")
         compares = points.loc[~individual]
+        if fit_arms is not None:
+            compares = compares[compares.representation.isin(fit_arms)]
         if (compares[training] > 0).any():
-            panels.append((compares, training, "b  Representations · predictor fit", "Fit seconds per 1,000 rows"))
-    for frame, cost, title, unit in panels:
-        height = min(style.MAX_HEIGHT, max(2.1, len(frame) * .18 + .81))
+            panels.append((compares, training, "Fit seconds per 1,000 rows"))
+    for frame, cost, unit in panels:
+        if frame.empty:
+            continue
+        training_cost = cost == training
+        height = min(style.MAX_HEIGHT, max(2.1, len(frame) * .217 + .81))
         fig, (quality, timing) = plt.subplots(1, 2, figsize=(style.WIDTH_FULL, height), layout="constrained")
         table = frame.sort_values(["value", "representation"], ascending=[False, True])
         names = []
-        for y, row in enumerate(table.itertuples()):
+        for i, row in enumerate(table.itertuples()):
             arm = row.representation
             key = arm.rsplit("/", 1)[-1]
-            median = key == "median"
-            if cost == extraction:
-                label = "Cohort median" if median else style.DECISION_SHORT.get(key, key)
-                colour = style.PREDICTOR_INK if median else style.decision_color(key)
+            names.append(arm_label(arm) if training_cost else style.DECISION_SHORT.get(key, key))
+            color = style.MODE_COLORS["both"] if arm.startswith("decision") else style.PREDICTOR_INK
+            quality.barh(i, row.value, height=.42, color=color, zorder=2)
+            _side_value(quality, i, row.value, fmt=".1%", color=color)
+            amount = getattr(row, cost) * 3600.
+            if np.isfinite(amount) and amount > 0:
+                if training_cost:
+                    timing.scatter(amount, i, s=22, color=style.MODE_COLORS["per_column"], zorder=3,
+                                   linewidths=.5, edgecolors="white")
+                else:
+                    timing.barh(i, amount, height=.42, color=style.MODE_COLORS["per_column"], zorder=2)
+                _side_value(timing, i, amount, fmt=".3g" if training_cost else ".1f")
             else:
-                label = "Decision · " + short_label(arm) if arm.startswith("decision/") else short_label(arm)
-                colour = color_of(arm)
-            names.append(label)
-            marker = "D" if median else NATIVE_MARKER if arm.startswith("native/") else "o"
-            dot = dict(s=23, marker=marker, color=colour, linewidths=0.4, edgecolors="white", zorder=3)
-            quality.hlines(y, row.low, row.high, color=colour, lw=1.15, alpha=0.72)
-            quality.scatter(row.value, y, **dot)
-            value = getattr(row, cost) * (3600 if cost == training else 1)
-            if np.isfinite(value) and value > 0:
-                timing.scatter(value, y, **dot)
-                timing.text(1.02, y, f"{value:.3g}", va="center", transform=timing.get_yaxis_transform(),
-                            color=style.PREDICTOR_INK, fontsize=6.4)
-            else:
-                timing.text(0.5, y, "unmeasured", transform=timing.get_yaxis_transform(),
-                            ha="center", va="center", fontsize=6.4)
+                timing.text(.5, i, "unmeasured", transform=timing.get_yaxis_transform(),
+                            ha="center", va="center", fontsize=7)
         for ax in (quality, timing):
             ax.set_ylim(len(table) - .5, -.5)
             shade_rows(ax, len(table))
-            layout.light_grid(ax, axis="x")
-            ax.tick_params(labelsize=6.6)
+            layout.light_grid(ax)
+            ax.tick_params(labelsize=7.1, length=0)
+            ax.spines["left"].set_visible(False)
             ax.margins(x=.08)
-        quality.set_yticks(range(len(names)), labels=names, fontsize=6.7)
+        quality.set_yticks(range(len(names)), labels=names, fontsize=7.4)
         timing.set_yticks([])
-        timing.set_xscale("log")
-        quality.set_title(title, fontsize=8, loc="left")
-        timing.set_title(unit, fontsize=8, loc="left")
-        quality.set_xlabel("Mean share of headroom gained  →", fontsize=7)
-        timing.set_xlabel("←  Lower cost  (log scale)", fontsize=7)
-        detail = (
-            "Joint and per-column features together. Colours identify model families. GPU time covers "
-            "successful extraction jobs per 1,000 distinct requests. The cohort diamond uses the median rate."
-            if cost == extraction else
-            "Colours identify representations. Median fitting time per 1,000 training rows excludes "
-            "feature extraction and encoding. Stars denote native-text systems.")
-        yield fig, name if cost == extraction else name + "_fits", (
-            f"{what}. Each row pairs the gain with its cost. Left dots show the median of predictor-specific "
-            "means across eligible datasets. Lines span the predictor range. Diamonds denote the cohort "
-            f"median. {detail}"
-            + (f" Omitted for incomplete coverage or undefined shares: {', '.join(points.attrs['excluded_arms'])}."
-               if points.attrs.get("excluded_arms") else ""))
+        if training_cost:
+            timing.set_xscale("log")
+        quality.xaxis.set_major_formatter("{x:.0%}")
+        title = "Median gap closed" if training_cost or not aligned else "B1 score"
+        quality.set_title(title, fontsize=8.5, loc="left")
+        timing.set_title(unit, fontsize=8.5, loc="left")
+        quality.set_xlabel("More of the gap closed →", fontsize=7.5)
+        timing.set_xlabel("← Less fit time   ·   log scale" if training_cost else "← Less extraction time", fontsize=7.5)
+        if training_cost:
+            description = (
+                "The left panel shows the median across predictors of their mean gain as a share of the "
+                "gap to a perfect score. Green indicates decision features. The right panel shows median "
+                "time to fit the predictor per 1,000 training rows. Whole systems include their native "
+                "text processing in the measured fit and use the median structured baseline as a reference.")
+        else:
+            if aligned:
+                n = table.eligible_datasets.dropna().unique()
+                scope = f"the same {int(n[0])} eligible datasets" if len(n) == 1 else "eligible datasets"
+                measure = f"The B1 score averages the share of the gap closed across predictors and {scope}. "
+            else:
+                measure = "The left panel shows the median of the predictor-specific mean shares of the gap closed. "
+            description = (
+                measure + "Right bars show GPU-seconds spent extracting joint and separate answers per "
+                "1,000 distinct requests. A row can generate several requests. Reusing the stored answers "
+                "requires no additional extraction.")
+        yield fig, name if not training_cost else name + "_fits", f"{what}. {description}"

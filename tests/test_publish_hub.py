@@ -101,3 +101,13 @@ def test_verified_remote_hash_required():
     for entry in (Obj(lfs=None, blob_id=git), Obj(lfs=Obj(sha256=hashlib.sha256(data).hexdigest()))):
         assert publishing._matches(entry, data)
         assert not publishing._matches(entry, b"abd")
+
+
+def test_known_private_history_cannot_be_relabelled_public():
+    from decisionlift import suites
+
+    suite = suites.load()
+    # Removing the last revision's files would leave every previous commit accessible.
+    repo = Obj(id="ANDREASG2001/DecisionLift", private=False, siblings=[])
+    with pytest.raises(ValueError, match="private research history"):
+        publishing._public_destination(None, repo, suite)

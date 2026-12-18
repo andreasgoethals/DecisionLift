@@ -1,180 +1,137 @@
-// Paired views always intersect the same dataset identities. No aggregate is fitted here.
-const metricPicker=byId("duel-metric");
-for(const k of matrixKeys)option("duel-metric",k,caption(k));
-if(matrixKeys.includes("stability"))metricPicker.value="stability";
-const one=byId("duel-a"),two=byId("duel-b");
-function differentModels(changed){
-  if(one.value===two.value) {
-    const other=changed===two?one:two;
-    other.value=observed.find(c=>c!==changed.value)||"";
+function gains(){
+  intro("Group B · Prediction gains","What does the text add to a tabular predictor?",
+    "The baseline sees the structured columns and which text fields are present. We keep the predictor and test rows fixed, then add the model’s answer probabilities.");
+  const views=[["matrix","Across predictors"],["paired","On one dataset"],["context","Other text methods"]];
+  const available=views.filter(([k])=>k==="matrix"?ranked.length:k==="paired"?sensitivity.length:D.context_scores?.length);
+  if(!available.length){html("p","No paired scores in this snapshot.",root,"note");return;}
+  const mode=loadLabel("mode",available.map(x=>x[0]));
+  segment(root,"Prediction comparison",available,mode,mode=>setState({mode,sort:"",units:""}));
+  const card=node(root,"card");
+  if(mode==="matrix"){matrix(card);return;}
+  const controls=node(card,"controls"),ids=distinct((mode==="paired"?sensitivity:D.context_scores).map(r=>r.dataset));
+  const d=loadLabel("data",ids),choices=distinct(sensitivity.filter(r=>r.dataset===d).map(r=>r.predictor));
+  const p=loadLabel("predictor",choices,choices.includes("catboost")?"catboost":choices[0]);
+  selectDataset(controls,"g-data",ids,d,data=>setState({data}),false);
+  if(choices.length)choose(controls,"g-predictor","Predictor",entries(choices,learner),p,predictor=>setState({predictor}));
+  const metric=taskMetric(meta.get(d)?.task);
+  if(mode==="context"){contextPanel(card,controls,d,p,metric);return;}
+  const all=sensitivity.filter(r=>r.dataset===d&&r.predictor===p),allRelative=all.some(r=>finite(r.relative));
+  const rows=all.sort((a,b)=>b.raw_gain-a.raw_gain);
+  const title=heading(card,"",metric+" · "+learner(p),"Five-fold means. Each row compares the same predictor with and without that model’s decision features.");
+  exportRows(title,rows,"paired");
+  const bound=Math.max(.001,...rows.map(r=>Math.abs(r.raw_gain)));
+  const hasLoss=rows.some(r=>r.raw_gain<0);
+  table(card,["Decision model","Baseline","With answers","Change","Δ "+metric,"Gap closed",...(allRelative?["Relative"]:[])],rows,
+    r=>[(cell,line)=>{modelButton(r.component)(cell);if(state.focus===r.component)line.classList.add("focused");},ordinary(r.baseline),ordinary(r.score),
+      cell=>strip(cell,r.raw_gain,hasLoss?-bound:0,bound,[],r.raw_gain<0?"var(--loss)":"var(--accent)"),
+      cell=>html("b",delta(r.raw_gain,4),cell,r.raw_gain<0?"loss":"gain"),pct(r.gain),...(allRelative?[pct(r.relative)]:[])],"paired");
+  if(rows.some(r=>!finite(r.gain)))
+    html("p","The baseline is too close to 1 for a stable ratio. The raw differences remain informative.",card,"note");
+  if(allRelative)html("p","Relative scores place the gain between the lowest and highest gain in this fixed comparison, from 0% to 100%. A high relative score can still represent a small change.",card,"fine");
+  button(card,"Compare other ways to use text →",()=>setState({mode:"context"}),"link");
+}
+function matrix(card){
+  const toolbar=node(card,"controls");
+  const sort=loadLabel("sort",["utility",...preds]);
+  const unit=loadLabel("units",["raw","rank","relative"]);
+  const relative=unit==="relative";
+  segment(toolbar,"Matrix display",[["raw","Gap closed"],["rank","Ranks"],["relative","Normalised"]],unit,units=>setState({units,sort:""}));
+  if(!relative)choose(toolbar,"sort-gain","Order by",[["utility","Overall lift"],...entries(preds,learner)],sort,sort=>setState({sort}));
+  const explanation=relative?
+    "Within a task and predictor, 0 marks the smallest gain and 100 the largest in the fixed comparison set. This secondary score is sensitive to the reference models.":
+    "Lift is the share of the remaining gap to 1 that the answers close. Each predictor column uses its own eligible tasks. Overall lift weights datasets equally and requires every designated predictor.";
+  const title=heading(card,"",relative?"How do models compare on a relative scale?":"Does the choice of predictor matter?",explanation);
+  const gain=(id,pred)=>D.predictor_matrix.find(r=>r.component===id&&r.predictor===pred);
+  const rows=baseOrder.map(id=>({id,utility:val(id,"utility"),relative:scoreByModel.get(id)?.relative_score,
+    ...Object.fromEntries(preds.map(p=>[p,gain(id,p)?.gain]))}));
+  const order=relative?"relative":sort;
+  rows.sort((a,b)=>(b[order]??-Infinity)-(a[order]??-Infinity));
+  exportRows(title,rows,"predictors");
+  const places=Object.fromEntries(["utility",...preds].map(k=>[k,rankOf(rows,k,false)]));
+  const cell=(r,k)=>td=>{
+    const v=r[k];if(!finite(v)){td.textContent="—";return;}
+    const place=places[k].get(r.id);
+    td.textContent=unit==="rank"?"#"+place:pct(v);
+    const tint=v<0?"var(--loss) 18%":"var(--accent) "+(4+24*(1-(place-1)/places[k].size))+"%";
+    td.style.background="color-mix(in srgb,"+tint+",var(--paper))";
+    if(v<0)td.style.fontWeight="700";
+    const n=k==="utility"?scoreByModel.get(r.id)?.datasets:gain(r.id,k)?.datasets;
+    td.title=label(r.id)+" · "+pct(v)+" · "+count(n,"dataset");
+  };
+  if(relative)table(card,["Decision model","Relative score / 100","Gap closed","GPU s / 1k"],rows,r=>[
+    modelButton(r.id),finite(r.relative)?fmt(100*r.relative,1):"—",pct(r.utility),showVal(val(r.id,"cost"),"cost")]);
+  else table(card,["Decision model","Overall",...preds.map(learner)],rows,r=>[modelButton(r.id),cell(r,"utility"),...preds.map(p=>cell(r,p))],"matrix");
+  const overallN=distinct(rows.map(r=>scoreByModel.get(r.id)?.datasets));
+  if(!relative)html("p","Stronger teal marks higher ranks within a column. Orange marks a loss. Linear uses logistic regression for classification. Eligible datasets · Overall "+overallN.join("–")+" · "+
+    preds.map(p=>learner(p)+" "+distinct(rows.map(r=>gain(r.id,p)?.datasets)).join("–")).join(" · ")+".",card,"fine");
+  for(const p of preds){
+    const losses=rows.filter(r=>finite(r[p])&&r[p]<0);
+    if(!losses.length)continue;
+    const block=more(card,"Inspect average losses with "+learner(p));
+    for(const row of losses){
+      const parts=D.paired_gains.filter(r=>r.component===row.id&&r.predictor===p&&finite(r.gain)).sort((a,b)=>a.gain-b.gain);
+      if(!parts.length)continue;
+      html("p",label(row.id)+" averages "+pct(row[p])+" across tasks. The median is "+pct(median(parts.map(z=>z.gain)))+
+        ". The largest loss is on "+dataName(parts[0].dataset)+" ("+taskMetric(meta.get(parts[0].dataset)?.task)+
+        " from "+fmt(parts[0].baseline)+" to "+fmt(parts[0].score)+").",block);
+      button(block,"Open this comparison →",()=>setState({mode:"paired",predictor:p,data:parts[0].dataset,focus:row.id}),"link");
+    }
+  }
+  if(D.rank_agreement.length){
+    const block=more(card,"How similar are the model rankings?");
+    html("p","Kendall’s τ is 1 when the two predictors order all decision models identically, and −1 for reversed rankings.",block);
+    table(block,["Predictor","Compared with","Kendall’s τ","Models"],D.rank_agreement,
+      r=>[learner(r.predictor_a),learner(r.predictor_b),fmt(r.kendall_tau),r.models]);
+  }
+  const method=more(card,"Why some tasks only appear in the raw scores");
+  html("p","We divide the score change by 1 minus the baseline. For stability we require a remaining gap of at least "+D.minimum_gap+
+    ". An absolute gain of 0.05 on a baseline of 0.80 closes 25% of the gap.",method);
+  for(const id of distinct(D.paired_gains.filter(r=>finite(r.baseline)&&1-r.baseline<D.minimum_gap).map(r=>r.dataset))){
+    button(method,"Inspect "+dataName(id)+" →",()=>setState({mode:"paired",data:id,predictor:D.paired_gains.find(r=>r.dataset===id&&!finite(r.gain))?.predictor}),"link");
   }
 }
-differentModels(one);
-function clearPair() {
-  for(const key of ["duel-task","duel-order","duel-show"])byId(key).selectedIndex=0;
-}
-function openPair(a,b) {
-  one.value=a||observed[0]||"";two.value=b||observed[1]||"";differentModels(one);
-  clearPair();navigate("duel");
-}
-byId("swap").onclick=()=>{[one.value,two.value]=[two.value,one.value];drawDuel();};
-byId("pair-reset").onclick=()=>{clearPair();drawDuel();};
-for(const id of ["duel-a","duel-b","duel-metric","duel-show","duel-order","duel-task"])
-  byId(id).onchange=e=>{differentModels(e.target);drawDuel();};
-
-function pairedDifference(row,a){
-  if(!row)return null;
-  const swap=row.component_a!==a;
-  const flip=v=>finite(v)?(swap?-v:v):null;
-  return {delta:flip(row.difference),lo:flip(swap?row.ci_high:row.ci_low),hi:flip(swap?row.ci_low:row.ci_high)};
-}
-function drawDuel(){
-  const target=byId("duel-chart"),info=byId("duel-info");target.replaceChildren();info.replaceChildren();
-  const a=one.value,b=two.value,k=metricPicker.value,task=byId("duel-task").value,filter=byId("duel-show").value;
-  const byData=new Map(),direction=MEASURES[k]?.better==="higher"?1:-1;
-  for(const r of D.site_per_dataset){
-    if(r.measure!==k || ![a,b].includes(r.component) || task && datasetIndex.get(r.dataset)?.task!==task)continue;
-    if(!byData.has(r.dataset))byData.set(r.dataset,new Map());
-    byData.get(r.dataset).set(r.component,r.value);
+function contextPanel(card,controls,d,p,metric){
+  const rows=(D.context_scores||[]).filter(r=>r.dataset===d&&(r.evaluation==="B4"||r.predictor===p));
+  const opts=distinct(rows.filter(r=>r.kind==="decision").map(r=>r.component));
+  const id=loadLabel("focus",opts,baseOrder.find(c=>opts.includes(c)));
+  if(opts.length)choose(controls,"g-model","Decision model",entries(opts,label),id,focus=>setState({focus}));
+  const group=rows.filter(r=>r.kind!=="decision"||r.component===id);
+  const scores=group.filter(r=>r.evaluation!=="B4"&&r.evaluation!=="B6");
+  const base=scores.find(r=>r.arm==="non_text")?.value;
+  const methods={
+    non_text:"Baseline with text availability",structured_only:"Structured columns only",
+    non_text_plus_both:"Together and separately",non_text_plus_per_column:"Each text field separately",
+    non_text_plus_joint:"All text fields together",non_text_plus_both_plus_frozen_e5:"Both + frozen E5-small",
+    non_text_plus_tar_plus_both:"Both + adapted E5-small",non_text_plus_frozen_e5:"Frozen embedding",
+    non_text_plus_tar:"Label-adapted embedding",non_text_plus_supervised_probe:"Supervised text model"
+  };
+  const display=r=>{
+    const rep=r.kind==="decision"||r.kind==="predictor"?"":" · "+asText(r.component);
+    const v=r.kind==="decision"||!r.variant?"":" · "+(r.variant.includes("joint")?"together":"per field");
+    return (methods[r.arm]||asText(r.arm))+rep+v;
+  };
+  const hdr=heading(card,"",metric+" · "+learner(p),"The main comparison uses answers from both input formats. Other representations show how much of the gain is specific to decision features.");
+  exportRows(hdr,group,"context");
+  for(const [name,list] of [["How the text is presented",scores.filter(r=>r.evaluation==="B1")],
+    ["Frozen representations",scores.filter(r=>r.evaluation==="B2")],["Representations trained with labels",scores.filter(r=>r.evaluation==="B3")]]){
+    if(!list.length)continue;
+    html("h3",name,card);
+    table(card,["Inputs",metric,"Δ vs baseline"],list,r=>[display(r),ordinary(r.value),
+      cell=>{if(r.arm==="non_text"||!finite(base))cell.textContent="—";else html("b",delta(r.value-base,4),cell,r.value<base?"loss":"gain");}]);
   }
-  const paired=[],missing=[];
-  for(const [dataset,map] of byData){
-    const x=map.get(a),y=map.get(b);
-    if(!finite(x)||!finite(y)){missing.push(dataset);continue;}
-    const delta=x-y;
-    paired.push({dataset,measure:k,component_a:a,component_b:b,value_a:x,value_b:y,difference:delta,
-      ahead:delta===0?"tie":delta*direction>0?"a":"b"});
+  const systems=group.filter(r=>r.evaluation==="B4"),omit=group.filter(r=>r.evaluation==="B6");
+  if(systems.length){
+    html("h3","Whole systems with native text support",card);
+    html("p","These systems change the predictor as well as how it reads text. Their scores provide context for this task.",card);
+    table(card,["System",metric],systems,r=>[learner(r.component),ordinary(r.value)]);
   }
-  const order=byId("duel-order").value;
-  const sortValue=r=>order==="name"?0:order==="gap"?Math.abs(r.difference):direction*(order==="a"?1:-1)*r.difference;
-  const rows=paired.filter(r=>!filter||r.ahead===filter).sort((x,y)=>sortValue(y)-sortValue(x)||dataName(x.dataset).localeCompare(dataName(y.dataset)));
-  byId("pair-count").textContent=rows.length+" shown · "+paired.length+" paired · "+missing.length+" unpaired";
-  wireFiles("pair",rows);
-  if(!paired.length){note(target,"No matching measurements for both models. Try another task or measure.");return;}
-  const counts=html("div",undefined,info,"pair-key");
-  for(const [key,text] of [["a",label(a)],["tie","Ties"],["b",label(b)]]){
-    const n=paired.filter(r=>r.ahead===key).length;
-    const btn=action(counts,undefined,()=>{byId("duel-show").value=filter===key?"":key;drawDuel();},key);
-    btn.setAttribute("aria-pressed",String(key===filter));
-    html("b",integer(n),btn);html("span",key==="tie"?text:text+" ahead",btn);
-  }
-  const guide=html("div",undefined,info,"guide");
-  guide.textContent=preferredDirection(k)+". Each row shows the first value minus the second. Counts describe the chosen tasks before filtering outcomes. Small gaps may reflect noise.";
-  const match=D.model_differences.find(r=>r.measure===k&&
-    ((r.component_a===a&&r.component_b===b)||(r.component_b===a&&r.component_a===b)));
-  const diff=pairedDifference(match,a);
-  if(!task && !filter && finite(diff?.delta) && match.datasets===paired.length) {
-    const level=D.confidence_levels?.[k==="utility"?"utility":"behaviour"]??.95;
-    html("p","Across "+match.datasets+" datasets  ·  mean difference "+signed(diff.delta)+
-      (finite(diff.lo)&&finite(diff.hi)?"  ·  "+pct(level)+" bootstrap interval ["+signed(diff.lo)+", "+signed(diff.hi)+"]":""),info,"callout");
-  } else if(!task && !filter) {
-    html("p","Descriptive comparison only. A complete paired estimate is unavailable for this measure.",info,"callout");
-  }
-  const summary=info.querySelector(".callout");
-  if(summary)info.prepend(summary);
-  if(missing.length) {
-    const list=html("details",undefined,info);html("summary",missing.length+" datasets without a measurable pair",list);
-    for(const d of missing)action(list,dataName(d),()=>openMatrix(k,"",d),"text-link");
-  }
-  if(!rows.length){note(target,"No pair has this outcome. Choose All outcomes to return.");return;}
-  const {lo,hi}=pairExtent(paired);
-  const position=v=>100*(v-lo)/(hi-lo||1);
-  const header=html("div",undefined,target,"duel-row pair-head");
-  for(const title of ["Dataset",label(a),fmt(lo,3)+"  —  "+fmt(hi,3),label(b),"Δ (1 − 2)"])html("b",title,header);
-  for(const r of rows) {
-    const line=action(target,undefined,()=>openMatrix(k,"",r.dataset),"duel-row");
-    const {value_a:x,value_b:y}=r;
-    line.title=dataName(r.dataset)+" · "+label(a)+" "+x+" · "+label(b)+" "+y+" · open dataset measurements";
-    html("span",dataName(r.dataset),line);html("b",fmt(x,4),line,"a");
-    const track=html("span",undefined,line,"connector");
-    const bar=html("i",undefined,track);bar.style.left=position(Math.min(x,y))+"%";bar.style.width=Math.abs(position(x)-position(y))+"%";
-    html("i",undefined,track,"first").style.left=position(x)+"%";html("i",undefined,track,"second").style.left=position(y)+"%";
-    html("b",fmt(y,4),line,"b");html("strong",signed(x-y),line,r.ahead);
+  const separate=group.find(r=>r.arm==="non_text_plus_per_column")?.value;
+  if(omit.length&&finite(separate)){
+    const block=more(card,"What happens if we omit one text field?");
+    html("p","Here the reference uses each field separately. A negative change means the predictor lost accuracy when the field was removed.",block);
+    table(block,["Omitted field",metric,"Δ vs all separate fields"],omit,r=>{
+      const i=Number(r.variant?.split("_").at(-1));
+      return [meta.get(d)?.fields?.[i]||asText(r.variant),ordinary(r.value),delta(r.value-separate,4)];
+    });
   }
 }
-function pairExtent(rows) {
-  const values=rows.flatMap(r=>[r.value_a,r.value_b]);
-  const [lo,hi]=extent(values,.04);return {lo,hi};
-}
-function linkedProfile() {
-  drawProfile();
-  const tools=byId("profile-actions");tools.replaceChildren();
-  const c=byId("profile-model").value;
-  if(observed.includes(c)){
-    action(tools,"Compare this model →",()=>openPair(c,observed.find(m=>m!==c)),"primary");
-    action(tools,"Inspect datasets",()=>openMatrix(matrixKeys.includes("stability")?"stability":matrixKeys[0],c));
-    if(panels.length)action(tools,"Explore responses",()=>selectPanel(panels.find(p=>p.arm==="profile"&&p.metric==="mean_top_probability")||panels[0],c));
-  }
-  const cost=D.cost.find(r=>r.component===c);
-  if(cost)html("span",[finite(cost.requests)?integer(cost.requests)+" requests":"",cost.hardware?.toUpperCase(),
-    finite(cost.gpu_seconds)?fmt(cost.gpu_seconds/3600,1)+" GPU hours":""].filter(Boolean).join("  ·  "),tools,"guide");
-}
-
-// Derive this optional sensitivity view once, before applying display filters.
-// A missing participant, unmatched control or zero range leaves the cell unscored.
-function relativeGains(rows,roster) {
-  const pool=new Set(roster), blocks=new Map();
-  for(const r of rows){
-    if(!pool.has(r.component))continue;
-    const key=JSON.stringify([r.dataset,r.predictor]);
-    if(!blocks.has(key))blocks.set(key,[]);
-    blocks.get(key).push(r);
-  }
-  const values=new Map();
-  for(const block of blocks.values()){
-    if(pool.size<2 || block.length!==pool.size || new Set(block.map(r=>r.component)).size!==pool.size ||
-       block.some(r=>!finite(r.gain)||!finite(r.raw_gain)||!finite(r.baseline)||r.baseline!==block[0].baseline))continue;
-    const gains=block.map(r=>r.raw_gain);
-    const lo=Math.min(...gains),hi=Math.max(...gains);
-    if(hi>lo)for(const r of block)values.set(r,(r.raw_gain-lo)/(hi-lo));
-  }
-  return rows.map(r=>({...r,relative:values.get(r)??null}));
-}
-const ranked=D.leaderboard.filter(r=>finite(r.utility)).map(r=>r.component);
-const sensitivity=D.paired_gains.every(r=>Object.hasOwn(r,"relative"))?D.paired_gains:relativeGains(D.paired_gains,ranked);
-function drawGainView() {
-  const body=byId("paired-view");body.replaceChildren();
-  const unavailable=!sensitivity.length;
-  for(const node of document.querySelectorAll("#predictors .tools,#predictors .controls"))node.hidden=unavailable;
-  if(unavailable){
-    byId("gain-guide").textContent="The current snapshot contains no paired gains. This view will open when the first reviewed predictions arrive.";
-    note(body,"Each predictor uses the same test folds for the baseline and augmented runs. Each displayed pair will include the two scores, the raw change and the share of headroom.");
-    action(body,"Try the scoring example →",()=>{navigate("leaderboard");byId("base").focus();},"primary");
-    return;
-  }
-  const k=byId("gain-scale").value;
-  const guides={relative:"Exploratory only. Within a dataset and predictor, the lowest raw change among ranked models is 0 and the highest is 1. Filters keep the full release roster fixed. Even 1 can mean a loss. Check the raw change. No scaling for missing participants, tied ranges or insufficient headroom. New participants can change earlier models’ relative scores.",
-    raw_gain:"Raw change equals the score with decisions minus the baseline. Compare changes within a task. Scores use different metrics across tasks.",
-    gain:"Share of room for improvement used. A value of 0.1 means the model closed 10% of the gap to a perfect score. Negative values mean performance fell."};
-  byId("gain-guide").textContent=guides[k];
-  const sign=byId("gain-sign").value;
-  const rows=sensitivity.filter(r=>[["predictor","predictor"],["gain-dataset","dataset"],["gain-model","component"]]
-    .every(([id,f])=>!byId(id).value||r[f]===byId(id).value) && (!sign||finite(r.raw_gain)&&(sign==="gain"?r.raw_gain>0:r.raw_gain<0)));
-  if(!rows.length){note(body,"No paired results for this selection in this snapshot. Missing comparisons receive no score.");return;}
-  const tools=html("div",undefined,body,"tools");
-  for(const ext of ["csv","json"])action(tools,ext.toUpperCase()+" ↓",()=>download("gains",rows,ext));
-  html("span",rows.filter(r=>finite(r[k])).length+" of "+rows.length+" pairs with a value at this scale",tools,"guide");
-  const limit=Math.max(.0000001,...rows.filter(r=>finite(r[k])).map(r=>Math.abs(r[k])));
-  const title={relative:"Relative · experimental",raw_gain:"Raw change",gain:"Share of headroom"}[k];
-  const names={component:"Decision model",dataset:"Dataset",predictor:"Predictor",score:"With decisions",baseline:"Baseline",raw_gain:"Raw gain"};
-  if(k==="raw_gain")delete names.raw_gain;
-  sortableTable(html("div",undefined,body,"scroll"),rows,[
-    {name:title,value:r=>r[k],build:(td,r)=>{
-      const v=r[k];if(!finite(v)){td.textContent="—";return;}
-      const b=action(td,fmt(v,4),()=>openProfile(r.component),"gain-bar");
-      b.style.setProperty("--width",Math.abs(v)/limit*50+"%");if(v<0)b.classList.add("negative");
-    }},
-    ...Object.keys(names).map(f=>({name:names[f],value:r=>r[f],
-      display:r=> f==="component"?label(r[f]):f==="dataset"?dataName(r[f]):f==="predictor"?D.predictor_labels[r[f]]||r[f]:fmt(r[f],4)}))],0,false);
-}
-for(const id of ["predictor","gain-dataset","gain-scale","gain-model","gain-sign"])byId(id).onchange=drawGainView;
-function showExample(){
-  const baseline=Math.round(100*Number(byId("base").value)),enhanced=Math.round(100*Number(byId("plus").value));
-  byId("base-out").value=fmt(baseline/100,2);byId("plus-out").value=fmt(enhanced/100,2);
-  const change=enhanced-baseline;
-  byId("example").replaceChildren();
-  html("b",signed(change/100,2)+" raw change",byId("example"));
-  html("strong",baseline>98?"Raw only":pct(change/(100-baseline)),byId("example"));
-  html("span",baseline>98?"Less than 0.02 headroom":"of the original gap to 1.00",byId("example"));
-}
-byId("base").oninput=byId("plus").oninput=showExample;showExample();

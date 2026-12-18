@@ -57,3 +57,24 @@ def test_tampered_offline_metadata_fails_without_network_access(tmp_path):
     (folder / "metadata.json").write_text("{}")
     with pytest.raises(ValueError, match="Incorrect pinned"):
         api.multabench_dataset(key, data_dir=tmp_path)
+
+
+def test_offline_partition_index_checks_the_entire_file(monkeypatch, tmp_path):
+    from decisionlift.results import hub_catalogue
+
+    spec = suites.load()
+    key = spec.datasets[0]
+    frame = api.partition_index(key)
+    assert frame.index.name == "row_id" and frame.index[0] == "csv:0"
+    assert list(frame) == ["test_fold"] and set(frame["test_fold"]) == set(range(5))
+    assert frame.attrs["decisionlift"]["rows"] == len(frame)
+    assert frame.attrs["decisionlift"]["dataset"] == key
+    original = pq.read_table(hub_catalogue.partitions(spec))
+    rows = original.to_pylist()
+    assignments = rows[0]["test_fold_by_row"]
+    assignments[0] = (assignments[0] + 1) % 5
+    damaged = tmp_path / "changed.parquet"
+    pq.write_table(type(original).from_pylist(rows, schema=original.schema), damaged)
+    monkeypatch.setattr(hub_catalogue, "partitions", lambda _: damaged)
+    with pytest.raises(ValueError, match="checksum"):
+        api.partition_index(key)

@@ -782,6 +782,16 @@ def run_confirmatory_family(frames_by_application: dict | None = None, *, analys
         # Shared baseline and decision measurements in separately exported studies must agree.
         merged_heads(*(frames_by_application[n].get("folds") for n in names))
         pooled = pooled_scores({n: frames_by_application[n] for n in names}, design or planned_design(cohort))
+        # Name undefined cells without selecting a smaller family after seeing the results.
+        affected = set()
+        for contrast in contrasts:
+            match = pooled[pooled.application.eq(contrast["application"]) & pooled.group.eq(contrast["group"])
+                           & pooled.dataset_id.isin(contrast["datasets"])
+                           & pooled.learner.isin([contrast["learner"], contrast["versus"]])
+                           & pooled.status.eq("zero_headroom")]
+            affected.update(zip(match.dataset_id, match.group))
+        if affected:
+            out["insufficient_headroom"] = [{"dataset": d, "predictor": p} for d, p in sorted(affected)]
         results = pooled_confirmatory_tests(pooled, analysis)
     except ValueError as error:
         return out | {"status": "stopped", "reason": str(error)}

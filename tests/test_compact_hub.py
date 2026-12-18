@@ -254,3 +254,19 @@ def test_directory_rejects_mismatched_review_and_duplicate_archives(mirror):
     index.write_text(json.dumps({"artifacts": [block, block]}))
     with pytest.raises(ValueError, match="Feature catalogue"):
         hub_catalogue.build(suite, folder, private_assets=True)
+
+
+def test_empty_summary_tables_keep_schemas_but_never_appear_as_downloads(mirror):
+    from decisionlift.results import hub_card, hub_catalogue
+
+    suite, root, *_ = mirror
+    snapshot = json.loads((root / "release.json").read_bytes())
+    for name in hub_catalogue.TABLES:
+        file = root / f"{name}.parquet"
+        empty = pq.read_table(file).slice(0, 0)
+        pq.write_table(empty, file)
+        assert pq.read_schema(file) == empty.schema
+    guide = hub_card.guide(suite, root, snapshot, repo="owner/test", space_link="", private_assets=False)
+    assert "leaderboard.csv" not in guide and "measurements.parquet" not in guide
+    directory = hub_catalogue.build(suite, root, private_assets=False)
+    assert directory["catalogue/results.csv"].decode().splitlines() == ["section,table,description,rows,parquet,csv"]

@@ -1,111 +1,61 @@
-"""Group A synthesis map: how stand-alone quality relates to confidence, typicality, robustness,
-geometry and size across the decision models, plus confidence against calibration error.
-
-One point per decision model, coloured by architecture family (`style.decision_color`; darker =
-larger). Each
-panel prints the Spearman rho over the models in it with a model-bootstrap 95% interval; the
-16 models are a selected cohort, so this is descriptive. ``table`` is
-`a_synthesis.model_measures` (or the older `group_a.model_map_table`, which lacks some panels).
-"""
+"""Compare answer quality with confidence and agreement in the same model cohort."""
 
 from __future__ import annotations
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.ticker import PercentFormatter
 
 from decisionlift.evaluations.A.synthesis import model_correlation
 from decisionlift.reporting import layout, style
+from study.notebook_views.decision_diagnostics import short
 
-#: (x candidates, y candidates, title, x label, log x). The first present column is used.
-PANELS = (
-    (("mean_top_probability",), ("quality_percentile", "classification_auc"),
-     "a  Confidence", "Mean top probability (median)", False),
-    (("consensus_agreement",), ("quality_percentile", "classification_auc"),
-     "b  Typicality", "Same top answer as consensus (median)", False),
-    (("wording_excess", "wording_excess_joint"), ("quality_percentile", "classification_auc"),
-     "c  Wording sensitivity (A2)", "Excess TV over replay, wording (mean)", False),
-    (("encoder_spearman",), ("quality_percentile", "classification_auc"),
-     "d  Geometry (A3)", "Encoder distance ρ (mean)", False),
-    (("parameters_billion",), ("quality_percentile", "classification_auc"),
-     "e  Size", "Verified parameters (B, log scale)", True),
-    (("mean_top_probability",), ("ece",),
-     "f  Confidence vs calibration", "Mean top probability (median)", False),
-)
-Y_LABELS = {"quality_percentile": "Mean quality percentile",
-            "classification_auc": "ROC-AUC, classification (median)",
-            "ece": "Median classification ECE"}
-
-
-def _pick(table, candidates):
-    return next((c for c in candidates if c in table and table[c].notna().sum() >= 3), None)
+PANELS = {
+    "mean_top_probability": ("Confidence", "Top answer probability"),
+    "consensus_agreement": ("Agreement with peers", "Same answer as other models"),
+}
 
 
 def decision_model_map(table):
-    """Up to six panels; each yields only when its two columns have at least three models."""
+    """Show direct evidence for two plausible proxies. Label only the quality extremes."""
     if table.empty:
         return
-    usable = []
-    for xs, ys, title, xlabel, log in PANELS:
-        x, y = _pick(table, xs), _pick(table, ys)
-        if x and y and table[[x, y]].notna().all(axis=1).sum() >= 3:
-            usable.append((x, y, title, xlabel, log))
-    if not usable:
+    y = "quality_percentile" if "quality_percentile" in table else "classification_auc"
+    shown = [k for k in PANELS if k in table and len(table.dropna(subset=[k, y])) >= 3]
+    if not shown:
         return
-    cols = 3 if len(usable) > 2 else len(usable)
-    nrows = int(np.ceil(len(usable) / cols))
-    fig, axes = plt.subplots(nrows, cols, figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 0.55 + 2.0 * nrows)),
-                             squeeze=False)
-    quality_axes = []
-    for ax, (x, y, title, xlabel, log) in zip(axes.flat, usable):
-        rows = table.dropna(subset=[x, y])
-        for row in rows.itertuples():
-            ax.scatter(getattr(row, x), getattr(row, y), s=26, color=style.decision_color(row.provider),
-                       edgecolor="white", linewidth=0.5, zorder=3)
-        if log:
-            ax.set_xscale("log")
-            ax.set_xticks([3, 10, 30], ["3", "10", "30"])
-            ax.minorticks_off()
-        rho, low, high, _ = model_correlation(rows, x, y)
-        interval = f" [{low:.2f}, {high:.2f}]" if np.isfinite(low) else ""
-        ax.text(0.0, 1.015, f"ρ = {rho:.2f}{interval}, {len(rows)} models", transform=ax.transAxes,
-                ha="left", va="bottom", fontsize=7, color=style.MEDIAN_COLOR)
-        ax.set_title(title, fontsize=8, pad=12)
-        ax.set_xlabel(xlabel, fontsize=7.5)
-        ax.tick_params(labelsize=7)
-        if x.startswith("wording"):
-            ax.axvline(0, color=style.MEDIAN_COLOR, lw=0.6)
+    fig, grid = plt.subplots(1, len(shown), sharey=True, squeeze=False, figsize=style.COMPACT_FLOW_SIZE)
+    fig.suptitle("Do confident models or models that agree with peers rank higher?", x=.01, ha="left")
+    for ax, x in zip(grid[0], shown, strict=True):
+        rows = table.dropna(subset=[x, y]).sort_values(y, kind="stable")
+        ax.scatter(rows[x], rows[y], s=34, color=style.A2_DIAGNOSTIC_COLORS[0], alpha=.82,
+                   edgecolor=style.BACKGROUND_COLOR, linewidth=.55, zorder=3)
+        rho, low, high, n = model_correlation(rows, x, y)
+        interval = f"  [{low:.2f}, {high:.2f}]" if np.isfinite(low) else ""
+        association = f"ρ = {rho:+.2f}" if np.isfinite(rho) else "ρ undefined"
+        title, xlabel = PANELS[x]
+        ax.set_title(f"{title}\n{association}{interval}   ·   {n} models", fontsize=8.5)
+        ax.set_xlabel(xlabel)
         layout.light_grid(ax, axis="both")
-        ax.margins(x=0.12, y=0.14)
-        if y != "ece":
-            quality_axes.append(ax)
-    for ax in axes.flat[len(usable):]:
-        ax.set_visible(False)
-    for ax in axes[:, 0]:
-        if ax.get_visible():
-            ax.set_ylabel(Y_LABELS.get(usable[list(axes.flat).index(ax)][1], ""), fontsize=7.5)
-    if quality_axes:
-        low = min(a.get_ylim()[0] for a in quality_axes)
-        high = max(a.get_ylim()[1] for a in quality_axes)
-        for a in quality_axes:
-            a.set_ylim(low, high)
-            if a not in axes[:, 0]:
-                a.tick_params(labelleft=True)
-    families = style.family_handles(list(table.provider), marker="o", size=5)
-    fig.legend(handles=families, loc="outside lower center", ncol=3, fontsize=7, columnspacing=1.0,
-               handletextpad=0.3)
-    y_main = usable[0][1]
-    quality = ("the mean within-dataset quality percentile over the 18 datasets (1 = best model on a dataset; "
-               "ROC-AUC for classification, expected-level Spearman ρ for regression)" if y_main == "quality_percentile"
-               else "the median stand-alone ROC-AUC over the classification datasets")
+        xmin, xmax = rows[x].min(), rows[x].max()
+        pad = max(.025, .09 * (xmax - xmin))
+        ax.set_xlim(xmin - pad, xmax + pad)
+        ax.set_ylim(-.12, 1.12)
+        ax.set_yticks([0, .25, .5, .75, 1])
+        ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+        ax.locator_params(axis="x", nbins=4)
+        for i, offset in ((0, -8), (-1, 8)):
+            row = rows.iloc[i]
+            if (rows[y] == row[y]).sum() != 1:
+                continue
+            ha = "left" if row[x] <= (xmin + xmax) / 2 else "right"
+            ax.annotate(short(row.provider), xy=(row[x], row[y]), xytext=(0, offset), textcoords="offset points",
+                        ha=ha, va="center", color=style.MEDIAN_COLOR, fontsize=7.5)
+    ylabel = "Mean quality percentile" if y == "quality_percentile" else "Median classification AUC"
+    grid[0, 0].set_ylabel(ylabel)
     yield fig, "decision_model_map", (
-        f"One point per decision model ({len(table)} models), coloured by architecture family (darker shades indicate larger "
-        f"models). Panels a–e relate {quality} to (a) the median over datasets of the mean "
-        "top probability on joint requests (A1); (b) the median share of distinct joint-request inputs whose top "
-        "answer equals the leave-one-out consensus (A1); (c) the equal-dataset mean excess total variation (TV) of "
-        "the three rewordings over unchanged replays on joint requests (A2); (d) the "
-        "equal-dataset mean Spearman correlation between the model's and the frozen encoders' pairwise distances "
-        "(A3, averaged over three encoders); (e) the verified parameter count (models without a verified count "
-        "omitted). (f) Mean top probability against the median top-label expected calibration error (ECE, ten "
-        "bins) over the nine classification datasets. Each panel prints Spearman ρ over its models with a "
-        "model-bootstrap 95% interval (2,000 resamples). The adjacent table identifies individual models."
+        f"Each point is a model. {ylabel} is compared with the median across datasets of the mean probability "
+        "of the top answer and the frequency of matching the top answer of the other models’ average distribution. "
+        "Labels identify unique extremes on the vertical axis. Each panel reports Spearman ρ and, where available, "
+        "a descriptive 95% interval obtained by resampling models."
     )

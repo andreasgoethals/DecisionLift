@@ -29,9 +29,9 @@ Use Python 3.12. This version has not been published to PyPI. Run `python -m pip
 
 The [MulTaBench collection](https://huggingface.co/collections/multabench/multabench-6ad47e4de18e12fe3931a551) publishes one dataset per repository. DecisionLift pins those files and verifies the study representation against the [partition index](decisionlift/suites/partitions/decisionlift-v1.parquet). Each dataset retains its original terms, listed alongside its [source](decisionlift/suites/redistribution/decisionlift-v1.json). The MIT licence covers the code.
 
-Open the checked-in [summary tables](results/decisionlift-v1/summaries/) or run `decisionlift report --site output/site` from the repository root and open `output/site/index.html`. The page works offline. Explore the data, compare decision behaviour, inspect predictive utility and relate the results to extraction cost. Filters change the view and preserve the protocol. Models with incomplete measurements or pending review remain visible without a utility rank.
+Open the checked-in [summary tables](results/decisionlift-v1/summaries/) or run `decisionlift report --site output/site` from the repository root and open `output/site/index.html`. The page works offline. Explore the data, compare decision behaviour, inspect predictive utility and relate the results to extraction cost. Filters change the view and preserve the protocol. Only complete, reviewed comparisons receive a rank. The model profiles show how much evidence supports each measure.
 
-The public Space embeds the reviewed summaries. You can explore and download scores without a Hub account. The separate [private Dataset](https://huggingface.co/datasets/AndreasG2001/DecisionLift) holds an internal snapshot, 18 prepared tables and 576 reusable feature blocks. With access, [download a single verified block](results/README.md#fetching-a-published-bundle). The original MulTaBench tables are independently available.
+The public Space embeds the reviewed summaries. You can explore and download scores without a Hub account. The [private Dataset](https://huggingface.co/datasets/AndreasG2001/DecisionLift) holds an internal snapshot, 18 prepared tables and 576 reusable feature blocks. With access, [download a single verified block](results/README.md#fetching-a-published-bundle). The original MulTaBench tables are independently available.
 
 ## Running and verifying a release
 
@@ -151,7 +151,9 @@ The signed Strands audit counted 4,909 of 16,876 original requests above the 0.0
 
 [Experiment 0](notebooks/general/0.ipynb) qualifies extraction and [A0](notebooks/A/A0.ipynb) qualifies the behavioural comparisons. [B0](notebooks/B/B0.ipynb) qualified all seven predictor runtimes after review of their contracts and 174 full-fold profiles on real data. Each reported Group B result still requires five verified outer folds.
 
-The compact release covers Group A. Group B prediction scores and full hosted Jev extraction are pending. The [study audit](notebooks/general/3_study_audit.ipynb) distinguishes saved folds from verified comparisons. The [synthesis](notebooks/general/4_synthesis.ipynb) uses verified exports. A fitted model only enters a comparison once its predictions and matching baseline pass the study checks.
+The [release](results/decisionlift-v1/) includes A1–A3, B1–B4 and the field comparisons from B6. The [study audit](notebooks/general/3_study_audit.ipynb) distinguishes saved folds from verified comparisons. The [synthesis](notebooks/general/4_synthesis.ipynb) uses verified exports. A fitted model only enters a comparison once its predictions and matching baseline pass the study checks.
+
+The B1 leaderboard covers 17 datasets shared by all four predictors. On Montgomery Salaries, the Causilo and TabPFN baselines already exceed 0.98 R². The study retains the raw changes but excludes those ratios. The 12 planned tests require all 18 datasets, so the comparisons remain descriptive.
 
 ## Sources and citation
 

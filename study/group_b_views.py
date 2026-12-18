@@ -306,14 +306,29 @@ def paired_gains(gains: pd.DataFrame, *, x, y, outcome="raw_gain") -> pd.DataFra
     return out.assign(x_representation=x, y_representation=y)
 
 
-def arm_widths(folds: pd.DataFrame, *, roster) -> pd.DataFrame:
-    """Added representation columns per dataset and arm (median over predictors and folds);
-    median-model rows take the median width over the roster."""
+def arm_widths(folds: pd.DataFrame, *, roster, incremental=False) -> pd.DataFrame:
+    """Total predictor width, or extra columns relative to the paired structured input.
+
+    Subtract widths on each fold before taking medians. Fold-specific reductions or
+    predictor differences otherwise turn a difference of medians into a false increment.
+    """
     data = folds[folds.metric.astype(str).eq("columns.representation")]
     if data.empty:
         return pd.DataFrame(columns=["dataset_id", "representation", "columns"])
     data = data.astype({c: object for c in data.columns if isinstance(data[c].dtype, pd.CategoricalDtype)})
     data = data.assign(representation=[group_b.representation(r) for r in data.to_dict("records")])
+    if incremental:
+        keys = ["dataset_id", "model_id", "outer_fold"]
+        keys += [k for k in ("split_id", "checkpoint_id", "pairing_identity", "n_train",
+                             "training_size", "draw") if k in data and data[k].notna().any()]
+        control = data.loc[data.representation.eq("baseline"), [*keys, "value"]].rename(
+            columns={"value": "baseline_width"})
+        if data.duplicated([*keys, "representation"]).any():
+            raise ValueError("Duplicate predictor width for one dataset, fold and input")
+        data = data.merge(control, on=keys, how="left", validate="many_to_one")
+        if not np.isfinite(data.baseline_width).all():
+            raise ValueError("Extra columns require a matching structured baseline width on every fold")
+        data["value"] = data.value - data.baseline_width
     widths = data.groupby(["dataset_id", "representation"], as_index=False).value.median()
     widths = widths.rename(columns={"value": "columns"})
     medians = []
@@ -330,7 +345,7 @@ def arm_widths(folds: pd.DataFrame, *, roster) -> pd.DataFrame:
 
 
 def compactness(gains: pd.DataFrame, widths: pd.DataFrame, representations, *, outcome="raw_gain"):
-    """Per dataset x arm: median gain over predictors against the number of added columns."""
+    """Per dataset and input, pair its median gain over predictors with the supplied width."""
     data = gains[gains.representation.isin(representations)]
     if data.empty or widths.empty:
         return pd.DataFrame()
@@ -366,35 +381,34 @@ def headroom_table(medians: pd.DataFrame, *, representation="decision/both/media
 DIAGNOSTICS = ("standalone_classification_auc", "standalone_regression_spearman", "calibration_ece", "consensus_distance", "stability_excess_tv")
 
 
-def model_usefulness_relations(gains: pd.DataFrame, diagnostics: pd.DataFrame, *, roster, mode="both",
-                               outcome="headroom_share", n_permutations=None, seed=None):
-    """Relate each provider's mean gain to its Group A diagnostics using Spearman correlations.
-
-    Average over the same datasets and paper predictors for each provider. Relative gains
-    use the intersection of datasets with measurable headroom across predictors.
-    """
+def _matched_model_panel(gains, roster, mode, outcome):
+    """Use the same eligible datasets and predictors for cost and behavioural comparisons."""
     data = decision_rows(gains)
-    data = data[data["mode"].eq(mode) & data.provider.isin(roster)]
-    if data.empty or diagnostics is None or diagnostics.empty:
-        return pd.DataFrame(), pd.DataFrame()
-    paper_models = _paper_predictors()
-
-    # The model-level association declares a common set of 18 datasets and paper predictors.
+    predictors = _paper_predictors()
     datasets = set(text_column_counts())
-    data = data[data.dataset_id.isin(datasets) & data.model_id.isin(paper_models)]
+    data = data[data["mode"].eq(mode) & data.provider.isin(roster)
+                & data.dataset_id.isin(datasets) & data.model_id.isin(predictors)]
     if data.duplicated(["provider", "model_id", "dataset_id"]).any():
         raise ValueError("Several usefulness scores for one decision model, predictor and dataset")
     if outcome == "headroom_share":
         datasets -= set(group_b.near_ceiling_controls(data).dataset_id)
-        data = data[data.dataset_id.isin(datasets)]
-    per_predictor = data.groupby(["provider", "model_id"], as_index=False).agg(
-        **{outcome: (outcome, "mean")}, datasets=(outcome, "count"))
-    per_predictor = per_predictor[per_predictor.datasets.eq(len(datasets))]
-    complete = per_predictor.groupby("provider").model_id.transform("nunique").eq(len(paper_models))
-    per_predictor = per_predictor[complete]
+    data = data[data.dataset_id.isin(datasets) & np.isfinite(data[outcome])]
+    complete = data.groupby("provider")[outcome].transform("count").eq(len(datasets) * len(predictors))
+    return data[complete]
+
+
+def model_usefulness_relations(gains: pd.DataFrame, diagnostics: pd.DataFrame, *, roster, mode="both",
+                               outcome="headroom_share", n_permutations=None, seed=None):
+    """Rank the models on common eligible datasets and compare with their Group A diagnostics."""
+    if gains.empty or diagnostics is None or diagnostics.empty:
+        return pd.DataFrame(), pd.DataFrame()
+    data = _matched_model_panel(gains, roster, mode, outcome)
+    if data.empty:
+        return pd.DataFrame(), pd.DataFrame()
+    per_predictor = data.groupby(["provider", "model_id"], as_index=False)[outcome].mean()
     usefulness = per_predictor.groupby("provider", as_index=False).agg(
         usefulness=(outcome, "mean"), low=(outcome, "min"), high=(outcome, "max"))
-    usefulness["eligible_datasets"] = len(datasets)
+    usefulness["eligible_datasets"] = data.dataset_id.nunique()
     keep = ["provider", *[c for c in DIAGNOSTICS if c in diagnostics]]
     table = usefulness.merge(diagnostics[keep], on="provider", how="left")
     from decisionlift.api import load_yaml
@@ -432,7 +446,7 @@ def column_refits(importance: pd.DataFrame, *, field_types: pd.DataFrame | None 
     return out
 
 
-#: Row cohort axes kept in B3 (novelty and prediction-shift cohorts are not part of B3).
+#: Row cohorts for the B6 analysis of within-dataset gains.
 COHORT_AXES = ("availability", "length", "baseline_entropy", "decision_confidence", "decision_agreement")
 
 
@@ -723,12 +737,15 @@ def headline_arms(present) -> list[str]:
 
 
 def dataset_arm_matrix(gains: pd.DataFrame, arms, *, outcome="headroom_share") -> pd.DataFrame:
-    """Per dataset x arm: the median over predictors (natives: their single value) of the
-    five-fold mean outcome, with the predictor range and count. Descriptive, no pooling."""
+    """Median over predictors with a defined outcome. Native systems contribute one score."""
     data = gains[gains.representation.isin(arms)]
     if data.empty:
         return pd.DataFrame()
-    return _spread(data, ["dataset_id", "representation"], outcome)
+    table = _spread(data, ["dataset_id", "representation"], outcome)
+    valid = data[np.isfinite(data[outcome])]
+    counts = valid.groupby(["dataset_id", "representation"], as_index=False).model_id.nunique()
+    table = table.drop(columns="predictors").merge(counts, on=["dataset_id", "representation"], how="left")
+    return table.rename(columns={"model_id": "predictors"}).fillna({"predictors": 0}).astype({"predictors": int})
 
 
 def wtl_over_predictors(gains: pd.DataFrame, arms, *, tie=group_b.TIE_TOLERANCE) -> pd.DataFrame:
@@ -923,7 +940,23 @@ def quality_cost_panel(ladder, b1, alternatives, native, *, extraction, roster):
     gains = b1["dataset_gains"]
     both = gains.loc[gains.representation.str.startswith("decision/both/")]
     single = group_b.summarize(both)
-    return pareto_points([ladder, single], costs)
+    points = pareto_points([ladder, single], costs)
+    if points.empty:
+        return points
+    # The published B1 score takes the predictor mean per eligible dataset.
+    # Do not silently substitute the descriptive median used for comparing input types.
+    matched = _matched_model_panel(gains, roster, "both", "headroom_share")
+    averages = matched.groupby(["representation", "dataset_id"]).headroom_share.mean()
+    individual = points.representation.str.startswith("decision/both/") & ~points.representation.str.endswith("/median")
+    points["utility"] = np.nan
+    points["eligible_datasets"] = np.nan
+    for arm, values in averages.groupby(level="representation"):
+        mask = points.representation.eq(arm)
+        points.loc[mask, "utility"] = float(values.mean())
+        points.loc[mask, "eligible_datasets"] = len(values)
+    missing = individual & points.utility.isna()
+    points.attrs["excluded_arms"] = sorted(set(points.attrs["excluded_arms"]) | set(points.loc[missing, "representation"]))
+    return points.loc[~missing].copy()
 
 
 def pareto_points(summaries, costs: pd.DataFrame) -> pd.DataFrame:

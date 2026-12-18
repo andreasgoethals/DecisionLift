@@ -257,3 +257,34 @@ def test_a0_replay_parity_keeps_undiagnosed_models_missing():
     gaps = group_a.a0_replay_gaps(parity, batches).set_index("provider")
     assert gaps.loc["glide", "batch_gap_pp"] == 0 and np.isnan(gaps.loc["kev", "batch_gap_pp"])
     _check(list(replay_parity.replay_parity_figure(gaps.reset_index(), 0.1)), ["replay_parity"])
+
+
+def test_a2_replay_adjusted_plot_keeps_negative_changes_and_interval_endpoints():
+    """An intervention can move probabilities less than an unchanged repeat."""
+    from study.notebook_views.stability import excess_change_figure
+
+    summary = pd.DataFrame([
+        {"provider": "kev", "mode": "joint", "factor": "wording", "mean": -.02,
+         "ci_low": -.04, "ci_high": .005, "datasets": 5}
+    ])
+    figure, _, _ = next(excess_change_figure(summary))
+    left, right = figure.axes[0].get_xlim()
+    assert left < -.04 and right > .005
+    plt.close(figure)
+
+
+def test_geometry_plot_weights_datasets_after_averaging_encoders():
+    """A dataset with fewer valid encoders still counts once in the study profile."""
+    from matplotlib.collections import PathCollection
+
+    from study.notebook_views.geometry import geometry_figures
+
+    rows = [
+        {"dataset": dataset, "field": "f", "encoder": encoder, "provider": "kev", "spearman": rho,
+         "null_mean": 0., "neighbour_overlap": .2, "chance_overlap": .1, "status": "measured"}
+        for dataset, encoder, rho in (("x", "a", .2), ("x", "b", .4), ("y", "a", .9))
+    ]
+    figure, _, _ = next(geometry_figures(pd.DataFrame(rows), pd.DataFrame(), n_boot=100))
+    marks = [item for item in figure.axes[0].collections if isinstance(item, PathCollection)]
+    assert marks[-1].get_offsets()[0, 0] == pytest.approx((.3 + .9) / 2)
+    plt.close(figure)

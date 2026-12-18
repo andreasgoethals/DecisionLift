@@ -431,7 +431,7 @@ def _check_release(suite, local: Path, *, tables_only: bool):
     if "resources_sha256" in release:
         from decisionlift.results.resources import bind
 
-        actual = bind(actual, release["resources_sha256"])
+        actual = bind(actual, release["resources_sha256"], includes_features=release["includes_features"])
     if actual != release:
         raise ValueError("Downloaded files do not match the declared release")
 

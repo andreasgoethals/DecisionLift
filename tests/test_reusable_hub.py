@@ -199,3 +199,182 @@ def test_space_file_picker_uses_only_bound_resource_links(study):
     resources._write(receipt, updated)
     with pytest.raises(ValueError, match="Unexpected resource path"):
         resources.download_index(folder, suite.name)
+
+
+@pytest.fixture
+def reviewed(study, tmp_path, monkeypatch):
+    from decisionlift.results.hub_tables import frame_fingerprint
+
+    suite, private, frame, *_ = study
+    folder = tmp_path / "selected"
+    folder.mkdir()
+    index = folder / "response-index.json"
+    shutil.copyfile(private / index.name, index)
+    doc = json.loads(index.read_bytes())
+    source = {"id": "sample", "name": "Sample", "source": "fixture", "revision": "table-1"}
+    sources = {"suite": suite.name, "suite_version": suite.version, "datasets": [source]}
+    resources._write(folder / "sources.json", sources)
+    snap = dict(suite=suite.name, suite_version=1, response_index_sha256=artifacts.sha256_file(index),
+                records=1, includes_features=False)
+    folds = json.loads((private / "prepared/sample/metadata.json").read_bytes())["outer_cv"]
+    entry = dict(source, multabench={"study_frame_sha256": frame_fingerprint(frame), "split_id": folds["split_id"]},
+                 asset_approvals={})
+    monkeypatch.setattr(distribution, "register", lambda s: {"sample": entry})
+
+    def approve(selection):
+        for row in selection.reviews(suite, doc, sources):
+            flags = (dict(prepared_table=True) if row["asset"] == "table" else
+                     dict(features=True, request_identifiers=True, model_terms=True))
+            entry["asset_approvals"][row["asset"]] = dict(
+                asset_sha256=row["asset_sha256"], reviewer="test reviewer", reviewed="2026-12-15",
+                terms="fixture terms", attribution="fixture citation", privacy=True, evidence="fixture review", **flags,
+            )
+
+    return suite, folder, doc, sources, snap, entry, approve
+
+
+@pytest.mark.parametrize("table,feature", [(True, False), (False, True), (True, True)])
+def test_only_independently_reviewed_assets_are_distributed(reviewed, tmp_path, table, feature):
+    import csv
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from decisionlift.results import hub_card, hub_catalogue, hub_layout
+
+    suite, root, doc, sources, snap, entry, approve = reviewed
+    choice = distribution.Selection(("sample",) if table else (), (("demo", "sample", "joint"),) if feature else ())
+    blocks = tmp_path / "stores"
+    with pytest.raises(ValueError, match="publication approval"):
+        resources.pack(suite, blocks, root, snap, selection=choice)
+    assert not (root / "prepared").exists() and not (root / "features").exists()
+    approve(choice)
+    # Unrequested numerical files need not be installed. The full response index remains usable.
+    for row in doc["artifacts"]:
+        if not feature or row["representation"] != "joint":
+            (blocks / row["folder"] / "features.parquet").unlink()
+    release = resources.pack(suite, blocks, root, snap, selection=choice)
+    resources._write(root / "release.json", release)
+    assert release["includes_features"] is feature
+    expected = {"prepared/sample/data.parquet", "prepared/sample/metadata.json"} if table else set()
+    if feature:
+        expected.add("features/demo/sample/joint.zip")
+    for name in hub_catalogue.TABLES:
+        pq.write_table(pa.table({"demo": [1]}), root / f"{name}.parquet")
+    guide = hub_card.guide(suite, root, release, repo="owner/toy", space_link="", private_assets=False, selection=choice)
+    assert "fixture terms" in guide and "fixture citation" in guide
+    assert ("features.csv" in guide) is feature
+    assert ("--features" in guide) is feature
+    assert ("--prepared" in guide) is table
+    front = resources.card(suite, "---\nconfigs:\n---\n", selection=choice)
+    assert ("config_name: sample" in front) is table
+    directory = hub_catalogue.build(suite, root, private_assets=False, selection=choice)
+    rows = list(csv.DictReader(directory["catalogue/datasets.csv"].decode().splitlines()))
+    assert bool(rows[0]["table"]) is table
+    assert ("catalogue/features.csv" in directory) is feature
+    if feature:
+        assert b"joint.zip" in directory["catalogue/features.csv"]
+        assert b"per_column.zip" not in directory["catalogue/features.csv"]
+    if table:
+        assert b"fixture review" not in (root / "prepared/sample/metadata.json").read_bytes()
+    hub_layout.arrange(root)
+    assert set(resources.download_index(root, suite.name, public_only=True)) == expected
+    assert set(resources.check(root, suite.name, selection=choice)[1]) == expected
+    resources.verify_selection(suite, root, choice, doc, sources)
+    with pytest.raises(ValueError, match="does not offer"):
+        resources.check(root, suite.name, selected=["features/demo/sample/per_column.zip"])
+    with pytest.raises(ValueError, match="manifest"):
+        resources.check(root, suite.name)
+    entry["asset_approvals"].clear()
+    with pytest.raises(ValueError, match="publication approval"):
+        resources.verify_selection(suite, root, choice, doc, sources)
+
+
+def test_one_model_revision_does_not_authorise_another(reviewed):
+    suite, _, doc, sources, _, entry, approve = reviewed
+    choice = distribution.Selection(("sample",), (("demo", "sample", "joint"),))
+    approve(choice)
+    joint = next(row for row in doc["artifacts"] if row["representation"] == "joint")
+    sibling = next(row for row in doc["artifacts"] if row["representation"] == "per_column")
+    sibling["revision"] = "changed"
+    choice.require_approved(suite, doc, sources)
+    for field in ("revision", "features_sha256", "requests_sha256", "identity_sha256"):
+        original = joint[field]
+        joint[field] = "changed"
+        assert [x["approved"] for x in choice.reviews(suite, doc, sources)] == [True, False]
+        joint[field] = original
+    for flag in ("request_identifiers", "model_terms", "features", "privacy"):
+        entry["asset_approvals"]["demo/joint"][flag] = False
+        with pytest.raises(ValueError, match="publication approval"):
+            choice.require_approved(suite, doc, sources)
+        entry["asset_approvals"]["demo/joint"][flag] = True
+    entry["multabench"]["study_frame_sha256"] = "changed"
+    assert [x["approved"] for x in choice.reviews(suite, doc, sources)] == [False, True]
+    sources["datasets"][0]["revision"] = "new source"
+    assert not any(x["approved"] for x in choice.reviews(suite, doc, sources))
+    with pytest.raises(ValueError, match="Duplicate"):
+        distribution.Selection(("sample", "sample"))
+    with pytest.raises(ValueError, match="joint or per_column"):
+        distribution.Selection(features=(("demo", "sample", "*"),))
+
+
+def test_changed_prepared_fold_fails_even_with_a_new_metadata_checksum(study):
+    suite, root, _, mirror, _ = study
+    path = root / "prepared/sample/metadata.json"
+    meta = json.loads(path.read_bytes())
+    folds = meta["outer_cv"]["test_fold_by_row"]
+    folds[0] = (folds[0] + 1) % 5
+    resources._write(path, meta)
+    with pytest.raises(ValueError, match="Incorrect prepared test folds"):
+        resources._read(path.parent, "sample", json.loads(
+            (root / "response-index.json").read_bytes())["dataset_sha256"]["sample"])
+    with pytest.raises(ValueError, match="private research history"):
+        resources.download_index(root, suite.name, public_only=True)
+
+
+@pytest.mark.parametrize("with_table", [False, True])
+def test_compact_publication_binds_selection_approvals_and_exact_payloads(reviewed, tmp_path, with_table):
+    from decisionlift.results import compact, hub_card, hub_catalogue, hub_layout, summaries
+
+    suite, folder, _, sources, _, entry, approve = reviewed
+    choice = (distribution.Selection(tables=("sample",)) if with_table else
+              distribution.Selection(features=(("demo", "sample", "joint"),)))
+    approve(choice)
+    bundle = tmp_path / "source" / suite.name
+    tables = bundle / "summaries"
+    tables.mkdir(parents=True)
+    sources.update(records=0, record_sha256={}, headline={"status": "confirmed"})
+    resources._write(tables / "sources.json", sources)
+    for name in summaries.TABLES:
+        frame = pd.DataFrame(columns=["evaluation", "component", "dataset", "sha256"])
+        frame.to_csv(tables / f"{name}.csv", index=False)
+        frame.to_parquet(tables / f"{name}.parquet", index=False)
+    artifacts.write_manifest(tables)
+    shutil.copyfile(folder / "response-index.json", bundle / "response-index.json")
+    snap = distribution.release_snapshot(suite, bundle, responses=False)
+    release_root = tmp_path / "public"
+    front = compact.pack(bundle, release_root)
+    release = resources.pack(suite, tmp_path / "stores", release_root, snap, selection=choice)
+    resources._write(release_root / "release.json", release)
+    guide = hub_card.guide(suite, release_root, release, repo="owner/toy", space_link="",
+                           private_assets=False, selection=choice)
+    (release_root / "README.md").write_text(resources.card(suite, front, selection=choice) + guide, encoding="utf-8")
+    hub_catalogue.write(suite, release_root, private_assets=False, selection=choice)
+    hub_layout.arrange(release_root)
+    expected = publishing.stage_review(release_root, release["snapshot_sha256"], False, suite, selection=choice)
+    paths = publishing._dataset_files(release_root, expected, suite, selection=choice)
+    assert ("features/demo/sample/joint.zip" in paths) is not with_table
+    assert "features/demo/sample/per_column.zip" not in paths
+    assert ("prepared/sample/data.parquet" in paths) is with_table
+    with pytest.raises(ValueError):
+        publishing._dataset_files(release_root, expected, suite)
+    with pytest.raises(ValueError):
+        publishing._dataset_files(release_root, expected, suite, private_assets=True)
+    approval = entry["asset_approvals"].pop("table" if with_table else "demo/joint")
+    with pytest.raises(ValueError, match="publication approval"):
+        publishing._dataset_files(release_root, expected, suite, selection=choice)
+    entry["asset_approvals"]["table" if with_table else "demo/joint"] = approval
+    payload = release_root / ("prepared/sample/data.parquet" if with_table else "features/demo/sample/joint.zip")
+    payload.write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="checksum"):
+        publishing._dataset_files(release_root, expected, suite, selection=choice)

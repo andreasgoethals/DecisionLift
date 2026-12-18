@@ -103,6 +103,23 @@ def multabench_dataset(dataset: str, *, data_dir=None, suite="decisionlift-v1") 
     return hub_tables.load(dataset, data_dir=data_dir, spec=suites.load(suite))
 
 
+def partition_index(dataset: str, *, suite: str = "decisionlift-v1"):
+    """Read the released row IDs and test folds offline. Frame attrs record the input and split identities."""
+    import pandas as pd
+
+    from decisionlift import suites
+    from decisionlift.results.hub_catalogue import partition_rows
+
+    spec = suites.load(suite)
+    if dataset not in spec.datasets:
+        raise ValueError(f"{dataset} is outside {suite}")
+    row = partition_rows(spec)[1][dataset]
+    folds = row.pop("test_fold_by_row")
+    result = pd.DataFrame({"test_fold": folds}, index=pd.Index([f"csv:{i}" for i in range(len(folds))], name="row_id"))
+    result.attrs["decisionlift"] = row
+    return result
+
+
 def released_dataset(dataset: str, *, suite: str = "decisionlift-v1", root: Path | None = None) -> LoadedDataset:
     """Open one verified, installed study table in its original row and column order."""
     from decisionlift.results import resources, store
@@ -164,7 +181,7 @@ __all__ = [
     "LabelTrainedEncoder", "Loaded", "LoadedDataset", "TaskMetadata", "NativeTextSystem", "OpenWeightDecisionModel", "Predictor", "Pricing", "Provenance", "RateLimits",
     "ReexecutableEvaluation", "ReexecutionUnavailable", "Resources", "ScoreRecord",
     "Platform", "atomic_output", "check_platform", "check_decision_model", "collect", "decision_routes", "discover", "load_features", "native_response",
-    "feature_inventory", "include", "multabench_dataset", "plan", "publish_evidence", "released_dataset", "released_features", "select", "verify", "verify_weights", "weight_inventory",
+    "feature_inventory", "include", "multabench_dataset", "partition_index", "plan", "publish_evidence", "released_dataset", "released_features", "select", "verify", "verify_weights", "weight_inventory",
     # Study-facing utilities.
     "analysis_entries", "canonical_json", "digest", "evidence_path", "file_lock", "file_sha256", "identity_view", "load_catalog",
     "load_config", "load_dataset", "load_yaml", "paths", "reviewed_acceptance", "run_identity",

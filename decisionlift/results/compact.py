@@ -59,6 +59,8 @@ def pack(bundle: Path, root: Path) -> str:
                 sections.append("  default: true")
             path = PATHS[name + ".parquet"]
             sections.extend(("  data_files:", "  - split: results", f"    path: {path}"))
+    if sections[-1] == "configs:":
+        sections.pop()
     return "\n".join([*sections, "---", ""])
 
 

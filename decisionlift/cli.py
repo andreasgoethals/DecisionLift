@@ -578,13 +578,31 @@ def _migrate(args) -> int:
     return 0
 
 
+def _asset_options(parser):
+    parser.add_argument("--table", action="append", metavar="DATASET",
+                        help="select one approved prepared table (repeatable)")
+    parser.add_argument("--feature", action="append", nargs=3, metavar=("MODEL", "DATASET", "VIEW"),
+                        help="select one approved joint or per_column block (repeatable)")
+
+
+def _asset_selection(args):
+    from decisionlift.results.distribution import Selection
+
+    tables, features = getattr(args, "table", None), getattr(args, "feature", None)
+    if tables or features:
+        return Selection(tuple(tables or ()), tuple(tuple(key) for key in features or ()))
+    return None
+
+
 def _rights(args):
     from decisionlift.results import distribution, store
 
     suite = suites.load(args.suite)
     index = json.loads(store.response_index_path(suite.name, Path(args.root)).read_bytes())
     sources = json.loads((store.summaries_dir(suite.name, Path(args.root)) / "sources.json").read_bytes())
-    print(json.dumps(list(distribution.review(suite, index, sources)), indent=2))
+    selection = _asset_selection(args)
+    rows = selection.reviews(suite, index, sources) if selection else distribution.review(suite, index, sources)
+    print(json.dumps(list(rows), indent=2))
     return 0
 
 
@@ -597,6 +615,9 @@ def _publish_hub(args) -> int:
     except ImportError as exc:
         raise SystemExit("Install huggingface_hub to publish a release") from exc
 
+    selection = _asset_selection(args)
+    if selection and (not args.public or not args.snapshot or args.private_assets):
+        raise SystemExit("Selected resources require --public and a reviewed --snapshot")
     if args.private_assets and (args.public or not args.snapshot):
         raise SystemExit("--private-assets requires a private --snapshot upload")
     from decisionlift.reporting.site import build
@@ -608,11 +629,12 @@ def _publish_hub(args) -> int:
         if args.snapshot:
             stage = Path(directory) / "checked"
             _stage_hub(Namespace(root=args.root, suite=suite.name, out=stage, compact=True, dataset_id=None,
-                                 responses=False, private_preview=False, private_assets=args.private_assets))
+                                 responses=False, private_preview=False, private_assets=args.private_assets,
+                                 table=getattr(args, "table", None), feature=getattr(args, "feature", None)))
             folder = stage / "dataset"
         _, deployed = publish(suite, api=HfApi(), build_site=build, dataset_parent=args.dataset_parent,
                               space_parent=args.space_parent, public=args.public, public_space=args.public_space,
-                              folder=folder, expected=args.snapshot, private_assets=args.private_assets)
+                              folder=folder, expected=args.snapshot, private_assets=args.private_assets, selection=selection)
     print(f"Verified Space revision {deployed}")
     return 0
 
@@ -639,19 +661,28 @@ def _stage_hub(args) -> int:
     out = Path(args.out).absolute()
     if out.exists() or out.is_symlink():
         raise SystemExit("Choose a new directory so separate releases cannot mix")
+    selection = _asset_selection(args)
+    if selection and (not args.compact or args.private_assets or args.responses or args.private_preview):
+        raise SystemExit("Use --table and --feature with --compact, separately from private or full exports")
     if args.private_assets and (not args.compact or args.dataset_id or args.responses or args.private_preview):
         raise SystemExit("Use --private-assets with --compact and the configured private destination")
     if args.compact and args.responses:
         raise SystemExit("--compact is limited to results. Use the directory layout for reviewed features.")
     if args.private_preview and not args.responses:
         raise SystemExit("--private-preview is for local feature verification with --responses")
-    if args.responses and not args.private_preview:
+    if selection or (args.responses and not args.private_preview):
         index = json.loads(store.response_index_path(suite.name, root).read_bytes())
         sources = json.loads((store.summaries_dir(suite.name, root) / "sources.json").read_bytes())
-        pending = [r for r in distribution.review(suite, index, sources) if not r["approved"]]
-        if pending:
-            raise SystemExit(f"Feature redistribution pending for {len(pending)} datasets. Run decisionlift rights. "
-                             "Omit --responses for compact results or use --private-preview for local testing only.")
+        if selection:
+            try:
+                selection.require_approved(suite, index, sources)
+            except ValueError as exc:
+                raise SystemExit(str(exc)) from None
+        else:
+            pending = [r for r in distribution.review(suite, index, sources) if not r["approved"]]
+            if pending:
+                raise SystemExit(f"Feature redistribution pending for {len(pending)} datasets. Run decisionlift rights. "
+                                 "Omit --responses for compact results or use --private-preview for local testing only.")
     hub = dict(suite.hub or {})
     if args.dataset_id:
         if not re.fullmatch(r"[a-zA-Z0-9][\w.-]*/[a-zA-Z0-9][\w.-]*", args.dataset_id):
@@ -671,7 +702,7 @@ def _stage_hub(args) -> int:
             from decisionlift.results import hub_catalogue
 
             sources = tables["_sources"]
-            rows = hub_catalogue.datasets(suite, sources, private_assets=args.private_assets)
+            rows = hub_catalogue.datasets(suite, sources, private_assets=args.private_assets, selection=selection)
             hub["source_reviews"] = hub_catalogue.source_reviews([{k: hub_catalogue._cell(v) for k, v in row.items()}
                                                                  for row in rows], sources)
         site.build(tables, release / "space", hub=hub)
@@ -679,12 +710,12 @@ def _stage_hub(args) -> int:
             from decisionlift.results import compact
 
             front = compact.pack(bundle, release / "dataset")
-            if args.private_assets:
+            if args.private_assets or selection:
                 from decisionlift.results import resources
 
                 snapshot = resources.pack(suite, store.artifacts_dir(suite.name, root) / "responses",
-                                          release / "dataset", snapshot)
-                front = resources.card(suite, front)
+                                          release / "dataset", snapshot, selection=selection)
+                front = resources.card(suite, front, selection=selection)
         else:
             front = "# PRIVATE PREVIEW · Do not distribute\n\n" if args.private_preview else ""
             layout = (f"- `{suite.name}/summaries/` contains CSV and Parquet tables, sources and checksums.\n"
@@ -699,8 +730,8 @@ def _stage_hub(args) -> int:
             from decisionlift.results import hub_card, hub_layout
 
             card_text = hub_card.guide(suite, release / "dataset", snapshot, repo=hub.get("dataset"),
-                                       space_link=link, private_assets=args.private_assets)
-            hub_catalogue.write(suite, release / "dataset", private_assets=args.private_assets)
+                                       space_link=link, private_assets=args.private_assets, selection=selection)
+            hub_catalogue.write(suite, release / "dataset", private_assets=args.private_assets, selection=selection)
             hub_layout.arrange(release / "dataset")
         else:
             card_text = (
@@ -716,7 +747,8 @@ def _stage_hub(args) -> int:
         if args.compact:
             from decisionlift.results.publishing import stage_review
 
-            review = stage_review(release / "dataset", snapshot["snapshot_sha256"], args.private_assets, suite)
+            review = stage_review(release / "dataset", snapshot["snapshot_sha256"], args.private_assets, suite,
+                                  selection=selection)
             (release / "review.json").write_text(json.dumps({
                 "snapshot_sha256": snapshot["snapshot_sha256"], "publication_sha256": review
             }, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -1048,6 +1080,7 @@ def parser() -> argparse.ArgumentParser:
     p.set_defaults(handler=_migrate)
     p = commands.add_parser("rights", help="show dataset-level review status for public feature sharing")
     p.add_argument("--suite", default=suites.DEFAULT)
+    _asset_options(p)
     p.set_defaults(handler=_rights)
     p = commands.add_parser("stage-inputs", help="prepare independently distributable MulTaBench-style folders locally")
     p.add_argument("--suite", default=suites.DEFAULT)
@@ -1062,6 +1095,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--private-assets", action="store_true", help="include prepared tables and features for private storage")
     p.add_argument("--private-preview", action="store_true", help="locally test unapproved features, never distribute")
     p.add_argument("--dataset-id", help="optional owner/name for Space metadata")
+    _asset_options(p)
     p.set_defaults(handler=_stage_hub)
     p = commands.add_parser("publish-hub", help="publish approved compact results and refresh the static Space")
     p.add_argument("--suite", default=suites.DEFAULT)
@@ -1073,6 +1107,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--private-assets", action="store_true", help="publish prepared data and features to a private personal Dataset")
     p.add_argument("--public", action="store_true", help="require both repositories to be public (default private)")
     p.add_argument("--public-space", action="store_true", help="require a public Space, omit private Dataset links")
+    _asset_options(p)
     p.set_defaults(handler=_publish_hub)
     p = commands.add_parser("fetch", help="download and verify a published result bundle (huggingface_hub)")
     p.add_argument("--suite", default=suites.DEFAULT)

@@ -1,20 +1,11 @@
-"""A1 figures at final A4 width: model profile, confidence map, answer preference, agreement.
-
-Every view uses distinct inputs (``unique_inputs`` weighting) of joint requests unless named
-otherwise. Per-column text fields are averaged within a dataset first, so each dataset counts
-once. Colour identifies a decision model's architecture family (`style.DECISION_FAMILY`), so
-model identity is never reduced to an anonymous grey dot. December 2026 revision: the three
-per-task agreement heatmaps became one matrix (classification below, regression above the
-diagonal); the per-dataset output-shape dot plots became one model x dataset map.
-"""
+"""A1 figures distinguish outcome alignment, answer distributions and peer agreement."""
 
 from __future__ import annotations
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.colors import Normalize, TwoSlopeNorm
-from matplotlib.lines import Line2D
+from matplotlib.colors import Normalize
 from matplotlib.patches import Rectangle
 from matplotlib.ticker import PercentFormatter
 
@@ -22,15 +13,13 @@ from decisionlift.reporting import layout, style
 from study.notebook_views.decision_diagnostics import (
     _models,
     annotated_map,
-    compact,
     data_order,
     dataset_columns,
+    distribution,
+    distribution_key,
     model_ticks,
+    row_guides,
 )
-
-TASKS = layout.TASK_LABELS
-MODE_LABELS = {"joint": "joint requests", "per_column": "per-column requests"}
-DOT_COLOR = "#7A8794"
 
 
 def per_dataset(table, mode, metrics, weighting="unique_inputs"):
@@ -69,128 +58,70 @@ def clustered_order(means: pd.DataFrame, names: list[str]) -> list[str]:
     return [names[i] for i in leaves_list(tree)]
 
 
-# ------------------------------------------------------------------ architecture-family markers
-# Kept for the synthesis model map (`model_map`), which marks families by shape.
-FAMILY_LABELS = {"decoder_pointer_head": "Decoder, pointer head", "decoder_lm_head": "Decoder, LM-head labels",
-                 "bidirectional_encoder": "Bidirectional backbone", "other": "Other backbone",
-                 "undisclosed": "Hosted, undisclosed", "not stated": "Not stated"}
-NOT_STATED_MARKER = "$?$"
-
-
-def family_marker(family):
-    """Architecture marker; a family no local source states is marked with a question mark."""
-    return style.ARCHITECTURE_MARKERS.get(family, NOT_STATED_MARKER)
-
-
-def _hollow(marker):
-    return marker not in ("x", NOT_STATED_MARKER)
-
-
-def family_handles(families, **kwargs):
-    return [Line2D([], [], ls="none", marker=family_marker(f), ms=4, color=style.PREDICTOR_INK,
-                   mfc="none" if _hollow(family_marker(f)) else style.PREDICTOR_INK,
-                   label=FAMILY_LABELS.get(f, f), **kwargs) for f in dict.fromkeys(families)]
-
-
-def _family_legend(fig, providers, extra=(), ncol=4):
-    handles = style.family_handles(providers) + list(extra)
-    fig.legend(handles=handles, loc="outside lower center", ncol=ncol, frameon=False, fontsize=7,
-               columnspacing=1.1, handletextpad=0.3)
-
-
-# ------------------------------------------------------------------ 1. Model profile strip
-
-#: A1 profile panels: (metric, x label, fixed x-limits, dotted reference line).
-PROFILE_PANELS = (
-    ("mean_normalized_entropy", "Normalized entropy\n(0 certain, 1 uniform)", (0, 1), None),
-    ("consensus_agreement", "Same top answer\nas consensus", (0, 1), None),
-    ("classification_auc", "ROC-AUC\n(classification)", None, 0.5),
-    ("overconfidence", "Confidence −\naccuracy (classif.)", None, 0.0),
-    ("regression_spearman", "Spearman ρ\n(regression)", None, 0.0),
-)
-PANEL_NAMES = {"mean_normalized_entropy": "Uncertainty", "consensus_agreement": "Typicality",
-               "classification_auc": "Discrimination", "overconfidence": "Calibration",
-               "regression_spearman": "Regression rank"}
-#: Rows of every A1 figure follow this metric's median over datasets (highest first).
 ORDER_METRIC = "classification_auc"
 
 
 def profile_order(values, roster=None):
-    """A1 model order: median classification ROC-AUC over the nine datasets, highest first."""
+    """Median ROC AUC over classification datasets, highest first."""
     return data_order(values, ORDER_METRIC, roster=roster or _models(values.provider))
 
 
-def model_profile_strip(values: pd.DataFrame, properties: pd.DataFrame | None = None, *, order=None):
-    """A1 summary: one row per decision model, one panel per behaviour, one dot per dataset.
+def _spread_panels(values, names, definitions, title):
+    """One range per model. The range describes differences between datasets."""
+    panels = [p for p in definitions if values.loc[values.metric.eq(p[0]), "value"].notna().any()]
+    if not panels or not names:
+        return None
+    fig, axes = plt.subplots(1, len(panels), sharey=True, squeeze=False,
+                             figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.65 + 0.18 * len(names))))
+    fig.suptitle(title, x=0.01, ha="left", fontweight="semibold")
+    for ax, (metric, head, xlabel, limits, reference) in zip(axes[0], panels, strict=True):
+        frame = values.loc[values.metric.eq(metric)].dropna(subset=["value"])
+        row_guides(ax, len(names))
+        for i, provider in enumerate(names):
+            distribution(ax, i, frame.loc[frame.provider.eq(provider), "value"])
+        lo, hi = limits
+        lo, hi = min(lo, frame.value.min()), max(hi, frame.value.max())
+        pad = (hi - lo) * 0.05
+        ax.set_xlim(lo - pad, hi + pad)
+        if reference is not None:
+            ax.axvline(reference, color=style.WINDOW_COLOR, ls="--", lw=1, zorder=1)
+        if metric == "overconfidence":
+            ax.xaxis.set_major_formatter(lambda v, _: f"{100 * v:.0f}")
+        elif metric == "binary_p_positive":
+            ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+        ax.set_title(f"{head}\n{frame.dataset_id.nunique()} datasets", fontsize=8)
+        ax.set_xlabel(xlabel)
+        ax.tick_params(axis="x", labelsize=7.5)
+        ax.locator_params(axis="x", nbins=5)
+    model_ticks(axes[0, 0], names)
+    fig.legend(handles=distribution_key("datasets"), loc="outside lower center", ncol=3, fontsize=8)
+    return fig
 
-    ``values`` is `group_a.a1_profile_values` (or `a1_dataset_values`; absent metrics drop
-    their panel). ``properties`` is accepted for compatibility; families come from `style`.
-    """
+
+def model_profile_strip(values: pd.DataFrame, properties: pd.DataFrame | None = None, *, order=None):
+    """Compare evidence from text with known labels, keeping the task scales separate."""
     if values.empty:
         return
-    providers = [p for p in (order or profile_order(values)) if p in set(values.provider)]
-    panels = [p for p in PROFILE_PANELS if values.metric.eq(p[0]).any()]
-    counts = {m: values[values.metric.eq(m)].dataset_id.nunique() for m, *_ in panels}
-    height = min(style.MAX_HEIGHT, 1.65 + 0.17 * len(providers))
-    fig, axes = plt.subplots(1, len(panels), sharey=True, figsize=(style.WIDTH_FULL, height), squeeze=False)
-    axes = axes[0]
-    for k, (ax, (metric, xlabel, limits, reference)) in enumerate(zip(axes, panels)):
-        frame = values[values.metric.eq(metric)]
-        for i, provider in enumerate(providers):
-            v = frame.loc[frame.provider.eq(provider), "value"].dropna().to_numpy(float)
-            if not len(v):
-                continue
-            jitter = np.linspace(-0.24, 0.24, len(v)) if len(v) > 1 else np.zeros(1)
-            ax.scatter(v, i + jitter, s=7, color=style.decision_color(provider), alpha=0.65, linewidths=0, zorder=2)
-            ax.plot([np.median(v)] * 2, [i - 0.38, i + 0.38], color=style.MEDIAN_COLOR, lw=1.7, zorder=3,
-                    solid_capstyle="butt")
-        if limits:
-            # Leave room for markers at exact agreement or maximum entropy.
-            ax.set_xlim(limits[0] - 0.03, limits[1] + 0.03)
-        elif not frame.empty:
-            low, high = np.nanmin(frame.value), np.nanmax(frame.value)
-            pad = 0.04 * (high - low)
-            ax.set_xlim(min(low - pad, reference - pad), max(high + pad, reference + pad))
-        if reference is not None:
-            ax.axvline(reference, color=style.WINDOW_COLOR, lw=0.7, ls=":", zorder=1)
-        ax.set_title(f"{'abcde'[k]}  {PANEL_NAMES[metric]}\n    N = {counts[metric]}", fontsize=7.5)
-        ax.set_xlabel(xlabel, fontsize=7)
-        ax.tick_params(axis="x", labelsize=7)
-        layout.light_grid(ax)
-    model_ticks(axes[0], providers)
-    axes[0].set_ylim(len(providers) - 0.5, -0.5)
-    for ax in axes[1:]:
-        ax.tick_params(axis="y", length=0)
-    extra = [Line2D([], [], ls="none", marker="o", ms=3, color=DOT_COLOR, label="One dataset (model's colour)"),
-             Line2D([], [], color=style.MEDIAN_COLOR, lw=1.7, label="Median over datasets")]
-    _family_legend(fig, providers, extra, ncol=4)
-    letters = {m: "abcde"[k] for k, (m, *_) in enumerate(panels)}
-    parts = {
-        "mean_normalized_entropy": "Shannon entropy of the answer distribution divided by the log of the number of "
-                                   "options (regression: nine ordered evidence levels), mean over distinct inputs",
-        "consensus_agreement": "share of distinct inputs whose most probable answer equals that of the leave-one-out "
-                               "consensus (equal-weight mean distribution of all other models; ties abstain)",
-        "classification_auc": "stand-alone ROC-AUC (binary) or macro one-vs-rest ROC-AUC (multiclass) of the stored "
-                               "probabilities on the nine classification datasets (dotted line 0.5)",
-        "overconfidence": "mean top-label confidence minus the share of rows whose most probable class is the target, "
-                          "on the classification datasets (positive = over-confident; dotted line 0)",
-        "regression_spearman": "Spearman correlation between the expected evidence level and the target on the nine "
-                               "regression datasets (dotted line 0; rank only)",
-    }
-    yield fig, "model_profile_strip", (
-        f"Profile of {len(providers)} decision models on joint requests. Rows are models, ordered by their median "
-        "ROC-AUC over the classification datasets and labelled in their architecture-family colour; each dot is one "
-        "dataset and the dark bar the median over datasets; N is the number of datasets per panel. "
-        + "; ".join(f"({letters[m]}) {parts[m]}" for m, *_ in panels) + ". Nothing is fitted or recalibrated; "
-        "classification and regression quality are never pooled, and labels serve this description only."
-    )
-
-
-# ------------------------------------------------------------------ 2. Confidence map
+    names = [p for p in (order or profile_order(values)) if p in set(values.provider)]
+    panels = [
+        ("classification_auc", "Class separation", "ROC AUC", (0.45, 1), 0.5),
+        ("regression_spearman", "Outcome ordering", "Spearman ρ", (-0.1, 1), 0),
+        ("overconfidence", "Confidence gap", "Confidence − accuracy (pp)", (-0.25, 0.25), 0),
+    ]
+    fig = _spread_panels(values, names, panels, "What can a decision model infer from text alone?")
+    if fig is not None:
+        yield fig, "model_profile_strip", (
+            "Each row summarises one model’s answers with all text fields together. "
+            "ROC AUC measures class separation, using macro one-vs-rest AUC for multiclass tasks. "
+            "Spearman ρ compares expected evidence levels with regression outcomes. "
+            "The confidence gap compares mean top probability with classification accuracy in percentage points. "
+            "Dashed lines mark chance ordering, zero correlation and zero gap, respectively. "
+            "Each dataset contributes once. Bars show the middle half when at least four values are available."
+        )
 
 
 def confidence_map(shape: pd.DataFrame, order=None):
-    """Normalized entropy per model and dataset (joint), and the joint - per-column shift per model."""
+    """Entropy by dataset, with a matched comparison to asking about each field separately."""
     joint = per_dataset(shape, "joint", ["mean_normalized_entropy"])
     if joint.empty:
         return
@@ -199,107 +130,59 @@ def confidence_map(shape: pd.DataFrame, order=None):
     matrix = joint.pivot(index="provider", columns="dataset", values="mean_normalized_entropy").reindex(
         index=names, columns=datasets)
     column = per_dataset(shape, "per_column", ["mean_normalized_entropy"])
-    has_shift = not column.empty
-    ratios = [len(datasets), 5.0] if has_shift else [1]
-    fig, axes = plt.subplots(1, len(ratios), figsize=(style.WIDTH_FULL, style.MAX_HEIGHT), sharey=True,
+    shift = (joint.set_index(["dataset_id", "provider"]).mean_normalized_entropy
+             - column.set_index(["dataset_id", "provider"]).mean_normalized_entropy).dropna().rename("value")
+    ratios = [3, 1] if not shift.empty else [1]
+    fig, axes = plt.subplots(1, len(ratios), figsize=style.SYNTH_MAP_SIZE, sharey=True,
                              gridspec_kw={"width_ratios": ratios}, squeeze=False)
-    axes = axes[0]
-    ax = axes[0]
-    image = annotated_map(ax, matrix.to_numpy(float), cmap=style.A_ENTROPY_CMAP, norm=Normalize(0, 1),
-                          fmt=lambda v: compact(v), fontsize=6.6)
+    ax = axes[0, 0]
+    image = ax.imshow(matrix.to_numpy(float), cmap=style.A_ENTROPY_CMAP, norm=Normalize(0, 1),
+                      interpolation="nearest", aspect="auto")
     dataset_columns(ax, datasets, tasks)
     model_ticks(ax, names)
-    ax.set_title("a  Normalized entropy of joint-request answers", fontsize=8.5)
-    bar = fig.colorbar(image, ax=axes.tolist(), orientation="horizontal", location="top", shrink=0.35,
-                       aspect=30, pad=0.01, anchor=(0.0, 0.0))
-    bar.set_label("Normalized entropy (0 = all mass on one answer, 1 = uniform)", fontsize=7)
-    bar.ax.tick_params(labelsize=7)
-    if has_shift:
-        shift = (joint.set_index(["dataset", "provider"]).mean_normalized_entropy
-                 - column.set_index(["dataset", "provider"]).mean_normalized_entropy).dropna().rename("value")
+    ax.set_title("How concentrated are answers to the full text?")
+    bar = fig.colorbar(image, ax=ax, orientation="horizontal", location="top", shrink=0.87, aspect=32)
+    bar.set_ticks([0, .5, 1], labels=["Certain · 0", "Entropy · 0.5", "Uniform · 1"], fontsize=8)
+    bar.outline.set_visible(False)
+    caption = ("Each cell shows mean normalised entropy across distinct texts in a dataset. "
+               "Darker cells indicate more concentrated answers. An answer can be concentrated and wrong.")
+    if not shift.empty:
+        sx = axes[0, 1]
+        row_guides(sx, len(names))
         shift = shift.reset_index()
-        sx = axes[1]
         for i, provider in enumerate(names):
-            v = shift.loc[shift.provider.eq(provider), "value"].to_numpy(float)
-            if not len(v):
-                continue
-            sx.scatter(v, i + np.linspace(-0.25, 0.25, len(v)), s=5, color=style.decision_color(provider),
-                       alpha=0.65, linewidths=0, zorder=2)
-            sx.plot([np.median(v)] * 2, [i - 0.38, i + 0.38], color=style.MEDIAN_COLOR, lw=1.6, zorder=3)
-        sx.axvline(0, color=style.MEDIAN_COLOR, lw=0.7, zorder=1)
-        bound = max(0.1, np.ceil(np.nanmax(np.abs(shift.value)) * 10) / 10)
-        sx.set_xlim(-bound, bound)
-        sx.set_title("b  Joint − per-col.", fontsize=8.5)
-        sx.set_xlabel("Δ normalized entropy\n(< 0: joint more certain)", fontsize=7)
-        sx.set_xticks([-bound, 0, bound], [compact(-bound, 1), "0", compact(bound, 1)])
-        sx.tick_params(axis="x", labelsize=7)
-        sx.tick_params(axis="y", length=0)
-        layout.light_grid(sx)
-        for spine in ("left",):
-            sx.spines[spine].set_visible(False)
-    ax.set_ylim(len(names) - 0.5, -0.5)
-    yield fig, "confidence_map", (
-        "(a) Mean normalized entropy (Shannon entropy over the log of the number of options; regression: the nine "
-        "ordered evidence levels) of each decision model's answers on joint requests, over each dataset's distinct "
-        "inputs. Rows are models (order as in the model profile; name colour = architecture family); columns are "
-        "datasets grouped into binary, multiclass and regression (name colour = task). Darker cells are more "
-        "concentrated answers. (b) Per model, the joint minus the per-column value per dataset (dots; per-column "
-        "text fields averaged with equal weight within a dataset) and the median over datasets (bar). "
-        "Concentration is not calibration or accuracy."
-    )
-
-
-# ------------------------------------------------------------------ 3. Answer preference
-
-PREFERENCE_PANELS = (
-    ("binary_p_positive", "a  Binary", style.A_PREFERENCE_CMAP, "Median\nP(positive)"),
-    ("regression_level", "b  Regression: lean", style.A_PREFERENCE_CMAP, "Median expected level (−4 … +4)"),
-    ("regression_spread", "c  Regression: spread", style.A_SPREAD_CMAP, "Mean SD over the nine levels"),
-)
+            distribution(sx, i, shift.loc[shift.provider.eq(provider), "value"])
+        sx.axvline(0, color=style.MEDIAN_COLOR, lw=0.7)
+        bound = max(0.1, np.ceil(np.max(np.abs(shift.value)) * 10) / 10)
+        sx.set_xlim(-1.06 * bound, 1.06 * bound)
+        sx.set_title("Change in entropy", fontsize=8.5)
+        sx.set_xlabel("Joint − separate")
+        sx.set_xticks([-bound, 0, bound])
+        fig.legend(handles=distribution_key("datasets"), loc="outside lower center", ncol=3)
+        caption += (" The right panel subtracts the mean entropy across separate field requests from the joint "
+                    "entropy on each dataset. A negative change means the joint answer is more concentrated.")
+    yield fig, "confidence_map", caption
 
 
 def answer_preference_figure(preference: pd.DataFrame, order=None):
-    """Where does each model put its answers? Binary lean, regression level and its spread."""
+    """Describe the distribution of answers independently of labels."""
     if preference.empty:
         return
-    panels = [p for p in PREFERENCE_PANELS if preference.metric.eq(p[0]).any()]
     names = [p for p in (order or _models(preference.provider)) if p in set(preference.provider)]
-    widths = [preference[preference.metric.eq(m)].dataset.nunique() for m, *_ in panels]
-    fig, axes = plt.subplots(1, len(panels), figsize=(style.WIDTH_FULL, style.MAX_HEIGHT), sharey=True,
-                             gridspec_kw={"width_ratios": widths}, squeeze=False)
-    axes = axes[0]
-    for ax, (metric, title, cmap, label) in zip(axes, panels):
-        frame = preference[preference.metric.eq(metric)]
-        datasets = sorted(frame.dataset.unique())
-        values = frame.pivot(index="provider", columns="dataset", values="value").reindex(index=names, columns=datasets)
-        array = values.to_numpy(float)
-        if metric == "binary_p_positive":
-            norm, fmt = TwoSlopeNorm(0.5, 0, 1), compact
-        elif metric == "regression_level":
-            bound = max(1.0, np.ceil(np.nanmax(np.abs(array)) * 2) / 2)
-            norm, fmt = TwoSlopeNorm(0, -bound, bound), lambda v: compact(v, 1)
-        else:
-            norm, fmt = Normalize(0, max(1.0, np.ceil(np.nanmax(array) * 2) / 2)), lambda v: compact(v, 1)
-        image = annotated_map(ax, array, cmap=cmap, norm=norm, fmt=fmt, fontsize=6.6)
-        task = frame.task.iloc[0]
-        dataset_columns(ax, datasets, [task] * len(datasets), rules=False)
-        ax.set_title(title, fontsize=8)
-        bar = fig.colorbar(image, ax=ax, orientation="horizontal", location="top", shrink=0.8, aspect=18, pad=0.01)
-        bar.set_label(label, fontsize=6.8)
-        bar.ax.tick_params(labelsize=6.5)
-    model_ticks(axes[0], names)
-    axes[0].set_ylim(len(names) - 0.5, -0.5)
-    yield fig, "answer_preference", (
-        "Which answers each decision model favours on joint requests, per dataset (columns) and model (rows; order as "
-        "in the model profile, name colour = architecture family), over each dataset's distinct inputs. "
-        "(a) Median probability of the positive class on the binary datasets (brown below 0.5, green above). "
-        "(b) Median expected evidence level on the regression datasets (−4 to +4; brown below the neutral level 0, "
-        "green above). (c) Mean within-input standard deviation of the level under the model's probabilities "
-        "(0 = all mass on one level). Levels describe evidence direction, not bins of the target; no label is used."
-    )
-
-
-# ------------------------------------------------------------------ 4. Pairwise agreement
+    panels = [
+        ("binary_p_positive", "Positive class", "Median probability", (0, 1), 0.5),
+        ("regression_level", "Evidence level", "Median expected level", (-2, 2), 0),
+        ("regression_spread", "Uncertainty", "Mean spread in levels", (0, 2.5), None),
+    ]
+    fig = _spread_panels(preference, names, panels, "Which answers do models favour?")
+    if fig is not None:
+        yield fig, "answer_preference", (
+            "The binary panel uses each dataset’s median probability for the positive class. "
+            "For regression, an answer assigns probabilities to levels from −4 to +4. "
+            "The middle panel uses the median expected level, the right panel the mean standard deviation "
+            "within each distribution. Dashed lines mark equal binary probabilities and a neutral level. "
+            "Each distinct joint request counts once within a dataset. The middle half is shown for four or more datasets."
+        )
 
 
 def agreement_figure(matrices: dict, order=None):
@@ -323,32 +206,24 @@ def agreement_figure(matrices: dict, order=None):
         values[np.triu_indices(len(names), 1)] = upper[np.triu_indices(len(names), 1)]
     fig, ax = plt.subplots(figsize=(style.WIDTH_FULL, style.MAX_HEIGHT))
     image = annotated_map(ax, values, cmap=style.AGREEMENT_CMAP, norm=Normalize(0, 1),
-                          fmt=lambda v: f"{100 * v:.0f}", fontsize=6.6)
+                          fmt=lambda v: f"{100 * v:.0f}")
     ax.set_aspect("equal")
     n = len(names)
     for k in range(n):
-        ax.add_patch(Rectangle((k - .5, k - .5), 1, 1, color=style.decision_color(names[k]), linewidth=0))
+        ax.add_patch(Rectangle((k - .5, k - .5), 1, 1, color=style.FAINT_COLOR, linewidth=0))
     model_ticks(ax, names)
     model_ticks(ax, names, axis="x", rotation=45)
     counts = {family: d for family, (_, d) in matrices.items()}
-    if "regression" in matrices:
-        ax.text(n - 0.6, -0.9, f"Above the diagonal: regression, same modal level · {counts['regression']} datasets", ha="right", va="bottom",
-                fontsize=7.5, color=style.TASK_COLORS["regression"], fontweight="semibold")
-    bar = fig.colorbar(image, ax=ax, shrink=0.55, pad=0.02, format=PercentFormatter(1))
-    bar.set_label("Inputs with the same top answer", fontsize=7.5)
-    bar.ax.tick_params(labelsize=7)
+    ax.set_title(f"Above diagonal   ·   Same regression level  ({counts.get('regression', 0)} datasets)", fontsize=8.5)
+    bar = fig.colorbar(image, ax=ax, shrink=0.6, pad=0.025, format=PercentFormatter(1))
+    bar.set_label("Same top answer (%)")
+    bar.ax.tick_params(labelsize=8)
     ax.set_xlim(-0.5, n - 0.5)
     ax.set_ylim(n - 0.5, -0.5)
-    ax.set_xlabel(f"Below the diagonal: classification, same most probable class · "
-                  f"{counts.get('classification', 0)} datasets", fontsize=7.5,
-                  color=style.TASK_COLORS["multiclass_classification"])
+    ax.set_xlabel(f"Below diagonal   ·   Same class  ({counts.get('classification', 0)} datasets)", fontsize=8.5)
     yield fig, "pairwise_agreement_joint", (
-        "Pairwise agreement between decision models on identical joint requests: percentage of distinct inputs on "
-        "which both models give the same most probable answer, averaged with equal weight over datasets (each "
-        "dataset counts every input both models received once). Below the diagonal: the nine classification "
-        "datasets (binary and multiclass; same most probable class). Above the diagonal: the nine regression "
-        "datasets (same modal evidence level of nine). An exact tie for the top answer in either model abstains. "
-        "Models are ordered by average-linkage hierarchical clustering of one minus the mean of the two agreements "
-        "(optimal leaf order); the diagonal and the name colours mark architecture families. Agreement is not "
-        "accuracy; distances between probability vectors are in the pairwise table."
+        "Cells show the percentage of distinct joint requests where two models choose the same class "
+        "(lower triangle) or the same most likely evidence level (upper triangle). "
+        "Ties abstain. Each dataset counts equally. Average-linkage clustering places models with "
+        "similar answers together using the mean of the two agreements. Agreement can reflect shared errors."
     )

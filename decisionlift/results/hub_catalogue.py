@@ -36,9 +36,9 @@ def _cell(value):
     return value
 
 
-def _csv(rows):
+def _csv(rows, *, fields=None):
     out = io.StringIO(newline="")
-    writer = csv.DictWriter(out, fieldnames=list(rows[0]), lineterminator="\n")
+    writer = csv.DictWriter(out, fieldnames=fields or list(rows[0]), lineterminator="\n")
     writer.writeheader()
     for row in rows:
         # Keep spreadsheet applications from executing a third-party label as a formula.
@@ -46,7 +46,7 @@ def _csv(rows):
     return out.getvalue().encode("utf-8")
 
 
-def datasets(suite, sources, *, private_assets):
+def datasets(suite, sources, *, private_assets, selection=None):
     policy = distribution.register(suite)
     inputs = {item["id"]: item for item in sources["datasets"]}
     if len(inputs) != len(sources["datasets"]) or set(inputs) != set(suite.datasets):
@@ -61,10 +61,11 @@ def datasets(suite, sources, *, private_assets):
         intermediate = review.get("intermediate", {})
         mirror = (f"https://huggingface.co/datasets/{ref['repo']}/tree/{ref['revision']}"
                   if ref.get("repo") and ref.get("revision") else "")
+        prepared = private_assets or (selection and key in selection.tables)
         yield {
             "dataset": key, "name": src["name"],
-            "table": f"prepared/{key}/data.parquet" if private_assets else "",
-            "metadata": f"prepared/{key}/metadata.json" if private_assets else "",
+            "table": f"prepared/{key}/data.parquet" if prepared else "",
+            "metadata": f"prepared/{key}/metadata.json" if prepared else "",
             "study_input": src["source"], "revision": src["revision"],
             "upstream_reference": mirror, "original_source": review.get("origin", src["source"]),
             "intermediate_data": intermediate.get("dataset", ""),
@@ -116,16 +117,37 @@ def partitions(suite):
     return Path(__file__).parents[1] / "suites" / "partitions" / (suite.name + ".parquet")
 
 
-def paths(private_assets, suite=None):
+def partition_rows(suite):
+    """Check all assignments, including their order, independently of any original observations."""
+    import pyarrow as pa
+
+    raw = partitions(suite).read_bytes()
+    if artifacts.sha256_bytes(raw) != distribution.policy(suite)["partitions_sha256"]:
+        raise ValueError("Fold catalogue checksum differs from the release")
+    rules = distribution.register(suite)
+    rows = pq.read_table(pa.BufferReader(raw)).to_pylist()
+    if len(rows) != len(suite.datasets) or {r["dataset"] for r in rows} != set(suite.datasets):
+        raise ValueError("Fold catalogue differs from the suite")
+    for row in rows:
+        ref = rules[row["dataset"]]["multabench"]
+        if (row["split_id"] != ref["split_id"] or row["ordered_values_sha256"] != ref["study_frame_sha256"]
+                or row["rows"] != ref["rows"] or len(row["test_fold_by_row"]) != row["rows"]
+                or row["row_id"] != "csv:<zero-based row position>"
+                or set(row["test_fold_by_row"]) != set(range(5))):
+            raise ValueError("Fold catalogue differs from the dataset revision")
+    return raw, {row["dataset"]: row for row in rows}
+
+
+def paths(private_assets, suite=None, selection=None):
     names = {"catalogue/results.csv", "catalogue/datasets.csv"}
-    if private_assets:
+    if private_assets or (selection and selection.features):
         names.add("catalogue/features.csv")
     if suite is not None and partitions(suite).is_file():
         names.add("catalogue/partitions.parquet")
     return names
 
 
-def build(suite, folder: Path, *, private_assets):
+def build(suite, folder: Path, *, private_assets, selection=None):
     """Derive links only from a matching source inventory and actual staged resources."""
     locations = hub_layout.PATHS if hub_layout.organised(folder) else {}
 
@@ -147,39 +169,34 @@ def build(suite, folder: Path, *, private_assets):
             "parquet": hub_layout.PATHS[name], "csv": hub_layout.PATHS.get(f"{key}.csv", ""),
         })
     files = {
-        "catalogue/results.csv": _csv(result_rows),
-        "catalogue/datasets.csv": _csv(list(datasets(suite, sources, private_assets=private_assets))),
+        "catalogue/results.csv": _csv(result_rows, fields=("section", "table", "description", "rows", "parquet", "csv")),
+        "catalogue/datasets.csv": _csv(list(datasets(suite, sources, private_assets=private_assets, selection=selection))),
     }
     assignment = partitions(suite)
-    if assignment.is_file():
-        rules = distribution.register(suite)
-        rows = pq.read_table(assignment).to_pylist()
-        if len(rows) != len(suite.datasets) or {r["dataset"] for r in rows} != set(suite.datasets):
-            raise ValueError("Fold catalogue differs from the suite")
-        for row in rows:
-            ref = rules[row["dataset"]]["multabench"]
-            if (row["split_id"] != ref["split_id"] or row["ordered_values_sha256"] != ref["study_frame_sha256"]
-                    or row["rows"] != ref["rows"] or len(row["test_fold_by_row"]) != row["rows"]):
-                raise ValueError("Fold catalogue differs from the dataset revision")
-        files["catalogue/partitions.parquet"] = assignment.read_bytes()
-    if private_assets:
+    if assignment.is_file() or distribution.policy(suite).get("partitions_sha256"):
+        files["catalogue/partitions.parquet"] = partition_rows(suite)[0]
+    if private_assets or (selection and selection.features):
         inventory = json.loads(member("response-index.json").read_bytes())
         hashes = json.loads(member(resources.INDEX).read_bytes())["files"]
         rows = []
         for block in sorted(inventory["artifacts"], key=lambda b: (b["dataset"], b["component"], b["representation"])):
-            path = resources.feature_path(block["component"], block["dataset"], block["representation"])
+            key = block["component"], block["dataset"], block["representation"]
+            if selection and key not in selection.features:
+                continue
+            path = resources.feature_path(*key)
             rows.append({"dataset": block["dataset"], "model": block["component"],
                          "revision": block["revision"], "view": block["representation"],
                          "rows": block["rows"], "path": path, "sha256": hashes[path]})
         selected = {row["path"] for row in rows}
-        if len(selected) != len(rows) or selected != {p for p in hashes if p.startswith("features/")}:
+        if (len(selected) != len(rows) or selected != {p for p in hashes if p.startswith("features/")}
+                or (selection and len(rows) != len(selection.features))):
             raise ValueError("Feature catalogue does not match the archive inventory")
         files["catalogue/features.csv"] = _csv(rows)
     return files
 
 
-def write(suite, folder, *, private_assets):
-    files = build(suite, folder, private_assets=private_assets)
+def write(suite, folder, *, private_assets, selection=None):
+    files = build(suite, folder, private_assets=private_assets, selection=selection)
     (folder / "catalogue").mkdir()
     for path, content in files.items():
         (folder / path).write_bytes(content)

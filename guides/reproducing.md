@@ -16,7 +16,18 @@ print(table.frame.shape, shared_splits(table)["split_id"])
 
 For offline access, pass `data_dir=...` pointing to the parent of the original MulTaBench repository folders. Each folder needs `data.parquet` and `metadata.json` from the [pinned revision](../decisionlift/suites/redistribution/decisionlift-v1.json). The loader checks both files, restores the exact types and timestamp strings seen in the study, and verifies the ordered values and folds. The study's original inputs remain valid.
 
-The [partition index](../decisionlift/suites/partitions/decisionlift-v1.parquet) contains one row per dataset. Position `i` in `test_fold_by_row` gives the outer test fold for row `csv:i`. The table fingerprint covers values, column order, types and row order. Match this fingerprint before joining predictions or features. Equal row counts alone cannot detect a reordered table.
+You can inspect the study splits offline without downloading any observations, labels or features.
+
+```python
+from decisionlift import api
+
+folds = api.partition_index("BIN_TEXT_KICKSTARTER_FUNDING")
+print(folds.head())  # test_fold indexed by csv:0, csv:1, ...
+print(folds.attrs["decisionlift"]["ordered_values_sha256"])
+print(folds.attrs["decisionlift"]["split_id"])
+```
+
+The packaged [partition index](../decisionlift/suites/partitions/decisionlift-v1.parquet) and `catalogue/partitions.parquet` on the Hub use the same bytes. Position `i` in `test_fold_by_row` gives the held-out fold for row `csv:i`. The table fingerprint covers values, column order, types and row order. Match this fingerprint before joining predictions or features. Equal row counts alone cannot detect a reordered table.
 
 To prepare the processed tables from a study checkout with local inputs, run `decisionlift stage-inputs --out dist/inputs` in a fresh directory. Repeat `--dataset ID` to select specific tables. Each output folder is self-contained and follows MulTaBench's layout. The [release guide](../results/README.md#input-tables) describes the files.
 

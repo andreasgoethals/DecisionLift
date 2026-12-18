@@ -718,6 +718,9 @@ def study_status(exports=None):
         result = learner_scores.run_confirmatory_family()
         if result["status"] == "compared":
             return "verified", "compared (Holm over all declared contrasts)"
+        if result.get("insufficient_headroom"):
+            n = len(result["insufficient_headroom"])
+            return "waiting", f"stopped · insufficient headroom for {n} predictor–dataset pairs"
         missing = [m.split("_")[0] for m in result.get("missing") or []]
         return "waiting", "waiting for " + ", ".join(missing) if missing else str(result["status"])
 

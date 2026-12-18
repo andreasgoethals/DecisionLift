@@ -1,4 +1,4 @@
-"""Private, selective, revision-bound reuse of the study's prepared tables and numeric responses."""
+"""Revision-bound reuse of private archives and independently approved tables and numeric responses."""
 from __future__ import annotations
 
 import json
@@ -15,6 +15,7 @@ from decisionlift.results import artifacts, distribution, response_release
 INDEX = "resources.json"
 FILES = ("features.parquet", "requests.parquet", "identity.json", artifacts.MANIFEST)
 _SCHEMA = "decisionlift.resources/1"
+_PUBLIC_SCHEMA = "decisionlift.resources/2"
 
 
 def _write(path, body):
@@ -34,6 +35,38 @@ def _binding(loaded):
         {"data_identity": loaded.source["data_identity"], "class_labels": list(loaded.metadata.classes)},
         [f"csv:{i}" for i in range(len(loaded.frame))],
     )
+
+
+def _folds(loaded):
+    from decisionlift.core.splits import shared_splits
+
+    spec = shared_splits(loaded)
+    fold_ids = [-1] * len(loaded.frame)
+    for i, fold in enumerate(spec["folds"]):
+        for pos in fold["test"]:
+            fold_ids[pos] = i
+    if min(fold_ids) < 0:
+        raise ValueError("Missing assignment to an outer test fold")
+    return {"seed": spec["seed"], "split_id": spec["split_id"], "test_fold_by_row": fold_ids}
+
+
+def _check_folds(loaded, outer_cv):
+    """Reconstruct the original split digest from row assignments without needing scikit-learn."""
+    ids = outer_cv["test_fold_by_row"]
+    if (len(ids) != len(loaded.frame) or not all(type(f) is int for f in ids)
+            or set(ids) != set(range(5))):
+        raise ValueError("Incorrect prepared test folds")
+    spec = {
+        "dataset_id": loaded.metadata.dataset_id, "data_identity": loaded.source["data_identity"],
+        "task_schema_sha256": loaded.metadata.fingerprint, "rows": len(ids), "seed": outer_cv["seed"],
+        "strategy": "kfold" if loaded.metadata.task_type == "regression" else "stratified_kfold",
+        "folds": [
+            {"train": [i for i, f in enumerate(ids) if f != k], "test": [i for i, f in enumerate(ids) if f == k]}
+            for k in range(5)
+        ],
+    }
+    if digest(spec) != outer_cv["split_id"]:
+        raise ValueError("Incorrect prepared test folds")
 
 
 def _read(folder, dataset, expected):
@@ -58,6 +91,7 @@ def _read(folder, dataset, expected):
             or len(frame) != meta["rows"] or not frame.index.equals(pd.RangeIndex(len(frame)))
             or _binding(loaded) != expected):
         raise ValueError("Prepared table does not match the feature row and class inventory")
+    _check_folds(loaded, meta["outer_cv"])
     return loaded
 
 
@@ -65,7 +99,6 @@ def _prepare(root, dataset, entry, binding, *, loaded=None):
     import pandas as pd
 
     from decisionlift.core import registry
-    from decisionlift.core.splits import shared_splits
 
     if loaded is None:
         loaded = registry.dataset(dataset).load(allow_download=False)
@@ -75,11 +108,6 @@ def _prepare(root, dataset, entry, binding, *, loaded=None):
     folder.mkdir(parents=True)
     table = folder / "data.parquet"
     loaded.frame.to_parquet(table, engine="pyarrow", index=False, compression="zstd")
-    spec = shared_splits(loaded)
-    fold_ids = [-1] * len(loaded.frame)
-    for i, fold in enumerate(spec["folds"]):
-        for pos in fold["test"]:
-            fold_ids[pos] = i
     _write(folder / "metadata.json", {
         "schema": "decisionlift.prepared/1", "task": asdict(loaded.metadata),
         "rows": len(loaded.frame), "columns": list(loaded.frame), "dtypes": list(loaded.frame.dtypes.astype(str)),
@@ -87,12 +115,11 @@ def _prepare(root, dataset, entry, binding, *, loaded=None):
         "source": {k: loaded.source[k] for k in ("url", "kaggle_ref", "version", "retrieved_at", "sha256",
                                                 "archive_sha256", "dataset_id", "schema_sha256", "data_identity")},
         "official": loaded.official, "provenance": entry,
-        "outer_cv": {"seed": spec["seed"], "split_id": spec["split_id"], "test_fold_by_row": fold_ids},
+        "outer_cv": _folds(loaded),
     })
     restored = _read(folder, dataset, binding)
     pd.testing.assert_frame_equal(loaded.frame, restored.frame, check_exact=True)
-    if (restored.metadata != loaded.metadata or min(fold_ids) < 0
-            or shared_splits(restored)["split_id"] != spec["split_id"]):
+    if restored.metadata != loaded.metadata:
         raise ValueError(f"{dataset}: changed task or split after round trip")
 
 
@@ -119,7 +146,8 @@ def stage_inputs(suite, out, datasets=None):
             loaded = registry.dataset(key).load(allow_download=False)
             if frame_fingerprint(loaded.frame) != ref["study_frame_sha256"]:
                 raise ValueError(f"{key}: ordered table differs from the release")
-            _prepare(temp, key, entry, _binding(loaded), loaded=loaded)
+            provenance = {k: v for k, v in entry.items() if k != "asset_approvals"}
+            _prepare(temp, key, provenance, _binding(loaded), loaded=loaded)
             folder = prepared / key
             meta = json.loads((folder / "metadata.json").read_bytes())
             if meta["outer_cv"]["split_id"] != ref["split_id"]:
@@ -147,21 +175,47 @@ def stage_inputs(suite, out, datasets=None):
     return len(requested)
 
 
-def pack(suite, blocks, root, snapshot):
-    """Build only from a complete, verified inventory. No caches, jobs, credentials or weight files."""
+def _selected_paths(selection):
+    names = {feature_path(*key) for key in selection.features}
+    names.update(f"prepared/{key}/{name}" for key in selection.tables for name in ("data.parquet", "metadata.json"))
+    return names
+
+
+def _verify_public_table(root, key, ref, binding):
+    from decisionlift.results.hub_tables import frame_fingerprint
+
+    folder = artifacts.relative_member(root, f"prepared/{key}")
+    loaded = _read(folder, key, binding)
+    if (frame_fingerprint(loaded.frame) != ref["study_frame_sha256"]
+            or json.loads((folder / "metadata.json").read_bytes())["outer_cv"]["split_id"] != ref["split_id"]):
+        raise ValueError(f"{key}: changed ordered data or test folds")
+
+
+def pack(suite, blocks, root, snapshot, *, selection: distribution.Selection | None = None):
+    """Pack a complete private copy or only the explicitly requested, independently approved assets."""
     index = root / "response-index.json"
     doc = response_release._index(index)
     policy = distribution.register(suite)
     if ((doc["suite"], doc["suite_version"]) != (suite.name, suite.version)
             or set(doc["dataset_sha256"]) != set(suite.datasets)
             or {r["dataset"] for r in doc["artifacts"]} != set(suite.datasets)
-            or not set(suite.datasets) <= policy.keys()):
+            or (not selection and not set(suite.datasets) <= policy.keys())):
         raise ValueError("Unrecognised study or incomplete source inventory")
-    response_release.verify_response_release(index, blocks)
-    for dataset in suite.datasets:
+    if selection:
+        selection.require_approved(suite, doc, json.loads((root / "sources.json").read_bytes()))
+    else:
+        response_release.verify_response_release(index, blocks)
+    for dataset in selection.tables if selection else suite.datasets:
         artifacts._part(dataset, "dataset")
-        _prepare(root, dataset, policy[dataset], doc["dataset_sha256"][dataset])
+        entry = policy[dataset]
+        # Confidential evidence or unrelated approvals do not belong in a public table.
+        provenance = {k: entry[k] for k in ("source", "revision")} if selection else entry
+        _prepare(root, dataset, provenance, doc["dataset_sha256"][dataset])
+        if selection:
+            _verify_public_table(root, dataset, entry["multabench"], doc["dataset_sha256"][dataset])
     for row in doc["artifacts"]:
+        if selection and (row["component"], row["dataset"], row["representation"]) not in selection.features:
+            continue
         dest = root / feature_path(row["component"], row["dataset"], row["representation"])
         source = artifacts.relative_member(blocks, row["folder"])
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -171,16 +225,17 @@ def pack(suite, blocks, root, snapshot):
         # Verify the packed copy, even if a local response directory changed between checks.
         with tempfile.TemporaryDirectory(dir=root) as tmp:
             _unpack(dest, Path(tmp), doc, row)
-    paths = _names(doc)
-    _write(root / INDEX, {"schema": _SCHEMA, "access": "private", "suite": suite.name,
+    paths = _selected_paths(selection) if selection else _names(doc)
+    _write(root / INDEX, {"schema": _PUBLIC_SCHEMA if selection else _SCHEMA,
+                          "access": "public" if selection else "private", "suite": suite.name,
                           "suite_version": suite.version, "files": {
                               name: artifacts.sha256_file(root / name) for name in sorted(paths)}})
-    return bind(snapshot, artifacts.sha256_file(root / INDEX))
+    return bind(snapshot, artifacts.sha256_file(root / INDEX), includes_features=not selection or bool(selection.features))
 
 
-def bind(snapshot, checksum):
+def bind(snapshot, checksum, *, includes_features=True):
     body = {k: v for k, v in snapshot.items() if k != "snapshot_sha256"}
-    body.update(includes_features=True, resources_sha256=checksum)
+    body.update(includes_features=includes_features, resources_sha256=checksum)
     return {**body, "snapshot_sha256": digest(body)}
 
 
@@ -192,16 +247,23 @@ def _names(doc):
     return names
 
 
-def download_index(root, suite):
+def download_index(root, suite, *, public_only=False):
     """Expose just the paths and hashes pinned by the release, never any data rows."""
-    release = json.loads(artifacts.relative_member(root, "release.json").read_bytes())
+    from decisionlift.results import hub_layout
+
+    mapping = hub_layout.PATHS if hub_layout.organised(root) else {}
+    release = json.loads(artifacts.relative_member(root, mapping.get("release.json", "release.json")).read_bytes())
     if "resources_sha256" not in release:
         return {}
-    path = artifacts.relative_member(root, INDEX)
-    if release.get("suite") != suite or artifacts.sha256_file(path) != release["resources_sha256"]:
+    path = artifacts.relative_member(root, mapping.get(INDEX, INDEX))
+    if (release.get("suite") != suite or artifacts.sha256_file(path) != release["resources_sha256"]
+            or bind(release, release["resources_sha256"], includes_features=release["includes_features"]) != release):
         raise ValueError("Resource links are not bound to this release")
     manifest = json.loads(path.read_bytes())
-    if (manifest.get("schema") != _SCHEMA or manifest.get("access") != "private"
+    audience = (manifest.get("schema"), manifest.get("access"))
+    if public_only and audience != (_PUBLIC_SCHEMA, "public"):
+        raise ValueError("Public upload blocked while the Dataset contains private research history")
+    if (audience not in {(_SCHEMA, "private"), (_PUBLIC_SCHEMA, "public")}
             or manifest.get("suite") != suite or manifest.get("suite_version") != release.get("suite_version")):
         raise ValueError("Unexpected resource inventory")
     for name, checksum in manifest["files"].items():
@@ -210,12 +272,17 @@ def download_index(root, suite):
         parts = name.split("/")
         if len(parts) == 3 and parts[0] == "prepared" and parts[2] in {"data.parquet", "metadata.json"}:
             artifacts._part(parts[1], "dataset")
+            if not all(f"prepared/{parts[1]}/{f}" in manifest["files"] for f in ("data.parquet", "metadata.json")):
+                raise ValueError("Incomplete prepared table")
         elif len(parts) != 4 or name != feature_path(parts[1], parts[2], parts[3].removesuffix(".zip")):
             raise ValueError("Unexpected resource path")
+    if not manifest["files"] or release["includes_features"] is not any(
+            key.startswith("features/") for key in manifest["files"]):
+        raise ValueError("Resource availability differs from the release")
     return manifest["files"]
 
 
-def check(root, suite, *, selected=None):
+def check(root, suite, *, selected=None, selection: distribution.Selection | None = None):
     """Bind the two inventories to one snapshot and check the requested bytes only."""
     from decisionlift.results import hub_layout
 
@@ -223,21 +290,23 @@ def check(root, suite, *, selected=None):
     release = json.loads(artifacts.relative_member(root, paths_for.get("release.json", "release.json")).read_bytes())
     manifest = artifacts.relative_member(root, paths_for.get(INDEX, INDEX))
     index = artifacts.relative_member(root, paths_for.get("response-index.json", "response-index.json"))
-    if (release.get("resources_sha256") != artifacts.sha256_file(manifest)
-            or release.get("response_index_sha256") != artifacts.sha256_file(index)
-            or bind(release, release["resources_sha256"]) != release):
+    hashes = download_index(root, suite, public_only=selection is not None)
+    if not hashes or release.get("response_index_sha256") != artifacts.sha256_file(index):
         raise ValueError("Resource manifest or feature index differs from the release")
     doc = response_release._index(index)
-    resources = json.loads(manifest.read_bytes())
-    if (any(item["suite"] != suite or item["suite_version"] != doc["suite_version"]
-            for item in (resources, doc, release))
-            or resources["schema"] != _SCHEMA or resources["access"] != "private"
-            or set(resources["files"]) != _names(doc)):
+    public = json.loads(manifest.read_bytes())["access"] == "public"
+    if (doc["suite"] != suite or doc["suite_version"] != release["suite_version"]
+            or not set(hashes) <= _names(doc)
+            or (not public and set(hashes) != _names(doc))
+            or (selection and set(hashes) != _selected_paths(selection))
+            or (selected is None and public != bool(selection))):
         raise ValueError("Invalid resource manifest")
     paths = {}
-    for name in resources["files"] if selected is None else selected:
+    for name in hashes if selected is None else selected:
+        if name not in hashes:
+            raise ValueError(f"This revision does not offer {name}")
         path = artifacts.relative_member(root, name)
-        if name not in resources["files"] or artifacts.sha256_file(path) != resources["files"][name]:
+        if artifacts.sha256_file(path) != hashes[name]:
             raise ValueError(f"Incorrect resource checksum: {name}")
         paths[name] = path
     return doc, paths
@@ -253,6 +322,19 @@ def _unpack(path, blocks, doc, row):
         for name in FILES:
             (folder / name).write_bytes(archive.read(name))
     response_release._verified_block(doc["suite"], blocks, row, doc["dataset_sha256"])
+
+
+def verify_selection(suite, root, selection, doc, sources):
+    """Revalidate terms and selected content immediately before creating a public commit."""
+    selection.require_approved(suite, doc, sources)
+    policy = distribution.register(suite)
+    for dataset in selection.tables:
+        _verify_public_table(root, dataset, policy[dataset]["multabench"], doc["dataset_sha256"][dataset])
+    with tempfile.TemporaryDirectory(prefix="decisionlift-approved-") as temp:
+        for row in doc["artifacts"]:
+            key = row["component"], row["dataset"], row["representation"]
+            if key in selection.features:
+                _unpack(artifacts.relative_member(root, feature_path(*key)), Path(temp), doc, row)
 
 
 def feature_patterns(pattern):
@@ -313,9 +395,11 @@ def fetch_prepared(suite, root, dataset, *, revision, repo=None, api=None):
         return install(bundle, suite.name, root)
 
 
-def card(suite, front):
-    lines = []
-    for dataset in suite.datasets:
+def card(suite, front, *, selection=None):
+    if selection and not selection.tables:
+        return front
+    lines = [] if "\nconfigs:\n" in front else ["configs:"]
+    for dataset in sorted(selection.tables) if selection else suite.datasets:
         lines.extend([f"- config_name: {dataset}", "  data_files:", "  - split: benchmark",
                       f"    path: prepared/{dataset}/data.parquet"])
     return front.removesuffix("---\n") + "\n".join(lines) + "\n---\n"

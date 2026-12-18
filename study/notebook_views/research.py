@@ -48,22 +48,6 @@ def study_grid_figure(grid):
     )
 
 
-def _model_color(model_id):
-    return style.DECISION_COLORS.get(model_id, style.EMBEDDING_COLORS.get(model_id, style.TEXT_COLOR))
-
-
-def _label_color(model_id):
-    """Legible label ink: the family's anchor hue (member hues can be too light for text)."""
-    family = style.DECISION_FAMILY.get(model_id)
-    return style.ARCHITECTURE_COLORS[family] if family else _model_color(model_id)
-
-
-def _family_order(model_ids):
-    """Decision models by family then size (`DECISION_FAMILY_ORDER`), then everything else."""
-    rank = {m: i for i, m in enumerate(style.DECISION_FAMILY_ORDER)}
-    return sorted(model_ids, key=lambda m: (rank.get(m, len(rank)), list(model_ids).index(m)))
-
-
 def runtime_evidence_figure(table):
     """Qualification gates (a) beside the measured B200 footprint of each runtime (b, c)."""
     from matplotlib.patches import Patch
@@ -71,9 +55,10 @@ def runtime_evidence_figure(table):
     gates = [("bounded_runtime", "Runtime contract"), ("known_answer", "Known answers"),
              ("robustness", "Input changes"), ("token_audit", "Exact tokens"),
              ("accepted", "Signed review")]
-    table = table.set_index("model_id").loc[_family_order(list(table.model_id))].reset_index()
+    table = table.assign(_role=table.kind.eq("encoder")).sort_values(
+        ["_role", "peak_gpu_gb", "model_id"], na_position="last").reset_index(drop=True)
     names = [style.DECISION_SHORT.get(m, ENCODER_LABELS.get(m, LABELS.get(m, m))) for m in table.model_id]
-    colors = [_model_color(m) for m in table.model_id]
+    colors = [style.MEDIAN_COLOR if kind == "encoder" else style.MODE_COLORS["per_column"] for kind in table.kind]
     y = np.arange(len(table))
     fig, axes = plt.subplots(1, 3, figsize=(style.WIDTH_FULL, 4.6), sharey=True,
                              gridspec_kw={"width_ratios": [1.25, 1, 1.2]})
@@ -91,12 +76,9 @@ def runtime_evidence_figure(table):
     ax.set_yticks(y, names, fontsize=7)
     ax.set_ylim(len(table) - 0.5, -0.5)
     ax.tick_params(length=0)
-    for tick, model in zip(ax.get_yticklabels(), table.model_id):
-        tick.set_color(_label_color(model))
-    # Family groups: a rule between families, and between decision models and encoders.
-    groups = [style.DECISION_FAMILY.get(m, "encoder") for m in table.model_id]
+    groups = table._role.tolist()
     rules = [i for i in range(1, len(groups)) if groups[i] != groups[i - 1]]
-    # b Peak GPU memory: bars from zero in the family colour.
+    # b Peak GPU memory: bars from zero in the same order as the qualification gates.
     ax = axes[1]
     memory = table.peak_gpu_gb.astype(float)
     ax.barh(y, memory.fillna(0), height=0.62, color=colors, linewidth=0)
@@ -134,17 +116,15 @@ def runtime_evidence_figure(table):
                      "failed": "failed", "unknown": "no local receipt", "not_applicable": "not applicable"}
     evidence = [Patch(facecolor=style.EVIDENCE_MARKS[s], edgecolor=style.GRID_COLOR, label=status_labels[s])
                 for s in statuses]
-    providers = [m for m in table.model_id if m in style.DECISION_FAMILY]
-    families = style.family_handles(providers)
-    handles, ncols = layout.legend_rows(families, evidence, ncols=4)
-    fig.legend(handles=handles, loc="outside lower center", ncols=ncols, fontsize=7, frameon=False,
+    providers = table.loc[~table._role, "model_id"]
+    fig.legend(handles=evidence, loc="outside lower center", ncols=4, fontsize=7, frameon=False,
                columnspacing=1.0)
     gpus = sorted({g for g in table.gpu_name.dropna()})
     open_models = table[table.kind.eq("open")]
     passed = int(open_models[[c for c, _ in gates]].eq("observed").all(axis=1).sum())
     return fig, "runtime_evidence", (
-        f"Experiment 0 evidence for {len(providers)} decision models (grouped by architecture family; "
-        "label and mark colour give the family, darker = larger) and three frozen encoders, read from "
+        f"Experiment 0 evidence for {len(providers)} decision models (blue, ordered by peak memory) "
+        "and three frozen encoders (grey), read from "
         "locally held receipts. (a) Gates: bounded runtime contract on the pinned release, questions "
         "with known answers, controlled changes to real inputs, exact token counts of every frozen "
         f"request, and the signed extraction review; {passed} of {len(open_models)} open-weight models "
@@ -283,9 +263,7 @@ def robustness_matrix_figure(changes):
 
     names = {entry["id"]: entry["name"] for entry in load_catalog()["datasets"]}
     candidates = load_yaml("extractors")["candidates"]
-    order = {provider: i for i, provider in enumerate(style.DECISION_FAMILY_ORDER)}
-    receipts = sorted(changes.groupby(["provider", "source_sha256"], sort=False),
-                      key=lambda item: (order.get(item[0][0], len(order)), *item[0]))
+    receipts = sorted(changes.groupby(["provider", "source_sha256"], sort=False), key=lambda item: item[0])
     per_provider = changes.groupby("provider").source_sha256.nunique()
     datasets = list(dict.fromkeys(changes.dataset_id))
     tasks = {"BIN_": "binary_classification", "MUL_": "multiclass_classification",
@@ -318,12 +296,6 @@ def robustness_matrix_figure(changes):
              "embedded_instruction": "Inserted\ninstruction", "option_order": "Reversed\noptions"}
     ax.set_xticks(range(len(columns)), [short[v] for _, v in columns], fontsize=7)
     ax.set_yticks(range(len(receipts)), labels, fontsize=7)
-    for tick, ((provider, _), _) in zip(ax.get_yticklabels(), receipts):
-        tick.set_color(_label_color(provider))
-    families = [style.DECISION_FAMILY.get(provider) for (provider, _), _ in receipts]
-    for i in range(1, len(families)):
-        if families[i] != families[i - 1]:
-            ax.axhline(i - 0.5, color=style.BACKGROUND_COLOR, linewidth=2.5)
     ax.tick_params(length=0)
     for spine in ax.spines.values():
         spine.set_visible(False)
@@ -339,8 +311,7 @@ def robustness_matrix_figure(changes):
     ax.set_ylim(len(receipts) - 0.5, -1.2)
     yield fig, "historical_0a_robustness", (
         "Historical Experiment 0 qualification probes on one deterministically selected input per task. "
-        "Each row identifies the model in a dated receipt; rows are grouped by architecture family "
-        "(label colour, white gaps between families). Cells give total variation between "
+        "Each row identifies the model in a dated receipt. Cells give total variation between "
         "the original and modified probability vectors (0 = identical, 1 = disjoint). An asterisk "
         "marks a changed top answer. The reversed multiclass options are realigned to their "
         "original identities. Shading grows from white (0) to dark red (0.6 or more). The separate A2 study measures sensitivity across sampled inputs."

@@ -74,18 +74,22 @@ def review_digest(snapshot, documents):
     return hashlib.sha256(encoded).hexdigest()
 
 
-def stage_review(folder, snapshot, private_assets, suite):
+def stage_review(folder, snapshot, private_assets, suite, *, selection=None):
     from decisionlift.results import hub_catalogue
 
-    names = {"README.md"} | set(hub_catalogue.paths(private_assets, suite))
+    names = {"README.md"} | set(hub_catalogue.paths(private_assets, suite, selection))
     return review_digest(snapshot, {name: (folder / name).read_bytes() for name in names})
 
 
-def _dataset_files(folder: Path, expected: str, suite, private_assets=False) -> dict[str, bytes | Path]:
+def _dataset_files(folder: Path, expected: str, suite, private_assets=False, selection=None) -> dict[str, bytes | Path]:
     from decisionlift.results import artifacts, hub_catalogue, resources
 
+    if private_assets and selection:
+        raise ValueError("A private archive cannot be a public selection")
+    with_resources = private_assets or bool(selection)
+    with_features = private_assets or bool(selection and selection.features)
     required = {"release.json", "README.md", compact.MEASUREMENTS, *compact.TABLE_FILES}
-    if private_assets:
+    if with_resources:
         required.update({resources.INDEX, "response-index.json"})
     path_map = hub_layout.PATHS if hub_layout.organised(folder) else {}
     names = {path_map.get(key, key): key for key in required | {"response-index.json"}}
@@ -95,17 +99,17 @@ def _dataset_files(folder: Path, expected: str, suite, private_assets=False) -> 
             raise ValueError("Expected ordinary staged files")
         if path.is_file():
             files.add(path.relative_to(folder).as_posix())
-    catalogue_names = hub_catalogue.paths(private_assets, suite)
+    catalogue_names = hub_catalogue.paths(private_assets, suite, selection)
     supplied = files & catalogue_names
     files -= supplied
     metadata = files & names.keys()
-    if not required <= {names[key] for key in metadata} or (files != metadata and not private_assets):
+    if not required <= {names[key] for key in metadata} or (files != metadata and not with_resources):
         raise ValueError("A compact release can contain only scores, tables, card and optional index")
     data = {names[key]: artifacts.relative_member(folder, key).read_bytes() for key in sorted(metadata)}
     release = json.loads(data["release.json"])
     if (not re.fullmatch("[0-9a-f]{64}", expected or "") or (not supplied and release.get("snapshot_sha256") != expected)
-            or release.get("includes_features") is not private_assets
-            or ("resources_sha256" in release) != private_assets):
+            or release.get("includes_features") is not with_features
+            or ("resources_sha256" in release) != with_resources):
         raise ValueError("Staged results differ from the approved snapshot")
     # Verify a private copy of the exact bytes that the commit will use. An old release.json
     # cannot authorize a different table, index or set of measurement records.
@@ -118,18 +122,22 @@ def _dataset_files(folder: Path, expected: str, suite, private_assets=False) -> 
         problems = fetch.bundle_problems(root / suite.name, artifacts=False, suite=suite)
         if problems:
             raise ValueError(f"Unverified upload: {problems[:3]}")
-    if private_assets:
-        doc, selected = resources.check(folder, suite.name)
+    if with_resources:
+        doc, selected = resources.check(folder, suite.name, selection=selection)
         if set(doc["dataset_sha256"]) != set(suite.datasets) or doc["suite_version"] != suite.version:
-            raise ValueError("Unexpected private dataset inventory")
+            raise ValueError("Unexpected dataset inventory")
         if files != metadata | set(selected):
-            raise ValueError("Unexpected files in the private resource tree")
+            raise ValueError("Unexpected files in the resource tree")
+        if selection:
+            if not supplied:
+                raise ValueError("Public resources require the complete publication guide and catalogue")
+            resources.verify_selection(suite, folder, selection, doc, json.loads(data["sources.json"]))
         data.update(selected)
     # Older stages have no directory. New ones must describe these exact files.
     if supplied:
         if supplied != catalogue_names:
             raise ValueError("Incomplete Hub catalogue")
-        catalogue = hub_catalogue.build(suite, folder, private_assets=private_assets)
+        catalogue = hub_catalogue.build(suite, folder, private_assets=private_assets, selection=selection)
         if any(artifacts.relative_member(folder, key).read_bytes() != content for key, content in catalogue.items()):
             raise ValueError("Hub catalogue differs from the staged results")
         data.update(catalogue)
@@ -147,25 +155,44 @@ def public_links(suite):
     return {"repository": (suite.hub or {}).get("repository"), "upstream_datasets": ids}
 
 
+def _public_destination(api, dataset, suite):
+    """An archive retains private history even if the latest commit has no resource files."""
+    from decisionlift.results import distribution, resources
+
+    reserved = distribution.policy(suite).get("private_archive", "")
+    if dataset.id.casefold() == reserved.casefold():
+        raise ValueError("Public upload blocked while the Dataset contains private research history")
+    if any(s.rfilename in {resources.INDEX, hub_layout.PATHS[resources.INDEX]} for s in dataset.siblings):
+        # A previous public subset may be extended. Never treat a legacy private inventory as public.
+        with tempfile.TemporaryDirectory(prefix="decisionlift-audience-") as directory:
+            local = api.snapshot_download(repo_id=dataset.id, repo_type="dataset", revision=dataset.sha,
+                                          allow_patterns=hub_layout.patterns(["release.json", resources.INDEX]),
+                                          local_dir=directory)
+            if not resources.download_index(Path(local), suite.name, public_only=True):
+                raise ValueError("Missing public resource inventory")
+
+
 def publish(suite, *, api, build_site, dataset_parent, space_parent, public=False, folder=None, expected=None,
-            private_assets=False, public_space=False):
+            private_assets=False, public_space=False, selection=None):
     """Use a fresh compact stage from the CLI or retry just the Space at the Dataset head."""
     hub = dict(suite.hub or {})
     if not hub.get("dataset") or not hub.get("space"):
         raise ValueError("Configure both the Dataset and Space IDs before publishing")
+    if selection and (not public or private_assets or folder is None):
+        raise ValueError("A selection requires a reviewed public stage")
     if private_assets and (public or folder is None or api.whoami()["name"] != hub["dataset"].split("/")[0]):
         raise ValueError("Resources require the owner's private personal Dataset and a reviewed stage")
     dataset = api.repo_info(hub["dataset"], repo_type="dataset", files_metadata=True)
     space = api.repo_info(hub["space"], repo_type="space", files_metadata=True)
     _check(dataset, dataset_parent, public=public)
     _check(space, space_parent, public=public or public_space)
-    if public and any(s.rfilename in {"resources.json", hub_layout.PATHS["resources.json"]} for s in dataset.siblings):
-        raise ValueError("Use a new repository without private research history")
+    if public:
+        _public_destination(api, dataset, suite)
     if getattr(space, "sdk", None) != "static":
         raise ValueError("Expected a static Space")
     revision = dataset.sha
     if folder is not None:
-        files = _dataset_files(folder, expected, suite, private_assets)
+        files = _dataset_files(folder, expected, suite, private_assets, selection)
         if "catalogue/results.csv" not in files:
             raise ValueError("Re-stage with the current publication guide and review digest")
         hub_layout.superseded({s.rfilename for s in dataset.siblings}, files)

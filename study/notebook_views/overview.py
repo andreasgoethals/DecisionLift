@@ -4,94 +4,57 @@ from __future__ import annotations
 
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from decisionlift.reporting import layout, style
 
-ARM_COLORS = {
-    "Decision, median model (both)": style.MODE_COLORS["both"],
-    "Decision + E5, median model": style.MODE_COLORS["both"],
-    "Frozen E5-small, per-column PCA32": style.EMBEDDING_COLORS["e5_small_v2"],
-    "Label-trained classifier (E5-small)": style.PROBE_COLOR,
-    "TAR E5-small, per-column PCA32": style.TAR_COLOR,
+SHORT_ARMS = {
+    "Decision, median model (both)": "Decision features",
+    "Decision + E5, median model": "Decisions + frozen E5",
+    "Frozen E5-small, per-column PCA32": "Frozen E5",
+    "Label-trained classifier (E5-small)": "Supervised E5",
+    "TAR E5-small, per-column PCA32": "Adapted E5 (TAR)",
 }
-SCOPES = (("pooled", "Headroom-normalised gain\n(across tasks)"),
-          ("normalized", "Normalised score, 0–1\n(across tasks)"),
-          ("classification", "ΔAUC, classification"), ("regression", "ΔR², regression"))
-GLANCE_TITLES = {"pooled": "All datasets", "normalized": "Normalised score",
-                 "classification": "Classification", "regression": "Regression"}
-#: Reference arm of the normalised scope, drawn as a vertical line (the gain panels draw 0).
-NO_TEXT = "No text (same predictor)"
 
 
 def study_at_a_glance(table):
-    """Mean (circle, 95% CI) and median (diamond) per arm: pooled normalised gain, the pooled
-    MulTaBench-style normalised score (when fold tables exist) and raw gains per task family in
-    separate panels with separate axes."""
-    arms = [a for a in dict.fromkeys(table.arm) if a != NO_TEXT]
-    if not arms:
+    """Keep AUC and R² apart. The pooled scales and medians remain in the report."""
+    part = table[table.statistic.eq("mean") & table.scope.isin(["classification", "regression"])]
+    if part.empty:
         return None
-    scopes = [s for s in SCOPES if s[0] in set(table.scope)]
-    fig, axes = plt.subplots(1, len(scopes), figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.3 + 0.32 * len(arms))),
-                             sharey=True, squeeze=False, layout="constrained")
-    axes = axes[0]
-    y = np.arange(len(arms))
-    for letter, ax, (scope, label) in zip("abcd", axes, scopes):
-        ax.set_title(f"{letter}  " + GLANCE_TITLES.get(scope, scope), fontsize=8)
-        part = table[table.scope.eq(scope)]
-        for i, arm in enumerate(arms):
-            color = ARM_COLORS.get(arm, style.MEDIAN_COLOR)
-            hollow = arm.startswith("Decision + E5")
-            for statistic, offset, marker in (("mean", -0.13, "o"), ("median", 0.13, "D")):
-                row = part[part.arm.eq(arm) & part.statistic.eq(statistic)]
-                if row.empty:
-                    continue
-                row = row.iloc[0]
-                if np.isfinite(row.low) and np.isfinite(row.high):
-                    ax.hlines(i + offset, row.low, row.high, color=color, linewidth=1)
-                ax.scatter(row.estimate, i + offset, marker=marker, s=18, zorder=3,
-                           facecolors="none" if hollow else color, edgecolors=color, linewidths=0.9)
-        reference = part[part.arm.eq(NO_TEXT) & part.statistic.eq("mean")]
-        if scope == "normalized":
-            if not reference.empty:
-                ax.axvline(reference.estimate.iloc[0], color=style.NON_TEXT_COLOR, linewidth=0.8, zorder=0)
-            ax.set_xlim(-0.02, 1.02)
-        else:
-            ax.axvline(0, color=style.NON_TEXT_COLOR, linewidth=0.8, zorder=0)
-        n_min, n_max = int(part.datasets.min()), int(part.datasets.max())
-        n = str(n_max) if n_min == n_max else f"{n_min}–{n_max}"
-        low_k, high_k = int(part.predictors.min()), int(part.get("predictors_max", part.predictors).max())
-        k = str(high_k) if low_k == high_k else f"{low_k}–{high_k}"
-        ax.set_xlabel(f"{label}\n{n} datasets · {k} predictors", fontsize=7)
+    arms = list(part.arm.drop_duplicates())
+    scopes = [s for s in ("classification", "regression") if s in set(part.scope)]
+    fig, axes = plt.subplots(1, len(scopes), figsize=style.figsize(style.WIDTH_FULL, .46),
+                             sharey=True, squeeze=False)
+    for ax, task in zip(axes[0], scopes):
+        rows = part[part.scope.eq(task)].set_index("arm").reindex(arms)
+        ax.axvline(0, color=style.MEDIAN_COLOR, lw=.9, ls=":")
+        for i, row in enumerate(rows.itertuples()):
+            if not np.isfinite(row.estimate):
+                continue
+            main = arms[i].startswith("Decision")
+            ink = style.MODE_COLORS["both"] if main else style.MEDIAN_COLOR
+            if np.isfinite(row.low) and np.isfinite(row.high):
+                ax.hlines(i, row.low, row.high, color=ink, lw=1.35)
+            ax.scatter(row.estimate, i, marker="D" if main else "o", color=ink, s=22, zorder=3)
+            ax.text(.99, i, f"{row.estimate:+.3f}", va="center", ha="right", fontsize=7,
+                    transform=ax.get_yaxis_transform(), color=ink)
+        label, metric = ("Classification", "Change in AUC") if task == "classification" else ("Regression", "Change in R²")
+        low, high = ax.get_xlim()
+        ax.set_xlim(low, high + .4 * (high - low))
+        ax.set_title(label, loc="left")
+        ax.locator_params(axis="x", nbins=4)
+        ax.set_xlabel(metric)
         layout.light_grid(ax)
-    axes[0].set_yticks(y, arms, fontsize=7)
-    axes[0].set_ylim(len(arms) - 0.5, -0.5)
-    axes[0].tick_params(axis="y", length=0)
-    handles = [Line2D([], [], linestyle="none", marker="o", markersize=4, color=style.MEDIAN_COLOR,
-                      label="mean, dataset-bootstrap 95% CI"),
-               Line2D([], [], linestyle="none", marker="D", markersize=4, color=style.MEDIAN_COLOR,
-                      label="median (CI on the pooled panels)"),
-               Line2D([], [], color=style.NON_TEXT_COLOR, label="no text (same predictor)")]
-    fig.legend(handles=handles, loc="outside lower center", ncols=3, fontsize=7, frameon=False)
-    p_min = int(table.predictors.min())
-    p_max = int(table.get("predictors_max", table.predictors).max())
-    predictors = str(p_max) if p_min == p_max else f"{p_min}–{p_max}"
-    normalized = ("normalized" in set(table.scope))
+    axes[0, 0].set_yticks(range(len(arms)), [SHORT_ARMS.get(k, k) for k in arms])
+    axes[0, 0].set_ylim(len(arms) - .5, -.5)
+    fig.suptitle("How much does each representation add to the same predictor?", fontsize=10)
     return fig, "study_at_a_glance", (
-        "Gain of each prespecified arm over the same predictor without text. Per dataset, the "
-        f"five-fold mean gain is averaged over the available predictors ({predictors}). The panel "
-        "counts give the datasets contributing to each arm, with a range when coverage differs. Circles give the "
-        "equal-dataset mean with a dataset-bootstrap 95% percentile interval (2,000 resamples), "
-        "diamonds the median (interval on the pooled panels only). Left: headroom-normalised gain "
-        "(gain divided by 1 − baseline score), pooled over all datasets. "
-        + ("Second: MulTaBench-style normalised score, per dataset and fold the headline score "
-           "(negative R² clipped at 0) min-max normalised across every predictor x arm shown plus the "
-           "no-text baseline (grey line: its mean), averaged over predictors; relative to this "
-           "comparison set. " if normalized else "")
-        + "Right: raw gains within each task family (binary and multiclass ROC-AUC; regression R²), "
-        "never averaged across families. Decision rows use the per-dataset median over the selected decision "
-        "models."
+        "Diamonds include decision features and circles show alternative ways to represent text. "
+        "Decision rows use the median across models within each predictor and task. We average raw "
+        "score changes across predictors, then across datasets within each task family. Lines show "
+        "95% dataset bootstrap intervals. Classification uses ROC AUC or multiclass macro AUC. "
+        "The two panels have different scales."
     )
 
 

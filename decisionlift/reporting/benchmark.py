@@ -6,12 +6,10 @@ returns a printable text summary; `--site` adds the static results page (`report
 A view whose data are not yet measured is named in the text and omitted from the figures,
 never drawn as an empty panel. There is no composite score.
 
-    leaderboard        primary utility with its dataset-bootstrap interval
-    behaviour_profile  three behaviour axes per page, each on its applicable tasks
-    cost               measured GPU-seconds per 1,000 requests with the recorded hardware
-    predictor_matrix   mean paired gain per decision model and predictor (robustness view)
-    utility_vs_cost    utility against cost, with the Pareto front
-    behaviour_vs_utility  each measured behaviour axis against utility
+    leaderboard        paired gain intervals and measured extraction costs
+    behaviour_profile  direct discrimination, then robustness and calibration
+    predictor_matrix   gain for each model and predictor
+    behaviour_vs_utility  behaviour and gain on matching datasets
 """
 
 from __future__ import annotations
@@ -66,26 +64,54 @@ def measured(summaries: dict) -> dict:
 
 
 # -- figures ---------------------------------------------------------------------------------
-def leaderboard_figure(board: pd.DataFrame, names: dict, status: str, *, level=.95):
+def leaderboard_figure(board: pd.DataFrame, names: dict, status: str, *, level=.95, metric=None):
+    """Align extraction budget with estimated lift without treating either as a composite."""
     import matplotlib.pyplot as plt
+    from matplotlib.ticker import PercentFormatter
 
     part = board[board.utility.notna()].sort_values("utility")
-    fig, ax = plt.subplots(figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 0.9 + 0.22 * len(part))))
+    show_cost = metric in part and part[metric].notna().any()
+    widths = [2.4, 1] if show_cost else [1]
+    fig, grid = plt.subplots(1, len(widths), width_ratios=widths, sharey=True, squeeze=False,
+                             figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.0 + .22 * len(part))))
+    ax = grid[0, 0]
     y = np.arange(len(part))
-    err = np.vstack([part.utility - part.ci_low, part.ci_high - part.utility]).clip(min=0)
-    colors = [style.decision_color(c) for c in part.component]
-    has_interval = np.isfinite(err).all(axis=0)
-    if has_interval.any():
-        ax.errorbar(part.utility[has_interval], y[has_interval], xerr=err[:, has_interval],
-                    fmt="none", ecolor=style.MEDIAN_COLOR, elinewidth=0.8, capsize=2)
-    ax.scatter(part.utility, y, c=colors, s=22, zorder=3)
-    ax.axvline(0, color=style.MISSING_COLOR, lw=0.8)
+    for panel in grid[0]:
+        for i in y[::2]:
+            panel.axhspan(i - .48, i + .48, color=style.FAINT_COLOR, zorder=-1, lw=0)
+        panel.tick_params(axis="both", length=0, labelsize=7)
+        panel.set_ylim(-.5, len(y) - .5)
+    valid = part.ci_low.notna() & part.ci_high.notna()
+    ax.hlines(y[valid], part.ci_low[valid], part.ci_high[valid], color=style.TOTAL_COLOR, lw=1.1)
+    ax.scatter(part.utility, y, color=style.MODE_COLORS["both"], s=21, zorder=3)
+    ax.axvline(0, color=style.P95_COLOR, ls=":", lw=.9)
     ax.set_yticks(y, [_label(c, names) for c in part.component])
-    ax.set_xlabel("Headroom-normalised gain over the same predictor without decision features")
-    ax.grid(axis="x", color=style.GRID_COLOR, lw=0.5)
-    caption = ("Paired gain is averaged first over the predictors selected for the headline score, then equally "
-               f"over datasets. Bars show {level * 100:g}% percentile bootstrap intervals over datasets. "
-               f"Aggregate status: {status}.")
+    ax.set_title("Prediction gain", loc="left")
+    ax.set_xlabel("Share of the remaining gap closed")
+    ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    left, right = ax.get_xlim()
+    ax.set_xlim(left, right + .22 * (right - left))
+    for i, value in enumerate(part.utility):
+        ax.text(.99, i, f"{value:.1%}", va="center", ha="right", fontsize=7, transform=ax.get_yaxis_transform())
+    caption = (f"Each dot shows the average share of the gap to a perfect score closed by adding decision features. "
+               f"Predictors are averaged within each eligible dataset. Datasets have equal weight. "
+               f"Lines give {level:.0%} dataset bootstrap intervals.")
+    if show_cost:
+        cost_ax = grid[0, 1]
+        values = pd.to_numeric(part[metric], errors="coerce")
+        maximum = float(values.max()) or 1
+        cost_ax.barh(y, values, height=.42, color=style.MODE_COLORS["per_column"])
+        cost_ax.set_xlim(0, maximum * 1.47)
+        cost_ax.locator_params(axis="x", nbins=3)
+        cost_ax.set_xlabel("GPU s / 1,000 requests" if metric == "gpu_seconds_per_1000_requests" else cost_label(metric))
+        cost_ax.set_title("Extraction time" if metric.startswith("gpu") else "Extraction cost", loc="left")
+        for i, value in enumerate(values):
+            if pd.notna(value):
+                cost_ax.text(value + maximum * .04, i, f"{value:.1f}", va="center", fontsize=7)
+        hardware = ", ".join(sorted(set(part.hardware.dropna().str.upper()))) if "hardware" in part else ""
+        caption += " Bars show measured extraction cost" + (f" on {hardware}" if hardware else "") + ", excluding predictor training."
+    if status != "confirmed":
+        caption += f" Aggregate status is {status}."
     return fig, "leaderboard", caption
 
 
@@ -109,15 +135,9 @@ def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str], *, o
         part = behaviour[(behaviour.axis == axis) & (behaviour.status == "measured")]
         for i in range(0, len(order), 2):
             ax.axhspan(i - .5, i + .5, color=style.FAINT_COLOR, zorder=-2, lw=0)
-        if observations is not None:
-            raw = observations[observations.measure.eq(axis) & observations.component.isin(part.component)]
-            raw = raw[np.isfinite(raw.value.astype(float))].sort_values(["component", "dataset"])
-            offset = raw.groupby("component").cumcount().mod(3).sub(1).mul(.17)
-            ax.scatter(raw.value, raw.component.map(y) + offset, s=6, c=style.MEDIAN_COLOR,
-                       linewidths=0, alpha=.42, zorder=1)
         for row in partial[partial.axis.eq(axis) & partial.component.isin(order)].itertuples():
             ax.text(.5, y[row.component], f"{row.datasets}/{row.expected_datasets} datasets",
-                    transform=ax.get_yaxis_transform(), ha="center", va="center", fontsize=6.5,
+                    transform=ax.get_yaxis_transform(), ha="center", va="center", fontsize=7,
                     color=style.MEDIAN_COLOR)
         ys = part.component.map(y).to_numpy()
         err = np.vstack([part.value - part.ci_low, part.ci_high - part.value])
@@ -125,7 +145,7 @@ def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str], *, o
         if has_interval.any():
             ax.hlines(ys[has_interval], part.ci_low[has_interval], part.ci_high[has_interval],
                       color=style.TEXT_COLOR, linewidth=.95, zorder=2)
-        ax.scatter(part.value, ys, c=[style.decision_color(c) for c in part.component], s=20, zorder=3)
+        ax.scatter(part.value, ys, color=style.MODE_COLORS["per_column"], s=20, zorder=3)
         better = part.better.iloc[0] if len(part) else "higher"
         n = part.expected_datasets.iloc[0] if len(part) and "expected_datasets" in part else None
         unit = f"{int(n)} datasets · " if pd.notna(n) else ""
@@ -140,12 +160,11 @@ def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str], *, o
         label = column.label.iloc[0] if len(column) else axes[i]
         title = {"binary_auc": "Binary ROC AUC", "multiclass_auc": "Macro OvR AUC",
                  "regression_rho": "Regression ρ", "validity": "Meaning-following",
-                 "stability": "Wording excess TV", "calibration": "Calibration error"}.get(axes[i], fill(label, 18))
+                 "stability": "Rewording", "field_order": "Field order", "option_order": "Option order",
+                 "calibration": "Calibration error"}.get(axes[i], fill(label, 18))
         ax.set_title(f"{chr(97 + i)}  {title}", loc="left", fontsize=8)
     caption = ("Each coloured point is the mean over the complete set of eligible datasets for that model and measure. "
                f"Lines show {level:.0%} bootstrap intervals from resampling datasets. "
-               + ("Small grey points show individual datasets, offset vertically to separate overlapping values. "
-                  if observations is not None else "")
                + ("Counts show incomplete coverage. These cells have no mean. " if len(partial) else "")
                + "Panels from left to right report " + ", ".join(
                    str(behaviour.loc[behaviour.axis.eq(k), "label"].iloc[0]) for k in axes) + ".")
@@ -160,9 +179,9 @@ def cost_figure(cost: pd.DataFrame, names: dict, metric: str):
     fig, ax = plt.subplots(figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 0.9 + 0.2 * len(part))))
     values = part[metric].astype(float).to_numpy()
     y = np.arange(len(part))
-    colors = [style.decision_color(c) for c in part.component]
+    colors = style.MODE_COLORS["per_column"]
     ax.hlines(y, 0, values, colors=colors, alpha=0.62, lw=1.6)
-    ax.scatter(values, y, c=colors, s=22, zorder=3)
+    ax.scatter(values, y, color=colors, s=22, zorder=3)
     span = float(np.max(values)) if values.size and values.max() > 0 else 1.0
     ax.set_xlim(-0.02 * span, 1.18 * span)
     for i, value in enumerate(values):
@@ -188,14 +207,28 @@ def matrix_figure(matrix: pd.DataFrame, names: dict, strong: list[str]):
         ax.set_axis_off()
         ax.text(0.5, 0.5, "No finite paired gains", ha="center", va="center", transform=ax.transAxes)
         return fig, "predictor_matrix", "The available controls yield no measurable paired gain."
-    bound = float(np.nanmax(np.abs(table.to_numpy()))) or 1.0
-    image = ax.imshow(table.to_numpy(), cmap=style.EFFECT_CMAP, vmin=-bound, vmax=bound, aspect="auto")
+    values = table.to_numpy(dtype=float)
+    bound = float(np.nanmax(np.abs(values))) or 1.0
+    image = ax.imshow(values, cmap=style.EFFECT_CMAP, vmin=-bound, vmax=bound, aspect="auto")
+    for (i, j), value in np.ndenumerate(values):
+        if not np.isfinite(value):
+            continue
+        r, g, b = image.cmap(image.norm(value))[:3]
+        ink = style.BACKGROUND_COLOR if .299*r + .587*g + .114*b < .50 else style.TEXT_COLOR
+        ax.text(j, i, f"{value:.1%}", ha="center", va="center", fontsize=7.5, color=ink)
     ax.set_yticks(range(len(table)), [_label(c, names) for c in table.index])
-    ax.set_xticks(range(len(columns)), [style.PREDICTOR_LABELS.get(p, p) + ("*" if p in strong else "")
-                                        for p in columns], rotation=30, ha="right")
-    fig.colorbar(image, ax=ax, label="Mean paired gain")
-    caption = ("Each cell shows the mean paired gain for a decision model and a predictor. An asterisk "
-               "marks the predictors selected for the headline score.")
+    labels = []
+    for p in columns:
+        n = matrix[matrix.predictor.eq(p)].get("datasets")
+        count = f"\n{int(n.min())} tasks" if n is not None and n.nunique() == 1 else ""
+        labels.append(style.PREDICTOR_LABELS.get(p, p) + count)
+    ax.set_xticks(range(len(columns)), labels)
+    ax.tick_params(length=0, labelsize=7.5)
+    ax.xaxis.tick_top()
+    ax.set_title("How much of the remaining gap does each predictor close?", pad=10, loc="left")
+    caption = ("Each cell averages the gain from adding decision features to the indicated predictor over "
+               "its own eligible datasets. Green denotes a gain and brown a loss. Each column can include "
+               "a different set of tasks, so a row average need not equal the leaderboard score.")
     return fig, "predictor_matrix", caption
 
 
@@ -208,26 +241,66 @@ def pareto(points: pd.DataFrame, x: str, y: str) -> pd.Series:
     return pd.Series(keep, index=points.index)
 
 
-def utility_cost_figure(board: pd.DataFrame, names: dict, metric: str = "gpu_seconds_per_1000_requests"):
+def matched_associations(summaries: dict) -> pd.DataFrame:
+    """Spearman across models on tasks shared by one behavioural measure and lift.
+
+    Each model must have both measurements on every shared task. Keep raw measure
+    direction so that less-is-better measures do not silently change sign.
+    """
+    cells = summaries["site_per_dataset"]
+    result = []
+    for axis in measured(summaries)["axes"]:
+        valid = summaries["behaviour"]
+        complete = set(valid.loc[valid.axis.eq(axis) & valid.status.eq("measured"), "component"])
+        joint = cells[cells.measure.isin([axis, "utility"])].pivot(
+            index=["component", "dataset"], columns="measure", values="value")
+        if not {"utility", axis} <= set(joint):
+            continue
+        paired = joint[[axis, "utility"]].dropna().reset_index()
+        paired = paired[paired.component.isin(complete)]
+        tasks = paired.dataset.nunique()
+        if not tasks:
+            continue
+        grouped = paired.groupby("component")
+        scores = grouped[[axis, "utility"]].mean().loc[grouped.size().eq(tasks)]
+        if len(scores) >= 3 and scores.nunique().min() > 1:
+            rho = scores.rank().corr().loc[axis, "utility"]
+            result.append((axis, tasks, len(scores), rho))
+    return pd.DataFrame(result, columns=["axis", "datasets", "models", "rho"])
+
+
+def association_figure(associations):
     import matplotlib.pyplot as plt
 
-    part = board.dropna(subset=["utility", metric]).copy()
-    part["front"] = pareto(part, metric, "utility")
-    fig, ax = plt.subplots(figsize=style.figsize(style.WIDTH_FULL))
-    ax.scatter(part[metric], part.utility, c=[style.decision_color(c) for c in part.component],
-               s=24, zorder=3)
-    front = part[part.front].sort_values(metric)
-    ax.step(front[metric], front.utility, where="post", color=style.MEDIAN_COLOR, lw=0.8)
-    for _, row in part.iterrows():
-        ax.annotate(_label(row.component, names), (row[metric], row.utility), fontsize=6,
-                    xytext=(3, 2), textcoords="offset points")
-    log_scale = part[metric].gt(0).all() and not part.empty
-    if log_scale:
-        ax.set_xscale("log")
-    ax.set_xlabel(cost_label(metric) + (" (log scale)" if log_scale else ""))
-    ax.set_ylabel("Primary utility")
-    ax.grid(color=style.GRID_COLOR, lw=0.5)
-    return fig, "utility_vs_cost", "Primary utility against measured cost; the step line joins the Pareto front."
+    fig, ax = plt.subplots(figsize=style.figsize(style.WIDTH_FULL, .53))
+    names = {"binary_auc": "Binary AUC", "multiclass_auc": "Multiclass AUC",
+             "regression_rho": "Outcome ordering", "calibration": "Calibration error",
+             "validity": "Meaning followed", "stability": "Wording change",
+             "field_order": "Field order change", "option_order": "Option order change"}
+    rows = associations.iloc[::-1].reset_index(drop=True)
+    y = np.arange(len(rows))
+    ax.set_yticks(y, [names.get(k, k) for k in rows.axis])
+    ax.set_xlim(-1.06, 1.6)
+    ax.set_xticks([-1, -.5, 0, .5, 1])
+    ax.axvline(0, color=style.MEDIAN_COLOR, lw=.9)
+    for i, r in enumerate(rows.itertuples()):
+        color = style.MODE_COLORS["per_column"] if r.rho >= 0 else style.MODE_COLORS["joint"]
+        ax.hlines(i, 0, r.rho, color=color, lw=1.6)
+        ax.scatter(r.rho, i, color=color, s=22, zorder=4)
+        ax.text(1.31, i, f"{r.rho:+.2f}", ha="right", va="center", fontsize=8)
+        ax.text(1.59, i, f"{r.datasets}/{r.models}", va="center", ha="right", fontsize=7)
+    for x, text in [(1.31, "ρ"), (1.59, "D/M")]:
+        ax.text(x, len(y)-.25, text, fontsize=7, weight="bold", ha="right")
+    ax.set_ylim(-.55, len(y)+.2)
+    ax.set_title("Which behaviours go with larger prediction gains?", loc="left")
+    ax.tick_params(length=0, labelsize=8)
+    ax.set_xlabel("Spearman correlation across model averages on matching datasets")
+    ax.grid(axis="x", color=style.GRID_COLOR, lw=.55)
+    return fig, "behaviour_vs_utility", (
+        "Each row compares a raw measure with lift on the same tasks. D/M gives the numbers of datasets "
+        "and complete models. Positive values indicate more lift at larger raw values, including larger "
+        "errors or changes. These descriptive associations do not measure effects within a task."
+    )
 
 
 def behaviour_utility_figure(board: pd.DataFrame, behaviour: pd.DataFrame, names: dict, axes: list[str]):
@@ -237,7 +310,7 @@ def behaviour_utility_figure(board: pd.DataFrame, behaviour: pd.DataFrame, names
     for i, (ax, axis) in enumerate(zip(panels[0], axes)):
         meta = behaviour[behaviour.axis == axis]
         part = board.dropna(subset=["utility", axis])
-        ax.scatter(part[axis], part.utility, c=[style.decision_color(c) for c in part.component], s=18)
+        ax.scatter(part[axis], part.utility, color=style.MODE_COLORS["both"], s=18)
         ax.set_xlabel(_axis_label(meta.label.iloc[0], meta.better.iloc[0], len(axes)))
         ax.set_title(f"({chr(97 + i)})", loc="left")
         ax.grid(color=style.GRID_COLOR, lw=0.5)
@@ -245,30 +318,49 @@ def behaviour_utility_figure(board: pd.DataFrame, behaviour: pd.DataFrame, names
     return fig, "behaviour_vs_utility", "Primary utility against each measured behaviour axis, one dot per decision model."
 
 
-def figures(summaries: dict):
-    """Generator of (figure, name, caption) for every view with data."""
+def figures(summaries: dict, section=None):
+    """Yield the full report or one named section for an explanatory notebook."""
+    if section not in (None, "gain", "association", "behaviour"):
+        raise ValueError(f"Unknown results section {section!r}")
     names = labels(summaries)
     have = measured(summaries)
     board, behaviour = summaries["leaderboard"], summaries["behaviour"]
     status = summaries["_sources"]["headline"]["status"]
-    if have["utility"]:
-        yield leaderboard_figure(board, names, status, level=summaries["_sources"].get("confidence_levels", {}).get("utility", .95))
-    for start in range(0, len(have["axes"]), 3):
-        fig, stem, caption = behaviour_figure(
-            behaviour, names, have["axes"][start:start + 3], observations=summaries.get("site_per_dataset"),
-            level=summaries["_sources"].get("confidence_levels", {}).get("behaviour", .95))
-        yield fig, stem + (f"_{start // 3 + 1}" if start else ""), caption
-    if have["cost"]:
-        metric = cost_metric(summaries)
-        yield cost_figure(summaries["cost"], names, metric)
-    if have["matrix"]:
+    levels = summaries["_sources"].get("confidence_levels", {})
+    metric = cost_metric(summaries)
+    inline_cost = have["utility"] and have["cost"] and metric in board and board[metric].notna().any()
+    if section in (None, "gain") and have["utility"]:
+        yield leaderboard_figure(board, names, status, level=levels.get("utility", .95),
+                                 metric=metric if inline_cost else None)
+    if section in (None, "gain") and have["matrix"]:
         yield matrix_figure(summaries["predictor_matrix"], names, summaries["_sources"]["headline"]["strong_predictors"])
-    if have["utility"] and have["cost"] and (board.utility.notna() & board[metric].notna()).any():
-        yield utility_cost_figure(board, names, metric)
-    common_axes = [axis for axis in have["axes"] if have["utility"] and board[[axis, "utility"]].notna().all(axis=1).any()]
-    for start in range(0, len(common_axes), 3):
-        fig, stem, caption = behaviour_utility_figure(board, behaviour, names, common_axes[start:start + 3])
+    if section in (None, "association") and have["utility"] and have["axes"] and "site_per_dataset" in summaries:
+        associations = matched_associations(summaries)
+        if not associations.empty:
+            yield association_figure(associations)
+    if section in (None, "gain") and have["cost"] and not inline_cost:
+        yield cost_figure(summaries["cost"], names, metric)
+    if section not in (None, "behaviour"):
+        return
+    for start in range(0, len(have["axes"]), 3):
+        fig, stem, caption = behaviour_figure(behaviour, names, have["axes"][start:start + 3],
+                                               level=levels.get("behaviour", .95))
         yield fig, stem + (f"_{start // 3 + 1}" if start else ""), caption
+
+
+def display_section(summaries, section, save):
+    """Render a notebook section at print size and close figures after embedding."""
+    import matplotlib.pyplot as plt
+
+    from decisionlift.reporting.notebook_display import display_local
+
+    style.apply()
+    for fig, name, caption in figures(summaries, section):
+        try:
+            save(fig, name, caption=caption)
+            display_local(fig)
+        finally:
+            plt.close(fig)
 
 
 # -- text ------------------------------------------------------------------------------------
@@ -361,7 +453,10 @@ def report(suite, root: Path | None = None, *, site: Path | None = None, save=No
     text = text_summary(tables)
     text += f"\nFigures: {', '.join(drawn) if drawn else 'none (no measured view)'}."
     if drawn and getattr(save, "folder", None) is not None:
-        text += f"\nFigure folder: {save.folder}"
+        folder = Path(save.folder)
+        if folder.is_relative_to(Path.cwd()):
+            folder = folder.relative_to(Path.cwd())
+        text += f"\nFigure folder: {folder}"
     if site is not None:
         from decisionlift.reporting import site as site_page
 

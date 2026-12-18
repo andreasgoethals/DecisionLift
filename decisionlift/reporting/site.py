@@ -71,6 +71,63 @@ def _datasets(sources):
     return entries
 
 
+def _complement_cells(scores: pd.DataFrame, sources: dict, models: pd.DataFrame) -> list[dict]:
+    """Describe the benefit of adding both sets of answers to three fixed baselines.
+
+    Use the original reference roster so adding a contributor cannot change the
+    comparison. Release only complete predictor-by-dataset panels. Preserve raw
+    task units and the exact matched arms in the public download.
+    """
+    refs = (sources.get("answer_reporting") or {}).get("reference", {})
+    predictors = sources["headline"].get("strong_predictors", [])
+    tasks = [d["id"] for d in sources["datasets"]]
+    if not refs or not predictors or not tasks or scores.empty:
+        return []
+    revisions = models[models.kind.eq("decision")].set_index("component").revision.to_dict()
+    if any(revisions.get(c) != rev for c, rev in refs.items()):
+        return []
+    rows = []
+    design = [
+        ("B1", "non_text", None, None, "non_text_plus_both", None),
+        ("B2", "non_text_plus_frozen_e5", "e5_small_v2", "per_column/32",
+         "non_text_plus_both_plus_frozen_e5", "encoder-e5_small_v2+per_column/32"),
+        ("B3", "non_text_plus_tar", "e5_small_v2_tar", "per_column/32",
+         "non_text_plus_tar_plus_both", "encoder-e5_small_v2_tar+per_column/32"),
+    ]
+    keys = ["dataset", "predictor"]
+    expected = pd.MultiIndex.from_product([tasks, predictors], names=keys)
+    for phase, base_arm, component, variant, combined_arm, combined_view in design:
+        phase_scores = scores[scores.evaluation.eq(phase)]
+        base = phase_scores[phase_scores.arm.eq(base_arm)]
+        if component is None:
+            base = base[base.component.eq(base.predictor) & base.variant.isna()]
+        else:
+            base = base[base.component.eq(component) & base.variant.eq(variant)]
+        plus = phase_scores[phase_scores.arm.eq(combined_arm) & phase_scores.component.isin(refs)]
+        plus = plus[plus.variant.eq(combined_view) if combined_view else plus.variant.isna()]
+        if base.duplicated(keys).any() or plus.duplicated(keys + ["component"]).any() or plus.empty:
+            continue
+        baseline = base.set_index(keys).reindex(expected)
+        values = plus.pivot(index=keys, columns="component", values="value").reindex(index=expected, columns=list(refs))
+        metrics = plus.pivot(index=keys, columns="component", values="metric").reindex(index=expected, columns=list(refs))
+        if (values.isna().any(axis=None) or baseline.value.isna().any()
+                or not metrics.eq(baseline.metric, axis=0).all(axis=None)):
+            continue
+        panel = baseline[["evaluation", "metric", "arm", "value"]].rename(columns={"value": "baseline"})
+        panel["augmented_arm"] = combined_arm
+        panel["models"] = len(refs)
+        panel["median_score"] = values.median(axis=1)
+        panel["change"] = panel.median_score - panel.baseline
+        rows.extend(_records(panel.reset_index()))
+    return rows
+
+
+def _minimum_gap() -> float:
+    from decisionlift.results.metrics import MINIMUM_HEADROOM
+
+    return MINIMUM_HEADROOM
+
+
 def payload(summaries: dict, labels: dict) -> dict:
     sources = summaries["_sources"]
     components = sorted(set(summaries["leaderboard"].component) | set(summaries["behaviour"].component))
@@ -84,7 +141,7 @@ def payload(summaries: dict, labels: dict) -> dict:
             "confidence_levels": sources.get("confidence_levels", {}),
             "answer_reporting": sources.get("answer_reporting"),
             "labels": {c: labels.get(c, c) for c in components},
-            "colors": {c: style.decision_color(c) for c in components},
+            "minimum_gap": _minimum_gap(),
             "predictor_labels": dict(style.PREDICTOR_LABELS),
             "datasets": _datasets(sources),
             "columns": {name: list(summaries[name].columns) for name in DOWNLOADS},
@@ -173,6 +230,9 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
     with card.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(attribution) + "\n")
     snapshot = payload(summaries, labels or {})
+    from decisionlift.reporting.benchmark import matched_associations
+
+    snapshot["matched_associations"] = _records(matched_associations(summaries))
     reviews = (hub or {}).get("source_reviews", {})
     for row in snapshot["datasets"]:
         if row.get("id") in reviews:
@@ -184,6 +244,13 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
         extra = metrics[metrics.evaluation.isin(("A1", "A2", "A3")) &
                         (metrics.kind.ne("decision") | metrics.dataset.eq("_all") | metrics.status.ne("ok"))]
         snapshot["controls"] = _records(extra)
+        # Study references are downloadable separately from the paired B1 leaderboard.
+        # Retain exact arm and variant names, including individual field omissions.
+        context = metrics[metrics.evaluation.isin(("B1", "B2", "B3", "B4", "B6")) & metrics.status.eq("ok")
+                          & metrics.metric.isin(("roc_auc", "roc_auc_ovr_macro", "r2"))]
+        snapshot["context_scores"] = _records(context)
+        snapshot["complements"] = _complement_cells(context, summaries["_sources"], summaries["models"])
+        snapshot["columns"]["context_scores"] = list(context.columns)
         snapshot["panels"] = [
             {"evaluation": phase, "arm": arm, "variant": variant if pd.notna(variant) else None,
              "metric": metric, "cells": [[row.component, row.dataset, float(row.value)]
@@ -229,7 +296,8 @@ def _page() -> str:
     def assets(*names):
         return "\n".join((_ASSETS / name).read_text(encoding="utf-8") for name in names)
 
-    code = assets("charts.js", "board.js", "explorer.js", "insights.js", "comparisons.js", "atlas.js", "answers.js", "home.js", "navigation.js", "state.js")
+    code = assets("charts.js", "board.js", "explorer.js", "state.js", "insights.js", "comparisons.js",
+                  "atlas.js", "answers.js", "home.js", "navigation.js")
     script_hash = base64.b64encode(hashlib.sha256(("\n" + code + "\n").encode()).digest()).decode()
     styles = assets("charts.css", "board.css", "explorer.css", "insights.css", "atlas.css", "answers.css", "home.css")
     return assets("index.html").replace("__HASH__", script_hash).replace("__STYLE__", styles).replace("__CODE__", code)

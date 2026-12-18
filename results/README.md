@@ -1,6 +1,6 @@
 # Results bundles
 
-This repository contains score records, derived summaries and a response index. The [public leaderboard](https://huggingface.co/spaces/AndreasG2001/DecisionLift) embeds the summaries needed for its charts. The larger research files live in a separate private Dataset. The following table describes the expanded local layout.
+This repository contains score records, derived summaries and a response index. The [public leaderboard](https://huggingface.co/spaces/AndreasG2001/DecisionLift) embeds the summaries needed for its charts. The single private Dataset holds the larger research files alongside the scores. The following table describes the expanded local layout.
 
 | Content | Under `results/<suite>/` | When shared under `<suite>/` | Tracked |
 | --- | --- | --- | --- |
@@ -184,7 +184,7 @@ The [private Dataset](https://huggingface.co/datasets/AndreasG2001/DecisionLift)
 
 Start in `catalogue/`. Its small indexes refer to files in the same commit. `results.csv` lists measured tables and row counts. `datasets.csv` traces each input to its source. `partitions.parquet` gives the ordered fingerprints and folds. When included, `features.csv` lets you select a block by dataset, model, revision and input view and check its SHA-256.
 
-Use `results/csv/` for spreadsheets or `results/parquet/` for typed analysis. Both folders hold the same 12 summaries. `metadata/` holds the release, source manifest, checksums and any resource inventories. The private release adds `prepared/` and `features/` for selective downloads. The table names below are relative to the chosen format folder.
+Use `results/csv/` for spreadsheets or `results/parquet/` for typed analysis. Both folders hold the same 12 summaries. `metadata/` holds the release, source manifest, checksums and any resource inventories. The private archive includes all tables under `prepared/` and all blocks under `features/`. An approved subset may contain either or both directories. The table names below are relative to the chosen format folder.
 
 | What you need | Smallest useful download |
 |---|---|
@@ -198,7 +198,7 @@ Use `results/csv/` for spreadsheets or `results/parquet/` for typed analysis. Bo
 
 The private copy includes the actual study columns and targets, plus per-row model responses and request identifiers. It excludes question payloads, weight files, job logs and downstream prediction folds. The charts use only the summary tables. A pinned explorer reads source reviews from `catalogue/datasets.csv` when present. Earlier releases show the labels at collection. The download picker uses the file inventory in `metadata/resources.json`. Neither step requires downloading row-level data. Independent verification from original predictions requires the corresponding evidence bundle.
 
-For public distribution, review source terms, attribution, privacy and model outputs separately. Never change this private repository to public, since its history would be accessible. Create a clean release containing only cleared material. To reproduce a restricted dataset from its original source, fetch the pinned version, verify its input hashes and use the registered loader.
+For public distribution, review source terms, attribution, privacy and model outputs separately. A visibility change would expose earlier revisions too. Keep this Dataset private until all accessible history has been reviewed and any uncleared files have been removed from public reach. To reproduce a restricted dataset from its original source, fetch the pinned version, verify its input hashes and use the registered loader.
 
 ## Input tables
 
@@ -208,7 +208,7 @@ Each [upstream repository](https://huggingface.co/collections/multabench/multabe
 - `metadata.json` preserves task metadata and adds the source identifiers, integrity checks and five-fold assignment.
 - `README.md` identifies the original source, the upstream study input and the MulTaBench repository. The source terms apply to the dataset.
 
-The small [partition index](../decisionlift/suites/partitions/decisionlift-v1.parquet) also ships with the package and compact catalogue. It contains no observations or targets. One table, one feature block and one score record are separate units of reuse. The private bulk backup remains a complete inventory. A table can be prepared independently without changing it or copying a user's prediction files.
+The [partition index](../decisionlift/suites/partitions/decisionlift-v1.parquet) ships with the package and the compact catalogue. [Read it offline](../guides/reproducing.md#load-one-table) with `decisionlift.api.partition_index(dataset_id)` to check row IDs, held-out folds and fingerprints without observations or targets. A table, a feature block and a score record can be reused separately.
 
 ## Prepare a release for Hugging Face
 
@@ -224,18 +224,32 @@ Omit `--compact` for a directory tree with individual JSON files, including when
 
 The Space can serve just `index.html` and its card. The HTML embeds the records used for charts and table downloads. The local `space/data/` exports and `space/MANIFEST.json` also let a maintainer audit the build offline.
 
-`dataset/metadata/release.json` in compact releases or `dataset/release.json` in directory releases identifies the snapshot by its SHA-256 digest. It binds the suite, score inventory, summary manifest, index and feature availability. A published board identifies the pinned Dataset commit. A local preview identifies its embedded data by a digest, so changed panels or approvals are distinguishable even with identical score records. The full snapshot digest also changes if the same scores ship with a different feature inventory.
+`dataset/metadata/release.json` in compact releases or `dataset/release.json` in directory releases identifies the snapshot by its SHA-256 digest. It binds the suite, score inventory, summary manifest, index and feature availability. A board linked to a public Dataset identifies the pinned commit. A standalone board uses a digest of its embedded data, which also changes when a panel changes. The full snapshot digest also changes if the same scores ship with a different feature inventory.
 
 Open `dist/review/space/index.html`. The Space includes the static page, downloadable tables, a card and checksums. The separate `dataset/` directory holds compact score records, summary tables and the feature index. By default neither directory includes the numerical feature files, fold predictions, private evidence or weights. A publisher can set `--dataset-id OWNER/NAME` to identify the Dataset in the Space card.
 
 For a private owner copy, add `--private-assets` to both `stage-hub --compact` and `publish-hub --snapshot`. Use the same flags for updates so the publisher checks the existing resources. This mode requires a complete response index, source tables and all blocks. It rebuilds and checks the original study splits, then binds every prepared file and archive to `metadata/resources.json`. The private publisher verifies the personal owner and destination and refuses to publish those resources with `--public`. Summary-only staging remains the default.
 
-Run `decisionlift rights` before staging numerical features for redistribution. The [review register](../decisionlift/suites/redistribution/decisionlift-v1.json) lists the available source evidence and the next check for each dataset. A source licence label alone cannot clear the output of a hosted service or the row identifiers.
+### Review a single table or feature block
 
-1. Match the exact upstream version to the dataset terms. Check the original source, competition terms, privacy obligations and the model provider's terms. Obtain written permission when the grant is unclear. Record any attribution language.
-2. A reviewer must record `reviewer`, `reviewed` (ISO date), `evidence`, `terms`, `attribution` and the reported `panel_sha256` in the dataset's `approval`. Confirm `features`, `request_identifiers`, `privacy` and `model_terms` individually. A source revision or block change invalidates the approval.
-3. Use `--responses` in a new destination only after every panel passes. To test packaging locally use `--responses --private-preview` and keep those files private. For a partially cleared collection, prepare a separately reviewed subset with its own index. Never remove blocks silently from a complete release.
-4. Review the compact results separately for rights, sensitive information, coverage and the scoring rule. Publish only the approved `dataset/` contents to the intended Dataset. Record the full commit hash. The Space is a separate repository. Use the paired command below to refresh the charts at publication.
+The current Dataset is a private archive. The following workflow supports later public releases. The [review register](../decisionlift/suites/redistribution/decisionlift-v1.json) records the source evidence for each dataset. Review the exact version, terms, attribution and privacy of each requested item. A table and a model's responses have separate permissions.
+
+```sh
+decisionlift rights --table REG_TEXT_BOOK_PRICE
+decisionlift rights --feature cloudflare BIN_TEXT_FAKE_JOB_POSTING joint
+```
+
+These examples report review status and an `asset_sha256`. They grant no permission. In the corresponding dataset's `asset_approvals` map, key an entry by `table` or `MODEL/VIEW` (for example `cloudflare/joint`). Record the reported fingerprint, `reviewer`, `reviewed` (ISO date), `evidence`, `terms`, `attribution` and `privacy: true`. Use a public evidence reference. A table requires `prepared_table: true`. Each feature ZIP requires `features: true`, `request_identifiers: true` and `model_terms: true`. A changed source, row identity, model revision or file invalidates the corresponding approval. Adding an unrelated block leaves the existing approvals intact.
+
+After review, repeat the selected flags on `stage-hub --compact`. For example, an approved block can be staged on its own.
+
+```sh
+decisionlift stage-hub --compact --out dist/approved --feature cloudflare BIN_TEXT_FAKE_JOB_POSTING joint
+```
+
+Review the results, catalogue, attributions and checksums. The full response index still identifies every measured block. Only the files listed in `metadata/resources.json` are downloadable in that edition. For a public destination with no private history, repeat the same flags on `publish-hub --public --snapshot ...`. The publisher rechecks the selection and blocks public uploads while the register reserves the Dataset ID as `private_archive`. Keep using the single private Dataset and public Space below. Before changing that designation, review the entire accessible history, including any earlier versions of the files.
+
+The older expanded `--responses` option exports every block. It requires the complete panel approvals reported by `decisionlift rights` without selectors. For local verification only, `--responses --private-preview` creates a private copy.
 
 ### Update the Space from a reviewed Dataset
 
@@ -245,7 +259,7 @@ Use the suite’s configured `hub.dataset` and a fresh destination. Install the 
 decisionlift report --suite decisionlift-v1 --site dist/space-review --dataset-revision DATASET_COMMIT
 ```
 
-This command verifies the summaries and inventories in a temporary directory and builds the site from that Dataset commit. When the release includes research files, it checks `metadata/resources.json` for download paths and checksums. It leaves the prepared tables and features on the Hub. The command ignores local results and never writes to the Hub. Omit `--dataset-revision` to preview local summaries without the private file picker.
+This command verifies the summaries and inventories in a temporary directory and builds the site from that Dataset commit. When the release includes research files, it checks `metadata/resources.json` for download paths and checksums. It leaves the prepared tables and features on the Hub. The command ignores local results and never writes to the Hub. Omit `--dataset-revision` to preview local summaries. Include `--public-space` whenever the Dataset is private and the page is intended for public visitors.
 
 Review the staged card and results, including the inventory and release digest. For the private release including the prepared tables and feature blocks, run the first command below from the trusted maintainer checkout. For a separate results-only destination omit `--private-assets`. Replace `DATASET_COMMIT` and `SPACE_COMMIT` with the respective current heads. Use the `publication_sha256` from `dist/review/review.json` as `PUBLICATION_SHA256`. It covers the data snapshot and the exact Dataset card and catalogue files. A change to sources, attribution or download metadata requires a new review even if every score is unchanged. Use an account with permission to write those two repositories.
 
@@ -263,17 +277,24 @@ decisionlift publish-hub --dataset-parent DATASET_COMMIT --space-parent SPACE_CO
 
 ## Reading the page
 
-The [builder](../decisionlift/reporting/site.py) assembles the [page assets](../decisionlift/reporting/assets/). **Summary** ranks models on a chosen measure. **Data** lists tasks and sources. **Group A · Behaviour** separates answer quality, sensitivity to wording, order and meaning, and similarity. **Group B · Added value** compares paired gains. **Synthesis** connects behaviour, gains and cost. Download CSV or JSON for selected rows. The [Git tables](decisionlift-v1/summaries/) include Parquet. Missing estimates stay blank. Only complete reviewed utility enters the ranking.
+The [builder](../decisionlift/reporting/site.py) assembles the [page assets](../decisionlift/reporting/assets/) from the checked summaries. Four views answer different questions.
 
-Select two models in **Model overview** for a paired dataset view. The chart keeps an unmeasurable reversal separate from a measured zero. A complete-panel bootstrap interval appears only for its original comparison. Filtering the chart never estimates a new interval. **Link to view** saves the selected filters and a release fingerprint. A link from another snapshot opens the current defaults with a warning.
+- **Findings** connects the share of the gap closed to extraction time or a selected behaviour measure. Select two models to compare their estimates and paired interval. The panel below counts how often adding decision features helps each baseline. It uses the median across the fixed model roster within each dataset and predictor. Changes within ±0.001 count as ties. The same tasks recur across predictors.
+- **Model behaviour** examines what the answers reveal about outcomes (A1), which interventions change them (A2) and whether similar texts receive similar answers (A3). Inspect one dataset or the full comparison. In A2, check how many requests distinguish meaning-following from repeating the original answer. Zero informative requests leave that estimate undefined.
+- **Prediction gains** compares the same predictor with and without decision features. Inspect a single task in AUC or R², compare predictors, or examine other ways to represent text. The main comparison uses the share of the remaining gap to a perfect score that the features close. A baseline above 0.98 has too little room for this ratio. Its raw change remains available.
+- **Datasets** lists the targets, text fields and upstream sources. Use the filters to find tasks with a particular outcome type or number of fields.
 
-**Results by predictor** optionally rescales a raw change within one dataset and predictor. It assigns 0 to the lowest and 1 to the highest change among ranked participants in that snapshot. Every participant needs an eligible pair with the same baseline. A tie across the entire range or a missing pair leaves the relative value undefined. Display filters keep the comparison set fixed. A later snapshot can change that set, so compare raw gains and headroom shares across releases. A relative 1 can still mean a loss. The optional A1/A2 view uses a separate reference set.
+Open a model profile to inspect estimates, coverage and paired comparisons. Extraction time is GPU seconds per 1,000 distinct requests. It excludes training the downstream predictor. Compare times on the same recorded hardware. Intervals describe their original comparisons. Filtering never estimates a new interval. **Copy view link** saves the main filters and a release fingerprint. Opening a link from another snapshot restores the current defaults with a warning.
 
-**Model overview** opens the full table in original units, with extraction cost alongside A1, A2 and A3. Each card opens the evidence for that group. Select a measure for the underlying datasets or select two models for a paired comparison. A1 measures how the answers relate to observed outcomes. A2 checks changes under controlled interventions. A3 averages Spearman correlations of pairwise distances across the three specified encoders and 18 datasets. Its sign and magnitude describe agreement. They do not measure predictive utility.
+**Download** offers CSV and JSON. Individual charts and tables also offer downloads. The [Git tables](decisionlift-v1/summaries/) include Parquet.
 
-**Normalised** is an exploratory summary. On each eligible dataset convert each measure to 0–100 using the weakest and strongest reference values. Reverse calibration error and each of the three sensitivity measures. A constant reference receives 50. Clip out-of-range values. Average datasets per measure and measures per group. A1 averages binary AUC, multiclass AUC, regression rank correlation and calibration. A2 averages meaning-following (12 datasets), wording stability (18), field-order stability (16) and option-order stability (6). The three stability measures subtract replay variation from total variation on joint requests. Field order needs multiple fields and option order applies to multiclass tasks. Replay and averaging diagnostics remain separate. The final score is the mean of A1 and A2. A missing input leaves the affected group and final result undefined. Cost, A3 and B stay separate.
+### Comparing ranks and scales
 
-**Ranks** orders each directional column across the full release before filtering. The toggle works in original or normalised units. Tied values share rank and the next rank counts all preceding values. A3 has no preferred direction. Rank costs only on the same recorded hardware. Ranks can change with new submissions. Filters do not recompute the comparison.
+In **Prediction gains**, the normalised scale places raw gains within one dataset and predictor between the lowest (0) and highest (100) in the ranked roster. All participants need eligible pairs with the same baseline. A constant range or a missing pair leaves the value undefined. Display filters keep the comparison set fixed. A later release may change that set. Even the highest relative score can represent a loss. Compare raw changes and shares of the gap closed across releases.
+
+In **Model behaviour**, **Normalised** is an exploratory summary. On each eligible dataset convert each measure to 0–100 using the weakest and strongest reference values. Reverse calibration error and each of the three sensitivity measures. A constant reference receives 50. Clip out-of-range values. Average datasets per measure and measures per group. A1 averages binary AUC, multiclass AUC, regression rank correlation and calibration. A2 averages meaning-following (12 datasets), wording stability (18), field-order stability (16) and option-order stability (6). The three stability measures subtract replay variation from total variation on joint requests. Field order needs multiple fields and option order applies to multiclass tasks. Replay and averaging diagnostics remain separate. The final score is the mean of A1 and A2. A missing input leaves the affected group and final result undefined. Cost, A3 and B stay separate.
+
+**Ranks** uses unrounded values. Ties share a rank and the next rank counts all preceding values. Incomplete panels stay unranked. A3 measures agreement with encoder distances and has no preferred direction.
 
 Reporting specification 3 in `metadata/sources.json` pins the 16 reference model revisions, including the 12 complete references for meaning-following. Adding a participant leaves existing scales unchanged. A change to the references or formula requires a new reporting version. Version 2 averaged meaning-following and wording alone. Version 3 adds both order interventions to A2 and publishes the per-dataset scale inputs. The previous revision remains available by commit. Study protocol 1 and the original measurements remain fixed. Very small differences can span 100 points. Check the original intervals and paired differences before interpreting a gap.
 

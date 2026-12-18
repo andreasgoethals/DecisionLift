@@ -4,8 +4,7 @@ Every generator yields ``(figure, name, caption)`` and yields nothing for an emp
 the notebooks show a waiting state instead of an empty figure. Gains are "arm minus the same
 predictor's no-text baseline" in the fixed headline metric; raw gains stay within one task
 family (classification: ROC-AUC/macro AUC, N = 9; regression: R², N = 9) in separate panels,
-and only the headroom share pools all 18 datasets. Colour = representation, marker shape =
-predictor (one ink), grey dots = individual decision models. Tables come from
+and only the headroom share pools all 18 datasets. Colour marks the compared input or the direction of a gain. Tables come from
 `study.group_b_views`; B6 lives in `when_text_helps`, the synthesis in
 `group_b_synthesis`.
 """
@@ -24,9 +23,6 @@ from decisionlift.reporting import layout, style
 from study import notebook_views as paper
 
 PREDICTORS = paper.MAIN_PREDICTORS
-# Per-predictor colours of the descriptive predictor panels; most Group B figures use one ink.
-PREDICTOR_COLORS = dict(zip(PREDICTORS, ("#4E79A7", "#F28E2B", "#59A14F", "#B07AA1", "#9C755F",
-                                         "#76B7B2", "#E15759")))
 MARKERS = paper.PREDICTOR_MARKERS
 NATIVE_MARKER = "*"
 FAMILY_LABELS = {
@@ -39,7 +35,7 @@ FAMILY_LABELS = {
 ENCODER_NAMES = {"e5_small_v2": "E5-small", "e5_large_v2": "E5-large",
                  "qwen3_embedding_0_6b": "Qwen3-Emb-0.6B", "e5_small_v2_tar": "TAR E5-small"}
 TASK_UNITS = {"classification": "ΔAUC", "regression": "ΔR²"}
-MEDIAN_WORD = "median over the four predictors"
+
 
 
 def _scope(text):
@@ -72,6 +68,20 @@ def _label(representation: str) -> str:
     if parts[0] == "decision" and len(parts) == 3:
         return f"{style.DECISION_SHORT.get(parts[2], parts[2])}, {parts[1].replace('_', ' ')}"
     return representation
+
+
+def arm_label(arm):
+    """Short labels for narrow comparison panels. Table keys retain exact identities."""
+    return {
+        "decision/joint/median": "Joint answer",
+        "decision/per_column/median": "Separate answers",
+        "decision/both/median": "Both views",
+        "decision+frozen/both/median": "Both + E5-small",
+        "decision+tar/both/median": "Both + TAR",
+        "structured": "Without availability flags",
+        "baseline": "Structured baseline",
+    }.get(arm, _label(arm).replace("Classifier on ", "Probe · ").replace("per-column PCA32", "per field")
+          .replace("per column", "per field").replace("joint PCA64", "joint").replace(" (native text)", ""))
 
 
 def color_of(representation: str) -> str:
@@ -107,15 +117,6 @@ def line_of(representation):
 
 def marker_of(representation):
     return ARM_MARKERS.get(representation.split("/")[0], "o")
-
-
-def _legend(fig, models):
-    """Coloured predictor legend (one colour and marker per predictor)."""
-    handles = [Line2D([], [], ls="none", marker=MARKERS.get(m, "o"), ms=4,
-                      color=PREDICTOR_COLORS.get(m, "black"), label=style.PREDICTOR_LABELS.get(m, m))
-               for m in models]
-    fig.legend(handles=handles, loc="outside lower center", ncol=min(4, len(handles)), frameon=False,
-               fontsize=7.5)
 
 
 def predictor_handles(models):
@@ -191,26 +192,168 @@ def shade_rows(ax, n, *, start=1):
         ax.axhspan(i - 0.5, i + 0.5, color=style.FAINT_COLOR, lw=0, zorder=0)
 
 
-def decision_ticks(ax, providers, *, axis="y", fontsize=7):
-    """Decision-model tick labels in their architecture-family colour."""
+def decision_ticks(ax, providers, *, axis="y", fontsize=7.5):
+    """Model names identify rows. Keep colour free for gains and comparisons."""
     labels = [style.DECISION_SHORT.get(p, p) for p in providers]
     if axis == "y":
-        ax.set_yticks(range(len(providers)), labels, fontsize=fontsize)
-        ticks = ax.get_yticklabels()
+        ax.set_yticks(range(len(providers)), labels, fontsize=fontsize, color=style.PREDICTOR_INK)
     else:
         ax.set_xticks(range(len(providers)), labels, fontsize=fontsize, rotation=50, ha="right")
-        ticks = ax.get_xticklabels()
-    for tick, provider in zip(ticks, providers):  # family anchor hue: legible at any member size
-        tick.set_color(style.ARCHITECTURE_COLORS.get(style.DECISION_FAMILY.get(provider), style.TEXT_COLOR))
 
 
-def model_offsets(providers, span=0.34):
-    """Fixed vertical offset per decision model (family order), so a model sits at the same
-    height in every row of a figure instead of a random jitter."""
-    order = [p for p in style.DECISION_FAMILY_ORDER if p in set(providers)]
-    order += sorted(set(providers) - set(order))
-    return dict(zip(order, np.linspace(-span, span, max(len(order), 1)))) if len(order) > 1 else {
-        p: 0.0 for p in order}
+def _dataset_labels(ax, order, names, *, show=True):
+    ax.set_yticks(range(len(order)), [names.get(d, d) for d in order], fontsize=7.5)
+    ax.set_ylim(len(order) - .5, -.5)
+    ax.tick_params(axis="y", labelleft=show, length=0)
+    ax.tick_params(axis="x", labelsize=7)
+    ax.spines["left"].set_visible(False)
+
+
+def _gain_color(value, tolerance=0.0):
+    """The sign is always readable from position as well as colour."""
+    if abs(value) <= tolerance:
+        return style.PREDICTOR_INK
+    return style.MODE_COLORS["both"] if value > 0 else style.MODE_COLORS["joint"]
+
+
+def _side_value(ax, y, value, *, fmt="+.3f", color=style.PREDICTOR_INK):
+    label = format(value, fmt).replace("-", "−") if np.isfinite(value) else "–"
+    if fmt == "+.3f" and abs(value) < .0005:
+        label = "≈0" if value else "0"
+    ax.text(1.025, y, label,
+            transform=ax.get_yaxis_transform(), va="center", ha="left", fontsize=7.2, color=color)
+
+
+def _matrix(ax, table, *, limit, fmt=".2f", cmap=style.EFFECT_CMAP, vmin=None):
+    """Values stay legible if a single extreme estimate saturates the colour range."""
+    vmin = -limit if vmin is None else vmin
+    image = ax.imshow(table, aspect="auto", cmap=cmap, vmin=vmin, vmax=limit)
+    for (i, j), v in np.ndenumerate(table):
+        if not np.isfinite(v):
+            ax.text(j, i, "×", ha="center", va="center", color=style.PREDICTOR_INK, fontsize=7)
+            continue
+        rgb = image.cmap(image.norm(v))[:3]
+        brightness = np.dot(rgb, [.2126, .7152, .0722])
+        text = format(v, fmt).replace("-", "−")
+        ax.text(j, i, text, ha="center", va="center", fontsize=7.3,
+                color=style.BACKGROUND_COLOR if brightness < .52 else style.TEXT_COLOR)
+    ax.tick_params(length=0, labelsize=7.2)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    return image
+
+
+def record_exports(exports, cohort):
+    """Keep provenance available in the complete report without crowding the first result."""
+    from pathlib import Path
+
+    from decisionlift.reporting.notebook_report import record
+
+    record(cohort, "Decision-model cohort and members")
+    for study, (frames, receipt) in exports.items():
+        fields = ("status", "created_utc", "origin", "sha256", "bytes", "schema", "receipt_sha256")
+        identity = {key: receipt.get(key) for key in fields}
+        if receipt.get("path"):
+            identity["file"] = Path(receipt["path"]).name
+        record(identity, f"{study} export identity")
+        if frames:
+            record(frames["coverage"], f"{study} planned and complete five-fold comparisons")
+            gaps = frames.get("median_roster_gaps")
+            if gaps is not None and not gaps.empty:
+                record(gaps, f"{study} incomplete decision-model cohorts")
+                print(f"{study} has {len(gaps)} incomplete model cohorts. See the report for their identities.")
+
+
+def record_comparisons(framework):
+    """Record all predictor-specific tests, even when their rankings are tied."""
+    from decisionlift.reporting.notebook_report import record
+
+    for group in framework.get("groups", []):
+        label = group.get("label", group.get("name", "Comparison"))
+        if "table" in group:
+            record(group["table"], f"{label} paired comparisons")
+        if "omnibus" in group:
+            record(group["omnibus"], f"{label} rank statistics")
+
+
+def describe_reference(pairs):
+    """State the paired descriptive comparison without turning it into an inferential test."""
+    findings = []
+    for label, frame in pairs.items():
+        if frame.empty:
+            continue
+        data = frame.dropna(subset=["x", "y"])
+        if not data.empty:
+            diff = data.y - data.x
+            wins, ties = int((diff > TIE_TOLERANCE).sum()), int((diff.abs() <= TIE_TOLERANCE).sum())
+            findings.append(f"Against {label}, decision features led on **{wins} of {len(data)}** datasets, "
+                            f"tied on {ties} and trailed on {len(data) - wins - ties}.")
+    if findings:
+        reading(" ".join(findings) + f" Differences within ±{TIE_TOLERANCE} count as ties.")
+
+
+def reading(text):
+    """Keep short data-dependent interpretations beside the plot and in the full report."""
+    from IPython import get_ipython
+    from IPython.display import Markdown, display
+
+    from decisionlift.reporting.notebook_report import record
+
+    record(text, "Reading the comparison")
+    if get_ipython() is not None:
+        display(Markdown(text))
+
+
+def describe_gains(medians, gains):
+    """Report the full-grid win count separately from the typical effect by dataset."""
+    data = medians[medians.representation.eq("decision/both/median")]
+    raw = gains[gains.representation.str.startswith("decision/both/")].raw_gain.dropna()
+    if data.empty or raw.empty:
+        return
+    per_dataset = data.groupby("dataset_id").raw_gain.median().dropna()
+    wins = (per_dataset > TIE_TOLERANCE).sum()
+    dropped = (raw < -TIE_TOLERANCE).sum()
+    tied = (raw.abs() <= TIE_TOLERANCE).sum()
+    reading(
+        f"The typical gain exceeds {TIE_TOLERANCE} on **{wins} of {len(per_dataset)} datasets**. "
+        f"Across {len(raw):,} individual model, predictor and dataset combinations, "
+        f"{len(raw) - dropped - tied:,} improved, {tied} tied and {dropped} declined. "
+        "The same rows enter many comparisons. The dataset remains the unit of evidence."
+    )
+
+
+def describe_regression_tail(gains):
+    """Expose unusually severe losses in the raw units where they occurred."""
+    data = gains[gains.representation.str.startswith("decision/both/") & gains.task_type.eq("regression")]
+    extreme = data[data.raw_gain.lt(-1.)]
+    if extreme.empty:
+        return
+    row = extreme.loc[extreme.raw_gain.idxmin()]
+    provider = row.representation.rsplit("/", 1)[-1]
+    _, _, names = ordered_datasets([row.dataset_id])
+    predictor = style.PREDICTOR_LABELS.get(row.model_id, row.model_id)
+    if row.model_id == "linear":
+        predictor = "linear regression"
+    reading(f"The largest drop in R² was **{abs(row.raw_gain):.3f}** for "
+            f"{style.DECISION_SHORT.get(provider, provider)} with {predictor} on "
+            f"{names.get(row.dataset_id, row.dataset_id)}. This result is retained in the mean. "
+            "Check the individual folds before attributing the loss to the decision model.")
+
+
+def describe_views(contrasts):
+    if contrasts.empty:
+        return
+    data = contrasts.groupby(["dataset_id", "contrast"]).value.median().unstack()
+    if not {"joint_minus_per_column", "both_minus_per_column"} <= set(data.columns):
+        return
+    matched = data.dropna()
+    if matched.empty:
+        return
+    lost = (matched.joint_minus_per_column < -TIE_TOLERANCE).sum()
+    won = (matched.both_minus_per_column > TIE_TOLERANCE).sum()
+    reading(f"Replacing separate answers with a joint answer lowered the median score by more than {TIE_TOLERANCE} on "
+            f"**{lost} of {len(matched)}** datasets. Adding a joint answer while retaining separate "
+            f"answers improved it by more than {TIE_TOLERANCE} on **{won} of {len(matched)}**.")
 
 
 def waiting(study: str, shows: str) -> None:
@@ -219,9 +362,8 @@ def waiting(study: str, shows: str) -> None:
     from decisionlift.reporting.notebook_report import record
 
     file = STUDIES[study]["file"].replace(".zip", ".<cohort>-<roster digest>.zip")
-    message = (f"Waiting for the {study} export (output/B/{study}/results/group_b/{file}; "
-               f"`B_export.slurm {study}`). When it exists this section shows: {shows}. "
-               "No measurement is drawn until then.")
+    message = f"Waiting for the {study} export to show {shows}."
+    record(f"Expected output/B/{study}/results/group_b/{file}")
     print(message)
     record(message)  # the complete printed report keeps the waiting state in section order
 
@@ -230,182 +372,127 @@ def waiting(study: str, shows: str) -> None:
 
 
 def gain_landscape(models, medians, *, name, what):
-    """Per dataset: every decision model (grey, both view) and the median model per view."""
+    """Show the effect size and how much it varies across the fixed predictors."""
     if models is None or models.empty or medians is None or medians.empty:
         return
-    mode = "both"
-    pool = models[models["mode"].eq(mode)]
-    fig, axes, families, rows, names = _family_layout(pool, row_height=0.27, extra=1.35)
-    offsets = model_offsets(pool.provider)
-    for k, (ax, family) in enumerate(zip(axes, families)):
-        order = [d for d, _ in rows[family]]
-        y = {d: i for i, d in enumerate(order)}
-        shade_rows(ax, len(order))
-        part = pool[pool.dataset_id.isin(order)]
-        ax.scatter(part.value, part.dataset_id.map(y) + part.provider.map(offsets), s=8,
-                   c=[style.decision_color(p) for p in part.provider], linewidths=0, alpha=0.9, zorder=2)
-        m = medians[medians["mode"].eq(mode) & medians.dataset_id.isin(order)]
-        ys = m.dataset_id.map(y)
-        ax.hlines(ys, m.low, m.high, color=style.PREDICTOR_INK, lw=1.1, zorder=3, alpha=0.8)
-        ax.scatter(m.value, ys, marker="D", s=24, color=style.PREDICTOR_INK, zorder=4,
-                   edgecolors="white", linewidths=0.5)
+    data = medians[medians["mode"].eq("both")]
+    if data.empty:
+        return
+    fig, axes, families, rows, names = _family_layout(data, row_height=.29, extra=1.1)
+    for ax, family in zip(axes, families):
+        part = data[data.dataset_id.isin(d for d, _ in rows[family])].sort_values("value", ascending=False)
+        shade_rows(ax, len(part))
         _zero(ax)
-        _dataset_rows(ax, rows[family], names)
+        for i, row in enumerate(part.itertuples()):
+            color = _gain_color(row.value, TIE_TOLERANCE)
+            ax.hlines(i, row.low, row.high, color=style.NON_TEXT_COLOR, lw=2)
+            ax.scatter(row.value, i, color=color, s=24, edgecolors="white", linewidths=.5, zorder=3)
+            _side_value(ax, i, row.value, color=color)
+        _dataset_labels(ax, part.dataset_id, names)
         layout.light_grid(ax)
-        positive = int((m.value > TIE_TOLERANCE).sum())
-        _family_title(ax, family, len(order), letter=LETTERS[k],
-                      note=f"\nmedian model gains on {positive} of {len(order)}")
-        ax.set_xlabel(f"Gain over no text, same predictor ({TASK_UNITS[family]}; → better)", fontsize=7)
-        ax.tick_params(axis="x", labelsize=7)
-    handles = style.family_handles(sorted(set(pool.provider)), marker="o", size=4)
-    handles.append(Line2D([], [], marker="D", ms=4, lw=1.1, color=style.PREDICTOR_INK, mec="white",
-                          label="Median decision model (bar: range over predictors)"))
-    fig.legend(handles=handles, loc="outside lower center", ncol=3, frameon=False, fontsize=7)
-    n_models = int(pool.provider.nunique())
+        ax.xaxis.set_major_locator(MaxNLocator(4))
+        ax.set_title(f"{family.title()}   ·   {len(part)} datasets", loc="left", fontsize=8.5)
+        ax.set_xlabel("Change in AUC" if family == "classification" else "Change in R²", fontsize=8)
+    fig.legend(handles=[
+        Line2D([], [], marker="o", ls="", color=style.MODE_COLORS["both"], ms=4, label="Median gain"),
+        Line2D([], [], color=style.NON_TEXT_COLOR, lw=2, label="Range across tabular predictors")],
+        loc="outside lower center", frameon=False, ncol=2, fontsize=7.5)
+    models_used = models.loc[models["mode"].eq("both"), "provider"].nunique()
     yield fig, name, (
-        f"{what}: per dataset, the gain over the same predictor's no-text baseline of each of the "
-        f"{n_models} decision models' both-view features (dots; five-fold mean gain, {MEDIAN_WORD}; "
-        "each model keeps a fixed vertical offset and its architecture-family colour), and of the "
-        "per-dataset median over the complete decision-model cohort. The diamond marks the median "
-        "across predictors and the bar shows their range. Panel titles count datasets on which the "
-        "median model's gain exceeds the 0.001 tie band. (a) Classification datasets in ROC-AUC "
-        "(binary) or macro one-vs-rest ROC-AUC (multiclass); (b) regression datasets in R². "
-        "Horizontal axes differ between panels; datasets in catalog order within task.")
+        f"{what}. Each row compares the same predictor with and without joint and per-field answers "
+        f"on five held-out folds. We take the median gain across all {models_used} decision models for each "
+        "predictor. Dots and labels give the median of those gains. Lines span the predictors. "
+        "Classification uses binary or macro one-vs-rest AUC. Regression uses R². "
+        "Positive values favour the added features. Values within ±0.001 count as ties.")
 
 
 def model_rank_heatmap(per_dataset, summary, *, win_rates=None, profile=None, name, what, mode="both"):
-    """Rank of each decision model within each dataset (rows: models by mean rank)."""
+    """Keep local rank variation and its uncertainty separate from absolute gains."""
     if per_dataset is None or per_dataset.empty or summary is None or summary.empty:
         return
     order = list(summary.sort_values(["mean_rank", "provider"]).provider)
     ids, tasks, names = ordered_datasets(set(per_dataset.dataset_id))
-    table = per_dataset.pivot_table(index="provider", columns="dataset_id", values="rank").reindex(
+    table = per_dataset.pivot(index="provider", columns="dataset_id", values="rank").reindex(
         index=order, columns=ids)
-    has_wins = win_rates is not None and not win_rates.empty and win_rates.model_id.eq("all").any()
-    fig = plt.figure(figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.95 + 0.16 * len(order))),
-                     layout="constrained")
-    widths = [len(ids) * 0.2, 1.05] + ([1.05] if has_wins else [])
-    grid = fig.add_gridspec(1, len(widths), width_ratios=widths)
-    ax = fig.add_subplot(grid[0])
-    image = ax.imshow(table.to_numpy(float), cmap=plt.get_cmap(style.AGREEMENT_CMAP + "_r"),
-                      vmin=1, vmax=len(order), aspect="auto")
+    fig, (ax, ranks) = plt.subplots(1, 2, sharey=True, width_ratios=[2.5, 1],
+                                   figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.8 + .17 * len(order))),
+                                   layout="constrained")
+    image = ax.imshow(table.to_numpy(float), cmap=style.AGREEMENT_CMAP + "_r",
+                      vmin=1, vmax=max(len(order), 2), aspect="auto")
     decision_ticks(ax, order)
-    ax.set_xticks(range(len(ids)), [names.get(d, d) for d in ids], rotation=90, fontsize=6.5)
-    for tick, task in zip(ax.get_xticklabels(), tasks):
-        tick.set_color(style.TASK_COLORS[task])
-    for position in range(1, len(tasks)):
-        if tasks[position] != tasks[position - 1]:
-            ax.axvline(position - 0.5, color="white", lw=1.5)
+    ax.set_xticks(range(len(ids)), [names.get(d, d) for d in ids], rotation=90, fontsize=7)
+    for index in range(1, len(tasks)):
+        if tasks[index] != tasks[index - 1]:
+            ax.axvline(index - .5, color="white", lw=1.3)
     ax.tick_params(length=0)
     for spine in ax.spines.values():
         spine.set_visible(False)
-    ax.set_title("a  Rank of the gain within each dataset", loc="left", fontsize=8)
-    bar = fig.colorbar(image, ax=ax, location="bottom", shrink=0.55, aspect=35, pad=0.01)
-    bar.set_label("Rank within dataset (1 = largest gain)", fontsize=7)
-    bar.ax.tick_params(labelsize=6.5)
-    rank_ax = fig.add_subplot(grid[1], sharey=ax)
-    s = summary.set_index("provider").reindex(order)
-    y = np.arange(len(order))
-    colors = [style.decision_color(p) for p in order]
-    shade_rows(rank_ax, len(order))
-    rank_ax.hlines(y, s.rank_ci_low, s.rank_ci_high, colors=colors, lw=1.0)
-    rank_ax.scatter(s.mean_rank, y, s=14, c=colors, zorder=3, linewidths=0)
-    rank_ax.scatter(s.median_rank, y, s=14, facecolors="none", edgecolors=colors, linewidths=0.7, zorder=3)
-    rank_ax.axvline((len(order) + 1) / 2, color=style.MEDIAN_COLOR, lw=0.6, ls=":")
-    rank_ax.set_xlabel("Rank (← better)", fontsize=7)
-    rank_ax.set_title("b  Over datasets", loc="left", fontsize=8)
-    rank_ax.tick_params(axis="y", labelleft=False, length=0)
-    rank_ax.tick_params(axis="x", labelsize=6.5)
-    layout.light_grid(rank_ax)
-    if has_wins:
-        win_ax = fig.add_subplot(grid[2], sharey=ax)
-        w = win_rates[win_rates.model_id.eq("all")].assign(
-            provider=lambda t: t.learner.str.split("/").str[2]).set_index("provider").reindex(order)
-        shade_rows(win_ax, len(order))
-        win_ax.hlines(y, w.win_rate_ci_low_dataset_bootstrap, w.win_rate_ci_high_dataset_bootstrap,
-                      colors=colors, lw=1.0)
-        win_ax.scatter(w.win_rate, y, s=14, c=colors, zorder=3, linewidths=0)
-        win_ax.axvline(0.5, color=style.MEDIAN_COLOR, lw=0.6, ls=":")
-        win_ax.set_xlim(0, 1)
-        win_ax.set_xlabel("Win share (→ better)", fontsize=7)
-        win_ax.set_title("c  Folds won", loc="left", fontsize=8)
-        win_ax.tick_params(axis="y", labelleft=False, length=0)
-        win_ax.tick_params(axis="x", labelsize=6.5)
-        layout.light_grid(win_ax)
-    has_sizes = profile is not None and not profile.empty and "parameters_billion" in profile
-    if has_sizes:
-        sizes = profile.drop_duplicates("provider").set_index("provider").parameters_billion.reindex(order)
-        right = (win_ax if has_wins else rank_ax).secondary_yaxis("right")
-        right.set_yticks(y, [f"{v:.3g}B" if np.isfinite(v) else "–" for v in sizes.astype(float)], fontsize=6.5)
-        right.tick_params(length=0)
-        right.spines["right"].set_visible(False)
-    fig.legend(handles=style.family_handles(order, marker="o", size=4), loc="outside lower center",
-               ncol=3, frameon=False, fontsize=7)
+    ax.set_title("Rank by dataset", loc="left", fontsize=8.5)
+    bar = fig.colorbar(image, ax=ax, location="bottom", shrink=.85, aspect=32, pad=.025)
+    bar.set_ticks(np.unique(np.rint(np.linspace(1, len(order), 4)).astype(int)))
+    bar.set_label("Darker = larger gain within a dataset", fontsize=7)
+    bar.ax.tick_params(labelsize=7, length=0)
+    data = summary.set_index("provider").reindex(order)
+    shade_rows(ranks, len(order))
+    for i, row in enumerate(data.itertuples()):
+        ranks.hlines(i, row.rank_ci_low, row.rank_ci_high, color=style.NON_TEXT_COLOR, lw=1.3)
+        ranks.scatter(row.mean_rank, i, s=16, color=style.MODE_COLORS["per_column"], zorder=3, linewidths=0)
+        _side_value(ranks, i, row.mean_rank, fmt=".1f")
+    ranks.set_xlim(.5, max(len(order), 2) + .5)
+    ranks.set_xticks(np.unique(np.rint(np.linspace(1, len(order), 4)).astype(int)))
+    ranks.set_xlabel("1 = largest gain", fontsize=7.5)
+    ranks.set_title("Mean rank", loc="left", fontsize=8.5)
+    ranks.tick_params(axis="y", labelleft=False, length=0)
+    ranks.tick_params(axis="x", labelsize=7)
+    layout.light_grid(ranks)
     yield fig, name, (
-        f"{what}: (a) rank of each decision model's {mode.replace('_', '-')}-view gain over the no-text "
-        "baseline within each dataset (1 = largest gain; ranks taken within each predictor over the "
-        "complete cohort, ties sharing the mean rank, then averaged over predictors with a complete ranking); "
-        f"columns are the {table.shape[1]} datasets grouped by task (label colour). Rows are ordered by "
-        "the mean rank; model names and markers carry the architecture-family colour. (b) Mean rank "
-        "over datasets with its 95% dataset-bootstrap percentile interval (2,000 draws; filled) and "
-        "the median rank (open); the dotted line is the rank expected without differences"
-        + ("; (c) fold-level win rate against the same predictor without text over dataset × "
-           "predictor × fold cells, with a 95% interval from resampling datasets with all their folds"
-           if has_wins else "")
-        + ("; right margin: parameter count where verified (– not stated)." if has_sizes else "."))
+        f"{what}. Each column ranks the {len(order)} models by gain from the {mode.replace('_', '-')}-view "
+        "features. Ranks are calculated within each predictor on complete rosters, with ties sharing "
+        "a rank, then averaged across predictors. The right panel averages the ranks across datasets. "
+        "Lines show 95% bootstrap intervals from resampling whole datasets. Ranks describe ordering "
+        "and give equal weight to small and large margins.")
 
 
 def view_contrast(contrasts, *, name, what, single_text=()):
-    """Joint - per column and both - per column per dataset (>= 2 text columns)."""
+    """Compare pooling text with keeping fields separate using paired within-model differences."""
     if contrasts is None or contrasts.empty:
         return
     ids, tasks, names = ordered_datasets(set(contrasts.dataset_id))
-    families = [f for f in style.TASK_FAMILIES if any((t == "regression") == (f == "regression") for t in tasks)]
-    rows = {f: [(d, t) for d, t in zip(ids, tasks) if (t == "regression") == (f == "regression")]
-            for f in families}
-    kinds = [k for k in ("joint_minus_per_column", "both_minus_per_column") if k in set(contrasts.contrast)]
-    fig, axes = plt.subplots(len(families), len(kinds), figsize=(style.WIDTH_FULL, min(
-        style.MAX_HEIGHT, 1.2 + 0.2 * len(ids))), layout="constrained", squeeze=False,
-        gridspec_kw={"height_ratios": [len(rows[f]) for f in families]}, sharey="row")
-    for i, family in enumerate(families):
-        order = [d for d, _ in rows[family]]
-        y = {d: k for k, d in enumerate(order)}
+    rows = {f: [d for d, t in zip(ids, tasks) if (t == "regression") == (f == "regression")]
+            for f in style.TASK_FAMILIES}
+    rows = {f: ds for f, ds in rows.items() if ds}
+    options = {"joint_minus_per_column": "Replace separate answers",
+               "both_minus_per_column": "Add the joint answer"}
+    kinds = [k for k in options if k in set(contrasts.contrast)]
+    if not kinds or not rows:
+        return
+    fig, axes = plt.subplots(len(rows), len(kinds), figsize=(style.WIDTH_FULL, style.MAX_HEIGHT),
+                             layout="constrained", squeeze=False, sharey="row",
+                             gridspec_kw={"height_ratios": [len(ds) for ds in rows.values()]})
+    for i, (family, order) in enumerate(rows.items()):
         for j, kind in enumerate(kinds):
             ax = axes[i, j]
             part = contrasts[contrasts.contrast.eq(kind) & contrasts.dataset_id.isin(order)]
-            offsets = model_offsets(contrasts.provider, span=0.3)
+            quantiles = part.groupby("dataset_id").value.quantile([.25, .5, .75]).unstack().reindex(order)
             shade_rows(ax, len(order))
-            ax.scatter(part.value, part.dataset_id.map(y) + part.provider.map(offsets), s=7,
-                       c=[style.decision_color(p) for p in part.provider], linewidths=0, zorder=2)
-            med = part.groupby("dataset_id").value.median()
-            view = kind.split("_minus")[0]
-            ax.scatter(med.to_numpy(), med.index.map(y), marker="D", s=14, color=style.MODE_COLORS[view],
-                       zorder=3, edgecolors="white", linewidths=0.3)
             _zero(ax)
+            for k, (lower, point, upper) in enumerate(quantiles.to_numpy()):
+                color = _gain_color(point, TIE_TOLERANCE)
+                ax.hlines(k, lower, upper, color=color, lw=1.55)
+                ax.scatter(point, k, s=18, color=color, zorder=3, edgecolors="white", linewidths=.35)
+                _side_value(ax, k, point, color=color)
+            _dataset_labels(ax, order, names, show=j == 0)
             layout.light_grid(ax)
-            _dataset_rows(ax, rows[family], names, labels=j == 0)
-            ax.tick_params(axis="x", labelsize=7)
-            ax.xaxis.set_major_locator(MaxNLocator(5))
+            ax.xaxis.set_major_locator(MaxNLocator(4))
+            ax.set_xlabel(f"{TASK_UNITS[family]} relative to separate answers", fontsize=7)
             if i == 0:
-                ax.set_title(f"{LETTERS[j]}  {view.capitalize()} view minus per-column view", loc="left",
-                             fontsize=8)
-            if i == len(families) - 1:
-                ax.set_xlabel(f"Paired difference (→ {view} better)", fontsize=7)
-            ax.annotate(TASK_UNITS[family], (1, 1), xycoords="axes fraction", ha="right", va="top",
-                        fontsize=7, color=style.MEDIAN_COLOR)
-    handles = style.family_handles(sorted(set(contrasts.provider)), marker="o", size=4)
-    handles += [Line2D([], [], ls="none", marker="D", ms=4, color=style.MODE_COLORS[k.split('_minus')[0]],
-                       mec="white", label=f"Median over models ({k.split('_minus')[0]})") for k in kinds]
-    fig.legend(handles=handles, loc="outside lower center", ncol=4, frameon=False, fontsize=7)
-    same = ", ".join(sorted(single_text)) if single_text else "none"
+                ax.set_title(options[kind], loc="left", fontsize=8.4)
     yield fig, name, (
-        f"{what}: per dataset with at least two text columns ({len(ids)} datasets), the paired "
-        "difference between a decision model's joint (left) or both (right) view and its per-column "
-        f"view (difference of the five-fold mean gains within each predictor, then {MEDIAN_WORD}); "
-        "dots are individual decision models (architecture-family colour, fixed vertical offset per "
-        "model), diamonds their median. Rows are split by task family, with ROC-AUC/macro AUC "
-        "(classification, upper rows) and R² (regression, lower rows) on separate axes. "
-        f"Datasets with one text column, where the three views are the same block: {same}.")
+        f"{what}. On {len(ids)} datasets with several text fields, the left panel replaces separate "
+        "answers with one joint answer. The right panel retains both. Each model contributes its median "
+        "paired score difference over the predictors. Dots show medians across decision models and lines "
+        "span the middle 50%. Green indicates gains above 0.001, brown losses below −0.001 and grey ties. "
+        "Axis ranges differ by panel. Single-field datasets have identical inputs across views.")
 
 
 def _row_labels(ax, rows, label=None, color=None):
@@ -420,9 +507,7 @@ def _row_labels(ax, rows, label=None, color=None):
 
 def gain_forest(summary, representations, *, name, what, share=False, separators=(), median=True,
                 pooled=False):
-    """Equal-dataset mean (filled) and median (open) gain per arm and predictor, with the
-    dataset-bootstrap 95% interval of the mean; raw gains in one panel per task family, and (with
-    ``pooled=True``) a third panel with the headroom share pooled over all datasets."""
+    """A labelled estimate per input and task, with predictor spread on its own row."""
     if summary is None or summary.empty:
         return
     data = summary[summary.representation.isin(representations)]
@@ -437,68 +522,44 @@ def gain_forest(summary, representations, *, name, what, share=False, separators
     if data.empty or not panels:
         return
     rows = [r for r in representations if r in set(data.representation)]
-    models = [m for m in (*PREDICTORS, "native") if m in set(data.model_id)]
-    height = min(style.MAX_HEIGHT, 1.25 + 0.36 * len(rows))
+    height = min(style.MAX_HEIGHT, 1.2 + .31 * len(rows))
     fig, axes = plt.subplots(1, len(panels), sharey=True, layout="constrained", squeeze=False,
                              figsize=(style.WIDTH_FULL, height))
-    real = [m for m in models if m != "native"]
-    offsets = dict(zip(real, np.linspace(-0.3, 0.3, max(len(real), 1)))) if len(real) > 1 else {
-        m: 0.0 for m in real}
-    for k, (ax, panel) in enumerate(zip(axes[0], panels)):
+    titles = {"classification": "Classification", "regression": "Regression", "all": "Both tasks"}
+    for ax, panel in zip(axes[0], panels):
         part = data[data.task_family.eq(panel)]
         is_share = panel == "all"
-        mean, low, high, med = (("mean_headroom_share", "share_ci_low", "share_ci_high", "median_headroom_share")
-                                if is_share else ("mean_raw_gain", "raw_ci_low", "raw_ci_high", "median_raw_gain"))
-        shade_rows(ax, len(rows), start=0 if len(rows) > 2 else 1)
-        for model in models:
-            frame = part[part.model_id.eq(model)].set_index("representation").reindex(rows)
-            y = np.arange(len(rows)) + offsets.get(model, 0.0)
-            colors = [color_of(r) for r in rows]
-            ax.hlines(y, frame[low], frame[high], colors=colors, lw=0.8, alpha=0.55, zorder=2)
-            marker = MARKERS.get(model, NATIVE_MARKER)
-            size = 30 if model == "native" else 15
-            ax.scatter(frame[mean], y, marker=marker, s=size, c=colors, linewidths=0, zorder=3)
-            if median:
-                ax.scatter(frame[med], y, marker=marker, s=size * 1.6, facecolors="none", edgecolors=colors,
-                           linewidths=0.6, zorder=3)
+        metric = "mean_headroom_share" if is_share else "mean_raw_gain"
+        stats = part.groupby("representation")[metric].agg(["median", "mean", "min", "max"]).reindex(rows)
+        shade_rows(ax, len(rows))
+        for i, arm in enumerate(rows):
+            row = stats.iloc[i]
+            value = row["median" if median else "mean"]
+            color = style.MODE_COLORS["both"] if arm.startswith("decision") else style.PREDICTOR_INK
+            ax.hlines(i, row["min"], row["max"], color=color, alpha=.68, lw=1.45)
+            ax.scatter(value, i, s=22, color=color, zorder=3, linewidth=.4, edgecolors="white")
+            _side_value(ax, i, value, fmt=".1%" if is_share else ".3f", color=color)
         _zero(ax)
         for position in separators:
-            ax.axhline(position - 0.5, color=style.MEDIAN_COLOR, lw=0.6, ls=(0, (1, 2)))
+            ax.axhline(position - .5, color=style.GRID_COLOR, lw=.7)
         layout.light_grid(ax)
         ax.tick_params(axis="x", labelsize=7)
-        n = _count_range(part.datasets)
-        letter = LETTERS[k] if len(panels) > 1 else ""
+        ax.xaxis.set_major_locator(MaxNLocator(3))
         if is_share:
-            ax.set_title(f"{letter}  All datasets pooled{chr(10) if len(panels) > 2 else ' '}(headroom share, {n})".strip(),
-                         loc="left", fontsize=8)
-            ax.set_xlabel("Headroom share gained\n(gain / (1 − no-text); → better)", fontsize=7)
-        else:
-            _family_title(ax, panel, n, letter=letter, wrap=len(panels) > 2)
-            ax.set_xlabel(f"Gain over no text{chr(10) if len(panels) > 2 else ' '}({TASK_UNITS[panel]}; → better)",
-                          fontsize=7)
-    _row_labels(axes[0, 0], rows)
-    handles = predictor_handles(models)
-    if median:
-        handles.append(Line2D([], [], ls="none", marker="o", ms=4, color=style.PREDICTOR_INK,
-                              label="filled: mean (line: 95% CI)"))
-        handles.append(Line2D([], [], ls="none", marker="o", ms=5, mfc="none", mec=style.PREDICTOR_INK,
-                              label="open: median"))
-    fig.legend(handles=handles, loc="outside lower center", ncol=4 if "native" in models else 5, frameon=False, fontsize=7)
-    coverage = f" The plotted estimates cover {_count_range(data.datasets)} datasets and {len(models)} predictors."
-    if share:
-        quantity = ("share of the baseline headroom gained, (score with text − score without) / (1 − "
-                    "score without), pooled over all datasets")
-    else:
-        quantity = ("gain over the same predictor's no-text baseline per task family (ROC-AUC or macro "
-                    "AUC for classification, R² for regression; separate axes, never averaged together)"
-                    + ("; the last panel pools all datasets on the share of headroom gained, gain / "
-                       "(1 − no-text score)" if "all" in panels else ""))
+            ax.xaxis.set_major_formatter("{x:.0%}")
+        ax.set_title(titles[panel], loc="left", fontsize=8.2)
+        ax.set_xlabel("Gap closed" if is_share else TASK_UNITS[panel], fontsize=7.5)
+    _row_labels(axes[0, 0], rows, label=arm_label, color=lambda _: style.PREDICTOR_INK)
+    native = (" Native systems use the median structured baseline and have one estimate each."
+              if any(r.startswith("native/") for r in rows) else "")
+    pooled_note = (" Gap closed divides each gain by one minus its baseline score on eligible datasets."
+                   if "all" in panels else "")
     yield fig, name, (
-        f"{what}: equal-dataset mean (filled marker) and median (open marker) {quantity}; lines are "
-        "95% percentile intervals of the mean from resampling datasets (2,000 draws). One marker "
-        "shape per predictor (vertically offset within a row); colour and label colour mark the "
-        "representation. Each dataset contributes its five-fold mean; median-model rows take the "
-        "per-dataset median over the complete decision-model cohort." + coverage)
+        f"{what}. Each predictor contributes the equal-dataset mean improvement over its structured baseline. "
+        f"Dots give the {'median' if median else 'mean'} across predictors and lines show the range. "
+        "Green marks inputs that contain decision features, summarised within each dataset and predictor "
+        "by the median over decision models. Classification uses binary or macro one-vs-rest AUC. "
+        "Regression uses R²." + pooled_note + native)
 
 
 NORMALIZED_TEXT = (
@@ -626,7 +687,7 @@ def model_by_predictor(gains, *, order=None, mode="both", name, what):
     families = [f for f in style.TASK_FAMILIES if f in set(data.task_family)]
     fig, axes = plt.subplots(1, len(families), figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.5 + 0.17 * len(order))),
                              layout="constrained", squeeze=False, sharey=True)
-    for k, (ax, family) in enumerate(zip(axes[0], families)):
+    for ax, family in zip(axes[0], families):
         part = data[data.task_family.eq(family)]
         cells = part[part.provider.isin(order) & part.model_id.isin(PREDICTORS) & np.isfinite(part.raw_gain)]
         aligned = cells.pivot(index="dataset_id", columns=["provider", "model_id"], values="raw_gain")
@@ -638,26 +699,21 @@ def model_by_predictor(gains, *, order=None, mode="both", name, what):
             ax.text(.5, .5, "No complete model–predictor pairs", ha="center", va="center", transform=ax.transAxes)
             continue
         table = means.unstack().reindex(index=order, columns=PREDICTORS)
-        limit = float(np.nanmax(np.abs(table.to_numpy()))) or 1.0
-        image = ax.imshow(table.to_numpy(), cmap=style.EFFECT_CMAP, vmin=-limit, vmax=limit, aspect="auto")
-        for i, j in zip(*np.where(table.isna())):
-            ax.text(j, i, "×", ha="center", va="center", fontsize=7, color=style.TEXT_COLOR)
-        ax.set_xticks(range(table.shape[1]), [style.PREDICTOR_LABELS.get(m, m) for m in table.columns],
-                      fontsize=6.5, rotation=40, ha="right")
+        values = table.to_numpy(float)
+        # One linear fit can drive the regression mean far below zero. Keep the
+        # exact estimate in the cell while retaining contrast among positive gains.
+        limit = max(float(np.nanmax(values)), 0.) or float(np.nanmax(np.abs(values))) or 1.
+        _matrix(ax, values, limit=limit, fmt=".3f")
+        labels = ["Linear" if m == "linear" else style.PREDICTOR_LABELS.get(m, m) for m in table.columns]
+        ax.set_xticks(range(len(labels)), labels, fontsize=7.1, rotation=35, ha="right")
         decision_ticks(ax, order)
-        ax.tick_params(length=0)
-        for spine in ax.spines.values():
-            spine.set_visible(False)
-        _family_title(ax, family, len(aligned), letter=LETTERS[k])
-        bar = fig.colorbar(image, ax=ax, shrink=0.7, pad=0.02)
-        bar.set_label(f"Equal-dataset mean {TASK_UNITS[family]}", fontsize=7)
-        bar.ax.tick_params(labelsize=6.5)
+        ax.set_title(f"{family.title()}   ·   mean {TASK_UNITS[family]}", loc="left", fontsize=8.5)
     yield fig, name, (
-        f"{what}: equal-dataset mean gain of each decision model's {mode.replace('_', '-')}-view features "
-        "over the same predictor's no-text baseline, per predictor (columns), separately for "
-        "classification (ROC-AUC/macro AUC) and regression (R²) with separate diverging colour scales "
-        "centred at zero (brown = loss, teal = gain). Each cell requires every dataset in its panel. A cross marks incomplete coverage. Rows follow the decision models' mean "
-        "within-dataset rank; name colour gives the architecture family.")
+        f"{what}. Each cell is the mean gain from the {mode.replace('_', '-')}-view features over "
+        "the same predictor without text. Datasets have equal weight within each task family. "
+        "Teal marks gains and brown marks losses. Each panel scales colour to its largest positive "
+        "gain and saturates at the corresponding loss. Values retain the original scale. "
+        "A cross marks an incomplete dataset panel.")
 
 
 def predictor_rank_agreement(agreement, *, name, what):
@@ -705,113 +761,90 @@ def predictor_rank_agreement(agreement, *, name, what):
 
 
 def paired_scatter(panels, *, name, what):
-    """Per dataset: decision gain (y) against an alternative arm's gain (x), identity line.
-
-    `panels` maps a row title to a `group_b_views.paired_gains` table; columns are task families.
-    """
+    """Show the difference of the paired-arm medians, labelling each dataset directly."""
     panels = {k: v for k, v in panels.items() if v is not None and not v.empty}
     if not panels:
         return
-    families = [f for f in style.TASK_FAMILIES
-                if any(f in set(t.task_family) for t in panels.values())]
-    fig, axes = plt.subplots(len(panels), len(families), squeeze=False, layout="constrained",
-                             figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 0.6 + 2.15 * len(panels))))
-    for i, (title, table) in enumerate(panels.items()):
-        for j, family in enumerate(families):
-            ax = axes[i, j]
-            part = table[table.task_family.eq(family)]
-            colors = [style.TASK_COLORS[t] for t in part.task_type]
-            ax.hlines(part.y, part.x_low, part.x_high, colors=colors, lw=0.5, alpha=0.6)
-            ax.vlines(part.x, part.y_low, part.y_high, colors=colors, lw=0.5, alpha=0.6)
-            ax.scatter(part.x, part.y, s=14, c=colors, zorder=3, linewidths=0)
-            values = np.concatenate([part[c].to_numpy(float) for c in ("x_low", "x_high", "y_low", "y_high")])
-            values = values[np.isfinite(values)]
-            lo, hi = (min(values.min(), 0), max(values.max(), 0)) if len(values) else (-1, 1)
-            pad = 0.05 * (hi - lo or 1)
-            edge = [lo - pad, hi + pad]
-            ax.fill_between(edge, edge, hi + pad, color=color_of(part.y_representation.iloc[0])
-                            if len(part) else style.FAINT_COLOR, alpha=0.06, lw=0, zorder=0)
-            ax.plot(edge, edge, color=style.MEDIAN_COLOR, lw=0.6, ls="--")
-            ax.text(0.03, 0.97, "decision better", transform=ax.transAxes, ha="left", va="top",
-                    fontsize=6.5, color=style.MEDIAN_COLOR)
-            ax.text(0.97, 0.03, "alternative better", transform=ax.transAxes, ha="right", va="bottom",
-                    fontsize=6.5, color=style.MEDIAN_COLOR)
-            ax.set_xlim(lo - pad, hi + pad)
-            ax.set_ylim(lo - pad, hi + pad)
-            _zero(ax, "x")
-            _zero(ax, "y")
-            ax.tick_params(labelsize=6.5)
-            unit = TASK_UNITS[family]
-            ax.set_xlabel(f"{_label(part.x_representation.iloc[0]) if len(part) else title} ({unit})",
-                          fontsize=7)
-            ax.set_ylabel(f"{_label(part.y_representation.iloc[0]).replace(' (median model)', '')} ({unit})"
-                          if len(part) else unit, fontsize=7)
-            above = int((part.y > part.x).sum())
-            letter = LETTERS[i * len(families) + j]
-            ax.set_title(f"{letter}  {title}, {'classification' if family == 'classification' else 'regression'}: "
-                         f"decision ahead on {above}/{len(part)}", loc="left", fontsize=7.5)
-    fig.legend(handles=layout.task_handles(marker=True), loc="outside lower center", ncol=3,
-               frameon=False, fontsize=7)
+    ids, tasks, names = ordered_datasets(set().union(*(set(d.dataset_id) for d in panels.values())))
+    rows = {f: [d for d, t in zip(ids, tasks) if (t == "regression") == (f == "regression")]
+            for f in style.TASK_FAMILIES}
+    rows = {f: ds for f, ds in rows.items() if ds}
+    if not rows:
+        return
+    by_family = len(panels) == 1
+    cols = len(rows) if by_family else len(panels)
+    nrows = 1 if by_family else len(rows)
+    fig, axes = plt.subplots(nrows, cols, layout="constrained", squeeze=False, sharey=not by_family and "row",
+                             figsize=(style.WIDTH_FULL, 3.65 if by_family else style.MAX_HEIGHT))
+    for j, (title, table) in enumerate(panels.items()):
+        values = table.set_index("dataset_id")
+        for i, (family, order) in enumerate(rows.items()):
+            ax = axes[0, i] if by_family else axes[i, j]
+            part = values.reindex(order)
+            diff = (part.y - part.x).to_numpy()
+            shade_rows(ax, len(order))
+            _zero(ax)
+            for k, value in enumerate(diff):
+                color = _gain_color(value, TIE_TOLERANCE)
+                if np.isfinite(value):
+                    ax.barh(k, value, height=.42, color=color, zorder=2)
+                _side_value(ax, k, value, color=color)
+            _dataset_labels(ax, order, names, show=j == 0)
+            layout.light_grid(ax)
+            ax.xaxis.set_major_locator(MaxNLocator(4))
+            ax.set_xlabel(f"Difference in {TASK_UNITS[family].removeprefix('Δ')}", fontsize=7.5)
+            if by_family or i == 0:
+                heading = family.title() if by_family else f"Compared with {title}"
+                ax.set_title(heading, loc="left", fontsize=8.5)
+    fig.legend(handles=[
+        Patch(color=style.MODE_COLORS["joint"], label="Reference ahead"),
+        Patch(color=style.PREDICTOR_INK, label=f"Tie within ±{TIE_TOLERANCE}"),
+        Patch(color=style.MODE_COLORS["both"], label="Decision features ahead")],
+        loc="outside lower center", ncol=3, frameon=False, fontsize=7.5)
     yield fig, name, (
-        f"{what}: per dataset, the gain over the no-text baseline of the median decision model "
-        "(y) against the alternative arm (x), each the median over the four predictors of the "
-        "five-fold mean gain; thin lines span the predictors' values. The dashed line marks equal "
-        "gains; points above it (tinted) favour the decision features, and titles count them. "
-        "Classification (ROC-AUC/macro AUC) and regression (R²) use separate axes with the same "
-        "scale on x and y; marker colour gives the task.")
-
-
-COMPACT_MARKERS = {"per_column": "o", "joint": "s", "both": "D", "per_column32": "o", "joint64": "s"}
-
-
-def _compact_marker(arm):
-    parts = arm.split("/")
-    return COMPACT_MARKERS.get(parts[1] if arm.endswith("/median") else parts[-1], "*")
+        f"{what}. Each row subtracts the reference gain from the gain with both decision views. "
+        "Each gain is the median across the same tabular predictors on matched five-fold evaluations. "
+        "Decision features use the median across the complete decision-model cohort within each predictor. "
+        "Classification uses binary or macro one-vs-rest AUC. Regression uses R². "
+        "Bar lengths are comparable within a panel.")
 
 
 def compactness(table, *, name, what):
-    """Gain against the number of added columns (log x): one summary marker per arm (median over
-    datasets, interquartile crosshair) over faint per-dataset points, one panel per task family."""
+    """Read feature width and predictive gain separately on the same row."""
     if table is None or table.empty:
         return
     families = [f for f in style.TASK_FAMILIES if f in set(table.task_family)]
-    fig, axes = plt.subplots(1, len(families), figsize=(style.WIDTH_FULL, 3.2), layout="constrained",
-                             squeeze=False)
-    arms = sorted(set(table.representation), key=lambda r: (r.split("/")[0] != "decision",
-                                                            r.split("/")[0], r))
-    for k, (ax, family) in enumerate(zip(axes[0], families)):
+    if not families:
+        return
+    arms = list(dict.fromkeys(table.representation))
+    arms.sort(key=lambda r: (r.split("/")[0] != "decision", r.split("/")[0], r))
+    fig, axes = plt.subplots(1, len(families) * 2, layout="constrained", sharey=True,
+                             figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.2 + .26 * len(arms))))
+    for j, family in enumerate(families):
         part = table[table.task_family.eq(family)]
-        for arm in arms:
-            rows = part[part.representation.eq(arm)]
-            if rows.empty:
-                continue
-            x, yv = rows["columns"].clip(lower=1).astype(float), rows.value.astype(float)
-            color, marker = color_of(arm), _compact_marker(arm)
-            ax.scatter(x, yv, s=8, color=color, marker=marker, linewidths=0, alpha=0.22, zorder=2)
-            qx, qy = np.nanquantile(x, [0.25, 0.5, 0.75]), np.nanquantile(yv, [0.25, 0.5, 0.75])
-            ax.hlines(qy[1], qx[0], qx[2], color=color, lw=1.1, zorder=3)
-            ax.vlines(qx[1], qy[0], qy[2], color=color, lw=1.1, zorder=3)
-            ax.scatter(qx[1], qy[1], s=36, color=color, marker=marker, edgecolors="white", linewidths=0.6,
-                       zorder=4)
-        ax.set_xscale("log", base=2)
-        _zero(ax, "y")
-        layout.light_grid(ax, axis="both")
-        ax.tick_params(labelsize=6.5)
-        ax.set_xlabel("Columns the arm adds (log2 scale; ← more compact)", fontsize=7)
-        ax.set_ylabel(f"Gain over no text ({TASK_UNITS[family]}; ↑ better)", fontsize=7)
-        _family_title(ax, family, int(part.dataset_id.nunique()), letter=LETTERS[k])
-    handles = [Line2D([], [], ls="none", ms=5, color=color_of(a), marker=_compact_marker(a), mec="white",
-                      label=_label(a).replace(" (median model)", " (median)")) for a in arms]
-    fig.legend(handles=handles, loc="outside lower center", ncol=3, frameon=False, fontsize=6.5)
+        width, gain = axes[j * 2:j * 2 + 2]
+        for ax, metric in [(width, "columns"), (gain, "value")]:
+            shade_rows(ax, len(arms))
+            stats = part.groupby("representation")[metric].quantile([.25, .5, .75]).unstack().reindex(arms)
+            for i, (lo, point, hi) in enumerate(stats.to_numpy()):
+                color = style.MODE_COLORS["both"] if arms[i].startswith("decision") else style.PREDICTOR_INK
+                ax.hlines(i, lo, hi, color=color, lw=1.2, alpha=.65)
+                ax.scatter(point, i, color=color, s=16, zorder=3, linewidths=0)
+                _side_value(ax, i, point, fmt=".0f" if metric == "columns" else ".2f", color=color)
+            layout.light_grid(ax)
+            ax.tick_params(length=0, labelsize=7)
+            ax.xaxis.set_major_locator(MaxNLocator(3))
+            _zero(ax)
+        width.set_title(family.title(), loc="left", fontsize=8.3)
+        width.set_xlabel("Columns", fontsize=7.5)
+        gain.set_xlabel(TASK_UNITS[family], fontsize=7.5)
+    axes[0].set_yticks(range(len(arms)), [arm_label(a) for a in arms], fontsize=7.3)
+    axes[0].set_ylim(len(arms) - .5, -.5)
     yield fig, name, (
-        f"{what}: per dataset and arm, the gain over the no-text baseline ({MEDIAN_WORD} of the "
-        "five-fold mean gain) against the number of representation columns the arm adds (median over "
-        "predictors and folds; decision rows use the median model's gain and the cohort's median "
-        "width), on a log2 axis. Faint points are datasets; the large marker is the median over "
-        "datasets and its crosshair spans their interquartile ranges in both directions. Colour marks "
-        "the representation; marker shape the view or PCA recipe (circle: per column, square: joint, "
-        "diamond: both). Classification (ROC-AUC/macro AUC) and regression (R²) are separate panels "
-        "with separate axes.")
+        f"{what}. Each pair of panels compares the added columns and the change in held-out score. "
+        "Dots mark dataset medians and lines span the middle 50% of datasets. Each dataset contributes "
+        "its median over predictors. Green marks inputs that include decision features, with decision "
+        "models summarised by their median. Width counts added features, independently of extraction time.")
 
 
 # =============================================================================== B5
@@ -965,46 +998,34 @@ def size_slopes(slopes, *, name, what, representations=SIZE_ARMS):
 
 
 def native_references(scores, *, name, what):
-    """Native-text systems' absolute headline score beside the predictors with and without text."""
+    """Compare whole systems using the original metric on each dataset."""
     if scores is None or scores.empty or not scores.representation.str.startswith("native/").any():
         return
-    fig, axes, families, rows, names = _family_layout(scores, row_height=0.25, extra=1.3)
-    natives = [m for m in style.NATIVE_COLORS if f"native/{m}" in set(scores.representation)]
-    for k, (ax, family) in enumerate(zip(axes, families)):
-        order = [d for d, _ in rows[family]]
-        y = {d: i for i, d in enumerate(order)}
-        part = scores[scores.dataset_id.isin(order)]
-        base = part[part.representation.eq("baseline")]
-        ax.scatter(base.value, base.dataset_id.map(y) - 0.18, s=7, color=style.NON_TEXT_COLOR, linewidths=0)
-        dec = part[part.representation.eq("decision/both/median")].groupby("dataset_id").value.agg(
-            ["min", "median", "max"])
-        ys = dec.index.map(y)
-        ax.hlines(ys, dec["min"], dec["max"], color=style.MODE_COLORS["both"], lw=1.6, alpha=0.6)
-        ax.scatter(dec["median"], ys, s=10, color=style.MODE_COLORS["both"], zorder=3, linewidths=0)
-        for model in natives:
-            rows_n = part[part.representation.eq(f"native/{model}")]
-            ax.scatter(rows_n.value, rows_n.dataset_id.map(y) + 0.18, s=16, marker=style.NATIVE_MARKERS[model],
-                       color=style.NATIVE_COLORS[model], zorder=4, linewidths=0)
-        _dataset_rows(ax, rows[family], names)
-        layout.light_grid(ax)
-        metric = "ROC-AUC / macro AUC" if family == "classification" else "R²"
-        ax.set_title(f"{LETTERS[k]}  {'Classification' if family == 'classification' else 'Regression'} ({metric}, "
-                     f"{len(order)} datasets)", loc="left", fontsize=8)
-        ax.set_xlabel(f"Five-fold mean {metric} (absolute; → better)", fontsize=7)
-        ax.tick_params(axis="x", labelsize=6.5)
-    handles = [Line2D([], [], ls="none", marker="o", ms=3, color=style.NON_TEXT_COLOR,
-                      label="Four predictors, no text"),
-               Line2D([], [], marker="o", ms=3, lw=1.6, alpha=0.8, color=style.MODE_COLORS["both"],
-                      label="Median decision model (both), range over predictors")]
-    handles += [Line2D([], [], ls="none", marker=style.NATIVE_MARKERS[m], ms=4, color=style.NATIVE_COLORS[m],
-                       label=style.PREDICTOR_LABELS[m]) for m in natives]
-    fig.legend(handles=handles, loc="outside lower center", ncol=3, frameon=False, fontsize=7)
+    ids, tasks, names = ordered_datasets(scores.dataset_id)
+    columns = ["baseline", "decision/both/median",
+               *sorted(d for d in scores.representation.unique() if d.startswith("native/"))]
+    table = scores.pivot_table(index="dataset_id", columns="representation", values="value",
+                               aggfunc="median").reindex(index=ids, columns=columns)
+    labels = ["Structured", "+ Decisions",
+              *[style.PREDICTOR_LABELS.get(d[7:], d[7:]) for d in columns[2:]]]
+    fig, ax = plt.subplots(figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.15 + .18 * len(ids))),
+                           layout="constrained")
+    _matrix(ax, table.to_numpy(float), limit=1, vmin=0, cmap=style.AGREEMENT_CMAP, fmt=".3f")
+    row_labels = [f"{names[d]}   ·   {'R²' if t == 'regression' else 'AUC'}" for d, t in zip(ids, tasks)]
+    ax.set_yticks(range(len(ids)), row_labels, fontsize=7.2)
+    ax.set_xticks(range(len(labels)), labels, fontsize=7.3)
+    ax.xaxis.tick_top()
+    ax.axvline(1.5, color="white", lw=2)
+    for i in range(1, len(tasks)):
+        if tasks[i] != tasks[i - 1]:
+            ax.axhline(i - .5, color="white", lw=2)
+    ax.set_title("Held-out score   ·   compare systems within each row", loc="left", fontsize=8.5, pad=9)
     yield fig, name, (
-        f"{what}: five-fold mean headline score per dataset of each native-text system (coloured "
-        "markers), of each of the four predictors without text (grey) and of the per-dataset median "
-        "decision model's both-view arm in each predictor (green dot: median over predictors; bar: "
-        "their range). Absolute scores, not gains: native systems share no predictor with the "
-        "decision-feature arms and are descriptive whole-system references.")
+        f"{what}. The first two columns show the median score across tabular predictors before and "
+        "after adding both decision views. Each predictor uses the median over decision models. Other "
+        "columns give whole-system scores on the same test folds. Darker cells indicate higher scores. "
+        "Shading runs from 0 to 1 and values keep their original scale. AUC is macro one-vs-rest for "
+        "multiclass tasks. A comparison between systems changes both the predictor and text processing.")
 
 
 def render(save, generator):

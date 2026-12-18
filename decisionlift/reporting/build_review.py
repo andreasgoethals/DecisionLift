@@ -8,15 +8,6 @@ from matplotlib.lines import Line2D
 from decisionlift.reporting import style
 
 
-def _ink(model_id):
-    return style.DECISION_COLORS.get(model_id, style.EMBEDDING_COLORS.get(model_id, style.TEXT_COLOR))
-
-
-def _label_ink(model_id):
-    family = style.DECISION_FAMILY.get(model_id)
-    return style.ARCHITECTURE_COLORS[family] if family else _ink(model_id)
-
-
 def extraction_figure(workload, rates, *, charges_usd=None, labels=None, store=None):
     """Measured extraction cost per decision model and frozen encoder, with feature completeness.
 
@@ -24,7 +15,7 @@ def extraction_figure(workload, rates, *, charges_usd=None, labels=None, store=N
     pooled rate and an open circle for the whole-job job ledger when available. (b) Total
     recorded inference GPU-hours, labelled with timed inputs as a share of the audited workload.
     (c) With ``store`` (`study_audit.feature_store_status`): complete and partial feature views.
-    Decision models are ordered by pooled rate (cheapest first) and coloured by architecture family.
+    Decision models are ordered by pooled rate (cheapest first) within their model type.
     """
     from matplotlib.patches import Patch
 
@@ -35,7 +26,7 @@ def extraction_figure(workload, rates, *, charges_usd=None, labels=None, store=N
     data["_group"] = data.kind.map({"decision": 0, "hosted": 1, "encoder": 2}).fillna(1)
     data = data.sort_values(["_group", "inference_gpu_hours_per_1000"], kind="stable",
                             na_position="last").reset_index(drop=True)
-    colors = [_ink(m) for m in data.model_id]
+    colors = [style.MEDIAN_COLOR if kind == "encoder" else style.MODE_COLORS["per_column"] for kind in data.kind]
     y = np.arange(len(data))
     panels = 3 if store is not None else 2
     fig, axes = plt.subplots(1, panels, figsize=(style.WIDTH_FULL, 4.4), sharey=True,
@@ -108,8 +99,6 @@ def extraction_figure(workload, rates, *, charges_usd=None, labels=None, store=N
         ax.set_title("c  Completeness", fontsize=8)
     axes[0].set_yticks(y, [labels.get(m, m) for m in data.model_id], fontsize=7)
     axes[0].set_ylim(len(data) - 0.5, -0.5)
-    for tick, model in zip(axes[0].get_yticklabels(), data.model_id):
-        tick.set_color(_label_ink(model))
     rules = [i for i in range(1, len(data)) if data._group[i] != data._group[i - 1]]
     for axis in axes:
         layout.light_grid(axis)
@@ -126,15 +115,13 @@ def extraction_figure(workload, rates, *, charges_usd=None, labels=None, store=N
     if store is not None:
         marks += [Patch(color=style.EVIDENCE_MARKS["observed"], label="complete view"),
                   Patch(color=style.EVIDENCE_MARKS["review"], label="partial view")]
-    providers = [m for m in data.model_id if m in style.DECISION_FAMILY]
-    handles, ncols = layout.legend_rows(style.family_handles(providers), marks, ncols=5)
-    fig.legend(handles=handles, loc="outside lower center", ncols=ncols, fontsize=7, frameon=False,
+    fig.legend(handles=marks, loc="outside lower center", ncols=min(5, len(marks)), fontsize=7, frameon=False,
                columnspacing=1.0)
     requests = data.loc[data.kind.eq("decision"), "distinct_requests"].dropna().unique()
     texts = data.loc[data.kind.eq("encoder"), "distinct_requests"].dropna().unique()
     caption = [
-        "Recorded extraction cost for the decision models (ordered by pooled cost, coloured by "
-        "architecture family, darker = larger) and the frozen encoders in the workload. "
+        "Recorded extraction cost for the decision models (blue, ordered by pooled cost) "
+        "and frozen encoders (grey). "
         "(a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides "
         "total recorded inference time by the pooled input count.",
     ]

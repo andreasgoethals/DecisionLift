@@ -9,7 +9,7 @@ import pyarrow.parquet as pq
 from decisionlift.results import hub_catalogue, hub_layout
 
 
-def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_assets: bool):
+def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_assets: bool, selection=None):
     url = f"https://huggingface.co/datasets/{repo}" if repo else ""
 
     def file(name, label):
@@ -23,46 +23,58 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
         return f"[{label}]({address})" if address else label
 
     sources = json.loads((folder / "sources.json").read_bytes())
-    rows = list(hub_catalogue.datasets(suite, sources, private_assets=private_assets))
+    rows = list(hub_catalogue.datasets(suite, sources, private_assets=private_assets, selection=selection))
+    measured = {key for key in hub_catalogue.TABLES if pq.read_metadata(folder / f"{key}.parquet").num_rows}
+    primary = (file("leaderboard.csv", "Download scores") if "leaderboard" in measured else
+               file("catalogue/results.csv", "Results index"))
     models = {}
-    if private_assets:
+    blocks = []
+    if private_assets or selection:
         inventory = json.loads((folder / "response-index.json").read_bytes())
         for block in inventory["artifacts"]:
+            if selection and (block["component"], block["dataset"], block["representation"]) not in selection.features:
+                continue
             models.setdefault(block["component"], set()).add(block["dataset"])
+            blocks.append(block)
+    prepared = [row for row in rows if row["table"]]
     lines = [
         "# DecisionLift",
         "",
-        space_link + file("leaderboard.csv", "Download scores") +
+        space_link + primary +
         " · [Code and protocol](https://github.com/andreasgoethals/DecisionLift)",
         "",
-        "DecisionLift tests how decision models interpret text and how much their answers "
-        "improve predictions from a table. Each release fixes the tasks, model versions and scoring rules.",
+        "How do decision models interpret text, and when do their answers add information to a table? "
+        "DecisionLift studies both questions using the same responses. Compare model behaviour, "
+        "changes in predictive performance and extraction time on a fixed set of tasks.",
         "",
         "## Start here",
         "",
         "| I want to… | Open | What to look for |", "|---|---|---|",
-        f"| Compare models | {file('leaderboard.csv', 'Leaderboard')} | Scores, uncertainty and coverage |",
+    ]
+    if "leaderboard" in measured:
+        lines.append(f"| Compare models | {file('leaderboard.csv', 'Leaderboard')} | Scores, uncertainty and coverage |")
+    lines += [
         f"| Choose a result table | {file('catalogue/results.csv', 'Results index')} | "
         "One row per table with CSV and Parquet paths and row counts |",
         f"| Find a dataset | {file('catalogue/datasets.csv', 'Dataset index')} | "
         "Study inputs, original sources, versions and reuse conditions |",
     ]
-    if private_assets:
+    if blocks:
         lines += [
             f"| Reuse a model's answers | {file('catalogue/features.csv', 'Feature index')} | "
             "One row per archive with model revision, input view, path and SHA-256 |",
         ]
-    lines += [
-        f"| Audit or extend a comparison | {file('measurements.parquet', 'Measurement records')} | "
-        f"{summary['records']:,} records with the original JSON in `record_json` |",
-    ]
+    if "measurements" in measured:
+        lines.append(f"| Audit or extend a comparison | {file('measurements.parquet', 'Measurement records')} | "
+                     f"{summary['records']:,} records with the original JSON in `record_json` |")
     if hub_catalogue.partitions(suite).is_file():
         lines += [
             f"| Match rows to test folds | {file('catalogue/partitions.parquet', 'Row order and folds')} | "
             "One list per dataset. Position i is row csv:i, and the value is its held-out fold. |",
             "",
-            "Use `decisionlift.api.multabench_dataset(dataset_id)` to load a pinned table directly from "
-            "MulTaBench. The loader checks the ordered values and exact test folds.",
+            "Use `decisionlift.api.partition_index(dataset_id)` for the row IDs, held-out folds and "
+            "fingerprints alone. Use `decisionlift.api.multabench_dataset(dataset_id)` to load a pinned "
+            "table directly from MulTaBench and verify the ordered values and folds.",
             "",
         ]
     lines.append("")
@@ -71,6 +83,12 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
             f"**Access** · This private copy holds {len(rows)} prepared tables and "
             f"{len(inventory['artifacts']):,} feature blocks. Use a separate, clean release "
             "for public distribution of cleared files.",
+            "",
+        ]
+    if selection:
+        lines += [
+            f"This edition includes {len(prepared)} prepared tables and {len(blocks)} reusable feature blocks. "
+            "The remaining datasets link to their upstream releases.",
             "",
         ]
     lines += [
@@ -82,7 +100,7 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
         "| Question | Table | Download |", "|---|---|---|",
     ]
     for key, (section, title) in hub_catalogue.TABLES.items():
-        if not pq.read_metadata(folder / f"{key}.parquet").num_rows:
+        if key not in measured:
             continue
         links = [file(f"{key}.parquet", "Parquet")]
         if key + ".csv" in hub_layout.PATHS:
@@ -92,10 +110,14 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
         "",
         "### Reading the scores",
         "",
-        "A1 checks direct predictions, confidence and agreement. A2 measures responses to changed "
-        "wording, field order, answer order and meaning. A3 compares which texts look similar "
-        "to a decision model and a text encoder. The prediction tests compare gains on matched folds. "
-        "Cost is measured in GPU seconds per 1,000 requests.",
+        "**Behaviour** · A1 uses known outcomes to examine what a model infers from text and how well "
+        "its confidence reflects accuracy. A2 varies the wording, field order, answer order and meaning. "
+        "A3 compares which texts look similar to a decision model and to a text encoder.",
+        "",
+        "**Added value** · The tabular predictor makes the final prediction. Compare it with and without "
+        "decision features on the same held-out rows. The primary score measures how much of the remaining "
+        "gap to a perfect score the features close. Negative values mean performance fell. "
+        "The cost table reports GPU seconds per 1,000 requests to extract the features.",
         "",
         "The optional 0–100 profile gives equal weight to A1 and A2. Each measure uses fixed "
         "reference models within a dataset. Lower errors count as better, ties on a flat reference score 50 and "
@@ -126,7 +148,7 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
     lines += ["| Dataset | Input | Evidence |", "|---|---|---|"]
     for row in rows:
         key = row["dataset"]
-        name = tree(f"prepared/{key}", row["name"]) if private_assets else row["name"]
+        name = tree(f"prepared/{key}", row["name"]) if row["table"] else row["name"]
         source = link("Study", row["study_input"])
         if row["upstream_reference"]:
             source += " · " + link("MulTaBench Parquet", row["upstream_reference"])
@@ -140,13 +162,23 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
             evidence += " · " + link("Details", extra)
         lines.append(f"| {name} | {source} | {evidence} |")
     lines.append("")
-    if private_assets:
+    if selection:
+        lines.extend(["### Terms for the included files", ""])
+        for approved in selection.require_approved(suite, inventory, sources):
+            lines.append(f"- `{approved['dataset']}/{approved['asset']}` · {approved['terms']} · {approved['attribution']}")
+        lines.append("")
+    if prepared or blocks:
+        lines.extend(["## Reuse the files", "", "Pin the same Dataset revision for all downloads.", ""])
+    if prepared:
         lines += [
-            "## Reuse the prepared inputs and features",
+            f"Choose a dataset in {tree('prepared', 'prepared')}. The Parquet file preserves column and row order. "
+            "The adjacent `metadata.json` records the columns, classes, source and test folds. "
+            "Link row `i` to `csv:i` before sorting. Fit learned transformations inside training folds.",
             "",
-            f"Choose a table in {tree('prepared', 'prepared')} or a model in {tree('features', 'features')}. "
-            "The feature index supports filtering by dataset first. Use the same Dataset revision "
-            "for inputs, answers and measurements.",
+        ]
+    if blocks:
+        lines += [
+            f"Browse {tree('features', 'features')} by model or filter the feature index by dataset and view.",
             "",
             "| Component | Datasets | Component | Datasets |", "|---|---:|---|---:|",
         ]
@@ -154,14 +186,12 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
         lines.extend(f"| {left} | {right} |" for left, right in zip(cells[::2], (cells + [' | '])[1::2]))
         lines += [
             "",
-            "- `prepared/DATASET/data.parquet` preserves the study rows. The adjacent `metadata.json` "
-            "records the columns, classes, source and test folds. Link row `i` to `csv:i` before sorting. "
-            "Fit learned transformations inside training folds.",
-            "- `features/MODEL/DATASET/VIEW.zip` contains `features.parquet`, `requests.parquet`, "
+            "`features/MODEL/DATASET/VIEW.zip` contains `features.parquet`, `requests.parquet`, "
             "`identity.json` and `MANIFEST.json`. Choose `joint` for the combined text or "
             "`per_column` for separate fields. Weights, prompts and downstream predictions are excluded.",
             "",
         ]
+    repo_arg = f" --repo {repo}" if repo and repo != (suite.hub or {}).get("dataset") else ""
     lines += [
         "## Reproduce a release",
         "",
@@ -170,14 +200,14 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
         "summary tables. Omit `--summaries-only` for the measurement records as well.",
         "",
         "```sh",
-        f"decisionlift fetch --suite {suite.name} --revision COMMIT --summaries-only",
+        f"decisionlift fetch --suite {suite.name}{repo_arg} --revision COMMIT --summaries-only",
     ]
-    if private_assets:
-        item = min(inventory["artifacts"], key=lambda r: (r["dataset"], r["component"], r["representation"]))
-        lines += [
-            f"decisionlift fetch --prepared {item['dataset']} --revision COMMIT",
-            f"decisionlift fetch --features {item['component']} {item['dataset']} {item['representation']} --revision COMMIT",
-        ]
+    if prepared:
+        lines.append(f"decisionlift fetch --prepared {prepared[0]['dataset']}{repo_arg} --revision COMMIT")
+    if blocks:
+        item = min(blocks, key=lambda r: (r["dataset"], r["component"], r["representation"]))
+        lines.append(f"decisionlift fetch --features {item['component']} {item['dataset']} {item['representation']} "
+                     f"--revision COMMIT{repo_arg}")
     lines += [
         "```", "",
         f"`{suite.name}` · protocol {suite.version} · " + file("release.json", "Release") + " · "
