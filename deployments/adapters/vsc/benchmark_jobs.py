@@ -20,6 +20,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+from contextlib import ExitStack
 from pathlib import Path
 
 from decisionlift.core.registry import predictor as registered_predictor
@@ -427,8 +428,13 @@ def run_arms(body, task, worker=0):
                 scope = {"outer_fold": task["outer_fold"]} if "outer_fold" in task else {}
                 if "b0_release" in body:
                     scope["b0_release"] = body["b0_release"]
-                run_arm(arm, allow_model_runs=True, profile=body["profile_fold"],
-                        **({"cohort": body["cohort"]} if "cohort" in body else {}), **scope)
+                with ExitStack() as stack:
+                    if "b5_handoffs" in body and arm.get("encoder"):
+                        from decisionlift.platform.vsc.b5_handoff import open_slot
+
+                        scope["b5_prepared"] = stack.enter_context(open_slot(body, arm))
+                    run_arm(arm, allow_model_runs=True, profile=body["profile_fold"],
+                            **({"cohort": body["cohort"]} if "cohort" in body else {}), **scope)
             except Exception as exc:  # run_arm already wrote the failure manifest.
                 import traceback
 

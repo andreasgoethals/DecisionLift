@@ -143,6 +143,20 @@ def subsample_specification(parent, labels, size, draw, *, seed, classes=None):
     return {**body, "split_id": digest(body)}
 
 
+def sampled_split(dataset, arm, cfg, parent):
+    """Resolve the same B5 partition for CPU preparation and downstream fitting."""
+    classification = dataset.metadata.task_type != "regression"
+    specification = subsample_specification(
+        parent,
+        dataset.frame[dataset.metadata.target].to_numpy() if classification else None,
+        arm["training_size"], arm["draw"], seed=cfg["sampling_seed"],
+        classes=list(dataset.metadata.classes) if classification else None,
+    )
+    if any(specification["subsample"]["missing_classes_by_fold"]):
+        raise ValueError("A training subsample lacks a class; classes are never dropped")
+    return specification
+
+
 def registered_membership(entries, cfg=None):
     """`({dataset_id: feasible sizes}, dropped)` for the registered cohort's datasets.
 

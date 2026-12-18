@@ -348,7 +348,7 @@ def experiment_versions(arm):
 
 
 def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, cohort=None, replay=None,
-            b0_release=None):
+            b0_release=None, b5_prepared=None):
     from decisionlift.core.splits import benchmark_folds
 
     cfg = load_yaml(ARM_CONFIGS.get(arm["phase"], arm["phase"]))
@@ -359,6 +359,17 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
         raise RuntimeError("Benchmark execution is disabled; plan only")
     if b0_release is not None and (profile or replay is not None):
         raise ValueError("A production release is only valid for a scientific benchmark arm")
+    shared_sample = False
+    if arm["phase"] == "B5" or b5_prepared is not None:
+        from decisionlift.evaluations.common import b5_preparation
+
+        shared_sample = b5_preparation.shared_control(arm, cfg)
+        if b5_prepared is not None and (
+            not shared_sample or not isinstance(b5_prepared, b5_preparation.PreparedSample)
+        ):
+            raise ValueError("A prepared sample is valid only for a shared B5 control")
+        if shared_sample and b5_prepared is None and replay is None:
+            raise ValueError("This B5 control requires a prepared sample")
     # Keep evaluation dependencies out of coverage previews in a base install.
     from decisionlift.core.platform import check_if_present
     from decisionlift.evaluations.common.protocol import evaluate_cv, shared_splits
@@ -487,17 +498,9 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
     specification = parent_specification = _cached(
         split_key, lambda: shared_splits(dataset, seed=cfg["random_seed"], folds=folds), copy_result=False)
     if subsampled:
-        from decisionlift.evaluations.common.data_efficiency import subsample_specification
+        from decisionlift.evaluations.common.data_efficiency import sampled_split
 
-        classification = dataset.metadata.task_type != "regression"
-        specification = subsample_specification(
-            parent_specification,
-            dataset.frame[dataset.metadata.target].to_numpy() if classification else None,
-            arm["training_size"], arm["draw"], seed=cfg["sampling_seed"],
-            classes=list(dataset.metadata.classes) if classification else None,
-        )
-        if any(specification["subsample"]["missing_classes_by_fold"]):
-            raise ValueError("A training subsample lacks a class; classes are never dropped")
+        specification = sampled_split(dataset, arm, cfg, parent_specification)
     if tar_arm:
         from decisionlift.evaluations.common.components import label_trained_encoder
 
@@ -532,6 +535,11 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
             k: specification["subsample"][k]
             for k in ("parent_split_id", "training_size", "draw", "method")
         }
+        if shared_sample:
+            # A fresh prediction replay can recompute the same transforms inline after
+            # the temporary cache is gone. It never writes fold timings or predictions.
+            representation["subsample"]["preparation"] = b5_preparation.MODE
+            prepared_fold = profile_fold_number(arm) if profile else outer_fold
     if probe_arm:
         from decisionlift.evaluations.common import label_probe
 
@@ -540,6 +548,9 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
         with _representation_storage():
             probe_cache = None if subsampled else label_probe.cache_path(entry["id"], arm["encoder"],
                                                                          warm_start=warm_start)
+        if b5_prepared is not None:
+            probe_cache = b5_prepared.checked_path(
+                arm, cfg, specification, embedding_artifacts, prepared_fold, warm_start)
         representation["probe"] = {
             "version": label_probe.probe_version(warm_start), "view": arm["probe_view"], "encoder_id": arm["encoder"],
             "c_grid": list(label_probe.C_GRID), "inner_folds": label_probe.INNER_FOLDS,
@@ -547,6 +558,8 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
             "regression_bins": label_probe.REGRESSION_BINS,
             "fitted_on": "sampled_training_rows_inline" if subsampled else "cpu_prepared_outer_training",
         }
+        if shared_sample:
+            representation["probe"]["fitted_on"] = "cpu_prepared_sampled_training"
         if warm_start:  # Absent by default: v5 arm identities stay unchanged.
             representation["probe"]["warm_start_c_path"] = True
         representation["embedding"] = {"encoder_id": arm["encoder"], "probe_view": arm["probe_view"]}
@@ -564,8 +577,11 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
 
         base_factory = factory
         with _representation_storage():
-            # B5 samples are new training partitions: PCA is fitted inline on the sampled rows.
+            # Each B5 sample is a new partition. Never reuse full-data B2 parameters.
             prepared_cache = None if subsampled else cache_path(entry["id"], arm["encoder"])
+        if b5_prepared is not None:
+            prepared_cache = b5_prepared.checked_path(
+                arm, cfg, specification, embedding_artifacts, prepared_fold)
 
         def factory():
             return EmbeddingControl(
