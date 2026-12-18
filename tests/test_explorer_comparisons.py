@@ -1,0 +1,101 @@
+"""Cross-check the numerical comparisons embedded in the installed explorer."""
+
+import shutil
+import subprocess
+
+import pytest
+
+from decisionlift.reporting import site
+
+
+@pytest.fixture
+def run_js():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("The interactive calculations require Node")
+
+    # Run the same pure functions that ship to browsers, without a DOM.
+    def code(start, end):
+        return site.PAGE.split(start, 1)[1].split(end, 1)[0]
+
+    source = (
+        "const assert=require('node:assert/strict'); const finite=Number.isFinite;\n"
+        "const learner=x=>x; const asText=x=>x;\n"
+        "function rankColumn(" + code("function rankColumn(", "function toggleOrder(")
+        + "function mean(" + code("function mean(", "function median(")
+        + "function pairedBehaviour(" + code("function pairedBehaviour(", "function behaviourLink(")
+        + "const embeddingName=" + code("const embeddingName=", "function inputComparison(")
+        + "function matchedRanks(" + code("function matchedRanks(", "function rankPaths(")
+    )
+
+    def run(test):
+        subprocess.run([node, "-"], input=source + test, text=True, encoding="utf-8", check=True, timeout=30)
+
+    return run
+
+
+def test_additional_gain_tracks_each_matching_embedding_and_all_tasks(run_js):
+    run_js("""
+const tasks=[{id:"a",task:"regression"},{id:"b",task:"regression"}];
+const data=tasks.flatMap(({id},i)=>{
+  const shared={dataset:id,metric:"r2",predictor:"p",evaluation:"B2",variant:"per_column/32",
+                arm:"non_text_plus_frozen_e5",kind:"embedder"};
+  return [{...shared,value:.5,component:"e5_small_v2"},{...shared,value:1,component:"e5_large_v2"},
+    {...shared,arm:"non_text_plus_both_plus_frozen_e5",kind:"decision",component:"dm",
+      variant:"encoder-e5_small_v2+per_column/32",value:i?.375:.875}];
+});
+const gains=rs=>incrementalGains(inputRows(rs,tasks,"p","dm","e5_large_v2",true),tasks);
+assert.deepEqual(gains(data)[0].points.map(r=>r.gain),[.375,-.125]);
+assert.equal(gains(data)[0].avg,.125);
+assert.equal(gains(data.slice(1))[0].avg,null);
+assert.equal(gains(data.concat(data[0]))[0].avg,null);
+""")
+
+
+def test_input_summary_keeps_model_and_metric_fixed_and_requires_every_task(run_js):
+    run_js("""
+const tasks=[{id:"a",task:"binary_classification"},{id:"b",task:"multiclass_classification"}];
+const rows=tasks.flatMap(({id},i)=>{
+  const shared={dataset:id,metric:i?"roc_auc_ovr_macro":"roc_auc",predictor:"p",kind:"decision",
+                arm:"non_text_plus_both",evaluation:"B1"};
+  return [{...shared,value:i?.625:.875,component:"d"},{...shared,value:1,component:"other"},
+      {...shared,value:.5,kind:"native",evaluation:"B4",arm:"original_features",component:"n",predictor:"n"},
+      {...shared,value:.8,kind:"embedder",evaluation:"B2",arm:"non_text_plus_frozen_e5",
+       component:"e5_small_v2",variant:"joint/64"}];
+});
+const compare=rs=>inputRows(rs,tasks,"p","d","e5_small_v2",false);
+assert.deepEqual(compare(rows).map(r=>[r.group,r.score]),[["answer",.75],["native",.5]]);
+assert.equal(compare(rows.slice(1))[0].score,null);
+assert.equal(compare(rows.concat(rows[0]))[0].score,null);
+rows[0].metric="r2";
+assert.equal(compare(rows)[0].score,null);
+""")
+
+
+def test_matching_targets_prevents_silent_changes_of_rank_and_coverage(run_js):
+    run_js("""
+const ids=["x","y"],preds=["left","right"];
+const pairs=ids.flatMap((component,i)=>preds.map((predictor,j)=>({
+  component,predictor,dataset:"both",gain:i===j?.1:.2})));
+pairs.push({component:"x",predictor:"left",dataset:"partial",gain:100});
+const run=rows=>matchedRanks(rows,ids,preds,1);
+assert.deepEqual(run(pairs).map(r=>r.places),[[2,1],[1,2]]);
+assert.deepEqual(run(pairs.slice(1)),[]);
+assert.deepEqual(run(pairs.concat(pairs[0])),[]);
+assert.deepEqual(matchedRanks(pairs,ids,preds,2),[]);
+const cells=[{measure:"auc",component:"x",dataset:"a",value:.6},
+             {measure:"auc",component:"x",dataset:"b",value:.8},
+             {measure:"ece",component:"x",dataset:"a",value:.1}];
+assert.deepEqual(pairedBehaviour(cells,ids,"auc","ece"),[{id:"x",x:.6,y:.1,tasks:1}]);
+""")
+
+
+def test_default_predictor_uses_baseline_ranks_only(run_js):
+    run_js("""
+const p=["first","second"];
+const rows=[{arm:"non_text",dataset:"task",predictor:p[0],value:.5},
+            {arm:"non_text",dataset:"task",predictor:p[1],value:.8},
+            {arm:"non_text_plus_both",dataset:"task",predictor:p[0],value:1}];
+assert.equal(preferredBaseline(rows,["task"],p),"second");
+assert.equal(preferredBaseline(rows,["task","extra"],p),"first");
+""")

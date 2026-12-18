@@ -3,10 +3,13 @@ const legacy={home:"findings",summary:"findings",synthesis:"findings",pareto:"fi
   duel:"behaviour",patterns:"behaviour",profiles:"behaviour",leaderboard:"gains",predictors:"gains"};
 let page="findings",state={};
 function intro(tag,title,message){
-  const block=node(root,"intro");
-  html("div",tag,block,"kicker");html("h1",title,block);html("p",message,block);
+  banner(tag,title,message);
 }
-function display(){
+function display(preserve=false){
+  // Keep the viewport stable even if a chart measures layout while rebuilding the page.
+  root.dataset.page=page;
+  const top=scrollY,oldMin=root.style.minHeight;
+  if(preserve)root.style.minHeight=root.offsetHeight+"px";
   for(const entry of byId("nav").children){
     if(entry.dataset.page===page)entry.setAttribute("aria-current","page");
     else entry.removeAttribute("aria-current");
@@ -14,12 +17,13 @@ function display(){
   const active=document.activeElement,field=active.id,control=active.dataset?.control;
   const position=active.type==="search"?active.selectionStart:null;
   root.replaceChildren();
-  pages[page][1]();
+  try{pages[page][1]();}finally{root.style.minHeight=oldMin;}
   const next=field?byId(field):control?[...root.querySelectorAll("[data-control]")].find(b=>b.dataset.control===control):null;
   if(next){
     next.focus({preventScroll:true});
     if(position!==null&&next.type==="search")next.setSelectionRange(position,position);
   }
+  if(preserve)window.scrollTo({top,behavior:"instant"});
   document.title=pages[page][0]+" · DecisionLift";
 }
 function address(){
@@ -30,12 +34,14 @@ function address(){
 function setState(values){
   state={...state,...values};
   try{history.replaceState(null,"",address());}catch{}
-  display();
+  display(true);
 }
 function goTo(id,values={}){
   page=id;state=values;byId("mismatch").hidden=true;
   try{history.pushState(null,"",address());}catch{}
-  display();window.scrollTo(0,0);
+  display();
+  if(page==="findings"&&state.section==="comparison")root.querySelector(".section-break")?.scrollIntoView();
+  else window.scrollTo(0,0);
 }
 function readUrl(){
   const [id,query]=location.hash.slice(1).split("?",2);
@@ -48,16 +54,18 @@ function readUrl(){
   mismatch.textContent="The link used a different snapshot. Showing current results with the default filters.";
   state={};
   if(!changed){
-    for(const k of ["q","focus","peer","subset","task","fields","sort","x","phase","data","units","measure","mode","predictor"]){
+    for(const k of ["q","focus","peer","subset","task","fields","sort","x","phase","data","units","measure","mode","predictor","family","method","detail","encoder","lens","section"]){
       const value=values.get(k);if(value&&value.length<=180)state[k]=value;
     }
     if(values.has("asc"))state.asc=values.get("asc")==="true";
     if(id==="predictors")state.mode="paired";
   }
   display();
+  if(page==="findings"&&state.section==="comparison")root.querySelector(".section-break")?.scrollIntoView();
 }
 for(const [id,[name]] of Object.entries(pages)){
   const b=button(byId("nav"),name,()=>goTo(id));b.dataset.page=id;
+  if(id==="behaviour"||id==="gains")b.prepend(html("span",id==="behaviour"?"A":"B",null,"navMark"));
 }
 byId("guide").onclick=()=>byId("guide-panel").showModal();
 byId("release").textContent=D.suite+"  ·  "+integer(D.records)+" records  ·  "+D.snapshot.slice(0,10);
@@ -74,7 +82,7 @@ byId("share").onclick=async()=>{
 let prevWidth=innerWidth,resizeTimer;
 window.addEventListener("resize",()=>{
   if(prevWidth===innerWidth)return;
-  prevWidth=innerWidth;clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(page==="findings")display();},150);
+  prevWidth=innerWidth;clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(page!=="datasets")display(true);},150);
 });
 window.addEventListener("hashchange",readUrl);
 readUrl();

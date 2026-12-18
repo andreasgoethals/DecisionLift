@@ -1,7 +1,7 @@
 function complementSummary(){
   const data=D.complements||[];
   if(!data.length)return;
-  const labels={B1:"Structured inputs",B2:"Structured + frozen E5",B3:"Structured + adapted E5"};
+  const labels={B1:"Structured + text flags",B2:"Structured + frozen E5",B3:"Structured + adapted E5"};
   const card=node(root,"card beyond"),scope=loadLabel("subset",["all","classification","regression"]);
   const rows=data.filter(r=>scope==="all"||(scope==="regression")===(r.metric==="r2"));
   const head=heading(card,"Across the benchmark","Do decision features help when the predictor already uses text?",
@@ -38,17 +38,22 @@ function findings(){
     try{history.replaceState(null,"",address());}catch{}
   }
   const lead=scoreByModel.get(baseOrder[0]);
-  const header=node(root,"hero"),copy=node(header);
-  html("div","Decision models for tables with text",copy,"kicker");
-  html("h1","What do models infer from text, and when does it help?",copy);
-  html("p","A decision model reads a row’s text and assigns probabilities to possible answers. We examine how those answers change and whether they improve a tabular predictor.",copy);
-  const scope=node(header,"scope");
-  for(const [n,word] of [[models.length,"decision models"],[catalogue.length,"datasets"],[preds.length,"predictors"]]){
-    if(n){const metric=node(scope);html("strong",n,metric);html("span",word,metric);}
-  }
-  if(hasGain)html("div","Lift is the share of the remaining gap to a perfect score that decision features close. Moving from 0.80 to 0.85 closes 25%.",copy,"mobile-definition");
+  const header=banner("DecisionLift    /    A benchmark for tables with text","What do models infer from text, and when does it help?",
+    "A decision model reads the text in a row and assigns probabilities to possible answers. We study how it behaves, then test what its answers add to a tabular predictor.");
+  scopeLinks(header);
   if(!models.length){html("p","This release contains no measured decision models.",root,"note");return;}
   if(!yKey||!matched.length){answers();return;}
+  pairedOverview(active,peer);
+  const section=node(root,"section-break");
+  section.tabIndex=-1;
+  button(header.querySelector(".mast-copy"),options.includes("cost")?"Model ranking and cost ↓":"Model ranking ↓",()=>{
+    if(options.includes("cost")&&xKey!=="cost")setState({x:"cost",sort:""});
+    const target=root.querySelector(".section-break");
+    target.focus({preventScroll:true});
+    target.scrollIntoView();
+  },"jump-ranking");
+  html("h2","Which models are worth the compute?",section);
+  html("p","Lift measures the share of the gap to a perfect score that decision features close. Moving from 0.80 to 0.85 closes 25% of that gap.",section);
   const grid=node(root,"split");
   const story=node(grid,"card analysis");
   const head=heading(story,"Compare models",xKey==="cost"&&hasGain?"Do costlier models add more?":
@@ -69,8 +74,6 @@ function findings(){
   const board=node(grid,"card ranks");
   heading(board,"Leaderboard",hasGain?"How much does each model add?":titleOf(yKey));
   if(hasGain){
-    const text=html("p",undefined,board,"desktop-definition");
-    html("b","Lift",text);text.append(" is the share of the gap to a perfect score that adding decision features closes. A gain from 0.80 to 0.85 closes 25% of that gap.");
     html("div",need+" out of "+catalogue.length+" · "+count(preds.length,"predictor")+" · "+conf(yKey)+" intervals",board,"fine");
   }else html("p",helpOf(yKey),board);
   const sortByX=state.sort==="x";

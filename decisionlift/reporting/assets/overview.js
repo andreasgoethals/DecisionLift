@@ -1,0 +1,201 @@
+// The banner is decorative. All result marks below it come from the release.
+function banner(tag,title,message){
+  const outer=node(root,"mast "+page);
+  const copy=node(outer,"mast-copy");
+  html("div",tag,copy,"eyebrow");
+  html("h1",title,copy);
+  html("p",message,copy);
+  const drawing=el("svg",{viewBox:"0 0 510 188",preserveAspectRatio:"xMaxYMid slice",class:"filaments","aria-hidden":"true"},outer);
+  for(let i=0;i<32;i++){
+    const u=i/31;
+    const d="M -10 "+(82+u*100)+" C 120 "+(170-115*u)+" 155 "+(120-150*u)+" 248 "+(93-10*u)+
+      " S 358 "+(189-168*u)+" 534 "+(132-166*u);
+    const tone=i<16?"#7eb2ff":"#58f1cf";
+    el("path",{d,fill:"none",stroke:tone,"stroke-width":i%8===0?1.6:.8,opacity:.2+.32*u},drawing);
+    if(i%4===0){
+      const dot=el("path",{d,fill:"none",class:"pulse",stroke:tone,"stroke-width":3.6,
+        "stroke-dasharray":"1 670","stroke-linecap":"round"},drawing);
+      dot.style.animationDelay=-i*.73+"s";
+    }
+  }
+  return outer;
+}
+function scopeLinks(box){
+  const scope=node(box,"scope");
+  for(const [n,word,dest] of [[models.length,"Decision models","behaviour"],[catalogue.length,"Datasets","datasets"],[preds.length,"Predictors","gains"]]){
+    if(!n)continue;
+    const b=button(scope,undefined,()=>goTo(dest));
+    html("strong",n,b);html("span",word,b);html("i","↗",b).setAttribute("aria-hidden","true");
+  }
+}
+// Annotated strip plots. Each dot is a model, and every row has its own labelled units.
+function behaviourSummary(box,focus,peer){
+  const head=heading(box,"Group A   /   Model behaviour","What can we tell from the answers?");
+  const pick=node(box,"controls comparePair");
+  const pool=baseOrder.filter(id=>groups.A1.keys.some(k=>finite(val(id,k))));
+  if(!pool.length){html("p","No complete answer quality measures.",box);return;}
+  if(!pool.includes(focus))focus=pool[0];
+  if(!pool.includes(peer)||peer===focus)peer=pool.find(c=>c!==focus);
+  const changePair=(id,other)=>{
+    const x=state.x;
+    const keep=!x||[id,other].filter(Boolean).every(c=>finite(val(c,x)));
+    setState({focus:id,peer:other,x:keep?x:""});
+  };
+  choose(pick,"first-answers","●   Model",entries(pool,label),focus,id=>changePair(id,id===peer?focus:peer));
+  const rest=pool.filter(x=>x!==focus);
+  if(rest.length)choose(pick,"second-answers","■   Compare with",entries(rest,label),peer,id=>changePair(focus,id));
+  const rows=[];
+  for(const [phase,g] of Object.entries(groups)){
+    const axes=g.keys.filter(k=>scoreKeys.includes(k));
+    if(!axes.length)continue;
+    const sub=node(box,"diagnostic");
+    html("span",phase+"   "+g.name,sub);
+    for(const k of axes){
+      const values=models.map(id=>val(id,k)).filter(finite);
+      const [lo,hi]=extent(values,.08);
+      const line=button(box,undefined,()=>goTo("behaviour",{phase,measure:k,focus,peer}),"dotLine");
+      line.title=helpOf(k);
+      const caption=titleOf(k)+(phase==="A3"?"":lower(k)?" ↓":" ↑");
+      html("span",caption,line);
+      const rail=node(line,"population");
+      const mark=(id,cls)=>{
+        const value=val(id,k);
+        if(!finite(value))return;
+        const dot=html("i",undefined,rail,cls);
+        dot.style.left=100*(value-lo)/(hi-lo)+"%";
+        dot.title=label(id)+" · "+showVal(value,k);
+        rows.push({group:phase,measure:k,model:label(id),value});
+      };
+      for(const id of models)if(id!==focus&&id!==peer)mark(id,"");
+      mark(peer,"reference");mark(focus,"primary");
+      html("b",showVal(val(focus,k),k),line,"one");
+      html("b",showVal(val(peer,k),k),line,"two");
+    }
+  }
+  exportRows(head,rows,"behaviour-comparison");
+  const connection=D.matched_associations?.find(r=>r.axis==="stability");
+  if(connection&&Math.abs(connection.rho)<.15)html("div","Rewording sensitivity has little association with lift (ρ = "+
+    fmt(connection.rho,2)+" across "+connection.models+" models).",box,"annotation");
+  html("p","Each row spans the measured models on its own scale. Arrows mark the favourable direction. A dash means incomplete coverage. Choose a row for datasets and intervals.",box,"fine");
+  button(box,"Explore model behaviour →",()=>goTo("behaviour",{focus}),"link");
+}
+function pairedOverview(focus,peer){
+  if(!D.behaviour.length||!D.context_scores?.length)return;
+  const first=node(root,"pairGrid");
+  behaviourSummary(node(first,"card pillar behaviour"),focus,peer);
+  inputComparison(node(first,"card pillar gains"),true,focus);
+}
+function robustnessOverview(box,chosen){
+  const axes=groups.A2.keys.filter(k=>scoreKeys.includes(k));
+  if(axes.length<2)return;
+  const card=node(box,"card robustnessGrid");
+  const rows=models.map(id=>({id,...Object.fromEntries(axes.map(k=>[k,val(id,k)]))}));
+  const order=loadLabel("lens",axes,chosen);
+  const controls=node(card,"controls matrix-sort");
+  const head=heading(card,"All datasets   /   A2","When should an answer change?",
+    "Following a reversed meaning is desirable. Rewording or reordering the same information should move the probabilities as little as possible.");
+  choose(controls,"order-tests","Sort by",entries(axes,titleOf),order,lens=>setState({lens}));
+  const hdr=axes.map(k=>th=>{
+    const b=button(th,titleOf(k)+(lower(k)?" ↓":" ↑"),()=>setState({lens:k}),"sort");
+    b.title=helpOf(k);b.setAttribute("aria-pressed",k===order);b.dataset.control="reliability-"+k;
+  });
+  rows.sort((a,b)=>finite(a[order])&&finite(b[order])?(a[order]-b[order])*(lower(order)?1:-1):Number(finite(b[order]))-Number(finite(a[order])));
+  exportRows(head,rows,"robustness");
+  const maximum=Object.fromEntries(axes.map(k=>[k,Math.max(.0001,...rows.map(r=>Math.abs(r[k]||0)))]));
+  table(card,["Model",...hdr],rows,r=>[modelButton(r.id),...axes.map(k=>cell=>{
+    const v=r[k];if(!finite(v)){cell.textContent="—";return;}
+    const b=button(cell,showVal(v,k),()=>setState({detail:"measure",measure:k,focus:r.id,sort:""}),"meter");
+    b.title=label(r.id)+" · "+helpOf(k);
+    b.style.setProperty("--fraction",100*Math.abs(v)/(lower(k)?maximum[k]:1)+"%");
+    if(lower(k))b.classList.add("change");
+  })],"matrix");
+  html("p","Select a cell for the individual test. Teal shows the share of informative reversals followed. Orange shows probability movement beyond replay. Each column has its own scale. A dash indicates incomplete coverage.",card,"fine");
+  return card;
+}
+
+// Contrast answer distances with encoder distances and an explicit chance reference.
+function geometryView(box,dataset){
+  if(!geometry.length)return;
+  const card=node(box,"card relation");
+  const head=heading(card,"A3   /   Two ways to compare texts","Do similar texts get similar answers?",
+    "An encoder represents what the text says. A decision model assigns probabilities to a specific question. We compare which texts each representation puts close together.");
+  const controls=node(card,"controls"),encoders=geometry.map(p=>p.arm);
+  const a=loadLabel("encoder",encoders);
+  const c=loadLabel("focus",baseOrder);
+  choose(controls,"anchor-encoder","Reference encoder",entries(encoders,id=>embeddingName(id.split("/")[1])),a,encoder=>setState({encoder}));
+  choose(controls,"anchor-model","Decision model",entries(baseOrder,label),c,focus=>setState({focus}));
+  const ids=dataset?[dataset]:catalogue.map(d=>d.id);
+  const series=(id,k,role)=>{
+    const entries=role==="embedder"?
+      D.controls.filter(r=>r.evaluation==="A3"&&r.arm.startsWith("geometry/")&&r.metric===k&&
+        ((r.component===id&&r.arm===a)||(r.component===a.split("/")[1]&&r.arm==="geometry/"+id))):
+      cellsOf(panels.find(p=>p.arm===a&&p.metric===k&&p.evaluation==="A3")||{cells:[]},id);
+    const map=new Map(entries.map(r=>[r.dataset,r.value]));
+    if(map.size!==entries.length)return null;
+    return mean(ids.map(d=>map.get(d)));
+  };
+  const enc=encoders.filter(n=>n!==a).map(n=>n.split("/")[1]);
+  const measurements=[];
+  const charts=node(card,"dual");
+  for(const [metric,baseline,caption,detail] of [
+    ["spearman","null_mean","All text pairs","How similarly do the two representations order pairs from nearest to farthest? Spearman ρ can range from −1 to 1."],
+    ["neighbour_overlap","chance_overlap","Closest neighbours","For each text we compare up to ten nearest neighbours. What share of them appear in both lists?"]]){
+    const panel=node(charts,"relation-panel");
+    html("b",caption,panel);
+    html("p",detail,panel);
+    const values=[["Chance",series(c,baseline),"neutral"],[label(c),series(c,metric),"one"],
+      ...enc.map(id=>[embeddingName(id),series(id,metric,"embedder"),"two"])];
+    const low=Math.min(0,...values.map(r=>r[1]).filter(finite));
+    const max=Math.max(.01,...values.map(r=>r[1]).filter(finite));
+    for(const [name,v,kind] of values){
+      const row=node(panel,"relation-row "+kind);
+      html("span",name,row);
+      const rail=node(row,"relation-line");
+      if(finite(v)){
+        const bar=node(rail);
+        bar.style.left=(Math.min(0,v)-low)/(max-low)*100+"%";
+        bar.style.width=Math.abs(v)/(max-low)*100+"%";
+      }
+      html("b",metric==="spearman"?ordinary(v):pct(v),row);
+      measurements.push({dataset:dataset||"all",reference:a,metric,comparison:name,value:v});
+    }
+  }
+  exportRows(head,measurements,"text-relationships");
+  html("p","The blue bar compares the selected decision model with the reference encoder. Green compares another encoder with that reference. Grey shows chance agreement. Higher agreement does not imply better predictions.",card,"fine");
+}
+
+// Compare only scores defined on the same set of tasks. Calibration is classification-only.
+function pairedBehaviour(cells,ids,x,y){
+  const axes=[x,y].map(key=>cells.filter(r=>r.measure===key&&ids.includes(r.component)&&finite(r.value)));
+  const tasks=[...new Set(axes[0].map(r=>r.dataset))].filter(d=>axes[1].some(r=>r.dataset===d));
+  if(!tasks.length)return [];
+  return ids.map(id=>{
+    const [a,b]=axes.map(rows=>{
+      const values=rows.filter(r=>r.component===id&&tasks.includes(r.dataset));
+      if(values.length!==tasks.length||new Set(values.map(r=>r.dataset)).size!==tasks.length)return null;
+      return mean(values.map(r=>r.value));
+    });
+    return {id,x:a,y:b,tasks:tasks.length};
+  }).filter(r=>finite(r.x)&&finite(r.y));
+}
+function behaviourLink(card,y){
+  const x=y==="calibration"?"multiclass_auc":y==="regression_rho"?"stability":"calibration";
+  const values=pairedBehaviour(D.site_per_dataset,baseOrder,x,y);
+  if(values.length<3)return;
+  const ids=values.map(r=>r.id),id=loadLabel("focus",ids);
+  const lens=node(card,"quality-lens");
+  const caption=node(lens,"lens-copy");
+  html("h3",x==="stability"?"Do stable models order outcomes better?":"Does discrimination go with calibration?",caption);
+  html("p","Both axes use the same "+count(values[0].tasks,"dataset")+". "+
+    (x==="stability"?"Upper left combines better ordering with less movement after rewording.":
+     y==="calibration"?"Lower right combines higher AUC with lower calibration error.":"Upper left combines higher AUC with lower calibration error."),caption);
+  const tools=node(caption,"controls");
+  choose(tools,"quality-model","Highlight",entries(ids,label),id,focus=>setState({focus}));
+  const r=values.find(z=>z.id===id);
+  for(const [k,v] of [[x,r.x],[y,r.y]]){
+    const row=node(caption,"chosen-stat");
+    html("span",titleOf(k),row);html("b",showVal(v,k),row);
+  }
+  exportRows(caption,values.map(r=>({component:r.id,[x]:r.x,[y]:r.y,datasets:r.tasks})),"matched-behaviour");
+  scatter(node(lens),values,x,y,id,null,focus=>setState({focus}));
+}

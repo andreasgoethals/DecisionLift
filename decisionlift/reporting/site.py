@@ -297,9 +297,9 @@ def _page() -> str:
         return "\n".join((_ASSETS / name).read_text(encoding="utf-8") for name in names)
 
     code = assets("charts.js", "board.js", "explorer.js", "state.js", "insights.js", "comparisons.js",
-                  "atlas.js", "answers.js", "home.js", "navigation.js")
+                  "atlas.js", "answers.js", "home.js", "overview.js", "representations.js", "navigation.js")
     script_hash = base64.b64encode(hashlib.sha256(("\n" + code + "\n").encode()).digest()).decode()
-    styles = assets("charts.css", "board.css", "explorer.css", "insights.css", "atlas.css", "answers.css", "home.css")
+    styles = assets("charts.css", "board.css", "explorer.css", "insights.css", "atlas.css", "answers.css", "home.css", "overview.css")
     return assets("index.html").replace("__HASH__", script_hash).replace("__STYLE__", styles).replace("__CODE__", code)
 
 

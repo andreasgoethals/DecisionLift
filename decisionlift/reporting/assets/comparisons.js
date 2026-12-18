@@ -1,13 +1,14 @@
 function gains(){
   intro("Group B · Prediction gains","What does the text add to a tabular predictor?",
     "The baseline sees the structured columns and which text fields are present. We keep the predictor and test rows fixed, then add the model’s answer probabilities.");
-  const views=[["matrix","Across predictors"],["paired","On one dataset"],["context","Other text methods"]];
+  const views=[["matrix","Across predictors"],["averages","Compare inputs"],["paired","One dataset"],["context","Text methods by task"]];
   const available=views.filter(([k])=>k==="matrix"?ranked.length:k==="paired"?sensitivity.length:D.context_scores?.length);
   if(!available.length){html("p","No paired scores in this snapshot.",root,"note");return;}
   const mode=loadLabel("mode",available.map(x=>x[0]));
   segment(root,"Prediction comparison",available,mode,mode=>setState({mode,sort:"",units:""}));
   const card=node(root,"card");
   if(mode==="matrix"){matrix(card);return;}
+  if(mode==="averages"){inputComparison(card,false,state.focus);return;}
   const controls=node(card,"controls"),ids=distinct((mode==="paired"?sensitivity:D.context_scores).map(r=>r.dataset));
   const d=loadLabel("data",ids),choices=distinct(sensitivity.filter(r=>r.dataset===d).map(r=>r.predictor));
   const p=loadLabel("predictor",choices,choices.includes("catboost")?"catboost":choices[0]);
@@ -33,9 +34,10 @@ function gains(){
 function matrix(card){
   const toolbar=node(card,"controls");
   const sort=loadLabel("sort",["utility",...preds]);
-  const unit=loadLabel("units",["raw","rank","relative"]);
+  const unit=loadLabel("units",["raw","rank","paths","relative"]);
   const relative=unit==="relative";
-  segment(toolbar,"Matrix display",[["raw","Gap closed"],["rank","Ranks"],["relative","Normalised"]],unit,units=>setState({units,sort:""}));
+  segment(toolbar,"Matrix display",[["raw","Gap closed"],["rank","Ranks"],["paths","Rank paths"],["relative","Normalised"]],unit,units=>setState({units,sort:""}));
+  if(unit==="paths"){rankPaths(card);return;}
   if(!relative)choose(toolbar,"sort-gain","Order by",[["utility","Overall lift"],...entries(preds,learner)],sort,sort=>setState({sort}));
   const explanation=relative?
     "Within a task and predictor, 0 marks the smallest gain and 100 the largest in the fixed comparison set. This secondary score is sensitive to the reference models.":

@@ -3,8 +3,8 @@ const groups={
     intro:"We withhold the other columns and compare answers with known outcomes. This diagnoses the information a model picks up and how it expresses uncertainty."},
   A2:{name:"Robustness",keys:["validity","stability","field_order","option_order"],question:"What changes an answer?",
     intro:"A model should react when the meanings of the options change and stay consistent when only the presentation changes. These are separate tests."},
-  A3:{name:"Text similarity",keys:["a3_similarity"],question:"Which texts receive similar answers?",
-    intro:"We compare distances between answer probabilities with distances between text embeddings. Similarity to an encoder is descriptive. There is no winner on this measure."}
+  A3:{name:"Text & answer similarity",keys:["a3_similarity"],question:"How do models group texts?",
+    intro:"Two descriptions can use similar words yet point to different outcomes. We ask whether a model groups texts in the same way as a general text encoder."}
 };
 const geometry=panels.filter(p=>p.evaluation==="A3"&&p.metric==="spearman"&&
   D.answer_reporting?.geometry?.some(name=>p.arm==="geometry/"+name));
@@ -44,11 +44,27 @@ function answers(){
   const selected=loadLabel("data",idList,"");
   intro("Group A · Model behaviour",g.question,g.intro);
   segment(root,"Behaviour test",tabs.map(t=>[t,t+" · "+groups[t].name]),phase,
-    phase=>setState({phase,measure:"",data:"",units:"",sort:"",asc:false}));
+    phase=>setState({phase,measure:"",data:"",units:"",sort:"",lens:"",detail:"",asc:false}));
+  if(phase==="A2"){
+    const all=state.detail!=="measure"&&!selected&&!state.measure;
+    const toolbar=node(root,"controls outside");
+    segment(toolbar,"Robustness view",[["overview","Four tests together"],["measure","One test in detail"]],all?"overview":"measure",
+      detail=>setState({detail,measure:"",data:"",sort:"",units:"",asc:false}));
+    if(all){
+      const combined=robustnessOverview(root,k);
+      if(combined){auditRows(combined);testsExplorer(combined,phase,k,"");return;}
+    }
+  }
   const card=node(root,"card"),controls=node(card,"controls");
   if(!a3)choose(controls,"test","Measure",entries(keys,titleOf),k,measure=>setState({measure,data:"",sort:""}));
   selectDataset(controls,"a-data",idList,selected,data=>setState({data}));
   if(!a3&&D.answer_reporting)segment(controls,"Units",[["raw","Original"],["relative","Normalised"]],relative?"relative":"raw",units=>setState({units,sort:""}));
+  if(a3)geometryView(root,selected);
+  if(a3){
+    root.appendChild(card);
+    root.querySelector(".segment").after(controls);
+    controls.classList.add("outside");
+  }
   const data=measureRows(k,selected,relative);
   const low=!relative&&lower(k),rank=rankOf(data,"value",low);
   const sort=loadLabel("sort",["name","value"],a3?"name":"value");
@@ -80,6 +96,7 @@ function answers(){
   };
   const display=v=>relative?fmt(v,1):showVal(v,k);
   if(selected&&k==="validity")html("p","A rate based on a handful of informative answers can be unstable even if it is 100%. Read the denominator before comparing the ranks.",card,"note");
+  if(phase==="A1"&&!relative&&!selected)behaviourLink(card,k);
   const assoc=D.matched_associations?.find(a=>a.axis===k);
   if(!selected&&assoc&&!relative){
     const summary=node(card,"bridge");
@@ -87,7 +104,7 @@ function answers(){
     html("span","Spearman ρ = "+fmt(assoc.rho,2)+" across "+assoc.models+
       " models, averaging both scores on the same "+count(assoc.datasets,"dataset")+". "+
       (Math.abs(assoc.rho)<.15?"The rank association is close to zero.":lower(k)?"A negative value means models with smaller raw "+(k==="calibration"?"errors":"changes")+" tend to add more.":"A positive value means higher scores tend to go with larger gains."),summary);
-    button(summary,"Compare with overall lift →",()=>goTo("findings",{x:k,focus:state.focus}),"link");
+    button(summary,"Compare with overall lift →",()=>goTo("findings",{x:k,focus:state.focus,section:"comparison"}),"link");
   }
   const where=selected&&k==="validity"?"Requests":"Tasks";
   const hasInterval=!relative&&!a3&&!selected;

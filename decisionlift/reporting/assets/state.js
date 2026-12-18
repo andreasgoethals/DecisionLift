@@ -28,7 +28,7 @@ const fields={
   stability:["Rewording","How much do answer probabilities move after a paraphrase, beyond an unchanged replay? Lower means less change."],
   field_order:["Field order","Reorder text fields and measure the extra probability movement beyond replay. Only tables with multiple fields qualify."],
   option_order:["Option order","Reorder answer options, align their meanings and measure movement beyond replay. This check uses multiclass tasks."],
-  a3_similarity:["Text–answer alignment","Do pairs of texts that lie close in embedding space also get similar answers? Spearman correlation measures alignment, without a preferred direction."]
+  a3_similarity:["Text–answer alignment","We rank pairs of texts by how far apart they are, once using an encoder and once using the decision model’s probabilities. A larger Spearman ρ means more agreement between those two rankings."]
 };
 const titleOf=k=>fields[k]?.[0]||MEASURES[k]?.name||asText(k);
 const helpOf=k=>fields[k]?.[1]||MEASURES[k]?.name||asText(k);
