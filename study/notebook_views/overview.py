@@ -10,10 +10,11 @@ from decisionlift.reporting import layout, style
 
 SHORT_ARMS = {
     "Decision, median model (both)": "Decision features",
-    "Decision + E5, median model": "Decisions + frozen E5",
     "Frozen E5-small, per-column PCA32": "Frozen E5",
-    "Label-trained classifier (E5-small)": "Supervised E5",
-    "TAR E5-small, per-column PCA32": "Adapted E5 (TAR)",
+    "Decision + E5, median model": "Frozen E5 + answers",
+    "TAR E5-small, per-column PCA32": "Fine-tuned E5",
+    "Decision + fine-tuned E5, median model": "Fine-tuned E5 + answers",
+    "Label-trained classifier (E5-small)": "Probe on frozen E5",
 }
 
 
@@ -22,9 +23,10 @@ def study_at_a_glance(table):
     part = table[table.statistic.eq("mean") & table.scope.isin(["classification", "regression"])]
     if part.empty:
         return None
-    arms = list(part.arm.drop_duplicates())
+    arms = [key for key in SHORT_ARMS if key in set(part.arm)]
+    arms.extend(key for key in part.arm.unique() if key not in SHORT_ARMS)
     scopes = [s for s in ("classification", "regression") if s in set(part.scope)]
-    fig, axes = plt.subplots(1, len(scopes), figsize=style.figsize(style.WIDTH_FULL, .46),
+    fig, axes = plt.subplots(1, len(scopes), figsize=style.figsize(style.WIDTH_FULL, .52),
                              sharey=True, squeeze=False)
     for ax, task in zip(axes[0], scopes):
         rows = part[part.scope.eq(task)].set_index("arm").reindex(arms)
@@ -32,6 +34,8 @@ def study_at_a_glance(table):
         for i, row in enumerate(rows.itertuples()):
             if not np.isfinite(row.estimate):
                 continue
+            if arms[i].startswith(("Frozen", "TAR")) and i + 1 < len(arms) and arms[i + 1].startswith("Decision +"):
+                ax.axhspan(i - .48, i + 1.48, color=style.FAINT_COLOR, zorder=-2, lw=0)
             main = arms[i].startswith("Decision")
             ink = style.MODE_COLORS["both"] if main else style.MEDIAN_COLOR
             if np.isfinite(row.low) and np.isfinite(row.high):
@@ -48,9 +52,10 @@ def study_at_a_glance(table):
         layout.light_grid(ax)
     axes[0, 0].set_yticks(range(len(arms)), [SHORT_ARMS.get(k, k) for k in arms])
     axes[0, 0].set_ylim(len(arms) - .5, -.5)
-    fig.suptitle("How much does each representation add to the same predictor?", fontsize=10)
+    fig.suptitle("What does each text input add to the structured baseline?", fontsize=10)
     return fig, "study_at_a_glance", (
-        "Diamonds include decision features and circles show alternative ways to represent text. "
+        "Each predictor keeps its structured columns. Diamonds include answers from separate and joint "
+        "requests. Circles show text alternatives. The shaded pairs compare E5-small with and without answers. "
         "Decision rows use the median across models within each predictor and task. We average raw "
         "score changes across predictors, then across datasets within each task family. Lines show "
         "95% dataset bootstrap intervals. Classification uses ROC AUC or multiclass macro AUC. "
@@ -139,7 +144,7 @@ STAGES = (
     ("RQ2 · Group B", "B1", "Decision features in fixed predictors", "B/B1"),
     ("RQ2 · Group B", "B2", "Against frozen embeddings", "B/B2"),
     ("RQ2 · Group B", "B3", "Against label-trained TAR and classifiers", "B/B3"),
-    ("RQ2 · Group B", "B4", "Native-text reference systems", "B/B4"),
+    ("RQ2 · Group B", "B4", "Native text with and without answers", "B/B4"),
     ("RQ2 · Group B", "B5", "Amount of labelled training data", "B/B5"),
     ("RQ2 · Group B", "B6", "When decision features help", "B/B6"),
     ("RQ2 · Group B", "12", "Confirmatory family: 12 primary contrasts", "general/4_synthesis"),
@@ -154,12 +159,44 @@ def _read(reader):
         return "waiting", f"source not readable here ({type(error).__name__})"
 
 
+def _native_status(frames):
+    """Report controls and matched increments separately, including for a control-only export."""
+    import pandas as pd
+
+    from decisionlift.evaluations.common.cohorts import comparison_plan
+
+    expected = {(arm["dataset_id"], arm["model"], arm["provider"])
+                for arm in comparison_plan() if arm["phase"] == "B4"}
+    controls = {(dataset, model) for dataset, model, provider in expected if provider is None}
+    pairs = {key for key in expected if key[2] is not None}
+    folds = frames.get("folds", pd.DataFrame())
+    done = set()
+    if not folds.empty:
+        from decisionlift.evaluations.common.endpoints import HEADLINES
+
+        mask = (folds.feature_set.eq("original_features") & folds.phase.eq("B4")
+                & folds.metric.astype(str).eq(folds.task_type.astype(str).map(HEADLINES)) & np.isfinite(folds.value))
+        for key, part in folds[mask].groupby(["dataset_id", "model_id"], observed=True):
+            if sorted(part.outer_fold) == list(range(5)):
+                done.add(key)
+    gains = frames.get("native_decision_gains", pd.DataFrame())
+    matched = set()
+    if not gains.empty:
+        matched = set(gains.loc[np.isfinite(gains.gain), ["dataset_id", "model_id", "provider"]]
+                      .itertuples(index=False, name=None))
+    complete = bool(controls and pairs and controls <= done and pairs <= matched)
+    return ("verified" if complete else "partial",
+            f"{len(done & controls)}/{len(controls)} controls · {len(pairs & matched)}/{len(pairs)} paired gains")
+
+
 def _export(exports, study):
     row = exports[exports.study.eq(study)]
     if row.empty:
         return "waiting", "no export registered"
     row = row.iloc[0]
     if str(row.status).startswith("verified"):
+        if study == "B4":
+            return _native_status(exports.attrs.get("frames", {}).get(study, {}))
         if study == "A2":
             from decisionlift.api import analysis_entries, load_yaml
             from decisionlift.evaluations.common.cohorts import decision_roster

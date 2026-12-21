@@ -1,4 +1,4 @@
-"""B2 supporting views: training-only PCA compression and row-level complementarity.
+"""B2/B3 views of the contribution of answers alongside text embeddings.
 
 Each function yields ``(figure, name, caption)`` and nothing for an empty table.
 """
@@ -8,12 +8,112 @@ from __future__ import annotations
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 
+from decisionlift.evaluations.common.gains import TIE_TOLERANCE
 from decisionlift.reporting import layout, style
-from study.notebook_views.group_b import ENCODER_NAMES, MARKERS, PREDICTORS, predictor_handles
+from study.notebook_views.group_b import (
+    ENCODER_NAMES,
+    MARKERS,
+    PREDICTORS,
+    TASK_UNITS,
+    ordered_datasets,
+    predictor_handles,
+    reading,
+)
 
 SCOPES = {"per_column": "Per column, PCA32", "joint": "Joint, PCA64"}
 RAW_WIDTHS = {"e5_small_v2": 384, "e5_large_v2": 1024, "qwen3_embedding_0_6b": 1024}
+
+
+def _increment_design(phase):
+    if phase == "B4":
+        from decisionlift.api import load_yaml
+
+        return tuple(load_yaml("B4")["candidate_models"]), "native text", "native", (
+            "Each system retains its original structured and text inputs.")
+    embedding = {"B2": "frozen E5", "B3": "fine-tuned E5"}[phase]
+    return PREDICTORS, embedding, "e5", (
+        f"Each predictor retains its structured inputs and {embedding}-small, compressed to 32 components per field.")
+
+
+def answer_increments(table, phase):
+    """Keep adverse predictor-specific changes visible beside the equal-predictor means."""
+    if table is None or table.empty:
+        return
+    predictors, reference, suffix, detail = _increment_design(phase)
+    _, _, names = ordered_datasets(table.dataset_id)
+    if set(table.model_id) - set(predictors):
+        raise ValueError("Unknown tabular predictor in answer increments")
+    groups = [(family, table[table.task_family.eq(family)]) for family in style.TASK_FAMILIES
+              if family in set(table.task_family)]
+    fig, axes = plt.subplots(len(groups), 2, layout="constrained", squeeze=False, sharey="row",
+                             width_ratios=[3.6, 1], figsize=(style.WIDTH_FULL, style.MAX_HEIGHT))
+    for (family, data), (ax, mean_ax) in zip(groups, axes):
+        frame = data.pivot(index="dataset_id", columns="model_id", values="increment").reindex(columns=predictors)
+        # A partial predictor grid can still report individual cells, never a partial average.
+        means = frame.mean(axis=1, skipna=False).sort_values(ascending=False)
+        frame = frame.loc[means.index]
+        positions = np.arange(len(frame))
+        for j, model in enumerate(predictors):
+            for i, value in enumerate(frame[model]):
+                if not np.isfinite(value):
+                    ax.text(j, i, "—", ha="center", va="center", color=style.MEDIAN_COLOR)
+                    continue
+                category = "tie" if abs(value) <= TIE_TOLERANCE else ("win" if value > 0 else "loss")
+                ink = style.WTL_COLORS[category]
+                ax.barh(i, .98, left=j - .49, height=.95, color=ink,
+                        alpha=.28 if category == "tie" else .15, lw=0)
+                text = "≈0" if abs(value) < .00005 else f"{value:+.4f}"
+                ax.text(j, i, text, ha="center", va="center", fontsize=7.1,
+                        color=style.MEDIAN_COLOR if category == "tie" else ink)
+        ax.set_xlim(-.5, len(predictors) - .5)
+        ax.set_yticks(positions, [names.get(d, d) for d in frame.index])
+        ax.set_xticks(range(len(predictors)), [style.PREDICTOR_LABELS.get(m, m) for m in predictors])
+        ax.xaxis.tick_top()
+        ax.set_ylim(len(frame) - .5, -.5)
+        ax.set_title(f"{family.title()}    ·    {TASK_UNITS[family]} from adding answers to {reference}",
+                     fontsize=8.5, pad=5, loc="left")
+        for panel in (ax, mean_ax):
+            panel.tick_params(length=0, labelsize=7.2, pad=3)
+            panel.spines[:].set_visible(False)
+        mean_ax.axvline(0, color=style.NON_TEXT_COLOR, lw=.7)
+        mean_ax.barh(positions, means, height=.45, color=style.MEDIAN_COLOR)
+        mean_ax.locator_params(axis="x", nbins=3)
+        mean_ax.set_title("Mean", loc="left", fontsize=8.2)
+        layout.light_grid(mean_ax)
+    fig.legend(handles=[Patch(color=style.WTL_COLORS[k], label=label) for k, label in [
+        ("win", "Improvement"), ("tie", f"Within ±{TIE_TOLERANCE:g}"), ("loss", "Loss")]],
+        ncol=3, loc="outside lower center", fontsize=7.3)
+    yield fig, f"{phase.lower()}_added_to_{suffix}", (
+        f"Change in held-out score from adding answers. {detail} "
+        "Each cell subtracts the score without answers from the median score "
+        "over the decision models using both separate and joint answers. Bars average across all "
+        "predictors on the same dataset. Classification uses ROC AUC or macro one-vs-rest AUC. "
+        "Regression uses R². Colour reflects the unrounded difference.")
+
+
+def describe_increments(table, phase):
+    """Report the raw effect and its consistency without counting predictors as independent tasks."""
+    if table.empty:
+        return
+    predictors, *_ = _increment_design(phase)
+    notes = []
+    for family in style.TASK_FAMILIES:
+        group = table[table.task_family.eq(family)]
+        if group.empty:
+            continue
+        x = group.pivot(index="dataset_id", columns="model_id", values="increment").reindex(columns=predictors)
+        x = x.dropna()
+        if x.empty:
+            continue
+        improved = int((x > TIE_TOLERANCE).sum().sum())
+        worse = int((x < -TIE_TOLERANCE).sum().sum())
+        notes.append(f"**{family.title()}** averaged **{x.mean(axis=1).mean():+.4f} {TASK_UNITS[family]}** "
+                     f"across {len(x)} datasets. Of {x.size} paired comparisons, {improved} improved, "
+                     f"{x.size - improved - worse} were within ±{TIE_TOLERANCE:g} and {worse} declined.")
+    if notes:
+        reading(" ".join(notes))
 
 
 def pca_variance(table, *, name="pca_training_variance"):
@@ -106,12 +206,12 @@ def complementarity(summary, *, name, what):
         axes[0].scatter(frame.mean_spearman_rho, y, marker=MARKERS[model], s=15, c=colors, linewidths=0,
                         zorder=3)
         axes[1].scatter(frame.excess, y, marker=MARKERS[model], s=15, c=colors, linewidths=0, zorder=3)
-    for ax, label, title in zip(axes, ("Spearman ρ of per-row benefits\n(0 = unrelated; 1 = same rows helped)",
-                                       "Top-10% Jaccard minus chance\n(0 = overlap of independent sets)"),
+    for ax, label, title in zip(axes, ("Rank correlation of loss reductions\n(1 = identical ordering)",
+                                       "Jaccard overlap above chance\n(0 = expected by chance)"),
                                 ("a  Do the same rows benefit?", "b  Do the most-improved rows coincide?")):
         ax.axvline(0, color=style.MEDIAN_COLOR, lw=0.7)
         layout.light_grid(ax)
-        ax.tick_params(labelsize=6.5)
+        ax.tick_params(labelsize=7)
         ax.set_xlabel(label, fontsize=7)
         ax.set_title(title, loc="left", fontsize=8)
     axes[0].set_yticks(range(len(rows)), [f"Decision {r}" for r in rows], fontsize=7)
@@ -120,13 +220,12 @@ def complementarity(summary, *, name, what):
     axes[0].set_ylim(len(rows) - 0.5, -0.5)
     axes[0].tick_params(axis="y", length=0)
     fig.legend(handles=predictor_handles(models), loc="outside lower center", ncol=4, frameon=False, fontsize=7)
-    n = f"{int(data.n_datasets.min())}–{int(data.n_datasets.max())}"
+    n = (str(int(data.n_datasets.min())) if data.n_datasets.nunique() == 1
+         else f"{int(data.n_datasets.min())}–{int(data.n_datasets.max())}")
     yield fig, name, (
-        f"{what}: on identical held-out rows and folds of one predictor, the Spearman correlation between "
-        "a decision arm's and a frozen-embedding or TAR arm's per-row benefit over the no-text baseline "
-        "(left; line: 95% dataset-bootstrap interval, 2,000 draws) and the Jaccard overlap of their "
-        "10% most-improved rows minus its value for independent sets (right). Values are averaged within "
-        f"each dataset over decision models of one view and recipes of one family, then over {n} datasets "
-        "with equal weight; one marker shape per predictor, colour = decision view (per column, joint, "
-        "both). Values near zero suggest complements (different rows helped), large values substitutes. "
-        "Descriptive.")
+        f"{what}. Each point compares the reductions in loss from two ways to use text on the same "
+        "held-out rows of one predictor. The left panel shows Spearman correlations and 95% dataset "
+        "bootstrap intervals. The right shows overlap among the most improved 10% of rows, measured "
+        "by the Jaccard index minus its expectation for independent sets. We average over decision "
+        f"models and text recipes within each dataset, then equally over {n} datasets. Marker shapes "
+        "identify predictors. Overlap alone cannot tell us whether combining the inputs improves scores.")

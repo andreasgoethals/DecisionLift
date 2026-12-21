@@ -1,0 +1,39 @@
+.budget-summary{margin-top:18px}
+.budget-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(445px,100%),1fr));gap:16px}
+.budget-pane{min-width:0;padding:13px;border:1px solid var(--rule);border-radius:11px}
+.budget-pane .gain-cap{font-size:13px}
+.budget-filter label{flex:1 1 176px}
+.budget-filter label:nth-child(2){flex:1 1 305px}
+.budget-plot{margin-top:13px}
+.budget-plot svg{display:block;width:100%}
+.budget-plot text{fill:var(--muted);font:11.5px var(--type)}
+.series-answers{--series:var(--accent)}
+.series-frozen{--series:var(--blue)}
+.series-probe{--series:var(--violet)}
+.budget-plot g{color:var(--series)}
+.budget-plot .grid{stroke:var(--rule)}
+.budget-plot .axis{stroke:var(--grey)}
+.size-slice{cursor:pointer}
+.size-slice:focus-visible{outline:none}
+.size-slice .probe-line{stroke:var(--blue);stroke-dasharray:3 3;opacity:0}
+.size-slice[aria-pressed=true] .probe-line{opacity:.55}
+.size-slice[aria-pressed=true] text{font-weight:750;fill:var(--blue)}
+.budget-read{padding:3px 7px;font-size:13px}
+.budget-read>b{font-weight:620;display:block;padding-bottom:7px}
+.budget-read>div{display:flex;align-items:center;gap:7px;padding:3px 0}
+.budget-read span{overflow-wrap:anywhere}
+.budget-read strong{color:var(--series);margin-left:auto}
+.budget-read>div:before{content:"";width:8px;height:8px;flex-shrink:0;background:var(--series)}
+.budget-read .series-answers:before{border-radius:50%}
+.budget-read .series-probe:before{transform:rotate(45deg)}
+.budget-gap{font-size:12px;color:var(--ink);margin:7px 7px 3px;padding-top:9px;border-top:1px solid var(--rule)}
+.budget-filter label:first-child{flex-basis:195px}
+.budget-summary p,.budget-filter~p,#content[data-page=gains] .heading p{max-width:109ch}
+.budget-warning{background:color-mix(in srgb,var(--rust) 9%,var(--paper));border-radius:9px;display:grid;gap:4px;
+ padding:10px 12px;font-size:12px;line-height:1.45;margin-top:8px;overflow-wrap:anywhere}
+.budget-warning b{color:var(--loss)}
+@media(max-width:480px){
+ .budget-pane{padding:8px}
+ .budget-read{font-size:12px}
+ .budget-plot text{font-size:11px}
+}

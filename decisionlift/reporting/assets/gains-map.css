@@ -1,0 +1,33 @@
+.map-tools label{flex:1 1 152px}
+.map-tools label:first-child{flex-basis:226px}
+.gain-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(520px,100%),1fr));gap:22px;align-items:start}
+.gain-pane{container-type:inline-size}
+.gain-cap,.gain-counts{display:flex;justify-content:space-between;align-items:center;gap:7px;flex-wrap:wrap}
+.gain-cap{background:var(--soft);border-radius:8px;color:var(--accent);padding:10px 12px;font-size:14px}
+.gain-keys,.gain-cell-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--ps),minmax(75px,15%));align-items:stretch;
+  gap:4px;padding-block:4px;border-bottom:1px solid var(--rule)}
+.gain-keys{font-size:11.5px;font-weight:600;color:var(--muted);padding:9px 0}
+.gain-keys span{text-align:center}
+.gain-keys span:first-child{text-align:left}
+.gain-cell-row{font-size:12px;min-height:44px}
+.gain-cell-row>span{align-self:center;line-height:1.28}
+.gain-cell-row>span:first-child{padding-right:7px}
+.gain-cell{text-align:center;border-radius:6px;min-height:33px}
+.gain-cell:hover{box-shadow:inset 0 0 0 1px var(--blue)}
+.gain-cell small{display:none}
+.gain-counts{font-size:12px;font-weight:600;color:var(--muted);padding:11px 1px}
+.gain-counts span:first-child{color:var(--accent)}
+.gain-counts span:last-child{color:var(--loss)}
+@container(max-width:500px){
+  .gain-keys{display:none}
+  .gain-cell-row{grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr));padding:10px 0}
+  .gain-cell-row>span:first-child{grid-column:1/-1;font-weight:650;font-size:13px;margin:2px 0 4px}
+  .gain-cell{padding:5px}
+  .gain-cell small{display:block;color:var(--ink);font-weight:450;font-size:11px}
+}
+#content[data-page=gains]>.segment{flex-wrap:wrap}
+#content[data-page=gains]>.segment button{font-size:13px;padding:9px clamp(8px,1vw,17px)}
+@media(max-width:910px){
+  #content[data-page=gains]>.segment{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(124px,100%),1fr));width:100%}
+  #content[data-page=gains]>.segment button{height:100%;padding:8px;font-size:12px}
+}

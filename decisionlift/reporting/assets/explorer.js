@@ -36,6 +36,9 @@ if (/^[\w.-]+\/[\w.-]+$/.test(D.hub)) linkOut(byId("hub"), "https://huggingface.
   (/^[a-f0-9]{40}$/.test(D.dataset_revision)?"/tree/"+D.dataset_revision:""), "huggingface.co");
 const tableNames = {
   complements:"Added value beyond three baselines",
+  within_task_links:"Behaviour vs gains by dataset and predictor",
+  after_tuning:"B3 · Gain over fine-tuned embeddings by model",
+  label_budget:"B5 · Matched changes by training size",
   matched_associations:"Behaviour and lift on matching datasets",
   context_scores:"Study comparisons by task and predictor",
   all_tests:"Group A · individual model measurements", controls:"Group A · encoder controls and compute",

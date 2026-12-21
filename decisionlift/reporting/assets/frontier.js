@@ -31,10 +31,20 @@ function marketNote(box){
   }
   note.append(". GPU seconds × hourly rate ÷ 3,600. This estimates extraction only. It excludes training, idle capacity, storage and discounts. Hosted APIs need separate billing records.");
 }
+function costScores(measure,usd=false,price=0){
+  const rows=[];
+  for(const id of baseOrder){
+    const c=D.cost.find(t=>t.component===id&&t.kind==="decision"&&t.hardware?.toLowerCase()==="b200");
+    const seconds=c?.gpu_seconds_per_1000_requests,y=val(id,measure);
+    if(!finite(seconds)||seconds<=0||!finite(y))continue;
+    rows.push({id,x:usd?seconds*price/3600:seconds,y,seconds});
+  }
+  return rows;
+}
 function frontier(){
   banner("Efficiency frontier    /    Extraction cost","What fits your compute budget?",
     "Compare the cost of answering 1,000 distinct questions with the information those answers provide. The steps show the best observed score you can afford at each budget.");
-  const measures=["utility","binary_auc","multiclass_auc","regression_rho","validity"].filter(k=>scoreKeys.includes(k));
+  const measures=["utility",...tuningKeys,"binary_auc","multiclass_auc","regression_rho","validity"].filter(k=>scoreKeys.includes(k)||tuningKeys.includes(k));
   if(!measures.length){html("p","This release has no eligible performance measurements.",root,"note");return;}
   const measure=loadLabel("measure",measures),units=loadLabel("units",["gpu","usd"]);
   const usd=units==="usd",rate=Number(state.rate);
@@ -43,7 +53,8 @@ function frontier(){
   const plotMode=loadLabel("view",["all","detail"]);
   const unit=usd?"Estimated USD":"B200 seconds";
   const priceOf=x=>usd?"$"+fmt(x,x<.01?5:3):fmt(x,1)+" s";
-  const description=k=>k==="utility"?"B1 · Gap closed":"A"+(k==="validity"?"2":"1")+" · "+titleOf(k);
+  const description=k=>k==="utility"?"B1 · Gap closed":extraScores[k]?"B3 · "+titleOf(k)+" over fine-tuned E5":
+    "A"+(k==="validity"?"2":"1")+" · "+titleOf(k);
   const card=node(root,"card budget");
   const controls=node(card,"front-controls");
   choose(controls,"front-score","Outcome",entries(measures,description),measure,measure=>setState({measure,zoom:""}));
@@ -52,13 +63,7 @@ function frontier(){
   choose(controls,"front-scale","Cost scale",[["linear","Linear"],["log","Logarithmic"]],axis,scale=>setState({scale}));
   choose(controls,"front-labels","Model labels",[["frontier","On frontier"],["all","All models"],["focus","Selected model"]],names,marks=>setState({marks}));
   if(usd)marketNote(card);
-  const rows=[];
-  for(const id of baseOrder){
-    const c=D.cost.find(t=>t.component===id&&t.kind==="decision"&&t.hardware?.toLowerCase()==="b200");
-    const seconds=c?.gpu_seconds_per_1000_requests,y=val(id,measure);
-    if(!finite(seconds)||seconds<=0||!finite(y))continue;
-    rows.push({id,x:usd?seconds*price/3600:seconds,y,seconds});
-  }
+  const rows=costScores(measure,usd,price);
   if(!rows.length){html("p","No matched B200 timing and score measurements.",card,"note");return;}
   const best=efficientSet(rows),selected=rows.find(p=>p.id===state.focus)||best[best.length-1];
   const zoom=Number(loadLabel("zoom",["1","2","3","4"]));
@@ -91,7 +96,7 @@ function frontier(){
 }
 function plotFrontier(box,{rows,best,measure,axis,names,selected,zoom,plotMode,priceOf,unit}){
   const w=Math.max(210,Math.floor(box.getBoundingClientRect().width)),small=w<540;
-  const h=small?365:425,l=small?44:62,t=36,r=w-(small?14:35),b=h-56,log=axis==="log";
+  const h=small?365:425,l=small&&!extraScores[measure]?44:62,t=36,r=w-(small?14:35),b=h-56,log=axis==="log";
   const svg=el("svg",{width:"100%",viewBox:[0,0,w,h].join(" "),role:"group","aria-label":titleOf(measure)+" versus "+unit},box);
   const scope=plotMode==="detail"?best:rows,xf=v=>log?Math.log(v):v;
   function limits(k,convert){
@@ -109,7 +114,7 @@ function plotFrontier(box,{rows,best,measure,axis,names,selected,zoom,plotMode,p
   for(const v of ticks(y0,y1,7)){
     el("line",{x1:l,x2:r,y1:y(v),y2:y(v),class:"grid"},svg);
     el("text",{x:l-7,y:y(v)+4,"text-anchor":"end"},svg,
-      ["utility","validity"].includes(measure)?pct(v,y1-y0<.08?1:0):fmt(v,2));
+      ["utility","validity"].includes(measure)?pct(v,y1-y0<.08?1:0):fmt(v,y1-y0<.005?5:y1-y0<.05?4:2));
   }
   const min=log?Math.exp(x0):x0,max=log?Math.exp(x1):x1;
   let last=-100;

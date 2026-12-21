@@ -39,7 +39,7 @@ function leadingFields(rows,predictors){
   const indices=leaders.map(v=>v.length===1?v[0]:null);
   return {indices,consistent:indices.every(i=>i!==null&&i===indices[0])};
 }
-const fieldEffects=matchedFieldEffects(D.context_scores||[],catalogue,preds,models);
+const fieldEffects=matchedFieldEffects(D.context_scores||[],catalogue,preds,fixedModels);
 function fieldPanel(card,short=false){
   const tasks=distinct(fieldEffects.map(r=>r.dataset));
   if(!tasks.length)return;
@@ -78,7 +78,7 @@ function fieldPanel(card,short=false){
   html("p","We keep the text-presence flags and remove one field’s answer probabilities at a time, then refit. Positive values mean the field helped. Bold marks each predictor’s largest positive gain. Each value is the median paired change over "+rows[0].models+" models.",card,"fine");
   html("p","Only separate questions are used here. Two fields can carry the same information, so a small drop alone does not establish that a field can be skipped.",card,"fine");
   const actions=node(card,"links");
-  if(short)button(actions,"Explore prediction gains →",()=>goTo("gains",{mode:"columns",fieldset:d}),"link");
+  if(short&&D.complements?.length)button(actions,"Compare gains across datasets →",()=>goTo("gains",{mode:"map"}),"link");
   button(actions,"Inspect one model →",()=>goTo("gains",{mode:"context",data:d,predictor:preds[0]}),"link");
   exportRows(header,rows,"text-fields");
   exportRows(actions,fieldEffects,"all-text-fields");

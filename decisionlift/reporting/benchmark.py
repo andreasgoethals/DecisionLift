@@ -64,14 +64,16 @@ def measured(summaries: dict) -> dict:
 
 
 # -- figures ---------------------------------------------------------------------------------
-def leaderboard_figure(board: pd.DataFrame, names: dict, status: str, *, level=.95, metric=None):
-    """Align extraction budget with estimated lift without treating either as a composite."""
+def leaderboard_figure(board: pd.DataFrame, names: dict, status: str, *, level=.95, metric=None,
+                       after_tuning=None):
+    """Align gain, incremental value beyond fine-tuning and extraction cost by model."""
     import matplotlib.pyplot as plt
     from matplotlib.ticker import PercentFormatter
 
     part = board[board.utility.notna()].sort_values("utility")
     show_cost = metric in part and part[metric].notna().any()
-    widths = [2.4, 1] if show_cost else [1]
+    additional = after_tuning is not None and not after_tuning.empty
+    widths = [2.1] + ([1.22] if additional else []) + ([1.14] if show_cost else [])
     fig, grid = plt.subplots(1, len(widths), width_ratios=widths, sharey=True, squeeze=False,
                              figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.0 + .22 * len(part))))
     ax = grid[0, 0]
@@ -86,25 +88,47 @@ def leaderboard_figure(board: pd.DataFrame, names: dict, status: str, *, level=.
     ax.scatter(part.utility, y, color=style.MODE_COLORS["both"], s=21, zorder=3)
     ax.axvline(0, color=style.P95_COLOR, ls=":", lw=.9)
     ax.set_yticks(y, [_label(c, names) for c in part.component])
-    ax.set_title("Prediction gain", loc="left")
-    ax.set_xlabel("Share of the remaining gap closed")
+    ax.set_title("B1   Structured baseline", loc="left", fontsize=8.5)
+    ax.set_xlabel("Share of gap closed")
     ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
     left, right = ax.get_xlim()
-    ax.set_xlim(left, right + .22 * (right - left))
+    ax.set_xlim(left, right + .29 * (right - left))
+    ax.locator_params(axis="x", nbins=4)
     for i, value in enumerate(part.utility):
         ax.text(.99, i, f"{value:.1%}", va="center", ha="right", fontsize=7, transform=ax.get_yaxis_transform())
     caption = (f"Each dot shows the average share of the gap to a perfect score closed by adding decision features. "
                f"Predictors are averaged within each eligible dataset. Datasets have equal weight. "
                f"Lines give {level:.0%} dataset bootstrap intervals.")
+    if additional:
+        extra = grid[0, 1]
+        extra.set_title("B3   With tuned E5", loc="left", fontsize=8.5)
+        extra.set_xlim(0, 2)
+        extra.spines[:].set_visible(False)
+        extra.set_xticks([.5, 1.5], ["ΔAUC", "ΔR²"], fontsize=7.5)
+        extra.axvline(1, color=style.GRID_COLOR, lw=.5)
+        matched = after_tuning.set_index("component").reindex(part.component)
+        for j, family in enumerate(("classification", "regression")):
+            for i, value in enumerate(matched[family]):
+                color = style.MEDIAN_COLOR
+                label = "—"
+                if np.isfinite(value):
+                    color = style.WTL_COLORS["loss"] if value < 0 else style.DECISION_TAR_COLOR
+                    label = f"{value:+.4f}" if abs(value) >= .00005 else "≈0"
+                extra.text(j + .5, i, label, ha="center", va="center", fontsize=7, color=color)
+        caption += (" B3 reports the additional raw gain over the same predictor with fine-tuned E5-small. "
+                    "The two columns average AUC and R² changes separately over all tasks in each family, "
+                    "including near-perfect baselines. Red values indicate a loss. A dash marks an "
+                    "unavailable comparison.")
     if show_cost:
-        cost_ax = grid[0, 1]
+        cost_ax = grid[0, -1]
         values = pd.to_numeric(part[metric], errors="coerce")
         maximum = float(values.max()) or 1
         cost_ax.barh(y, values, height=.42, color=style.MODE_COLORS["per_column"])
         cost_ax.set_xlim(0, maximum * 1.47)
         cost_ax.locator_params(axis="x", nbins=3)
         cost_ax.set_xlabel("GPU s / 1,000 requests" if metric == "gpu_seconds_per_1000_requests" else cost_label(metric))
-        cost_ax.set_title("Extraction time" if metric.startswith("gpu") else "Extraction cost", loc="left")
+        cost_ax.set_title("Extraction time" if metric.startswith("gpu") else "Extraction cost",
+                          loc="left", fontsize=8.5)
         for i, value in enumerate(values):
             if pd.notna(value):
                 cost_ax.text(value + maximum * .04, i, f"{value:.1f}", va="center", fontsize=7)
@@ -127,9 +151,10 @@ def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str], *, o
 
     partial = behaviour[behaviour.axis.isin(axes) & behaviour.status.eq("partial")]
     behaviour = behaviour[behaviour.axis.isin(axes) & behaviour.status.eq("measured")]
+    order = sorted(set(behaviour.component) | set(partial.component), key=lambda c: _label(c, names).lower(),
+                   reverse=True)
     fig, panels = plt.subplots(1, len(axes), sharey=True, squeeze=False,
-                               figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.23 + 0.21 * behaviour.component.nunique())))
-    order = sorted(behaviour.component.unique(), key=lambda c: _label(c, names).lower(), reverse=True)
+                               figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.23 + 0.21 * len(order))))
     y = {c: i for i, c in enumerate(order)}
     for ax, axis in zip(panels[0], axes):
         part = behaviour[(behaviour.axis == axis) & (behaviour.status == "measured")]
@@ -145,7 +170,8 @@ def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str], *, o
         if has_interval.any():
             ax.hlines(ys[has_interval], part.ci_low[has_interval], part.ci_high[has_interval],
                       color=style.TEXT_COLOR, linewidth=.95, zorder=2)
-        ax.scatter(part.value, ys, color=style.MODE_COLORS["per_column"], s=20, zorder=3)
+        color = style.BEHAVIOUR_COLORS["A1" if axis in _PROPERTIES_A1 else "A2"]
+        ax.scatter(part.value, ys, color=color, s=20, zorder=3)
         better = part.better.iloc[0] if len(part) else "higher"
         n = part.expected_datasets.iloc[0] if len(part) and "expected_datasets" in part else None
         unit = f"{int(n)} datasets · " if pd.notna(n) else ""
@@ -158,11 +184,28 @@ def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str], *, o
     for i, ax in enumerate(panels[0]):
         column = behaviour[behaviour.axis.eq(axes[i])]
         label = column.label.iloc[0] if len(column) else axes[i]
-        title = {"binary_auc": "Binary ROC AUC", "multiclass_auc": "Macro OvR AUC",
-                 "regression_rho": "Regression ρ", "validity": "Meaning-following",
+        title = {"binary_auc": "Binary AUC", "multiclass_auc": "Multiclass AUC",
+                 "regression_rho": "Regression ρ", "validity": "Meaning reversal",
                  "stability": "Rewording", "field_order": "Field order", "option_order": "Option order",
                  "calibration": "Calibration error"}.get(axes[i], fill(label, 18))
-        ax.set_title(f"{chr(97 + i)}  {title}", loc="left", fontsize=8)
+        phase = "A1" if axes[i] in _PROPERTIES_A1 else "A2" if axes[i] in _PROPERTIES_A2 else chr(97 + i)
+        ax.set_title(f"{phase}   {title}", loc="left", fontsize=8)
+    for shared, reference in [({"binary_auc", "multiclass_auc"}, .5),
+                              ({"stability", "field_order", "option_order"}, 0.)]:
+        panels_in_group = [ax for ax, axis in zip(panels[0], axes) if axis in shared]
+        if not panels_in_group:
+            continue
+        lo = min(reference, *(ax.get_xlim()[0] for ax in panels_in_group))
+        hi = max(reference, *(ax.get_xlim()[1] for ax in panels_in_group))
+        for ax in panels_in_group:
+            ax.set_xlim(lo, hi)
+            ax.axvline(reference, color=style.P95_COLOR, ls=":", lw=.9)
+    if set(axes) <= {"stability", "field_order", "option_order"}:
+        fig.suptitle("How much do probabilities move beyond an unchanged replay?", fontsize=9.5)
+    elif set(axes) <= {"binary_auc", "multiclass_auc", "regression_rho"}:
+        fig.suptitle("How much outcome information do the answers capture?", fontsize=9.5)
+    elif set(axes) == {"calibration", "validity"}:
+        fig.suptitle("Does confidence match accuracy? Do answers follow a change in meaning?", fontsize=9.5)
     caption = ("Each coloured point is the mean over the complete set of eligible datasets for that model and measure. "
                f"Lines show {level:.0%} bootstrap intervals from resampling datasets. "
                + ("Counts show incomplete coverage. These cells have no mean. " if len(partial) else "")
@@ -299,6 +342,25 @@ _DIAGNOSTICS = {
     "validity": "Meaning followed", "stability": "Wording change",
     "field_order": "Field order change", "option_order": "Option order change",
 }
+_PROPERTIES_A1 = ("binary_auc", "multiclass_auc", "regression_rho", "calibration")
+_PROPERTIES_A2 = ("validity", "stability", "field_order", "option_order")
+
+
+def gain_after_tuning(summaries: dict) -> pd.DataFrame:
+    """Keep AUC and R² separate on the fixed complete B3 roster of the release."""
+    scores = summaries.get("per_dataset")
+    if scores is None or not _PREDICTION_COLUMNS.issubset(scores):
+        return pd.DataFrame()
+    ok = scores[scores.status.eq("ok") & scores.evaluation.eq("B3")
+                & scores.metric.isin(("roc_auc", "roc_auc_ovr_macro", "r2"))]
+    if ok.empty:
+        return pd.DataFrame()
+    for _, baseline, values, _ in _matched_panels(ok, summaries["_sources"], summaries["models"]):
+        gains = values.sub(baseline.value, axis=0)
+        grouped = gains.groupby(baseline.metric.eq("r2")).mean()
+        if len(grouped) == 2 and baseline.groupby(level="dataset").metric.nunique().eq(1).all():
+            return grouped.rename(index={False: "classification", True: "regression"}).T.reset_index()
+    return pd.DataFrame()
 
 
 def within_task_links(summaries: dict) -> pd.DataFrame:
@@ -527,7 +589,7 @@ def figures(summaries: dict, section=None):
     inline_cost = have["utility"] and have["cost"] and metric in board and board[metric].notna().any()
     if section in (None, "gain") and have["utility"]:
         yield leaderboard_figure(board, names, status, level=levels.get("utility", .95),
-                                 metric=metric if inline_cost else None)
+                                 metric=metric if inline_cost else None, after_tuning=gain_after_tuning(summaries))
     if section in (None, "gain") and have["matrix"]:
         yield matrix_figure(summaries["predictor_matrix"], names, summaries["_sources"]["headline"]["strong_predictors"])
     if section in (None, "gain"):
@@ -545,10 +607,16 @@ def figures(summaries: dict, section=None):
         yield cost_figure(summaries["cost"], names, metric)
     if section not in (None, "behaviour"):
         return
-    for start in range(0, len(have["axes"]), 3):
-        fig, stem, caption = behaviour_figure(behaviour, names, have["axes"][start:start + 3],
-                                               level=levels.get("behaviour", .95))
-        yield fig, stem + (f"_{start // 3 + 1}" if start else ""), caption
+    groups = [_PROPERTIES_A1[:3], ("calibration", "validity"), _PROPERTIES_A2[1:]]
+    extra = [a for a in have["axes"] if a not in _PROPERTIES_A1 + _PROPERTIES_A2]
+    groups.extend(extra[start:start + 3] for start in range(0, len(extra), 3))
+    count = 0
+    for group in groups:
+        axes = [a for a in group if a in have["axes"]]
+        if axes:
+            count += 1
+            fig, stem, caption = behaviour_figure(behaviour, names, axes, level=levels.get("behaviour", .95))
+            yield fig, stem + (f"_{count}" if count > 1 else ""), caption
 
 
 def display_section(summaries, section, save):

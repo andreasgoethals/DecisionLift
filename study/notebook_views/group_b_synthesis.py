@@ -38,6 +38,7 @@ from study.notebook_views.when_text_helps import PROPERTY_LABELS
 
 SHORT = {"decision/per_column/median": "Per column", "decision/joint/median": "Joint",
          "decision/both/median": "Both", "decision+frozen/both/median": "Both + E5-small",
+         "decision+tar/both/median": "Both + fine-tuned E5",
          "frozen/e5_small_v2/per_column32": "E5-small", "frozen/e5_large_v2/per_column32": "E5-large",
          "frozen/qwen3_embedding_0_6b/per_column32": "Qwen3-Emb-0.6B",
          "probe/e5_small_v2/per_column": "Classifier on E5-small", "tar/e5_small_v2_tar/per_column32": "TAR E5-small",
@@ -74,6 +75,9 @@ def headline_ladder(summary, arms, *, name, what):
     rows = [a for a in arms if a in set(data.representation) and not a.startswith("native/")]
     if not models or not rows:
         return
+    labels = {"decision/both/median": "Decision features", "decision+frozen/both/median": "Frozen E5 + answers",
+              "decision+tar/both/median": "Fine-tuned E5 + answers",
+              "frozen/e5_small_v2/per_column32": "Frozen E5", "tar/e5_small_v2_tar/per_column32": "Fine-tuned E5"}
     fig, axes = plt.subplots(1, len(models), sharey=True, sharex=True, squeeze=False, layout="constrained",
                              figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.24 + .38 * len(rows))))
     for ax, model in zip(axes[0], models):
@@ -93,7 +97,7 @@ def headline_ladder(summary, arms, *, name, what):
         title = style.PREDICTOR_LABELS.get(model, model)
         ax.set_title(f"{title}\n{subtitle}", fontsize=7.8)
         ax.tick_params(length=0, labelsize=7.2)
-        ax.set_yticks(range(len(rows)), [arm_label(a) for a in rows], fontsize=7.4)
+        ax.set_yticks(range(len(rows)), [labels.get(a, arm_label(a)) for a in rows], fontsize=7.4)
         ax.set_ylim(len(rows) - .5, -.5)
         ax.axvline(0, color=style.NON_TEXT_COLOR, lw=.5, zorder=0)
         ax.spines["left"].set_visible(False)
@@ -127,7 +131,7 @@ def describe_reference_gains(summary):
              f"{scores[main].max():.1%}** of the remaining gap, depending on the predictor."]
     for reference, combined, label in [
         ("frozen/e5_small_v2/per_column32", "decision+frozen/both/median", "frozen E5-small"),
-        ("tar/e5_small_v2_tar/per_column32", "decision+tar/both/median", "TAR"),
+        ("tar/e5_small_v2_tar/per_column32", "decision+tar/both/median", "fine-tuned E5-small"),
     ]:
         if not {reference, combined} <= set(scores.columns):
             continue
@@ -173,9 +177,13 @@ def dataset_arm_heatmap(matrix, arms, *, name, what):
         return
     fig, ax = plt.subplots(figsize=(style.WIDTH_FULL, style.MAX_HEIGHT), layout="constrained")
     _matrix(ax, table.to_numpy(float), limit=1, fmt=".0%")
-    labels = [short_label(a) for a in rows]
-    ax.set_xticks(range(len(rows)), labels, rotation=40 if len(rows) > 6 else 0,
-                  ha="left" if len(rows) > 6 else "center", fontsize=7.2)
+    labels = {"decision/both/median": "Answers",
+              "frozen/e5_small_v2/per_column32": "Frozen E5",
+              "decision+frozen/both/median": "Frozen E5\n+ answers",
+              "tar/e5_small_v2_tar/per_column32": "Fine-tuned E5",
+              "decision+tar/both/median": "Fine-tuned E5\n+ answers"}
+    ax.set_xticks(range(len(rows)), [labels.get(a, short_label(a)) for a in rows],
+                  rotation=40 if len(rows) > 6 else 0, ha="left" if len(rows) > 6 else "center", fontsize=7.2)
     ax.xaxis.tick_top()
     grouped = matrix[matrix.representation.isin(rows) & ~matrix.representation.str.startswith("native/")]
     counts = grouped.groupby("dataset_id").predictors.min()
@@ -423,15 +431,14 @@ def where_text_helps(shares, associations, *, name, what, representation="decisi
 
 def labelled_data(curves, *, name, what, representations=None):
     """B5 summary: pooled headroom share gained against labelled training rows (log2), main and
-    extended curves, mean over the four predictors with the predictors' own pooled curves."""
+    extended curves, mean over the four predictors."""
     if curves is None or curves.empty:
         return
     from study.notebook_views.group_b import (
         SIZE_ARMS,
         SIZE_POOLING,
-        _size_ticks,
-        line_of,
-        marker_of,
+        _size_legend,
+        _size_lines,
     )
 
     representations = representations or SIZE_ARMS
@@ -444,38 +451,30 @@ def labelled_data(curves, *, name, what, representations=None):
     arms = [r for r in representations if r in set(data.representation)]
     for k, (ax, curve) in enumerate(zip(axes[0], present)):
         part = data[data.curve.eq(curve)]
-        for arm in arms:
-            rows = part[part.representation.eq(arm)]
-            main = rows[rows.model_id.eq("all")].sort_values("training_size")
-            spread = rows[rows.model_id.ne("all")].groupby("training_size").pooled.agg(["min", "max"])
-            ax.fill_between(np.log2(spread.index), spread["min"], spread["max"], color=color_of(arm),
-                            alpha=0.08, lw=0)
-            ax.fill_between(np.log2(main.training_size), main.ci_low, main.ci_high, color=color_of(arm),
-                            alpha=0.22, lw=0)
-            ax.plot(np.log2(main.training_size), main.pooled, color=color_of(arm), lw=1.4, ls=line_of(arm),
-                    marker=marker_of(arm), ms=3)
-        _zero(ax, "y")
-        _size_ticks(ax, sorted(set(part.training_size)))
-        layout.light_grid(ax, axis="both")
-        ax.tick_params(axis="y", labelsize=6.5)
-        ax.set_xlabel("Labelled training rows (log2 scale)", fontsize=7)
+        _size_lines(ax, part, arms, "all")
+        aggregate = part[part.model_id.eq("all")]
+        missing = aggregate.groupby("training_size").pooled.count()
+        for size in missing.index[missing.eq(0)]:
+            x = np.log2(size)
+            ax.axvspan(x - .21, x + .21, color=style.FAINT_COLOR, zorder=-2)
+            ax.text(x, .5, "Gap too small", rotation=90, ha="center", va="center",
+                    transform=ax.get_xaxis_transform(), fontsize=7.2, color=style.MEDIAN_COLOR)
+        ax.yaxis.set_major_formatter("{x:.0%}")
+        ax.set_xlabel("Labelled training rows", fontsize=7.5)
         n = int(part.datasets.max())
         ax.set_title(f"{LETTERS[k]}  {'Main curve' if curve == 'main' else 'Extended curve'} ({n} datasets)",
                      loc="left", fontsize=8)
-    axes[0, 0].set_ylabel("Headroom share gained over the\nsame-size no-text baseline (↑ better)", fontsize=7)
-    handles = [Line2D([], [], color=color_of(a), lw=1.4, ls=line_of(a), marker=marker_of(a), ms=3,
-                      label=_label(a).replace(" (median model)", " (median)")) for a in arms]
-    handles.append(Patch(color=style.MEDIAN_COLOR, alpha=0.1, label="Range of the four predictors"))
-    fig.legend(handles=handles, loc="outside lower center", ncol=4, frameon=False, fontsize=7)
+    axes[0, 0].set_ylabel("Share of the gap closed", fontsize=7.5)
+    _size_legend(fig, arms)
     yield fig, name, (
-        f"{what} (B5): share of the same-size, same-draw no-text baseline's headroom gained, against "
-        "the number of sampled labelled training rows (nested stratified subsamples; test rows "
-        f"unchanged). {SIZE_POOLING} The line shows the mean over the four predictors. The dark band "
-        "gives its 95% interval. The faint band shows the range of the predictors' own "
-        "pooled curves. Panel (a) covers every dataset at 128–2,048 rows. Panel (b) covers only "
+        f"{what} (B5). Share of the gap to a perfect score closed by adding text to the same "
+        "predictor on the same training rows. Each step doubles the sample. A k denotes 1,024 rows. "
+        f"{SIZE_POOLING} Vertical lines show 95% intervals. Points at each budget are offset for "
+        "readability. Panel (a) covers every dataset at 128–2,048 rows. Panel (b) covers only "
         "the datasets with at least 16,384 training rows in every fold, at every size. The decision line "
-        "is the per-dataset median over the complete decision-model cohort (both view); frozen and "
-        "classifier arms use E5-small per column. Both panels share one axis.")
+        "uses both views and the median over the complete decision-model cohort. Frozen embeddings "
+        "and the supervised probe use E5-small per column. Both panels share one axis. A missing "
+        "point means the gap ratio is unavailable for the full cohort. Raw gains remain in B5.")
 
 
 def quality_vs_compute(points, *, name, what, fit_arms=None):

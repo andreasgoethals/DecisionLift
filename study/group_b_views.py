@@ -291,6 +291,33 @@ def combined_gains(frames: dict) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
 
 
+def answer_increments(gains: pd.DataFrame, phase: str) -> pd.DataFrame:
+    """Extra gain over E5-small, pairing *before* any reduction over predictors.
+
+    The export already takes the median over the full decision roster within a
+    dataset and predictor. Subtract the matching E5-only score in raw units,
+    retaining near-perfect baselines and losses.
+    """
+    reference, augmented = {
+        "B2": ("frozen/e5_small_v2/per_column32", "decision+frozen/both/median"),
+        "B3": ("tar/e5_small_v2_tar/per_column32", "decision+tar/both/median"),
+    }[phase]
+    if gains.empty:
+        return pd.DataFrame()
+    keys = ["dataset_id", "task_type", "model_id"]
+    arms = gains.loc[gains.representation.isin([reference, augmented])]
+    if arms.representation.nunique() != 2:
+        return pd.DataFrame()
+    pairs = arms.pivot(index=keys, columns="representation", values=["raw_gain", "baseline"])
+    pairs = pairs[np.isfinite(pairs).all(axis=1)]
+    if not np.allclose(pairs["baseline"][reference], pairs["baseline"][augmented], rtol=0, atol=1e-12):
+        raise ValueError(f"{phase} arms disagree on the structured baseline")
+    scores = pairs["raw_gain"].add(pairs["baseline"]).rename(
+        columns={reference: "embedding", augmented: "with_answers"})
+    scores["increment"] = pairs["raw_gain"][augmented] - pairs["raw_gain"][reference]
+    return with_family(scores.rename_axis(columns=None).reset_index())
+
+
 def paired_gains(gains: pd.DataFrame, *, x, y, outcome="raw_gain") -> pd.DataFrame:
     """Per dataset: arm `y` against arm `x` (median over predictors, with predictor ranges),
     pairing the two arms within each predictor first."""
@@ -439,6 +466,16 @@ def column_refits(importance: pd.DataFrame, *, field_types: pd.DataFrame | None 
         importance=("importance", "median"), providers=("importance", "count"))
     per = per[per.providers.eq(len(roster))]
     out = _spread(per, ["dataset_id", "text_column"], "importance")
+    # A missing refit must never turn another field into the winner by default.
+    # The median is unchanged. The counts explain when it hides disagreement.
+    group = ["dataset_id", "model_id"]
+    expected = importance.groupby("dataset_id").text_column.nunique()
+    complete = per.groupby(group).text_column.transform("size").eq(per.dataset_id.map(expected))
+    best = per.groupby(group).importance.rank(ascending=False, method="average").eq(1)
+    votes = per.assign(complete=complete, first=complete & best & per.importance.gt(0))
+    counts = votes.groupby(["dataset_id", "text_column"], as_index=False).agg(
+        leading_predictors=("first", "sum"), compared_predictors=("complete", "sum"))
+    out = out.merge(counts, on=["dataset_id", "text_column"], validate="one_to_one")
     if field_types is not None and not field_types.empty:
         types = field_types.assign(text_column=field_types.groupby("dataset_id").cumcount())
         out = out.merge(types[["dataset_id", "text_column", "field", "field_type"]],
@@ -511,6 +548,47 @@ def cohort_benefits(cells: pd.DataFrame) -> pd.DataFrame:
         predictors=("model", "nunique"), datasets=("datasets", "first"))
 
 
+def matched_row_extremes(cells: pd.DataFrame) -> pd.DataFrame:
+    """Compare the two outer bands only within a common dataset and predictor.
+
+    The export pools loss reductions over the full decision roster. It cannot
+    evaluate a policy that skips the remaining rows at training or test time.
+    """
+    if cells is None or cells.empty:
+        return pd.DataFrame()
+    keep = cells[cells.features.eq("non_text_plus_both") & cells.model.isin(_paper_predictors())
+                 & cells.axis.isin(["length", "baseline_entropy"])]
+    keep = keep.rename(columns={"dataset": "dataset_id", "task": "task_type", "model": "model_id"})
+    band = keep.cohort.astype(str).str.removeprefix("bin_").map({"0": "low", "3": "high"})
+    keys = ["dataset_id", "task_type", "model_id", "axis"]
+    pairs = keep.assign(band=band).dropna(subset=["band"]).pivot(index=keys, columns="band", values="benefit")
+    pairs = pairs.reindex(columns=["low", "high"]).dropna().rename_axis(columns=None)
+    pairs["high_minus_low"] = pairs.high - pairs.low
+    return with_family(pairs.reset_index())
+
+
+def pilot_reference(predictions: pd.DataFrame) -> pd.DataFrame:
+    """Descriptive check against the mean of the same predictor's other tasks.
+
+    The simple reference holds out exactly the same dataset as the pilot.
+    It is not a fifth fitted rule or a new test in the registered family.
+    """
+    if predictions is None or predictions.empty:
+        return pd.DataFrame()
+    pilot = predictions.loc[predictions.input_set.eq("pilot")].copy()
+    if pilot.duplicated(["model_id", "dataset_id"]).any() or not pilot.outcome.eq("headroom_share").all():
+        raise ValueError("Expected a single pilot forecast of headroom share per predictor and dataset")
+    if not np.isfinite(pilot[["actual", "predicted"]]).all(axis=None):
+        raise ValueError("Pilot forecasts and targets must be finite")
+    targets = pilot.groupby("model_id").actual
+    other_count = targets.transform("size") - 1
+    pilot["other_mean"] = (targets.transform("sum") - pilot.actual) / other_count.where(other_count.gt(0))
+    pilot = pilot.dropna(subset=["other_mean"])
+    return pilot.assign(pilot_error=(pilot.predicted - pilot.actual).abs(),
+                        mean_error=(pilot.other_mean - pilot.actual).abs(),
+                        positive=pilot.actual.gt(0), recommended=pilot.predicted.gt(0))
+
+
 # --------------------------------------------------------------------------- B5
 
 
@@ -573,7 +651,7 @@ def size_curves(head: pd.DataFrame, *, roster, curves, representations, outcome=
 
 
 def size_slopes(head: pd.DataFrame, *, roster, representations, max_size=2048, outcome="raw_gain"):
-    """Per dataset x arm: least-squares slope of the predictor-averaged gain per doubling of
+    """Per dataset x arm: median predictor slope of the gain per doubling of
     labelled rows over the main sizes (<= `max_size`), with the predictor range of slopes."""
     from decisionlift.evaluations.common import data_efficiency
 
@@ -598,6 +676,30 @@ def size_slopes(head: pd.DataFrame, *, roster, representations, max_size=2048, o
 
 
 # --------------------------------------------------------------------------- B4
+
+
+def native_answer_increments(gains: pd.DataFrame | None, *, roster) -> pd.DataFrame:
+    """Median paired change for a complete roster on one native system and dataset."""
+    if gains is None or gains.empty:
+        return pd.DataFrame()
+    keys = ["dataset_id", "model_id"]
+    panel = gains[gains.provider.isin(roster)].copy()
+    if panel.groupby("dataset_id", observed=True).task_type.nunique().gt(1).any():
+        raise ValueError("Native systems disagree on the task type")
+    if panel.duplicated([*keys, "provider"]).any():
+        raise ValueError("Duplicate native comparison for a decision model and task")
+    panel = panel[np.isfinite(panel[["baseline", "score", "gain"]]).all(axis=1)]
+    if not np.allclose(panel.score - panel.baseline, panel.gain, rtol=0, atol=1e-12):
+        raise ValueError("Native score and paired gain disagree")
+    by_system = panel.groupby(keys, observed=True)
+    if by_system.baseline.nunique().gt(1).any():
+        raise ValueError("Native scores disagree on the baseline within a dataset and system")
+    stats = by_system.agg(task_type=("task_type", "first"), native=("baseline", "first"), with_answers=("score", "median"),
+                          increment=("gain", "median"), models=("provider", "nunique"))
+    stats = stats[stats.models.eq(len(roster))].reset_index()
+    if stats.empty:
+        return stats
+    return with_family(stats)
 
 
 def native_scores(head: pd.DataFrame, *, roster) -> pd.DataFrame:

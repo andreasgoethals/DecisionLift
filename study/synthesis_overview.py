@@ -1,10 +1,10 @@
 """Study-at-a-glance table for `general/4_synthesis` from the verified Group B exports.
 
-Each prespecified arm is reduced per dataset to the mean gain over the four predictors
+Each arm is reduced per dataset to the mean gain over the four predictors
 (datasets are the unit), then summarised with `group_b.summarize`: the headroom-normalised
 gain pools all 18 datasets; raw gains stay within a task family (ΔAUC N = 9, ΔR² N = 9).
 When the fold tables are present, a MulTaBench-style normalised score (`group_b.normalized_scores`:
-per dataset and fold, min-max over every predictor x glance arm plus the no-text baseline; negative
+per dataset and fold, min-max over every predictor x original comparison arm plus the no-text baseline; negative
 R² clipped at 0) is added as a second pooled scope; it is relative to that comparison set.
 No arm is selected by its outcome.
 """
@@ -16,14 +16,17 @@ import pandas as pd
 
 from decisionlift.evaluations.common import gains as group_b
 
-#: (label, export study, table, representation) in the display order of the figure.
-GLANCE_ARMS = (
+# Keep the original min-max reference fixed when adding the combined B3 result
+# to the raw and headroom views. A new extreme changes every relative score.
+NORMALIZATION_ARMS = (
     ("Decision, median model (both)", "B1", "median_gains", "decision/both/median"),
     ("Decision + E5, median model", "B2", "median_gains", "decision+frozen/both/median"),
     ("Frozen E5-small, per-column PCA32", "B2", "dataset_gains", "frozen/e5_small_v2/per_column32"),
     ("Label-trained classifier (E5-small)", "B3", "dataset_gains", "probe/e5_small_v2/per_column"),
     ("TAR E5-small, per-column PCA32", "B3", "dataset_gains", "tar/e5_small_v2_tar/per_column32"),
 )
+GLANCE_ARMS = (*NORMALIZATION_ARMS,
+               ("Decision + fine-tuned E5, median model", "B3", "median_gains", "decision+tar/both/median"))
 COLUMNS = ["arm", "scope", "statistic", "estimate", "low", "high", "datasets", "predictors", "predictors_max"]
 #: Reference row of the normalised scope (drawn as a line, not as an arm).
 NO_TEXT = "No text (same predictor)"
@@ -66,15 +69,16 @@ def glance_table(frames_by_study: dict, *, arms=GLANCE_ARMS, n_boot=group_b.N_BO
                          s.datasets, *predictors])
             rows.append([label, s.task_family, "median", s.median_raw_gain, None, None, s.datasets,
                          *predictors])
-    rows += normalized_rows(frames_by_study, arms=arms, n_boot=n_boot)
+    reference = tuple(arm for arm in arms if arm in NORMALIZATION_ARMS)
+    rows += normalized_rows(frames_by_study, arms=reference, n_boot=n_boot)
     return pd.DataFrame(rows, columns=COLUMNS)
 
 
-def normalized_rows(frames_by_study: dict, *, arms=GLANCE_ARMS, n_boot=group_b.N_BOOT, roster=None) -> list:
+def normalized_rows(frames_by_study: dict, *, arms=NORMALIZATION_ARMS, n_boot=group_b.N_BOOT, roster=None) -> list:
     """Glance rows of scope ``normalized``: per arm (and the no-text baseline), the equal-dataset
     mean and median of the predictor-averaged normalised score with dataset-bootstrap intervals.
 
-    The comparison set is every predictor x (glance arm present, no-text baseline); each arm's fold
+    The comparison set is every predictor x (reference arm present, no-text baseline); each arm's fold
     scores come from its own export (baseline from B1). Empty without the B1 fold table.
     """
     from study import group_b_views

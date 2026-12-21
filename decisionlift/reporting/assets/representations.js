@@ -16,7 +16,7 @@ function inputRows(data,sets,predictor,model,method,extended){
   const setsById=new Map(sets.map(d=>[d.id,d.task]));
   const rows=new Map();
   for(const r of data){
-    if(!setsById.has(r.dataset)||!finite(r.value))continue;
+    if(!setsById.has(r.dataset)||!finite(r.value)||(r.status&&r.status!=="ok"))continue;
     const metric={binary_classification:"roc_auc",multiclass_classification:"roc_auc_ovr_macro",regression:"r2"}[setsById.get(r.dataset)];
     if(metric!==r.metric)continue;
     const native=r.evaluation==="B4"&&r.kind==="native";
@@ -35,7 +35,7 @@ function inputRows(data,sets,predictor,model,method,extended){
       [name,group,order]=["E5-small + decisions","stack",40];
     else if(k==="non_text_plus_tar_plus_both"&&v==="encoder-e5_small_v2_tar+per_column/32")
       [name,group,order]=["Fine-tuned E5-small + decisions","stack",41];
-    else if(native&&k==="original_features")[name,group,order]=[learner(r.component),"native",50];
+    else if(native&&k==="original_features"&&r.component===r.predictor&&!v)[name,group,order]=[learner(r.component),"native",50];
     else continue;
     const id=JSON.stringify([r.evaluation,k,v,r.component]);
     if(!rows.has(id))rows.set(id,{name,group,order,arm:k,variant:v,component:r.component,predictor:r.predictor,values:new Map()});
@@ -46,6 +46,27 @@ function inputRows(data,sets,predictor,model,method,extended){
   return [...rows.values()].map(({values,invalid,...r})=>({...r,tasks:values.size,
     byTask:invalid?new Map():values,score:invalid?null:mean(sets.map(d=>values.get(d.id)))}))
     .sort((a,b)=>a.order-b.order||a.name.localeCompare(b.name));
+}
+// A B4 pair keeps the native text predictor fixed. Never substitute the Group B tabular predictor.
+function nativePairs(data,sets,model){
+  const tasks=new Map(sets.map(d=>[d.id,d.task]));
+  const k={binary_classification:"roc_auc",multiclass_classification:"roc_auc_ovr_macro",regression:"r2"};
+  const rows=data.filter(r=>r.evaluation==="B4"&&tasks.has(r.dataset)&&k[tasks.get(r.dataset)]===r.metric&&
+    (!r.status||r.status==="ok")&&finite(r.value)&&!r.variant);
+  const base=rows.filter(r=>r.arm==="original_features"&&r.kind==="native"&&r.component===r.predictor);
+  const more=rows.filter(r=>r.arm==="original_features_plus_both"&&r.kind==="decision"&&r.component===model);
+  const out=[];
+  for(const predictor of new Set(base.map(r=>r.predictor))){
+    const get=(list,id)=>{
+      const matches=list.filter(r=>r.dataset===id&&r.predictor===predictor);
+      return matches.length===1?matches[0].value:null;
+    };
+    const seen=sets.map(({id})=>[get(base,id),get(more,id)]);
+    const before=mean(seen.map(([a])=>a)),after=finite(before)?mean(seen.map(([,b])=>b)):null;
+    out.push({predictor,model,before,after,change:finite(after)?after-before:null,
+      matched:seen.filter(pair=>pair.every(finite)).length,datasets:sets.length});
+  }
+  return out;
 }
 function incrementalGains(rows,sets){
   // The benchmark stacks decision features only with the per-field E5-small encoders.
@@ -129,6 +150,15 @@ function compareAddedValue(box,rows,data,selected,p,id,other,method,unit){
     if(twin)rows.splice(rows.indexOf(row)+1,0,{...twin,name:twin.name.replace(/Decision features|decisions/,()=>label(other)),peer:true});
   }
 }
+function nativeResults(box,data,sets,ids,unit){
+  const pairs=ids.flatMap(id=>nativePairs(data,sets,id));
+  if(!pairs.some(p=>finite(p.change)))return;
+  const header=heading(box,"B4   /   Matched native predictors","Do the answers help systems that already read the text?",
+    "Each row holds the entire text-aware predictor fixed. A change requires both scores on every selected dataset.");
+  table(box,["Text-aware predictor","Decision model","Without answers","With answers","Δ "+unit,"Tasks"],pairs,r=>[
+    learner(r.predictor),label(r.model),ordinary(r.before),ordinary(r.after),delta(r.change,4),r.matched+"/"+r.datasets]);
+  exportRows(header,pairs.map(r=>({...r,metric:unit})),"native-gains");
+}
 function inputComparison(box,compact,focus,peer){
   const data=D.context_scores||[];
   const pids=preds.filter(p=>data.some(r=>r.arm==="non_text"&&r.predictor===p));
@@ -142,7 +172,7 @@ function inputComparison(box,compact,focus,peer){
   const unit=family==="regression"?"R²":"AUC";
   const title=heading(box,compact?"Group B   /   Prediction gains":"Average held-out scores",
     compact?"Which model adds more to this predictor?":"Which text inputs help the same predictor?",
-    compact?null:"Compare answers alone, generic embeddings and embeddings fine-tuned with training labels. Add the answers to each representation on the same test rows. Native systems change the entire pipeline.");
+    compact?null:"Compare decision features, generic embeddings and embeddings fine-tuned with training labels. Add the answers to each representation on the same test rows. Native systems change the entire pipeline.");
   const controls=node(box,"controls recipe");
   choose(controls,"recipe-predictor","Tabular predictor",entries(pids,learner),p,predictor=>setState({predictor}));
   if(!compact)choose(controls,"recipe-model","Decision model",entries(names,label),id,focus=>setState({focus}));
@@ -193,6 +223,7 @@ function inputComparison(box,compact,focus,peer){
   exportRows(title,rows.map(({byTask,...r})=>({...r,metric:unit,family,baseline:r.group==="native"?null:base,
     difference:finite(r.score)&&finite(base)&&r.group!=="native"?r.score-base:null})),"input-comparison");
   html("p","Equal weight per dataset. The line marks the baseline with structured inputs and text availability. Changes are absolute "+unit+" differences. Combined inputs use E5-small.",box,"fine");
+  nativeResults(box,data,selected,[id,other].filter(Boolean),unit);
   if(compact){
     button(box,"Compare inputs and added value →",()=>goTo("gains",{mode:"averages",focus:id,predictor:p,family}),"link");
   }else{

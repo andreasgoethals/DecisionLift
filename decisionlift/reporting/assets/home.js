@@ -1,9 +1,11 @@
 function ranking(){
   const hasGain=scoreKeys.includes("utility");
-  const yKey=hasGain?"utility":scoreKeys.find(k=>!["cost","a3_similarity"].includes(k));
+  const targets=["utility",...tuningKeys];
+  const yKey=hasGain?loadLabel("mode",targets):scoreKeys.find(k=>!["cost","a3_similarity"].includes(k));
+  const tuned=extraScores[yKey];
   const options=scoreKeys.filter(k=>k!==yKey);
   const xKey=loadLabel("x",options,options.includes("cost")?"cost":options[0]);
-  const full=baseOrder.map(id=>({id,x:val(id,xKey),y:val(id,yKey)}));
+  const full=baseOrder.map(id=>({id,x:val(id,xKey),y:val(id,yKey)})).filter(r=>finite(r.y));
   const matched=full.filter(r=>finite(r.x)&&finite(r.y)).map(r=>r.id);
   const active=loadLabel("focus",matched),peer=loadLabel("peer",matched.filter(c=>c!==active));
   if(matched.length&&(state.focus!==active||state.peer!==peer)){
@@ -11,10 +13,13 @@ function ranking(){
     try{history.replaceState(null,"",address());}catch{}
   }
   const lead=scoreByModel.get(baseOrder[0]);
-  banner("Leaderboard","Which models supply the most useful features?",
-    "Lift measures how much of the gap to a perfect score closes when we add decision features to structured inputs and text availability. Moving from 0.80 to 0.85 closes 25% of that gap.");
+  banner("Leaderboard",tuned?"Which models add information beyond fine-tuned text?":"Which models supply the most useful features?",
+    tuned?tuned[1]+" This secondary comparison includes all tasks in the selected family, with equal weight per dataset and predictor.":
+    "The primary rank measures the share of the gap to a perfect score that decision features close beyond structured inputs and text availability. Moving from 0.80 to 0.85 closes 25% of that gap.");
   if(!models.length){html("p","This release contains no measured decision models.",root,"note");return;}
   if(!yKey||!matched.length){answers();return;}
+  if(hasGain&&tuningKeys.length)segment(root,"Leaderboard outcome",targets.map(k=>[k,k==="utility"?"B1 · Gap closed":"B3 · "+titleOf(k)+" beyond fine-tuned E5"]),
+    yKey,mode=>setState({mode,sort:""}));
   const grid=node(root,"split");
   const story=node(grid,"card analysis");
   const head=heading(story,"Compare models",xKey==="cost"&&hasGain?"Do costlier models add more?":
@@ -23,8 +28,9 @@ function ranking(){
   const rename=k=>k==="cost"?"Extraction time":titleOf(k);
   choose(selectRow,"x-measure","Horizontal axis",entries(options,rename),xKey,x=>setState({x}));
   const n=axisRow(active,xKey)?.expected_datasets;
-  const need=hasGain?count(lead?.eligible_datasets??lead?.datasets??0,"dataset"):"";
-  html("span",n?count(n,"dataset")+" for "+titleOf(xKey).toLowerCase()+(hasGain?" · "+need+" for lift":""):
+  const need=tuned?count(catalogue.filter(d=>(d.task==="regression")===(tuned[2]==="regression")).length,"dataset"):
+    hasGain?count(lead?.eligible_datasets??lead?.datasets??0,"dataset"):"";
+  html("span",n?count(n,"dataset")+" for "+titleOf(xKey).toLowerCase()+(hasGain?" · "+need+" for "+(tuned?titleOf(yKey):"lift"):""):
     (xKey==="cost"?hardware.map(h=>h.toUpperCase()).join(", ")+" · extraction only":"Compare model averages"),selectRow,"muted");
   if(!hasGain)html("p",helpOf(yKey),head);
   const pick=id=>setState({focus:id,peer:id===peer?active:peer});
@@ -34,7 +40,9 @@ function ranking(){
   inspect(story,active,peer,xKey,yKey);
   const board=node(grid,"card ranks");
   heading(board,"Leaderboard",hasGain?"How much does each model add?":titleOf(yKey));
-  if(hasGain){
+  if(tuned){
+    html("div",need+" · "+count(preds.length,"predictor")+" · mean "+titleOf(yKey)+" vs fine-tuned E5-small",board,"fine");
+  }else if(hasGain){
     html("div",need+" out of "+catalogue.length+" · "+count(preds.length,"predictor")+" · "+conf(yKey)+" intervals",board,"fine");
   }else html("p",helpOf(yKey),board);
   const sortByX=state.sort==="x";
@@ -45,28 +53,29 @@ function ranking(){
   });
   const rank=rankOf(full,"y",lower(yKey));
   const interval=id=>{
-    const row=hasGain?scoreByModel.get(id):axisRow(id,yKey);
+    const row=tuned?null:hasGain?scoreByModel.get(id):axisRow(id,yKey);
     return [row?.ci_low,row?.ci_high];
   };
   const [lo,hi]=extent(sorted.flatMap(r=>[r.y,...interval(r.id)]).filter(finite));
   const labels=node(board,"rankrow titles");
   html("span","#",labels);html("span","Decision model",labels);
   const hdr=(k,t)=>button(labels,t+(state.sort===k||(!sortByX&&k==="y")?" ▾":""),()=>setState({sort:k}),"sort");
-  hdr("y",hasGain?"Lift":titleOf(yKey));html("span","Interval",labels);hdr("x",xKey==="cost"?"GPU s/1k":titleOf(xKey));
+  hdr("y",hasGain&&!tuned?"Lift":titleOf(yKey));html("span",tuned?"Change":"Interval",labels);hdr("x",xKey==="cost"?"GPU s/1k":titleOf(xKey));
   for(const r of sorted){
     const b=button(board,undefined,()=>pick(r.id),"rankrow"+(r.id===peer?" second":""));
     b.disabled=!finite(r.x);b.setAttribute("aria-pressed",r.id===active);b.dataset.control="pick-"+r.id;
     html("span",rank.get(r.id),b);html("span",label(r.id),b);
     html("strong",showVal(r.y,yKey),b);
-    const ci=interval(r.id);strip(b,r.y,lo,hi,ci);
+    const ci=interval(r.id);strip(b,r.y,tuned?Math.min(lo,0):lo,tuned?Math.max(hi,0):hi,ci,r.y<0?"var(--loss)":"var(--accent)");
     html("span",showVal(r.x,xKey),b);
     b.title=fullLabel(r.id)+(ci.every(finite)?" · "+conf(yKey)+" interval "+ci.map(v=>showVal(v,yKey)).join(" to "):"");
   }
-  html("small","Choose a row with both measurements. Ranks use unrounded scores. The vertical tick marks zero when it falls within the interval scale.",board);
+  html("small",tuned?"Positive values mean the predictor improved. These ranks compare point estimates, without a significance test.":
+    "Choose a row with both measurements. Ranks use unrounded scores. The vertical tick marks zero when it falls within the interval scale.",board);
   const links=node(board,"links");
   button(links,"Inspect "+label(active)+" →",()=>openProfile(active),"link");
   exportRows(links,sorted.map(r=>({model:label(r.id),rank:rank.get(r.id),[yKey]:r.y,ci_low:interval(r.id)[0],ci_high:interval(r.id)[1],[xKey]:r.x})),"findings");
-  button(links,"Compare two models →",()=>goTo("compare",{focus:active,peer}),"link");
+  button(links,"Compare two models →",()=>goTo("compare",{focus:active,peer,family:tuned?.[2]}),"link");
 }
 function comparePage(){
   const pool=baseOrder.filter(id=>groups.A1.keys.some(k=>finite(val(id,k))));

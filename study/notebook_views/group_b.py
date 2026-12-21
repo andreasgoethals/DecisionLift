@@ -108,7 +108,7 @@ def color_of(representation: str) -> str:
 
 #: Label-trained arms are also told apart by line and marker (PROBE_COLOR is close to E5-small).
 LINESTYLES = {"probe": "--", "tar": ":"}
-ARM_MARKERS = {"probe": "s", "tar": "^"}
+ARM_MARKERS = {"probe": "s", "tar": "^", "frozen": "D"}
 
 
 def line_of(representation):
@@ -851,6 +851,7 @@ def compactness(table, *, name, what):
 
 
 SIZE_ARMS = ("decision/both/median", "frozen/e5_small_v2/per_column32", "probe/e5_small_v2/per_column")
+SIZE_LABELS = dict(zip(SIZE_ARMS, ("Answers", "Frozen E5-small", "Probe on E5-small")))
 SIZE_POOLING = (
     "At each size, we average the five-fold gain over draws. We use DerSimonian–Laird random effects "
     "when every dataset has positive draw variance, dividing each variance by its number of draws. "
@@ -860,7 +861,67 @@ SIZE_POOLING = (
 
 
 def _size_ticks(ax, sizes):
-    ax.set_xticks(np.log2(sizes), [f"{s // 1024}k" if s >= 1024 else str(s) for s in sizes], fontsize=6.5)
+    ax.set_xticks(np.log2(sizes), [f"{s // 1024}k" if s >= 1024 else str(s) for s in sizes], fontsize=7)
+
+
+def _size_lines(ax, data, arms, model, *, intervals=True):
+    """Distinguish overlapping trajectories by marker and line, including in monochrome."""
+    for arm, offset in zip(arms, np.linspace(-.11, .11, len(arms)) if len(arms) > 1 else [0.]):
+        rows = data[data.representation.eq(arm) & data.model_id.eq(model)].sort_values("training_size")
+        if rows.empty:
+            continue
+        x = np.log2(rows.training_size) + (offset if intervals else 0)
+        if intervals:
+            ax.vlines(x, rows.ci_low, rows.ci_high, color=color_of(arm), lw=.9, alpha=.62)
+        ax.plot(x, rows.pooled, color=color_of(arm), lw=1.35,
+                marker=marker_of(arm), ms=3.5, mec=style.BACKGROUND_COLOR, mew=.35, ls=line_of(arm))
+    _zero(ax, "y")
+    _size_ticks(ax, sorted(set(data.training_size)))
+    ax.tick_params(axis="y", labelsize=7)
+    layout.light_grid(ax, axis="y")
+
+
+def _size_legend(fig, arms):
+    handles = [Line2D([], [], color=color_of(a), lw=1.35, ls=line_of(a), marker=marker_of(a), ms=3.5,
+                      label=SIZE_LABELS.get(a, _label(a))) for a in arms]
+    fig.legend(handles=handles, loc="outside lower center", ncol=3, frameon=False, fontsize=7.5)
+
+
+def describe_size_curves(curves):
+    """Put the first and final matched budgets beside the plot, keeping AUC and R² apart."""
+    if curves.empty:
+        return
+    data = curves[curves.curve.eq("main") & curves.model_id.eq("all")]
+    for family, frame in data.groupby("task_family"):
+        scores = frame.pivot(index="training_size", columns="representation", values="pooled").reindex(
+            columns=SIZE_ARMS).dropna()
+        if len(scores) < 2:
+            continue
+        lo, hi = scores.index.min(), scores.index.max()
+        values = [f"{label} **{scores.at[lo, key]:+.3f} to {scores.at[hi, key]:+.3f}**"
+                  for key, label in SIZE_LABELS.items()]
+        reading(f"**{family.title()}** · Pooled {TASK_UNITS[family]} as labels increase "
+                f"from {lo:,} to {hi:,} rows. " + " · ".join(values))
+
+
+def describe_small_sample_fits(folds):
+    """Keep extreme regression losses visible even when pooling gives them little weight."""
+    reg = folds.loc[folds.metric.eq("r2")]
+    extreme = reg[reg.value.lt(-100_000)]
+    if extreme.empty:
+        return
+    from decisionlift.reporting.notebook_display import display_table
+    from decisionlift.reporting.notebook_report import record
+
+    reading(f"**Check the regression fits.** {len(extreme):,} individual fits have R² below −100,000 "
+            f"on {extreme.dataset_id.nunique()} datasets. The lowest R² is {extreme.value.min():.2e}. "
+            "The pooled estimates retain these results. A large variance across draws can give an "
+            "unstable estimate very little weight. Treat the affected curves as provisional.")
+    grouped = extreme.groupby(["model_id", "dataset_id", "feature_set", "training_size"], observed=True,
+                              as_index=False).agg(fits=("value", "size"), minimum_r2=("value", "min"))
+    display_table("Extreme regression losses by predictor, dataset, input and label budget", grouped)
+    record(extreme[["model_id", "dataset_id", "feature_set", "encoder", "provider", "training_size",
+                    "draw", "outer_fold", "value"]], "All flagged regression fits, retained in the analysis")
 
 
 def size_curves(curves, *, name, what, curve="main", representations=SIZE_ARMS, outcome="raw_gain",
@@ -872,46 +933,26 @@ def size_curves(curves, *, name, what, curve="main", representations=SIZE_ARMS, 
     if data.empty:
         return
     families = [f for f in style.TASK_FAMILIES if f in set(data.task_family)]
-    fig, axes = plt.subplots(1, len(families), figsize=(style.WIDTH_FULL, 2.8), layout="constrained",
+    fig, axes = plt.subplots(1, len(families), figsize=(style.WIDTH_FULL, 2.9), layout="constrained",
                              squeeze=False)
     arms = [r for r in representations if r in set(data.representation)]
     for k, (ax, family) in enumerate(zip(axes[0], families)):
         part = data[data.task_family.eq(family)]
-        for arm in arms:
-            rows = part[part.representation.eq(arm)]
-            main = rows[rows.model_id.eq(model)].sort_values("training_size")
-            x = np.log2(main.training_size)
-            if model == "all":
-                spread = rows[rows.model_id.ne("all")].groupby("training_size").pooled.agg(["min", "max"])
-                ax.fill_between(np.log2(spread.index), spread["min"], spread["max"], color=color_of(arm),
-                                alpha=0.08, lw=0)
-            ax.fill_between(x, main.ci_low, main.ci_high, color=color_of(arm), alpha=0.22, lw=0)
-            ax.plot(x, main.pooled, color=color_of(arm), lw=1.2, marker=marker_of(arm), ms=2.5,
-                    ls=line_of(arm))
-        _zero(ax, "y")
-        _size_ticks(ax, sorted(set(part.training_size)))
-        layout.light_grid(ax, axis="both")
-        ax.tick_params(axis="y", labelsize=6.5)
-        ax.set_xlabel("Labelled training rows (log2 scale)", fontsize=7)
-        ax.set_ylabel(("Gain over same-size no text" if outcome == "raw_gain" else "Headroom share")
-                      + f" ({TASK_UNITS[family]})" * (outcome == "raw_gain") + " ↑", fontsize=7)
+        _size_lines(ax, part, arms, model)
+        ax.set_xlabel("Labelled training rows", fontsize=7.5)
+        ax.set_ylabel("Gain over structured inputs" if outcome == "raw_gain" else "Share of gap closed", fontsize=7.5)
         _family_title(ax, family, int(part.datasets.max()), letter=LETTERS[k])
-    handles = [Line2D([], [], color=color_of(a), lw=1.2, ls=line_of(a), marker=marker_of(a), ms=2.5,
-                      label=_label(a)) for a in arms]
-    if model == "all":
-        handles.append(Patch(color=style.MEDIAN_COLOR, alpha=0.1, label="Range of the four predictors"))
-    fig.legend(handles=handles, loc="outside lower center", ncol=2, frameon=False, fontsize=7)
-    scope = ("main curve: every dataset at 128 to 2,048 rows" if curve == "main" else
-             "extended curve: the seven datasets with at least 16,384 training rows in every fold, at every size")
+    _size_legend(fig, arms)
+    scope = ("all datasets from 128 to 2,048 rows" if curve == "main" else
+             "seven datasets with at least 16,384 training rows in every fold")
     who = ("the mean over the four predictors (per dataset and draw)" if model == "all"
            else style.PREDICTOR_LABELS.get(model, model))
     yield fig, name, (
-        f"{what} ({scope}): gain over the same-size, same-draw no-text baseline for {who}, against the "
-        "number of sampled labelled training rows (nested stratified subsamples; test rows unchanged). "
-        f"{SIZE_POOLING} Lines give pooled means with their 95% interval "
-        + ("(dark band); the faint band spans the four predictors' own pooled curves. " if model == "all"
-           else "(band). ")
-        + "The decision line uses the per-dataset median over the complete decision-model cohort. "
+        f"{what} ({scope}). Each point compares text with the structured baseline fitted on the "
+        f"same labelled rows for {who}. Positions are slightly offset within each label budget for "
+        f"readability. Each step doubles the labelled sample. A k denotes 1,024 rows. {SIZE_POOLING} "
+        "Vertical lines give 95% intervals. The answer line uses the median across the complete "
+        "decision-model cohort within each dataset, predictor and draw. "
         "Classification (ROC-AUC/macro AUC) and regression (R²) are separate panels.")
 
 
@@ -927,42 +968,29 @@ def size_curves_by_predictor(curves, *, name, what, family, representations=SIZE
     models = [m for m in PREDICTORS if m in available] + sorted(available - set(PREDICTORS))
     columns = min(4, len(models))
     rows_count = (len(models) + columns - 1) // columns
-    height = min(style.MAX_HEIGHT, 0.6 + 1.65 * rows_count)
+    height = min(style.MAX_HEIGHT, 0.6 + 1.85 * rows_count)
     fig, axes = plt.subplots(rows_count, columns, figsize=(style.WIDTH_FULL, height),
                              layout="constrained", sharex=True, sharey=True, squeeze=False)
     arms = [r for r in representations if r in set(data.representation)]
     for ax, model in zip(axes.flat, models):
-        for arm in arms:
-            rows = data[data.model_id.eq(model) & data.representation.eq(arm)].sort_values("training_size")
-            ax.fill_between(np.log2(rows.training_size), rows.ci_low, rows.ci_high, color=color_of(arm),
-                            alpha=0.2, lw=0)
-            ax.plot(np.log2(rows.training_size), rows.pooled, color=color_of(arm), lw=1, ls=line_of(arm))
-        _zero(ax, "y")
-        _size_ticks(ax, sorted(set(data.training_size)))
-        ax.tick_params(axis="y", labelsize=6.5)
+        _size_lines(ax, data, arms, model, intervals=False)
         ax.set_title(style.PREDICTOR_LABELS.get(model, model), loc="left", fontsize=7.5)
-        layout.light_grid(ax, axis="y")
     for ax in axes.flat[len(models):]:
         ax.axis("off")
-    handles = [Line2D([], [], color=color_of(a), lw=1.2, ls=line_of(a), label=_label(a).replace(", ", ",\n", 1))
-               for a in arms]
-    if len(models) < axes.size:
-        axes.flat[-1].legend(handles=handles, loc="center", frameon=False, fontsize=6.5)
-    else:
-        fig.legend(handles=handles, loc="outside lower center", ncol=3, frameon=False, fontsize=6.5)
+    _size_legend(fig, arms)
     for ax in axes.flat[len(models) - columns:len(models)]:
-        ax.set_xlabel("Labelled rows (log2)", fontsize=7)
+        ax.set_xlabel("Labelled rows", fontsize=7)
         ax.tick_params(labelbottom=True)
-    fig.supylabel(f"Gain over same-size no text ({TASK_UNITS[family]})", fontsize=7.5)
+    fig.supylabel(f"Gain over baseline ({TASK_UNITS[family]})", fontsize=7.5)
     yield fig, name, (
         f"{what}, {family} datasets ({TASK_UNITS[family]}). Each panel shows the pooled mean gain over "
-        "the same-size no-text baseline with its 95% interval against the number of sampled labelled "
-        f"training rows. {SIZE_POOLING} The decision line is the per-dataset "
+        "the structured baseline as the labelled training set doubles. A k denotes 1,024 rows. "
+        f"{SIZE_POOLING} The decision line is the per-dataset "
         "median over the complete decision-model cohort.")
 
 
 def size_slopes(slopes, *, name, what, representations=SIZE_ARMS):
-    """Per dataset: slope of the predictor-averaged gain per doubling of labelled rows."""
+    """Per dataset, median of predictor slopes per doubling of labelled rows."""
     if slopes is None or slopes.empty:
         return
     data = slopes[slopes.representation.isin(representations)]
@@ -977,20 +1005,19 @@ def size_slopes(slopes, *, name, what, representations=SIZE_ARMS):
         for arm in arms:
             part = data[data.representation.eq(arm) & data.dataset_id.isin(order)]
             ys = part.dataset_id.map(y) + offsets[arm]
-            ax.hlines(ys, part.low, part.high, color=color_of(arm), lw=0.6)
-            ax.scatter(part.value, ys, s=12, color=color_of(arm), marker=marker_of(arm), zorder=3, linewidths=0)
+            ax.hlines(ys, 0, part.value, color=color_of(arm), lw=.75)
+            ax.scatter(part.value, ys, s=14, color=color_of(arm), marker=marker_of(arm), zorder=3, linewidths=0)
         _zero(ax)
         _dataset_rows(ax, rows[family], names)
         layout.light_grid(ax)
         _family_title(ax, family, len(order))
         ax.set_xlabel(f"Change in gain per doubling ({TASK_UNITS[family]})", fontsize=7)
-        ax.tick_params(axis="x", labelsize=6.5)
-    fig.legend(handles=[Line2D([], [], ls="none", marker=marker_of(a), ms=4, color=color_of(a), label=_label(a))
-                        for a in arms], loc="outside lower center", ncol=3, frameon=False, fontsize=7)
+        ax.tick_params(axis="x", labelsize=7)
+    _size_legend(fig, arms)
     yield fig, name, (
-        f"{what}: per dataset, the least-squares slope of the gain over the same-size no-text baseline on "
-        "log2 labelled rows (128 to 2,048 rows, draws averaged). Dots mark the median predictor slope "
-        "and lines show the range. Negative slopes mean the gain shrinks as "
+        f"{what}. Within each dataset we take the least-squares slope of the gain over the structured "
+        "baseline against log₂ training size (128 to 2,048 rows, draws averaged). Dots mark the median "
+        "predictor slope. The complete predictor ranges are retained in the report. Negative slopes mean the gain shrinks as "
         "labelled rows double. Separate panels and axes for classification and regression.")
 
 

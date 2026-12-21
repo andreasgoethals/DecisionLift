@@ -37,7 +37,9 @@
 </div></header>
 <main>
   <nav id="nav" aria-label="Explore results">
-    <div id="studies"></div>
+    <button id="browse" aria-controls="sections" aria-expanded="false">
+      <span id="current"></span><span>Explore results <i aria-hidden="true">⌄</i></span>
+    </button>
     <div id="sections"></div>
   </nav>
   <div id="mismatch" class="note" hidden></div>
@@ -99,8 +101,10 @@
   <p>Group B compares the same tabular predictor on the same held-out rows. Both versions use structured inputs and text availability. One also gets the decision probabilities. The study uses five folds and combines answers from all fields together and from each field separately.</p>
   <h3>Why compare two kinds of embeddings?</h3>
   <p>A generic encoder summarises the text without the task. Fine-tuning uses training labels to adapt that encoder. A decision model learns what to look for from the question alone. Adding its answers to each embedding tests what the question still contributes.</p>
+  <h3>Which comparison should I use?</h3>
+  <p>Findings summarises the measured behaviour and the gains from adding answers. Prediction gains lets you change the predictor, dataset and text inputs. Head to head compares two decision models. Use the Leaderboard for the overall ranking and Efficiency frontier for extraction budgets.</p>
   <h3>How should I read the numbers?</h3>
-  <p>A change from 0.80 to 0.85 closes 25% of the gap to 1. We average this fraction across the designated predictors, then weight each eligible dataset equally. Where the remaining gap is below 0.02 the ratio is unstable, so the raw scores are shown separately.</p>
+  <p>Raw changes use AUC for classification and R² for regression. The B1 leaderboard uses the fraction of the remaining gap closed when decision features are added to the structured baseline. A change from 0.80 to 0.85 closes 25% of the gap to 1. We average this fraction across the designated predictors, then weight each eligible dataset equally. Where the remaining gap is below 0.02 the ratio is unstable, so the raw scores are shown separately.</p>
   <p>Dataset bootstrap intervals describe variability across tasks. Paired comparisons use the same tasks on both sides. They are descriptive and unadjusted for multiple comparisons.</p>
   <h3>Where do these findings apply?</h3>
   <p>MulTaBench selected tasks with informative text and a benefit from target-aware processing. This is a deliberate stress test. It cannot estimate how often text helps in arbitrary tables. GPU times measure extraction on the recorded hardware and exclude predictor fitting and API fees.</p>

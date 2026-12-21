@@ -54,6 +54,64 @@ def _a2_checks(summaries: dict) -> list[dict]:
     return _records(table.reset_index())
 
 
+def _budget_plan(sources: dict) -> dict:
+    """Use a supplied design or, for the matching reference suite, its registered design."""
+    from decisionlift import suites
+
+    if "label_budget" in sources:
+        return sources["label_budget"]
+    if sources.get("suite") != suites.DEFAULT:
+        return {}
+    suite = suites.load()
+    if (suite.version != sources.get("suite_version")
+            or set(suite.datasets) != {item["id"] for item in sources.get("datasets", [])}):
+        return {}
+    from decisionlift.evaluations.common import data_efficiency
+
+    cfg = data_efficiency.config()
+    return {"draws": {n: data_efficiency.draws_for(n, cfg) for n in cfg["training_sizes"]},
+            "curves": cfg["curves"]}
+
+
+def _label_budget(metrics: pd.DataFrame, plan: dict) -> pd.DataFrame:
+    """Pair B5 scores with the same draw before averaging over the complete draw set."""
+    from decisionlift.results.scoring import HEADLINE_METRICS
+
+    if not {"predictor", "task_type"} <= set(metrics):
+        return pd.DataFrame()
+    b = metrics[metrics.evaluation.eq("B5") & metrics.metric.eq(metrics.task_type.map(HEADLINE_METRICS))]
+    b = b.reset_index(drop=True)
+    if b.empty:
+        return b
+    # Keep B5 distinct from full-training scores. Each additional arm has one fixed text view.
+    parts = b.variant.astype("string").str.extract(r"^(?P<view>[^+]+\+)?n(?P<size>[1-9]\d*)_draw(?P<draw>\d+)$")
+    parts["view"] = parts["view"].fillna("").str.rstrip("+")
+    eligible = (
+        (b.arm.eq("non_text") & b.kind.eq("predictor") & b.component.eq(b.predictor) & parts["view"].eq(""))
+        | (b.arm.eq("non_text_plus_both") & b.kind.eq("decision") & parts["view"].eq(""))
+        | (b.arm.eq("non_text_plus_frozen_e5") & b.kind.eq("embedder") & parts["view"].eq("per_column/32"))
+        | (b.arm.eq("non_text_plus_supervised_probe") & b.kind.eq("embedder") & parts["view"].eq("probe_per_column"))
+    )
+    b = b.loc[eligible.fillna(False) & parts["size"].notna()].copy()
+    if b.empty:
+        return b
+    b["training_size"] = parts.loc[b.index, "size"].astype(int)
+    b["draw"] = parts.loc[b.index, "draw"].astype(int)
+    needed = {int(n): int(value) for n, value in plan.get("draws", {}).items()}
+    if not needed:
+        needed = (b[b.arm.eq("non_text")].groupby("training_size").draw.max() + 1).to_dict()
+    match = ["dataset", "predictor", "metric", "training_size"]
+    keys = [*match, "arm", "component"]
+    b = b[~b.duplicated([*keys, "draw"], keep=False) & b.status.eq("ok") & b.value.notna()]
+    base = b[b.arm.eq("non_text")][[*match, "draw", "value"]].rename(columns={"value": "baseline"})
+    pairs = b[~b.arm.eq("non_text")].merge(base, on=[*match, "draw"], validate="many_to_one")
+    pairs["gain"] = pairs.value - pairs.baseline
+    summary = pairs.groupby(keys, as_index=False, observed=True).agg(
+        draws=("draw", "size"), last=("draw", "max"), baseline=("baseline", "mean"), gain=("gain", "mean"))
+    complete = summary.draws.eq(summary.training_size.map(needed)) & summary["last"].eq(summary.draws - 1)
+    return summary.loc[complete].drop(columns="last")
+
+
 def _datasets(sources):
     """Enrich only matching catalogue revisions. Never open a source dataset."""
     from decisionlift.core.registry import discover
@@ -161,8 +219,9 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
         "Group B measures what the answers add to a tabular predictor, even alongside generic or "
         "fine-tuned text embeddings.\n\n"
         "Start with **Findings** for patterns across the models and datasets. Open Group A for the "
-        "individual behaviour tests, or Group B to compare text representations, predictors and "
-        "the contribution of each text field. Use **Head to head** for a pair of models and the "
+        "individual behaviour tests, or Group B to compare text representations, predictors, "
+        "training sizes and the contribution of each text field. **Leaderboard** separates the primary "
+        "ranking from gains beyond fine-tuned embeddings. Use **Head to head** for a pair of models and the "
         "**Efficiency frontier** to compare gains with extraction cost.\n\n"
         + _code_links(hub) +
         "Source datasets and model weights retain their publishers' licences.\n", encoding="utf-8", newline="\n")
@@ -185,10 +244,15 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
     with card.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(attribution) + "\n")
     snapshot = payload(summaries, labels or {})
-    from decisionlift.reporting.benchmark import matched_associations, within_task_links
+    from decisionlift.reporting.benchmark import (
+        gain_after_tuning,
+        matched_associations,
+        within_task_links,
+    )
 
     snapshot["matched_associations"] = _records(matched_associations(summaries))
     snapshot["within_task_links"] = _records(within_task_links(summaries))
+    snapshot["after_tuning"] = _records(gain_after_tuning(summaries))
     reviews = (hub or {}).get("source_reviews", {})
     for row in snapshot["datasets"]:
         if row.get("id") in reviews:
@@ -204,6 +268,12 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
         # Retain exact arm and variant names, including individual field omissions.
         context = metrics[metrics.evaluation.isin(("B1", "B2", "B3", "B4", "B6")) & metrics.status.eq("ok")
                           & metrics.metric.isin(("roc_auc", "roc_auc_ovr_macro", "r2"))]
+        budget_plan = _budget_plan(summaries["_sources"]) if metrics.evaluation.eq("B5").any() else {}
+        budget = _label_budget(metrics, budget_plan)
+        if not budget.empty:
+            snapshot["label_budget"] = _records(budget)
+            snapshot["columns"]["label_budget"] = list(budget.columns)
+            snapshot["budget_curves"] = budget_plan.get("curves", {})
         snapshot["context_scores"] = _records(context)
         snapshot["complements"] = _complement_cells(context, summaries["_sources"], summaries["models"])
         snapshot["columns"]["context_scores"] = list(context.columns)
@@ -254,10 +324,10 @@ def _page() -> str:
 
     code = assets("charts.js", "board.js", "explorer.js", "state.js", "insights.js", "comparisons.js",
                   "atlas.js", "answers.js", "home.js", "overview.js", "representations.js",
-                  "field-effects.js", "findings.js", "frontier.js", "navigation.js")
+                  "field-effects.js", "findings.js", "gains-map.js", "budget.js", "frontier.js", "navigation.js")
     script_hash = base64.b64encode(hashlib.sha256(("\n" + code + "\n").encode()).digest()).decode()
     styles = assets("charts.css", "board.css", "explorer.css", "insights.css", "atlas.css", "answers.css", "home.css",
-                    "overview.css", "frontier.css", "study.css")
+                    "overview.css", "frontier.css", "study.css", "gains-map.css", "budget.css")
     return assets("index.html").replace("__HASH__", script_hash).replace("__STYLE__", styles).replace("__CODE__", code)
 
 

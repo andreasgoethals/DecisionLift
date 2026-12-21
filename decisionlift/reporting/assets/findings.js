@@ -5,20 +5,19 @@ function answerDistribution(card){
   if(!axesByGroup.length)return;
   const phase=loadLabel("insight",axesByGroup.map(([id])=>id));
   const keys=axesByGroup.find(([id])=>id===phase)[1];
-  const head=heading(card,"A   /   Model behaviour",{
-    A1:"Can the answers distinguish outcomes?",A2:"Do models react to the right changes?",A3:"Do similar texts get similar answers?"
+  const head=heading(card,"Group A   /   Model behaviour",{
+    A1:"How reliable are the answers?",A2:"Do models react to the right changes?",A3:"Do similar texts get similar answers?"
   }[phase]);
   const rows=keys.flatMap(k=>models.map(component=>({component,measure:k,value:val(component,k),
-    tasks:axisRow(component,k)?.expected_datasets})).filter(r=>finite(r.value)));
+    tasks:k==="a3_similarity"?catalogue.length:axisRow(component,k)?.expected_datasets})).filter(r=>finite(r.value)));
   exportRows(head,rows,"answer-distributions");
   segment(card,"Behaviour summary",axesByGroup.map(([id])=>[id,id+" · "+({A1:"Quality",A2:"Robustness",A3:"Similarity"})[id]]),
     phase,insight=>setState({insight}));
   const read=node(card,"lead-stat");
-  if(phase==="A1"&&keys.includes("binary_auc")&&keys.includes("multiclass_auc")){
-    const both=models.filter(id=>finite(val(id,"binary_auc"))&&finite(val(id,"multiclass_auc")));
-    const n=both.filter(id=>val(id,"binary_auc")>.5&&val(id,"multiclass_auc")>.5).length;
-    html("b",both.length?n+" / "+both.length:"—",read);
-    html("span","models have mean AUC above 0.5 on both binary and multiclass tasks. They see only the text and the question.",read);
+  if(phase==="A1"&&keys.includes("calibration")){
+    const rates=rows.filter(r=>r.measure==="calibration");
+    html("b",fmt(100*median(rates.map(r=>r.value)),1),read);
+    html("span","percentage points of calibration error on classification tasks, the median across "+count(rates.length,"model")+".",read);
   }else if(phase==="A2"&&keys.includes("validity")){
     const valid=rows.filter(r=>r.measure==="validity");
     html("b",pct(median(valid.map(r=>r.value))),read);
@@ -27,35 +26,39 @@ function answerDistribution(card){
     html("b",showVal(median(rows.filter(r=>r.measure===keys[0]).map(r=>r.value)),keys[0]),read);
     html("span",phase==="A3"?"median correlation between distances in text embeddings and distances between answers.":"median across models for "+titleOf(keys[0]).toLowerCase()+".",read);
   }
+  const picked=loadLabel("focus",models,"");
   const header=node(card,"metric-row metric-hdr");
-  for(const s of ["Measure","Range across models","Median"])html("span",s,header);
+  for(const s of ["Measure","Range across models",picked?"Selected":"Median"])html("span",s,header);
   for(const key of keys){
-    const values=rows.filter(r=>r.measure===key).map(r=>r.value);
-    if(!values.length)continue;
+    const points=rows.filter(r=>r.measure===key),values=points.map(r=>r.value);
+    if(!points.length)continue;
     const lo=Math.min(...values),hi=Math.max(...values),m=median(values);
-    const b=button(card,undefined,()=>goTo("behaviour",{phase,measure:key,detail:"measure"}),"metric-row");
+    const b=button(card,undefined,()=>goTo("behaviour",{phase,measure:key,detail:"measure",focus:picked}),"metric-row");
     b.title=helpOf(key);
     html("span",titleOf(key)+(phase==="A3"?"":lower(key)?" ↓":" ↑"),b);
     const range=html("span",undefined,b,"metric-range");
     html("span",showVal(lo,key),range);
     const track=html("span",undefined,range,"dot-track");
-    for(const x of values){
-      const dot=html("i",undefined,track);
-      dot.style.left=lo===hi?"50%":100*(x-lo)/(hi-lo)+"%";
+    for(const {value,component} of points){
+      const dot=html("i",undefined,track,component===picked?"marked":"");
+      dot.style.left=lo===hi?"50%":100*(value-lo)/(hi-lo)+"%";
+      dot.title=label(component)+" · "+showVal(value,key);
     }
     const mid=html("em",undefined,track);
-    mid.style.left=lo===hi?"50%":100*(m-lo)/(hi-lo)+"%";
+    mid.style.left=lo===hi?"50%":100*(m-lo)/(hi-lo)+"%";mid.title="Median · "+showVal(m,key);
     html("span",showVal(hi,key),range);
-    html("strong",showVal(m,key),b);
+    html("strong",showVal(picked?val(picked,key):m,key),b);
   }
-  if(phase==="A3")html("p","A general encoder groups texts by content. A decision model can group them by what matters to the question. A higher correlation means the two agree more closely.",card);
   const detail={
-    A1:"Outcome order is Spearman correlation for regression. Calibration error measures the gap between confidence and accuracy. Each dot is one model.",
-    A2:"Meaning should change the preferred option. The other three rows measure unwanted probability movement beyond a repeat run.",
-    A3:"Compare nearest neighbours and all pairs against chance in Group A."
+    A1:"AUC measures how well answers separate classes. Outcome order measures how well they rank numerical outcomes. Calibration error is the average gap between confidence and accuracy within confidence bands.",
+    A2:"Meaning reversals should change the preferred option. The other three tests measure unwanted probability movement beyond a repeat run. A dash means incomplete coverage.",
+    A3:"A text encoder compares content. A decision model compares possible answers to one question. High alignment means they group texts similarly. Either can capture information the other misses."
   };
-  html("small",detail[phase]+" Each row has its own scale. Select a measure for details.",card);
-  button(card,"Explore "+groups[phase].name.toLowerCase()+" →",()=>goTo("behaviour",{phase}),"link");
+  html("small",detail[phase],card);
+  html("p","Dots show model averages on each measure’s own scale. The vertical line marks the median. Select a row for details.",card,"chart-tip");
+  const bottom=node(card,"compare-picker");
+  choose(bottom,"find-model","Highlight",[["","All models"],...entries(models,label)],picked,focus=>setState({focus}));
+  button(bottom,"Explore "+groups[phase].name.toLowerCase()+" →",()=>goTo("behaviour",{phase,focus:picked}),"link");
 }
 
 // A change is one paired score difference for a dataset and a fixed tabular predictor.
@@ -72,7 +75,7 @@ function complementSummary(card){
   const data=D.complements||[];
   if(!data.length)return;
   const labels={B1:"Structured",B2:"+ Generic E5",B3:"+ Fine-tuned E5"};
-  const head=heading(card,"B   /   Prediction gains","How much do answers add to each baseline?");
+  const head=heading(card,"Group B   /   Prediction gains","How much do answers add to each baseline?");
   const scope=loadLabel("subset",["all","classification","regression"]);
   const predictor=loadLabel("over",distinct(data.map(r=>r.predictor)),"all");
   const rows=data.filter(r=>(scope==="all"||(scope==="regression")===(r.metric==="r2"))&&(predictor==="all"||predictor===r.predictor));
@@ -87,7 +90,7 @@ function complementSummary(card){
   const gains=Object.fromEntries(options.map(k=>[k,gainBreakdown(rows.filter(r=>r.evaluation===k))]));
   const g=gains[selected],read=node(card,"lead-stat");
   html("b",g.higher+" / "+g.n,read);
-  html("span","dataset–predictor pairs gained more than 0.001 when we added answers to "+describe[selected]+".",read);
+  html("span","dataset–predictor pairs gained more than 0.001 after adding answers to "+describe[selected]+".",read);
   const columns=scope==="all"?[["auc","Δ AUC"],["r2","Δ R²"]]:scope==="classification"?[["auc","Δ AUC"]]:[["r2","Δ R²"]];
   const tbl=node(card,"gains-summary");tbl.style.setProperty("--units",columns.length);
   const hdr=node(tbl,"change-line metric-hdr");
@@ -95,7 +98,7 @@ function complementSummary(card){
   for(const k of options){
     const a=gains[k],row=button(tbl,undefined,()=>setState({outcome:k}),"change-line");
     row.setAttribute("aria-pressed",k===selected);row.dataset.control="over-"+k;
-    html("span",labels[k],row);
+    const name=html("span",undefined,row);html("b",k,name);html("span",labels[k],name);
     const line=html("span",undefined,row,"outcomes");
     for(const key of ["higher","tied","lower"])html("i",undefined,line,key).style.width=100*a[key]/a.n+"%";
     row.title=k+" · "+a.higher+" higher, "+a.tied+" within ±0.001, "+a.lower+" lower";
@@ -105,20 +108,56 @@ function complementSummary(card){
   const legend=node(card,"result-key");
   for(const [key,words] of [["higher","higher"],["tied","within ±0.001"],["lower","lower"]])
     html("span",g[key]+" "+words,legend,key);
+  html("small","All baselines use structured columns and text availability. B2 adds a generic text encoder and B3 uses one fine-tuned on training labels. Each change is the median across "+rows[0].models+" models, averaged over predictors and then datasets.",card);
+  html("p","Select a baseline to see how often scores improve. AUC measures classification and R² measures regression.",card,"chart-tip");
   const bottom=node(card,"compare-picker");
   choose(bottom,"find-predictor","Predictor",[["all","All predictors"],...entries(distinct(data.map(r=>r.predictor)),learner)],predictor,over=>setState({over}));
-  button(bottom,"Compare inputs →",()=>goTo("gains",{mode:"averages",family:scope,predictor}),"link");
-  html("small","Each baseline includes structured inputs and text availability. E5-small is either generic or fine-tuned on the training labels. Changes use the median across "+rows[0].models+" models, averaged over predictors and then datasets.",card);
+  button(bottom,"Inspect "+selected+" by dataset →",()=>goTo("gains",{mode:"map",subset:scope,predictor,outcome:selected}),"link");
+}
+function modelChoice(){
+  const n=scoreByModel.get(ranked[0])?.datasets;
+  const paths=matchedRanks(D.paired_gains,ranked,preds,n);
+  const timed=costScores("utility"),best=efficientSet(timed);
+  if(!paths.length&&!best.length)return;
+  const pair=node(root,"choice-grid");
+  if(paths.length){
+    const card=node(pair,"card choice");
+    heading(card,"B1   /   Matched tasks","Does the same model lead for every predictor?");
+    html("p","We rank the decision models by how much of the remaining gap to a perfect score they close on the same "+count(n,"dataset")+".",card);
+    for(const [i,p] of preds.entries()){
+      const top=paths.filter(r=>r.places[i]===1);
+      const max=top[0].values[i];
+      const line=button(card,undefined,()=>goTo("gains",{mode:"matrix",units:"paths",focus:top[0].id}),"choice-line");
+      html("span",learner(p),line);
+      html("b",top.length===1?label(top[0].id):count(top.length,"model")+" tied",line);
+      html("strong",pct(max),line);
+    }
+    button(card,"See every model’s rank →",()=>goTo("gains",{mode:"matrix",units:"paths"}),"link");
+  }
+  if(best.length){
+    const card=node(pair,"card choice");
+    heading(card,"B1   /   Extraction cost","What does a larger compute budget buy?");
+    html("p","Choose a time budget to find the largest share of the gap closed among "+count(timed.length,"model")+". B200 time covers feature extraction only.",card);
+    const group=node(card,"cost-choice");
+    const selected=best.find(p=>p.id===state.spending)||best.at(-1);
+    choose(group,"find-cost","GPU seconds per 1,000 requests",best.map(r=>[r.id,fmt(Math.ceil(r.x*10)/10,1)+" s"]),selected.id,spending=>setState({spending}));
+    const read=node(group,"choice-read");
+    html("span",label(selected.id),read);html("strong",pct(selected.y),read);
+    html("small","Gap closed",read);
+    button(card,"Explore the efficiency frontier →",()=>goTo("frontier",{focus:selected.id}),"link");
+  }
 }
 function findings(){
-  const lead=banner("Findings","How do decision models read text, and when do their answers help?",
-    "A question names the target. The model reads the text and assigns probabilities to the answers without seeing any training labels. We test what those probabilities add, even alongside fine-tuned text embeddings.");
+  const lead=banner("Research findings","What can a decision model tell us from text?",
+    "The model reads a row’s text and a question about the target. It sees no training labels. We study its answer probabilities and test what they add to a tabular predictor.");
   scopeLinks(lead);
   if(!models.length){html("p","This release contains no measured decision models.",root,"note");return;}
   const two=node(root,"study-results");
   if(D.behaviour.length)answerDistribution(node(two,"card evidence-a"));
   if(D.complements?.length)complementSummary(node(two,"card beyond"));
   rankAgreementPanel();
+  modelChoice();
+  if(D.label_budget?.length)budgetPanel(node(root,"card budget-summary"),true);
   if(fieldEffects.length)fieldPanel(node(root,"card field-summary"),true);
   const foot=node(root,"context-foot");
   html("p","MulTaBench selected tables where text already helps and adapting the text encoder improves prediction. These results describe that setting.",foot);

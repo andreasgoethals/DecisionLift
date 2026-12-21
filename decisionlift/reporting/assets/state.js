@@ -30,11 +30,22 @@ const fields={
   option_order:["Option order","Reorder answer options, align their meanings and measure movement beyond replay. This check uses multiclass tasks."],
   a3_similarity:["Text–answer alignment","We rank pairs of texts by how far apart they are, once using an encoder and once using the decision model’s probabilities. A larger Spearman ρ means more agreement between those two rankings."]
 };
-const titleOf=k=>fields[k]?.[0]||MEASURES[k]?.name||asText(k);
-const helpOf=k=>fields[k]?.[1]||MEASURES[k]?.name||asText(k);
+const extraScores={
+  b3_auc:["Δ AUC","Change in classification AUC from adding answers to fine-tuned E5-small embeddings.","classification"],
+  b3_r2:["Δ R²","Change in regression R² from adding answers to fine-tuned E5-small embeddings.","regression"]
+};
+const afterTuning=new Map((D.after_tuning||[]).map(r=>[r.component,r]));
+const titleOf=k=>fields[k]?.[0]||extraScores[k]?.[0]||MEASURES[k]?.name||asText(k);
+const helpOf=k=>fields[k]?.[1]||extraScores[k]?.[1]||MEASURES[k]?.name||asText(k);
 const lower=k=>MEASURES[k]?.better==="lower";
-const val=(c,k)=>k==="a3_similarity"?scoreByModel.get(c)?.[k]:MEASURES[k]?.values[c];
-const showVal=(v,k)=>!finite(v)?"—":k==="utility"||k==="validity"?pct(v):k==="cost"?fmt(v,1):fmt(v);
+const val=(c,k)=>extraScores[k]?afterTuning.get(c)?.[extraScores[k][2]]:
+  k==="a3_similarity"?scoreByModel.get(c)?.[k]:MEASURES[k]?.values[c];
+const showVal=(v,k)=>!finite(v)?"—":k==="utility"||k==="validity"?pct(v):k==="cost"?fmt(v,1):extraScores[k]?delta(v,4):fmt(v);
+const tuningKeys=Object.keys(extraScores).filter(k=>models.some(c=>finite(val(c,k))));
+const referenceRoster=Object.entries(D.answer_reporting?.reference||{});
+const fixedModels=referenceRoster.length?
+  (referenceRoster.every(([id,rev])=>D.models.some(r=>r.kind==="decision"&&r.component===id&&r.revision===rev))?
+    referenceRoster.map(([id])=>id):[]):models;
 const scoreKeys=[...new Set([...Object.keys(fields),...Object.keys(MEASURES)])].filter(k=>models.some(c=>finite(val(c,k))));
 const node=(box,cls="")=>html("div",undefined,box,cls);
 function button(box,text,click,cls=""){

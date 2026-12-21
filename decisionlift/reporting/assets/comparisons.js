@@ -1,12 +1,22 @@
 function gains(){
-  intro("Group B · Prediction gains","When do the answers still improve prediction?",
-    "Start with structured columns and text availability. In Compare inputs, give the predictor generic or fine-tuned text embeddings too. Adding the same probabilities to each baseline reveals what the answers still contribute.");
-  const views=[["matrix","Across predictors"],["averages","Compare inputs"],["paired","One dataset"],["context","Text methods by task"],["columns","Text fields · B6"]];
-  const available=views.filter(([k])=>k==="columns"?fieldEffects.length:k==="matrix"?ranked.length:k==="paired"?sensitivity.length:D.context_scores?.length);
+  intro("Group B · Prediction gains","When does a tabular predictor benefit from the answers?",
+    "Keep the predictor and held-out rows fixed. Add decision probabilities to structured inputs and text availability, first alone and then alongside generic or fine-tuned text embeddings.");
+  const views=[
+    ["map","Gains by dataset",D.complements?.length],
+    ["averages","Compare inputs",D.context_scores?.length],
+    ["matrix","Model ranks",ranked.length],
+    ["paired","Model gains · B1",sensitivity.length],
+    ["context","Text methods",D.context_scores?.length],
+    ["budget","Training size · B5",D.label_budget?.length],
+    ["columns","Text fields · B6",fieldEffects.length]
+  ];
+  const available=views.filter(([, ,show])=>show);
   if(!available.length){html("p","No paired scores in this snapshot.",root,"note");return;}
   const mode=loadLabel("mode",available.map(x=>x[0]));
   segment(root,"Prediction comparison",available,mode,mode=>setState({mode,sort:"",units:""}));
   const card=node(root,"card");
+  if(mode==="map"){gainMap(card);return;}
+  if(mode==="budget"){budgetPanel(card);return;}
   if(mode==="columns"){fieldPanel(card);return;}
   if(mode==="matrix"){matrix(card);return;}
   if(mode==="averages"){inputComparison(card,false,state.focus);return;}
@@ -19,7 +29,7 @@ function gains(){
   if(mode==="context"){contextPanel(card,controls,d,p,metric);return;}
   const all=sensitivity.filter(r=>r.dataset===d&&r.predictor===p),allRelative=all.some(r=>finite(r.relative));
   const rows=all.sort((a,b)=>b.raw_gain-a.raw_gain);
-  const title=heading(card,"",metric+" · "+learner(p),"Five-fold means. Each row compares the same predictor with and without that model’s decision features.");
+  const title=heading(card,"B1   /   "+dataName(d),metric+" · "+learner(p),"Five-fold means. Each row compares the same predictor with and without that model’s decision features.");
   exportRows(title,rows,"paired");
   const bound=Math.max(.001,...rows.map(r=>Math.abs(r.raw_gain)));
   const hasLoss=rows.some(r=>r.raw_gain<0);
@@ -105,16 +115,30 @@ function contextPanel(card,controls,d,p,metric){
     non_text:"Baseline with text availability",structured_only:"Structured columns only",
     non_text_plus_both:"Together and separately",non_text_plus_per_column:"Each text field separately",
     non_text_plus_joint:"All text fields together",non_text_plus_both_plus_frozen_e5:"Both + frozen E5-small",
-    non_text_plus_tar_plus_both:"Both + adapted E5-small",non_text_plus_frozen_e5:"Frozen embedding",
-    non_text_plus_tar:"Label-adapted embedding",non_text_plus_supervised_probe:"Supervised text model"
+    non_text_plus_tar_plus_both:"Both + fine-tuned E5-small",non_text_plus_frozen_e5:"Frozen embedding",
+    non_text_plus_tar:"Embedding",non_text_plus_supervised_probe:"Supervised probe"
   };
   const display=r=>{
-    const rep=r.kind==="decision"||r.kind==="predictor"?"":" · "+asText(r.component);
+    const rep=r.kind==="decision"||r.kind==="predictor"?"":" · "+embeddingName(r.component);
     const v=r.kind==="decision"||!r.variant?"":" · "+(r.variant.includes("joint")?"together":"per field");
     return (methods[r.arm]||asText(r.arm))+rep+v;
   };
-  const hdr=heading(card,"",metric+" · "+learner(p),"The main comparison uses answers from both input formats. Other representations show how much of the gain is specific to decision features.");
+  const hdr=heading(card,"B1–B4   /   "+dataName(d),metric+" · "+learner(p),"Compare different ways to encode the same text. Decision features combine answers for each field separately and for all fields together.");
   exportRows(hdr,group,"context");
+  if(id){
+    const inputs=inputRows(scores,[meta.get(d)],p,id,"e5_small_v2",true);
+    const matches=incrementalGains(inputs,[meta.get(d)]).map(m=>m.points[0]?{
+      name:m.caption,before:m.points[0].a,after:m.points[0].b,change:m.points[0].gain}:null).filter(Boolean);
+    const answer=inputs.find(r=>r.group==="answer");
+    if(answer&&finite(base)&&finite(answer.score))matches.unshift({name:"Structured + text availability",before:base,
+      after:answer.score,change:answer.score-base});
+    if(matches.length){
+      html("h3","What changes when we add "+label(id)+" answers?",card);
+      table(card,["Text already available","Without answers","With answers","Δ "+metric],matches,r=>[
+        r.name,ordinary(r.before),ordinary(r.after),cell=>html("b",delta(r.change,4),cell,r.change<0?"loss":"gain")]);
+      html("p","The two embedding baselines use the same per-field E5-small features as the combined inputs below.",card,"fine");
+    }
+  }
   for(const [name,list] of [["How the text is presented",scores.filter(r=>r.evaluation==="B1")],
     ["Frozen representations",scores.filter(r=>r.evaluation==="B2")],["Representations trained with labels",scores.filter(r=>r.evaluation==="B3")]]){
     if(!list.length)continue;
@@ -124,9 +148,12 @@ function contextPanel(card,controls,d,p,metric){
   }
   const systems=group.filter(r=>r.evaluation==="B4"),omit=group.filter(r=>r.evaluation==="B6");
   if(systems.length){
-    html("h3","Whole systems with native text support",card);
-    html("p","These systems change the predictor as well as how it reads text. Their scores provide context for this task.",card);
-    table(card,["System",metric],systems,r=>[learner(r.component),ordinary(r.value)]);
+    const pairs=nativePairs(group,[meta.get(d)],id);
+    const havePair=pairs.some(r=>finite(r.after));
+    html("h3","B4 · Predictors that read text directly",card);
+    html("p",havePair?"Each change compares the same text-aware system with and without answers from "+label(id)+".":"These systems change the predictor as well as how it reads text. Their scores provide context for this task.",card);
+    table(card,["System",metric,...(havePair?["With answers","Change"]:[])],pairs,r=>[learner(r.predictor),ordinary(r.before),
+      ...(havePair?[ordinary(r.after),delta(r.change,4)]:[])]);
   }
   const separate=group.find(r=>r.arm==="non_text_plus_per_column")?.value;
   if(omit.length&&finite(separate)){

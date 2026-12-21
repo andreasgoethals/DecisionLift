@@ -37,7 +37,7 @@ FEATURE_FAMILY = {
     "non_text_plus_tar": "TAR", "non_text_plus_tar_plus_both": "decision+TAR",
     "non_text_plus_supervised_probe": "classifier",
     "non_text_plus_per_column_without_one_text": "column refit",
-    "original_features": "native",
+    "original_features": "native", "original_features_plus_both": "native+decision",
 }
 ARM_KEYS = ["phase", "dataset_id", "model_id", "feature_set", "provider", "view", "encoder",
             "pca_scope", "pca_components", "probe_view", "dropped_text_column", "training_size",

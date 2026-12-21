@@ -30,6 +30,7 @@ def run_js():
         + "function pairedBehaviour(" + code("function pairedBehaviour(", "function behaviourLink(")
         + "const embeddingName=" + code("const embeddingName=", "function inputComparison(")
         + "function matchedRanks(" + code("function matchedRanks(", "function rankPaths(")
+        + "function budgetSeries(" + code("function budgetSeries(", "function budgetChoices(")
     )
 
     def run(test):
@@ -138,4 +139,43 @@ const close=gainBreakdown([.001,-.001].map(change=>({dataset:"r",change,metric:"
 assert.equal(close.tied,2);
 assert.equal(close.auc,null);
 assert.equal(close.r2,0);
+""")
+
+
+def test_native_additions_match_the_same_native_system_tasks_and_decision_model(run_js):
+    run_js("""
+const tasks=[{id:"a",task:"regression"},{id:"b",task:"regression"}];
+const rows=tasks.flatMap(({id})=>{
+  const shared={evaluation:"B4",predictor:"p",dataset:id,metric:"r2",status:"ok"};
+  const more={...shared,arm:"original_features_plus_both",kind:"decision",component:"model",value:.625};
+  return [{...shared,arm:"original_features",kind:"native",component:"p",value:.5},
+    more,{...more,predictor:"other",value:.875},{...more,component:"other",value:.25}];
+});
+const pair=rs=>nativePairs(rs,tasks,"model")[0];
+assert.equal(pair(rows).change,.125);
+assert.equal(pair(rows.slice(1)).change,null);
+assert.equal(pair(rows.concat(rows[1])).change,null);
+assert.equal(pair(rows.filter((r,i)=>i!==1)).matched,1);
+assert.deepEqual(inputRows(rows,tasks,"p","model","x",true).map(r=>r.score),[.5]);
+""")
+
+
+def test_label_budget_holds_the_panel_fixed_and_retains_extreme_losses(run_js):
+    run_js("""
+const data=[128,256].flatMap(training_size=>["x","y","z"].flatMap(dataset=>{
+  const shared={dataset,predictor:"p",training_size,draws:5,baseline:.4,metric:"r2"};
+  return [{...shared,arm:"non_text_plus_both",component:"a",gain:.125},
+    {...shared,arm:"non_text_plus_both",component:"b",gain:.375},
+    {...shared,arm:"non_text_plus_supervised_probe",component:"e5_small_v2",gain:.2},
+    {...shared,arm:"non_text_plus_frozen_e5",component:"e",gain:dataset==="z"?-1e26:.05}];
+}));
+const series=(rs,stat="median")=>budgetSeries(rs,["x","y","z"],["p"],["a","b"],[128,256],"","e",stat);
+assert.equal(series(data)[0].answers,.25);
+assert.equal(series(data)[0].frozen,.05);
+assert.equal(series(data)[0].low.value,-1e26);
+assert(series(data,"mean")[0].frozen< -1e25);
+assert.deepEqual(series(data.slice(1)),[]);
+assert.deepEqual(series(data.concat(data[1])),[]);
+data[0].draws=4;
+assert.deepEqual(series(data),[]);
 """)

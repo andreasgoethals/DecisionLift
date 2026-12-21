@@ -369,6 +369,7 @@ A_SHIFT_COLOR = "#59636F"  # Joint - per-column shifts (one ink; the request mod
 A_MAP_FONT = 7  # Cell annotations at final print size (the 7 pt floor).
 A_DOT_SIZE = 11  # One model (or dataset) dot in Group A strip plots.
 A2_DIAGNOSTIC_COLORS = ("#245D83", "#636E79", "#0B7266")
+BEHAVIOUR_COLORS = {"A1": "#245D83", "A2": "#81509A"}
 ROW_BAND = "#F2F5F7"
 B6_WITHIN_SIZE = (WIDTH_FULL, 3.65)
 B6_RULE_SIZE = (WIDTH_FULL, 4.12)

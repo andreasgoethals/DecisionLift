@@ -90,3 +90,25 @@ def test_within_task_links_keep_raw_direction_and_require_the_fixed_model_roster
     assert [actual[k] for k in ("B1", "B2", "B3")] == pytest.approx([-1., -1., 1.])
     tables["site_per_dataset"] = tables["site_per_dataset"].iloc[:-1]
     assert benchmark.within_task_links(tables).empty
+
+
+def test_training_budget_uses_complete_draw_pairs_and_excludes_other_variants():
+    design = {"draws": {"128": 2}}
+    frame = pd.DataFrame([
+        ("p", "predictor", "non_text", "n128_draw0", .5),
+        ("p", "predictor", "non_text", "n128_draw1", .75),
+        ("dm", "decision", "non_text_plus_both", "n128_draw0", .8),
+        ("dm", "decision", "non_text_plus_both", "n128_draw1", .65),
+        ("dm", "decision", "non_text_plus_both", "n256_draw0", .99),
+        ("e", "embedder", "non_text_plus_frozen_e5", "joint/64+n128_draw0", .1),
+        ("e", "embedder", "non_text_plus_frozen_e5", "joint/64+n128_draw1", .2),
+    ], columns=["component", "kind", "arm", "variant", "value"]).assign(
+        evaluation="B5", dataset="test", status="ok", predictor="p", task_type="regression", metric="r2")
+    row, = site._label_budget(frame, design).to_dict("records")
+    assert row["component"] == "dm"
+    assert row["draws"] == 2 and row["training_size"] == 128
+    assert row["gain"] == pytest.approx(.1) and row["baseline"] == pytest.approx(.625)
+    assert site._label_budget(frame.drop(0), design).empty
+    assert site._label_budget(pd.concat([frame, frame.iloc[[2]]], ignore_index=True), design).empty
+    frame.loc[2, "predictor"] = "other"
+    assert site._label_budget(frame, design).empty

@@ -28,7 +28,7 @@ STATUS_LABELS = {
     "roster_gap": "decision models missing", "missing": "incomplete", "excluded": "not planned (by design)",
 }
 FAMILY_ORDER = ("no text", "decision", "decision+frozen", "frozen", "classifier", "TAR", "column refit",
-                "native")
+                "native", "native+decision")
 
 
 def _status_image(codes, palette):
@@ -294,13 +294,14 @@ def runtime_figure(fits):
         ax.set_xlabel("input columns (log)", fontsize=7)
     for ax in axes[:, 0]:
         ax.set_ylabel("fit seconds (log)", fontsize=7)
-    shown = [f for f in FAMILY_ORDER if f in set(fits.family)]
+    plotted = fits[fits.model_id.isin(predictors)]
+    shown = [f for f in FAMILY_ORDER if f in set(plotted.family)]
     fig.legend(handles=[Line2D([], [], linestyle="none", marker="o", markersize=4,
                                color=family_colors.get(f, style.P95_COLOR), label=f) for f in shown],
                loc="outside lower center", ncols=min(len(shown), 6), fontsize=7, frameon=False)
     return fig, "fit_runtime", (
         "Mean outer-fold fit wall time against the number of predictor input columns for every "
-        f"complete exported arm ({len(fits)} arms), one panel per predictor; colour is the arm family. "
+        f"complete exported arm ({len(plotted)} arms), one panel per predictor; colour is the arm family. "
         "Times below 0.01 s are drawn at 0.01 s. Extraction and PCA preparation are recorded "
         "separately and are not part of the fit time."
     )

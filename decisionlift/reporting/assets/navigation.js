@@ -1,7 +1,11 @@
 const pages={
-  behaviour:["Model behaviour",answers],gains:["Prediction gains",gains],
-  findings:["Findings",findings],ranking:["Leaderboard",ranking],compare:["Head to head",comparePage],
-  frontier:["Efficiency frontier",frontier],datasets:["Datasets",datasets]
+  findings:["Findings",findings,"What do we learn across the benchmark?"],
+  behaviour:["Model behaviour",answers,"A · Quality, confidence, robustness and similarity"],
+  gains:["Prediction gains",gains,"B · Changes by predictor, text representation and field"],
+  ranking:["Leaderboard",ranking,"Compare overall lift with behaviour and extraction time"],
+  compare:["Head to head",comparePage,"Compare two models on the same tasks"],
+  frontier:["Efficiency frontier",frontier,"Which models fit a time or cost budget?"],
+  datasets:["Datasets",datasets,"Explore targets, text fields and dataset sizes"]
 };
 const legacy={home:"findings",summary:"findings",synthesis:"findings",pareto:"frontier",catalogue:"datasets",comparison:"compare",
   duel:"compare",patterns:"behaviour",profiles:"behaviour",leaderboard:"ranking",predictors:"gains"};
@@ -14,7 +18,8 @@ function display(preserve=false){
   root.dataset.page=page;
   const top=scrollY,oldMin=root.style.minHeight;
   if(preserve)root.style.minHeight=root.offsetHeight+"px";
-  for(const entry of byId("nav").querySelectorAll("[data-page]")){
+  byId("current").textContent=pages[page][0];
+  for(const entry of byId("sections").children){
     if(entry.dataset.page===page)entry.setAttribute("aria-current","page");
     else entry.removeAttribute("aria-current");
   }
@@ -43,6 +48,7 @@ function setState(values){
 function goTo(id,values={}){
   page=id==="findings"&&values.section==="comparison"?"ranking":id;state=values;byId("mismatch").hidden=true;
   try{history.pushState(null,"",address());}catch{}
+  closeMenu();
   display();
   window.scrollTo(0,0);
 }
@@ -57,20 +63,31 @@ function readUrl(){
   mismatch.textContent="The link used a different snapshot. Showing current results with the default filters.";
   state={};
   if(!changed){
-    for(const k of ["q","focus","peer","subset","task","fields","sort","x","phase","data","units","measure","mode","predictor","family","method","detail","encoder","lens","section","view","marks","scale","rate","zoom","linkpred","linkdata","insight","over","outcome","fieldset"]){
+    for(const k of ["q","focus","peer","subset","task","fields","sort","x","phase","data","units","measure","mode","predictor","family","method","detail","encoder","lens","section","view","marks","scale","rate","zoom","linkpred","linkdata","insight","over","outcome","fieldset","spending","curve","stat","budgetdata","budgetmodel","budgetpredictor","budgetencoder"]){
       const value=values.get(k);if(value&&value.length<=180)state[k]=value;
     }
     if(values.has("asc"))state.asc=values.get("asc")==="true";
     if(id==="predictors")state.mode="paired";
   }
   if(page==="findings"&&state.section==="comparison")page="ranking";
+  closeMenu();
   display();
 }
-for(const [id,[name]] of Object.entries(pages)){
-  const study=id==="behaviour"||id==="gains";
-  const b=button(byId(study?"studies":"sections"),study?undefined:name,()=>goTo(id));
-  b.dataset.page=id;
-  if(study)studyTile(b,id,name);
+const browse=byId("browse");
+function closeMenu(){
+  if(browse.getAttribute("aria-expanded")!=="true")return;
+  browse.setAttribute("aria-expanded","false");
+  if(byId("nav").contains(document.activeElement))browse.focus({preventScroll:true});
+}
+browse.onclick=()=>browse.setAttribute("aria-expanded",browse.getAttribute("aria-expanded")!=="true");
+byId("nav").addEventListener("keydown",event=>{if(event.key==="Escape")closeMenu();});
+document.addEventListener("click",event=>{if(!byId("nav").contains(event.target))closeMenu();});
+for(const [id,[name,,description]] of Object.entries(pages)){
+  const b=button(byId("sections"),undefined,()=>goTo(id));
+  b.dataset.page=id;b.title=description;
+  if(id==="behaviour"||id==="gains")html("b",id==="behaviour"?"A":"B",b);
+  html("span",name,b);
+  html("small",description,b);
 }
 byId("version").textContent="v"+D.suite_version;
 byId("how").onclick=byId("guide").onclick=()=>byId("guide-panel").showModal();

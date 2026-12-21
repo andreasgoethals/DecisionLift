@@ -3,8 +3,8 @@ function rankAgreementPanel(){
   const data=D.within_task_links||[];
   if(!data.length)return;
   const card=node(root,"card association-card");
-  const head=heading(card,"Linking A and B   /   Exploratory","Do better answers make better features?",
-    "Within each dataset and predictor, we rank "+data[0].models+" models twice. We compare the ranking on each behaviour with the ranking by added predictive value.");
+  const head=heading(card,"Linking A and B   /   Exploratory","Can answer behaviour identify useful features?",
+    "Within each dataset and predictor, we rank "+data[0].models+" models by each behaviour and by the gain from their features. The closer the correlation is to +1, the more those rankings agree.");
   const filter=node(card,"controls");
   const choices=distinct(data.map(r=>r.predictor));
   const predictor=loadLabel("linkpred",choices,"all");
@@ -17,10 +17,13 @@ function rankAgreementPanel(){
   const rows=node(card,"association-grid");
   const grid=node(rows,"link-table");
   const hdr=node(grid,"link-band band-head");
-  for(const name of ["Measure · tasks","Structured","With generic E5","With fine-tuned E5"])html("span",name,hdr);
+  for(const name of ["Measure · datasets","B1 · Structured","B2 · Generic E5","B3 · Fine-tuned E5"])html("span",name,hdr);
+  let group;
   for(const axis of [...groups.A1.keys,...groups.A2.keys]){
     const ms=subset.filter(p=>p.axis===axis);
     if(!ms.length)continue;
+    const label=groups.A1.keys.includes(axis)?"Requires known outcomes":"Can be measured without outcomes";
+    if(group!==label){html("div",label,grid,"link-label");group=label;}
     const ids=distinct(ms.map(p=>p.dataset));
     const band=button(grid,undefined,()=>goTo("behaviour",{phase:groups.A1.keys.includes(axis)?"A1":"A2",
       measure:axis,detail:"measure",data:dataset==="all"?"":dataset}),"link-band");
@@ -42,42 +45,33 @@ function rankAgreementPanel(){
   const sensitivity=subset.filter(p=>p.axis==="stability");
   const shift=mean(distinct(sensitivity.map(p=>p.dataset)).map(d=>mean(sensitivity.filter(p=>p.dataset===d).map(p=>p.B3))));
   if(matched.every(v=>finite(v)&&v>.5)&&finite(shift)&&Math.abs(shift)<.2){
-    html("h3","Outcome ranking stands out",read);
-    html("p","With fine-tuned embeddings, the correlations for separating or ordering outcomes range from "+delta(Math.min(...matched),2)+" to "+delta(Math.max(...matched),2)+". For rewording sensitivity the correlation is "+delta(shift,2)+".",read);
+    html("h3","Which signals need labels?",read);
+    html("p","With fine-tuned embeddings, the correlations for separating or ordering outcomes range from "+delta(Math.min(...matched),2)+" to "+delta(Math.max(...matched),2)+". Those checks need labels. Rewording sensitivity can be measured without labels, but its correlation here is only "+delta(shift,2)+".",read);
   }else html("h3","How to read the ranks",read);
-  html("p","Positive · Larger values go with larger gains. For AUC, this means better discrimination tends to help.",read,"positive-link");
-  html("p","Negative · Smaller values go with larger gains. For error and sensitivity, this favours more reliable answers.",read,"negative-link");
-  html("p","Near zero · The rankings have little agreement. Click a measure to inspect it in Group A.",read);
-  html("small","Mean Spearman ρ, from −1 to +1. We average predictors first, then tasks with complete model scores. Discrimination and calibration require outcomes. These patterns alone cannot tell us which model to choose in advance.",card);
+  html("p","Positive values pair higher measurements with larger gains. For AUC, higher means better discrimination.",read,"positive-link");
+  html("p","Negative values pair lower measurements with larger gains. This can favour lower calibration error or sensitivity.",read,"negative-link");
+  html("p","Near zero means little agreement. Choose a row to inspect the measure in Group A.",read);
+  html("small","Each cell is mean Spearman ρ. We average over predictors first, then over datasets with complete scores for that measure. Dataset counts vary by row. These associations do not validate a rule for choosing models in advance.",card);
 }
 
-// The two destinations use the same probabilities. The line art is decorative.
-function studyTile(b,id,name){
-  const first=id==="behaviour";
-  html("span",first?"A":"B",b,"group-id");
-  const desc=html("span",undefined,b,"study-name");
-  html("b",name,desc);
-  html("span",first?"Quality, robustness and similarity":"Value beyond text embeddings",desc);
-  const figure=el("svg",{viewBox:"0 0 270 106",preserveAspectRatio:"xMaxYMid slice",class:"filaments","aria-hidden":"true"},b);
-  for(let i=0;i<22;i++){
-    const u=i/21;
-    const d=first?
-      "M -10 "+(65+u*50)+" C 95 "+(156-u*185)+" 114 "+(18+u*151)+" 227 "+(64-u*33)+" S 265 20 294 -12":
-      "M -10 "+(99-u*37)+" C 100 "+(33+u*142)+" 138 "+(138-u*158)+" 217 "+(55+u*12)+" S 274 42 310 -27";
-    el("path",{d,fill:"none",stroke:"currentColor","stroke-width":i%5===0?1.2:.75,opacity:.26+.42*u},figure);
+// The diagram is decorative. All quantity and colour encodings live in the charts below.
+function banner(tag,title,message){
+  const outer=node(root,"mast "+page);
+  const copy=node(outer,"mast-copy");
+  html("div",tag,copy,"kicker");
+  html("h1",title,copy);
+  html("p",message,copy);
+  const figure=el("svg",{viewBox:"0 0 360 128",preserveAspectRatio:"xMaxYMid slice",class:"filaments","aria-hidden":"true"},outer);
+  for(let i=0;i<20;i++){
+    const u=i/19;
+    const d="M -5 "+(106-56*u)+" C 120 "+(38+168*u)+" 122 "+(151-163*u)+" 236 "+(83-u*18)+" S 336 4 390 -16";
+    el("path",{d,fill:"none",stroke:"currentColor","stroke-width":i%5===0?1:.7,opacity:.18+.45*u},figure);
     if(i%3===0){
-      const dot=el("path",{d,fill:"none",class:"pulse",stroke:"currentColor","stroke-width":3,
+      const dot=el("path",{d,fill:"none",class:"pulse",stroke:"currentColor","stroke-width":2.5,
         "stroke-dasharray":"1 670","stroke-linecap":"round"},figure);
       dot.style.animationDelay=-i*.73+"s";
     }
   }
-  html("i","↗",b).setAttribute("aria-hidden","true");
-}
-function banner(tag,title,message){
-  const outer=node(root,"mast "+page);
-  const copy=node(outer,"mast-copy");
-  html("h1",title,copy);
-  html("p",message,copy);
   return outer;
 }
 function scopeLinks(box){

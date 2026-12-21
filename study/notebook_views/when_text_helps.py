@@ -191,6 +191,7 @@ def column_refits(table, *, name, what):
         return
     fig, axes = plt.subplots(len(rows), 1, squeeze=False, figsize=(style.WIDTH_FULL, style.MAX_HEIGHT),
                              layout="constrained", height_ratios=[len(r) for r in rows.values()])
+    fig.get_layout_engine().set(rect=(0, 0, .978, 1))
     for i, (family, order) in enumerate(rows.items()):
         ax = axes[i, 0]
         shade_rows(ax, len(order))
@@ -201,27 +202,47 @@ def column_refits(table, *, name, what):
             if group.empty:
                 continue
             best = group.iloc[-1]
+            leaders = group[group.value.eq(best.value)]
             field = str(best["field"]) if "field" in best and isinstance(best["field"], str) else (
                 f"field {int(best['text_column']) + 1}")
-            fields[dataset] = f"{names[dataset]}   ·   {field.replace('_', ' ')}"
-            other = group.iloc[:-1]
+            field = field.replace("_", " ") if len(leaders) == 1 else f"{len(leaders)} tied"
+            fields[dataset] = f"{names[dataset]}   ·   {field}"
+            other = group[group.value.lt(best.value)]
             ax.scatter(other.value, np.full(len(other), j), s=12, color=style.NON_TEXT_COLOR,
                        edgecolor="white", linewidths=.4, zorder=2)
             ax.scatter(best.value, j, s=20, color=_gain_color(best.value), marker="D", edgecolor="white",
                        linewidths=.45, zorder=3)
             _side_value(ax, j, best.value)
+            if "leading_predictors" in group:
+                count = f"{best.leading_predictors}/{best.compared_predictors}" if len(leaders) == 1 else "—"
+                ax.text(1.15, j, count, transform=ax.get_yaxis_transform(), va="center", ha="left",
+                        fontsize=7.2, color=style.PREDICTOR_INK)
         _dataset_labels(ax, order, fields)
-        ax.set_title(f"{family.title()}   ·   {TASK_UNITS[family]} lost when a field is removed", fontsize=8.2, loc="left")
+        ax.set_title(f"{family.title()}   ·   {TASK_UNITS[family]} lost without the field", fontsize=8.2, loc="left")
+        if "leading_predictors" in table:
+            for x, label in ((1.025, "Drop"), (1.15, "First")):
+                ax.text(x, 1.035, label, fontsize=7.2, weight="semibold", transform=ax.transAxes)
         layout.light_grid(ax)
     yield fig, name, (
         f"{what}. Each mark compares separate answers from all fields with a refit that omits one "
         f"field's probabilities. The availability flag stays in both fits. For each of {len(ids)} datasets "
         "the diamond and label identify the field with the largest observed drop and grey dots mark "
-        "the other fields. Drops are medians over decision models and then predictors. A field's "
+        "the other fields. Drops are medians over decision models and then predictors. The last column "
+        "counts predictors for which the named field has the largest positive drop without a tie. A field's "
         "contribution depends on the other fields retained.")
 
 
-def cohort_benefits(table, *, name, what):
+def describe_columns(columns):
+    """Distinguish a consistent leading field from a large pooled drop."""
+    valid = columns.loc[columns.compared_predictors.eq(len(PREDICTORS))]
+    complete = valid.groupby("dataset_id").leading_predictors.max()
+    if not complete.empty:
+        reading(f"All {len(PREDICTORS)} predictors identified the same field as the largest positive "
+                f"contributor on **{complete.eq(len(PREDICTORS)).sum()} of {len(complete)}** multi-field datasets. "
+                "A large drop measures dependence on that field when the others remain available.")
+
+
+def cohort_benefits(table, *, name, what, extremes=None):
     """Prioritise signals available before making a decision request.
 
     Confidence in answers and consensus need the very calls a policy might skip.
@@ -238,12 +259,12 @@ def cohort_benefits(table, *, name, what):
         data = initial[(initial.task_family == family) & (initial.axis == axis) &
                        (initial.cohort != "missing") & initial.mean_benefit.notna()].sort_values("cohort")
         if not data.empty:
-            panels.append((family, title, loss, data))
+            panels.append((family, axis, title, loss, data))
     if not panels:
         return
     fig, axes = plt.subplots(1, len(panels), squeeze=False, figsize=(style.WIDTH_FULL, 2.85),
                              layout="constrained")
-    for j, (family, title, loss, data) in enumerate(panels):
+    for j, (family, axis, title, loss, data) in enumerate(panels):
         ax = axes[0, j]
         x = np.arange(len(data))
         _zero(ax, "y")
@@ -260,16 +281,23 @@ def cohort_benefits(table, *, name, what):
         ax.tick_params(labelsize=7.1, length=0)
         ax.set_ylabel(f"{loss} reduction", fontsize=7.3)
         ax.set_title(f"{family.title()}\n{title}", loc="left", fontsize=8.2)
+        if extremes is not None and not extremes.empty:
+            pairs = extremes.loc[extremes.task_family.eq(family) & extremes.axis.eq(axis), "high_minus_low"]
+            if len(pairs):
+                ax.set_xlabel(f"High helps more in {pairs.gt(0).sum()} of {len(pairs)} pairs",
+                              fontsize=7.2, labelpad=5, fontweight="semibold")
         layout.light_grid(ax, axis="y")
     yield fig, name, (
         f"{what}. Each dot shows the reduction in held-out loss after adding both decision views. "
         "Positive values indicate improvement. Dots average eligible datasets and predictors and "
         "lines show the predictor range. Groups use text length or classification uncertainty "
         "available before extraction. Counts in parentheses give contributing datasets. Group "
-        "composition can differ. Regression error is scaled by the training target variance.")
+        "composition can differ. The high versus low count compares the two outer bands only when "
+        "both are observed for the same dataset and predictor. Regression error is scaled by the "
+        "training target variance.")
 
 
-def describe_pilot(predictions):
+def describe_pilot(predictions, reference=None):
     """A rule that always says yes cannot demonstrate a saving in calls."""
     pilot = predictions.loc[predictions.input_set.eq("pilot")].dropna(subset=["actual", "predicted"])
     if pilot.empty:
@@ -280,6 +308,11 @@ def describe_pilot(predictions):
             f"dataset and predictor comparisons. The measured gain was positive in **{helpful.sum()}**.")
     if use.all():
         text += " It made the same choices as always using the answers, so it would have skipped no datasets."
+    if reference is not None and not reference.empty:
+        errors = reference.groupby("model_id")[["pilot_error", "mean_error"]].mean()
+        text += (f" Using the pilot instead of predicting the mean gain on the other datasets reduced "
+                 f"mean absolute error for **{errors.pilot_error.lt(errors.mean_error).sum()} "
+                 f"of {len(errors)}** predictors.")
     reading(text)
 
 
@@ -294,8 +327,8 @@ def lodo(predictions, summary, *, name, what):
     sets = [s for s in INPUT_SETS if s in set(predictions.input_set)]
     if set(predictions.input_set) != set(sets) or set(predictions.model_id) - set(PREDICTORS):
         raise ValueError("Register new B6 rule inputs and predictors before plotting")
-    short = {"pre_extraction": "Length only", "pilot": "+ Pilot",
-             "label_free": "+ Agreement", "post_extraction": "+ All rows"}
+    short = {"pre_extraction": "Length only", "pilot": "+ 200-row pilot",
+             "label_free": "+ Agreement", "post_extraction": "+ Full redundancy"}
     has_regret = summary is not None and "regret" in summary and summary.regret.notna().any()
     has_rho = has_regret and "spearman_rho" in summary
     width, height = style.B6_RULE_SIZE
