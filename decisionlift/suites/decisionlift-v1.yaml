@@ -36,15 +36,28 @@ datasets:
   - REG_TEXT_VANCOUVER_SALARIES
   - REG_TEXT_VIDEO_GAMES_SALES
 
-# Headline utility (decisionlift/results/headline.py). Declared before any Group B result
-# was reviewed. The secondary relative scale is display-only, on a fixed comparison roster.
+# The installed reader does not need the research checkout. Tests match these
+# reporting grids to the archived and current study designs.
+label_budget:
+  main_max: 2048
+  draws:
+    1: &initial {128: 5, 256: 5, 512: 5, 1024: 3, 2048: 3, 4096: 1, 8192: 1, 16384: 1}
+    2: {<<: *initial, 32: 10, 64: 10}
+  extended:
+    min_training_rows: 16384
+    datasets: [BIN_TEXT_JIGSAW_TOXICITY, MUL_TEXT_US_ACCIDENTS, REG_TEXT_MERCARI_MARKETPLACE,
+               BIN_TEXT_KICKSTARTER_FUNDING, MUL_TEXT_WINE_REVIEW, REG_TEXT_VANCOUVER_SALARIES,
+               REG_TEXT_SCIMAGOJR_IMPACT]
+
+# Headline utility (decisionlift/results/headline.py). The 0.02 cutoff was
+# removed after inspection. The secondary relative scale depends on the roster.
 headline:
   status: confirmed
   evaluation: B1
   # Paired gain of a decision model's features on the SAME predictor: (S_arm - S_base) /
   # (1 - S_base) on five-fold means of the task's headline metric (ROC-AUC, macro one-vs-rest
   # ROC-AUC, R²). The baseline keeps the identical text-availability flags, without decisions.
-  # A baseline with less than 0.02 headroom keeps its raw gain only.
+  # Every positive gap counts. A perfect baseline keeps its raw gain only.
   baseline_arm: non_text
   decision_arm: non_text_plus_both
   # Use the same prespecified structured predictors for every decision model.
@@ -134,7 +147,10 @@ cost:
 # wheel does not ship; verification falls back to these values only when that configuration is
 # absent. tests/test_packaging.py keeps them equal to the checkout.
 release_identities:
-  evaluation_versions: {A0: 1, B0: 1, A1: 1, A2: 1, A3: 1, B1: 1, B2: 1, B3: 1, B4: 1, B5: 1, B6: 1}
+  evaluation_versions: {A0: 1, B0: 1, A1: 1, A2: 1, A3: 1, B1: 1, B2: 1, B3: 1, B4: 1, B5: 2, B6: 1}
+  # digest of the 414 B5 relative paths and file SHA-256s in the original release
+  archived_record_inventories:
+    B5.v1: f23beaab3721884aef58e57b3fe3af24670471224e5387652b97320e6e156763
   component_revisions:
     e5_small_v2_tar: 1c3362494b72c79f0c11fb11bb2379dd607bb71b5b91b13baed0c1a48a570fbc
     catboost: 2f4c9adad97e463fe42a5ece644c4300af6a79eed4159d3508c50c3cf9b7a490

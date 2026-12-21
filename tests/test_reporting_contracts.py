@@ -45,7 +45,7 @@ def test_b6_requires_finite_folds_planned_draws_and_the_declared_dataset_cohort(
     clean = folds(draws=5)
     head = group_b.headline(clean)
     result = data_efficiency.size_gains(head)
-    assert pd.isna(result.headroom_share.item())  # the 0.0005 headroom is below the 0.02 floor
+    assert result.headroom_share.item() == pytest.approx(.5)  # 0.00025 of a positive 0.0005 gap
     assert result.raw_gain.item() == pytest.approx(0.00025)
     assert result.draws.item() == 5
     bad = head.copy()
@@ -200,7 +200,8 @@ def test_fixed_paid_extension_has_its_own_archive_and_never_changes_by_measured_
     assert comparison_report.report_config()["comparison"]["providers"] == open_models
     for cohort in ("open_weight", "all"):
         record = benchmark_export.cohort_record(cohort)
-        result = {"status": "compared", **record, "results": pd.DataFrame({"test": ["a"]}),
+        result = {"status": "compared", **record, "headroom_rule": learner_scores.HEADROOM_RULE,
+                  "results": pd.DataFrame({"test": ["a"]}),
                   "forest": pd.DataFrame({"n": [18]})}
         target = tmp_path / (benchmark_export.cohort_key(cohort) + ".zip")
         learner_scores.publish_confirmatory(result, target=target,
@@ -228,14 +229,16 @@ def test_primary_archive_preserves_analysis_time_versions_after_a_registered_pin
     candidates["candidates"]["jev"]["version"] = "99.0"
     new = benchmark_export.cohort_record("with_jev")
     plan = {"contrasts": [{"group": "fixture"}], "framework": {}}
-    result = {"status": "compared", "results": pd.DataFrame({"stat": [0.0]}), "forest": pd.DataFrame({"effect": [0.0]})}
+    result = {"status": "compared", "headroom_rule": learner_scores.HEADROOM_RULE,
+              "results": pd.DataFrame({"stat": [0.0]}), "forest": pd.DataFrame({"effect": [0.0]})}
     archives = []
     for record in (old, new):
         archive = learner_scores.publish_confirmatory({**result, **record}, analysis=plan)
         _, meta = study_export.read_export(archive, schema="jevpfn.confirmatory_family.v1", tables=("results", "forest"))
         assert meta["decision_model_versions"] == record["decision_model_versions"]
         assert meta["roster_sha256"] == record["roster_sha256"]
-        assert archive.name == f"with_jev-{record['roster_sha256'][:16]}.zip"
+        assert meta["headroom_rule"] == learner_scores.HEADROOM_RULE
+        assert archive.name == f"with_jev-{record['roster_sha256'][:16]}-{learner_scores.HEADROOM_RULE}.zip"
         archives.append(archive)
     assert archives[0] != archives[1] and all(a.is_file() for a in archives)
     with pytest.raises(ValueError, match="recorded ordered cohort"):
@@ -369,7 +372,8 @@ def test_paid_comparisons_include_saved_controls_without_planning_new_control_fi
     from decisionlift.evaluations.common.campaign import benchmark_plan
 
     pending_fits = benchmark_plan(cohort="paid")
-    assert len(pending_fits) == 2268 + 3 * 18 and {arm["provider"] for arm in pending_fits} == {"jev"}
+    # B5 adds 20 draws per dataset and predictor at the two new training sizes.
+    assert len(pending_fits) == 2268 + 20 * 18 * 4 + 3 * 18 and {arm["provider"] for arm in pending_fits} == {"jev"}
     design = learner_scores.planned_design("paid")
     plan = design.plan
     assert design.roster == ("jev",) and len(design.datasets) == 18
@@ -426,6 +430,11 @@ def test_pooled_inference_cli_reads_verified_exports_without_the_raw_fold_store(
     monkeypatch.setattr(sys, "argv", ["results", "--infer", "--cohort", "all"])
     results.main()
     assert calls == [(12, "all")] and "family_tests" in capsys.readouterr().out
+    saved = []
+    monkeypatch.setattr(learner_scores, "publish_confirmatory", lambda result, **kw: saved.append(result))
+    monkeypatch.setattr(sys, "argv", ["results", "--infer", "--save", "--cohort", "all"])
+    results.main()
+    assert len(saved) == 1 and calls[-1] == (12, "all")
 
 
 def test_all_paper_contrasts_run_with_identical_procedure_before_and_after_paid_extension(tmp_path):

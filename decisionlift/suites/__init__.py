@@ -43,6 +43,19 @@ class Suite:
         return (self.cohorts.get("record_keys") or {}).get(name, name)
     #: Where the published result bundle lives (`{"dataset": "<owner>/<name>"}`; `decisionlift fetch`).
     hub: dict = field(default_factory=dict, compare=False)
+    label_budget: dict = field(default_factory=dict, compare=False)
+
+    def budget_plan(self, version: int) -> dict:
+        """The portable reporting contract for a single B5 release."""
+        if not self.label_budget:
+            return {}
+        draws = self.label_budget["draws"][int(version)]
+        sizes = sorted(map(int, draws))
+        extended = self.label_budget["extended"]
+        return {"version": int(version), "draws": {str(k): v for k, v in draws.items()},
+                "curves": {"main": {"datasets": "all_selected",
+                                    "sizes": [n for n in sizes if n <= self.label_budget["main_max"]]},
+                           "extended": {**extended, "sizes": sizes}}}
 
 
 def cohort_key(name: str | None = None, suite: str = DEFAULT) -> str:
@@ -81,7 +94,7 @@ def load(name: str = DEFAULT) -> Suite:
                   evaluations=tuple(str(e) for e in raw["evaluations"]),
                   datasets=tuple(raw["datasets"]), headline=dict(raw.get("headline") or {}),
                   behaviour=dict(raw.get("behaviour") or {}), cost=dict(raw.get("cost") or {}),
-                  hub=dict(raw.get("hub") or {}))
+                  hub=dict(raw.get("hub") or {}), label_budget=dict(raw.get("label_budget") or {}))
     known_evaluations = registry.evaluations()
     unknown = [e for e in (*suite.gates, *suite.evaluations) if e not in known_evaluations]
     if unknown:

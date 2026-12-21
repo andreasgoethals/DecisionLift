@@ -288,7 +288,7 @@
   }
  ],
  "headline": {
-  "mean_kendall_tau": 0.9083333333333332,
+  "mean_kendall_tau": 0.9166666666666666,
   "status": "confirmed",
   "strong_predictor_rule": "fixed",
   "strong_predictors": [
@@ -297,6 +297,54 @@
    "causilo_1_5",
    "tabpfn_3_5"
   ]
+ },
+ "headroom_rule": "positive_gap_v2",
+ "label_budget": {
+  "curves": {
+   "extended": {
+    "datasets": [
+     "BIN_TEXT_JIGSAW_TOXICITY",
+     "MUL_TEXT_US_ACCIDENTS",
+     "REG_TEXT_MERCARI_MARKETPLACE",
+     "BIN_TEXT_KICKSTARTER_FUNDING",
+     "MUL_TEXT_WINE_REVIEW",
+     "REG_TEXT_VANCOUVER_SALARIES",
+     "REG_TEXT_SCIMAGOJR_IMPACT"
+    ],
+    "min_training_rows": 16384,
+    "sizes": [
+     128,
+     256,
+     512,
+     1024,
+     2048,
+     4096,
+     8192,
+     16384
+    ]
+   },
+   "main": {
+    "datasets": "all_selected",
+    "sizes": [
+     128,
+     256,
+     512,
+     1024,
+     2048
+    ]
+   }
+  },
+  "draws": {
+   "1024": 3,
+   "128": 5,
+   "16384": 1,
+   "2048": 3,
+   "256": 5,
+   "4096": 1,
+   "512": 5,
+   "8192": 1
+  },
+  "version": 1
  },
  "metrics": {
   "binary_classification": "roc_auc",

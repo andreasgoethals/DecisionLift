@@ -2,7 +2,8 @@
 
 `python -m study.paired_summary [--save] [--infer --cohort COHORT]`: aggregates the
 complete, checksummed CV arms (`decisionlift.evaluations.common.results`) and, with `--infer`, runs the
-pre-registered confirmatory family of `config/general/4_synthesis/analysis.yaml`.
+declared comparisons of `config/general/4_synthesis/analysis.yaml` under the amended gap
+rule. Pooled inference uses the compact study exports alone, including with `--save`.
 """
 
 import argparse
@@ -17,7 +18,7 @@ def main():
     parser.add_argument("--save", action="store_true")
     parser.add_argument("--cohort", metavar="COHORT")
     parser.add_argument(
-        "--infer", action="store_true", help="Requires the approved pre-results analysis plan"
+        "--infer", action="store_true", help="Reanalyse the approved comparisons using all positive gaps"
     )
     args = parser.parse_args()
     reports = None
@@ -42,7 +43,9 @@ def main():
             reports = collect()
             inference = confirmatory_tests(dataset_differences(reports[3]), plan)
         print(inference.to_string(index=False))
-        if not args.save:
+        if reports is None or not args.save:
+            # The pooled archive already contains the tables and their source fingerprints.
+            # Do not require raw per-fold files or replace historical paired summaries.
             return
     report, folds, summary, paired = reports if reports is not None else collect()
     if args.save and not folds.empty:

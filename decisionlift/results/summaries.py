@@ -318,6 +318,7 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
     """Every summary table of one suite (a loaded `decisionlift.suites.Suite`), in memory."""
     suite_name = suite.name
     from decisionlift.results.schema import ScoreRecord
+    from decisionlift.results.scoring import check_b5_record
 
     items, hashes = [], {}
     for path in store.record_files(suite_name, root):
@@ -328,6 +329,8 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
         items.append((path, record))
         hashes[path] = hashlib.sha256(data).hexdigest()
     records = [r for _, r in items]
+    if len({r.evaluation_version for r in records if r.evaluation == "B5"}) > 1:
+        raise ValueError("Cannot collect a mixture of archived and revised B5 records")
     for record in records:
         if record.suite != suite_name:
             raise ValueError(f"A {record.suite} record is stored under suite {suite_name}")
@@ -335,6 +338,8 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
     from decisionlift.core.registry import evaluations as registry_evaluations
     catalogue = datasets()
     task_types = {name: d.meta.task_type for name, d in catalogue.items()}
+    for record in records:
+        check_b5_record(record, task_types.get(record.dataset.name))
     attributions = [{"id": name, "name": catalogue[name].meta.display_name, "source": catalogue[name].meta.source,
                      "revision": catalogue[name].meta.revision, "licence": catalogue[name].meta.licence,
                      "licence_source": getattr(catalogue[name].meta, "licence_source", None)}
@@ -416,6 +421,12 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
                "headline": {k: context[k] for k in ("status", "strong_predictors", "strong_predictor_rule",
                                                      "mean_kendall_tau")},
                "cost_metric": cost_metric, "metrics": HEADLINE_METRICS}
+    from decisionlift.results.metrics import HEADROOM_RULE
+
+    sources["headroom_rule"] = HEADROOM_RULE
+    budget = next((r.evaluation_version for r in records if r.evaluation == "B5"), None)
+    if budget is not None and suite.label_budget:
+        sources["label_budget"] = suite.budget_plan(budget)
     observations = site_per_dataset(per_dataset, context["gains"], context["strong_predictors"],
                                     suite.behaviour, dataset_types=suite_types)
     if suite.behaviour.get("reporting"):

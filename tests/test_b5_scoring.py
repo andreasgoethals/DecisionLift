@@ -1,0 +1,173 @@
+"""Reproduce the original and revised B5 scores from the same immutable prediction tree."""
+
+import json
+from dataclasses import replace
+
+import pandas as pd
+import pytest
+
+from decisionlift import suites
+from decisionlift.core import registry
+from decisionlift.core.utils.serialization import digest
+from decisionlift.reporting import site
+from decisionlift.results import ScoreRecord, artifacts, fetch, scoring, summaries, verification
+
+DATASET = "REG_TEXT_BOOK_READABILITY"
+COMPONENT = "e5_small_v2"
+ARM = "non_text_plus_frozen_e5"
+
+
+@pytest.fixture
+def panel(tmp_path):
+    root = tmp_path / "predictions"
+    ids = [f"csv:{i}" for i in range(4)]
+    labels = pd.Series([1., 2., 3., 4.], index=ids)
+    labels.attrs.update(task_type="regression", class_order=[])
+    folds = {0: set(ids[:2]), 1: set(ids[2:])}
+    revision = registry.component_revisions()[COMPONENT]
+    data_revision = registry.dataset(DATASET).meta.revision
+
+    def publish(model, sample, version, *, packed=False, only=None, seconds=1):
+        for fold, held in folds.items():
+            if only is not None and fold != only:
+                continue
+            test = sorted(held)
+            frame = pd.DataFrame({"row_id": test, "prediction": labels.loc[test].tolist()})
+            extra = dict(evaluation_version=version, component_revision=revision, dataset_revision=data_revision,
+                         execution={"cpu_seconds": seconds, "producer_dirty": False})
+            artifacts.write_predictions(root, frame, evaluation="B5", component=COMPONENT, component_kind="embedder",
+                                        dataset=DATASET, arm=ARM, predictor=model, fold=fold, task_type="regression",
+                                        variant=f"per_column/32+{sample}", extra=extra, packed=packed)
+
+    def score(version=2):
+        record, = scoring.score_artifacts(
+            root, suite=suites.DEFAULT, evaluation="B5", evaluation_version=version,
+            revisions={COMPONENT: revision}, dataset_revisions={DATASET: data_revision},
+            labels=lambda _: labels, test_folds=lambda _: folds, commit="1" * 40, dirty=False)
+        return ScoreRecord.from_dict(record.to_dict())
+
+    def replay(record):
+        return scoring.recompute(record, root, labels=lambda _: labels, test_folds=lambda _: folds)
+
+    return publish, score, replay
+
+
+@pytest.mark.parametrize("packed", [False, True])
+def test_reused_fits_ridge_and_archived_ols_replay_independently(panel, packed):
+    publish, score, replay = panel
+    publish("linear", "n128_draw0", 1, seconds=100, packed=packed)
+    publish("catboost", "n128_draw0", 1, packed=packed)
+    archive = score(1)
+    assert all("fit_version" not in f for c in archive.configurations for f in c.per_fold)
+    with pytest.raises(ValueError, match="missing B5 ridge replacement"):
+        score()
+    publish("linear", "n128_draw0+ridge_v2", 2, only=0, packed=packed)
+    with pytest.raises(ValueError, match="every prescribed outer fold"):
+        score()
+    publish("linear", "n128_draw0+ridge_v2", 2, only=1, packed=packed)
+    publish("linear", "n32_draw9+ridge_v2", 2, packed=packed)
+    publish("catboost", "n64_draw8", 2, packed=packed)
+    current = score()
+    assert current.evaluation_version == current.provenance.versions["B5"] == 2
+    assert current.cost.cpu_seconds == 8
+    assert {(c.predictor, c.feature_set, f["fit_version"]) for c in current.configurations for f in c.per_fold} == {
+        ("catboost", "per_column/32+n128_draw0", 1), ("catboost", "per_column/32+n64_draw8", 2),
+        ("linear", "per_column/32+n128_draw0+ridge_v2", 2), ("linear", "per_column/32+n32_draw9+ridge_v2", 2)}
+    previous = {f["artifact"] for c in archive.configurations if c.predictor == "linear" for f in c.per_fold}
+    assert not previous.intersection(current.provenance.artifact_checksums)
+    assert not replay(current) and not replay(archive)
+    assert score(1).to_dict() == archive.to_dict()
+    relabelled = replace(archive, evaluation_version=2, provenance=current.provenance)
+    assert replay(relabelled)
+    current.configurations[0].per_fold[0]["fit_version"] = 99
+    assert "fit_version" in replay(current)[0]
+
+
+@pytest.mark.parametrize("model,variant,version", [
+    ("catboost", "n128_draw0", 2), ("catboost", "n32_draw0", 1), ("linear", "n128_draw0", 2),
+    ("linear", "n32_draw0", 1), ("linear", "n128_draw0+ridge_v2", 1),
+    ("catboost", "n32_draw9+ridge_v2", 2), ("catboost", "n128_draw0", True),
+    ("linear", "n32_draw10+ridge_v2", 2), ("catboost", "n96_draw0", 1), ("catboost", "n128_draw5", 1),
+])
+def test_b5_does_not_accept_an_arbitrary_mix_of_producer_versions(panel, model, variant, version):
+    publish, score, _ = panel
+    publish(model, variant, version)
+    with pytest.raises(ValueError, match="version|B5"):
+        score()
+
+
+def test_b5_classifier_linear_and_other_evaluations_keep_their_own_versions():
+    meta = dict(evaluation="B5", evaluation_version=1, task_type="binary_classification", predictor="linear",
+                component_revision="A", dataset_revision="B", arm="non_text", variant="n512_draw4")
+    scoring._check_revisions(meta, "A", "B", 2)
+    for changed in ({"evaluation": "B1"}, {"dataset_revision": "C"}, {"component_revision": "D"},
+                    {"variant": "n512_draw4+ridge_v2"}, {"variant": "n64_draw0"}):
+        with pytest.raises(ValueError):
+            scoring._check_revisions({**meta, **changed}, "A", "B", 2)
+
+
+def test_only_the_installed_archive_inventory_can_exempt_a_stale_release(tmp_path, panel, monkeypatch):
+    publish, score, _ = panel
+    publish("catboost", "n512_draw0", 1)
+    old = score(1)
+    suite = suites.load()
+    path = old.write(tmp_path)
+
+    def verify():
+        return verification.verify_records(tmp_path, suite, COMPONENT, None, records_only=True)[1]
+
+    assert verify() == 1
+    documents = registry.suite_documents()
+    inventory = {path.relative_to(tmp_path / suite.name).as_posix(): artifacts.sha256_file(path)}
+    documents[suite.name]["release_identities"]["archived_record_inventories"]["B5.v1"] = digest(inventory)
+    monkeypatch.setattr(registry, "suite_documents", lambda *args: documents)
+    assert verify() == 0
+    assert verification.verify_submission(old, suite, tmp_path)
+    path.write_bytes(path.read_bytes() + b" ")
+    assert verify() == 1
+    old.write(tmp_path)
+    fresh = replace(score(), dataset=replace(old.dataset, name="REG_TEXT_VIDEO_GAMES_SALES"))
+    second = fresh.write(tmp_path)
+    assert verify() >= 1
+    with pytest.raises(ValueError, match="mixture"):
+        summaries.build(suite, tmp_path)
+    inventory[second.relative_to(tmp_path / suite.name).as_posix()] = artifacts.sha256_file(second)
+    folder = tmp_path / suite.name / "summaries"
+    folder.mkdir()
+    (folder / "sources.json").write_text(json.dumps(dict(suite=suite.name, suite_version=suite.version, records=2,
+                                                        record_sha256=inventory)))
+    artifacts.write_manifest(folder)
+    bundle = fetch.stage(suite.name, tmp_path, tmp_path / "bundle")
+    assert any("mixes" in p for p in fetch.bundle_problems(bundle, artifacts=False, suite=suite))
+
+
+def test_label_budget_supports_both_releases_without_cross_estimator_pairs():
+    design = {"draws": {32: 1, 128: 1}}
+    old = pd.DataFrame([
+        ("linear", "predictor", "non_text", "n128_draw0", .1),
+        ("dm", "decision", "non_text_plus_both", "n128_draw0", .9),
+        ("e", "embedder", ARM, "per_column/32+n128_draw0", .5),
+        ("e", "embedder", "non_text_plus_supervised_probe", "probe_per_column+n128_draw0", .4),
+    ], columns=["component", "kind", "arm", "variant", "value"]).assign(
+        evaluation="B5", dataset="test", status="ok", predictor="linear", task_type="regression", metric="r2")
+    current = old.assign(variant=old.variant + "+ridge_v2", value=[.3, .7, .4, .5])
+    assert sorted(site._label_budget(old, design).gain) == pytest.approx([.3, .4, .8])
+    assert sorted(site._label_budget(pd.concat([old, current]), design).gain) == pytest.approx([.1, .2, .4])
+    assert site._label_budget(pd.concat([old, current.iloc[1:]]), design).empty
+    assert site._label_budget(pd.concat([old, current.iloc[:1]]), design).empty
+    small = current.assign(variant=current.variant.str.replace("n128", "n32"))
+    assert set(site._label_budget(pd.concat([old, small]), design).training_size) == {32}
+    assert site._label_budget(small.assign(task_type="binary_classification", metric="roc_auc"), design).empty
+
+
+def test_portable_budget_grids_and_gap_amendment():
+    from decisionlift.evaluations.common import data_efficiency
+
+    for version, cfg in [(1, data_efficiency.legacy_config()), (2, data_efficiency.config())]:
+        plan = suites.load().budget_plan(version)
+        assert plan["curves"] == cfg["curves"]
+        assert plan["draws"] == {str(n): data_efficiency.draws_for(n, cfg) for n in cfg["training_sizes"]}
+    assert site._minimum_gap({}) == 0.02
+    assert site._minimum_gap({"headroom_rule": "positive_gap_v2"}) == 0
+    with pytest.raises(ValueError, match="headroom rule"):
+        site._minimum_gap({"headroom_rule": "unknown"})

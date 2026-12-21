@@ -27,8 +27,8 @@ BRIDGE_81D689F_SHA256 = "b75cd2fcb46fa67e17ea2f1f50ef7c3ee3374f5c7a6a0fd4ff7dd3a
 #: Evaluation identity of the four-predictor paper roster (owner decision 9 December 2026).
 FROZEN_EVALUATION = "075114a7e0ce47d6394df50e0cca899c60ea23e9d130899cf5425ae8eefd3fd3"
 FROZEN_PROTOCOL = "645d1eae0c8220edca8691d291e840cec27f6c397e1cbb468ac94595bcd38e62"
-EVALUATION_IDENTITY = "c5199b670dae89b708462e3cb2fe8c062daa35d450de857ce6527d3b626308f2"
-PROTOCOL_IDENTITY = "67c3417709d357d34f780671c03c15e3121d91f90cc8287e4666298a18956879"
+EVALUATION_IDENTITY = "f29d6fae92b51f204e0b8223d4ee18e1de72a19843f12ef72a98b031c2517e9a"
+PROTOCOL_IDENTITY = "4a228af423ea745ed31766c9795d7df8d2132793762f5b73d2cace1f7d93cba4"
 PAPER_PREDICTORS = ("linear", "catboost", "causilo_1_5", "tabpfn_3_5")
 SHARED_PREDICTORS = ("linear", "catboost", "tabpfn_3_5")
 NATIVE_SYSTEMS = ("tabstar", "contexttab", "ag_mm")
@@ -57,8 +57,16 @@ def test_evaluation_identity_of_the_four_predictor_roster():
 
 @pytest.fixture
 def frozen_build(tmp_path, monkeypatch):
-    """Replay the two archived bridges under the original build requirement only."""
+    """Replay the archived bridges with their original build requirement and B5 grid."""
     from decisionlift.core.provenance import environment_identity
+    from decisionlift.evaluations.common.data_efficiency import legacy_config
+
+    previous_versions = acceptance.versions
+    previous_loader = acceptance.load_yaml
+    monkeypatch.setattr(acceptance, "versions", lambda *names: {
+        k: 1 if k == "B5" else v for k, v in previous_versions(*names).items()})
+    monkeypatch.setattr(acceptance, "load_yaml", lambda name: (
+        legacy_config(previous_loader(name)) if name == "B5" else previous_loader(name)))
 
     source = (paths.REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     old = tmp_path / "pyproject.toml"

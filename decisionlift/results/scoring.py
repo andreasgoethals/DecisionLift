@@ -12,6 +12,7 @@ tasks and R² for regression.
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
@@ -19,6 +20,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from decisionlift.core import b5
 from decisionlift.results import artifacts
 from decisionlift.results.schema import (
     Component,
@@ -119,11 +121,52 @@ def _check_fold(root, path, frame, meta, evaluation, component, dataset, expecte
             raise ValueError(f"{path}: rows differ from the prespecified outer test fold")
 
 
+def _b5_version(arm, predictor, variant, task_type, version):
+    """Expected producer for a B5 score, including reused v1 fits in a v2 release."""
+    parts = re.fullmatch(b5.VARIANT, variant or "")
+    views = {"non_text": "", "non_text_plus_both": "", "non_text_plus_frozen_e5": "per_column/32+",
+             "non_text_plus_supervised_probe": "probe_per_column+"}
+    if not parts or (parts["view"] or "") != views.get(arm):
+        raise ValueError(f"Unknown B5 prediction variant for {arm}: {variant!r}")
+    size = int(parts["size"])
+    # The published grids remain verifiable without a study checkout.
+    draws = {32: 10, 64: 10, 128: 5, 256: 5, 512: 5, 1024: 3, 2048: 3, 4096: 1, 8192: 1, 16384: 1}
+    if int(parts["draw"]) >= draws.get(size, 0) or (version == 1 and size < 128):
+        raise ValueError(f"Unknown B5 v{version} budget or draw: {variant!r}")
+    ridge = version == 2 and predictor == "linear" and task_type == "regression"
+    if bool(parts["ridge"]) != ridge:
+        raise ValueError(f"B5 v{version} prediction has the wrong regression estimator: {variant!r}")
+    return 2 if version == 2 and b5.revised_fit(predictor, task_type, size) else 1
+
+
 def _check_revisions(meta, component_revision, dataset_revision, evaluation_version):
+    if meta["evaluation"] == "B5" and evaluation_version in (1, 2):
+        evaluation_version = _b5_version(meta["arm"], meta["predictor"], meta["variant"],
+                                         meta["task_type"], evaluation_version)
+        if type(meta.get("evaluation_version")) is not int:
+            raise ValueError("Invalid B5 evaluation_version in the prediction artifact")
     for key, expected in (("component_revision", component_revision), ("dataset_revision", dataset_revision),
                           ("evaluation_version", evaluation_version)):
         if expected in (None, "") or meta.get(key) != expected:
             raise ValueError(f"{key} in the prediction artifact differs from the release")
+
+
+def check_b5_record(record, task_type=None):
+    """Verify v2 producer assignments even in a portable release without predictions."""
+    if record.evaluation != "B5" or record.evaluation_version != 2:
+        return
+    version = record.provenance.versions.get("B5")
+    if type(version) is not int or version != 2:
+        raise ValueError("B5 score provenance differs from the evaluation version")
+    for config in record.configurations:
+        if config.status != "ok":
+            continue
+        # Portable bundles can lack a local dataset plug-in. Only R² is a regression score.
+        task = task_type or ("regression" if "r2" in config.metrics else "classification")
+        expected = _b5_version(*config.key, task, version)
+        if not config.per_fold or any(not isinstance(fold, dict) or type(fold.get("fit_version")) is not int
+                                      or fold["fit_version"] != expected for fold in config.per_fold):
+            raise ValueError(f"B5 fit_version differs from the expected producer v{expected} for {config.key}")
 
 
 #: Per-fold artifact fields that must agree across the folds of one scored configuration.
@@ -168,6 +211,7 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
     """
     root = Path(root)
     records = []
+    revised = evaluation == "B5" and evaluation_version == 2
     for (component, dataset), items in sorted(_group(root, evaluation, selection, datasets).items()):
         y = labels(dataset)
         expected = test_folds(dataset) if test_folds else None
@@ -175,10 +219,15 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
         ids = defaultdict(list)
         kinds, checksums = set(), {}
         executions = {}
+        replacements = set()
         for path in items:
             frame, metadata = artifacts.read_predictions(path)
             _check_fold(root, path, frame, metadata, evaluation, component, dataset, expected)
-            _check_revisions(metadata, revisions.get(component), dataset_revisions.get(dataset), evaluation_version)
+            archived = (revised and metadata.get("evaluation_version") == 1
+                        and metadata["predictor"] == "linear" and metadata["task_type"] == "regression")
+            later = evaluation == "B5" and evaluation_version == 1 and metadata.get("evaluation_version") == 2
+            _check_revisions(metadata, revisions.get(component), dataset_revisions.get(dataset),
+                             1 if archived else 2 if later else evaluation_version)
             try:
                 _check_producer(metadata)
             except ValueError as exc:
@@ -187,6 +236,14 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
                 raise ValueError(f"{path}: task type differs from the dataset")
             if list(metadata["class_order"]) != y.attrs.get("class_order", list(metadata["class_order"])):
                 raise ValueError(f"{path}: class order differs from the dataset")
+            if later:
+                # A valid v2-only member shares the pack but never enters v1 replay.
+                continue
+            if archived:
+                # OLS stays available for replay. Only a complete replacement may
+                # enter the revised panel, its costs or its checksums.
+                replacements.add((metadata["arm"], metadata["predictor"], metadata["variant"] + "+ridge_v2"))
+                continue
             kinds.add(metadata["component_kind"])
             relative = path.relative_to(root).as_posix()
             checksum = artifacts.prediction_checksum(path)
@@ -200,7 +257,12 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
             configurations[key].append(
                 {"fold": metadata["fold"], "artifact": relative, "sha256": checksum, "rows": int(len(frame)),
                  "score": value, "metric": metric_name(metadata["task_type"]),
+                 **({"fit_version": metadata["evaluation_version"]} if revised else {}),
                  **comparison_identity(metadata)})
+        if evaluation == "B5" and evaluation_version == 1 and not configurations:
+            continue
+        if missing := replacements - configurations.keys():
+            raise ValueError(f"{component}/{dataset}: missing B5 ridge replacement for {min(missing)}")
         if len(kinds) != 1:
             raise ValueError(f"{component} has artifacts of several component kinds: {sorted(kinds)}")
         built = []
@@ -250,6 +312,10 @@ def recompute(record: ScoreRecord, root: Path, *, labels=dataset_labels, test_fo
         expected = test_folds(record.dataset.name) if test_folds else None
     except (OSError, KeyError, TypeError, ValueError) as exc:
         return [f"{record.component.name}/{record.dataset.name}: cannot load labels or test folds: {exc}"]
+    try:
+        check_b5_record(record, y.attrs.get("task_type"))
+    except (TypeError, ValueError) as exc:
+        return [f"{record.component.name}/{record.dataset.name}: {exc}"]
     for configuration in record.configurations:
         if configuration.status != "ok":
             continue

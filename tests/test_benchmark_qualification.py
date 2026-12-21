@@ -617,7 +617,10 @@ def test_later_phase_coverage():
     probes = {(a["encoder"], a.get("probe_view")) for a in core if a["phase"] == "B3" and a.get("probe_view")}
     assert len(probes) == 6 and all(view in {"per_column", "joint"} for _, view in probes)
     b5 = [a for a in core if a["phase"] == "B5"]
-    assert {a["training_size"] for a in b5} == {128, 16384}
+    assert {a["training_size"] for a in b5} == {32, 64, 256, 16384}
+    assert all(a["b5_fit_version"] == 2 for a in b5)
+    assert {a["model"] for a in b5 if a["training_size"] == 32 and a["dataset_id"] == "MUL_TEXT_WINE_REVIEW"} == set(
+        q.load_yaml("B1")["candidate_models"])
     assert {q.profile_fold_number(a) for a in b5} == {0, 1}
     assert {a["model"] for a in b5} == set(q.load_yaml("B1")["candidate_models"])
     second = [a for a in b5 if a["draw"] == 1]
@@ -627,7 +630,8 @@ def test_later_phase_coverage():
     assert {a["encoder"] for a in second if a["feature_set"] == "non_text_plus_frozen_e5"} == {
         "e5_small_v2", "e5_large_v2", "qwen3_embedding_0_6b",
     }
-    assert all(a["model"] == "linear" and a["training_size"] == 128 for a in second)
+    assert all(a["model"] == "linear" and a["training_size"] == 256 and a["regression_estimator"] == "ridge"
+               and a["dataset_id"] == "REG_TEXT_BOOK_READABILITY" for a in second)
     fields = [a for a in core if a["phase"] == "B6" and a["model"] == "linear"]
     assert any(
         {0, 1} <= {a["dropped_text_column"] for a in fields

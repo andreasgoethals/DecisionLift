@@ -19,7 +19,7 @@ def test_primary_grid_and_widths():
         "B3": 1800,  # B3: (2 TAR + 6 probes + 17 TAR + both) x 4 x 18
         "B4": 18 * 3 * (1 + 17),
         "B6": 5304,
-        "B5": 35112,
+        "B5": 66792,
     }
     assert all(a["provider"] is None for a in plan
                if (a["phase"] == "B3" and a["feature_set"] != "non_text_plus_tar_plus_both")

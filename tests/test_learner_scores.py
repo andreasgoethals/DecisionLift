@@ -87,11 +87,11 @@ def test_normalised_gain_is_undefined_without_headroom():
     assert gain[2] == pytest.approx(-0.25)
 
 
-def test_b5_compares_native_systems_with_structured_references_in_the_export():
+def test_b4_compares_native_controls_even_when_optional_arms_are_unmeasured():
     datasets = {"toy-a": "binary_classification", "toy-b": "regression"}
     systems = ("tabstar", "contexttab", "ag_mm")
-    plan = pd.DataFrame([{"phase": "B4", "model_id": model, "representation": f"native/{model}"}
-                         for model in systems])
+    plan = pd.DataFrame([{"phase": "B4", "model_id": model, "representation": rep}
+                         for model in systems for rep in (f"native/{model}", "native+decision/m1")])
     rows = []
     for dataset, task in datasets.items():
         for model in MODELS:
@@ -214,7 +214,10 @@ def test_b1_end_to_end_synthetic_export_to_cd_diagram(tmp_path):
 
 def test_zero_headroom_missing_dataset_and_incomplete_folds_stop_inference():
     analysis = approved_analysis()
-    baselines = {"D10": 0.99}  # Below the prespecified minimum usable headroom.
+    frames = {"folds": synthetic_folds({"D10": .99})}
+    small_gap = learner_scores.run_application("B1_decision_features", frames, analysis=analysis, design=design())
+    assert all(group["status"] == "compared" for group in small_gap["groups"])
+    baselines = {"D10": 1.0}
     result = learner_scores.run_application("B1_decision_features", {"folds": synthetic_folds(baselines)},
                                             analysis=analysis, design=design())
     group = result["groups"][0]

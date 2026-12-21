@@ -228,21 +228,34 @@ def _phase_profiles(phase, model, arms, rows, semantics):
         return cases
     if phase == "B5":
         cases = []
-        for dataset, feature, size in (
+        revised = any(a.get("b5_fit_version") for a in arms)
+        # Exercise 30 classes in 32 rows, sparse binary text, and repeated text
+        # with fewer distinct vectors than the requested PCA width.
+        witnesses = [
+            ("MUL_TEXT_WINE_REVIEW", "non_text_plus_both", 32),
+            ("MUL_TEXT_WINE_REVIEW", "non_text_plus_frozen_e5", 32),
+            ("BIN_TEXT_FAKE_JOB_POSTING", SUPERVISED_PROBE, 32),
+            ("REG_TEXT_BOOK_READABILITY", SUPERVISED_PROBE, 64),
+            ("REG_TEXT_ROTTEN_TOMATOES", "non_text_plus_frozen_e5", 64),
+        ] if revised else [
             ("REG_TEXT_BOOK_READABILITY", SUPERVISED_PROBE, 128),
             ("BIN_TEXT_FAKE_JOB_POSTING", SUPERVISED_PROBE, 128),
             ("MUL_TEXT_WINE_REVIEW", "non_text_plus_frozen_e5", 128),
             ("MUL_TEXT_WINE_REVIEW", "non_text_plus_both", 16384),
-        ):
+        ]
+        if revised and model == "linear":
+            witnesses.append(("REG_TEXT_SCIMAGOJR_IMPACT", "non_text_plus_both", 16384))
+        for dataset, feature, size in witnesses:
             matching = [a for a in arms if a["dataset_id"] == dataset and a["feature_set"] == feature
                         and a["training_size"] == size and a["draw"] == 0]
             if matching:
                 cases.append(next((a for a in matching if a.get("provider") == "strands"), matching[0]))
         if model == "linear":
-            # B5 has its own sampling, threshold and sampled PCA/probe route. Qualify
-            # a second draw without multiplying the large predictor stress profiles.
-            sampled = [a for a in arms if a["dataset_id"] == "MUL_TEXT_WINE_REVIEW"
-                       and a["training_size"] == 128 and a["draw"] == 1]
+            # The second draw includes a known rank-deficient regression sample.
+            # Compare the same ridge recipe on its baseline and all representations.
+            dataset, size = ("REG_TEXT_BOOK_READABILITY", 256) if revised else ("MUL_TEXT_WINE_REVIEW", 128)
+            sampled = [a for a in arms if a["dataset_id"] == dataset
+                       and a["training_size"] == size and a["draw"] == 1]
             families = {}
             for a in sampled:
                 families.setdefault((a["feature_set"], a.get("encoder")), a)
@@ -311,6 +324,11 @@ def verify_arm_recipe(metadata, arm, artifact_ids, runtime):
     recipe = metadata.get("representation_recipe")
     if not isinstance(recipe, dict):
         raise ValueError("Published B0 predictions differ: missing fold recipe")
+    if "b5_fit_version" in arm:
+        ridge = load_yaml("B5")["linear_regression"] if arm.get("regression_estimator") == "ridge" else None
+        if (recipe.get("experiment_versions") != {"B5": arm["b5_fit_version"]}
+                or metadata["estimator_settings"].get("b5_regression") != ridge):
+            raise ValueError("Published B0 predictions differ from the planned B5 fit version or estimator")
     embedding = recipe.get("embedding") or {}
     probe = recipe.get("probe") or {}
     sample = recipe.get("subsample") or {}
@@ -806,6 +824,10 @@ def predictor_qualification(phase="B1", *, cohort="registered", provider=None):
             chain = acceptance_chain(acceptance, current=evaluation_identity())
             if chain[0][1].get("decision_cohort", cohort) != cohort and cohort != "registered":
                 raise ValueError("B0 review belongs to a different cohort")
+            review = chain[0][1]
+            if ((review.get("production_phases") is not None and phase not in review["production_phases"])
+                    or review.get("profile_scope", phase) != phase):
+                raise ValueError(f"B0 review does not cover {phase}")
             qualified = qualified_predictor_list(chain)
         except (OSError, ValueError, KeyError) as exc:
             note = f"the configured B0 acceptance does not qualify predictors ({exc})"
@@ -876,6 +898,19 @@ def verify_published_profile(report, *, dataset=None, specification=None):
             raise ValueError("Published B0 predictions differ from the profile receipt")
     if sorted(registered) != sorted(item["record_id"] for item in report["roles"]):
         raise ValueError("B0 profile omits or duplicates a completed fold record")
+
+
+def _review_profiles(approval, arm, required, qualified):
+    """A B5-only review cannot authorise another experiment or omit a B5 witness."""
+    scoped = approval.get("profile_scope")
+    if scoped is not None:
+        if (scoped != "B5" or approval.get("production_phases") != ["B5"] or arm.get("phase") != "B5"
+                or approval.get("extends") or approval.get("identity_bridges")):
+            raise ValueError("A scoped B5 review requires fresh evidence and applies only to B5")
+        required = [a for a in required if a["phase"] == scoped]
+        if not qualified or not set(qualified) <= {a["model"] for a in required}:
+            raise ValueError("Missing required B5 witnesses for a qualified predictor")
+    return [a for a in required if a["model"] in qualified]
 
 
 def benchmark_evidence(filename, arm, *, verify_publication=False, required_cohort=None):
@@ -1002,7 +1037,12 @@ def benchmark_evidence(filename, arm, *, verify_publication=False, required_coho
         required = profile_plan(cohort=cohort)
     # Profiles are selected per predictor, so restricting the plan to the qualified roster
     # leaves every qualified predictor's witnesses unchanged.
-    required = [a for a in required if a["model"] in qualified]
+    required = _review_profiles(approval, arm, required, qualified)
+    if approval.get("profile_scope") and (
+        len(chain) != 1 or set(profiles) != {digest(a) for a in required}
+        or any(report.get("evaluation_identity") != current for report in live)
+    ):
+        raise ValueError("A scoped B5 review requires the exact current profile set")
     wide = kumo_override_arm(required)
     previous_dataset, raw, parent, samples = None, None, None, {}
     for planned in sorted(required, key=lambda a: a["dataset_id"]):
@@ -1138,13 +1178,14 @@ def main():
             parser.error("This cohort contains no predictor arms to qualify")
         chain = acceptance_chain(args.acceptance, current=evaluation_identity())
         qualified = qualified_predictor_list(chain)
-        checked = [a for a in release_arms if a["model"] in qualified]
+        approval = chain[0][1]
+        checked = _review_profiles(approval, {"phase": approval.get("profile_scope")}, release_arms, qualified)
         if not checked:
             parser.error("The acceptance qualifies no predictor of this cohort")
         benchmark_evidence(args.acceptance, checked[0], verify_publication=True, required_cohort=args.cohort)
         candidates = candidate_predictors(cohort=args.cohort)
         print(json.dumps({"status": "reviewed_0b_evidence_valid",
-                          "required_profiles": sum(a["model"] in qualified for a in arms),
+                          "required_profiles": len(checked),
                           "qualified_predictors": [m for m in candidates if m in qualified],
                           PENDING_QUALIFICATION.replace(" ", "_"): [m for m in candidates if m not in qualified]}))
     else:

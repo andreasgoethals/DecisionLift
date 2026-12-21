@@ -28,7 +28,7 @@ from decisionlift.platform.vsc import b5_handoff, benchmark_jobs
 @pytest.fixture
 def sample(isolated_output, monkeypatch):
     cfg = data_efficiency.config() | {"version": 2, "sample_preparation": prep.MODE}
-    arm = dict(dataset_id="fixture", phase="B5", model="linear", training_size=32, draw=0,
+    arm = dict(dataset_id="fixture", phase="B5", model="linear", training_size=32, draw=0, b5_fit_version=2,
                provider=None, encoder="e5_small_v2", feature_set=EMBEDDING_BASELINE,
                pca_scope="per_column", pca_components=2)
     metadata = TaskMetadata("fixture", "Fixture", "y", "binary_classification", (0, 1),
@@ -107,8 +107,19 @@ def test_shared_and_inline_fits_agree_across_predictors(sample, monkeypatch, kin
     with pytest.raises(ValueError, match="requires a prepared sample"):
         campaign.run_arm(arm, allow_model_runs=True, profile=True)
     outer_fold = 0 if kind == SUPERVISED_PROBE else None
-    with prep.prepare_sample(arm, scratch=sample.root, allow_model_runs=True,
-                             outer_fold=outer_fold) as prepared:
+    actual_sample = data_efficiency.sampled_split
+    drawn = []
+
+    def tracked_sample(*args):
+        drawn.append(actual_sample(*args))
+        return drawn[-1]
+
+    monkeypatch.setattr(data_efficiency, "sampled_split", tracked_sample)
+    with (
+        campaign.task_cache(),
+        prep.prepare_sample(arm, scratch=sample.root, allow_model_runs=True,
+                            outer_fold=outer_fold) as prepared,
+    ):
         assert prepared.seconds > 0
         # A consumer must read the prepared data. No predictor may silently refit.
         def no_fit(*args, **kwargs):
@@ -125,6 +136,73 @@ def test_shared_and_inline_fits_agree_across_predictors(sample, monkeypatch, kin
             if kind == SUPERVISED_PROBE:
                 assert representation["probe"]["fitted_on"] == "cpu_prepared_sampled_training"
     assert not prepared.path.parent.exists()
+    assert len(drawn) == 1  # CPU preparation and both downstream predictors share this draw.
+
+
+def test_b5_sample_cache_isolates_views_and_revalidates_inputs(sample, monkeypatch):
+    cfg, arm, data = sample.cfg, sample.arm, sample.data
+    parent = prep.shared_splits(data, seed=cfg["random_seed"])
+    direct = data_efficiency.sampled_split
+    expected = direct(data, arm, cfg, parent)
+    draws = []
+
+    def tracked(*args):
+        draws.append(args[1]["draw"])
+        return direct(*args)
+
+    monkeypatch.setattr(data_efficiency, "sampled_split", tracked)
+    with campaign.task_cache():
+        for view in (arm, arm | {"model": "catboost"}, arm | {"encoder": "other"}):
+            split = campaign._sampled_split(data, view, cfg, parent)
+            assert split == expected
+            split["folds"][0]["train"].clear()
+            split["folds"][1]["test"].clear()
+            split["subsample"]["missing_classes_by_fold"][0].append("bad")
+        assert draws == [0]
+        for changed, config in ((arm | {"training_size": 48}, cfg), (arm | {"draw": 1}, cfg),
+                                (arm, cfg | {"sampling_seed": 1})):
+            result = campaign._sampled_split(data, changed, config, parent)
+            assert result == direct(data, changed, config, parent)
+            assert result["split_id"] != expected["split_id"]
+        assert draws == [0, 0, 1, 0]
+        data.frame.loc[[0, 1], "y"] = [1, 0]
+        assert campaign._sampled_split(data, arm, cfg, parent) == direct(data, arm, cfg, parent)
+        data.source["data_identity"] = "fixture-v2"
+        parent = prep.shared_splits(data, seed=cfg["random_seed"])
+        assert campaign._sampled_split(data, arm, cfg, parent) == direct(data, arm, cfg, parent)
+        assert len(draws) == 6
+        parent["folds"][0]["train"].reverse()
+        with pytest.raises(ValueError, match="parent split checksum"):
+            campaign._sampled_split(data, arm, cfg, parent)
+        parent["folds"][0]["train"].reverse()
+    assert len(draws) == 7
+    for _ in range(2):
+        campaign._sampled_split(data, arm, cfg, parent)
+    assert len(draws) == 9
+
+
+def test_b5_sample_cache_bounds_memory_and_bypasses_oversized_inputs(sample, monkeypatch):
+    cfg, arm, data = sample.cfg, sample.arm, sample.data
+    parent = prep.shared_splits(data, seed=cfg["random_seed"])
+    direct = data_efficiency.sampled_split
+    draws = []
+
+    def tracked(*args):
+        draws.append(args[1]["draw"])
+        return direct(*args)
+
+    monkeypatch.setattr(data_efficiency, "sampled_split", tracked)
+    monkeypatch.setattr(data_efficiency.SampleCache, "MAX_POSITIONS", 2 * 5 * arm["training_size"])
+    with campaign.task_cache():
+        for draw in (0, 1, 0, 2, 1):
+            view = arm | {"draw": draw}
+            result = campaign._sampled_split(data, view, cfg, parent)
+            assert result == direct(data, view, cfg, parent)
+        assert draws == [0, 1, 2, 1]  # 2 displaced the least recently used draw, 1.
+        monkeypatch.setattr(data_efficiency.SampleCache, "MAX_ROWS", len(data.frame) - 1)
+        for _ in range(2):
+            assert campaign._sampled_split(data, arm, cfg, parent) == direct(data, arm, cfg, parent)
+        assert draws[-2:] == [0, 0]
 
 
 def test_adjacent_samples_reuse_only_the_frozen_inputs_in_a_worker(sample, monkeypatch):

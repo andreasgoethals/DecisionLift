@@ -66,15 +66,13 @@ def _budget_plan(sources: dict) -> dict:
     if (suite.version != sources.get("suite_version")
             or set(suite.datasets) != {item["id"] for item in sources.get("datasets", [])}):
         return {}
-    from decisionlift.evaluations.common import data_efficiency
-
-    cfg = data_efficiency.config()
-    return {"draws": {n: data_efficiency.draws_for(n, cfg) for n in cfg["training_sizes"]},
-            "curves": cfg["curves"]}
+    # Only the historical v1 bundle predated the portable sampling plan.
+    return suite.budget_plan(1)
 
 
 def _label_budget(metrics: pd.DataFrame, plan: dict) -> pd.DataFrame:
     """Pair B5 scores with the same draw before averaging over the complete draw set."""
+    from decisionlift.core.b5 import VARIANT
     from decisionlift.results.scoring import HEADLINE_METRICS
 
     if not {"predictor", "task_type"} <= set(metrics):
@@ -84,7 +82,7 @@ def _label_budget(metrics: pd.DataFrame, plan: dict) -> pd.DataFrame:
     if b.empty:
         return b
     # Keep B5 distinct from full-training scores. Each additional arm has one fixed text view.
-    parts = b.variant.astype("string").str.extract(r"^(?P<view>[^+]+\+)?n(?P<size>[1-9]\d*)_draw(?P<draw>\d+)$")
+    parts = b.variant.astype("string").str.extract(VARIANT)
     parts["view"] = parts["view"].fillna("").str.rstrip("+")
     eligible = (
         (b.arm.eq("non_text") & b.kind.eq("predictor") & b.component.eq(b.predictor) & parts["view"].eq(""))
@@ -92,7 +90,14 @@ def _label_budget(metrics: pd.DataFrame, plan: dict) -> pd.DataFrame:
         | (b.arm.eq("non_text_plus_frozen_e5") & b.kind.eq("embedder") & parts["view"].eq("per_column/32"))
         | (b.arm.eq("non_text_plus_supervised_probe") & b.kind.eq("embedder") & parts["view"].eq("probe_per_column"))
     )
-    b = b.loc[eligible.fillna(False) & parts["size"].notna()].copy()
+    # Historical tables have no evaluation_version. A revised panel must never
+    # pair or fill missing ridge fits with their archived OLS counterparts.
+    ridge = parts.ridge.notna()
+    linear_regression = b.predictor.eq("linear") & b.task_type.eq("regression")
+    eligible &= parts["size"].notna() & (~ridge | linear_regression)
+    if (eligible & (ridge | parts["size"].isin(["32", "64"]))).any():
+        eligible &= ridge.eq(linear_regression)
+    b = b.loc[eligible.fillna(False)].copy()
     if b.empty:
         return b
     b["training_size"] = parts.loc[b.index, "size"].astype(int)
@@ -130,9 +135,14 @@ def _datasets(sources):
     return entries
 
 
-def _minimum_gap() -> float:
-    from decisionlift.results.metrics import MINIMUM_HEADROOM
+def _minimum_gap(sources) -> float:
+    from decisionlift.results.metrics import HEADROOM_RULE, MINIMUM_HEADROOM
 
+    rule = sources.get("headroom_rule")
+    if rule is None:
+        return 0.02  # archived summaries predate the post-inspection amendment
+    if rule != HEADROOM_RULE:
+        raise ValueError(f"Unknown headroom rule: {rule}")
     return MINIMUM_HEADROOM
 
 
@@ -149,7 +159,7 @@ def payload(summaries: dict, labels: dict) -> dict:
             "confidence_levels": sources.get("confidence_levels", {}),
             "answer_reporting": sources.get("answer_reporting"),
             "labels": {c: labels.get(c, c) for c in components},
-            "minimum_gap": _minimum_gap(),
+            "minimum_gap": _minimum_gap(sources),
             "predictor_labels": dict(style.PREDICTOR_LABELS),
             "datasets": _datasets(sources),
             "columns": {name: list(summaries[name].columns) for name in DOWNLOADS},
@@ -274,6 +284,7 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
             snapshot["label_budget"] = _records(budget)
             snapshot["columns"]["label_budget"] = list(budget.columns)
             snapshot["budget_curves"] = budget_plan.get("curves", {})
+            snapshot["budget_version"] = budget_plan.get("version")
         snapshot["context_scores"] = _records(context)
         snapshot["complements"] = _complement_cells(context, summaries["_sources"], summaries["models"])
         snapshot["columns"]["context_scores"] = list(context.columns)
@@ -310,7 +321,10 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
     index = out / "index.html"
     from decisionlift.core.utils.files import atomic_text
 
-    atomic_text(index, PAGE.replace("__DATA__", data))
+    rule = ("Every positive gap counts. This rule changed after the first analysis."
+            if snapshot["minimum_gap"] == 0 else
+            "This earlier release requires at least 0.02 of remaining gap. Smaller gaps retain only raw scores.")
+    atomic_text(index, PAGE.replace("__GAP_RULE__", rule).replace("__DATA__", data))
     write_site_manifest(out)
     return index
 

@@ -423,8 +423,9 @@ def test_b5_fixed_dataset_sets_draws_and_grid():
     extended = [d for d, s in sizes.items() if max(s) == 16384]
     assert sorted(extended) == sorted(data_efficiency.config()["curves"]["extended"]["datasets"])
     assert len(extended) == 7 and len(sizes) == 18
-    assert all(s == [128, 256, 512, 1024, 2048] for d, s in sizes.items() if d not in extended)
-    assert [data_efficiency.draws_for(s) for s in (128, 512, 1024, 2048, 4096, 16384)] == [5, 5, 3, 3, 1, 1]
+    assert all(s == [32, 64, 128, 256, 512, 1024, 2048] for d, s in sizes.items() if d not in extended)
+    assert [data_efficiency.draws_for(s) for s in (32, 64, 128, 512, 1024, 2048, 4096, 16384)] == [
+        10, 10, 5, 5, 3, 3, 1, 1]
     broken = [dict(e, paper_summary={**e["paper_summary"], "rows": 10_000}) if e["id"] == extended[0] else e
               for e in entries]
     with pytest.raises(ValueError, match="membership"):
@@ -441,11 +442,11 @@ def test_group_b_plan_counts():
     counts = Counter(a["phase"] for a in plan)
     # B1: (2 + 17 x 3) x 5 x 18 (non_text, structured_only); B2: 3 encoders x 2 PCA + 17
     # decision+frozen; B3: TAR 2 + 6 probes + 17 TAR+both; B6: 17 models x 78 text columns
-    # (16 multi-text datasets) x 4; B5: 399 sample cells x 22 x 4. Four paper predictors (owner
+    # (16 multi-text datasets) x 4; B5: 759 sample cells x 22 x 4. Four paper predictors (owner
     # decision 9 December 2026); B4 also adds each decision block to each native system.
     assert counts == {"B1": (2 + 17 * 3) * 4 * 18, "B2": (6 + 17) * 4 * 18,
                       "B3": (2 + 6 + 17) * 4 * 18, "B4": 18 * 3 * (1 + 17), "B6": 17 * 78 * 4,
-                      "B5": 399 * 22 * 4}
+                      "B5": 759 * 22 * 4}
     assert not [a for a in plan if a["width_status"] == "unsupported_width"]
     assert not [a for a in plan if a["model"] == "kumo_tabular" or a.get("kumo_max_columns_override")]
     # Kumo's 500-column recipe default is widened, not excluded (owner-approved 23 Nov 2026),
@@ -823,10 +824,10 @@ def test_b5_size_gains_and_pooled_curve():
     assert pooled.set_index("training_size").pooled.round(4).to_dict() == {128: 0.011, 256: 0.001}
     slopes = data_efficiency.gain_slopes(sizes, planned=[128, 256])
     assert slopes.slope_per_doubling.round(3).eq(-0.01).all() and slopes.complete.all()
-    # Against the configured curves (128 ... 2,048) these curves are incomplete: no slope, reported.
+    # Against the configured curves (32 ... 2,048) these curves are incomplete: no slope, reported.
     configured = data_efficiency.gain_slopes(sizes)
     assert configured.slope_per_doubling.isna().all() and not configured.complete.any()
-    assert configured.missing_sizes.eq("512,1024,2048").all()
+    assert configured.missing_sizes.eq("32,64,512,1024,2048").all()
     one_missing = sizes[~((sizes.dataset_id == "d0") & (sizes.training_size == 256))]
     partial = data_efficiency.gain_slopes(one_missing, planned=[128, 256]).set_index("dataset_id")
     assert np.isnan(partial.loc["d0", "slope_per_doubling"]) and partial.loc["d0", "missing_sizes"] == "256"
@@ -1111,11 +1112,11 @@ def test_ceiling_control_only_excludes_its_dataset_from_normalised_gain():
     samples = [{"dataset_id": name, "model_id": "linear", "family": "decision", "task_type": "regression",
                 "representation": f"decision/both/{provider}", "baseline": control, "raw_gain": raw, "headroom_share": share}
                for provider in ("full", "partial")
-               for name, control, raw, share in [("ceiling", .99, .001, .1), ("eligible", .98, .01, .5),
+               for name, control, raw, share in [("ceiling", 1., -.001, np.nan), ("eligible", .99, .005, .5),
                                                   ("missing", .20, .08, .1)] if (provider, name) != ("partial", "missing")]
     table = group_b.per_model_usefulness(pd.DataFrame(samples), datasets=datasets)
     table = table[table.task_family.eq("regression")].set_index("provider")
     assert table.loc["full", "eligible_headroom_datasets"] == 2
     assert table.loc["full", "headroom_share"] == pytest.approx(.3)
-    assert table.loc["full", "raw_gain"] == pytest.approx((.001 + .01 + .08) / 3)
+    assert table.loc["full", "raw_gain"] == pytest.approx((-.001 + .005 + .08) / 3)
     assert pd.isna(table.loc["partial", "headroom_share"])

@@ -9,6 +9,25 @@ from decisionlift.core import registry
 from decisionlift.core.utils.paths import fold_predictions_dir
 
 
+def _b5_archive(root, suite):
+    """Only the exact historical panel remains valid under the revised study.
+
+    Compute from the installed records, including unselected components. A bundle
+    cannot approve its own stale records by regenerating a summary manifest.
+    """
+    from decisionlift.core.utils.serialization import digest
+    from decisionlift.results import artifacts, store
+
+    identities = registry.suite_documents().get(suite, {}).get("release_identities", {})
+    pinned = identities.get("archived_record_inventories", {}).get("B5.v1")
+    if not pinned:
+        return False
+    base = store.suite_root(suite, root)
+    inventory = {path.relative_to(base).as_posix(): artifacts.sha256_file(path)
+                 for path in store.record_files(suite, root, evaluation="B5")}
+    return digest(inventory) == pinned
+
+
 def checksum_problems(record, cache: dict, *, required=False, evidence=None, checked_separately=(),
                       bundle=None) -> tuple[list[str], int]:
     """Verify installed evidence. Full suite verification requires it.
@@ -83,6 +102,8 @@ def verify_submission(record, suite, predictions: Path, *, labels=None) -> list[
     if not any(c.status == "ok" for c in record.configurations):
         return []
     evaluation = registry.evaluation(record.evaluation)
+    if record.evaluation == "B5" and record.evaluation_version != evaluation.version():
+        return ["New B5 submissions must use the current evaluation version"]
     reviewed = summaries._independently_reviewed(record, suite.attestations)
     partition = getattr(evaluation, "test_folds", None)
     if not callable(partition):
@@ -124,7 +145,9 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
     present_evaluations = {path.parent.parent.name for path in files}
     versions = {n: evaluations[n].version() for n in names if n in evaluations and n in present_evaluations}
     revisions = registry.component_revisions()
-    datasets = {n: d.meta.revision for n, d in registry.datasets().items()}
+    catalogue = registry.datasets()
+    datasets = {n: d.meta.revision for n, d in catalogue.items()}
+    archived_b5 = None
     references, export_count = {}, 0
     failures, messages, cache, checked, recomputed = 0, [], {}, 0, 0
     invalid = set()
@@ -148,7 +171,15 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
             if (record.dataset.name == store.ALL_DATASETS and scoped is not None and scoped.group != "gates"
                     and not getattr(scoped, "suite_record", False)):
                 problems.append(f"{record.evaluation} declares no suite-wide ({store.ALL_DATASETS}) record")
-            if versions.get(record.evaluation) != record.evaluation_version:
+            historical = (record.evaluation == "B5" and record.evaluation_version == 1
+                          and versions.get("B5") == 2)
+            if historical and archived_b5 is None:
+                try:
+                    archived_b5 = _b5_archive(root, suite.name)
+                except OSError as exc:
+                    archived_b5 = False
+                    problems.append(f"cannot verify the archived B5 inventory: {exc}")
+            if versions.get(record.evaluation) != record.evaluation_version and not (historical and archived_b5):
                 problems.append(f"evaluation version {record.evaluation_version} != registered "
                                 f"{versions.get(record.evaluation)} (supersede the stale record)")
             if record.dataset.name in datasets and datasets[record.dataset.name] != record.dataset.revision:
@@ -165,6 +196,12 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
             if any(c.status == "ok" for c in record.configurations) and not record.provenance.artifact_checksums:
                 problems.append("a measured result requires checksummed evidence")
         problems += provenance_problems(record)
+        if record.evaluation == "B5":
+            try:
+                dataset = catalogue.get(record.dataset.name)
+                scoring.check_b5_record(record, dataset.meta.task_type if dataset else None)
+            except (TypeError, ValueError) as exc:
+                problems.append(str(exc))
         if records_only:
             if problems:
                 invalid.add(path)

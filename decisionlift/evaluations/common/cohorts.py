@@ -68,6 +68,22 @@ def arm_recipe_id(recipe: dict) -> str:
     return digest(arm)
 
 
+def current_b5_recipe(recipe):
+    """Select the intended fit when archived and revised B5 records coexist.
+
+    Other studies and historical unversioned imports retain their own selection rules.
+    The original fits at 128+ rows are still current except for linear regression.
+    """
+    from decisionlift.evaluations.common.data_efficiency import revised_fit
+
+    rep = recipe.get("representation_recipe") or {}
+    version = (rep.get("experiment_versions") or {}).get("B5")
+    if version is None:
+        return True
+    n = rep["subsample"]["training_size"]
+    return version == (2 if revised_fit(recipe["model_id"], recipe["task_type"], n) else 1)
+
+
 def cohort_recipes(recipes, scope, main):
     """Select shared controls and decisions produced by this release's registered versions."""
     from decisionlift.evaluations.common.design import feature_selector_recipe
@@ -83,6 +99,8 @@ def cohort_recipes(recipes, scope, main):
         selectors[provider] = {**registered, **explicit}
     pins = main.get("dataset_feature_artifacts", {})
     for recipe in recipes:
+        if not current_b5_recipe(recipe):
+            continue
         rep = recipe.get("representation_recipe") or {}
         provider = rep.get("provider")
         mode = group_b.MODE_LABELS.get(decision_feature_set(recipe["feature_set"]))

@@ -176,7 +176,7 @@ def test_pareto_uses_all_eligible_datasets_without_dropping_missing_fits(monkeyp
     monkeypatch.setattr(views, "_paper_predictors", lambda: ["linear"])
     frame = pd.DataFrame(dict(model_id="linear", dataset_id=["ok", "ceiling"],
                               representation="decision/both/one", task_type="binary_classification",
-                              baseline=[.5, .99], raw_gain=[.02, .001], headroom_share=[.04, np.nan]))
+                              baseline=[.5, 1.], raw_gain=[.02, -.001], headroom_share=[.04, np.nan]))
     costs = pd.DataFrame(dict(representation=["decision/both/one"], fit_hours_per_1000_rows=[.3]))
     report = summarize(frame, n_boot=10, expected_datasets=2)
     assert views.pareto_points([report], costs).value.iloc[0] == pytest.approx(.04)

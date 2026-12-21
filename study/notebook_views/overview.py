@@ -87,7 +87,8 @@ def confirmatory_forest(results):
             ax.hlines(i + 0.22, row.mean_low, row.mean_high, color=style.NON_TEXT_COLOR, linewidth=0.7)
             ax.scatter(row["mean"], i + 0.22, s=13, edgecolors=style.NON_TEXT_COLOR, facecolors="none",
                        linewidths=0.8, zorder=3)
-        p_axis.text(0.5, i, f"{row.p_holm:.3f}", transform=p_axis.get_yaxis_transform(),
+        label = "<0.001" if row.p_holm < .001 else f"{row.p_holm:.3f}"
+        p_axis.text(0.5, i, label, transform=p_axis.get_yaxis_transform(),
                     fontsize=6.5, va="center", ha="center", color=color)
     ax.axvline(0, color=style.NON_TEXT_COLOR, linewidth=0.8)
     labels = []
@@ -97,8 +98,8 @@ def confirmatory_forest(results):
     ax.set_yticks(y, labels, fontsize=7)
     ax.set_ylim(len(data) - 0.5, -0.5)
     ax.tick_params(axis="y", length=0)
-    # Rules between predictors (contrasts are declared predictor by predictor).
-    owners = [c.partition(": ")[0] for c in data.contrast]
+    # Separate the three input comparisons, each repeated for the four predictors.
+    owners = [c.partition(": ")[2] for c in data.contrast]
     for i in range(1, len(owners)):
         if owners[i] != owners[i - 1]:
             for axis in (ax, bar):
@@ -121,8 +122,9 @@ def confirmatory_forest(results):
     ropes = data["rope"].dropna().unique() if "rope" in data else []
     rope = f" (±{ropes[0]:g})" if len(ropes) == 1 else ""
     count = f" across {int(data.datasets.iloc[0])} datasets" if "datasets" in data and data.datasets.nunique() == 1 else ""
+    amendment = " The reanalysis retains every positive baseline gap." if "headroom_rule" in data else ""
     return fig, "confirmatory_family", (
-        f"All {len(data)} prespecified comparisons{count}. Filled markers give the median paired dataset "
+        f"All {len(data)} planned comparisons{count}.{amendment} Filled markers give the median paired dataset "
         "difference. Hollow circles give the paired mean where supplied. Positive values favour the first arm. Lines are 95% "
         "dataset-bootstrap percentile intervals. Red diamonds mark two-sided Wilcoxon tests with "
         "Holm-adjusted p < 0.05 across the full family. The bars give Bayesian signed-rank posterior "
@@ -184,9 +186,10 @@ def _native_status(frames):
     if not gains.empty:
         matched = set(gains.loc[np.isfinite(gains.gain), ["dataset_id", "model_id", "provider"]]
                       .itertuples(index=False, name=None))
-    complete = bool(controls and pairs and controls <= done and pairs <= matched)
-    return ("verified" if complete else "partial",
-            f"{len(done & controls)}/{len(controls)} controls · {len(pairs & matched)}/{len(pairs)} paired gains")
+    evidence = f"{len(done & controls)}/{len(controls)} controls"
+    if matched:
+        evidence += f" · {len(pairs & matched)}/{len(pairs)} optional paired gains"
+    return ("verified" if controls and controls <= done else "partial", evidence)
 
 
 def _export(exports, study):
@@ -197,6 +200,8 @@ def _export(exports, study):
     if str(row.status).startswith("verified"):
         if study == "B4":
             return _native_status(exports.attrs.get("frames", {}).get(study, {}))
+        if study == "B5" and isinstance(row.get("note"), str) and row.note.startswith("B5 version"):
+            return "verified", f"{row.note} · verified export · {str(row.created_utc)[:10]}"
         if study == "A2":
             from decisionlift.api import analysis_entries, load_yaml
             from decisionlift.evaluations.common.cohorts import decision_roster

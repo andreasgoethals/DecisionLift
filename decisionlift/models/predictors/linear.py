@@ -1,4 +1,4 @@
-"""Ordinary least squares for regression and L2 logistic regression for classification (CPU)."""
+"""Least squares, B5 ridge regression and L2 logistic regression (CPU)."""
 
 from __future__ import annotations
 
@@ -9,9 +9,26 @@ def build(task, settings, encoder, n_train):
     classification, suffix, seed, device, params = common(task, settings)
     from sklearn.compose import ColumnTransformer
     from sklearn.impute import SimpleImputer
-    from sklearn.linear_model import LinearRegression, LogisticRegression
+    from sklearn.linear_model import LinearRegression, LogisticRegression, Ridge
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+    scaler = StandardScaler()
+    if "b5_regression" in settings:
+        from decisionlift.models.predictors._ridge import RidgeScaler
+
+        recipe = settings["b5_regression"]
+        if classification or params or recipe != {
+            "estimator": "ridge", "alpha": 1.0, "solver": "lsqr", "tol": 1e-8,
+            "variance_guard": "float64_epsilon",
+        }:
+            raise ValueError("Invalid B5 ridge regression settings")
+        estimator = Ridge(alpha=recipe["alpha"], solver=recipe["solver"], tol=recipe["tol"])
+        scaler = RidgeScaler()
+    elif classification:
+        estimator = LogisticRegression(random_state=seed, **params)
+    else:
+        estimator = LinearRegression(**params)
 
     numeric = encoder.numeric_ or (
         [] if encoder.categorical_ else ["__constant_no_non_text_features__"]
@@ -20,16 +37,11 @@ def build(task, settings, encoder, n_train):
         [
             (
                 "numeric",
-                make_pipeline(SimpleImputer(keep_empty_features=True), StandardScaler()),
+                make_pipeline(SimpleImputer(keep_empty_features=True), scaler),
                 numeric,
             ),
             ("categorical", OneHotEncoder(handle_unknown="ignore"), encoder.categorical_),
         ]
-    )
-    estimator = (
-        LogisticRegression(random_state=seed, **params)
-        if classification
-        else LinearRegression(**params)
     )
     return make_pipeline(preprocessor, estimator)
 

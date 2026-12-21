@@ -3,7 +3,9 @@ the one bootstrap helper and the headroom rule."""
 
 import numpy as np
 
-MINIMUM_HEADROOM = 0.02
+# Strict lower bound. Keep the public constant for clients that describe the score.
+MINIMUM_HEADROOM = 0.0
+HEADROOM_RULE = "positive_gap_v2"
 
 INF = float("inf")
 #: Admissible range of every metric with a definition-fixed range. Record validation and
@@ -71,7 +73,7 @@ def interval_entry(low, high, *, unit: str, resamples: int, seed: int, level: fl
 
 
 def headroom_eligible(baseline):
-    """THE near-ceiling rule: a finite baseline with at least `MINIMUM_HEADROOM` below 1.
+    """Include every finite baseline strictly below 1, however small the remaining gap.
 
     Every headroom-normalised gain (score records, leaderboard panels, Group B gains, B6 and the
     study's learner scores) uses this predicate or its complement `near_ceiling`, so a dataset is
@@ -79,17 +81,17 @@ def headroom_eligible(baseline):
     Series and DataFrames (a missing baseline is neither eligible nor near the ceiling).
     """
     values = baseline.astype(float) if hasattr(baseline, "astype") else np.asarray(baseline, float)
-    return np.isfinite(values) & (values <= 1.0 - MINIMUM_HEADROOM)
+    return np.isfinite(values) & (values < 1.0 - MINIMUM_HEADROOM)
 
 
 def near_ceiling(baseline):
-    """A finite baseline with less than `MINIMUM_HEADROOM` left (the complement of eligibility)."""
+    """Compatibility flag for a finite baseline with no positive gap left."""
     values = baseline.astype(float) if hasattr(baseline, "astype") else np.asarray(baseline, float)
-    return np.isfinite(values) & (values > 1.0 - MINIMUM_HEADROOM)
+    return np.isfinite(values) & (values >= 1.0 - MINIMUM_HEADROOM)
 
 
 def headroom_share(augmented, baseline):
-    """Report the fraction of available improvement only with at least 0.02 headroom."""
+    """Divide the raw gain by each positive gap, with no clipping or stabilising constant."""
     augmented, baseline = np.broadcast_arrays(np.asarray(augmented, float), np.asarray(baseline, float))
     result = np.full(baseline.shape, np.nan)
     eligible = np.isfinite(augmented) & headroom_eligible(baseline)

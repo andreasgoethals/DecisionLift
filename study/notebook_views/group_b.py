@@ -253,6 +253,7 @@ def record_exports(exports, cohort):
     for study, (frames, receipt) in exports.items():
         fields = ("status", "created_utc", "origin", "sha256", "bytes", "schema", "receipt_sha256")
         identity = {key: receipt.get(key) for key in fields}
+        identity.update({k: receipt[k] for k in ("b5_version", "analysis_headroom_rule") if k in receipt})
         if receipt.get("path"):
             identity["file"] = Path(receipt["path"]).name
         record(identity, f"{study} export identity")
@@ -943,7 +944,7 @@ def size_curves(curves, *, name, what, curve="main", representations=SIZE_ARMS, 
         ax.set_ylabel("Gain over structured inputs" if outcome == "raw_gain" else "Share of gap closed", fontsize=7.5)
         _family_title(ax, family, int(part.datasets.max()), letter=LETTERS[k])
     _size_legend(fig, arms)
-    scope = ("all datasets from 128 to 2,048 rows" if curve == "main" else
+    scope = (f"all datasets from {int(data.training_size.min()):,} to {int(data.training_size.max()):,} rows" if curve == "main" else
              "seven datasets with at least 16,384 training rows in every fold")
     who = ("the mean over the four predictors (per dataset and draw)" if model == "all"
            else style.PREDICTOR_LABELS.get(model, model))
@@ -1016,7 +1017,7 @@ def size_slopes(slopes, *, name, what, representations=SIZE_ARMS):
     _size_legend(fig, arms)
     yield fig, name, (
         f"{what}. Within each dataset we take the least-squares slope of the gain over the structured "
-        "baseline against log₂ training size (128 to 2,048 rows, draws averaged). Dots mark the median "
+        "baseline against log₂ training size (all main budgets, draws averaged). Dots mark the median "
         "predictor slope. The complete predictor ranges are retained in the report. Negative slopes mean the gain shrinks as "
         "labelled rows double. Separate panels and axes for classification and regression.")
 

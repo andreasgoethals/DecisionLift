@@ -103,6 +103,7 @@ def bundle_problems(bundle: Path, *, artifacts: bool, responses: bool = False, s
     from decisionlift.results import ScoreRecord
     from decisionlift.results import artifacts as evidence
     from decisionlift.results.artifacts import sha256_file
+    from decisionlift.results.scoring import check_b5_record
 
     if bundle.is_symlink() or bundle.is_junction():
         return ["Unexpected link at bundle root"]
@@ -155,6 +156,7 @@ def bundle_problems(bundle: Path, *, artifacts: bool, responses: bool = False, s
     for name in sorted(present.keys() - listed.keys()):
         problems.append(f"records/{name}: not listed in sources.json")
     keys, predictions = set(), {}
+    b5_versions = set()
     for name in sorted(listed.keys() & present.keys()):
         if sha256_file(present[name]) != listed[name]:
             problems.append(f"records/{name}: checksum differs from sources.json")
@@ -164,6 +166,9 @@ def bundle_problems(bundle: Path, *, artifacts: bool, responses: bool = False, s
             if (record.suite != bundle.name
                     or name != f"{record.evaluation}/{record.component.name}/{record.dataset.name}.json"):
                 raise ValueError("Record path and declared identity differ")
+            if record.evaluation == "B5":
+                b5_versions.add(record.evaluation_version)
+                check_b5_record(record)
             checksums = record.provenance.artifact_checksums
             for key, value in _prediction_refs(record):
                 if predictions.setdefault(key, value) != value:
@@ -176,6 +181,8 @@ def bundle_problems(bundle: Path, *, artifacts: bool, responses: bool = False, s
                 keys.add(key)
                 if key.rsplit("/", 1)[1] != declared:
                     problems.append(f"records/{name}: {key} declares checksum {declared!r}, which differs from its key")
+    if len(b5_versions) > 1:
+        problems.append("Bundle mixes archived and revised B5 records")
     index = bundle / "response-index.json"
     blocks = bundle / evidence.BUNDLE_ARTIFACTS / "responses"
     if index.exists() or responses or (artifacts and blocks.exists()):

@@ -650,7 +650,7 @@ def size_curves(head: pd.DataFrame, *, roster, curves, representations, outcome=
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
 
 
-def size_slopes(head: pd.DataFrame, *, roster, representations, max_size=2048, outcome="raw_gain"):
+def size_slopes(head: pd.DataFrame, *, roster, representations, max_size=2048, outcome="raw_gain", cfg=None):
     """Per dataset x arm: median predictor slope of the gain per doubling of
     labelled rows over the main sizes (<= `max_size`), with the predictor range of slopes."""
     from decisionlift.evaluations.common import data_efficiency
@@ -659,8 +659,9 @@ def size_slopes(head: pd.DataFrame, *, roster, representations, max_size=2048, o
     per_draw = per_draw[per_draw.representation.isin(representations) & per_draw.training_size.le(max_size)]
     if per_draw.empty:
         return pd.DataFrame()
-    sizes = data_efficiency.over_draws(per_draw)
-    required = [s for s in data_efficiency.config()["curves"]["main"]["sizes"] if s <= max_size]
+    cfg = cfg or data_efficiency.config()
+    sizes = data_efficiency.over_draws(per_draw, cfg=cfg)
+    required = [s for s in cfg["curves"]["main"]["sizes"] if s <= max_size]
     by = ["dataset_id", "model_id", "representation"]
     sizes = sizes[sizes.training_size.isin(required)]
     sizes = sizes[sizes.groupby(by).training_size.transform("nunique").eq(len(required))]
@@ -1078,7 +1079,7 @@ def pareto_points(summaries, costs: pd.DataFrame) -> pd.DataFrame:
     if "datasets" in pooled:
         pooled = pooled[pooled.datasets.eq(expected)]
     if "headroom_datasets" in pooled:
-        # A near-ceiling control still needs all paired observations. Never
+        # A perfect control still needs all paired observations. Never
         # interpret a missing fit as a planned exclusion in a legacy table.
         eligible = pooled.get("eligible_headroom_datasets", pd.Series(expected, index=pooled.index)).fillna(expected)
         pooled = pooled[pooled.headroom_datasets.eq(eligible) & eligible.gt(0)]

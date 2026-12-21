@@ -13,6 +13,10 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
+# The opt-in candidate catalogue is local-only. Avoid even importing its
+# adapters during a native preflight of the registered campaign.
+collect_ignore = ["test_local_decision_candidates.py"] if os.environ.get("VSC_DATA") else []
+
 #: Real trees no test may create, modify or delete a file in (checked over the whole session).
 GUARDED_TREES = ("output", "output_JEVPFN", "data")
 

@@ -96,10 +96,9 @@ function matrix(card){
     table(block,["Predictor","Compared with","Kendall’s τ","Models"],D.rank_agreement,
       r=>[learner(r.predictor_a),learner(r.predictor_b),fmt(r.kendall_tau),r.models]);
   }
-  const method=more(card,"Why some tasks only appear in the raw scores");
-  html("p","We divide the score change by 1 minus the baseline. For stability we require a remaining gap of at least "+D.minimum_gap+
-    ". An absolute gain of 0.05 on a baseline of 0.80 closes 25% of the gap.",method);
-  for(const id of distinct(D.paired_gains.filter(r=>finite(r.baseline)&&1-r.baseline<D.minimum_gap).map(r=>r.dataset))){
+  const method=more(card,"How to read gap closed alongside raw scores");
+  html("p","We divide the score change by 1 minus the baseline. A gain of 0.05 over 0.80 closes 25% of the gap. A gain of just 0.005 over 0.98 closes the same fraction. "+(D.minimum_gap?"This release requires a gap of at least "+D.minimum_gap+".":"All positive gaps count. At a perfect score the fraction is undefined."),method);
+  for(const id of distinct(D.paired_gains.filter(r=>finite(r.baseline)&&(D.minimum_gap?1-r.baseline<D.minimum_gap:r.baseline>=1)).map(r=>r.dataset))){
     button(method,"Inspect "+dataName(id)+" →",()=>setState({mode:"paired",data:id,predictor:D.paired_gains.find(r=>r.dataset===id&&!finite(r.gain))?.predictor}),"link");
   }
 }

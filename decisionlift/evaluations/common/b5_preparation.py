@@ -36,6 +36,13 @@ from decisionlift.evaluations.common.features import EMBEDDING_BASELINE, SUPERVI
 MODE = "shared_cpu_v1"
 
 
+def _version(cfg):
+    # load_yaml removes run-identity versions. Explicit values also support standalone fixtures.
+    from decisionlift.core.provenance import config_version
+
+    return cfg["version"] if "version" in cfg else config_version("B5")
+
+
 def shared_control(arm, cfg):
     """The opt-in is versioned so old profiles, timings and fold recipes stay distinct."""
     if arm["phase"] != "B5" or arm["feature_set"] not in (EMBEDDING_BASELINE, SUPERVISED_PROBE):
@@ -43,9 +50,11 @@ def shared_control(arm, cfg):
     mode = cfg.get("sample_preparation", "inline")
     if mode == "inline":
         return False
-    if mode != MODE or type(cfg["version"]) is not int or cfg["version"] < 2:
+    version = _version(cfg)
+    if mode != MODE or type(version) is not int or version < 2:
         raise ValueError("Shared B5 preparation requires shared_cpu_v1 and a new B5 version")
-    return True
+    # A new staging mode must never change an unchanged historical fit's identity.
+    return arm.get("b5_fit_version", 1) == version
 
 
 def control_key(arm):
@@ -67,7 +76,7 @@ def _identity(arm, cfg, split, artifacts, outer_fold, warm_start):
     import sklearn
 
     return digest({
-        "mode": MODE, "version": cfg["version"], "seed": cfg["random_seed"],
+        "mode": MODE, "version": _version(cfg), "seed": cfg["random_seed"],
         "split_id": split["split_id"], "outer_fold": outer_fold,
         "embedding_artifacts": artifacts, "warm_start": warm_start,
         "control": control_key(arm),
@@ -133,6 +142,7 @@ def prepare_sample(arm, *, scratch, cohort=None, outer_fold=None, allow_model_ru
     from decisionlift.evaluations.common.campaign import (
         _cached,
         _retain_representation,
+        _sampled_split,
         benchmark_plan,
     )
     from decisionlift.features.extraction.text_embeddings import encoder_config, load
@@ -169,7 +179,7 @@ def prepare_sample(arm, *, scratch, cohort=None, outer_fold=None, allow_model_ru
             lambda dataset=dataset: shared_splits(dataset, seed=cfg["random_seed"], folds=folds),
             copy_result=False,
         )
-        split = data_efficiency.sampled_split(dataset, arm, cfg, parent)
+        split = _sampled_split(dataset, arm, cfg, parent)
         with platform.representation_inputs():
             encoder = encoder_config(arm["encoder"])
             vectors = _cached(("embeddings", arm["encoder"], entry["id"], digest(encoder)),

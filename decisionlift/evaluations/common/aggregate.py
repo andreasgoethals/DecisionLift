@@ -64,7 +64,7 @@ def _headroom(baseline, eps):
     from decisionlift.results.metrics import headroom_eligible
 
     if eps is not None:
-        raise ValueError("The released headroom rule excludes near-ceiling baselines; clipping is unsupported")
+        raise ValueError("The headroom rule requires a positive gap. Score clipping is unsupported")
     return room.where(headroom_eligible(baseline))
 
 

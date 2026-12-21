@@ -171,7 +171,7 @@ def primary_utility(gains: pd.DataFrame, strong: list[str], interval: dict) -> p
 def relative_panel(gains: pd.DataFrame, ranked, predictors) -> tuple[pd.DataFrame, pd.Series]:
     """Secondary sensitivity check on one fixed, complete roster.
 
-    Rescale within each dataset and predictor. Missing, near-ceiling, tied or unequal
+    Rescale within each dataset and predictor. Missing, zero-gap, tied or unequal
     controls cannot define a range. A dataset enters the summary only when every
     declared predictor has a range for all ranked models. No rounding before scaling.
     """
@@ -264,10 +264,10 @@ def reference_gain(scores: pd.DataFrame, gains: pd.DataFrame, strong: list[str],
 
     Per dataset: the mean over the strong predictors of the headroom share that the decision arm
     closes over the reference arm; then the equal-dataset mean. A dataset whose reference leaves
-    less than the minimum headroom on a strong predictor is excluded by the released rule
+    no positive headroom on a strong predictor is excluded by the scoring rule
     (`metrics.near_ceiling`) and counted, never dropped silently. With `expected`, a component
     lacking a decision or reference score on an expected dataset has no value.
-    `counts=True` returns a frame with the gain, the datasets used and the near-ceiling exclusions.
+    `counts=True` returns a frame with the gain, the datasets used and the zero-gap exclusions.
     """
     from decisionlift.results.metrics import near_ceiling
 

@@ -45,6 +45,7 @@ from decisionlift.evaluations.common.cohorts import (  # noqa: F401  (re-exporte
     recipe_fields,
 )
 from decisionlift.evaluations.common.endpoints import HEADLINES
+from decisionlift.results.metrics import HEADROOM_RULE, headroom_share
 
 SCHEMA = "jevpfn.group_b.export.v1"
 #: One export per experiment; each also carries the B1 arms it is compared with.
@@ -100,13 +101,22 @@ def scientific_configs(names, *, roster=None):
     return configs
 
 
-def analysis_identity(study, cohort=None) -> str:
+def analysis_identity(study, cohort=None, *, legacy_b5=False) -> str:
     configs = scientific_configs(("B1", "B1/protocol", "B2",
                                   "B3", "B4", "B6",
                                   "B6/text_column_refits", "B5"),
                                  roster=decision_roster(cohort))
+    analysis = versions(*study_version_names(study))
+    if legacy_b5:
+        # All six v1 archive identities include B5, even when B5 supplied no measurements.
+        # Reconstruct that precise input, keeping every other configuration and version checked.
+        from decisionlift.evaluations.common.data_efficiency import legacy_config
+
+        configs["B5"] = legacy_config(configs["B5"])
+        if study == "B5":
+            analysis["B5"] = 1
     return digest({"schema": SCHEMA, "study": study, "configs": configs, "cohort": cohort_record(cohort),
-                   "analysis": versions(*study_version_names(study))})
+                   "analysis": analysis})
 
 
 def study_version_names(study) -> tuple[str, ...]:
@@ -337,14 +347,27 @@ def b6_tables(gains, head, *, roster, properties, redundancy, group_a, measured,
     from study.group_b_views import row_cohort_cells
 
     cfg = load_yaml("B6") if cfg is None else cfg
-    mod, rule = cfg["moderators"], cfg["predict_in_advance"]
-    stats = dict(n_permutations=mod["n_permutations"], seed=mod["seed"], min_units=mod["min_datasets"])
-    medians = group_b.median_over_decision_models(gains, roster=roster)
     per_dataset = group_b.model_dataset_diagnostics(
         group_a.get("quality"), group_a.get("output_shape"), group_a.get("loo_consensus"),
         group_a.get("a2_mode_effects"), meaning)
     properties = properties.drop(columns=list(group_b.A1_PROPERTIES), errors="ignore").merge(
         group_b.a1_dataset_properties(per_dataset, roster=roster), on="dataset_id", how="left")
+    diagnostics = group_b.model_diagnostics(
+        group_a.get("quality"), group_a.get("output_shape"), group_a.get("loo_consensus"),
+        group_a.get("model_profile"), group_a.get("a2_mode_effects"), meaning)
+    fixed = dict(properties=properties, redundancy=redundancy, model_diagnostics=diagnostics,
+                 model_dataset_diagnostics=per_dataset, column_importance=group_b.text_column_importance(head),
+                 row_cohorts=row_cohort_cells(measured, roster=roster, headline_folds=head))
+    return fixed | _b6_analysis(gains, roster, cfg, fixed, meaning_status)
+
+
+def _b6_analysis(gains, roster, cfg, fixed, meaning_status):
+    """Recompute every gain-dependent B6 result using the measurements frozen with these gains."""
+    properties, redundancy = fixed["properties"], fixed["redundancy"]
+    diagnostics, per_dataset = fixed["model_diagnostics"], fixed["model_dataset_diagnostics"]
+    mod, rule = cfg["moderators"], cfg["predict_in_advance"]
+    stats = dict(n_permutations=mod["n_permutations"], seed=mod["seed"], min_units=mod["min_datasets"])
+    medians = group_b.median_over_decision_models(gains, roster=roster)
     contrasts = group_b.contrast_gains(gains, medians, cfg["contrasts"])
     lodo = dict(input_sets=rule["input_sets"], alpha=rule["alpha"], threshold=rule["use_threshold"],
                 n_shuffles=rule["n_shuffles"], seed=rule["seed"], value=rule["outcome"])
@@ -371,16 +394,13 @@ def b6_tables(gains, head, *, roster, properties, redundancy, group_a, measured,
         rows, summary = group_b.lodo_input_sets(group, per_model, on=("dataset_id", "provider"), **lodo)
         model_rows.append(rows.assign(model_id=model))
         model_summary.append(summary.assign(model_id=model))
-    diagnostics = group_b.model_diagnostics(
-        group_a.get("quality"), group_a.get("output_shape"), group_a.get("loo_consensus"),
-        group_a.get("model_profile"), group_a.get("a2_mode_effects"), meaning)
     usefulness = group_b.per_model_usefulness(gains, datasets=properties)
     unavailable = {"meaning_following": meaning_status} if meaning_status else None
     tables = dict(
-        properties=properties, redundancy=redundancy, contrast_gains=contrasts,
+        contrast_gains=contrasts,
         associations=group_b.dataset_associations(contrasts, properties, primary=mod["primary"],
                                                   primary_contrast=primary, n_boot=mod["n_boot"], **stats),
-        model_diagnostics=diagnostics, model_dataset_diagnostics=per_dataset, model_usefulness=usefulness,
+        model_usefulness=usefulness,
         model_relations=group_b.model_relations(usefulness, diagnostics, decision_gains=gains,
                                                 dataset_diagnostics=per_dataset, n_boot=mod["n_boot"], **stats),
         dataset_model_associations=group_b.dataset_model_associations(
@@ -388,8 +408,6 @@ def b6_tables(gains, head, *, roster, properties, redundancy, group_a, measured,
             n_permutations=mod["n_permutations"], n_boot=mod["n_boot"], seed=mod["seed"],
             min_units=cfg["dataset_model"]["min_models_per_dataset"], min_datasets=mod["min_datasets"],
             unavailable=unavailable),
-        column_importance=group_b.text_column_importance(head),
-        row_cohorts=row_cohort_cells(measured, roster=roster, headline_folds=head),
         lodo_predictions=predictions[predictions.contrast.eq(primary)].reset_index(drop=True),
         lodo=summaries[summaries.contrast.eq(primary)].reset_index(drop=True),
         lodo_contrast_predictions=predictions[predictions.contrast.ne(primary)].reset_index(drop=True),
@@ -400,7 +418,6 @@ def b6_tables(gains, head, *, roster, properties, redundancy, group_a, measured,
             columns=["input_set", "claim", "outcome", "properties", "excluded_datasets", "datasets", "status",
                      "model_id"]),
     )
-
 
     for table in tables.values():
         if isinstance(table, pd.DataFrame) and "q_value_bh" in table:
@@ -421,41 +438,31 @@ def native_decision_gains(folds):
     return gains
 
 
-def build_tables(study, folds, *, cohort=None) -> dict[str, pd.DataFrame]:
-    cfg = load_yaml("B6")
+def _gain_tables(study, gains, roster, plan, cfg, *, b5_cfg=None):
+    """Derive the same summaries and curves from fresh or archived paired means."""
     settings = cfg["group_b"]
     boot = settings["bootstrap"]
     if boot["unit"] != "dataset":
         raise ValueError("Group B summaries require dataset resampling")
     summary_options = dict(n_boot=boot["n_boot"], seed=boot["seed"], tie=settings["tie_tolerance"])
-    roster = decision_roster(cohort)
-    folds = folds[folds.provider.isna() | folds.provider.isin(roster)]
-    head = group_b.headline(folds)
-    phases = STUDIES[study]["phases"]
-    plan = pd.DataFrame([a for a in comparison_plan(cohort) if a["phase"] in phases])
-    tables = {"coverage": coverage(folds, phases, cohort=cohort, plan=plan), "folds": folds}
+    tables = {"dataset_gains": gains}
     if study == "B5":
-        paired, gains = _gains(head, extra_keys=("training_size", "draw"))
         from decisionlift.evaluations.common import data_efficiency
 
-        sizes = data_efficiency.over_draws(gains)
+        b5_cfg = b5_cfg or data_efficiency.config()
+        sizes = data_efficiency.over_draws(gains, cfg=b5_cfg)
         # Two fixed cohorts (main: all datasets at the main sizes; extended: the configured
         # datasets at all sizes), so no curve changes its dataset membership along the x-axis.
-        curves = (data_efficiency.cohort_gains(sizes, data_efficiency.config()["curves"])
+        curves = (data_efficiency.cohort_gains(sizes, b5_cfg["curves"])
                   if not sizes.empty else sizes)
-        tables.update(dataset_gains=gains, summary=group_b.summarize(
+        tables.update(summary=group_b.summarize(
             curves, keys=("curve", "model_id", "representation", "training_size"), **summary_options)
             if not curves.empty else curves,
             size_gains=sizes, pooled_raw=data_efficiency.pooled_curve_by_family(curves),
             pooled_share=data_efficiency.pooled_curve(curves, outcome="headroom_share"),
-            slopes=data_efficiency.gain_slopes(sizes),
-            dropped_sizes=data_efficiency.dropped_sizes(gains))
+            slopes=data_efficiency.gain_slopes(sizes, cfg=b5_cfg),
+            dropped_sizes=data_efficiency.dropped_sizes(gains, cfg=b5_cfg))
         return tables
-    if study == "B4":
-        tables["native_decision_gains"] = native_decision_gains(folds)
-    paired, gains = _gains(head)
-    if study == "B6":  # refit arms enter only the column importance
-        gains = gains[gains.family.ne("without_text")].reset_index(drop=True)
     # Resolve the planned dataset set per predictor and representation. Future
     # panels may intentionally omit a dataset for only some representations.
     if "model_id" not in plan:
@@ -469,8 +476,29 @@ def build_tables(study, folds, *, cohort=None) -> dict[str, pd.DataFrame]:
             median = representation.rsplit("/", 1)[0] + "/median"
             expected.setdefault((model, median), set()).add(dataset)
     summary_options["expected_datasets"] = expected
-    tables.update(dataset_gains=gains, summary=group_b.summarize(gains, **summary_options))
-    medians = group_b.median_over_decision_models(gains, roster=roster)
+    tables["summary"] = group_b.summarize(gains, **summary_options)
+    if study == "B1" or study in REPRESENTATION_STUDIES:
+        medians = group_b.median_over_decision_models(gains, roster=roster)
+        tables["median_gains"] = medians
+        if study == "B1":
+            tables["median_summary"] = group_b.summarize(medians, **summary_options)
+    return tables
+
+
+def build_tables(study, folds, *, cohort=None) -> dict[str, pd.DataFrame]:
+    cfg = load_yaml("B6")
+    roster = decision_roster(cohort)
+    folds = folds[folds.provider.isna() | folds.provider.isin(roster)]
+    head = group_b.headline(folds)
+    phases = STUDIES[study]["phases"]
+    plan = pd.DataFrame([a for a in comparison_plan(cohort) if a["phase"] in phases])
+    tables = {"coverage": coverage(folds, phases, cohort=cohort, plan=plan), "folds": folds}
+    _, gains = _gains(head, extra_keys=("training_size", "draw") if study == "B5" else ())
+    if study == "B6":  # refit arms enter only the column importance
+        gains = gains[gains.family.ne("without_text")].reset_index(drop=True)
+    tables.update(_gain_tables(study, gains, roster, plan, cfg))
+    if study == "B4":
+        tables["native_decision_gains"] = native_decision_gains(folds)
     if study == "B1" or study in REPRESENTATION_STUDIES:
         from decisionlift.api import discover
 
@@ -485,18 +513,14 @@ def build_tables(study, folds, *, cohort=None) -> dict[str, pd.DataFrame]:
             raise ValueError("A planned dataset has no registered or measured task type")
         planned["mode"] = [group_b.representation(a).rsplit("/", 1)[0] for a in planned.to_dict("records")]
         planned = planned[planned["mode"].str.split("/").str[0].isin(group_b.DECISION_FAMILIES)]
-        gaps = group_b.roster_gaps(gains, roster=roster, planned=planned)
-    if study == "B1":
-        tables.update(median_gains=medians, median_summary=group_b.summarize(medians, **summary_options),
-                      median_roster_gaps=gaps)
-    elif study in REPRESENTATION_STUDIES:
+        tables["median_roster_gaps"] = group_b.roster_gaps(gains, roster=roster, planned=planned)
+    if study in REPRESENTATION_STUDIES:
         from decisionlift.evaluations.B import complementarity
 
         families = {"embedding"} if study == "B2" else {"tar", "probe"}
         pairs, _ = complementarity.summaries(cohort=cohort, headline_folds=head, families=families)
         pairs = pairs[pairs.provider.isin(roster)] if not pairs.empty else pairs
-        tables.update(median_gains=medians, median_roster_gaps=gaps,
-                      contrasts=contrasts(gains, roster=roster) if not gains.empty else gains,
+        tables.update(contrasts=contrasts(gains, roster=roster) if not gains.empty else gains,
                       complementarity_pairs=pairs,
                       complementarity_summary=complementarity.complementarity_summary(pairs, roster=roster)
                       if not pairs.empty else pd.DataFrame())
@@ -521,15 +545,90 @@ def _parquet_safe(frame: pd.DataFrame) -> pd.DataFrame:
     return frame
 
 
-def read(study, target=None, *, cohort=None):
-    """Verified tables and receipt, or an explicit waiting state (absent/superseded ZIP)."""
-    frames, receipt = study_export.read_export(
-        target or export_path(study, cohort), schema=SCHEMA, tables=tables_for(study),
-        identity=analysis_identity(study, cohort))
+def b5_config(receipt):
+    """Use the declared budget grid of the verified export, even for an incomplete campaign."""
+    from decisionlift.evaluations.common import data_efficiency
+
+    return data_efficiency.legacy_config() if receipt.get("b5_version") == 1 else data_efficiency.config()
+
+
+def _reanalyse(study, frames, receipt, cohort):
+    """Rebuild dependent statistics from paired means without the original compute environment."""
+    gains = frames["dataset_gains"]
+    if gains.empty:
+        return frames
+    share = headroom_share(gains.augmented, gains.baseline)
+    if np.array_equal(share, gains.headroom_share.to_numpy(float), equal_nan=True):
+        return frames
+    gains = gains.assign(headroom_share=share)
+    cfg = load_yaml("B6")
+    roster = decision_roster(cohort)
+    phases = STUDIES[study]["phases"]
+    plan = None if study == "B5" else pd.DataFrame([a for a in comparison_plan(cohort) if a["phase"] in phases])
+    derived = _gain_tables(study, gains, roster, plan, cfg,
+                           b5_cfg=b5_config(receipt) if study == "B5" else None)
+    if study == "B6":
+        prior = frames["dataset_model_associations"]
+        statuses = prior.loc[prior.diagnostic.eq("meaning_following"), "status"]
+        missing = next((s for s in statuses if str(s).startswith("not_available")), None)
+        derived.update(_b6_analysis(gains, roster, cfg, frames, missing))
+    # Keep raw folds, coverage, complementarity measurements and diagnostics byte-sourced
+    # from the verified archive. Only derived frames exist in this process.
+    return frames | derived
+
+
+def read(study, target=None, *, cohort=None, original=False):
+    """Verify one archive. By default replay older ratios in memory. `original` returns the frozen tables."""
+    source = target or export_path(study, cohort)
+    frames, receipt = study_export.read_export(source, schema=SCHEMA, tables=tables_for(study))
+    if not frames:
+        return frames, receipt
+    identity = receipt["config_sha256"]
+    legacy = identity != analysis_identity(study, cohort)
+    if legacy and (versions("B5")["B5"] != 2 or identity != analysis_identity(study, cohort, legacy_b5=True)):
+        raise ValueError(f"{Path(source).name}: configuration differs from this checkout")
+    if study == "B5":
+        version = 1 if legacy else versions("B5")["B5"]
+        recorded = (receipt.get("run") or {}).get("versions", {}).get("B5", version)
+        if recorded != version:
+            raise ValueError("B5 archive version disagrees with its verified configuration")
+        receipt["b5_version"] = version
+    if original:
+        return frames, receipt
+    if receipt.get("headroom_rule") not in (None, HEADROOM_RULE):
+        raise ValueError(f"Unknown headroom rule in {Path(source).name}")
+    if "headroom_rule" not in receipt:
+        frames = _reanalyse(study, frames, receipt, cohort)
+    receipt["analysis_headroom_rule"] = HEADROOM_RULE
     # Derive from the verified folds so legacy native-only archives stay readable.
     if study == "B4" and frames:
         frames["native_decision_gains"] = native_decision_gains(frames["folds"])
     return frames, receipt
+
+
+def preserve_b5_v1(source, *, cohort=None):
+    """Keep the original B5 ZIP intact before a new edition takes its standard filename."""
+    import shutil
+
+    from decisionlift.api import atomic_output
+
+    source = Path(source)
+    if not source.exists():
+        return None
+    _, receipt = read("B5", target=source, cohort=cohort, original=True)
+    if receipt.get("b5_version") == 2:
+        return None
+    if receipt.get("b5_version") != 1:
+        raise ValueError(f"Cannot replace an unverified B5 archive at {source}")
+    frozen = source.parent / "archive" / "v1" / source.name
+    if not frozen.exists():
+        with atomic_output(frozen) as candidate:
+            shutil.copyfile(source, candidate)
+            if file_sha256(candidate) != receipt["sha256"]:
+                raise ValueError("The original B5 archive changed while being preserved")
+    if file_sha256(frozen) != receipt["sha256"]:
+        raise ValueError(f"The frozen B5 archive differs from the original at {source}")
+    return frozen
 
 
 def build(study, *, cohort=None):
@@ -544,10 +643,12 @@ def build(study, *, cohort=None):
     missing = set(tables_for(study)) - set(tables)
     if missing:
         raise ValueError(f"{study} export lacks tables: {sorted(missing)}")
+    if study == "B5":
+        preserve_b5_v1(export_path(study, cohort), cohort=cohort)
     target = study_export.write_export(
         export_path(study, cohort), {name: tables[name] for name in tables_for(study)}, schema=SCHEMA,
         identity=analysis_identity(study, cohort), origin=study_export.job_origin(),
-        extra={"study": study, "headlines": HEADLINES, **cohort_record(cohort)},
+        extra={"study": study, "headlines": HEADLINES, "headroom_rule": HEADROOM_RULE, **cohort_record(cohort)},
         run=run_identity(*study_version_names(study)), commits=commits)
     print(f"{target}  SHA256 {file_sha256(target)}", flush=True)
 

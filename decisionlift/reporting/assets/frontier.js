@@ -20,16 +20,19 @@ function priceScenario(box,price){
   input.onkeydown=e=>{if(e.key==="Enter")submit();};
 }
 function marketNote(box){
-  const note=html("p","Reference rate on 18 Dec 2026 · Median of three on-demand B200 quotes per GPU-hour — ",box,"fine");
+  const note=html("p","Reference on 21 Dec 2026 · $8.50 per B200 hour, the median of six on-demand list rates. ",box,"fine");
   for(const [name,url,site] of [
-    ["Lambda $7.69","https://lambda.ai/pricing","lambda.ai"],
+    ["Hyperstack $7.00","https://www.hyperstack.cloud/gpu-pricing","www.hyperstack.cloud"],
+    ["Lambda $7.99","https://lambda.com/instances","lambda.com"],
     ["Nebius $8.50","https://nebius.com/prices","nebius.com"],
+    ["Crusoe $8.50","https://www.crusoe.ai/cloud/pricing","www.crusoe.ai"],
+    ["Runpod $10.79","https://www.runpod.io/pricing","www.runpod.io"],
     ["CoreWeave $14.38","https://www.coreweave.com/pricing","www.coreweave.com"],
   ]){
     if(note.children.length)note.append(" · ");
     linkOut(html("a",name+" ↗",note),url,site);
   }
-  note.append(". GPU seconds × hourly rate ÷ 3,600. This estimates extraction only. It excludes training, idle capacity, storage and discounts. Hosted APIs need separate billing records.");
+  note.append(". We divide multi-GPU prices by device count. Bundled CPU and memory vary. GPU seconds × hourly rate ÷ 3,600 estimates extraction only. It excludes training, idle capacity, storage and discounts. Hosted APIs need separate billing records.");
 }
 function costScores(measure,usd=false,price=0){
   const rows=[];

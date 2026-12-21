@@ -369,24 +369,42 @@ def export_status() -> pd.DataFrame:
         ("A2", "A/A2", robustness_export.read_export),
         ("A2/meaning_swap", "A/A2", meaning_swap.read_export),
         ("A3", "A/A3", geometry_export.read_export),
-        *[(s, f"B/{s}", (lambda s=s: benchmark_export.read(s))) for s in ("B1", "B2", "B3", "B4", "B5", "B6")],
+        # The audit uses only coverage and folds for B5 and B6. Avoid recomputing
+        # all statistical resamples solely to verify the signed source.
+        *[(s, f"B/{s}", (lambda s=s: benchmark_export.read(s, original=s in ("B5", "B6"))))
+          for s in ("B1", "B2", "B3", "B4", "B5", "B6")],
     ]
-    rows, frames = [], {}
+    rows, frames, receipts = [], {}, {}
     for study, notebook, read in readers:
         try:
             tables, receipt = read()
         except (ValueError, KeyError, OSError) as error:
             tables, receipt = {}, {"status": "unreadable", "error": str(error)[:160]}
         frames[study] = tables
+        receipts[study] = receipt
         path = receipt.get("path")
         rows.append({"study": study, "notebook": notebook, "status": receipt.get("status"),
                      "schema": receipt.get("schema"), "created_utc": receipt.get("created_utc"),
                      "export": Path(path).relative_to(paths.outputs_dir()).as_posix()
                      if path and Path(path).is_relative_to(paths.outputs_dir()) else path,
-                     "note": receipt.get("error") or receipt.get("expected_schema")})
+                     "note": receipt.get("error") or receipt.get("expected_schema")
+                     or (f"B5 version {receipt['b5_version']}" if "b5_version" in receipt else None)})
     status = pd.DataFrame(rows)
     status.attrs["frames"] = frames
+    status.attrs["receipts"] = receipts
     return status
+
+
+def export_plan(plan, exports):
+    """Audit the exported B5 edition and the required B4 controls, with optional pairs separate."""
+    from study.group_b_export import b5_config
+
+    receipt = exports.attrs.get("receipts", {}).get("B5", {})
+    required = ~plan.feature_set.eq("original_features_plus_both")
+    if receipt.get("b5_version") == 1:
+        grid = b5_config(receipt)["training_sizes"]
+        required &= ~plan.phase.eq("B5") | plan.training_size.isin(grid)
+    return plan.loc[required].copy()
 
 
 # ------------------------------------------------------------- arm completeness and checks
@@ -720,7 +738,7 @@ def study_status(exports=None):
             return "verified", "compared (Holm over all declared contrasts)"
         if result.get("insufficient_headroom"):
             n = len(result["insufficient_headroom"])
-            return "waiting", f"stopped · insufficient headroom for {n} predictor–dataset pairs"
+        return "waiting", f"stopped · no positive headroom for {n} predictor–dataset pairs"
         missing = [m.split("_")[0] for m in result.get("missing") or []]
         return "waiting", "waiting for " + ", ".join(missing) if missing else str(result["status"])
 

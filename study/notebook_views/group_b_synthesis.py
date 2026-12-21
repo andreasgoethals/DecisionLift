@@ -112,7 +112,7 @@ def headline_ladder(summary, arms, *, name, what):
         "each dataset by the gap between the structured baseline and 1. Lines give 95% bootstrap "
         "intervals across datasets. Green rows use decision features, with the median over all decision "
         "models computed separately for each dataset and predictor. Grey rows use other representations. "
-        "A baseline gap below 0.02 excludes that dataset for the predictor in question.")
+        "Every positive gap counts. A perfect baseline leaves only the raw change.")
 
 
 def describe_reference_gains(summary):
@@ -195,7 +195,7 @@ def dataset_arm_heatmap(matrix, arms, *, name, what):
     ax.set_title("Gap closed by adding text   ·   median across eligible predictors", loc="left",
                  fontsize=8.5, pad=9)
     if len(limited):
-        ax.set_xlabel("* Fewer predictors have a baseline gap of at least 0.02", fontsize=7.2, labelpad=5)
+        ax.set_xlabel("* Fewer predictors have a positive baseline gap", fontsize=7.2, labelpad=5)
     yield fig, name, (
         f"{what}. Each cell gives the median share of the gap to a perfect score closed across eligible "
         "tabular predictors. Teal shows gains and brown shows losses. Decision inputs use the median "
@@ -457,7 +457,7 @@ def labelled_data(curves, *, name, what, representations=None):
         for size in missing.index[missing.eq(0)]:
             x = np.log2(size)
             ax.axvspan(x - .21, x + .21, color=style.FAINT_COLOR, zorder=-2)
-            ax.text(x, .5, "Gap too small", rotation=90, ha="center", va="center",
+            ax.text(x, .5, "Ratio unavailable", rotation=90, ha="center", va="center",
                     transform=ax.get_xaxis_transform(), fontsize=7.2, color=style.MEDIAN_COLOR)
         ax.yaxis.set_major_formatter("{x:.0%}")
         ax.set_xlabel("Labelled training rows", fontsize=7.5)
@@ -470,7 +470,7 @@ def labelled_data(curves, *, name, what, representations=None):
         f"{what} (B5). Share of the gap to a perfect score closed by adding text to the same "
         "predictor on the same training rows. Each step doubles the sample. A k denotes 1,024 rows. "
         f"{SIZE_POOLING} Vertical lines show 95% intervals. Points at each budget are offset for "
-        "readability. Panel (a) covers every dataset at 128–2,048 rows. Panel (b) covers only "
+        "readability. The main curve covers every dataset through 2,048 rows. The extended curve covers only "
         "the datasets with at least 16,384 training rows in every fold, at every size. The decision line "
         "uses both views and the median over the complete decision-model cohort. Frozen embeddings "
         "and the supervised probe use E5-small per column. Both panels share one axis. A missing "

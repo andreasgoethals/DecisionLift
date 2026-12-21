@@ -205,11 +205,24 @@ def benchmark_plan(main=None, text=None, *, cohort="registered", only_phase=None
                         rows[-1]["provider"] = provider
     if only_phase in (None, "B5"):
         # B5: training-size curves (explicit, recorded subsamples; see data_efficiency).
-        from decisionlift.evaluations.common.data_efficiency import data_efficiency_arms
+        from decisionlift.evaluations.common.data_efficiency import (
+            data_efficiency_arms,
+            revised_fit,
+        )
 
         registered = cohort == "registered"
-        rows.extend(data_efficiency_arms(selected, main_models, providers, registered=registered,
-                                         encoders=frozen if registered else None))
+        samples = data_efficiency_arms(selected, main_models, providers, registered=registered,
+                                       encoders=frozen if registered else None)
+        fit_version = versions("B5")["B5"]
+        for arm in samples:
+            task = semantics[arm["dataset_id"]]
+            if revised_fit(arm["model"], task["task_type"], arm["training_size"]):
+                arm["b5_fit_version"] = fit_version
+                if arm["model"] == "linear" and task["task_type"] == "regression":
+                    arm["regression_estimator"] = "ridge"
+            if arm["training_size"] < len(task.get("classes", [])):
+                arm["unsupported_reason"] = "B5 training sample cannot contain every class"
+        rows.extend(samples)
     if incremental_cohort(cohort):
         rows = [row for row in rows if row["phase"] in GROUP_B_PHASES and row.get("provider") in providers]
     for arm in rows:
@@ -261,6 +274,16 @@ def _cached(key, load, *, copy_result=True):
         _TASK_CACHE[key] = load()
     result = _TASK_CACHE[key]
     return copy.deepcopy(result) if copy_result else result
+
+
+def _sampled_split(dataset, arm, cfg, parent):
+    """Share a bounded cache only inside a single bundled campaign task."""
+    from decisionlift.evaluations.common import data_efficiency
+
+    if _TASK_CACHE is None:
+        return data_efficiency.sampled_split(dataset, arm, cfg, parent)
+    samples = _cached(("b5_samples",), data_efficiency.SampleCache, copy_result=False)
+    return samples.get(dataset, arm, cfg, parent)
 
 
 def _retain_representation(provider, encoder):
@@ -326,6 +349,8 @@ def prediction_artifact_spec(arm):
         parts.append(f"without_text_{arm['dropped_text_column']}")
     if "training_size" in arm:
         parts.append(f"n{arm['training_size']}_draw{arm.get('draw', 0)}")
+    if arm.get("regression_estimator") == "ridge":
+        parts.append(f"ridge_v{arm['b5_fit_version']}")
     return {"evaluation": arm["phase"], "component": component, "component_kind": kind,
             "arm": feature_set, "variant": "+".join(parts) or None}
 
@@ -347,6 +372,12 @@ def arm_predictor_settings(arm, cfg, *, profile=False):
     if allocated < settings["threads"]:
         settings["requested_threads"], settings["threads"] = settings["threads"], allocated
     settings["seed"] = cfg["random_seed"]
+    if arm.get("regression_estimator") == "ridge":
+        # All B5 linear regression arms (including the baseline) share this checkpoint.
+        if (arm["phase"] != "B5" or arm["model"] != "linear" or arm["b5_fit_version"] < 2
+                or cfg["linear_regression"]["estimator"] != "ridge"):
+            raise ValueError("Invalid B5 linear regression recipe")
+        settings["b5_regression"] = copy.deepcopy(cfg["linear_regression"])
     if arm["model"] == "tabstar":
         settings["output_phase"] = "B0" if profile else arm["phase"]
     # Declared versions of the predictor catalog and of B1 (part of the checkpoint and
@@ -357,6 +388,9 @@ def arm_predictor_settings(arm, cfg, *, profile=False):
 
 def experiment_versions(arm):
     """The arm's own experiment version for its fold recipe (None for B1: in its settings)."""
+    if arm["phase"] == "B5":
+        # Unchanged v1 plans omit the new marker, preserving their recorded fold digests.
+        return {"B5": arm.get("b5_fit_version", 1)}
     if arm.get("feature_set") == NATIVE_PLUS_DECISION:
         return versions("B4/native_decisions")
     name = ARM_CONFIGS.get(arm["phase"], arm["phase"])
@@ -514,9 +548,7 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
     specification = parent_specification = _cached(
         split_key, lambda: shared_splits(dataset, seed=cfg["random_seed"], folds=folds), copy_result=False)
     if subsampled:
-        from decisionlift.evaluations.common.data_efficiency import sampled_split
-
-        specification = sampled_split(dataset, arm, cfg, parent_specification)
+        specification = _sampled_split(dataset, arm, cfg, parent_specification)
     if tar_arm:
         from decisionlift.evaluations.common.components import label_trained_encoder
 

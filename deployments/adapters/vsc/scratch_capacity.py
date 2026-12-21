@@ -16,7 +16,7 @@ from decisionlift.core.utils import paths, structure
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import write_json
-from decisionlift.platform.vsc.maintenance import reject_links
+from decisionlift.platform.vsc.maintenance import cv_lock_path, reject_links
 
 GIB = 1024**3
 QUEUE_CHECK_UNAVAILABLE = 75
@@ -441,7 +441,7 @@ def retire_published_mutable(work, *, preview=False, inputs=()):
             continue  # Recovery snapshots have their own identity check and retirement path.
         if relative.as_posix() in {MARKER, PUBLICATION_PROGRESS, ".workspace.lock"}:
             continue
-        if p.suffix == ".lock":
+        if p.suffix == ".lock" or cv_lock_path(relative):
             continue  # Keep the inode for present and future lock holders.
         if ".cache" in relative.parts or p.name.endswith((".partial", ".pending")):
             raise ValueError("Unpublished working file prevents retirement: " + str(relative))
@@ -466,7 +466,8 @@ def retire_published_mutable(work, *, preview=False, inputs=()):
     for p in candidates:
         p.unlink()
     for p in sorted((p for p in work.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
-        if not any(p.iterdir()) and not any(p == t or p.is_relative_to(t) for t in inputs):
+        if (not cv_lock_path(p.relative_to(work)) and not any(p.iterdir())
+                and not any(p == t or p.is_relative_to(t) for t in inputs)):
             p.rmdir()
     return report
 

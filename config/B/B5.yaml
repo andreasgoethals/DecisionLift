@@ -2,15 +2,16 @@
 # This study DELIBERATELY subsamples outer-training rows. It is an explicit, recorded design
 # (sizes, draws and row identities enter every split identity), not a silent cap: test rows,
 # classes, columns and features are never dropped. The full-data result is B1/B2 itself.
-version: 1  # Run-identity version (decisionlift/core/provenance.py); bump on a scientific code change.
+version: 2  # New small budgets and ridge regression. Unchanged v1 arms retain their original identities.
 extends: B1
 phase: B5
 name: data_efficiency_curves
 enabled: false
 gate_acceptance: null
-training_sizes: [128, 256, 512, 1024, 2048, 4096, 8192, 16384]
+training_sizes: [32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384]
 # Independent nested draws per outer fold: subsets of one draw are nested across sizes.
 draws:
+  - {max_size: 64, draws: 10}
   - {max_size: 512, draws: 5}
   - {max_size: 2048, draws: 3}
   - {max_size: 16384, draws: 1}
@@ -19,7 +20,7 @@ sampling_seed: 20261120
 curves:
   main:
     datasets: all_selected
-    sizes: [128, 256, 512, 1024, 2048]
+    sizes: [32, 64, 128, 256, 512, 1024, 2048]
   extended:
     # Membership is checked against the actual outer-training sizes (>= 16,384 in every fold).
     min_training_rows: 16384
@@ -31,7 +32,16 @@ curves:
     - MUL_TEXT_WINE_REVIEW
     - REG_TEXT_VANCOUVER_SALARIES
     - REG_TEXT_SCIMAGOJR_IMPACT
-    sizes: [128, 256, 512, 1024, 2048, 4096, 8192, 16384]
+    sizes: [32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384]
+# Every B5 linear regression uses this fixed penalty, including the same-size baseline.
+# Leave near-constant numeric coordinates in their original units after centering.
+# This prevents an unsupported PCA direction from being divided by roundoff noise.
+linear_regression:
+  estimator: ridge
+  alpha: 1.0
+  solver: lsqr
+  tol: 1.0e-8
+  variance_guard: float64_epsilon
 # Arms (all paper predictors): baseline; each decision model's "both" view; frozen embeddings
 # with per-text-column PCA32 (the per-column view is used for B5); the label-trained classifier
 # on E5-small-v2, per-text-column view. PCA and classifier fit only on the sampled rows.

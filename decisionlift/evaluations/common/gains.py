@@ -943,9 +943,12 @@ def _ridge_fit_predict(x_train, y_train, x_test, alpha):
     scale = np.where(scale > 0, scale, 1.0)
     z = (x_train - mean) / scale
     zt = (x_test - mean) / scale
-    y_mean = y_train.mean()
-    coef = np.linalg.solve(z.T @ z + alpha * np.eye(z.shape[1]), z.T @ (y_train - y_mean))
-    return zt @ coef + y_mean
+    # A leading batch dimension holds independent permutations. Each has its own
+    # training mean and coefficients. Only the held-out split and its design are shared.
+    y_mean = y_train.mean(axis=-1, keepdims=True)
+    rhs = z.T @ (y_train - y_mean)[..., None]
+    coef = np.linalg.solve(z.T @ z + alpha * np.eye(z.shape[1]), rhs)
+    return (zt @ coef)[..., 0] + y_mean
 
 
 def _lodo_inputs(outcome, properties, *, features, unit, value, on, sort=False):
@@ -966,11 +969,12 @@ def _lodo_inputs(outcome, properties, *, features, unit, value, on, sort=False):
 def _lodo_fit(x, y, units, alpha):
     """Leave one unit (all its rows) out: standardisation, ridge and intercept use only the
     other units; fewer than three training units leave the prediction undefined."""
-    predicted = np.full(len(y), np.nan)
+    predicted = np.full(y.shape, np.nan)
     for held in np.unique(units):
         train = units != held
         if len(np.unique(units[train])) >= 3:
-            predicted[~train] = _ridge_fit_predict(x[train], y[train], x[~train], alpha)
+            targets = np.ascontiguousarray(y[..., train])
+            predicted[..., ~train] = _ridge_fit_predict(x[train], targets, x[~train], alpha)
     return predicted
 
 
@@ -1038,14 +1042,27 @@ def lodo_evaluation(predictions: pd.DataFrame, *, threshold=0.0, n_shuffles=2000
         blocks = y.reshape(n_units, width)
         rng = np.random.default_rng(seed)
         null_rho, null_acc = [], []
-        for _ in range(n_shuffles):
-            shuffled = blocks[rng.permutation(n_units)].ravel()
+        from decisionlift.evaluations.common.moderator_statistics import spearman_rows
+
+        # Generate the same sequence of whole-dataset shuffles as the scalar loop.
+        # Bound memory when the dataset × decision-model grid grows.
+        batch = max(1, min(256, 200_000 // len(y)))
+        for start in range(0, n_shuffles, batch):
+            n = min(batch, n_shuffles - start)
+            order = np.stack([rng.permutation(n_units) for _ in range(n)])
+            shuffled = blocks[order].reshape(n, -1)
             table = _lodo_fit(x, shuffled, units, alpha)
-            keep = np.isfinite(table)
-            if len(np.unique(units[keep])) >= 4:
-                r, a, _ = _lodo_score(table[keep], shuffled[keep], threshold)
-                null_rho.append(r)
-                null_acc.append(a)
+            complete = np.isfinite(table).all(axis=1)
+            if complete.any():
+                pred, truth = table[complete], shuffled[complete]
+                null_rho.extend(spearman_rows(pred, truth))
+                null_acc.extend(((pred > threshold) == (truth > threshold)).mean(axis=1))
+            for pred, truth in zip(table[~complete], shuffled[~complete]):
+                keep = np.isfinite(pred)
+                if len(np.unique(units[keep])) >= 4:
+                    r, a, _ = _lodo_score(pred[keep], truth[keep], threshold)
+                    null_rho.append(r)
+                    null_acc.append(a)
         null_rho, null_acc = np.asarray(null_rho, float), np.asarray(null_acc, float)
         valid = null_rho[np.isfinite(null_rho)]  # undefined null correlations are not exceedances
         result.update(shuffle_p_rho=float((1 + np.sum(valid >= rho)) / (1 + len(valid)))

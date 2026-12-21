@@ -67,12 +67,15 @@ def _review(body):
 
 def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, workers=None,
          profile_summary=None, cohort="all", profile_runtime=None, gpus_per_node=1, b0_release=None,
-         feature_set=None):
+         feature_set=None, b5_revision=None):
     from decisionlift.evaluations.common.design import cohort_record
     from decisionlift.platform.vsc.scheduling import gpu_profile
 
     if type(concurrency) is not int or concurrency < 1:
         raise ValueError("Positive array concurrency required")
+    if b5_revision is not None and (phase != "B5" or profile_fold
+                                    or type(b5_revision) is not int or b5_revision != 2):
+        raise ValueError("B5 revision 2 filtering is only available for B5 production")
     if feature_set is not None and profile_fold:
         raise ValueError("Feature-set filtering is for production only. B0 profiles cover the full plan.")
     release = {}
@@ -102,6 +105,10 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
         raise ValueError("Multi-GPU packing requires a scientific Mindwell GPU run")
     candidates = [a for a in benchmark_plan(cohort=cohort, only_phase=phase, only_model=model)
                   if a["phase"] == phase and a["model"] == model]
+    if b5_revision is not None:
+        candidates = [a for a in candidates if a.get("b5_fit_version") == b5_revision]
+        if not candidates:
+            raise ValueError(f"No B5 revision {b5_revision} arms for {model}")
     if feature_set is not None:
         # Select complete arms before assigning task indices or binding any B5
         # controls. The cohort, provider identities and scientific recipes stay intact.
@@ -178,6 +185,7 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
         **release,
         "phase": phase,
         **({"feature_set": feature_set} if feature_set is not None else {}),
+        **({"b5_revision": b5_revision} if b5_revision is not None else {}),
         "cohort": cohort,
         "decision_model_versions": roster["decision_model_versions"],
         "roster_sha256": roster["roster_sha256"],
@@ -220,6 +228,11 @@ def _tiers(tasks, max_tasks=1000):
 
 
 def _check_feature_scope(body):
+    if "b5_revision" in body and (
+        body.get("phase") != "B5" or body.get("profile_fold") or body["b5_revision"] != 2
+        or not body["arms"] or any(a.get("b5_fit_version") != 2 or a.get("phase") != "B5" for a in body["arms"])
+    ):
+        raise ValueError("Array contains a fit outside the requested B5 revision")
     if "feature_set" in body and (
         body["profile_fold"] or not body["arms"]
         or any(arm["feature_set"] != body["feature_set"] for arm in body["arms"])
@@ -450,9 +463,10 @@ def run_arms(body, task, worker=0):
                     scope["b0_release"] = body["b0_release"]
                 with ExitStack() as stack:
                     if "b5_handoffs" in body and arm.get("encoder"):
-                        from decisionlift.platform.vsc.b5_handoff import open_slot
+                        from decisionlift.platform.vsc.b5_handoff import config, open_slot, prep
 
-                        scope["b5_prepared"] = stack.enter_context(open_slot(body, arm))
+                        if prep.shared_control(arm, config()):
+                            scope["b5_prepared"] = stack.enter_context(open_slot(body, arm))
                     run_arm(arm, allow_model_runs=True, profile=body["profile_fold"],
                             **({"cohort": body["cohort"]} if "cohort" in body else {}), **scope)
             except Exception as exc:  # run_arm already wrote the failure manifest.
@@ -541,6 +555,8 @@ def main():
     parser.add_argument("--phase")
     parser.add_argument("--cohort", metavar="COHORT", type=cohort_name, default=None)
     parser.add_argument("--model")
+    parser.add_argument("--b5-revision", type=int, choices=[2],
+                        help="Plan only the new budgets and revised linear regression fits in B5")
     parser.add_argument("--feature-set", help="Plan only this exact input combination for production")
     parser.add_argument("--profile", default=None)
     parser.add_argument("--concurrency", type=int, default=8)
@@ -560,6 +576,10 @@ def main():
     parser.add_argument("--worker", type=int, default=None)
     parser.add_argument("--dataset-for-index", action="store_true")
     args = parser.parse_args()
+    if args.b5_revision is not None and (
+        args.phase != "B5" or args.profile_fold or args.check_gpu_packing or args.run_manifest or args.dataset_for_index
+    ):
+        parser.error("--b5-revision applies only when planning B5 production tasks")
     if args.feature_set is not None and (
         args.profile_fold or args.check_gpu_packing or args.run_manifest is not None or args.dataset_for_index
     ):
@@ -578,6 +598,7 @@ def main():
         args.phase,
         args.model,
         feature_set=args.feature_set,
+        b5_revision=args.b5_revision,
         profile=args.profile,
         concurrency=args.concurrency,
         profile_fold=args.profile_fold,

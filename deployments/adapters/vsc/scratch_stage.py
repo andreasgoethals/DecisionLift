@@ -22,7 +22,7 @@ from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.features.stores.merge import merge_cache, snapshot
 from decisionlift.platform.vsc.accounting import terminal_state
-from decisionlift.platform.vsc.maintenance import reject_links
+from decisionlift.platform.vsc.maintenance import cv_lock_path, reject_links
 
 MARKER = "_JEVPFN_WORKSPACE.json"
 # (durable destination, scratch source) -> closed identity published by this process.
@@ -121,7 +121,7 @@ def _regular_files(folder, *, link_boundary=None, immutable_assets=False):
         return
     for source in sorted(folder.rglob("*")):
         # HF download metadata and transient writers are not model assets.
-        if any(part == ".cache" for part in source.relative_to(folder).parts):
+        if cv_lock_path(source) or any(part == ".cache" for part in source.relative_to(folder).parts):
             continue
         if (source.is_symlink() or getattr(source, "is_junction", lambda: False)()) and (
             link_boundary is None or not source.resolve().is_relative_to(link_boundary.resolve())

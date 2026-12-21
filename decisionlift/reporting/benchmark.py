@@ -369,7 +369,7 @@ def within_task_links(summaries: dict) -> pd.DataFrame:
     Correlate each raw Group A diagnostic with the extra score over the same
     predictor and representation. Preserve the sign of errors and instability.
     Keep a common set of complete models across the three contrasts, including
-    for near-perfect baselines where the normalised gain would be undefined.
+    for near-perfect baselines where a small denominator can magnify a change.
     """
     axes = summaries.get("site_per_dataset")
     scores = summaries.get("per_dataset")

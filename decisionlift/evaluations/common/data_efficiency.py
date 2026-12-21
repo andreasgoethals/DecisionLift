@@ -5,24 +5,27 @@ This study DELIBERATELY subsamples outer-training rows, as an explicit owner-app
 split identity (parent split, size, draw, row positions); test rows, classes, columns and
 features are unchanged, and the full-data comparison is B1/B2 itself.
 
-* Sizes 128 ... 16,384 (no full set). Draws: 5 for sizes <= 512, 3 for 1,024-2,048, 1 above.
+* Sizes 32 ... 16,384 (no full set). Draws: 10 through 64, 5 through 512, 3 through 2,048, 1 above.
 * Within one outer fold and draw the subsets are NESTED across sizes (a prefix of one fixed
   ordering). Classification orderings are stratified: one example of every class first, then
   every class proportionally (systematic sampling inside a random within-class order), so no
   class is dropped whenever the size is at least the number of classes. Missing classes are
   recorded (and refused by the predictors), never merged. Regression orderings are uniform.
-* Two fixed dataset sets: the main curve uses all 18 datasets at 128-2,048; the extended
+* Two fixed dataset sets: the main curve uses all 18 datasets at 32-2,048; the extended
   curve uses the seven datasets with at least 16,384 rows in every outer-training fold at
   all sizes. Membership is computed from the training-fold sizes and must equal the config.
 """
 
 from __future__ import annotations
 
+import copy
 import math
+from collections import OrderedDict
 
 import numpy as np
 import pandas as pd
 
+from decisionlift.core.b5 import revised_fit as revised_fit
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import canonical_json, digest, scalar
 
@@ -34,7 +37,25 @@ def config():
     sizes = cfg["training_sizes"]
     if not sizes or any(type(n) is not int or n < 1 for n in sizes) or sizes != sorted(set(sizes)):
         raise ValueError("Training sizes must be increasing and positive")
+    main = cfg["curves"]["main"]["sizes"]
+    if not main or main != sizes[:len(main)] or cfg["curves"]["extended"]["sizes"] != sizes:
+        raise ValueError("The fixed B5 curves must agree with the training sizes")
+    draws = [draws_for(size, cfg) for size in sizes]
+    if any(type(n) is not int or n < 1 for n in draws) or draws != sorted(draws, reverse=True):
+        raise ValueError("B5 needs positive, non-increasing draw counts for nested sampling")
     return cfg
+
+
+def legacy_config(cfg=None):
+    """Project the resolved study configuration onto the B5 v1 archive's grid."""
+    original = copy.deepcopy(cfg) if cfg is not None else config()
+    original.pop("linear_regression", None)
+    original.pop("sample_preparation", None)
+    original["training_sizes"] = [s for s in original["training_sizes"] if s not in (32, 64)]
+    for curve in original["curves"].values():
+        curve["sizes"] = [s for s in curve["sizes"] if s not in (32, 64)]
+    original["draws"] = [r for r in original["draws"] if r["max_size"] != 64]
+    return original
 
 
 def draws_for(size, cfg=None):
@@ -155,6 +176,66 @@ def sampled_split(dataset, arm, cfg, parent):
     if any(specification["subsample"]["missing_classes_by_fold"]):
         raise ValueError("A training subsample lacks a class; classes are never dropped")
     return specification
+
+
+class SampleCache:
+    """Reuse one dataset's exact B5 samples across representations in a worker.
+
+    All 44 samples on the longest curve need 216,640 training positions. Keep
+    up to 2 MiB of int64 positions plus one private parent and target snapshot.
+    Larger datasets or draws bypass this optimization without changing any rows.
+    """
+
+    MAX_ROWS = 131_072
+    MAX_POSITIONS = 262_144
+    MAX_SAMPLES = 64
+
+    def __init__(self):
+        self._source = None
+        self._samples = OrderedDict()
+        self._positions = 0
+
+    def get(self, dataset, arm, cfg, parent):
+        size, draw = arm["training_size"], arm["draw"]
+        if (type(size) is not int or type(draw) is not int or len(dataset.frame) > self.MAX_ROWS
+                or len(parent["folds"]) != 5 or size * 5 > self.MAX_POSITIONS):
+            return sampled_split(dataset, arm, cfg, parent)
+        meta = dataset.metadata
+        source = (parent["split_id"], meta.dataset_id, dataset.source["data_identity"],
+                  meta.fingerprint, meta.target)
+        target = dataset.frame[meta.target]
+        # A caller modifying a parent list or label in place must force a fresh
+        # validation even if its declared identity has not been updated.
+        same = self._source == source and self._parent == parent and self._target.equals(target)
+        key = (size, draw, int(cfg["sampling_seed"]))
+        if same and key in self._samples:
+            self._samples.move_to_end(key)
+            header, positions = self._samples[key]
+            folds = [{"train": rows.tolist(), "test": list(fold["test"])}
+                     for rows, fold in zip(positions, self._parent["folds"], strict=True)]
+            return {**copy.deepcopy(header), "folds": folds}
+
+        result = sampled_split(dataset, arm, cfg, parent)
+        if not same:
+            self._samples.clear()
+            self._positions = 0
+            # shared_splits emits immutable scalar metadata and integer row IDs.
+            # Copy the mutable containers without walking every scalar in Python.
+            self._parent = {
+                **parent,
+                "folds": [{"train": list(f["train"]), "test": list(f["test"])}
+                          for f in parent["folds"]],
+            }
+            self._target = target.copy(deep=True)
+            self._source = source
+        positions = np.asarray([fold["train"] for fold in result["folds"]], dtype=np.int64)
+        while len(self._samples) >= self.MAX_SAMPLES or self._positions + positions.size > self.MAX_POSITIONS:
+            _, (_, evicted) = self._samples.popitem(last=False)
+            self._positions -= evicted.size
+        header = copy.deepcopy({k: v for k, v in result.items() if k != "folds"})
+        self._samples[key] = (header, positions)
+        self._positions += positions.size
+        return result
 
 
 def registered_membership(entries, cfg=None):

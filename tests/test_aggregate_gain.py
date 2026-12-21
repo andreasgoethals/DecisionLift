@@ -131,7 +131,13 @@ def test_empty_input_gives_empty_frames_and_no_figure():
     assert pairs.empty and np.isnan(mean_tau)
 
 
-def test_all_ceiling_controls_report_undefined_gain_without_failing():
+def test_small_positive_gap_is_reported():
     out = summary_of(frame(arm("BIN_A", baseline=.995, augmented=.996)))
+    row = pick(out, "decision/joint/jev")
+    assert row.n_datasets == 1 and row.mean_gain == pytest.approx(0.2)
+
+
+def test_all_ceiling_controls_report_undefined_gain_without_failing():
+    out = summary_of(frame(arm("BIN_A", baseline=1.0, augmented=.996)))
     row = pick(out, "decision/joint/jev")
     assert row.n_datasets == 0 and np.isnan(row.mean_gain)

@@ -22,6 +22,7 @@ from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import file_sha256, write_json
 from decisionlift.features.stores.merge import merge_cache, snapshot, validate_cache
+from decisionlift.platform.vsc.maintenance import cv_lock_path
 
 
 def transfer_dir():
@@ -52,6 +53,7 @@ def _output_files(output_root, *, include_token_counts):
             folders[:] = sorted(
                 name for name in folders
                 if ".incomplete_" not in name
+                and not cv_lock_path(relative / name)
                 and not (name == "shards" and "token_audit" in relative.parts)
                 and not (name == "token_audit" and not include_token_counts)
                 and not (name == "figures" and len(relative.parts) <= 2)
@@ -298,6 +300,7 @@ def import_bundle(bundle: Path) -> dict:
                     if (
                         # Bundles exported before layout v5 carry the legacy root name.
                         relative.parts[0] not in {paths.OUTPUT_DIR_NAME, structure.LEGACY_OUTPUT_ROOT}
+                        or cv_lock_path(relative)
                         or len(relative.parts) < 3
                         or relative.parts[1] in {"transfers", "figures"}
                         # Notebook figures are local only (also the briefly used `<folder>/figures/`).

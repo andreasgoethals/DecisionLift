@@ -13,12 +13,15 @@ import pandas as pd
 import pytest
 
 from decisionlift.results import artifacts, headline, scoring, store
-from decisionlift.results.metrics import headroom_share
+from decisionlift.results.metrics import headroom_eligible, headroom_share, near_ceiling
 
 
 def test_headroom_boundary_and_common_predictor_panel():
-    np.testing.assert_allclose(headroom_share([.99, .995, 1], [.98, .981, 1]),
-                               [.5, np.nan, np.nan], equal_nan=True)
+    baselines = np.array([-.5, .98, .981, .999, np.nextafter(1., 0.), 1., 1.1, np.nan])
+    np.testing.assert_allclose(headroom_share([.25, .99, .995, .99, 1, .9, .8, .7], baselines),
+                               [.5, .5, .014 / .019, -9., 1., np.nan, np.nan, np.nan], equal_nan=True)
+    np.testing.assert_array_equal(headroom_eligible(baselines), [True] * 5 + [False] * 3)
+    np.testing.assert_array_equal(near_ceiling(baselines), [False] * 5 + [True, True, False])
     data = pd.DataFrame([("m", "a", "p", .2), ("m", "a", "q", .4), ("m", "b", "p", .8)],
                         columns=["component", "dataset", "predictor", "gain"])
     out = headline.primary_utility(data, ["p", "q"], {"resamples": 10, "seed": 7})
@@ -287,14 +290,14 @@ def test_response_export_checks_source_atomically_and_preserves_existing_artifac
 def test_reference_gain_counts_its_datasets_and_needs_a_complete_panel():
     reference = {"evaluation": "B2", "arm": "frozen"}
     scores = pd.DataFrame([("B2", "predictor", "p", d, "frozen", "p", None, v)
-                           for d, v in (("one", .70), ("two", .80), ("three", .99))],
+                           for d, v in (("one", .70), ("two", .80), ("three", .99), ("four", 1.))],
                           columns=headline.SCORE_COLUMNS)
-    gains = pd.DataFrame([("m", "p", d, v) for d, v in (("one", .76), ("two", .84), ("three", .995))],
+    gains = pd.DataFrame([("m", "p", d, v) for d, v in (("one", .76), ("two", .84), ("three", .995), ("four", .97))],
                          columns=["component", "predictor", "dataset", "score"])
-    expected = ["one", "two", "three"]
+    expected = ["one", "two", "three", "four"]
     table = headline.reference_gain(scores, gains, ["p"], reference, expected, counts=True)
-    assert table.loc["m", "datasets"] == 2 and table.loc["m", "near_ceiling_datasets"] == 1
-    assert table.loc["m", "gain"] == pytest.approx(np.mean([.06 / .30, .04 / .20]))
+    assert table.loc["m", "datasets"] == 3 and table.loc["m", "near_ceiling_datasets"] == 1
+    assert table.loc["m", "gain"] == pytest.approx(np.mean([.06 / .30, .04 / .20, .005 / .01]))
     assert headline.reference_gain(scores, gains, ["p"], reference, expected)["m"] == table.loc["m", "gain"]
     # A decision score missing on an expected dataset leaves no value, never a partial mean.
     partial = headline.reference_gain(scores, gains[gains.dataset != "two"], ["p"], reference, expected)

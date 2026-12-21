@@ -20,8 +20,8 @@ from decisionlift.core.provenance import run_identity, versions
 from decisionlift.core.splits import binary_validation
 from decisionlift.core.splits import shared_splits as shared_splits
 from decisionlift.core.utils import paths
-from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import canonical_json, digest, scalar, write_json
+from decisionlift.evaluations.common.cv_lock import SLOTS, cv_lock
 from decisionlift.evaluations.common.metrics import classification_metrics, regression_metrics
 from decisionlift.evaluations.common.predictions import read_predictions
 from decisionlift.evaluations.common.records import (
@@ -308,21 +308,26 @@ def evaluate_cv(
     # A Group B arm outside B1 records its own experiment version beside the predictor's.
     run = run_identity("B1/protocol", *(estimator_settings.get("versions") or {}),
                        *((representation_recipe or {}).get("experiment_versions") or {}))
+    # B5 reuses unchanged arms from the original grid. Record the version of the
+    # actual fold, including in B0 profiles, independently of the current grid.
+    experiment = (representation_recipe or {}).get("experiment_versions") or {}
+    if "B5" in experiment:
+        run["versions"]["B5"] = experiment["B5"]
     for number, fold in enumerate(specification["folds"]):
         if fold_numbers is not None and number not in fold_numbers:
             continue
         fold_recipe = {**recipe, "outer_fold": number}
         # Fixed lock stripes bound filesystem entries independently of campaign size.
         lock_recipe = {**fold_recipe, "estimator_settings": scientific_settings(estimator_settings)}
-        lock_slot = int(digest(lock_recipe)[:8], 16) % 256
+        lock_slot = int(digest(lock_recipe)[:8], 16) % SLOTS
         if replay is not None:
             requested = replay["request_ids"]
             if (not matches_replay(fold_recipe, replay["fold_recipe_id"]) or len(requested) != len(set(requested))
                     or not set(requested) <= {row_ids[i] for i in fold["test"]}):
                 raise ValueError("Re-execution inputs or test rows differ from the published fold")
-        lock = nullcontext() if replay is not None else file_lock(
-            paths.results_dir("cv_locks", paths.output_component(metadata.dataset_id), f"{lock_slot:04d}.lock", phase=phase),
-            timeout=86400,
+        lock = nullcontext() if replay is not None else cv_lock(
+            paths.results_dir("cv_locks", paths.output_component(metadata.dataset_id), phase=phase),
+            lock_slot,
         )
         with lock:
             if replay is None:
@@ -572,7 +577,8 @@ def _write_prediction_artifact(spec, outer, metadata, phase, model_id, fold, pos
     provenance = {
         "component_revision": registry.component_revision(component, required=True),
         "dataset_revision": registry.dataset(metadata.dataset_id).meta.revision,
-        "evaluation_version": registry.evaluation(phase).version(),
+        "evaluation_version": (fold_recipe["representation_recipe"]["experiment_versions"]["B5"]
+                               if phase == "B5" else registry.evaluation(phase).version()),
         "execution": {"producer_commit": (saved.get("run") or {}).get("commit"),
                       "producer_dirty": (saved.get("run") or {}).get("dirty"),
                       "job_id": resources.get("fit_job_id"), "hardware": resources.get("gpu_name"),

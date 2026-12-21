@@ -138,6 +138,8 @@ function budgetPanel(box,short=false){
   const stat=loadLabel("stat",["median","mean"]);
   const title=heading(box,"B5   /   Labelled training rows","Do decision features help more when labels are scarce?",
     "Start with the same structured inputs at each training size. Add one of three text representations and measure the change on fixed test rows. The supervised probe learns from the available labels using frozen E5-small embeddings.");
+  if(D.budget_version===1)html("p","Original B5 · Starts at 128 labels. Some linear regression fits had extreme losses, especially with frozen embeddings. Inspect the median and individual predictors before interpreting mean R² changes.",box,"fine");
+  if(D.budget_version===2)html("p","Revised B5 · Ten draws at 32 and 64 labels per split. All linear regression comparisons use the same regularisation.",box,"fine");
   const filter=node(box,"controls budget-filter");
   if(!short){
     if(choices.length>1)choose(filter,"budget-curve","Dataset group",choices,curve.key,curve=>setState({curve,budgetdata:""}));

@@ -8,16 +8,15 @@ ZIPs) into the ``(dataset_id, learner, score)`` frames that
 explicit awaiting-approval record and reads no export. `run_confirmatory_family` runs the
 declared pooled contrasts of ``contrasts`` (Holm over all of them) once their exports exist.
 
-Units and scores (fixed before results):
+Units and scores (headroom eligibility amended after inspecting the original results):
 
 * Datasets are the unit; folds only form each dataset's five-fold mean.
 * B families: headroom-normalised gain of an arm over the SAME predictor's non-text
   baseline, ``(augmented - baseline) / (1 - baseline)`` on the five-fold means of the fixed
   headline metric (binary ROC-AUC, multiclass macro OvR ROC-AUC, regression R2). All arms of a
   dataset and predictor share one denominator, so per-dataset ranks equal raw-metric ranks and
-  differences between arms use the same scale across eligible datasets. A baseline above
-  0.98 has too little remaining headroom. The relative gain is missing for both descriptive
-  and confirmatory calculations; the raw score difference remains available.
+  differences between arms use the same scale across eligible datasets. Every positive gap
+  now counts. A baseline of 1 leaves the ratio undefined. The raw difference remains available.
 * Medians over decision models use the configured roster (never the results present); a
   dataset lacking any roster model leaves the median undefined.
 * A2: `study_reports.POOLED_SKILL` per dataset (log loss or RPS skill of the averaged over the
@@ -36,7 +35,7 @@ Units and scores (fixed before results):
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import pandas as pd
@@ -44,6 +43,7 @@ import pandas as pd
 from decisionlift.api import semantics_catalog
 from decisionlift.evaluations.common import gains as group_b
 from decisionlift.evaluations.common.endpoints import HEADLINES
+from decisionlift.results.metrics import HEADROOM_RULE
 
 APPROVED = "approved"
 AWAITING = "awaiting_owner_approval"
@@ -353,7 +353,7 @@ def b4_groups(frames, design: Design) -> list[Group]:
     means = arm_means(native)
     means = means.assign(score=means["mean"].where(means.complete),
                          status=np.where(means.complete, OK, INCOMPLETE))
-    learners = _planned(design, "B4")
+    learners = _planned(design, "B4", prefix={"native"})
     folds = _fold_grid(fold_values(native), "native_systems", learners, design.datasets)
     return [Group("native_systems", learners, None, _grid(means, "native_systems", learners, design.datasets),
                   folds=folds)]
@@ -481,7 +481,9 @@ def read_frames(source: str, *, cohort=None):
         return comparison_report.read_tables(comparison_report.report_config(cohort), cohort=cohort)
     if source == "A2":
         return robustness_export.read_export(cohort=cohort)
-    return benchmark_export.read(source, cohort=cohort)
+    # Except for the B6 prediction table, inference starts from the immutable fold scores
+    # and recomputes the ratios itself. Avoid rebuilding descriptive tables twice.
+    return benchmark_export.read(source, cohort=cohort, original=source != "B6")
 
 
 def application_groups(name: str, frames: dict, design: Design | None = None) -> list[Group]:
@@ -563,7 +565,17 @@ def run_application(name: str, frames: dict | None = None, *, analysis: dict | N
     out = base | {"status": "compared", "score_type": spec.score_type, "rope": rope,
                   "higher_is_better": spec.higher_is_better, "receipt": receipt, "groups": []}
     try:
-        groups = application_groups(name, frames, design or planned_design(cohort))
+        design = design or planned_design(cohort)
+        if spec.source == "B5" and "b5_version" in receipt:
+            out["b5_version"] = receipt["b5_version"]
+            if receipt["b5_version"] == 1:
+                # The verified historical series predates the 32/64-row budgets and ridge fit.
+                sizes = benchmark_export.b5_config(receipt)["training_sizes"]
+                plan = design.plan
+                design = replace(design, plan=plan[~plan.phase.eq("B5") | plan.training_size.isin(sizes)])
+        if spec.score_type in (NORMALISED_GAIN, REGRET):
+            out["headroom_rule"] = HEADROOM_RULE
+        groups = application_groups(name, frames, design)
     except ValueError as error:
         return out | {"status": "stopped", "reason": str(error)}
     for group in groups:
@@ -694,7 +706,7 @@ def confirmatory_family_state(analysis: dict | None = None) -> dict:
 #: Short names of the confirmatory learners (figure and table labels only).
 CONTRAST_LABELS = {"baseline": "no text", "decision/both/median": "decision",
                    "frozen/e5_small_v2/per_column32": "frozen E5-small", "tar/e5_small_v2_tar/per_column32":
-                   "TAR E5-small"}
+                   "fine-tuned E5-small"}
 
 
 def contrast_label(contrast: dict) -> str:
@@ -704,7 +716,7 @@ def contrast_label(contrast: dict) -> str:
 
 def confirmatory_forest_table(pooled: pd.DataFrame, contrasts, results: pd.DataFrame, *,
                               n_boot: int = group_b.N_BOOT, seed: int = group_b.SEED) -> pd.DataFrame:
-    """One row per declared pooled contrast for `visualize.overview.confirmatory_forest`: the
+    """One row per declared pooled contrast for `study.notebook_views.overview.confirmatory_forest`: the
     mean and median oriented differences with dataset-bootstrap percentile intervals, the Holm p over the whole family and the Bayesian signed-rank posteriors."""
     from decisionlift.evaluations.common.inference import POOLED_CONTRASTS, _pooled_values
 
@@ -747,7 +759,7 @@ def run_confirmatory_family(frames_by_application: dict | None = None, *, analys
     cohort_info = (benchmark_export.cohort_record(cohort) if design is None else {
         "decision_cohort": cohort or "supplied_design", "decision_models": len(design.roster),
         "decision_roster": list(design.roster)})
-    out = {"family": state, **cohort_info}
+    out = {"family": state, "headroom_rule": HEADROOM_RULE, **cohort_info}
     if state["status"] != "ready_to_run":
         return out | {"status": AWAITING}
     if incremental_cohort(cohort_info["decision_cohort"]):
@@ -797,6 +809,7 @@ def run_confirmatory_family(frames_by_application: dict | None = None, *, analys
         return out | {"status": "stopped", "reason": str(error)}
     forest = confirmatory_forest_table(pooled, contrasts, results, n_boot=n_boot)
     for table in (results, forest):
+        table["headroom_rule"] = HEADROOM_RULE
         table["decision_cohort"] = cohort_info["decision_cohort"]
         table["decision_models"] = cohort_info["decision_models"]
         table["decision_roster"] = ",".join(cohort_info["decision_roster"])
@@ -817,6 +830,8 @@ def publish_confirmatory(result, *, target=None, analysis=None):
     cohort = result["decision_cohort"]
     if incremental_cohort(cohort):
         raise ValueError("Use the full named edition to publish the expanded primary release")
+    if result.get("headroom_rule") != HEADROOM_RULE:
+        raise ValueError("Recompute the full family under the current headroom rule before publication")
     versions = result.get("decision_model_versions")
     if (not isinstance(versions, list) or not versions or result.get("decision_models") != len(roster)
             or any(not isinstance(v, dict) or any(not isinstance(v.get(k), str) or not v[k].strip()
@@ -827,14 +842,15 @@ def publish_confirmatory(result, *, target=None, analysis=None):
     signature = result["roster_sha256"]
     if target is None:
         target = (paths.notebook_artifacts("general/4_synthesis", kind="results") / "confirmatory"
-                  / f"{cohort}-{signature[:16]}.zip")
+                  / f"{cohort}-{signature[:16]}-{HEADROOM_RULE}.zip")
     plan = analysis or load_yaml("synthesis/analysis")
     contrasts = plan["contrasts"]
     if len(result["results"]) != len(contrasts) or len(result["forest"]) != len(contrasts):
         raise ValueError("The archived tables must cover every declared contrast")
     for table in (result["results"], result["forest"]):
         for column, expected in (("roster_sha256", signature), ("decision_roster", ",".join(roster)),
-                                 ("decision_cohort", cohort), ("decision_models", len(roster))):
+                                 ("decision_cohort", cohort), ("decision_models", len(roster)),
+                                 ("headroom_rule", HEADROOM_RULE)):
             if column in table and not table[column].eq(expected).fillna(False).all():
                 raise ValueError(f"Primary table {column} differs from the recorded analysis cohort")
     run = run_identity("synthesis/analysis")
@@ -842,11 +858,11 @@ def publish_confirmatory(result, *, target=None, analysis=None):
                                      schema="jevpfn.confirmatory_family.v1",
                                      identity=digest({"contrasts": plan["contrasts"], "framework": plan["framework"],
                                                       "decision_cohort": cohort, "decision_model_versions": versions,
-                                                      "code": run["versions"]}),
+                                                      "headroom_rule": HEADROOM_RULE, "code": run["versions"]}),
                                      origin="pooled_confirmatory_tests",
                                      extra={"decision_cohort": cohort, "decision_roster": roster,
                                             "decision_models": len(roster), "decision_model_versions": versions,
                                             "roster_sha256": signature,
-                                            "contrasts": len(plan["contrasts"]),
+                                            "contrasts": len(plan["contrasts"]), "headroom_rule": HEADROOM_RULE,
                                             "source_exports": result.get("export_receipts", {})},
                                      run=run, commits=study_export.input_commits(result.get("export_receipts", {}).values()))

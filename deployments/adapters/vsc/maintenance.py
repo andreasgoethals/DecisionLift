@@ -83,10 +83,15 @@ def evidence_names(root):
     return protected
 
 
+def cv_lock_path(path):
+    """Reserve both legacy directories and suffixless striped locks for the local workers."""
+    return any(a == "results" and b == "cv_locks" for a, b in zip(path.parts, path.parts[1:]))
+
+
 def protected_output(relative, evidence=(), *, selective=True):
     """Preserve signed reviews, reproducibility evidence and irreplaceable stores as a unit."""
     parts, name = relative.parts, relative.name
-    if (name in evidence or name.startswith(("accepted_", "frozen_revision"))
+    if (cv_lock_path(relative) or name in evidence or name.startswith(("accepted_", "frozen_revision"))
             or (selective and name.endswith(".sqlite3"))
             or name.endswith((".lock", ".pending", ".partial", "-journal", "-wal", "-shm"))
             or {"execution_sources", "execution_freezes", ".git", "launches", "accepted"} & set(parts)):
