@@ -456,6 +456,19 @@ def check_inventory(table, sources):
     columns = ["evaluation", "component", "dataset", "sha256"]
     if not set(columns) <= set(table):
         raise ValueError("Missing summary record identities")
+    budget = sources.get("label_budget", {})
+    if not isinstance(budget, dict):
+        raise ValueError("Invalid B5 label budget")
+    version = budget.get("version")
+    # A selective mirror can carry the suite budget without any B5 score records.
+    b5 = table.evaluation.eq("B5")
+    recorded = (set(table.loc[b5, "evaluation_version"])
+                if "evaluation_version" in table else set())
+    if version is None and sources.get("suite") == "decisionlift-v1" and not recorded <= {1}:
+        raise ValueError("Missing B5 label budget for a revised release")
+    if version is not None and (type(version) is not int or version not in (1, 2)
+                                or (b5.any() and recorded != {version})):
+        raise ValueError("B5 label budget version differs from the score inventory")
     rows = {f"{e}/{c}/{d}.json": h for e, c, d, h in table[columns].itertuples(index=False, name=None)}
     if (len(rows) != len(table) or len(table) != sources.get("records")
             or rows != sources.get("record_sha256")):

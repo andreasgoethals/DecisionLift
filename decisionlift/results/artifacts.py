@@ -411,14 +411,38 @@ def prediction_bytes(path: Path) -> bytes:
     return path.read_bytes() if data is None else data
 
 
+def _prediction_payload(path: Path) -> tuple[bytes, str]:
+    path = Path(path)
+    packed = packs.get_with_checksum(path)
+    if packed is not None:
+        return packed
+    data = path.read_bytes()
+    return data, sha256_bytes(data)
+
+
 def prediction_checksum(path: Path) -> str:
-    return sha256_bytes(prediction_bytes(path))
+    return _prediction_payload(path)[1]
 
 
 def read_predictions(path: Path) -> tuple[pd.DataFrame, dict]:
+    return _decode_predictions(path, prediction_bytes(path))
+
+
+def read_predictions_with_checksum(
+    path: Path, *, expected_checksums: tuple[str | None, ...] = ()
+) -> tuple[pd.DataFrame, dict, str]:
+    """Check all supplied digests before decoding the exact bytes used for scoring."""
+    data, checksum = _prediction_payload(path)
+    if any(checksum != expected for expected in expected_checksums):
+        raise ValueError("artifact checksum differs")
+    frame, metadata = _decode_predictions(path, data)
+    return frame, metadata, checksum
+
+
+def _decode_predictions(path: Path, data: bytes) -> tuple[pd.DataFrame, dict]:
     import pyarrow.parquet as pq
 
-    table = pq.ParquetFile(io.BytesIO(prediction_bytes(path))).read()
+    table = pq.ParquetFile(io.BytesIO(data)).read()
     raw = (table.schema.metadata or {}).get(METADATA_KEY)
     if raw is None:
         raise ValueError(f"{path} is not a DecisionLift prediction artifact")

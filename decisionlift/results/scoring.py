@@ -221,7 +221,7 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
         executions = {}
         replacements = set()
         for path in items:
-            frame, metadata = artifacts.read_predictions(path)
+            frame, metadata, checksum = artifacts.read_predictions_with_checksum(path)
             _check_fold(root, path, frame, metadata, evaluation, component, dataset, expected)
             archived = (revised and metadata.get("evaluation_version") == 1
                         and metadata["predictor"] == "linear" and metadata["task_type"] == "regression")
@@ -246,7 +246,6 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
                 continue
             kinds.add(metadata["component_kind"])
             relative = path.relative_to(root).as_posix()
-            checksum = artifacts.prediction_checksum(path)
             checksums[relative] = checksum
             executions[metadata.get("fold_recipe_id") or relative] = metadata.get("execution") or {}
             value = score(frame, y, metadata)
@@ -325,10 +324,9 @@ def recompute(record: ScoreRecord, root: Path, *, labels=dataset_labels, test_fo
             for fold in configuration.per_fold:
                 name = fold["artifact"]
                 path = artifacts.relative_member(root, name)
-                checksum = artifacts.prediction_checksum(path)
-                if checksum != fold["sha256"] or checksum != record.provenance.artifact_checksums.get(name):
-                    raise ValueError("artifact checksum differs")
-                frame, meta = artifacts.read_predictions(path)
+                frame, meta, _ = artifacts.read_predictions_with_checksum(
+                    path, expected_checksums=(fold["sha256"], record.provenance.artifact_checksums.get(name))
+                )
                 _check_fold(root, path, frame, meta, record.evaluation, record.component.name,
                             record.dataset.name, expected)
                 _check_revisions(meta, record.component.revision, record.dataset.revision, record.evaluation_version)

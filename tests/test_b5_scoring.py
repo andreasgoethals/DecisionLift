@@ -152,12 +152,34 @@ def test_label_budget_supports_both_releases_without_cross_estimator_pairs():
         evaluation="B5", dataset="test", status="ok", predictor="linear", task_type="regression", metric="r2")
     current = old.assign(variant=old.variant + "+ridge_v2", value=[.3, .7, .4, .5])
     assert sorted(site._label_budget(old, design).gain) == pytest.approx([.3, .4, .8])
+    assert site._label_budget(old, {**design, "version": 2}).empty
+    assert site._label_budget(current, {**design, "version": 1}).empty
     assert sorted(site._label_budget(pd.concat([old, current]), design).gain) == pytest.approx([.1, .2, .4])
     assert site._label_budget(pd.concat([old, current.iloc[1:]]), design).empty
     assert site._label_budget(pd.concat([old, current.iloc[:1]]), design).empty
     small = current.assign(variant=current.variant.str.replace("n128", "n32"))
     assert set(site._label_budget(pd.concat([old, small]), design).training_size) == {32}
     assert site._label_budget(small.assign(task_type="binary_classification", metric="roc_auc"), design).empty
+
+
+def test_budget_must_match_score_inventory():
+    rows = pd.DataFrame([dict(evaluation="B5", component="a", dataset="d", sha256="hash", evaluation_version=1)])
+    src = {"records": 1, "record_sha256": {"B5/a/d.json": "hash"}}
+    summaries.check_inventory(rows, dict(src, label_budget={"version": 1}))
+    summaries.check_inventory(rows, dict(src, suite=suites.DEFAULT))
+    subset = rows.assign(evaluation="B1")
+    limited = {"records": 1, "record_sha256": {"B1/a/d.json": "hash"}}
+    summaries.check_inventory(subset, dict(limited, label_budget={"version": 2}))
+    with pytest.raises(ValueError, match="budget version"):
+        summaries.check_inventory(subset, dict(limited, label_budget={"version": 3}))
+    with pytest.raises(ValueError, match="budget version"):
+        summaries.check_inventory(rows.drop(columns=["evaluation_version"]), dict(src, label_budget={"version": 1}))
+    with pytest.raises(ValueError, match="Missing B5"):
+        summaries.check_inventory(rows.assign(evaluation_version=2), dict(src, suite=suites.DEFAULT))
+    with pytest.raises(ValueError, match="Invalid B5"):
+        summaries.check_inventory(rows, dict(src, label_budget="invalid"))
+    with pytest.raises(ValueError, match="budget version"):
+        summaries.check_inventory(rows, dict(src, label_budget={"version": 2}))
 
 
 def test_portable_budget_grids_and_gap_amendment():

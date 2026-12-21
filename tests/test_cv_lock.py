@@ -304,3 +304,44 @@ def test_lock_files_are_neither_published_nor_cleaned(root):
         assert list(scratch_stage._regular_files(root)) == []
         assert scratch_capacity.retire_published_mutable(root.parent)["files"] == []
         assert path.is_file()
+
+
+def test_cutover_retries_transient_windows_reader_and_never_replaces(root, monkeypatch):
+    old, new = root / "proposed", root / "installed"
+    old.mkdir()
+    original = type(old).rename
+    seen = []
+
+    def interrupted(path, target):
+        seen.append(path)
+        if len(seen) == 1:
+            exc = PermissionError("Temporary reader")
+            exc.winerror = 5
+            raise exc
+        return original(path, target)
+
+    monkeypatch.setattr(type(old), "rename", interrupted)
+    migration._rename(old, new)
+    assert seen == [old, old] and new.is_dir()
+    old.mkdir()
+    seen.clear()
+    with pytest.raises(PermissionError):
+        migration._rename(old, new)
+    assert len(seen) == 1 and new.is_dir() and old.is_dir()
+
+    # A second reader can replace the source or install the target during the delay.
+    new.rmdir()
+    for change in ("source", "target"):
+        seen.clear()
+
+        def during_retry(_delay, change=change):
+            if change == "source":
+                original(old, root / "detached")
+                old.mkdir()
+            else:
+                new.mkdir()
+
+        monkeypatch.setattr(migration.time, "sleep", during_retry)
+        with pytest.raises(PermissionError, match="Temporary reader"):
+            migration._rename(old, new)
+        assert len(seen) == 1 and old.is_dir() and new.exists() == (change == "target")

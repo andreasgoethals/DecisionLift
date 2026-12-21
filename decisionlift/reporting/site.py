@@ -95,8 +95,14 @@ def _label_budget(metrics: pd.DataFrame, plan: dict) -> pd.DataFrame:
     ridge = parts.ridge.notna()
     linear_regression = b.predictor.eq("linear") & b.task_type.eq("regression")
     eligible &= parts["size"].notna() & (~ridge | linear_regression)
-    if (eligible & (ridge | parts["size"].isin(["32", "64"]))).any():
+    version = plan.get("version")
+    new_sizes = parts["size"].isin(["32", "64"])
+    if version == 1:
+        eligible &= ~ridge & ~new_sizes
+    elif version == 2 or (version is None and (eligible & (ridge | new_sizes)).any()):
         eligible &= ridge.eq(linear_regression)
+    elif version is not None:
+        raise ValueError(f"Unknown B5 label budget version: {version}")
     b = b.loc[eligible.fillna(False)].copy()
     if b.empty:
         return b

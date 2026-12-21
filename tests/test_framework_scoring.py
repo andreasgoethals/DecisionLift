@@ -304,7 +304,7 @@ def test_reference_gain_counts_its_datasets_and_needs_a_complete_panel():
     assert "m" not in partial
 
 
-def _identity_fixture(root, *, checkpoints, dirty=(False,) * 5, arm="decision"):
+def _identity_fixture(root, *, checkpoints, dirty=(False,) * 5, arm="decision", packed=False):
     ids = [f"csv:{i}" for i in range(10)]
     labels = pd.Series(np.arange(10.), index=ids)
     partitions = {i: set(ids[2*i:2*i+2]) for i in range(5)}
@@ -314,13 +314,68 @@ def _identity_fixture(root, *, checkpoints, dirty=(False,) * 5, arm="decision"):
                  "split_id": "split", "predictor_checkpoint": checkpoints[i],
                  "execution": {"producer_commit": "c", "producer_dirty": dirty[i]}}
         artifacts.write_predictions(root, frame, fold=i, evaluation="B1", component="toy", component_kind="decision",
-                                    dataset="example", arm=arm, predictor="linear", task_type="regression", extra=extra)
+                                    dataset="example", arm=arm, predictor="linear", task_type="regression",
+                                    extra=extra, packed=packed)
 
-    def score():
-        return scoring.score_artifacts(root, suite="toy", evaluation="B1", evaluation_version=1,
+    def score(source=root):
+        return scoring.score_artifacts(source, suite="toy", evaluation="B1", evaluation_version=1,
                                        revisions={"toy": "v1"}, dataset_revisions={"example": "v1"},
                                        labels=lambda _: labels, test_folds=lambda _: partitions)
     return score, labels, partitions
+
+
+def test_scoring_and_recompute_read_each_fold_once_in_both_layouts(tmp_path, monkeypatch):
+    from decisionlift.results import packed_predictions
+
+    packed, loose = tmp_path / "packed", tmp_path / "loose"
+    score, labels, folds = _identity_fixture(packed, checkpoints=["a"] * 5, packed=True)
+    artifacts.export_prediction_cell(packed, loose, evaluation="B1", component="toy", dataset="example")
+    checksums = {path.relative_to(loose).as_posix(): artifacts.sha256_file(path)
+                 for path in artifacts.prediction_files(loose)}
+    reads = []
+    get, read_bytes = packed_predictions.get_with_checksum, Path.read_bytes
+
+    def count_packed(path, **kwargs):
+        entry = get(path, **kwargs)
+        if entry is not None:
+            reads.append(path)
+        return entry
+
+    def count_loose(path):
+        if path.suffix == ".parquet":
+            reads.append(path)
+        return read_bytes(path)
+
+    monkeypatch.setattr(packed_predictions, "get_with_checksum", count_packed)
+    monkeypatch.setattr(Path, "read_bytes", count_loose)
+    records = []
+    for root in (packed, loose):
+        expected = sorted(root / name for name in checksums)
+        reads.clear()
+        record, = score(root)
+        assert sorted(reads) == expected
+        assert record.provenance.artifact_checksums == checksums
+        records.append(record.write(tmp_path / "scores" / root.name).read_bytes())
+        reads.clear()
+        assert not scoring.recompute(record, root, labels=lambda _: labels, test_folds=lambda _: folds)
+        assert sorted(reads) == expected
+    assert records[0] == records[1]
+
+
+@pytest.mark.parametrize("damage", ["fold", "provenance"])
+def test_recompute_checks_both_digests_before_parquet_decode(tmp_path, monkeypatch, damage):
+    import pyarrow.parquet as pq
+
+    score, labels, folds = _identity_fixture(tmp_path, checkpoints=["a"] * 5)
+    record, = score()
+    first = record.configurations[0].per_fold[0]
+    if damage == "fold":
+        first["sha256"] = "0" * 64
+    else:
+        del record.provenance.artifact_checksums[first["artifact"]]
+    monkeypatch.setattr(pq, "ParquetFile", lambda *_: pytest.fail("Decoded an unverified fold"))
+    problems = scoring.recompute(record, tmp_path, labels=lambda _: labels, test_folds=lambda _: folds)
+    assert "artifact checksum differs" in problems[0]
 
 
 def test_a_partial_rerun_with_other_predictor_settings_is_not_a_complete_score(tmp_path):

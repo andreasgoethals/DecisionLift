@@ -11,6 +11,7 @@ import json
 import os
 import re
 import stat
+import time
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
@@ -88,6 +89,23 @@ def _build(path, legacy, bitmap):
             os.fsync(handle.fileno())
 
 
+def _rename(source, target):
+    """Retry transient Windows reader contention without ever replacing another entry."""
+    original = source.lstat()
+    for attempt in range(7):
+        try:
+            source.rename(target)
+            return
+        except PermissionError as exc:
+            if (getattr(exc, "winerror", None) not in (5, 32, 33) or attempt == 6
+                    or target.exists() or target.is_symlink()
+                    or not os.path.samestat(original, source.lstat())):
+                raise
+            time.sleep(0.02 * 2**attempt)
+            if target.exists() or target.is_symlink() or not os.path.samestat(original, source.lstat()):
+                raise
+
+
 def _switch(path, legacy, bitmap):
     # Keep both versions on the same filesystem through verification. An interrupted
     # switch leaves a visible pending directory that blocks workers and maintenance.
@@ -103,10 +121,10 @@ def _switch(path, legacy, bitmap):
             if os.name != "nt":
                 path.rename(previous)  # Keep POSIX locks through detachment.
         if os.name == "nt":
-            path.rename(previous)  # Windows cannot rename our open files.
+            _rename(path, previous)  # Windows cannot rename our open files.
         if not os.path.samestat(original, previous.lstat()) or path.exists() or path.is_symlink():
             raise RuntimeError(f"CV lock namespace changed during cutover: {path}")
-        proposed.rename(path)
+        _rename(proposed, path)
         with _checked(path) as new, _checked(previous) as old:
             if new != (not legacy, bitmap) or old != (legacy, bitmap):
                 raise ValueError(f"CV lock cutover verification failed: {path}")

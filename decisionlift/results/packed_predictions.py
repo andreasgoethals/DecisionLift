@@ -45,6 +45,12 @@ def members(db: Path):
 
 
 def get(path: Path, *, resuming=False) -> bytes | None:
+    entry = get_with_checksum(path, resuming=resuming)
+    return None if entry is None else entry[0]
+
+
+def get_with_checksum(path: Path, *, resuming=False) -> tuple[bytes, str] | None:
+    """Return the member bytes and their verified SHA-256 from the same SQLite row."""
     if len(path.parents) < 3:
         return None
     cell = path.parents[2]
@@ -68,7 +74,7 @@ def get(path: Path, *, resuming=False) -> bytes | None:
         raise ValueError(f"Packed prediction checksum differs: {path}")
     if path.exists():
         raise ValueError(f"Duplicate loose and packed prediction: {path}")
-    return data
+    return data, checksum
 
 
 def put(path: Path, data: bytes):
