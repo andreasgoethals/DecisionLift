@@ -1096,6 +1096,59 @@ def test_native_gpfs_predictor_stage_omits_durable_representation_inputs(roots, 
     assert all(not (work / name).exists() for name in inputs)
 
 
+def test_native_text_stage_restores_qualification_and_b4_but_publishes_legacy_work(roots, monkeypatch):
+    import hashlib
+
+    from decisionlift.core.utils.serialization import digest
+    from decisionlift.evaluations.common import predictions
+
+    durable, _ = roots
+    monkeypatch.setattr(paths, "native_gpfs_project", lambda root: True)
+    monkeypatch.setenv("DECISIONLIFT_SHARED_IMMUTABLES", "1")
+    monkeypatch.setattr(paths, "REPO_ROOT", Path(stage.__file__).resolve().parents[3])
+    (durable / "data/decision_inputs").mkdir(parents=True)
+
+    def save(phase, fold):
+        recipe = {"dataset_id": "fixture", "task_type": "regression", "outer_fold": fold}
+        payload = f"{phase}-{fold}".encode()
+        body = {
+            "metadata": {"dataset_id": "fixture", "fold_recipe_id": digest(recipe), "prediction_role": "outer_test"},
+            "predictions": {"sha256": hashlib.sha256(payload).hexdigest()},
+        }
+        record = predictions.save(body, payload, f"fold-{fold}", phase)
+        predictions.complete(recipe, [record], phase)
+        return recipe
+
+    with stage.staging_environment(durable):
+        required = {phase: save(phase, 0) for phase in ("0", "B0", "B4")}
+        unrelated = save("B5", 0)
+    work = Path(stage.stage("contexttab")["working_root"])
+    with stage.staging_environment(work):
+        for phase, recipe in required.items():
+            assert predictions.completed(recipe, phase)[0].key == "fold-0"
+        assert not predictions.database("fixture", "B5").exists()
+        # A previous version may have left unpublished results from other phases.
+        legacy = save("B5", 1)
+    stage.stage("contexttab")
+    with stage.staging_environment(durable):
+        assert predictions.completed(unrelated, "B5")
+        assert predictions.completed(legacy, "B5")
+    with stage.staging_environment(work):
+        assert predictions.completed(legacy, "B5")
+        assert predictions.completed(unrelated, "B5") is None
+        fresh = save("B4", 1)
+    stage._publish(durable, work, periodic=True, dataset_id="fixture")
+    with stage.staging_environment(durable):
+        assert predictions.completed(fresh, "B4")
+        # An unchanged scratch file may still be the last copy.
+        missing = predictions.database("fixture", "B0")
+        assert missing.is_relative_to(durable)
+        missing.unlink()
+    stage.publish("contexttab")
+    with stage.staging_environment(durable):
+        assert predictions.completed(required["B0"], "B0")
+
+
 def test_interrupted_publication_resumes_verified_dataset_and_preserves_new_rows(roots, monkeypatch):
     durable, work = roots
     marker(durable, work)

@@ -120,6 +120,9 @@ def profile_plan(arms=None, *, cohort="all"):
             raise ValueError(f"{arm['dataset_id']}: declare dataset rows and input widths before B0 resource profiling")
         if arm["phase"] in PROFILED_PHASES:
             key = (arm["phase"], arm["model"], arm.get("pca_scope"), arm.get("pca_components"))
+            if arm["phase"] == "B4":
+                # Both the raw-text control and the wider augmented input need witnesses.
+                key += (arm["feature_set"],)
             groups.setdefault(key, []).append(arm)
         else:
             later.setdefault((arm["phase"], arm["model"]), []).append(arm)

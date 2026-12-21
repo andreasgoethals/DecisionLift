@@ -54,7 +54,8 @@ MAIN_FEATURE_SETS = (*DECISION_FEATURE_SETS, EMBEDDING_BASELINE)
 B1_FEATURE_SETS = (*DECISION_FEATURE_SETS, STRUCTURED_ONLY)
 PROVIDER_INDEPENDENT_SETS = ("non_text", EMBEDDING_BASELINE, STRUCTURED_ONLY)
 EMBEDDING_FEATURE_SETS = (EMBEDDING_BASELINE,)
-NATIVE_FEATURE_SETS = ("original_features",)
+NATIVE_PLUS_DECISION = "original_features_plus_both"
+NATIVE_FEATURE_SETS = ("original_features", NATIVE_PLUS_DECISION)
 TAR_FEATURE_SETS = (TAR, TAR_PLUS_DECISION)
 GROUP_B_FEATURE_SETS = (
     DECISION_PLUS_EMBEDDING, SUPERVISED_PROBE, PER_COLUMN_WITHOUT_ONE, STRUCTURED_ONLY, TAR_PLUS_DECISION,
@@ -68,9 +69,10 @@ def uses_embeddings(name):
 
 def decision_feature_set(name):
     """Select the decision block independently of the optional embedding addition."""
-    if name in EMBEDDING_FEATURE_SETS or name in NATIVE_FEATURE_SETS:
+    if name in EMBEDDING_FEATURE_SETS or name == "original_features":
         return "non_text"
     return {
+        NATIVE_PLUS_DECISION: "non_text_plus_both",
         DECISION_PLUS_EMBEDDING: "non_text_plus_both",
         TAR_PLUS_DECISION: "non_text_plus_both",
         SUPERVISED_PROBE: "non_text",
@@ -183,6 +185,24 @@ def original_features(dataset):
     matrix.index = [f"csv:{i}" for i in range(len(matrix))]
     matrix.attrs["feature_artifact_ids"] = []
     return matrix
+
+
+def augment_original_features(dataset, additions):
+    """Add only the selected answer columns to the exact original native inputs.
+
+    Decision matrices also carry structured features and explicit missingness flags
+    for B1. The native control already sees the original fields. Adding those flags
+    only to the augmented arm would change two inputs at once.
+    """
+    if len(additions) != 1:
+        raise ValueError("A native comparison requires one decision model")
+    provider, matrix = additions[0]
+    flags = [missing_column(i) for i in range(len(dataset.metadata.text_columns))]
+    block = matrix.drop(columns=flags)
+    base = original_features(dataset)
+    if not provider or not set(block) - set(base):
+        raise ValueError("No decision columns were supplied for the native comparison")
+    return combine_representations(base, [(provider, block)])
 
 
 def select_feature_blocks(blocks, selector):

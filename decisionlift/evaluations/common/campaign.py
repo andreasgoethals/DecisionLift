@@ -34,6 +34,7 @@ from decisionlift.evaluations.common.features import (
     GROUP_B_FEATURE_SETS,
     MAIN_FEATURE_SETS,
     NATIVE_FEATURE_SETS,
+    NATIVE_PLUS_DECISION,
     PER_COLUMN_WITHOUT_ONE,
     STRUCTURED_ONLY,
     SUPERVISED_PROBE,
@@ -42,6 +43,7 @@ from decisionlift.evaluations.common.features import (
     TAR_PLUS_DECISION,
     add_embeddings,
     assemble_feature_set,
+    augment_original_features,
     combine_representations,
     decision_feature_set,
     load_feature_selection,
@@ -81,6 +83,15 @@ def benchmark_plan(main=None, text=None, *, cohort="registered", only_phase=None
     main = main or load_yaml("B1")
     providers = decision_providers(cohort, main)
     text = text or load_yaml("B4")
+    native_recipe = load_yaml("B4/native_decisions")
+    if native_recipe != {
+        "feature_set": NATIVE_PLUS_DECISION,
+        "views": ["per_column", "joint"],
+        "extra_missingness_flags": False,
+        "comparison": "same_system_checkpoint_and_outer_fold",
+    }:
+        raise ValueError("Unsupported native decision recipe in B4")
+    native_version = versions("B4/native_decisions")
     embedding = load_yaml("B2")
     tar = load_yaml("B3")
     from decisionlift.core.registry import predictors
@@ -164,8 +175,7 @@ def benchmark_plan(main=None, text=None, *, cohort="registered", only_phase=None
                     for model in main_models:
                         add(entry, model, TAR, "B3", encoder=encoder, pca_scope=scope, pca_components=count)
         if only_phase in (None, "B4"):
-            for model in text_models:
-                add(entry, model, NATIVE_FEATURE_SETS[0], "B4")
+            arms(entry, text_models, NATIVE_FEATURE_SETS, "B4")
         if only_phase in (None, "B2"):
             # B2: each decision model's "both" block with frozen E5-small per-column PCA32.
             for model in main_models:
@@ -203,6 +213,10 @@ def benchmark_plan(main=None, text=None, *, cohort="registered", only_phase=None
     if incremental_cohort(cohort):
         rows = [row for row in rows if row["phase"] in GROUP_B_PHASES and row.get("provider") in providers]
     for arm in rows:
+        # A new arm is qualified through its own versioned profile. The historical
+        # control and unrelated cohorts keep their existing recipe identities.
+        if arm["feature_set"] == NATIVE_PLUS_DECISION:
+            arm["native_decision_version"] = native_version["B4/native_decisions"]
         # Explicit view distinguishes the nine-probability regression protocol from historical
         # records whose implicit "main" view selected the mean.
         if arm.get("provider") and semantics[arm["dataset_id"]]["task_type"] == "regression":
@@ -343,6 +357,8 @@ def arm_predictor_settings(arm, cfg, *, profile=False):
 
 def experiment_versions(arm):
     """The arm's own experiment version for its fold recipe (None for B1: in its settings)."""
+    if arm.get("feature_set") == NATIVE_PLUS_DECISION:
+        return versions("B4/native_decisions")
     name = ARM_CONFIGS.get(arm["phase"], arm["phase"])
     return None if name == PREDICTOR_EXPERIMENT else versions(name)
 
@@ -458,13 +474,13 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
             )
         )
         selectors[provider] = selector
-    base = (
-        original_features(dataset)
-        if predictor(arm["model"]).family == "text"
-        else assemble_feature_set(
+    if predictor(arm["model"]).family == "text":
+        features = (augment_original_features(dataset, additions)
+                    if arm["feature_set"] == NATIVE_PLUS_DECISION else original_features(dataset))
+    else:
+        base = assemble_feature_set(
             dataset, [], STRUCTURED_ONLY if arm["feature_set"] == STRUCTURED_ONLY else "non_text")
-    )
-    features = combine_representations(base, additions) if additions else base
+        features = combine_representations(base, additions) if additions else base
     if arm["feature_set"] == PER_COLUMN_WITHOUT_ONE:
         features = without_text_column_block(features, arm["dropped_text_column"])
     selector = selectors.get(arm["provider"]) if arm["provider"] else selectors or None

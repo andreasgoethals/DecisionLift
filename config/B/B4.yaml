@@ -26,3 +26,11 @@ gate_acceptance: null
 input: all_original_non_text_and_text_columns
 model_required_adaptation: TabSTAR_and_AGMM_fixed_training_and_internal_validation_not_HPO
 contexttab_context_policy: all_training_rows_bagging_1_no_8192_row_subsampling
+sections:
+  # Extra inputs have an independent recipe. The original native control remains reusable.
+  native_decisions:
+    version: 1
+    feature_set: original_features_plus_both
+    views: [per_column, joint]
+    extra_missingness_flags: false
+    comparison: same_system_checkpoint_and_outer_fold

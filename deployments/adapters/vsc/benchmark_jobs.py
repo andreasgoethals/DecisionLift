@@ -66,12 +66,15 @@ def _review(body):
 
 
 def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, workers=None,
-         profile_summary=None, cohort="all", profile_runtime=None, gpus_per_node=1, b0_release=None):
+         profile_summary=None, cohort="all", profile_runtime=None, gpus_per_node=1, b0_release=None,
+         feature_set=None):
     from decisionlift.evaluations.common.design import cohort_record
     from decisionlift.platform.vsc.scheduling import gpu_profile
 
     if type(concurrency) is not int or concurrency < 1:
         raise ValueError("Positive array concurrency required")
+    if feature_set is not None and profile_fold:
+        raise ValueError("Feature-set filtering is for production only. B0 profiles cover the full plan.")
     release = {}
     if b0_release is not None:
         path = Path(b0_release).resolve(strict=True)
@@ -99,6 +102,12 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
         raise ValueError("Multi-GPU packing requires a scientific Mindwell GPU run")
     candidates = [a for a in benchmark_plan(cohort=cohort, only_phase=phase, only_model=model)
                   if a["phase"] == phase and a["model"] == model]
+    if feature_set is not None:
+        # Select complete arms before assigning task indices or binding any B5
+        # controls. The cohort, provider identities and scientific recipes stay intact.
+        candidates = [a for a in candidates if a["feature_set"] == feature_set]
+        if not candidates:
+            raise ValueError(f"No {phase} arms for {model} with feature set {feature_set!r}")
     from decisionlift.core.class_support import eligible_arm
 
     arms = [a for a in candidates if eligible_arm(a)]
@@ -168,6 +177,7 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
         "version": 2,
         **release,
         "phase": phase,
+        **({"feature_set": feature_set} if feature_set is not None else {}),
         "cohort": cohort,
         "decision_model_versions": roster["decision_model_versions"],
         "roster_sha256": roster["roster_sha256"],
@@ -209,10 +219,19 @@ def _tiers(tasks, max_tasks=1000):
             for start in range(0, len(tiers[key]), max_tasks)]
 
 
+def _check_feature_scope(body):
+    if "feature_set" in body and (
+        body["profile_fold"] or not body["arms"]
+        or any(arm["feature_set"] != body["feature_set"] for arm in body["arms"])
+    ):
+        raise ValueError("Array arms differ from the selected production feature set")
+
+
 def write_plan(body):
     from decisionlift.platform.vsc.freeze import check_if_present
     from decisionlift.platform.vsc.scheduling import project_export, submission_command
 
+    _check_feature_scope(body)
     frozen = check_if_present()
     if not frozen["frozen"]:
         raise ValueError("Freeze the reviewed source before creating execution manifests")
@@ -325,6 +344,7 @@ def array_item(path, expected, index):
     body = json.loads(Path(path).read_text(encoding="utf-8"))
     if digest(body) != expected or body["frozen"] != check_if_present():
         raise ValueError("Array manifest or frozen source changed")
+    _check_feature_scope(body)
     if "b0_release" in body:
         _review(body)
     if os.environ.get("SLURM_CLUSTER_NAME") != body["route"]["cluster"]:
@@ -521,6 +541,7 @@ def main():
     parser.add_argument("--phase")
     parser.add_argument("--cohort", metavar="COHORT", type=cohort_name, default=None)
     parser.add_argument("--model")
+    parser.add_argument("--feature-set", help="Plan only this exact input combination for production")
     parser.add_argument("--profile", default=None)
     parser.add_argument("--concurrency", type=int, default=8)
     parser.add_argument("--gpus-per-node", type=int, default=1, help="Pack independent exclusive GPU workers on Mindwell")
@@ -539,6 +560,10 @@ def main():
     parser.add_argument("--worker", type=int, default=None)
     parser.add_argument("--dataset-for-index", action="store_true")
     args = parser.parse_args()
+    if args.feature_set is not None and (
+        args.profile_fold or args.check_gpu_packing or args.run_manifest is not None or args.dataset_for_index
+    ):
+        parser.error("--feature-set applies only when planning production tasks")
     if args.check_gpu_packing:
         print(json.dumps(check_device_packing(args.model)))
         return
@@ -552,6 +577,7 @@ def main():
     body = plan(
         args.phase,
         args.model,
+        feature_set=args.feature_set,
         profile=args.profile,
         concurrency=args.concurrency,
         profile_fold=args.profile_fold,

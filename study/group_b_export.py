@@ -408,6 +408,19 @@ def b6_tables(gains, head, *, roster, properties, redundancy, group_a, measured,
     return tables
 
 
+def native_decision_gains(folds):
+    """Change upon adding decision answers to the same native-text system."""
+    native = folds[folds.phase.eq("B4")] if not folds.empty else folds
+    head = group_b.headline(native)
+    if head.empty or not head.feature_set.eq("original_features_plus_both").any():
+        return pd.DataFrame(columns=["dataset_id", "task_type", "model_id", "provider", "baseline", "score", "gain"])
+    head.loc[head.feature_set.eq("original_features"), "representation"] = "baseline"
+    _, gains = _gains(head)
+    gains = gains.rename(columns={"augmented": "score", "raw_gain": "gain"})
+    gains["provider"] = gains.representation.str.removeprefix("native+decision/")
+    return gains
+
+
 def build_tables(study, folds, *, cohort=None) -> dict[str, pd.DataFrame]:
     cfg = load_yaml("B6")
     settings = cfg["group_b"]
@@ -438,6 +451,8 @@ def build_tables(study, folds, *, cohort=None) -> dict[str, pd.DataFrame]:
             slopes=data_efficiency.gain_slopes(sizes),
             dropped_sizes=data_efficiency.dropped_sizes(gains))
         return tables
+    if study == "B4":
+        tables["native_decision_gains"] = native_decision_gains(folds)
     paired, gains = _gains(head)
     if study == "B6":  # refit arms enter only the column importance
         gains = gains[gains.family.ne("without_text")].reset_index(drop=True)
@@ -508,8 +523,13 @@ def _parquet_safe(frame: pd.DataFrame) -> pd.DataFrame:
 
 def read(study, target=None, *, cohort=None):
     """Verified tables and receipt, or an explicit waiting state (absent/superseded ZIP)."""
-    return study_export.read_export(target or export_path(study, cohort), schema=SCHEMA,
-                                    tables=tables_for(study), identity=analysis_identity(study, cohort))
+    frames, receipt = study_export.read_export(
+        target or export_path(study, cohort), schema=SCHEMA, tables=tables_for(study),
+        identity=analysis_identity(study, cohort))
+    # Derive from the verified folds so legacy native-only archives stay readable.
+    if study == "B4" and frames:
+        frames["native_decision_gains"] = native_decision_gains(frames["folds"])
+    return frames, receipt
 
 
 def build(study, *, cohort=None):

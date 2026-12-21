@@ -442,9 +442,9 @@ def test_group_b_plan_counts():
     # B1: (2 + 17 x 3) x 5 x 18 (non_text, structured_only); B2: 3 encoders x 2 PCA + 17
     # decision+frozen; B3: TAR 2 + 6 probes + 17 TAR+both; B6: 17 models x 78 text columns
     # (16 multi-text datasets) x 4; B5: 399 sample cells x 22 x 4. Four paper predictors (owner
-    # decision 9 December 2026); the B4 native systems are unchanged.
+    # decision 9 December 2026); B4 also adds each decision block to each native system.
     assert counts == {"B1": (2 + 17 * 3) * 4 * 18, "B2": (6 + 17) * 4 * 18,
-                      "B3": (2 + 6 + 17) * 4 * 18, "B4": 54, "B6": 17 * 78 * 4,
+                      "B3": (2 + 6 + 17) * 4 * 18, "B4": 18 * 3 * (1 + 17), "B6": 17 * 78 * 4,
                       "B5": 399 * 22 * 4}
     assert not [a for a in plan if a["width_status"] == "unsupported_width"]
     assert not [a for a in plan if a["model"] == "kumo_tabular" or a.get("kumo_max_columns_override")]

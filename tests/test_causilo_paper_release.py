@@ -24,13 +24,13 @@ def test_paper_and_public_predictors_have_separate_membership():
     assert suites.load().headline["strong_predictors"]["rule"] == "fixed"
     assert {"kumo_tabular", "limix_2", "tabicl_v2", "lightgbm"} <= set(registry.predictors()) - paper
     arms = benchmark_plan(cohort="open_weight")
-    assert len(arms) == 45_474
+    assert len(arms) == 46_338
     for phase in ("B1", "B2", "B3", "B5", "B6"):
         assert {a["model"] for a in arms if a["phase"] == phase} == paper
     native = {"tabstar", "ag_mm", "contexttab"}
     assert {a["model"] for a in arms if a["phase"] == "B4"} == native
     profiles = profile_plan(arms=arms, cohort="open_weight")
-    assert len(profiles) == 174 and {p["model"] for p in profiles} == paper | native
+    assert len(profiles) == 186 and {p["model"] for p in profiles} == paper | native
     assert sum(p["model"] == "causilo_1_5" for p in profiles) == 29
     assert any(p["model"] == "causilo_1_5" and p["dataset_id"] == "MUL_TEXT_WINE_REVIEW" for p in profiles)
 

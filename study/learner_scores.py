@@ -349,7 +349,7 @@ def b4_groups(frames, design: Design) -> list[Group]:
     """Native systems: five-fold mean headline metric (descriptive; ranks per dataset)."""
     # The B4 export also carries structured baselines for its separate reference plots.
     folds = frames["folds"]
-    native = folds if folds.empty else folds[folds.phase.eq("B4")]
+    native = folds if folds.empty else folds[folds.phase.eq("B4") & folds.feature_set.eq("original_features")]
     means = arm_means(native)
     means = means.assign(score=means["mean"].where(means.complete),
                          status=np.where(means.complete, OK, INCOMPLETE))

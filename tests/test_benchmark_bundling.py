@@ -60,6 +60,68 @@ def test_one_task_per_dataset_with_smaller_datasets_first(two_datasets):
     assert all(len({body["arms"][i]["dataset_id"] for i in t["arms"]}) == 1 for t in body["tasks"])
 
 
+def test_native_feature_filter_selects_complete_arms_without_changing_b0():
+    from decisionlift.evaluations.common.features import NATIVE_FEATURE_SETS, NATIVE_PLUS_DECISION
+
+    def plan(**options):
+        return benchmark_jobs.plan("B4", "contexttab", cohort="open_weight", **options)
+
+    full = plan()
+    added = plan(feature_set=NATIVE_PLUS_DECISION)
+    assert "feature_set" not in full
+    assert added["feature_set"] == NATIVE_PLUS_DECISION
+    assert added["roster_sha256"] == full["roster_sha256"]
+    assert added["arms"] == [a for a in full["arms"] if a["feature_set"] == NATIVE_PLUS_DECISION]
+    assert all(a["provider"] for a in added["arms"])
+    assert sorted(i for t in added["tasks"] for i in t["arms"]) == list(range(len(added["arms"])))
+    assert {a["feature_set"] for a in plan(profile_fold=True)["arms"]} == set(NATIVE_FEATURE_SETS)
+    with pytest.raises(ValueError, match="production only"):
+        plan(profile_fold=True, feature_set=NATIVE_PLUS_DECISION)
+    with pytest.raises(ValueError, match="No B4 arms"):
+        plan(feature_set="original_features_plus")
+    with pytest.raises(ValueError, match="selected production feature set"):
+        benchmark_jobs.write_plan({**added, "arms": full["arms"]})
+
+
+def test_feature_filter_keeps_all_b5_budgets_draws_and_worker_indices(monkeypatch):
+    from collections import Counter
+
+    from decisionlift.core.utils.serialization import digest
+
+    rows = [
+        {**a, "phase": "B5", "training_size": size, "draw": draw}
+        for dataset in ("big", "small")
+        for size, draws in ((128, 5), (1024, 3))
+        for draw in range(draws)
+        for a in (arm(dataset), arm(dataset, "non_text_plus_both", "intern"))
+    ]
+    monkeypatch.setattr(benchmark_jobs, "_dataset_rows", lambda: {"big": (100_000, 10), "small": (2000, 3)})
+    monkeypatch.setattr(benchmark_jobs, "benchmark_plan", lambda **kw: rows)
+    plan = benchmark_jobs.plan("B5", "catboost", feature_set="non_text_plus_both")
+    assert plan["arms"] == [a for a in rows if a["feature_set"] == "non_text_plus_both"]
+    executed = []
+    monkeypatch.setattr(benchmark_jobs, "run_arm", lambda a, **kw: executed.append(a))
+    for task in plan["tasks"]:
+        for worker in range(task["workers"]):
+            assert not benchmark_jobs.run_arms(plan, task, worker)
+    assert Counter(map(digest, executed)) == Counter(map(digest, plan["arms"]))
+
+
+def test_cli_applies_feature_set_only_to_production_plans(two_datasets, monkeypatch, capsys):
+    import json
+    import sys
+
+    args = ["benchmark_jobs", "--phase", "B1", "--model", "catboost", "--feature-set", "non_text"]
+    monkeypatch.setattr(sys, "argv", args)
+    benchmark_jobs.main()
+    assert json.loads(capsys.readouterr().out)["feature_set"] == "non_text"
+    for extra in (["--profile-fold"], ["--check-gpu-packing"], ["--run-manifest", "stored.json"]):
+        monkeypatch.setattr(sys, "argv", [*args, *extra])
+        with pytest.raises(SystemExit) as exc:
+            benchmark_jobs.main()
+        assert exc.value.code == 2 and "--feature-set applies only" in capsys.readouterr().err
+
+
 def test_cpu_predictors_stay_on_cpu_nodes_with_packed_eight_thread_workers(two_datasets):
     for model in ("catboost", "linear"):
         body = benchmark_jobs.plan("B1", model)

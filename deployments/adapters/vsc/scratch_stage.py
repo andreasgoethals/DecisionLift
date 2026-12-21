@@ -253,26 +253,19 @@ def _publish_stores(durable, work, *, periodic=False, dataset_id=None,
                     continue
                 if kind == "outputs" and "results" not in relative.parts:
                     continue
-                if (
-                    dataset_id is not None
-                    and kind == "outputs"
-                    and source.suffix == ".sqlite3"
-                    and "evaluation" in relative.parts
-                    and source.stem != dataset_id
-                ):
+                evaluation = source.suffix == ".sqlite3" and "evaluation" in relative.parts
+                if dataset_id is not None and kind == "outputs" and evaluation and source.stem != dataset_id:
                     continue
-                if (
-                    periodic
-                    and kind == "outputs"
-                    and not (source.suffix == ".sqlite3" and "evaluation" in relative.parts)
-                ):
+                if periodic and kind == "outputs" and not evaluation:
                     continue
                 destination = durable / relative
                 reject_links(destination)
                 # Immutable CPU inputs already have an authoritative durable copy.
                 if (
                     kind == "outputs"
+                    and not evaluation
                     and relative.as_posix() in staged
+                    and destination.is_file()
                     and file_sha256(source) == staged[relative.as_posix()]
                 ):
                     continue
@@ -286,7 +279,7 @@ def _publish_stores(durable, work, *, periodic=False, dataset_id=None,
                 # this, every qualification job re-unioned all 18 multi-GB stores at
                 # exit (5 h timeouts, 22-11-2026) while holding the shared dataset locks.
                 if (
-                    kind != "outputs"
+                    (kind != "outputs" or evaluation)
                     and destination.is_file()
                     and _unchanged_since_stage(source, work, relative, staged)
                 ):
@@ -366,7 +359,7 @@ def _publish_stores(durable, work, *, periodic=False, dataset_id=None,
                                           "seconds": time.monotonic() - started}), flush=True)
                         continue
                     required = source.stat().st_size
-                    if source.suffix == ".sqlite3" and merger is None and "evaluation" not in relative.parts:
+                    if source.suffix == ".sqlite3" and merger is None and not evaluation:
                         if destination.is_file():
                             required += destination.stat().st_size
                         for store in (source, destination):
@@ -382,7 +375,7 @@ def _publish_stores(durable, work, *, periodic=False, dataset_id=None,
                     with tempfile.TemporaryDirectory(prefix=".publish-", dir=temporary_root) as temporary:
                         copied = Path(temporary) / relative
                         copied.parent.mkdir(parents=True, exist_ok=True)
-                        if source.suffix == ".sqlite3" and "evaluation" in relative.parts:
+                        if evaluation:
                             from decisionlift.evaluations.common.cache_lock import transaction_lock
 
                             try:
@@ -399,7 +392,7 @@ def _publish_stores(durable, work, *, periodic=False, dataset_id=None,
                             shutil.copyfile(source, copied)
                         if merger is not None:
                             merger(copied, destination)
-                        elif source.suffix == ".sqlite3" and "evaluation" in relative.parts:
+                        elif evaluation:
                             try:
                                 merge_evaluations(copied, destination, timeout=0 if periodic else LOCK_WAIT_SECONDS)
                             except TimeoutError:
@@ -1080,13 +1073,16 @@ def stage(runtime, *, datasets=None):
         ]
         candidates = {}
         if runtime not in containers.SELF_HOSTED:
-            # Completed fold records and their predictions are resume inputs too.
-            # A fresh native workspace must see durable attempts before fitting;
-            # otherwise it would refit them and conflict when publishing back.
-            # B6 text-column refits and B5 training-size curves write their own
-            # fold stores and must be restored too (22-11-2026).
-            evaluation_phases = ("0", "B0", "B1", "B2", "B3",
-                                 "B4", "synthesis", "regression_readout", "B6", "B5")
+            from decisionlift.core.registry import predictors
+
+            # Only B4 fits raw-text predictors. Restore their completed folds
+            # and both generations of qualification stores. Scope incoming
+            # copies only: older mixed workspaces still publish every phase.
+            if runtime in predictors(family="text"):
+                evaluation_phases = ("0", "B0", "B4")
+            else:
+                evaluation_phases = ("0", "B0", "B1", "B2", "B3",
+                                     "B4", "synthesis", "regression_readout", "B6", "B5")
             for folder in sorted(
                 durable / "output" / paths.result_relative(p, "evaluation") / "evaluation"
                 for p in evaluation_phases

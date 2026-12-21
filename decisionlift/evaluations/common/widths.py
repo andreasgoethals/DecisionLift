@@ -21,14 +21,13 @@ def feature_width(metadata, arm):
     texts = len(metadata.text_columns)
     base = len(metadata.non_text_columns)
     name = decision_feature_set(arm["feature_set"])
-    if arm["feature_set"].startswith("original_features"):
-        base += texts
-    if arm["feature_set"] in ("original_features", STRUCTURED_ONLY):
+    # For native arms, the text columns themselves take the place of B1 flags.
+    if arm["feature_set"] == STRUCTURED_ONLY:
         width = base  # structured_only: no missing-text flags
     elif name == "non_text":
         width = base + texts
     else:
-        width = base + texts  # shared missing-text flags, only once
+        width = base + texts  # original text or missing-text flags, once
         per_input = (
             len(metadata.classes) if metadata.task_type == "multiclass_classification" else 1
         )

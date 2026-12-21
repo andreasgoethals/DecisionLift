@@ -82,6 +82,8 @@ def representation(row) -> str:
         return f"probe/{row.get('encoder')}/{row.get('probe_view')}"
     if fs == "non_text_plus_per_column_without_one_text":
         return f"without_text/{provider}/{int(row.get('dropped_text_column'))}"
+    if fs == "original_features_plus_both":
+        return f"native+decision/{provider}"
     if fs == "original_features":
         return f"native/{row.get('model_id')}"
     raise ValueError(f"Unknown feature set {fs}")
