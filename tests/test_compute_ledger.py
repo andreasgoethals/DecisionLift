@@ -16,6 +16,16 @@ SAMPLE = "\n".join([
 ])
 
 
+def test_short_fixture_name_requires_a_matching_frozen_study_submission():
+    line = ("9|dl-b0-ag_mm|COMPLETED|900|cpu=8,gres/gpu=1|gpu_b200|a|b|mindwell|sbatch "
+            f"/data/DecisionLift/output/manifests/execution_sources/{'b' * 40}"
+            "/scripts/slurm/B0_predictor.slurm ag_mm ag_mm /scratch")
+    assert parse_sacct(line)[0]["stage"] == "qualification"
+    assert not parse_sacct(line.replace("DecisionLift", "another_project"))
+    assert not parse_sacct(line.replace("dl-b0-ag_mm", "dl-b0-tabstar"))
+    assert not parse_sacct(line + " 'bad quote")
+
+
 def test_only_terminal_project_jobs_are_counted_with_allocated_resources():
     rows = parse_sacct(SAMPLE)
     assert [r["job_id"] for r in rows] == ["11781957", "11781951", "11784791", "11785143"]

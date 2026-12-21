@@ -105,6 +105,24 @@ def _feature_job(submit_line: str) -> tuple[str | None, str | None]:
     return None, None
 
 
+def _recorded_stage(name: str, submit_line: str) -> str | None:
+    """Short fixture names are ambiguous. Require the exact study script and matching runtime."""
+    stage = stage_of(name)
+    if stage is not None or not name.startswith("dl-b0-"):
+        return stage
+    try:
+        args = shlex.split(submit_line)
+    except ValueError:
+        return None
+    model = name.removeprefix("dl-b0-")
+    if (len(args) >= 5 and args[-3:-1] == [model, model]
+            and re.fullmatch(r"[a-z0-9_]+", model)
+            and re.search(r"/DecisionLift/output/manifests/execution_sources/[0-9a-f]{40}"
+                          r"/scripts/slurm/B0_predictor\.slurm$", args[-4])):
+        return "qualification"
+    return None
+
+
 def parse_sacct(text: str) -> list[dict]:
     rows = []
     for line in text.splitlines():
@@ -114,7 +132,7 @@ def parse_sacct(text: str) -> list[dict]:
         # SubmitLine is last and may itself contain "|".
         record = dict(zip(FIELDS[:-1], parts[: len(FIELDS) - 1], strict=True))
         record["SubmitLine"] = "|".join(parts[len(FIELDS) - 1:])
-        stage = stage_of(record["JobName"])
+        stage = _recorded_stage(record["JobName"], record["SubmitLine"])
         state = record["State"].split(" ")[0]
         if stage is None or state not in TERMINAL or not record["ElapsedRaw"].isdigit():
             continue
