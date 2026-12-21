@@ -31,6 +31,19 @@ class DisabledJevClient:
         raise NotImplementedError("Real Jev calls are disabled in this workflow.")
 
 
+def iter_verified_responses(db: sqlite3.Connection):
+    """Stream input, settings and answer JSON across supported cache layouts."""
+    from decisionlift.features.stores.compact import packed
+
+    if not packed(db) and not db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='responses'"
+    ).fetchone():
+        return
+    yield from db.execute(
+        "SELECT payload_json,settings_json,response_json FROM responses WHERE kind='verified_response'"
+    )
+
+
 class ResponseCache:
     def __init__(self, path: Path, dataset_id: str | None = None):
         path.parent.mkdir(parents=True, exist_ok=True)

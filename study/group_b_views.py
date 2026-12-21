@@ -612,8 +612,14 @@ def size_draw_gains(head: pd.DataFrame, *, roster) -> pd.DataFrame:
     return pd.concat([per, median.drop(columns=["mode", "models"])], ignore_index=True)
 
 
+def curve_predictors(receipt):
+    """Use one common predictor panel for the whole grid during a withdrawal."""
+    return tuple(m for m in _paper_predictors()
+                 if not (receipt.get("withdrawn_linear_regression") and m == "linear"))
+
+
 def size_curves(head: pd.DataFrame, *, roster, curves, representations, outcome="raw_gain",
-                by_family=True):
+                by_family=True, predictors=None):
     """B5 curves per task family: pooled gain over datasets per size (equal weights when draw
     variances are unavailable or zero, otherwise DerSimonian–Laird), for each
     predictor and for the mean over predictors (``model_id = "all"``: per dataset and draw the
@@ -626,7 +632,7 @@ def size_curves(head: pd.DataFrame, *, roster, curves, representations, outcome=
     per_draw = per_draw[per_draw.representation.isin(representations)]
     if per_draw.empty:
         return pd.DataFrame()
-    paper_models = _paper_predictors()
+    paper_models = _paper_predictors() if predictors is None else predictors
 
     per_draw = per_draw[per_draw.model_id.isin(paper_models)]
     counts = per_draw.groupby(["dataset_id", "representation", "training_size", "draw"]).model_id.transform("nunique")
@@ -650,7 +656,8 @@ def size_curves(head: pd.DataFrame, *, roster, curves, representations, outcome=
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
 
 
-def size_slopes(head: pd.DataFrame, *, roster, representations, max_size=2048, outcome="raw_gain", cfg=None):
+def size_slopes(head: pd.DataFrame, *, roster, representations, max_size=2048, outcome="raw_gain", cfg=None,
+                predictors=None):
     """Per dataset x arm: median predictor slope of the gain per doubling of
     labelled rows over the main sizes (<= `max_size`), with the predictor range of slopes."""
     from decisionlift.evaluations.common import data_efficiency
@@ -669,7 +676,7 @@ def size_slopes(head: pd.DataFrame, *, roster, representations, max_size=2048, o
     slopes = slopes[slopes.complete] if not slopes.empty else slopes
     if slopes.empty:
         return pd.DataFrame()
-    paper_models = _paper_predictors()
+    paper_models = _paper_predictors() if predictors is None else predictors
 
     slopes = slopes[slopes.model_id.isin(paper_models)]
     complete = slopes.groupby(["dataset_id", "representation"]).model_id.transform("nunique").eq(len(paper_models))

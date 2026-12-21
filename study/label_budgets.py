@@ -1,0 +1,111 @@
+"""Descriptive B5 comparisons on observed budgets. No fitted or interpolated curves."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from decisionlift.evaluations.common.data_efficiency import over_draws
+from decisionlift.evaluations.common.gains import TIE_TOLERANCE
+from study.group_b_views import size_draw_gains
+
+ANSWERS = "decision/both/median"
+CONTROLS = {
+    "frozen/e5_small_v2/per_column32": "Frozen E5-small",
+    "probe/e5_small_v2/per_column": "Probe on E5-small",
+}
+
+
+def regression_tail(folds):
+    """Flag errors above 10 held-out target SDs using RMSE / population SD = sqrt(1 - R²)."""
+    reg = folds.loc[folds.metric.eq("r2") & folds.value.notna()]
+    flagged = reg.value.lt(1 - 10 ** 2)
+    keys = ["model_id", "dataset_id", "feature_set", "training_size"]
+    groups = reg.assign(flagged=flagged).groupby(keys, observed=True, as_index=False).agg(
+        fits=("value", "size"), flagged=("flagged", "sum"), median_r2=("value", "median"),
+        minimum_r2=("value", "min"),
+    )
+    return groups.loc[groups.flagged.gt(0)], reg.loc[flagged]
+
+
+def _sustained(condition):
+    """First index from which the comparison holds through the last tested size."""
+    hits = np.flatnonzero(np.logical_and.accumulate(condition[::-1])[::-1])
+    return int(hits[0]) if len(hits) else None
+
+
+def compare_budgets(answer, control, sizes):
+    """Compare two complete matched series in their original score units."""
+    a, b = np.asarray(answer, dtype=float), np.asarray(control, dtype=float)
+    n = np.asarray(sizes, dtype=float)
+    if (n.ndim != 1 or len(n) < 2 or a.shape != n.shape or b.shape != n.shape
+            or not np.isfinite([a, b, n]).all() or np.any(n < 1)
+            or np.any(n != np.floor(n)) or np.any(np.diff(n) <= 0)):
+        raise ValueError("Expected complete score series at strictly increasing labelled budgets")
+    n = n.astype(int)
+    # A matched target can be sustained from the smallest size. This is a grid
+    # estimate only. A transient crossing followed by a reversal does not qualify.
+    reach = _sustained(a >= b[-1] - TIE_TOLERANCE)
+    reference = _sustained(b >= b[-1] - TIE_TOLERANCE)
+    catch = _sustained(b >= a - TIE_TOLERANCE)
+    if catch is None:
+        status = "Answers ahead at last budget"
+    elif catch == 0:
+        status = "Control never behind"
+    else:
+        status = "Control caught up"
+    return dict(first_budget=n[0], target_budget=n[-1], target_score=b[-1],
+                answer_budget=n[reach] if reach is not None else np.nan,
+                control_budget=n[reference], label_saving=1 - n[reach] / n[reference] if reach is not None else np.nan,
+                crossover_budget=n[catch] if status == "Control caught up" else np.nan,
+                crossover_status=status, first_gap=a[0] - b[0], last_gap=a[-1] - b[-1])
+
+
+def budget_comparisons(head, *, roster, cfg):
+    """One equally weighted comparison per dataset, predictor and control.
+
+    Average matched-fold scores within each draw and take the complete-roster
+    median for answers before averaging over the complete planned draws.
+    """
+    per = size_draw_gains(head, roster=roster)
+    if per.empty:
+        return pd.DataFrame()
+    grid = cfg["curves"]["main"]["sizes"]
+    per = per[per.training_size.isin(grid) & per.representation.isin([ANSWERS, *CONTROLS])]
+    if per.empty:
+        return pd.DataFrame()
+    means = over_draws(per, cfg)
+    means["score"] = means.baseline + means.raw_gain
+    out = []
+    groups = means.groupby(["dataset_id", "task_type", "model_id"], observed=True)
+    for dataset, task, model in head[["dataset_id", "task_type"]].drop_duplicates().merge(
+            head[["model_id"]].drop_duplicates(), how="cross").itertuples(index=False, name=None):
+        rows = means.iloc[groups.indices.get((dataset, task, model), [])]
+        scores = rows.pivot(index="training_size", columns="representation", values="score").reindex(grid)
+        for arm, name in CONTROLS.items():
+            pair = scores.reindex(columns=[ANSWERS, arm])
+            complete = np.isfinite(pair.to_numpy()).all()
+            stats = compare_budgets(pair[ANSWERS], pair[arm], grid) if complete else {}
+            out.append(dict(dataset_id=dataset, task_type=task, model_id=model, control=name,
+                            complete=complete, **stats))
+    return pd.DataFrame(out)
+
+
+def budget_summary(data):
+    """Keep misses in the denominator. Report incomplete series separately."""
+    if data.empty:
+        return pd.DataFrame()
+    out = []
+    for (control, model), part in data.groupby(["control", "model_id"], observed=True):
+        ok = part.loc[part.complete]
+        row = dict(control=control, model_id=model, complete=len(ok), incomplete=len(part) - len(ok))
+        if not ok.empty:
+            row.update(fewer_labels=int(ok.label_saving.gt(0).sum()),
+                       same_budget=int(ok.label_saving.eq(0).sum()),
+                       more_labels=int(ok.label_saving.lt(0).sum()),
+                       target_missed=int(ok.label_saving.isna().sum()),
+                       control_caught_up=int(ok.crossover_budget.notna().sum()),
+                       control_never_behind=int(ok.crossover_status.eq("Control never behind").sum()),
+                       answers_ahead_at_last=int(ok.crossover_status.eq("Answers ahead at last budget").sum()))
+        out.append(row)
+    return pd.DataFrame(out)

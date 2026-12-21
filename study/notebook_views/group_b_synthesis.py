@@ -431,7 +431,7 @@ def where_text_helps(shares, associations, *, name, what, representation="decisi
 
 def labelled_data(curves, *, name, what, representations=None):
     """B5 summary: pooled headroom share gained against labelled training rows (log2), main and
-    extended curves, mean over the four predictors."""
+    extended curves, mean over the common predictor panel."""
     if curves is None or curves.empty:
         return
     from study.notebook_views.group_b import (
@@ -442,7 +442,7 @@ def labelled_data(curves, *, name, what, representations=None):
     )
 
     representations = representations or SIZE_ARMS
-    data = curves[curves.representation.isin(representations)]
+    data = curves[curves.representation.isin(representations) & curves.model_id.eq("all")]
     present = [c for c in ("main", "extended") if c in set(data.curve)]
     if data.empty or not present:
         return

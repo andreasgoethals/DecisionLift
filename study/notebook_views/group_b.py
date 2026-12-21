@@ -888,6 +888,55 @@ def _size_legend(fig, arms):
     fig.legend(handles=handles, loc="outside lower center", ncol=3, frameon=False, fontsize=7.5)
 
 
+def budget_outcomes(summary, *, name):
+    """Show every eligible comparison, including missed targets and failed catch-ups."""
+    if summary.empty or not summary.complete.sum():
+        return
+    rows = summary[summary.complete.gt(0)].copy()
+    rows["order"] = rows.model_id.map({p: i for i, p in enumerate(PREDICTORS)})
+    rows = rows.sort_values(["control", "order"]).reset_index(drop=True)
+    labels = [style.PREDICTOR_LABELS.get(p, p) for p in rows.model_id]
+    keys = rows.control.ne(rows.control.shift()).cumsum().to_numpy()
+    y = np.arange(len(rows)) + (keys - 1) * 1.35
+    fig, axes = plt.subplots(1, 2, figsize=(style.WIDTH_FULL, 3.65), layout="constrained", sharey=True)
+    panels = [
+        ("A   Labels needed by answers",
+         [("fewer_labels", "Fewer"), ("same_budget", "Same"), ("more_labels", "More"),
+          ("target_missed", "Missed")]),
+        ("B   Did the control catch up?",
+         [("answers_ahead_at_last", "No"), ("control_caught_up", "Caught up"),
+          ("control_never_behind", "Never behind")]),
+    ]
+    colors = [style.MODE_COLORS["both"], style.GRID_COLOR, style.MODE_COLORS["per_column"],
+              style.WINDOW_COLOR]
+    for ax, (title, items) in zip(axes, panels):
+        left = np.zeros(len(rows))
+        for (col, label), color in zip(items, colors):
+            counts = rows[col].to_numpy(dtype=float)
+            ax.barh(y, counts, left=left, height=.71, color=color, label=label, edgecolor="white", lw=.4)
+            for yi, x0, count in zip(y, left, counts):
+                if count:
+                    ax.text(x0 + count / 2, yi, f"{int(count)}", ha="center", va="center", fontsize=7,
+                            color=style.TEXT_COLOR if color == style.GRID_COLOR else style.BACKGROUND_COLOR)
+            left += counts
+        for group, part in rows.groupby("control", sort=False):
+            ax.text(0, y[part.index[0]] - .78, group, ha="left", va="center", fontsize=7.5, weight="bold")
+        ax.set_title(title, fontsize=8.5, loc="left")
+        ax.set_yticks(y, labels, fontsize=7.2)
+        ax.tick_params(left=False, bottom=False, labelbottom=False)
+        ax.set_xlim(0, rows.complete.max())
+        ax.set_ylim(y[-1] + .6, -1.35)
+        ax.spines[:].set_visible(False)
+        ax.legend(loc="upper center", bbox_to_anchor=(.5, -.005), frameon=False, ncol=len(items),
+                  handlelength=.85, handletextpad=.3, columnspacing=.7, fontsize=6.9)
+    yield fig, name, (
+        "Counts of datasets with complete paired curves. Panel A compares the first budgets at which "
+        "each method reaches and retains the control’s final score within 0.001. Missed means the answers "
+        "did not reach it at the last budget. Panel B compares both inputs at equal budgets. A catch-up "
+        "requires an earlier answer lead and no later reversal. The two controls use E5-small. "
+        "Counts exclude incomplete series, listed separately in the accompanying table.")
+
+
 def describe_size_curves(curves):
     """Put the first and final matched budgets beside the plot, keeping AUC and R² apart."""
     if curves.empty:
@@ -906,21 +955,19 @@ def describe_size_curves(curves):
 
 
 def describe_small_sample_fits(folds):
-    """Keep extreme regression losses visible even when pooling gives them little weight."""
-    reg = folds.loc[folds.metric.eq("r2")]
-    extreme = reg[reg.value.lt(-100_000)]
-    if extreme.empty:
-        return
+    """Show failure frequency beside the typical fit, without filtering the analysis."""
     from decisionlift.reporting.notebook_display import display_table
     from decisionlift.reporting.notebook_report import record
+    from study.label_budgets import regression_tail
 
-    reading(f"**Check the regression fits.** {len(extreme):,} individual fits have R² below −100,000 "
-            f"on {extreme.dataset_id.nunique()} datasets. The lowest R² is {extreme.value.min():.2e}. "
-            "The pooled estimates retain these results. A large variance across draws can give an "
-            "unstable estimate very little weight. Treat the affected curves as provisional.")
-    grouped = extreme.groupby(["model_id", "dataset_id", "feature_set", "training_size"], observed=True,
-                              as_index=False).agg(fits=("value", "size"), minimum_r2=("value", "min"))
-    display_table("Extreme regression losses by predictor, dataset, input and label budget", grouped)
+    grouped, extreme = regression_tail(folds)
+    if extreme.empty:
+        return
+    reading(f"**Regression stability.** In {len(extreme):,} fits on {extreme.dataset_id.nunique()} datasets, "
+            "the root mean squared error exceeded ten times the held-out target standard deviation (R² < −99). "
+            "This descriptive flag does not exclude any score. The table shows each affected group’s "
+            "full denominator and median so that a few large errors remain visible alongside typical performance.")
+    display_table("Regression errors by predictor, dataset, input and label budget", grouped)
     record(extreme[["model_id", "dataset_id", "feature_set", "encoder", "provider", "training_size",
                     "draw", "outer_fold", "value"]], "All flagged regression fits, retained in the analysis")
 
@@ -930,7 +977,7 @@ def size_curves(curves, *, name, what, curve="main", representations=SIZE_ARMS, 
     """Pooled gain against labelled training rows (log2), one panel per task family."""
     if curves is None or curves.empty:
         return
-    data = curves[curves.curve.eq(curve) & curves.representation.isin(representations)]
+    data = curves[curves.curve.eq(curve) & curves.representation.isin(representations) & curves.model_id.eq(model)]
     if data.empty:
         return
     families = [f for f in style.TASK_FAMILIES if f in set(data.task_family)]
@@ -946,7 +993,7 @@ def size_curves(curves, *, name, what, curve="main", representations=SIZE_ARMS, 
     _size_legend(fig, arms)
     scope = (f"all datasets from {int(data.training_size.min()):,} to {int(data.training_size.max()):,} rows" if curve == "main" else
              "seven datasets with at least 16,384 training rows in every fold")
-    who = ("the mean over the four predictors (per dataset and draw)" if model == "all"
+    who = ("the mean over the common predictor panel (per dataset and draw)" if model == "all"
            else style.PREDICTOR_LABELS.get(model, model))
     yield fig, name, (
         f"{what} ({scope}). Each point compares text with the structured baseline fitted on the "

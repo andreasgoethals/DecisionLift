@@ -411,3 +411,95 @@ def test_compact_scratch_isolated_round_trip_and_copy_failure(tmp_path, monkeypa
         assert converted["counts"]["responses"] == 1
         assert ResponseCache(store.path, "fixture").get(request(), kind="verified_response") == response()
         assert not list(scratch.iterdir())
+
+
+def test_shared_inputs_round_trip_and_provider_stage(tmp_path):
+    from decisionlift.features.stores.compact import convert
+    from decisionlift.features.stores.merge import validate_cache
+    from decisionlift.platform.vsc.scratch_stage import _provider_cache, _store_rowids
+
+    store = cache(tmp_path / "fixture.sqlite3")
+    text = "é ß " * 480
+    for i in range(72):
+        store.put(request(f"provider_{i}", text=text), response(i / 100), kind="verified_response")
+    feature(store)
+    with store._connect() as db:
+        db.execute("UPDATE responses SET rowid=500 WHERE rowid=4")
+        before = db.execute("SELECT rowid, * FROM responses ORDER BY rowid").fetchall()
+        features = db.execute("SELECT * FROM feature_artifacts").fetchall()
+    convert(store.path, apply=True)
+    old = file_sha256(store.path)
+    result = convert(store.path, share_inputs=True, work_dir=tmp_path)
+    assert result["after"] < result["before"] and file_sha256(store.path) == old
+    assert convert(store.path, share_inputs=True, apply=True)["status"] == "applied"
+    assert convert(store.path, share_inputs=True)["status"].startswith("already")
+    assert validate_cache(store.path) == "fixture"
+    assert _store_rowids(store.path)["responses"] == 500
+    from study.notebook_evidence import pilot_decision_outputs
+
+    assert pilot_decision_outputs(tmp_path).attrs["invalid_responses"] == len(before)
+    store = ResponseCache(store.path, "fixture")
+    store.put(request("other", text=text), response(.8), kind="verified_response")
+    with store._connect() as db:
+        assert db.execute("SELECT count(*) FROM response_payloads").fetchone()[0] == 2
+        assert db.execute("SELECT * FROM feature_artifacts").fetchall() == features
+    stage = tmp_path / "stage.sqlite3"
+    _provider_cache(store.path, stage, "other")
+    with ResponseCache(stage)._connect() as db:
+        assert db.execute("SELECT count(*) FROM responses").fetchone()[0] == 1
+    assert store.get(request("other", text=text), kind="verified_response") == response(.8)
+    valid = request(text=text)
+    payload = json.loads(valid.payload_json)
+    payload["state"]["task"] = {"dataset": "fixture", "task_type": "binary_classification"}
+    full = IntendedRequest(canonical_json(payload), valid.settings_json, valid.provenance_json)
+    store.put(full, response(.75), kind="verified_response")
+    pilot = pilot_decision_outputs(tmp_path)
+    assert pilot["value"].tolist() == [.75]
+    convert(store.path, share_inputs=False, apply=True)
+    assert convert(store.path, share_inputs=True, apply=True)["layout"] == "shared-inputs"
+    convert(store.path, expand=True, apply=True)
+    with store._connect() as db:
+        assert db.execute("SELECT rowid,* FROM responses WHERE rowid<=500 ORDER BY rowid").fetchall() == before
+        assert db.execute("SELECT * FROM feature_artifacts").fetchall() == features
+
+
+def test_repacking_rejects_large_or_corrupted_replacement(tmp_path, monkeypatch):
+    from decisionlift.features.stores import compact
+
+    store = cache(tmp_path / "fixture.sqlite3")
+    compact.convert(store.path, apply=True)
+    original = file_sha256(store.path)
+    with pytest.raises(ValueError, match="do not shrink"):
+        compact.convert(store.path, share_inputs=True, apply=True)
+    original_copy = compact._repack
+
+    def corrupt(db, **options):
+        original_copy(db, **options)
+        db.execute("UPDATE response_payloads SET payload_json='{}'")
+
+    monkeypatch.setattr(compact, "_repack", corrupt)
+    with pytest.raises(ValueError, match="Changed row"):
+        compact.convert(store.path, share_inputs=True, apply=True)
+    assert file_sha256(store.path) == original
+
+
+def test_compact_dry_run_avoids_publication_and_keeps_notebook_access(tmp_path, monkeypatch):
+    from decisionlift.features.stores import compact
+    from study.notebook_evidence import pilot_decision_outputs
+
+    store = cache(tmp_path / "fixture.sqlite3")
+    compact.convert(store.path, apply=True)
+
+    def unexpected_copy(*_):
+        pytest.fail("A sizing trial must not publish the temporary database")
+
+    monkeypatch.setattr(compact, "_copy_verified", unexpected_copy)
+    before = file_sha256(store.path)
+    result = compact.convert(store.path, work_dir=tmp_path, share_inputs=True)
+    assert result["status"] == "checked" and file_sha256(store.path) == before
+    # Deliberately malformed fixture has no task descriptor. The SQL reader
+    # must count it as invalid rather than silently skipping the entire view.
+    with store._connect() as db:
+        db.execute("UPDATE response_records SET response_json='{}'")
+    report = pilot_decision_outputs(tmp_path)
+    assert report.empty and report.attrs["invalid_responses"] == 1

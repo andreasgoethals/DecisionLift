@@ -119,7 +119,7 @@ function budgetPlot(box,points,legend,unit,stat){
     const note=node(box,"budget-warning");
     html("b","Extreme loss at "+integer(worst.size)+" rows",note);
     html("span",learner(r.predictor)+" · "+dataName(r.dataset)+" · "+legend.find(([k])=>k===r.method)[1]+" ("+
-      budgetValue(r.value)+" "+unit+"). The mean is sensitive to extreme values. All scores are retained.",note);
+      budgetValue(r.value)+" "+unit+"). The mean is sensitive to extreme values. This observation is included in the plotted summary.",note);
   }
 }
 function budgetPanel(box,short=false){
@@ -130,6 +130,10 @@ function budgetPanel(box,short=false){
   const options=distinct(data.filter(r=>r.arm==="non_text_plus_both").map(r=>r.component));
   const roster=referenceRoster.length?fixedModels:options;
   const predictors=distinct(data.map(r=>r.predictor));
+  const withdrawn=D.budget_version===1 && predictors.includes("linear") &&
+    data.some(r=>meta.get(r.dataset)?.task==="regression") &&
+    !data.some(r=>r.predictor==="linear" && meta.get(r.dataset)?.task==="regression");
+  const common=(preds.length?preds:predictors).filter(p=>!withdrawn||p!=="linear");
   const encoders=distinct(data.filter(r=>r.arm==="non_text_plus_frozen_e5").map(r=>r.component));
   const model=short?"":loadLabel("budgetmodel",options,"");
   const predictor=short?"":loadLabel("budgetpredictor",predictors,"");
@@ -138,13 +142,15 @@ function budgetPanel(box,short=false){
   const stat=loadLabel("stat",["median","mean"]);
   const title=heading(box,"B5   /   Labelled training rows","Do decision features help more when labels are scarce?",
     "Start with the same structured inputs at each training size. Add one of three text representations and measure the change on fixed test rows. The supervised probe learns from the available labels using frozen E5-small embeddings.");
-  if(D.budget_version===1)html("p","Original B5 · Starts at 128 labels. Some linear regression fits had extreme losses, especially with frozen embeddings. Inspect the median and individual predictors before interpreting mean R² changes.",box,"fine");
+  if(D.budget_version===1)html("p",withdrawn?
+    "B5 starts at 128 labels. We withdrew the original linear regression fits because of numerical instability. The common panel uses CatBoost, Causilo and TabPFN. Select Linear/logistic to inspect classification alone.":
+    "Original B5 · Starts at 128 labels. Check individual predictors before interpreting the mean.",box,"fine");
   if(D.budget_version===2)html("p","Revised B5 · Ten draws at 32 and 64 labels per split. All linear regression comparisons use the same regularisation.",box,"fine");
   const filter=node(box,"controls budget-filter");
   if(!short){
     if(choices.length>1)choose(filter,"budget-curve","Dataset group",choices,curve.key,curve=>setState({curve,budgetdata:""}));
     choose(filter,"budget-data","Dataset",[["","All in this group"],...entries(curve.ids,dataName)],dataset,budgetdata=>setState({budgetdata}));
-    choose(filter,"budget-predictor","Predictor",[["","Benchmark predictors"],...entries(predictors,learner)],predictor,budgetpredictor=>setState({budgetpredictor}));
+    choose(filter,"budget-predictor","Predictor",[["",withdrawn?"Common panel (3)":"Benchmark predictors"],...entries(predictors,learner)],predictor,budgetpredictor=>setState({budgetpredictor}));
     choose(filter,"budget-model","Decision features",[["","Median of "+count(roster.length,"model")],...entries(options,label)],model,budgetmodel=>setState({budgetmodel}));
     choose(filter,"budget-encoder","Frozen embeddings",entries(encoders,embeddingName),encoder,budgetencoder=>setState({budgetencoder}));
   }
@@ -156,16 +162,19 @@ function budgetPanel(box,short=false){
   for(const reg of [false,true]){
     const tasks=curve.ids.filter(id=>(!dataset||dataset===id)&&meta.has(id)&&(meta.get(id).task==="regression")===reg);
     if(!tasks.length)continue;
-    const selected=predictor?[predictor]:preds.length?preds:predictors;
+    const selected=predictor?[predictor]:common;
     const points=budgetSeries(data,tasks,selected,roster,curve.sizes,model,encoder,stat);
     const unit=reg?"R²":"AUC",pane=node(panel,"budget-pane");
     const cap=node(pane,"gain-cap");
     html("b",reg?"Regression · Δ R²":"Classification · Δ AUC",cap);
     html("span",count(tasks.length,"dataset"),cap);
-    if(!points.length){html("p","Incomplete coverage for this comparison. Change the dataset, predictor or model.",pane,"note");continue;}
+    if(!points.length){
+      html("p",withdrawn&&reg&&predictor==="linear"?"The original linear regression series has been withdrawn.":
+        "Incomplete coverage for this comparison. Change the dataset, predictor or model.",pane,"note");continue;
+    }
     plots.push({pane,points,unit});
     for(const {low,...r} of points)exports.push({...r,curve:curve.key,dataset:dataset||"all",datasets:tasks.length,
-      predictor:predictor||"all",decision_model:model||"model median",encoder,metric:unit,statistic:stat});
+      predictor:predictor||selected.join("+"),decision_model:model||"model median",encoder,metric:unit,statistic:stat});
   }
   // Finalise the grid before measuring either SVG, including the single-dataset layout.
   for(const {pane,points,unit} of plots)budgetPlot(pane,points,legend,unit,stat);

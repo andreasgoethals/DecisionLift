@@ -184,52 +184,51 @@ def pilot_decision_outputs(cache_folder=None):
     from decisionlift.api import digest
     from decisionlift.features.questions.provider import response_features
     from decisionlift.features.questions.requests import IntendedRequest
+    from decisionlift.features.stores.cache import iter_verified_responses
 
     rows, invalid = [], 0
     for path in sorted((cache_folder or paths.jev_cache_path()).glob("*.sqlite3")):
         with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
-            tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            if "responses" not in tables:
-                continue
-            for payload_json, settings_json, response_json in db.execute(
-                "SELECT payload_json,settings_json,response_json FROM responses "
-                "WHERE kind='verified_response'"
-            ):
+            for payload_json, settings_json, response_json in iter_verified_responses(db):
                 try:
                     features = response_features(
                         IntendedRequest(payload_json, settings_json, "{}"), json.loads(response_json)
                     )
+                    payload = json.loads(payload_json)
+                    task = payload["state"]["task"]
+                    if task["task_type"] not in {"binary_classification", "multiclass_classification", "regression"}:
+                        raise ValueError("Unrecognised cached task")
+                    probabilities = np.array(
+                        [v for k, v in features.items() if k.startswith("p_") and k != "p_positive"]
+                    )
+                    settings = json.loads(settings_json)
+                    row = {
+                        "dataset_id": path.stem,
+                        "dataset": task["dataset"],
+                        "task_type": task["task_type"],
+                        "provider": settings.get("provider", "jev"),
+                        "model": settings.get("model"),
+                        "version": settings.get("version"),
+                        "settings_sha256": digest(settings),
+                        "input": digest(payload),
+                        "text_fields": len(payload["state"]["text"]),
+                    }
+                    if task["task_type"] == "binary_classification":
+                        row["value"] = features["p_positive"]
+                    elif task["task_type"] == "multiclass_classification":
+                        if len(probabilities) < 2:
+                            raise ValueError("Multiclass answer needs at least two probabilities")
+                        safe = np.clip(probabilities, np.finfo(float).tiny, 1)
+                        row["value"] = float(-(probabilities * np.log(safe)).sum() / np.log(len(safe)))
+                        row["top_class"] = int(np.argmax(probabilities))
+                        row["top_probability"] = float(probabilities.max())
+                        row["class_probabilities"] = probabilities.tolist()
+                    else:
+                        row["value"] = features["expected_direction"]
+                        row["no_evidence_probability"] = features["p_4"]
                 except (ValueError, KeyError, TypeError):
                     invalid += 1
                     continue
-                payload = json.loads(payload_json)
-                task = payload["state"]["task"]
-                probabilities = np.array(
-                    [v for k, v in features.items() if k.startswith("p_") and k != "p_positive"]
-                )
-                settings = json.loads(settings_json)
-                row = {
-                    "dataset_id": path.stem,
-                    "dataset": task["dataset"],
-                    "task_type": task["task_type"],
-                    "provider": settings.get("provider", "jev"),
-                    "model": settings.get("model"),
-                    "version": settings.get("version"),
-                    "settings_sha256": digest(json.loads(settings_json)),
-                    "input": digest(payload),
-                    "text_fields": len(payload["state"]["text"]),
-                }
-                if task["task_type"] == "binary_classification":
-                    row["value"] = features["p_positive"]
-                elif task["task_type"] == "multiclass_classification":
-                    safe = np.clip(probabilities, np.finfo(float).tiny, 1)
-                    row["value"] = float(-(probabilities * np.log(safe)).sum() / np.log(len(safe)))
-                    row["top_class"] = int(np.argmax(probabilities))
-                    row["top_probability"] = float(probabilities.max())
-                    row["class_probabilities"] = probabilities.tolist()
-                else:
-                    row["value"] = features["expected_direction"]
-                    row["no_evidence_probability"] = features["p_4"]
                 rows.append(row)
     table = pd.DataFrame(rows, columns=[
         "dataset_id", "dataset", "task_type", "provider", "model", "version", "settings_sha256", "input",
