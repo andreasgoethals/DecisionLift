@@ -1,0 +1,59 @@
+"""MetaDecision Rain, publisher fast-only profile with one deterministic input plan.
+
+Budget-dependent routing would make the model's answer depend on the order of other
+benchmark rows. Preserve the service's complete engine accounting alongside prompt usage.
+"""
+
+from tempfile import TemporaryDirectory
+
+from ._shared import Candidate, Prepared, module, read, tokenizer
+
+
+def _service(folder, name):
+    return module(folder / "service", "_dl_metadecision", name)
+
+
+def _config(folder):
+    core = _service(folder, "core")
+    config = read(folder, "service/config.json")
+    core.apply_profile(config)
+    core.apply_budget_tier(config)
+    config["routing"]["mode"] = "fast_only"
+    config["usage"]["basis"] = "each_once"
+    return config
+
+
+class MetaDecision(Candidate):
+    def encoder(self, folder):
+        config = _config(folder)
+        core = _service(folder, "core")
+        backend = _service(folder, "backends").TokenizerMixin()
+        backend.tokenizer = tokenizer(folder)
+
+        def encode(request):
+            (_, task), = core.normalize_request(request, config["server"]["max_questions"])
+            _, (_, _, ids, _), details = core.prepare_task(task, backend, config)
+            if any(details[k] for k in ("physical_truncated", "truncated", "character_precompressed")):
+                raise ValueError("MetaDecision would shorten the original request")
+            return Prepared.from_ids(ids)
+
+        return encode
+
+    def runtime(self, weights, folder, torch):
+        core = _service(folder, "core")
+        config = _config(folder)
+        state = TemporaryDirectory(prefix="decisionlift-rain-")
+        config["model"].update(path=str(weights.resolve()), adapter=str((weights / "adapter").resolve()))
+        config["routing"].update(state_dir=state.name, run_id="decisionlift", resume=False)
+        core.validate_config(config)
+        calibration = read(folder / "service", config["calibration_file"])
+        core.validate_calibration(calibration, config["model"]["model_key"])
+        quota = _service(folder, "quota").RuntimeCounter(config)
+        engine = _service(folder, "backends").create_backend(config)
+        service = core.Service(config, calibration, engine, quota)
+        _service(folder, "server").install_extensions(service, config)
+        service._decisionlift_state = state
+        return service.answer
+
+
+MODEL = MetaDecision.pinned("metadecision_rain", 6653, routing="fast_only", usage_basis="each_once")
