@@ -102,11 +102,12 @@ print([c['equal'] for c in checks])
     assert out.stdout.strip() == "[False, False, True]"
 
 
-def test_every_embedding_and_native_set_uses_the_same_non_decision_base(monkeypatch):
+def test_only_explicitly_augmented_native_sets_use_the_decision_block(monkeypatch):
     monkeypatch.setattr(features, "EMBEDDING_FEATURE_SETS", (*features.EMBEDDING_FEATURE_SETS, "another_embedding"))
     monkeypatch.setattr(features, "NATIVE_FEATURE_SETS", (*features.NATIVE_FEATURE_SETS, "another_native"))
     for name in (*features.EMBEDDING_FEATURE_SETS, *features.NATIVE_FEATURE_SETS):
-        assert features.decision_feature_set(name) == "non_text"
+        expected = "non_text_plus_both" if name == features.NATIVE_PLUS_DECISION else "non_text"
+        assert features.decision_feature_set(name) == expected
     assert features.decision_feature_set(features.DECISION_PLUS_EMBEDDING) == "non_text_plus_both"
 
 

@@ -369,13 +369,15 @@ def test_paid_comparisons_include_saved_controls_without_planning_new_control_fi
     from decisionlift.evaluations.common.campaign import benchmark_plan
 
     pending_fits = benchmark_plan(cohort="paid")
-    assert len(pending_fits) == 2268 and {arm["provider"] for arm in pending_fits} == {"jev"}
+    assert len(pending_fits) == 2268 + 3 * 18 and {arm["provider"] for arm in pending_fits} == {"jev"}
     design = learner_scores.planned_design("paid")
     plan = design.plan
     assert design.roster == ("jev",) and len(design.datasets) == 18
     assert plan.provider.notna().sum() == len(pending_fits)
     assert set(plan.loc[plan.phase.eq("B5") & plan.provider.isna(), "representation"]) >= {"baseline"}
-    assert plan.loc[plan.phase.eq("B4"), "provider"].isna().all()
+    native = plan[plan.phase.eq("B4")]
+    assert native.provider.isna().sum() == 3 * 18
+    assert native.provider.eq("jev").sum() == 3 * 18
     dataset = next(d for d, task in design.datasets.items() if task == "binary_classification")
     phases = ("B1", "B2", "B3")  # The B2 and B3 exports share the B1 controls.
     arms = plan[plan.dataset_id.eq(dataset) & plan.model_id.eq("linear") & plan.phase.isin(phases)].copy()

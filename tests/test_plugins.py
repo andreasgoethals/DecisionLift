@@ -191,7 +191,7 @@ def test_feature_set_and_a2_study_registries_reproduce_the_recorded_names():
     assert f.TAR_FEATURE_SETS == (f.TAR, f.TAR_PLUS_DECISION) == ("non_text_plus_tar", "non_text_plus_tar_plus_both")
     assert f.GROUP_B_FEATURE_SETS == (f.DECISION_PLUS_EMBEDDING, f.SUPERVISED_PROBE,
                                       f.PER_COLUMN_WITHOUT_ONE, f.STRUCTURED_ONLY, f.TAR_PLUS_DECISION)
-    assert f.NATIVE_FEATURE_SETS == ("original_features",)
+    assert f.NATIVE_FEATURE_SETS == ("original_features", "original_features_plus_both")
     assert list(robustness.a2_studies()) == ["replay", "wording", "field_order", "option_order"]
     assert robustness.A2_FACTORS == {"wording": ("paraphrase_1", "paraphrase_2", "paraphrase_3"),
                                      "field_order": ("field_order",), "option_order": ("option_order",)}

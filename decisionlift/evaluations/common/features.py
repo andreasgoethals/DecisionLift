@@ -69,7 +69,7 @@ def uses_embeddings(name):
 
 def decision_feature_set(name):
     """Select the decision block independently of the optional embedding addition."""
-    if name in EMBEDDING_FEATURE_SETS or name == "original_features":
+    if name in EMBEDDING_FEATURE_SETS or (name in NATIVE_FEATURE_SETS and name != NATIVE_PLUS_DECISION):
         return "non_text"
     return {
         NATIVE_PLUS_DECISION: "non_text_plus_both",
