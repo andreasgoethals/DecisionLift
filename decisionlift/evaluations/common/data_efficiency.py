@@ -25,7 +25,7 @@ from collections import OrderedDict
 import numpy as np
 import pandas as pd
 
-from decisionlift.core.b5 import revised_fit as revised_fit
+from decisionlift.core.b5 import fit_version as fit_version
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.serialization import canonical_json, digest, scalar
 
@@ -46,9 +46,26 @@ def config():
     return cfg
 
 
-def legacy_config(cfg=None):
-    """Project the resolved study configuration onto the B5 v1 archive's grid."""
+def regression_recipe(cfg, version):
+    """Resolve the exact linear recipe for a saved or planned B5 ridge fit."""
+    recipe = dict(cfg["linear_regression"])
+    if recipe["estimator"] != "ridge" or type(version) is not int or version not in (2, 3):
+        raise ValueError("Invalid B5 linear regression recipe")
+    if version == 2:
+        recipe.pop("input_guard", None)
+    elif recipe.get("input_guard") != "training_range":
+        raise ValueError("B5 v3 requires a training range guard")
+    return recipe
+
+
+def legacy_config(cfg=None, *, version=1):
+    """Project the resolved study configuration onto a historical B5 edition."""
+    if type(version) is not int or version not in (1, 2):
+        raise ValueError("Expected historical B5 version 1 or 2")
     original = copy.deepcopy(cfg) if cfg is not None else config()
+    if version == 2:
+        original["linear_regression"] = regression_recipe(original, version)
+        return original
     original.pop("linear_regression", None)
     original.pop("sample_preparation", None)
     original["training_sizes"] = [s for s in original["training_sizes"] if s not in (32, 64)]

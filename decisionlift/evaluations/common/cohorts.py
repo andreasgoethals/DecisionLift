@@ -68,27 +68,39 @@ def arm_recipe_id(recipe: dict) -> str:
     return digest(arm)
 
 
-def current_b5_recipe(recipe):
+def current_b5_recipe(recipe, *, required_ridge=None):
     """Select the intended fit when archived and revised B5 records coexist.
 
-    Other studies and historical unversioned imports retain their own selection rules.
-    The original fits at 128+ rows are still current except for linear regression.
+    A named B5 export requires both a producer version and the fitted estimator
+    settings. Other studies and unscoped historical imports keep their own rules.
     """
-    from decisionlift.evaluations.common.data_efficiency import revised_fit
+    from decisionlift.core.b5 import fit_version
 
     rep = recipe.get("representation_recipe") or {}
     version = (rep.get("experiment_versions") or {}).get("B5")
     if version is None:
-        return True
+        return required_ridge is None
     n = rep["subsample"]["training_size"]
-    return version == (2 if revised_fit(recipe["model_id"], recipe["task_type"], n) else 1)
+    model, task = recipe["model_id"], recipe["task_type"]
+    if type(version) is not int or version != fit_version(model, task, n):
+        return False
+    if required_ridge is not None:
+        expected = required_ridge if model == "linear" and task == "regression" else None
+        if (recipe.get("estimator_settings") or {}).get("b5_regression") != expected:
+            raise ValueError("Current B5 fit has different regression settings from the study")
+    return True
 
 
-def cohort_recipes(recipes, scope, main):
+def cohort_recipes(recipes, scope, main, *, phase=None):
     """Select shared controls and decisions produced by this release's registered versions."""
     from decisionlift.evaluations.common.design import feature_selector_recipe
     from decisionlift.evaluations.common.features import decision_feature_set
 
+    required_ridge = None
+    if phase == "B5":
+        from decisionlift.evaluations.common.data_efficiency import config
+
+        required_ridge = config()["linear_regression"]
     selectors = {}
     for version in scope["decision_model_versions"]:
         provider = version["provider"]
@@ -99,7 +111,7 @@ def cohort_recipes(recipes, scope, main):
         selectors[provider] = {**registered, **explicit}
     pins = main.get("dataset_feature_artifacts", {})
     for recipe in recipes:
-        if not current_b5_recipe(recipe):
+        if not current_b5_recipe(recipe, required_ridge=required_ridge):
             continue
         rep = recipe.get("representation_recipe") or {}
         provider = rep.get("provider")

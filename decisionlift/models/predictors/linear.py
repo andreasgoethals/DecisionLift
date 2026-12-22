@@ -15,16 +15,17 @@ def build(task, settings, encoder, n_train):
 
     scaler = StandardScaler()
     if "b5_regression" in settings:
-        from decisionlift.models.predictors._ridge import RidgeScaler
+        from decisionlift.models.predictors._ridge import RidgeScaler, TrainingRangeRidgeScaler
 
         recipe = settings["b5_regression"]
-        if classification or params or recipe != {
+        ridge = {
             "estimator": "ridge", "alpha": 1.0, "solver": "lsqr", "tol": 1e-8,
             "variance_guard": "float64_epsilon",
-        }:
+        }
+        if classification or params or recipe not in (ridge, ridge | {"input_guard": "training_range"}):
             raise ValueError("Invalid B5 ridge regression settings")
         estimator = Ridge(alpha=recipe["alpha"], solver=recipe["solver"], tol=recipe["tol"])
-        scaler = RidgeScaler()
+        scaler = TrainingRangeRidgeScaler() if "input_guard" in recipe else RidgeScaler()
     elif classification:
         estimator = LogisticRegression(random_state=seed, **params)
     else:

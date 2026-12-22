@@ -101,20 +101,20 @@ def scientific_configs(names, *, roster=None):
     return configs
 
 
-def analysis_identity(study, cohort=None, *, legacy_b5=False) -> str:
+def analysis_identity(study, cohort=None, *, b5_version=None) -> str:
     configs = scientific_configs(("B1", "B1/protocol", "B2",
                                   "B3", "B4", "B6",
                                   "B6/text_column_refits", "B5"),
                                  roster=decision_roster(cohort))
     analysis = versions(*study_version_names(study))
-    if legacy_b5:
-        # All six v1 archive identities include B5, even when B5 supplied no measurements.
+    if b5_version is not None and b5_version != versions("B5")["B5"]:
+        # All six archive identities include B5, even when B5 supplied no measurements.
         # Reconstruct that precise input, keeping every other configuration and version checked.
         from decisionlift.evaluations.common.data_efficiency import legacy_config
 
-        configs["B5"] = legacy_config(configs["B5"])
+        configs["B5"] = legacy_config(configs["B5"], version=b5_version)
         if study == "B5":
-            analysis["B5"] = 1
+            analysis["B5"] = b5_version
     return digest({"schema": SCHEMA, "study": study, "configs": configs, "cohort": cohort_record(cohort),
                    "analysis": analysis})
 
@@ -183,7 +183,7 @@ def collect_folds(phases, *, metrics=None, cohort=None, providers=None, workers=
     for phase in phases:
         recipes = all_recipes(phase)
         if scope is not None:
-            recipes = cohort_recipes(recipes, scope, main)
+            recipes = cohort_recipes(recipes, scope, main, phase=phase)
         batches.extend((phase, list(group), metrics) for _, group in groupby(recipes, key=lambda r: r["dataset_id"]))
     if workers == 1:
         for batch in batches:
@@ -485,13 +485,37 @@ def _gain_tables(study, gains, roster, plan, cfg, *, b5_cfg=None):
     return tables
 
 
-def build_tables(study, folds, *, cohort=None) -> dict[str, pd.DataFrame]:
+def _require_b5_panel(folds, plan):
+    """Every planned B5 arm needs its own five test folds and both promised scores."""
+    keys = ["phase", "dataset_id", "model_id", "feature_set", "provider", "view", "encoder",
+            "pca_scope", "pca_components", "probe_view", "training_size", "draw"]
+    # Optional settings can be all null in a cohort. Align their dtypes before joining.
+    expected = plan.rename(columns={"model": "model_id"}).reindex(columns=keys).astype(object)
+    expected["view"] = expected["view"].fillna("main")
+    arms = folds[[*keys, "recipe_id", "task_type"]].drop_duplicates().astype(object)
+    if (expected.empty or len(arms) != len(expected) or arms.duplicated(keys).any()
+            or expected.duplicated(keys).any() or len(arms.merge(expected, on=keys)) != len(expected)):
+        raise ValueError("B5 completed recipes differ from the planned inputs, sizes or draws")
+    tasks = folds.task_type.astype(object)
+    headline = tasks.map(HEADLINES)
+    proper = np.where(tasks.eq("regression"), "rmse", "log_loss")
+    if (len(folds) != len(expected) * 5 * 2 or not folds.outer_fold.isin(range(5)).all()
+            or not folds.n_train.eq(folds.training_size).all() or folds.recipe_id.isna().any()
+            or folds.duplicated(["recipe_id", "outer_fold", "metric"]).any()
+            or headline.isna().any() or not (folds.metric.eq(headline) | folds.metric.eq(proper)).all()
+            or not np.isfinite(folds.value.to_numpy(dtype=float)).all()):
+        raise ValueError("B5 requires one finite headline and proper score for every planned test fold")
+
+
+def build_tables(study, folds, *, cohort=None, publishing=False) -> dict[str, pd.DataFrame]:
     cfg = load_yaml("B6")
     roster = decision_roster(cohort)
     folds = folds[folds.provider.isna() | folds.provider.isin(roster)]
     head = group_b.headline(folds)
     phases = STUDIES[study]["phases"]
     plan = pd.DataFrame([a for a in comparison_plan(cohort) if a["phase"] in phases])
+    if study == "B5" and publishing:
+        _require_b5_panel(folds, plan)
     tables = {"coverage": coverage(folds, phases, cohort=cohort, plan=plan), "folds": folds}
     _, gains = _gains(head, extra_keys=("training_size", "draw") if study == "B5" else ())
     if study == "B6":  # refit arms enter only the column importance
@@ -549,7 +573,10 @@ def b5_config(receipt):
     """Use the declared budget grid of the verified export, even for an incomplete campaign."""
     from decisionlift.evaluations.common import data_efficiency
 
-    return data_efficiency.legacy_config() if receipt.get("b5_version") == 1 else data_efficiency.config()
+    version = receipt.get("b5_version")
+    if version is None or version == versions("B5")["B5"]:
+        return data_efficiency.config()
+    return data_efficiency.legacy_config(version=version)
 
 
 def _reanalyse(study, frames, receipt, cohort):
@@ -584,13 +611,15 @@ def read(study, target=None, *, cohort=None, original=False):
     if not frames:
         return frames, receipt
     identity = receipt["config_sha256"]
-    legacy = identity != analysis_identity(study, cohort)
-    if legacy and (versions("B5")["B5"] != 2 or identity != analysis_identity(study, cohort, legacy_b5=True)):
+    current = versions("B5")["B5"]
+    for version in (current, *range(1, current)):
+        if identity == analysis_identity(study, cohort, b5_version=version):
+            break
+    else:
         raise ValueError(f"{Path(source).name}: configuration differs from this checkout")
     if study == "B5":
-        version = 1 if legacy else versions("B5")["B5"]
         recorded = (receipt.get("run") or {}).get("versions", {}).get("B5", version)
-        if recorded != version:
+        if type(recorded) is not int or recorded != version:
             raise ValueError("B5 archive version disagrees with its verified configuration")
         receipt["b5_version"] = version
     if original:
@@ -606,8 +635,8 @@ def read(study, target=None, *, cohort=None, original=False):
     return frames, receipt
 
 
-def preserve_b5_v1(source, *, cohort=None):
-    """Keep the original B5 ZIP intact before a new edition takes its standard filename."""
+def preserve_previous_b5(source, *, cohort=None):
+    """Keep each historical B5 ZIP intact before a new edition takes its standard filename."""
     import shutil
 
     from decisionlift.api import atomic_output
@@ -616,11 +645,12 @@ def preserve_b5_v1(source, *, cohort=None):
     if not source.exists():
         return None
     _, receipt = read("B5", target=source, cohort=cohort, original=True)
-    if receipt.get("b5_version") == 2:
+    version = receipt.get("b5_version")
+    if version == versions("B5")["B5"]:
         return None
-    if receipt.get("b5_version") != 1:
+    if version not in (1, 2):
         raise ValueError(f"Cannot replace an unverified B5 archive at {source}")
-    frozen = source.parent / "archive" / "v1" / source.name
+    frozen = source.parent / "archive" / f"v{version}" / source.name
     if not frozen.exists():
         with atomic_output(frozen) as candidate:
             shutil.copyfile(source, candidate)
@@ -639,12 +669,16 @@ def build(study, *, cohort=None):
     if folds.empty:
         raise ValueError(f"No complete five-fold arm exists for {study}")
     commits = list(folds.pop("commit").unique())
-    tables = {name: _parquet_safe(frame) for name, frame in build_tables(study, folds, cohort=cohort).items()}
+    prepared = build_tables(study, folds, cohort=cohort, publishing=True)
+    tables = {name: _parquet_safe(frame) for name, frame in prepared.items()}
     missing = set(tables_for(study)) - set(tables)
     if missing:
         raise ValueError(f"{study} export lacks tables: {sorted(missing)}")
     if study == "B5":
-        preserve_b5_v1(export_path(study, cohort), cohort=cohort)
+        coverage = tables["coverage"]
+        if coverage.empty or not coverage.complete_arms.eq(coverage.planned_arms).all():
+            raise ValueError("A partial B5 edition cannot replace the reviewed archive")
+        preserve_previous_b5(export_path(study, cohort), cohort=cohort)
     target = study_export.write_export(
         export_path(study, cohort), {name: tables[name] for name in tables_for(study)}, schema=SCHEMA,
         identity=analysis_identity(study, cohort), origin=study_export.job_origin(),

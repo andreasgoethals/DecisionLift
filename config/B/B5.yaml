@@ -2,7 +2,7 @@
 # This study DELIBERATELY subsamples outer-training rows. It is an explicit, recorded design
 # (sizes, draws and row identities enter every split identity), not a silent cap: test rows,
 # classes, columns and features are never dropped. The full-data result is B1/B2 itself.
-version: 2  # New small budgets and ridge regression. Unchanged v1 arms retain their original identities.
+version: 3  # Bound numeric inputs for linear regression. All other fits keep their original identities.
 extends: B1
 phase: B5
 name: data_efficiency_curves
@@ -42,6 +42,9 @@ linear_regression:
   solver: lsqr
   tol: 1.0e-8
   variance_guard: float64_epsilon
+  # At prediction time, bound each imputed numeric input by its sampled training range.
+  # This applies to every linear regression, including each structured-only baseline.
+  input_guard: training_range
 # Arms (all paper predictors): baseline; each decision model's "both" view; frozen embeddings
 # with per-text-column PCA32 (the per-column view is used for B5); the label-trained classifier
 # on E5-small-v2, per-text-column view. PCA and classifier fit only on the sampled rows.

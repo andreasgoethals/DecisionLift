@@ -43,7 +43,7 @@ def test_experiment_versions_and_independently_revised_sections():
                  "feature_creation", "feature_creation/text_embeddings",
                  "B1/protocol"):
         assert provenance.config_version(name) == 1
-    assert provenance.config_version("B5") == 2
+    assert provenance.config_version("B5") == 3
     assert provenance.config_version("synthesis/analysis") == 2
     assert provenance.config_version("A1/response_bias") == 2
     assert provenance.config_version("A2/meaning_swap") == 2

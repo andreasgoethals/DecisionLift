@@ -172,7 +172,7 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
                     and not getattr(scoped, "suite_record", False)):
                 problems.append(f"{record.evaluation} declares no suite-wide ({store.ALL_DATASETS}) record")
             historical = (record.evaluation == "B5" and record.evaluation_version == 1
-                          and versions.get("B5") == 2)
+                          and versions.get("B5") in (2, 3))
             if historical and archived_b5 is None:
                 try:
                     archived_b5 = _b5_archive(root, suite.name)

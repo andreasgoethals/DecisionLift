@@ -207,17 +207,18 @@ def benchmark_plan(main=None, text=None, *, cohort="registered", only_phase=None
         # B5: training-size curves (explicit, recorded subsamples; see data_efficiency).
         from decisionlift.evaluations.common.data_efficiency import (
             data_efficiency_arms,
-            revised_fit,
+            fit_version,
         )
 
         registered = cohort == "registered"
         samples = data_efficiency_arms(selected, main_models, providers, registered=registered,
                                        encoders=frozen if registered else None)
-        fit_version = versions("B5")["B5"]
+        edition = versions("B5")["B5"]
         for arm in samples:
             task = semantics[arm["dataset_id"]]
-            if revised_fit(arm["model"], task["task_type"], arm["training_size"]):
-                arm["b5_fit_version"] = fit_version
+            producer = fit_version(arm["model"], task["task_type"], arm["training_size"], edition)
+            if producer > 1:
+                arm["b5_fit_version"] = producer
                 if arm["model"] == "linear" and task["task_type"] == "regression":
                     arm["regression_estimator"] = "ridge"
             if arm["training_size"] < len(task.get("classes", [])):
@@ -373,11 +374,12 @@ def arm_predictor_settings(arm, cfg, *, profile=False):
         settings["requested_threads"], settings["threads"] = settings["threads"], allocated
     settings["seed"] = cfg["random_seed"]
     if arm.get("regression_estimator") == "ridge":
+        from decisionlift.evaluations.common.data_efficiency import regression_recipe
+
         # All B5 linear regression arms (including the baseline) share this checkpoint.
-        if (arm["phase"] != "B5" or arm["model"] != "linear" or arm["b5_fit_version"] < 2
-                or cfg["linear_regression"]["estimator"] != "ridge"):
+        if arm["phase"] != "B5" or arm["model"] != "linear":
             raise ValueError("Invalid B5 linear regression recipe")
-        settings["b5_regression"] = copy.deepcopy(cfg["linear_regression"])
+        settings["b5_regression"] = regression_recipe(cfg, arm.get("b5_fit_version"))
     if arm["model"] == "tabstar":
         settings["output_phase"] = "B0" if profile else arm["phase"]
     # Declared versions of the predictor catalog and of B1 (part of the checkpoint and

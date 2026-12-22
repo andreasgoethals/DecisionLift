@@ -41,10 +41,14 @@ def require_idle_vsc(*, allow_current=False):
                 and cluster == os.environ.get("SLURM_CLUSTER_NAME")
             ):
                 continue  # Only the exact maintenance allocation is exempt.
-            in_checkout = directory.startswith("/") and Path(directory).resolve().is_relative_to(
-                checkout
+            # Maintenance may itself run from a frozen worktree. A main-checkout
+            # or sibling job can still own the same stores, even with a custom name.
+            work = Path(directory)
+            in_project = directory.startswith("/") and (
+                work.resolve().is_relative_to(checkout)
+                or any(part.casefold() in {"decisionlift", "jevpfn"} for part in work.parts)
             )
-            if name.lower().startswith(("jevpfn", "decisionlift-")) or in_checkout:
+            if name.lower().startswith(("jevpfn", "decisionlift-")) or in_project:
                 active.append(cluster + ":" + job)
     if active:
         raise RuntimeError(

@@ -21,7 +21,7 @@ def _archive(tmp_path, study, *, version=1, identity=None):
     tables["summary"] = pd.DataFrame({"headroom_datasets": [0]})
     return study_export.write_export(
         tmp_path / f"{study}.zip", tables, schema=exports.SCHEMA, origin="fixture",
-        identity=identity or exports.analysis_identity(study, legacy_b5=version == 1),
+        identity=identity or exports.analysis_identity(study, b5_version=version),
         run={"versions": {study: version}})
 
 
@@ -60,9 +60,9 @@ def test_b5_editions_do_not_mix_or_replace_the_original(tmp_path):
     assert frames["slopes"].planned_sizes.eq(8).all()  # Jigsaw belongs to the extended curve.
     assert np.isclose(frames["size_gains"].headroom_share, .5).all()
     before = path.read_bytes()
-    frozen = exports.preserve_b5_v1(path)
+    frozen = exports.preserve_previous_b5(path)
     assert frozen != path and frozen.read_bytes() == before
-    assert exports.preserve_b5_v1(path) == frozen
+    assert exports.preserve_previous_b5(path) == frozen
     path = _archive(tmp_path, "B5", version=2)
     fresh, receipt = exports.read("B5", target=path)
     assert receipt["b5_version"] == 2
@@ -70,10 +70,34 @@ def test_b5_editions_do_not_mix_or_replace_the_original(tmp_path):
     audit.attrs["receipts"] = {"B5": receipt}
     assert study_audit.export_plan(plan, audit).index.tolist() == [0, 2, 3]
     assert fresh["slopes"].planned_sizes.eq(10).all()
-    assert exports.preserve_b5_v1(path) is None and frozen.read_bytes() == before
-    bad = _archive(tmp_path, "B5", version=2, identity=exports.analysis_identity("B5", legacy_b5=True))
-    with pytest.raises(ValueError, match="version disagrees"):
-        exports.read("B5", target=bad)
+    assert "input_guard" not in exports.b5_config(receipt)["linear_regression"]
+    second = path.read_bytes()
+    v2 = exports.preserve_previous_b5(path)
+    assert v2 != frozen and v2.read_bytes() == second
+    path = _archive(tmp_path, "B5", version=3)
+    _, receipt = exports.read("B5", target=path)
+    assert receipt["b5_version"] == 3
+    assert exports.b5_config(receipt)["linear_regression"]["input_guard"] == "training_range"
+    assert exports.preserve_previous_b5(path) is None
+    assert frozen.read_bytes() == before and v2.read_bytes() == second
+    for version, claimed in ((1, 2), (2, 3), (3, 2)):
+        bad = _archive(tmp_path, "B5", version=claimed, identity=exports.analysis_identity("B5", b5_version=version))
+        with pytest.raises(ValueError, match="version disagrees"):
+            exports.read("B5", target=bad)
+
+
+def test_partial_b5_build_cannot_replace_the_reviewed_export(tmp_path, monkeypatch):
+    target = _archive(tmp_path, "B5")
+    before = target.read_bytes()
+    tables = {name: pd.DataFrame() for name in exports.tables_for("B5")}
+    tables["coverage"] = pd.DataFrame({"complete_arms": [3, 1], "planned_arms": [3, 2]})
+    monkeypatch.setattr(study_export, "require_export_allocation", lambda *a: None)
+    monkeypatch.setattr(exports, "export_path", lambda *a: target)
+    monkeypatch.setattr(exports, "collect_folds", lambda *a, **k: pd.DataFrame({"commit": ["f" * 40]}))
+    monkeypatch.setattr(exports, "build_tables", lambda *a, **k: tables)
+    with pytest.raises(ValueError, match="partial B5 edition"):
+        exports.build("B5")
+    assert target.read_bytes() == before and not (target.parent / "archive").exists()
 
 
 @pytest.mark.parametrize("width,dimensions", [(1, 1), (1, 2), (4, 2)])

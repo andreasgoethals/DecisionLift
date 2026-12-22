@@ -197,6 +197,18 @@ def profile_plan(arms=None, *, cohort="all"):
     return list(selected.values())
 
 
+def _b5_extrapolation_witness(arm):
+    """Exercise the two known rare-probability failures on their exact draws."""
+    return (
+        arm["phase"] == "B5" and arm.get("b5_fit_version") == 3 and arm["model"] == "linear"
+        and arm["feature_set"] == "non_text_plus_both" and arm["training_size"] == 64
+        and (arm["dataset_id"], arm.get("provider"), arm["draw"]) in {
+            ("REG_TEXT_MONTGOMERY_SALARIES", "knowline", 7),
+            ("REG_TEXT_BOOK_PRICE", "h2o", 3),
+        }
+    )
+
+
 def _phase_profiles(phase, model, arms, rows, semantics):
     """Exercise each distinct later workload, including B6's real sparse and 30-class samples."""
     from decisionlift.evaluations.common.features import SUPERVISED_PROBE
@@ -260,11 +272,14 @@ def _phase_profiles(phase, model, arms, rows, semantics):
             for a in sampled:
                 families.setdefault((a["feature_set"], a.get("encoder")), a)
             cases.extend(families.values())
+            cases.extend(a for a in arms if _b5_extrapolation_witness(a))
         return cases
     return []
 
 
 def profile_fold_number(arm):
+    if _b5_extrapolation_witness(arm):
+        return 3
     # Small-sample supervised probes exercise fold 0. B6 and other B5 profiles use fold 1.
     if arm["phase"] == "B6" or (arm["phase"] == "B5" and not arm.get("probe_view")):
         return 1
@@ -325,7 +340,10 @@ def verify_arm_recipe(metadata, arm, artifact_ids, runtime):
     if not isinstance(recipe, dict):
         raise ValueError("Published B0 predictions differ: missing fold recipe")
     if "b5_fit_version" in arm:
-        ridge = load_yaml("B5")["linear_regression"] if arm.get("regression_estimator") == "ridge" else None
+        from decisionlift.evaluations.common.data_efficiency import regression_recipe
+
+        ridge = (regression_recipe(load_yaml("B5"), arm["b5_fit_version"])
+                 if arm.get("regression_estimator") == "ridge" else None)
         if (recipe.get("experiment_versions") != {"B5": arm["b5_fit_version"]}
                 or metadata["estimator_settings"].get("b5_regression") != ridge):
             raise ValueError("Published B0 predictions differ from the planned B5 fit version or estimator")

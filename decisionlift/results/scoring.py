@@ -122,7 +122,7 @@ def _check_fold(root, path, frame, meta, evaluation, component, dataset, expecte
 
 
 def _b5_version(arm, predictor, variant, task_type, version):
-    """Expected producer for a B5 score, including reused v1 fits in a v2 release."""
+    """Expected producer for a B5 score, including fits reused from earlier editions."""
     parts = re.fullmatch(b5.VARIANT, variant or "")
     views = {"non_text": "", "non_text_plus_both": "", "non_text_plus_frozen_e5": "per_column/32+",
              "non_text_plus_supervised_probe": "probe_per_column+"}
@@ -133,14 +133,15 @@ def _b5_version(arm, predictor, variant, task_type, version):
     draws = {32: 10, 64: 10, 128: 5, 256: 5, 512: 5, 1024: 3, 2048: 3, 4096: 1, 8192: 1, 16384: 1}
     if int(parts["draw"]) >= draws.get(size, 0) or (version == 1 and size < 128):
         raise ValueError(f"Unknown B5 v{version} budget or draw: {variant!r}")
-    ridge = version == 2 and predictor == "linear" and task_type == "regression"
-    if bool(parts["ridge"]) != ridge:
+    producer = b5.fit_version(predictor, task_type, size, version=version)
+    ridge = producer > 1 and predictor == "linear" and task_type == "regression"
+    if parts["ridge"] != (f"+ridge_v{producer}" if ridge else None):
         raise ValueError(f"B5 v{version} prediction has the wrong regression estimator: {variant!r}")
-    return 2 if version == 2 and b5.revised_fit(predictor, task_type, size) else 1
+    return producer
 
 
 def _check_revisions(meta, component_revision, dataset_revision, evaluation_version):
-    if meta["evaluation"] == "B5" and evaluation_version in (1, 2):
+    if meta["evaluation"] == "B5":
         evaluation_version = _b5_version(meta["arm"], meta["predictor"], meta["variant"],
                                          meta["task_type"], evaluation_version)
         if type(meta.get("evaluation_version")) is not int:
@@ -152,11 +153,11 @@ def _check_revisions(meta, component_revision, dataset_revision, evaluation_vers
 
 
 def check_b5_record(record, task_type=None):
-    """Verify v2 producer assignments even in a portable release without predictions."""
-    if record.evaluation != "B5" or record.evaluation_version != 2:
+    """Verify revised producer assignments even in a portable release without predictions."""
+    if record.evaluation != "B5" or record.evaluation_version == 1:
         return
     version = record.provenance.versions.get("B5")
-    if type(version) is not int or version != 2:
+    if type(version) is not int or version not in (2, 3) or version != record.evaluation_version:
         raise ValueError("B5 score provenance differs from the evaluation version")
     for config in record.configurations:
         if config.status != "ok":
@@ -211,7 +212,9 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
     """
     root = Path(root)
     records = []
-    revised = evaluation == "B5" and evaluation_version == 2
+    if evaluation == "B5" and (type(evaluation_version) is not int or evaluation_version not in (1, 2, 3)):
+        raise ValueError(f"Unknown B5 version: {evaluation_version}")
+    revised = evaluation == "B5" and evaluation_version in (2, 3)
     for (component, dataset), items in sorted(_group(root, evaluation, selection, datasets).items()):
         y = labels(dataset)
         expected = test_folds(dataset) if test_folds else None
@@ -223,11 +226,12 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
         for path in items:
             frame, metadata, checksum = artifacts.read_predictions_with_checksum(path)
             _check_fold(root, path, frame, metadata, evaluation, component, dataset, expected)
-            archived = (revised and metadata.get("evaluation_version") == 1
+            producer = metadata.get("evaluation_version")
+            archived = (revised and producer in (1, 2) and producer < evaluation_version
                         and metadata["predictor"] == "linear" and metadata["task_type"] == "regression")
-            later = evaluation == "B5" and evaluation_version == 1 and metadata.get("evaluation_version") == 2
+            later = evaluation == "B5" and producer in (2, 3) and producer > evaluation_version
             _check_revisions(metadata, revisions.get(component), dataset_revisions.get(dataset),
-                             1 if archived else 2 if later else evaluation_version)
+                             producer if archived or later else evaluation_version)
             try:
                 _check_producer(metadata)
             except ValueError as exc:
@@ -237,12 +241,12 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
             if list(metadata["class_order"]) != y.attrs.get("class_order", list(metadata["class_order"])):
                 raise ValueError(f"{path}: class order differs from the dataset")
             if later:
-                # A valid v2-only member shares the pack but never enters v1 replay.
+                # Later fits in the same pack never enter an earlier edition's replay.
                 continue
             if archived:
-                # OLS stays available for replay. Only a complete replacement may
-                # enter the revised panel, its costs or its checksums.
-                replacements.add((metadata["arm"], metadata["predictor"], metadata["variant"] + "+ridge_v2"))
+                # Only a complete replacement may enter this edition, its costs or its checksums.
+                base = metadata["variant"].removesuffix(f"+ridge_v{producer}")
+                replacements.add((metadata["arm"], metadata["predictor"], f"{base}+ridge_v{evaluation_version}"))
                 continue
             kinds.add(metadata["component_kind"])
             relative = path.relative_to(root).as_posix()
@@ -258,10 +262,10 @@ def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_versi
                  "score": value, "metric": metric_name(metadata["task_type"]),
                  **({"fit_version": metadata["evaluation_version"]} if revised else {}),
                  **comparison_identity(metadata)})
-        if evaluation == "B5" and evaluation_version == 1 and not configurations:
-            continue
         if missing := replacements - configurations.keys():
             raise ValueError(f"{component}/{dataset}: missing B5 ridge replacement for {min(missing)}")
+        if evaluation == "B5" and not configurations:
+            continue
         if len(kinds) != 1:
             raise ValueError(f"{component} has artifacts of several component kinds: {sorted(kinds)}")
         built = []

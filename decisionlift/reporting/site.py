@@ -90,19 +90,24 @@ def _label_budget(metrics: pd.DataFrame, plan: dict) -> pd.DataFrame:
         | (b.arm.eq("non_text_plus_frozen_e5") & b.kind.eq("embedder") & parts["view"].eq("per_column/32"))
         | (b.arm.eq("non_text_plus_supervised_probe") & b.kind.eq("embedder") & parts["view"].eq("probe_per_column"))
     )
-    # Historical tables have no evaluation_version. A revised panel must never
-    # pair or fill missing ridge fits with their archived OLS counterparts.
+    # Historical tables have no evaluation_version. Never fill gaps using a
+    # different estimator, even where v2 and v3 share a training budget.
     ridge = parts.ridge.notna()
     linear_regression = b.predictor.eq("linear") & b.task_type.eq("regression")
     eligible &= parts["size"].notna() & (~ridge | linear_regression)
     version = plan.get("version")
     new_sizes = parts["size"].isin(["32", "64"])
+    if version is None:
+        if (eligible & parts.ridge.eq("+ridge_v3")).any():
+            version = 3
+        else:
+            version = 2 if (eligible & (ridge | new_sizes)).any() else 1
+    if type(version) is not int or version not in (1, 2, 3):
+        raise ValueError(f"Unknown B5 label budget version: {version}")
     if version == 1:
         eligible &= ~ridge & ~new_sizes
-    elif version == 2 or (version is None and (eligible & (ridge | new_sizes)).any()):
-        eligible &= ridge.eq(linear_regression)
-    elif version is not None:
-        raise ValueError(f"Unknown B5 label budget version: {version}")
+    else:
+        eligible &= ~linear_regression | parts.ridge.eq(f"+ridge_v{version}")
     b = b.loc[eligible.fillna(False)].copy()
     if b.empty:
         return b

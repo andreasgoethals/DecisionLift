@@ -42,7 +42,8 @@ label_budget:
   main_max: 2048
   draws:
     1: &initial {128: 5, 256: 5, 512: 5, 1024: 3, 2048: 3, 4096: 1, 8192: 1, 16384: 1}
-    2: {<<: *initial, 32: 10, 64: 10}
+    2: &expanded {<<: *initial, 32: 10, 64: 10}
+    3: *expanded
   extended:
     min_training_rows: 16384
     datasets: [BIN_TEXT_JIGSAW_TOXICITY, MUL_TEXT_US_ACCIDENTS, REG_TEXT_MERCARI_MARKETPLACE,
@@ -147,7 +148,7 @@ cost:
 # wheel does not ship; verification falls back to these values only when that configuration is
 # absent. tests/test_packaging.py keeps them equal to the checkout.
 release_identities:
-  evaluation_versions: {A0: 1, B0: 1, A1: 1, A2: 1, A3: 1, B1: 1, B2: 1, B3: 1, B4: 1, B5: 2, B6: 1}
+  evaluation_versions: {A0: 1, B0: 1, A1: 1, A2: 1, A3: 1, B1: 1, B2: 1, B3: 1, B4: 1, B5: 3, B6: 1}
   # Digest of the 405 retained B5 v1 records after withdrawing linear regression.
   archived_record_inventories:
     B5.v1: 1f9e9b42f4074574c25338d32f89c34b8f32c7756141361849724c8d77b1a10f

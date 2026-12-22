@@ -146,6 +146,7 @@ function budgetPanel(box,short=false){
     "B5 starts at 128 labels. We withdrew the original linear regression fits because of numerical instability. The common panel uses CatBoost, Causilo and TabPFN. Select Linear/logistic to inspect classification alone.":
     "Original B5 · Starts at 128 labels. Check individual predictors before interpreting the mean.",box,"fine");
   if(D.budget_version===2)html("p","Revised B5 · Ten draws at 32 and 64 labels per split. All linear regression comparisons use the same regularisation.",box,"fine");
+  if(D.budget_version===3)html("p","B5 sensitivity · Ten draws at 32 and 64 labels per split. For linear regression, each ridge fit limits inputs to the range observed in its training sample.",box,"fine");
   const filter=node(box,"controls budget-filter");
   if(!short){
     if(choices.length>1)choose(filter,"budget-curve","Dataset group",choices,curve.key,curve=>setState({curve,budgetdata:""}));

@@ -30,7 +30,8 @@ def test_paper_and_public_predictors_have_separate_membership():
     native = {"tabstar", "ag_mm", "contexttab"}
     assert {a["model"] for a in arms if a["phase"] == "B4"} == native
     profiles = profile_plan(arms=arms, cohort="open_weight")
-    assert len(profiles) == 191 and {p["model"] for p in profiles} == paper | native
+    assert len(profiles) == 193 and {p["model"] for p in profiles} == paper | native
+    assert sum(p["model"] == "linear" and p["phase"] == "B5" for p in profiles) == 14
     assert sum(p["model"] == "causilo_1_5" for p in profiles) == 30
     assert any(p["model"] == "causilo_1_5" and p["dataset_id"] == "MUL_TEXT_WINE_REVIEW" for p in profiles)
 

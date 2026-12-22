@@ -466,7 +466,7 @@ def check_inventory(table, sources):
                 if "evaluation_version" in table else set())
     if version is None and sources.get("suite") == "decisionlift-v1" and not recorded <= {1}:
         raise ValueError("Missing B5 label budget for a revised release")
-    if version is not None and (type(version) is not int or version not in (1, 2)
+    if version is not None and (type(version) is not int or version not in (1, 2, 3)
                                 or (b5.any() and recorded != {version})):
         raise ValueError("B5 label budget version differs from the score inventory")
     rows = {f"{e}/{c}/{d}.json": h for e, c, d, h in table[columns].itertuples(index=False, name=None)}

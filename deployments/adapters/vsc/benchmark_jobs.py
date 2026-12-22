@@ -74,8 +74,9 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
     if type(concurrency) is not int or concurrency < 1:
         raise ValueError("Positive array concurrency required")
     if b5_revision is not None and (phase != "B5" or profile_fold
-                                    or type(b5_revision) is not int or b5_revision != 2):
-        raise ValueError("B5 revision 2 filtering is only available for B5 production")
+                                    or type(b5_revision) is not int or b5_revision not in (2, 3)
+                                    or (b5_revision == 3 and model != "linear")):
+        raise ValueError("B5 production supports revision 2 and linear-only revision 3")
     if feature_set is not None and profile_fold:
         raise ValueError("Feature-set filtering is for production only. B0 profiles cover the full plan.")
     release = {}
@@ -228,11 +229,24 @@ def _tiers(tasks, max_tasks=1000):
 
 
 def _check_feature_scope(body):
-    if "b5_revision" in body and (
-        body.get("phase") != "B5" or body.get("profile_fold") or body["b5_revision"] != 2
-        or not body["arms"] or any(a.get("b5_fit_version") != 2 or a.get("phase") != "B5" for a in body["arms"])
-    ):
-        raise ValueError("Array contains a fit outside the requested B5 revision")
+    if "b5_revision" in body:
+        from decisionlift.core.b5 import fit_version
+        from decisionlift.core.registry import semantics_catalog
+
+        revision = body["b5_revision"]
+        tasks = semantics_catalog()["datasets"]
+
+        def matches(arm):
+            task = tasks.get(arm.get("dataset_id"), {}).get("task_type")
+            return (task and arm.get("phase") == "B5" and arm.get("model") == body["model"]
+                    and type(arm.get("b5_fit_version")) is int
+                    and arm["b5_fit_version"] == revision == fit_version(body["model"], task, arm["training_size"])
+                    and arm.get("regression_estimator") == ("ridge" if revision == 3 else None))
+
+        if (body.get("phase") != "B5" or body.get("profile_fold")
+                or type(revision) is not int or revision not in (2, 3)
+                or not body["arms"] or not all(map(matches, body["arms"]))):
+            raise ValueError("Array contains a fit outside the requested B5 revision")
     if "feature_set" in body and (
         body["profile_fold"] or not body["arms"]
         or any(arm["feature_set"] != body["feature_set"] for arm in body["arms"])
@@ -555,8 +569,8 @@ def main():
     parser.add_argument("--phase")
     parser.add_argument("--cohort", metavar="COHORT", type=cohort_name, default=None)
     parser.add_argument("--model")
-    parser.add_argument("--b5-revision", type=int, choices=[2],
-                        help="Plan only the new budgets and revised linear regression fits in B5")
+    parser.add_argument("--b5-revision", type=int, choices=[2, 3],
+                        help="Select current B5 fits by producer (2 for unchanged small budgets, 3 for linear regression)")
     parser.add_argument("--feature-set", help="Plan only this exact input combination for production")
     parser.add_argument("--profile", default=None)
     parser.add_argument("--concurrency", type=int, default=8)

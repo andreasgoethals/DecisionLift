@@ -27,8 +27,10 @@ BRIDGE_81D689F_SHA256 = "b75cd2fcb46fa67e17ea2f1f50ef7c3ee3374f5c7a6a0fd4ff7dd3a
 #: Evaluation identity of the four-predictor paper roster (owner decision 9 December 2026).
 FROZEN_EVALUATION = "075114a7e0ce47d6394df50e0cca899c60ea23e9d130899cf5425ae8eefd3fd3"
 FROZEN_PROTOCOL = "645d1eae0c8220edca8691d291e840cec27f6c397e1cbb468ac94595bcd38e62"
-EVALUATION_IDENTITY = "f29d6fae92b51f204e0b8223d4ee18e1de72a19843f12ef72a98b031c2517e9a"
-PROTOCOL_IDENTITY = "4a228af423ea745ed31766c9795d7df8d2132793762f5b73d2cace1f7d93cba4"
+B5_V2_EVALUATION = "f29d6fae92b51f204e0b8223d4ee18e1de72a19843f12ef72a98b031c2517e9a"
+B5_V2_PROTOCOL = "4a228af423ea745ed31766c9795d7df8d2132793762f5b73d2cace1f7d93cba4"
+EVALUATION_IDENTITY = "a2ae83ec9eab7e0e965915d5374982f2681e2535c364fb97b16677621a31c358"
+PROTOCOL_IDENTITY = "2ca444cb7b3dc0f301c1caf0ed2891b3dd2905a7d93f7fa88944e4468b14e328"
 PAPER_PREDICTORS = ("linear", "catboost", "causilo_1_5", "tabpfn_3_5")
 SHARED_PREDICTORS = ("linear", "catboost", "tabpfn_3_5")
 NATIVE_SYSTEMS = ("tabstar", "contexttab", "ag_mm")
@@ -53,6 +55,20 @@ def test_evaluation_identity_of_the_four_predictor_roster():
     assert tuple(acceptance.load_yaml("B4")["candidate_models"]) == NATIVE_SYSTEMS
     assert acceptance.evaluation_identity() == EVALUATION_IDENTITY
     assert acceptance.protocol_identity() == PROTOCOL_IDENTITY
+
+
+def test_archived_v2_and_current_v3_differ_only_in_b5(monkeypatch):
+    """Rolling back just the B5 recipe and version restores the v2 fingerprints."""
+    from decisionlift.evaluations.common.data_efficiency import legacy_config
+
+    previous_versions = acceptance.versions
+    previous_loader = acceptance.load_yaml
+    monkeypatch.setattr(acceptance, "versions", lambda *names: {
+        k: 2 if k == "B5" else v for k, v in previous_versions(*names).items()})
+    monkeypatch.setattr(acceptance, "load_yaml", lambda name: (
+        legacy_config(previous_loader(name), version=2) if name == "B5" else previous_loader(name)))
+    assert acceptance.evaluation_identity() == B5_V2_EVALUATION
+    assert acceptance.protocol_identity() == B5_V2_PROTOCOL
 
 
 @pytest.fixture

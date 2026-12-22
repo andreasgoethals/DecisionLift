@@ -618,10 +618,19 @@ def test_later_phase_coverage():
     assert len(probes) == 6 and all(view in {"per_column", "joint"} for _, view in probes)
     b5 = [a for a in core if a["phase"] == "B5"]
     assert {a["training_size"] for a in b5} == {32, 64, 256, 16384}
-    assert all(a["b5_fit_version"] == 2 for a in b5)
+    assert all(a["b5_fit_version"] == (3 if a.get("regression_estimator") == "ridge" else 2) for a in b5)
     assert {a["model"] for a in b5 if a["training_size"] == 32 and a["dataset_id"] == "MUL_TEXT_WINE_REVIEW"} == set(
         q.load_yaml("B1")["candidate_models"])
-    assert {q.profile_fold_number(a) for a in b5} == {0, 1}
+    assert {q.profile_fold_number(a) for a in b5} == {0, 1, 3}
+    assert sum(a["model"] == "linear" for a in b5) == 14
+    rare = [a for a in b5 if q.profile_fold_number(a) == 3]
+    assert len(rare) == 2
+    assert all(a["model"] == "linear" and a["feature_set"] == "non_text_plus_both"
+               and a["training_size"] == 64 and a["b5_fit_version"] == 3 for a in rare)
+    assert {(a["dataset_id"], a["provider"], a["draw"]) for a in rare} == {
+        ("REG_TEXT_BOOK_PRICE", "h2o", 3),
+        ("REG_TEXT_MONTGOMERY_SALARIES", "knowline", 7),
+    }
     assert {a["model"] for a in b5} == set(q.load_yaml("B1")["candidate_models"])
     second = [a for a in b5 if a["draw"] == 1]
     assert {a["feature_set"] for a in second} == {
