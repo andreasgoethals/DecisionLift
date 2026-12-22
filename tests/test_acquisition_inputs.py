@@ -80,7 +80,10 @@ def _study(tmp_path, monkeypatch, task="binary_classification", *, fault=None):
                     checkpoint_id="other" if fault == "checkpoint" and view else "checkpoint",
                     feature_set=f"non_text_plus_{view}" if view else "non_text",
                     feature_artifact_ids=artifacts, estimator_settings={"threads": 1},
-                    representation_recipe={"provider": "p", "selector": selector} if view else {},
+                    representation_recipe={
+                        "provider": "p", "selector": selector,
+                        **({"view": "probabilities"} if not labels and fault != "old_mean" else {}),
+                    } if view else {},
                     split_id="foreign" if fault == "split" else read.split_id, outer_fold=i,
                     protocol_versions={"b1": 1}, binary_threshold_policy="fixed_0_5",
                 )
@@ -210,4 +213,10 @@ def test_cache_resets_between_outer_deployments(tmp_path, monkeypatch):
 def test_acquisition_refuses_unpaired_or_misaligned_inputs(tmp_path, monkeypatch, fault, error):
     read, _ = _study(tmp_path, monkeypatch, fault=fault)
     with pytest.raises(ValueError, match=error):
+        list(read.folds())
+
+
+def test_implicit_regression_mean_is_not_the_nine_probability_view(tmp_path, monkeypatch):
+    read, _ = _study(tmp_path, monkeypatch, task="regression", fault="old_mean")
+    with pytest.raises(ValueError, match="Incomplete B1 folds"):
         list(read.folds())

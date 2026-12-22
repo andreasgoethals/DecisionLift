@@ -217,7 +217,10 @@ class AcquisitionInputs:
             view = features[r["feature_set"]]
             rep = r["representation_recipe"] or {}
             provider = rep.get("provider")
-            if rep.get("view", "main") != "main" or (view and provider not in providers):
+            # Regression features use all nine probabilities. Historical implicit
+            # main arms reduced them to a mean and cannot supply this comparison.
+            expected = "probabilities" if view and self.task_type == "regression" else "main"
+            if rep.get("view", "main") != expected or (view and provider not in providers):
                 continue
             if (r["dataset_id"] != self.dataset_id or r["data_identity"] != self.ds.source["data_identity"]
                     or r["task_schema_sha256"] != self.ds.metadata.fingerprint
