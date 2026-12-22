@@ -289,7 +289,6 @@ def b6_properties(seed=SEED) -> pd.DataFrame:
         "free_text_share": rng.uniform(0, 1, len(info)),
         "log10_n_rows": np.log10(info.rows), "log10_median_text_chars": np.log10(median_chars),
         "decision_redundancy_r2": rng.uniform(0.05, 0.7, len(info)),
-        "pilot_redundancy_r2": rng.uniform(0.0, 0.75, len(info)),
     })
 
 
@@ -362,10 +361,9 @@ def b6_tables(e1_folds: pd.DataFrame, *, n_permutations=200, n_shuffles=50, n_bo
     gains = group_b.dataset_gains(group_b.fold_gains(head))
     gains = gains[gains.family.ne("without_text")].reset_index(drop=True)
     properties = b6_properties()
-    pilot = dict(zip(properties.dataset_id, properties.pilot_redundancy_r2))
     models = roster()
     redundancy = pd.DataFrame([{"dataset_id": d, "provider": p, "status": "computed", "rows": 1000,
-                                "r2": r + 0.01 * i, "pilot_r2": pilot[d] + 0.01 * i, "top_agreement": 0.8}
+                                "r2": r + 0.01 * i, "top_agreement": 0.8}
                                for d, r in zip(properties.dataset_id, properties.decision_redundancy_r2)
                                for i, p in enumerate(models)])
     built = benchmark_export.b6_tables(gains, head, roster=models, properties=properties,

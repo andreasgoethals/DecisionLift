@@ -40,7 +40,7 @@ def design(**changes):
                                  width_status="within_known_width_limit"))
     multiclass = [d for d, t in DATASETS.items() if t == "multiclass_classification"]
     spec = dict(datasets=dict(DATASETS), roster=ROSTER, plan=pd.DataFrame(rows),
-                lodo_input_sets=("pre_extraction", "pilot", "post_extraction"), lodo_threshold=0.0,
+                lodo_input_sets=("pre_extraction", "label_free", "post_extraction"), lodo_threshold=0.0,
                 a2_datasets={"wording": list(DATASETS), "option_order": multiclass, "field_order": None})
     return learner_scores.Design(**(spec | changes))
 
@@ -374,7 +374,7 @@ def test_b3_regret_matches_the_lodo_evaluation_policy_regret():
     rows = []
     for model in MODELS:
         actual = rng.normal(0.01, 0.02, len(DATASETS))
-        for name in ("pre_extraction", "pilot", "post_extraction"):
+        for name in ("pre_extraction", "label_free", "post_extraction"):
             predicted = actual + rng.normal(0, 0.01, len(DATASETS))
             rows += [dict(dataset_id=d, actual=a, predicted=p, input_set=name, model_id=model)
                      for d, a, p in zip(DATASETS, actual, predicted)]
@@ -386,9 +386,9 @@ def test_b3_regret_matches_the_lodo_evaluation_policy_regret():
     assert learner_scores.rope_for(learner_scores.REGRET, {"rope": {learner_scores.NORMALISED_GAIN: 0.02,
         "roc_auc": 0.1, "roc_auc_ovr_macro": 0.1, "r2": 0.1}}) == 0.02
     scores = groups[0].scores.set_index("learner")
-    part = table[table.model_id.eq("catboost") & table.input_set.eq("pilot")]
+    part = table[table.model_id.eq("catboost") & table.input_set.eq("label_free")]
     expected = group_b.lodo_evaluation(part[["dataset_id", "actual", "predicted"]], n_shuffles=0)
-    assert scores.loc["rule/pilot", "score"].mean() == pytest.approx(expected["regret"])
+    assert scores.loc["rule/label_free", "score"].mean() == pytest.approx(expected["regret"])
     assert scores.loc["always", "score"].mean() == pytest.approx(expected["regret_always"])
     assert scores.loc["never", "score"].mean() == pytest.approx(expected["regret_never"])
     result = learner_scores.run_application("B6_when_text_helps", {"lodo_predictions": table},

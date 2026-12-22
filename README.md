@@ -7,7 +7,7 @@ Which parts of a text matter for predicting a particular outcome? A generic embe
 - **Group A studies model behaviour.** Known outcomes let us test which distinctions a model makes from text alone, how well its confidence reflects accuracy, what makes an answer change and which texts receive similar answers.
 - **Group B measures added value.** What do those probabilities add to a tabular predictor? We compare the same predictor on the same test rows, first with structured inputs and text availability, then with generic or fine-tuned embeddings already present.
 
-Our [first study](study/README.md) asks whether good behaviour identifies the most useful features and whether a small pilot can anticipate the gain on an unseen dataset. An accurate answer can duplicate information the predictor already has. Measuring the additional gain tells us when the cost of obtaining answers might be justified.
+Our [first study](study/README.md) asks whether good behaviour identifies the most useful features and where the answers add information beyond structured features. An accurate answer can duplicate information the predictor already has. Measuring the additional gain tells us when the cost of obtaining answers might be justified.
 
 The study compares 16 open-weight decision models and four tabular predictors across 18 MulTaBench datasets. Each model sees a task description and the available text, once per text column and once with the available fields together. Row labels and structured predictors stay outside the request. The primary prediction comparison uses the positive-class probability for binary tasks, the class probabilities for multiclass tasks and nine ordered probabilities for regression. Empty text leaves the corresponding block missing.
 

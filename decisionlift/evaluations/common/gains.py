@@ -13,17 +13,12 @@ embeddings, beyond TAR, and the frozen and TAR gains) to label-free dataset prop
 (including decision redundancy and A1 cross-model agreement) with declared primary moderators
 and dataset-cluster bootstrap intervals; relates decision models and dataset x model cells to
 Group A diagnostics; reports text-column refit importance; and tests a leave-one-dataset-out
-(LODO) rule that predicts each dataset's gain in advance. The rule runs on four input sets
-(owner decisions 23-11-2026 and 3-12-2026): label-free text length only ("should I
-acquire?"), plus A1 cross-model agreement (label-free, before any downstream fit), plus
-redundancy on a fixed 200-row label-free pilot ("should I acquire after a 200-request
-pilot?") and plus redundancy on all rows ("should I use features I already have?"); a
+(LODO) rule for each dataset's gain. Text length is available before extraction.
+The other rules add either agreement or redundancy measured on all answers. A
 per-model variant predicts and decides for every decision model separately.
 """
 
 from __future__ import annotations
-
-import hashlib
 
 import numpy as np
 import pandas as pd
@@ -36,7 +31,7 @@ TIE_TOLERANCE = 0.001
 #: Bootstrap resamples over datasets for every Group B interval (`summarize`, contrasts).
 N_BOOT = 2000
 #: The one Group B random seed, fixed before results (20 November 2026). Every bootstrap,
-#: permutation test, LODO shuffle and pilot row draw in this module takes it as its default,
+#: permutation test and LODO shuffle in this module takes it as its default,
 #: so a table is reproducible from its inputs alone. B5 subsamples use the same value from
 #: `config/B/B5.yaml` (`sampling_seed`), mixed with the draw and outer-fold numbers
 #: (`data_efficiency.subsample_specification`), so draws and folds are distinct but reproducible.
@@ -640,11 +635,11 @@ def a1_dataset_properties(dataset_diagnostics: pd.DataFrame, *, roster) -> pd.Da
 
 def model_level_properties(properties, redundancy, dataset_diagnostics, *, roster) -> pd.DataFrame:
     """Per dataset x roster model: the dataset properties, with the model's own decision
-    redundancy (all rows, 200-row pilot) and A1 values replacing the dataset medians."""
+    redundancy and A1 values replacing the dataset medians."""
     out = properties.merge(pd.DataFrame({"provider": sorted(set(roster))}), how="cross")
     own = []
     if redundancy is not None and not redundancy.empty:
-        columns = {"r2": "decision_redundancy_r2", "pilot_r2": "pilot_redundancy_r2"}
+        columns = {"r2": "decision_redundancy_r2"}
         own.append(redundancy[["dataset_id", "provider", *[c for c in columns if c in redundancy]]]
                    .rename(columns=columns))
     if dataset_diagnostics is not None and not dataset_diagnostics.empty:
@@ -1122,40 +1117,6 @@ def lodo_input_sets(outcome: pd.DataFrame, properties: pd.DataFrame, *, input_se
 
 
 # ------------------------------------------------------------------ B6: redundancy
-
-
-def pilot_rows(n_rows: int, *, dataset_id: str, size: int = 200, seed: int = SEED) -> np.ndarray:
-    """Fixed label-free pilot: the `size` row positions with the smallest seeded hash.
-
-    The hash of (seed, dataset ID, row position in the loaded dataset) never reads a target,
-    feature value or decision output, so the same rows would be requested before extraction.
-    In a real deployment the pilot costs `size` decision requests per model.
-    """
-    keys = [hashlib.sha256(f"{seed}:{dataset_id}:{i}".encode()).digest() for i in range(n_rows)]
-    order = sorted(range(n_rows), key=keys.__getitem__)
-    return np.sort(np.asarray(order[:min(size, n_rows)], dtype=int))
-
-
-def pilot_redundancy(non_text: pd.DataFrame, decision: np.ndarray, *, dataset_id, task_type,
-                     size=200, seed=SEED, folds=5, alpha=1.0) -> dict:
-    """`decision_redundancy` on the fixed pilot only, with `folds`-fold CV inside the pilot.
-
-    Folds assign pilot rows by their position in hash order, so they are label-free too.
-    """
-    rows = pilot_rows(len(non_text), dataset_id=dataset_id, size=size, seed=seed)
-    rank = np.argsort(np.argsort([hashlib.sha256(f"{seed}:{dataset_id}:{r}".encode()).digest()
-                                  for r in rows]))
-    splits = [{"train": [i for i, q in enumerate(rank) if q % folds != k],
-               "test": [i for i, q in enumerate(rank) if q % folds == k]} for k in range(folds)]
-    result = decision_redundancy(non_text.iloc[rows].reset_index(drop=True),
-                                 np.asarray(decision, float)[rows], splits, task_type=task_type,
-                                 alpha=alpha)
-    # `rows` of the result counts the pilot rows that have a decision output; keep it apart
-    # from the pilot size so a sparse-text dataset shows how many rows were scored.
-    scored = {("pilot_scored_rows" if k == "rows" else f"pilot_{k}"): v for k, v in result.items()}
-    return {"pilot_rows": len(rows), **scored}
-
-
 
 
 def decision_redundancy(non_text: pd.DataFrame, decision: np.ndarray, splits, *, task_type,

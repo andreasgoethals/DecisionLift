@@ -1,4 +1,5 @@
-# B6 moderator analysis plan, fixed before any benchmark result exists.
+# B6 moderator analysis plan. The forecast comparison was narrowed after inspection
+# on 22 December 2026. Treat it as exploratory. The fitted comparison arms are unchanged.
 # Moderator analysis approved with the Group B design on 20 November 2026; upgraded at the
 # owner's request on 3 December 2026 (before the main B grid ran; B0 is requalified).
 version: 1  # Run-identity version (decisionlift/core/provenance.py); bump on a scientific code change.
@@ -53,7 +54,7 @@ dataset_model:
   min_models_per_dataset: 5
 
 # ---------------------------------------------------------------------------------------
-# Group B, B6 "when and for whom" (approved grid 20 November 2026), fixed before results.
+# Group B, B6 field refits use the original 20 November 2026 grid.
 # Datasets: label-free properties (moderators.dataset_covariates: text length, empty share,
 # repetition/uniqueness, number of text columns, rows), decision redundancy (how well the
 # non-text columns predict each model's joint decision output; group_b.decision_redundancy,
@@ -83,16 +84,9 @@ predict_in_advance:
     label_free:
       properties: [log10_median_text_chars, a1_consensus_agreement]
       claim: should_i_use_decision_features_before_any_labelled_fit
-    pilot:
-      properties: [log10_median_text_chars, pilot_redundancy_r2]
-      claim: should_i_acquire_after_a_200_row_pilot_per_decision_model
     post_extraction:
       properties: [log10_median_text_chars, decision_redundancy_r2]
       claim: should_i_use_decision_features_i_already_have
-  # Pilot redundancy: the 200 rows with the smallest seeded hash of (dataset, row position),
-  # never chosen by label or content; 5-fold CV inside the pilot. Here it reuses stored
-  # outputs of those rows; in deployment it costs 200 decision requests per model.
-  pilot: {rows: 200, seed: 20261123, folds: 5}
   alpha: 1.0
   outcome: headroom_share  # all-task gain over the same predictor's non-text baseline
   # Every configured contrast is predicted; the primary contrast (median over every model in

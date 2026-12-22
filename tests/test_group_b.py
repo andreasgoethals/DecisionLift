@@ -638,48 +638,23 @@ def test_lodo_input_sets_share_one_cohort_and_label_each_claim():
     rng = np.random.default_rng(3)
     ids = [f"d{i}" for i in range(9)]
     properties = pd.DataFrame({"dataset_id": ids, "text": rng.normal(size=9),
-                               "pilot": np.arange(9.0), "full": np.arange(9.0)})
-    properties.loc[4, "pilot"] = np.nan  # Undefined pilot redundancy drops d4 from every set.
+                               "agreement": np.arange(9.0), "full": np.arange(9.0)})
+    properties.loc[4, "agreement"] = np.nan  # Undefined model agreement drops d4 from every set.
     outcome = pd.DataFrame({"dataset_id": ids, "raw_gain": np.arange(9) * 0.01 - 0.04})
     sets = {"pre_extraction": {"properties": ["text"], "claim": "acquire"},
-            "pilot": {"properties": ["text", "pilot"], "claim": "acquire_after_pilot"},
+            "label_free": {"properties": ["text", "agreement"], "claim": "use_agreement"},
             "post_extraction": {"properties": ["text", "full"], "claim": "use"}}
     predictions, summary = group_b.lodo_input_sets(outcome, properties, input_sets=sets, n_shuffles=20)
-    assert list(summary.input_set) == list(sets) and set(summary.claim) == {"acquire", "acquire_after_pilot", "use"}
+    assert list(summary.input_set) == list(sets) and set(summary.claim) == {"acquire", "use_agreement", "use"}
     assert (summary.datasets == 8).all() and (summary.excluded_datasets == "d4").all()
     assert set(predictions.dataset_id) == set(ids) - {"d4"}
     assert predictions.groupby("input_set").dataset_id.count().eq(8).all()
-    # Pilot and full redundancy are identical here, so their rules must agree exactly.
-    pilot, full = (predictions[predictions.input_set.eq(s)].predicted.to_numpy() for s in ("pilot", "post_extraction"))
-    assert np.allclose(pilot, full)
+    # Agreement and redundancy are identical here, so their rules must agree exactly.
+    agreement, full = (predictions[predictions.input_set.eq(s)].predicted.to_numpy() for s in ("label_free", "post_extraction"))
+    assert np.allclose(agreement, full)
     assert summary.set_index("input_set").loc["post_extraction", "spearman_rho"] > 0.9
     with pytest.raises(ValueError, match="absent"):
-        group_b.lodo_input_sets(outcome, properties.drop(columns="pilot"), input_sets=sets, n_shuffles=0)
-
-
-def test_pilot_rows_are_fixed_label_free_and_independent_of_content():
-    first = group_b.pilot_rows(5000, dataset_id="d", size=200, seed=7)
-    assert len(first) == 200 == len(set(first)) and (np.diff(first) > 0).all()
-    assert np.array_equal(first, group_b.pilot_rows(5000, dataset_id="d", size=200, seed=7))
-    assert not np.array_equal(first, group_b.pilot_rows(5000, dataset_id="e", size=200, seed=7))
-    assert len(group_b.pilot_rows(50, dataset_id="d", size=200)) == 50
-    rng = np.random.default_rng(1)
-    non_text = pd.DataFrame({"x": rng.normal(size=3000)})
-    decision = 1 / (1 + np.exp(-3 * non_text.x.to_numpy()))[:, None]
-    result = group_b.pilot_redundancy(non_text, decision, dataset_id="d", task_type="binary_classification",
-                                      size=200, seed=7)
-    assert result["pilot_rows"] == 200
-    assert result["pilot_r2"] > 0.8 and result["pilot_top_agreement"] > 0.9
-    # Selection depends only on (seed, dataset, position): shuffling contents keeps the rows.
-    shuffled = group_b.pilot_redundancy(non_text.sample(frac=1, random_state=0).reset_index(drop=True),
-                                        decision, dataset_id="d", task_type="binary_classification", size=200, seed=7)
-    assert shuffled["pilot_rows"] == 200 and shuffled["pilot_r2"] < 0.5
-    # Sparse text: the pilot size stays 200 and the scored count is reported separately.
-    sparse = decision.copy()
-    sparse[::2] = np.nan
-    partial = group_b.pilot_redundancy(non_text, sparse, dataset_id="d", task_type="binary_classification",
-                                       size=200, seed=7)
-    assert partial["pilot_rows"] == 200 and 0 < partial["pilot_scored_rows"] < 200
+        group_b.lodo_input_sets(outcome, properties.drop(columns="agreement"), input_sets=sets, n_shuffles=0)
 
 
 def test_exported_redundancy_is_identical_when_downstream_targets_change(monkeypatch):
@@ -707,7 +682,7 @@ def test_exported_redundancy_is_identical_when_downstream_targets_change(monkeyp
     monkeypatch.setattr(loaders, "load_dataset", lambda *args, **kwargs: dataset)
     monkeypatch.setattr(row_benefit, "load_decision_block", lambda *args: (block, "fixture"))
     before = benchmark_export.dataset_properties_and_redundancy(roster=["toy_model"])
-    assert np.isfinite(before[0][["decision_redundancy_r2", "pilot_redundancy_r2"]]).all(axis=None)
+    assert np.isfinite(before[0][["decision_redundancy_r2"]]).all(axis=None)
     for targets in (rng.permutation(frame.target), pd.NA):
         frame["target"] = targets
         after = benchmark_export.dataset_properties_and_redundancy(roster=["toy_model"])
@@ -757,7 +732,7 @@ def test_b3_row_cohorts_accept_only_matching_fold_recipes(tmp_path, monkeypatch)
     path = tmp_path / "toy.json"
     path.write_text(json.dumps(report), encoding="utf-8")
     properties = pd.DataFrame([{"dataset_id": "toy", "task_type": "binary_classification", "log10_median_text_chars": 1.0,
-                                "pilot_redundancy_r2": 0.0, "decision_redundancy_r2": 0.1}])
+                                "decision_redundancy_r2": 0.1}])
     monkeypatch.setattr(row_benefit, "report_folder", lambda *args: tmp_path)
     monkeypatch.setattr(benchmark_export, "coverage", lambda *args, **kwargs: pd.DataFrame())
     monkeypatch.setattr(benchmark_export, "dataset_properties_and_redundancy",

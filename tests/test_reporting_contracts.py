@@ -57,6 +57,23 @@ def test_b6_requires_finite_folds_planned_draws_and_the_declared_dataset_cohort(
     assert data_efficiency.cohort_gains(result, curves).empty
 
 
+def test_forecast_settings_only_invalidate_the_b6_export(monkeypatch):
+    from copy import deepcopy
+
+    original = benchmark_export.load_yaml
+    before = {s: benchmark_export.analysis_identity(s, "open_weight") for s in ("B1", "B5", "B6")}
+    cfg = deepcopy(original("B6"))
+    cfg["predict_in_advance"]["alpha"] *= 2
+    monkeypatch.setattr(benchmark_export, "load_yaml", lambda name: cfg if name == "B6" else original(name))
+    for study in ("B1", "B5"):
+        assert benchmark_export.analysis_identity(study, "open_weight") == before[study]
+    assert benchmark_export.analysis_identity("B6", "open_weight") != before["B6"]
+    assert before["B6"] not in benchmark_export._PRIOR_STUDY_IDENTITIES
+    # A shared analysis change must still invalidate the exact historical match.
+    cfg["moderators"]["n_boot"] += 1
+    assert benchmark_export.analysis_identity("B1", "open_weight") != before["B1"]
+
+
 def test_empty_b3_exports_lodo_schema_and_exposes_missing_cells(monkeypatch):
     from decisionlift.evaluations.common import row_benefit
 
@@ -88,8 +105,8 @@ def test_b3_export_predicts_and_shuffles_headroom_share_on_the_common_dataset_co
     ids = [f"d{i}" for i in range(12)] + ["zero", "unmeasured"]
     tasks = ["binary_classification", "regression"] * 7
     shares = np.array([0.2, -0.1, 0.1, -0.3, 0.0, 0.05, -0.05, 0.4, -0.2, 0.15, 0.3, -0.15])
-    x = np.random.default_rng(42).normal(size=(len(ids), 3))
-    properties = pd.DataFrame(dict(zip(["log10_median_text_chars", "pilot_redundancy_r2", "decision_redundancy_r2"],
+    x = np.random.default_rng(42).normal(size=(len(ids), 2))
+    properties = pd.DataFrame(dict(zip(["log10_median_text_chars", "decision_redundancy_r2"],
                                        x.T))).assign(dataset_id=ids, task_type=tasks)
     records = []
     for i, (dataset, task) in enumerate(zip(ids[:-1], tasks)):
@@ -114,10 +131,10 @@ def test_b3_export_predicts_and_shuffles_headroom_share_on_the_common_dataset_co
     assert set(got.outcome) == set(summary.outcome) == {"headroom_share"}
     assert set(summary.excluded_datasets) == {"unmeasured,zero"}
     # Without an A1 export the label-free set is reported, not silently dropped, and it does
-    # not shrink the common cohort of the other three rules.
+    # not shrink the common cohort of the other two rules.
     assert summary.loc["label_free", "status"] == "properties_unavailable"
     measured = summary.drop(index="label_free")
-    assert measured.datasets.eq(12).all() and len(measured) == 3
+    assert measured.datasets.eq(12).all() and set(measured.index) == {"pre_extraction", "post_extraction"}
     # The numerical oracle receives only the twelve manually specified dimensionless gains.
     reference = pd.DataFrame({"dataset_id": ids[:12], "value": shares})
     for name, spec in rule["input_sets"].items():

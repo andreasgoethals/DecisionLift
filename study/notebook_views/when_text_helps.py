@@ -33,7 +33,6 @@ PROPERTY_LABELS = {
     "missing_text_share": "empty-text share", "repeated_text_share": "repeated-text share",
     "unseen_text_share": "unique row-text share", "free_text_share": "free-text column share",
     "decision_redundancy_r2": "decision redundancy (all rows)",
-    "pilot_redundancy_r2": "decision redundancy (200 rows/model)",
     "baseline_headroom": "baseline headroom",
     "a1_consensus_agreement": "A1 cross-model agreement",
     "a1_mean_top_probability": "A1 mean top probability",
@@ -44,7 +43,6 @@ DIAGNOSTIC_LABELS = {"standalone_classification_auc": "Classification\nAUC",
                      "consensus_distance": "Distance to\nconsensus",
                      "stability_excess_tv": "Excess change\nover replay"}
 INPUT_SETS = {"pre_extraction": "Text length",
-              "pilot": "Length + pilot redundancy",
               "label_free": "Length + agreement",
               "post_extraction": "Length + full redundancy"}
 WITHIN = {"mean_top_probability": "Top probability", "consensus_distance": "Distance to consensus",
@@ -297,23 +295,19 @@ def cohort_benefits(table, *, name, what, extremes=None):
         "training target variance.")
 
 
-def describe_pilot(predictions, reference=None):
-    """A rule that always says yes cannot demonstrate a saving in calls."""
-    pilot = predictions.loc[predictions.input_set.eq("pilot")].dropna(subset=["actual", "predicted"])
-    if pilot.empty:
+def describe_length_rule(reference):
+    """Explain how often the only pre-call rule changes a purchase decision."""
+    if reference.empty:
         return
-    use = pilot.predicted.gt(0)
-    helpful = pilot.actual.gt(0)
-    text = (f"The pilot recommended using the answers in **{use.sum()} of {len(use)}** "
-            f"dataset and predictor comparisons. The measured gain was positive in **{helpful.sum()}**.")
-    if use.all():
-        text += " It made the same choices as always using the answers, so it would have skipped no datasets."
-    if reference is not None and not reference.empty:
-        errors = reference.groupby("model_id")[["pilot_error", "mean_error"]].mean()
-        text += (f" Using the pilot instead of predicting the mean gain on the other datasets reduced "
-                 f"mean absolute error for **{errors.pilot_error.lt(errors.mean_error).sum()} "
-                 f"of {len(errors)}** predictors.")
-    reading(text)
+    selected = reference.recommended.sum()
+    helpful = reference.positive.sum()
+    errors = reference.groupby("model_id")[["length_error", "mean_error"]].mean()
+    text = (f"Text length alone suggested using answers in **{selected} of {len(reference)}** "
+            f"dataset and predictor comparisons. Measured gains were positive in **{helpful}**. ")
+    if selected == len(reference):
+        text += "This rule saved no calls. "
+    reading(text + f"It improved on the mean gain of the other datasets in absolute error for "
+            f"**{errors.length_error.lt(errors.mean_error).sum()} of {len(errors)}** predictors.")
 
 
 def lodo(predictions, summary, *, name, what):
@@ -327,7 +321,7 @@ def lodo(predictions, summary, *, name, what):
     sets = [s for s in INPUT_SETS if s in set(predictions.input_set)]
     if set(predictions.input_set) != set(sets) or set(predictions.model_id) - set(PREDICTORS):
         raise ValueError("Register new B6 rule inputs and predictors before plotting")
-    short = {"pre_extraction": "Length only", "pilot": "+ 200-row pilot",
+    short = {"pre_extraction": "Length only",
              "label_free": "+ Agreement", "post_extraction": "+ Full redundancy"}
     has_regret = summary is not None and "regret" in summary and summary.regret.notna().any()
     has_rho = has_regret and "spearman_rho" in summary
@@ -339,7 +333,7 @@ def lodo(predictions, summary, *, name, what):
     for j, input_set in enumerate(sets):
         ax = fig.add_subplot(grid[0, j])
         part = predictions[predictions.input_set.eq(input_set)]
-        ink = style.MODE_COLORS["both"] if input_set == "pilot" else style.PREDICTOR_INK
+        ink = style.MODE_COLORS["both"] if input_set == "pre_extraction" else style.PREDICTOR_INK
         ax.scatter(part.actual, part.predicted, s=13, color=ink, linewidths=.35,
                    edgecolors="white", alpha=.8, zorder=3)
         ax.plot([lo, hi], [lo, hi], ls="--", color=style.NON_TEXT_COLOR, lw=.9)
@@ -371,8 +365,8 @@ def lodo(predictions, summary, *, name, what):
     yield fig, name, (
         f"{what}. Dots pair the observed and predicted shares of the gap closed on a held-out dataset "
         "for one predictor. The dashed line marks perfect forecasts. Each rule uses text length "
-        "alone or with one more property. The pilot estimates redundancy on 200 rows per decision "
-        "model. Agreement and full redundancy require answers across the dataset. "
+        "alone or with one more property. Only length is available before requesting answers. "
+        "Agreement and redundancy describe answers already obtained. "
         + ("The table shows Spearman correlations between predicted and observed gains, calculated "
            "separately for each predictor. Brown denotes negative associations and teal positive ones."
            if has_rho else "Regret estimates are unavailable."))

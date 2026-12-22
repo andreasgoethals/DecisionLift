@@ -1,4 +1,4 @@
-"""Numerical checks for the study's paired answers and pilot views."""
+"""Numerical checks for the study's paired answers and forecasting views."""
 
 import matplotlib
 
@@ -80,12 +80,12 @@ def test_field_votes_require_a_complete_positive_untied_comparison():
     assert result.leading_predictors.to_dict() == {0: 0, 1: 1}
 
 
-def test_pilot_reference_excludes_test_dataset_and_other_predictors():
+def test_length_reference_excludes_test_dataset_and_other_predictors():
     predictions = pd.DataFrame([
         ("a", "linear", .7, .8), ("b", "linear", .5, .6), ("c", "linear", .1, .2),
         ("a", "catboost", .9, .8),
-    ], columns=["dataset_id", "model_id", "actual", "predicted"]).assign(input_set="pilot", outcome="headroom_share")
-    result = views.pilot_reference(predictions).set_index("dataset_id")
+    ], columns=["dataset_id", "model_id", "actual", "predicted"]).assign(input_set="pre_extraction", outcome="headroom_share")
+    result = views.length_reference(predictions).set_index("dataset_id")
     assert result.other_mean.to_dict() == pytest.approx({"a": .3, "b": .4, "c": .6})
     assert result.mean_error.to_dict() == pytest.approx({"a": .4, "b": .1, "c": .5})
 

@@ -567,26 +567,22 @@ def matched_row_extremes(cells: pd.DataFrame) -> pd.DataFrame:
     return with_family(pairs.reset_index())
 
 
-def pilot_reference(predictions: pd.DataFrame) -> pd.DataFrame:
-    """Descriptive check against the mean of the same predictor's other tasks.
-
-    The simple reference holds out exactly the same dataset as the pilot.
-    It is not a fifth fitted rule or a new test in the registered family.
-    """
+def length_reference(predictions: pd.DataFrame) -> pd.DataFrame:
+    """Compare text length with the mean on the same predictor’s other datasets."""
     if predictions is None or predictions.empty:
         return pd.DataFrame()
-    pilot = predictions.loc[predictions.input_set.eq("pilot")].copy()
-    if pilot.duplicated(["model_id", "dataset_id"]).any() or not pilot.outcome.eq("headroom_share").all():
-        raise ValueError("Expected a single pilot forecast of headroom share per predictor and dataset")
-    if not np.isfinite(pilot[["actual", "predicted"]]).all(axis=None):
-        raise ValueError("Pilot forecasts and targets must be finite")
-    targets = pilot.groupby("model_id").actual
+    rows = predictions.loc[predictions.input_set.eq("pre_extraction")].copy()
+    if rows.duplicated(["model_id", "dataset_id"]).any() or not rows.outcome.eq("headroom_share").all():
+        raise ValueError("Expected a single text-length forecast of headroom share per predictor and dataset")
+    if not np.isfinite(rows[["actual", "predicted"]]).all(axis=None):
+        raise ValueError("Text-length forecasts and targets must be finite")
+    targets = rows.groupby("model_id").actual
     other_count = targets.transform("size") - 1
-    pilot["other_mean"] = (targets.transform("sum") - pilot.actual) / other_count.where(other_count.gt(0))
-    pilot = pilot.dropna(subset=["other_mean"])
-    return pilot.assign(pilot_error=(pilot.predicted - pilot.actual).abs(),
-                        mean_error=(pilot.other_mean - pilot.actual).abs(),
-                        positive=pilot.actual.gt(0), recommended=pilot.predicted.gt(0))
+    rows["other_mean"] = (targets.transform("sum") - rows.actual) / other_count.where(other_count.gt(0))
+    rows = rows.dropna(subset=["other_mean"])
+    return rows.assign(length_error=(rows.predicted - rows.actual).abs(),
+                        mean_error=(rows.other_mean - rows.actual).abs(),
+                        positive=rows.actual.gt(0), recommended=rows.predicted.gt(0))
 
 
 # --------------------------------------------------------------------------- B5

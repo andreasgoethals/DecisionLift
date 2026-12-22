@@ -260,37 +260,22 @@ def test_a2_outcome_levels_follow_the_target_order_of_the_nine_evidence_levels()
     assert robustness_export.ranked_probability_score(levels, reversed_scale) > 0.3
 
 
-# ------------------------------------------------------------------- B3 pilot and LODO sets
+# ------------------------------------------------------------------- B6 forecast coverage
 
 
-def test_b3_pilot_with_too_few_answered_rows_is_undefined_and_leaves_the_common_cohort():
+def test_undefined_redundancy_excludes_the_same_dataset_from_each_rule():
     rng = np.random.default_rng(5)
-    non_text = pd.DataFrame({"x": rng.normal(size=4000)})
-    decision = (1 / (1 + np.exp(-non_text.x.to_numpy())))[:, None]
-    pilot = group_b.pilot_rows(len(non_text), dataset_id="sparse", size=200, seed=20261123)
-    sparse = np.full_like(decision, np.nan)
-    sparse[pilot[:9]] = decision[pilot[:9]]  # nine answered pilot rows: below the ten-row floor
-    dropped = group_b.pilot_redundancy(non_text, sparse, dataset_id="sparse",
-                                       task_type="binary_classification", size=200, seed=20261123)
-    assert np.isnan(dropped["pilot_r2"])
-    full = group_b.pilot_redundancy(non_text, decision, dataset_id="sparse",
-                                    task_type="binary_classification", size=200, seed=20261123)
-    assert full["pilot_r2"] > 0.8
-    # The rows are chosen before any answer exists: sparsity does not move the pilot.
-    assert np.array_equal(pilot, group_b.pilot_rows(len(non_text), dataset_id="sparse", size=200,
-                                                    seed=20261123))
     ids = [f"d{i:02d}" for i in range(18)]
     properties = pd.DataFrame({"dataset_id": ids, "log10_median_text_chars": rng.normal(size=18),
-                               "pilot_redundancy_r2": rng.uniform(size=18),
                                "decision_redundancy_r2": rng.uniform(size=18),
                                "a1_consensus_agreement": rng.uniform(size=18)})
-    properties.loc[3, "pilot_redundancy_r2"] = dropped["pilot_r2"]
+    properties.loc[3, "decision_redundancy_r2"] = np.nan
     outcome = pd.DataFrame({"dataset_id": ids, "raw_gain": rng.normal(0, 0.01, 18)})
     from decisionlift.core.utils.config import load_yaml
 
     sets = load_yaml("B6")["predict_in_advance"]["input_sets"]
     predictions, summary = group_b.lodo_input_sets(outcome, properties, input_sets=sets, n_shuffles=5)
-    assert list(summary.input_set) == ["pre_extraction", "label_free", "pilot", "post_extraction"]
+    assert list(summary.input_set) == ["pre_extraction", "label_free", "post_extraction"]
     assert summary.datasets.eq(17).all() and summary.excluded_datasets.eq("d03").all()
     assert "d03" not in set(predictions.dataset_id)
 

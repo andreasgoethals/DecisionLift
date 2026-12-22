@@ -107,6 +107,9 @@ def analysis_identity(study, cohort=None, *, b5_version=None) -> str:
                                   "B3", "B4", "B6",
                                   "B6/text_column_refits", "B5"),
                                  roster=decision_roster(cohort))
+    if study != "B6":
+        # Forecasts are derived from B6 alone. They never define a B1–B5 measurement.
+        configs["B6"].pop("predict_in_advance", None)
     analysis = versions(*study_version_names(study))
     if b5_version is not None and b5_version != versions("B5")["B5"]:
         # All six archive identities include B5, even when B5 supplied no measurements.
@@ -295,7 +298,6 @@ def dataset_properties_and_redundancy(*, roster=None):
 
     main = load_yaml("B1")
     roster = decision_roster() if roster is None else roster
-    pilot = load_yaml("B6")["predict_in_advance"]["pilot"]
     properties, redundancy = [], []
     for entry in analysis_entries(main):
         dataset = load_dataset(entry, allow_download=False)
@@ -316,21 +318,18 @@ def dataset_properties_and_redundancy(*, roster=None):
             frame = non_text.reset_index(drop=True)
             result = group_b.decision_redundancy(frame, matrix, splits,
                                                  task_type=dataset.metadata.task_type)
-            result.update(group_b.pilot_redundancy(
-                frame, matrix, dataset_id=entry["id"], task_type=dataset.metadata.task_type,
-                size=pilot["rows"], seed=pilot["seed"], folds=pilot["folds"]))
             redundancy.append({"dataset_id": entry["id"], "provider": provider, "status": "computed",
                                **result})
         print(f"{entry['id']}: properties and redundancy computed", flush=True)
     properties = pd.DataFrame(properties)
     redundancy = pd.DataFrame(redundancy)
-    for column, name in (("r2", "decision_redundancy_r2"), ("pilot_r2", "pilot_redundancy_r2")):
-        if column not in redundancy:
-            properties[name] = np.nan
-        else:
-            per_dataset = redundancy.groupby("dataset_id")[column].agg(["median", "count"])
-            per_dataset = per_dataset["median"].where(per_dataset["count"].eq(len(roster))).rename(name)
-            properties = properties.merge(per_dataset.reset_index(), on="dataset_id", how="left")
+    name = "decision_redundancy_r2"
+    if "r2" not in redundancy:
+        properties[name] = np.nan
+    else:
+        per_dataset = redundancy.groupby("dataset_id")["r2"].agg(["median", "count"])
+        per_dataset = per_dataset["median"].where(per_dataset["count"].eq(len(roster))).rename(name)
+        properties = properties.merge(per_dataset.reset_index(), on="dataset_id", how="left")
     return properties, redundancy
 
 
@@ -617,6 +616,35 @@ def _reanalyse(study, frames, receipt, cohort):
     return frames | derived
 
 
+# The first study hashed all six configs for each archive. The following exact
+# pairs differ only in the inclusion of B6's forecasting settings. Bind both
+# digests so changing any input to the measured study still invalidates the file.
+# Deliberately exclude B6, whose derived tables require a fresh export.
+_PRIOR_STUDY_IDENTITIES = {
+    # B1
+    "2469191a893cc6afab108b61b4087324e70ed33520ccfa4d21905b4c4ae3b12f":
+        "2d8442be8d88e442ded6f36aafc8f5e33e6bcf351985224dedeca858075c4658",
+    # B2
+    "1b66b2d0779a40e75b04a05db071041dbb63ae7599e3b2484ffb73b8d32bf525":
+        "1caed67372e5dbcf0afc2ea92fb1d4bf037de91c7859c01d1cc76a75085403b5",
+    # B3
+    "b389a6e2207e731424566733acb04e1f669efb86b90a3af78f5f7158d3c22cac":
+        "3265e774f416f7c76c6cb505a6eb8e5e02340dc136bf07be5d2c88c70aad50b6",
+    # B4
+    "0bb59b9d3b71d6b2477e5460a573cab27e6c6e86c1de3d9645443a666c6f563f":
+        "728f94dc1457aa5abdc3ec52bb1d2f5a5eed69289e3ad9bea310728de28f4c4c",
+    # B5 edition 1
+    "528f76f3b1c54bf9a431389e32c294fe8b756677e6270a6d61db8afe15409225":
+        "e947d76e4fa2e4ba515614b93b405ec53218baa4bdde39764b22945179e021b2",
+    # B5 edition 2
+    "41f57ecf6fd0720e4bd3e87b14bd90b4fee30cd62a897a2bfabc2500b151a4ea":
+        "ec863dcc92e34a5c387ce89ff4d02a73499c3b6a8dd4f053294545f9460df036",
+    # B5 edition 3
+    "2fc7ef397f06835e59adf8b417015167b8424b8b9ebaa18a8c7e6eaaaae820b6":
+        "d017b30fcce422efcca16a65e2d7e5b09364daa5f85a5ccb2247998a0f35fc29",
+}
+
+
 def read(study, target=None, *, cohort=None, original=False):
     """Verify one archive. By default replay older ratios in memory. `original` returns the frozen tables."""
     source = target or export_path(study, cohort)
@@ -626,7 +654,8 @@ def read(study, target=None, *, cohort=None, original=False):
     identity = receipt["config_sha256"]
     current = versions("B5")["B5"]
     for version in (current, *range(1, current)):
-        if identity == analysis_identity(study, cohort, b5_version=version):
+        expected = analysis_identity(study, cohort, b5_version=version)
+        if identity == expected or _PRIOR_STUDY_IDENTITIES.get(expected, expected) == identity:
             break
     else:
         raise ValueError(f"{Path(source).name}: configuration differs from this checkout")
