@@ -22,8 +22,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
-from itertools import groupby
+from itertools import islice
 from pathlib import Path
 
 import numpy as np
@@ -155,6 +156,22 @@ def _fold_metrics(batch):
     return rows
 
 
+def _bounded_fold_rows(batches, workers):
+    """Consume in submission order without queuing a whole campaign in memory."""
+    if workers == 1:
+        for batch in batches:
+            yield from _fold_metrics(batch)
+        return
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        pending = deque()
+        for batch in batches:
+            pending.append(pool.submit(_fold_metrics, batch))
+            if len(pending) == workers:
+                yield from pending.popleft().result()
+        while pending:
+            yield from pending.popleft().result()
+
+
 def collect_folds(phases, *, metrics=None, cohort=None, providers=None, workers=1,
                   with_commits=False) -> pd.DataFrame:
     """Long table of complete outer-test fold metrics (scalar metrics; cohort scores excluded).
@@ -166,7 +183,7 @@ def collect_folds(phases, *, metrics=None, cohort=None, providers=None, workers=
     can still inspect records written before producer selectors were captured.
     `with_commits` adds each record's recorded git commit (export provenance only).
     """
-    from decisionlift.evaluations.common.predictions import all_recipes
+    from decisionlift.evaluations.common.predictions import iter_unique_recipes
 
     scope = None
     if cohort is not None or providers is not None:
@@ -179,19 +196,15 @@ def collect_folds(phases, *, metrics=None, cohort=None, providers=None, workers=
         scope = {"decision_model_versions": decision_versions(providers)}
     elif cohort is not None:
         scope = cohort_record(cohort, main=main)
-    rows, batches = [], []
-    for phase in phases:
-        recipes = all_recipes(phase)
-        if scope is not None:
-            recipes = cohort_recipes(recipes, scope, main, phase=phase)
-        batches.extend((phase, list(group), metrics) for _, group in groupby(recipes, key=lambda r: r["dataset_id"]))
-    if workers == 1:
-        for batch in batches:
-            rows.extend(_fold_metrics(batch))
-    else:
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            for batch_rows in pool.map(_fold_metrics, batches):
-                rows.extend(batch_rows)
+    def batches():
+        for phase in phases:
+            recipes = iter(iter_unique_recipes(phase))
+            if scope is not None:
+                recipes = iter(cohort_recipes(recipes, scope, main, phase=phase))
+            while chunk := list(islice(recipes, 512)):
+                yield phase, chunk, metrics
+
+    rows = _bounded_fold_rows(batches(), workers)
     frame = pd.DataFrame(rows, columns=[*RECIPE_COLUMNS, "recipe_id", "data_identity", "pairing_identity",
                                         "n_train", "metric", "value", *(["commit"] if with_commits else [])])
     if frame.empty:

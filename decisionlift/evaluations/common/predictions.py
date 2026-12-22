@@ -237,26 +237,34 @@ def completed(recipe, phase):
 
 
 def all_recipes(phase, *, dataset_id=None):
-    """Store recipes plus legacy per-fold JSON markers, deduplicated by identity."""
-    legacy = [
-        json.loads(p.read_text(encoding="utf-8"))["recipe"]
-        for p in sorted(paths.results_dir("cv_folds", phase=phase).glob("*.json"))
-    ]
-    if dataset_id is not None:
-        legacy = [r for r in legacy if r.get("dataset_id") == dataset_id]
+    """Materialize and conflict-check the full set before a caller selects a single fold."""
+    return list(iter_unique_recipes(phase, dataset_id=dataset_id))
+
+
+def iter_unique_recipes(phase, *, dataset_id=None):
+    """Stream distinct recipes. Consumers must exhaust the iterator before publishing.
+
+    A legacy marker and a SQLite entry may describe the same fold. Remember
+    only their digests, since each decoded recipe may contain a large feature
+    inventory. Different attempts for one arm and fold still fail the export.
+    """
     from itertools import chain
 
     from decisionlift.evaluations.common.cohorts import arm_recipe_id
 
-    # The same marker can be present in both stores. Distinct attempts for
-    # one scientific fold require reconciliation before any averaging.
+    legacy = (json.loads(p.read_text(encoding="utf-8"))["recipe"]
+              for p in sorted(paths.results_dir("cv_folds", phase=phase).glob("*.json")))
+    if dataset_id is not None:
+        legacy = (r for r in legacy if r.get("dataset_id") == dataset_id)
     seen = {}
     for recipe in chain(legacy, recipes(phase, dataset_id=dataset_id)):
         key = (arm_recipe_id(recipe), recipe["outer_fold"])
-        previous = seen.setdefault(key, recipe)
-        if previous is not recipe and digest(previous) != digest(recipe):
+        identity = digest(recipe)
+        if key not in seen:
+            seen[key] = identity
+            yield recipe
+        elif seen[key] != identity:
             raise ValueError(f"Conflicting attempts for {phase} arm {key[0]}, outer fold {key[1]}")
-    return list(seen.values())
 
 
 def recipes(phase, *, dataset_id=None):

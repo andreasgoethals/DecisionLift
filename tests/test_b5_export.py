@@ -52,3 +52,32 @@ def test_publication_requires_exact_planned_b5_keys_and_metrics():
     ):
         with pytest.raises(ValueError, match="B5"):
             exports._require_b5_panel(changed, plan)
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_export_consumes_only_bounded_batches_in_order(monkeypatch, workers):
+    submitted = []
+
+    def batches():
+        for i in range(13):
+            submitted.append(i)
+            yield [i]
+
+    monkeypatch.setattr(exports, "_fold_metrics", lambda batch: batch)
+    rows = exports._bounded_fold_rows(batches(), workers)
+    assert next(rows) == 0
+    assert len(submitted) == workers
+    assert list(rows) == list(range(1, 13))
+
+
+def test_late_conflicting_attempt_still_stops_the_export(monkeypatch, tmp_path):
+    from decisionlift.evaluations.common import predictions
+
+    recipe = dict(dataset_id="example", outer_fold=0, estimator_settings={"threads": 8})
+    retry = dict(recipe, estimator_settings={"threads": 4, "requested_threads": 8})
+    monkeypatch.setattr(predictions.paths, "results_dir", lambda *a, **k: tmp_path)
+    monkeypatch.setattr(predictions, "recipes", lambda *a, **k: iter([recipe, recipe, retry]))
+    reader = predictions.iter_unique_recipes("B5")
+    assert next(reader) == recipe
+    with pytest.raises(ValueError, match="Conflicting attempts"):
+        next(reader)

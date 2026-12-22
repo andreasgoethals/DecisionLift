@@ -95,7 +95,7 @@ def test_cross_phase_arms_pair_with_b1_baselines(monkeypatch, study):
                 out.append(recipe)
         return out
 
-    monkeypatch.setattr(predictions, "all_recipes", all_recipes)
+    monkeypatch.setattr(predictions, "iter_unique_recipes", all_recipes)
     monkeypatch.setattr(records, "completed_fold",
                         lambda recipe, phase: stored[json.dumps(recipe, sort_keys=True)])
     folds = group_b_export.collect_folds(group_b_export.STUDIES[study]["phases"])

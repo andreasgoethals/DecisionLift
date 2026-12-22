@@ -97,7 +97,7 @@ def _collect(monkeypatch, tmp_path, recipes, **selection):
                                     "timing": {"stages": {}}}), encoding="utf-8")
         return [path]
 
-    monkeypatch.setattr(store, "all_recipes", lambda phase: recipes)
+    monkeypatch.setattr(store, "iter_unique_recipes", lambda phase: recipes)
     monkeypatch.setattr(records, "completed_fold", completed)
     return benchmark_export.collect_folds(("B1",), **selection)
 
