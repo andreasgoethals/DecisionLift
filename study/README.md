@@ -6,7 +6,28 @@ A fixed question makes the answer specific to the target before the model has se
 
 B5 uses the same labelled rows for each input comparison. For each training draw it refits the tabular predictor, learns PCA from the training rows and trains a supervised predictor on frozen E5-small. The revised grid adds ten draws per split at both 32 and 64 rows. It uses ridge for every linear regression, including its matching baseline. It compares structured inputs, decision features, frozen embeddings and the supervised predictor. Only B3 evaluates a fine-tuned encoder and its combination with decision features at the full training budget.
 
-B6 asks where the gains come from. On datasets with several text fields, we remove one field’s decision features at a time and refit the predictor. We also compare held-out errors across groups of rows. A separate analysis tests whether text length predicts the gain on a new dataset. Agreement between models and redundancy with structured inputs provide context after extraction. Measuring savings from selective calls requires an explicit budget and a policy tested on unseen requests.
+**B6 asks when an answer is worth buying.** First, measure how the gain varies across datasets, predictors, fields and rows. Then hold out a dataset and forecast where the calls would help using only information available beforehand. Finally, replay the saved predictions under a limit on new requests. A call shared by several rows costs one request. Obtaining the training features has a separate cost.
+
+### Reproducing the selection analysis
+
+Run `python -m study.acquisition_study tables` with the verified B6 export and prepared tables. This estimates gain on an unseen dataset and tests which single field to omit. The two questions have different outcomes. A rule can rank datasets correctly while estimating their gains poorly.
+
+The row experiment uses the original B1 predictions, splits and request traces. Set `WORK` to an empty, private scratch directory. The current cohort has 18 datasets in sorted order. Finish preparing all of them before replaying any one of them, since each fit learns from other datasets.
+
+```bash
+for i in {0..17}; do
+    python -m study.acquisition_study prepare --index "$i" --workspace "$WORK" || exit 1
+done
+for i in {0..17}; do
+    python -m study.acquisition_study replay --index "$i" --workspace "$WORK" || exit 1
+done
+python -m study.acquisition_study collect --workspace "$WORK"
+python -m study.acquisition_study verify
+```
+
+The [B6 notebook](../notebooks/B/B6.ipynb) needs just those reports and the underlying B1 and B6 exports. The private arrays contain labels and predictions. Keep them out of public releases.
+
+The primary row comparison uses ridge and a 25% cap on new joint requests. Gradient-boosted trees test whether nonlinear patterns help. Classification also has an uncertainty rule. Causilo 1.5 is already a downstream predictor. Its separate use as an optional selector requires its staged regressor and a full-context capacity check. Adding `--selector causilo_1_5` to replay, collection and verification produces a separate report with a matching row-weighted ridge reference.
 
 ## Where the study lives
 

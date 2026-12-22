@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from decisionlift.core.utils.serialization import digest
+from decisionlift.api import digest
 from decisionlift.evaluations.common.acquisition import TrainingPanel, predict_benefit, quintiles
 from decisionlift.evaluations.common.acquisition_replay import PERCENTAGES, RequestPlan
 from decisionlift.evaluations.common.acquisition_scoring import FoldScorer

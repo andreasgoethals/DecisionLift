@@ -91,6 +91,14 @@ def test_complete_replay_and_transfer(tmp_path, task):
     assert curves.training_requests.eq(4).all()
     assert results["ranking_folds"].eligible_rows.eq(18).all()
     tables = summarise(curves, results["ranking_folds"])
+    from study.notebook_views.acquisition import predictor_table
+
+    by_model = predictor_table(results)
+    assert list(by_model.model_id) == ["linear"]
+    assert np.allclose(by_model.selected_gain - by_model.random_gain, by_model.over_random)
+    missing = curves.query("budget == 25 and strategy == 'random' and view == 'joint'").index[0]
+    with pytest.raises(ValueError, match="Incomplete paired"):
+        predictor_table({"budget_folds": curves.drop(index=missing)})
     s = tables["budget_summary"]
     assert s.query("strategy == 'random'").over_random.eq(0.).all()
     assert np.allclose(s.query("budget == 100").gain_retained, 1.)

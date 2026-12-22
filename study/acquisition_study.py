@@ -11,10 +11,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from decisionlift.api import analysis_entries, load_yaml
-from decisionlift.core.provenance import run_identity
-from decisionlift.core.registry import dataset as registry_dataset
-from decisionlift.core.utils.serialization import digest, file_sha256
+from decisionlift.api import analysis_entries, digest, file_sha256, load_yaml, run_identity
+from decisionlift.api import dataset as registry_dataset
 from decisionlift.evaluations.common import study_export
 from decisionlift.evaluations.common.acquisition import registered_regressor
 from decisionlift.evaluations.common.acquisition_replay import PERCENTAGES

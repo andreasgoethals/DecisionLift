@@ -240,7 +240,8 @@ STUDY_PUBLIC_MODULES = {
         "robustness_export", "study_reports", "synthesis", "zero_shot")),
     *(f"decisionlift.evaluations.B.{m}" for m in ("complementarity", "exports", "fold_wins")),
     *(f"decisionlift.evaluations.common.{m}" for m in (
-        "acceptance", "campaign", "cohorts", "data_efficiency", "design", "endpoints", "features", "gains",
+        "acceptance", "acquisition", "acquisition_replay", "acquisition_scoring",
+        "campaign", "cohorts", "data_efficiency", "design", "endpoints", "features", "gains",
         "inference", "moderators", "predictions", "qualification", "records", "results", "row_benefit",
         "study_export")),
     *(f"decisionlift.features.extraction.{m}" for m in (

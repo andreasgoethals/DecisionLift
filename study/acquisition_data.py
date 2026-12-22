@@ -6,8 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from decisionlift.core.utils.files import atomic_output
-from decisionlift.core.utils.serialization import digest
+from decisionlift.api import atomic_output, digest
 from decisionlift.evaluations.common.acquisition_scoring import FoldScorer
 from decisionlift.evaluations.common.gains import headline
 

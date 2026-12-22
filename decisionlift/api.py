@@ -68,8 +68,11 @@ run_identity = _late("decisionlift.core.provenance", "run_identity")
 version_label = _late("decisionlift.core.provenance", "version_label")
 versions = _late("decisionlift.core.provenance", "versions")
 load_catalog = _late("decisionlift.core.registry", "load_catalog")
+dataset = _late("decisionlift.core.registry", "dataset")
 load_dataset = _late("decisionlift.core.registry", "load_dataset")
 selected_entries = _late("decisionlift.core.registry", "selected_entries")
+observed_log_losses = _late("decisionlift.evaluations.common.metrics", "observed_log_losses")
+shared_splits = _late("decisionlift.evaluations.common.protocol", "shared_splits")
 analysis_entries = _late("decisionlift.evaluations.common.components", "analysis_entries")
 semantics_catalog = _late("decisionlift.core.registry", "semantics_catalog")
 evidence_path = _late("decisionlift.core.utils.acceptance", "evidence_path")
@@ -183,8 +186,8 @@ __all__ = [
     "Platform", "atomic_output", "check_platform", "check_decision_model", "collect", "decision_routes", "discover", "load_features", "native_response",
     "feature_inventory", "include", "multabench_dataset", "partition_index", "plan", "publish_evidence", "released_dataset", "released_features", "select", "verify", "verify_weights", "weight_inventory",
     # Study-facing utilities.
-    "analysis_entries", "canonical_json", "digest", "evidence_path", "file_lock", "file_sha256", "identity_view", "load_catalog",
-    "load_config", "load_dataset", "load_yaml", "paths", "reviewed_acceptance", "run_identity",
+    "analysis_entries", "canonical_json", "dataset", "digest", "evidence_path", "file_lock", "file_sha256", "identity_view", "load_catalog",
+    "load_config", "load_dataset", "load_yaml", "observed_log_losses", "shared_splits", "paths", "reviewed_acceptance", "run_identity",
     "selected_entries", "semantics_catalog", "structure", "text_value", "version_label", "versions",
     "write_json",
 ]

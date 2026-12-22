@@ -13,13 +13,16 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from decisionlift.core.registry import dataset
-from decisionlift.core.utils.config import load_yaml
-from decisionlift.core.utils.serialization import digest, text_value
+from decisionlift.api import (
+    dataset,
+    digest,
+    load_yaml,
+    observed_log_losses,
+    shared_splits,
+    text_value,
+)
 from decisionlift.evaluations.common.cohorts import arm_recipe_id, cohort_recipes, cohort_record
-from decisionlift.evaluations.common.metrics import observed_log_losses
 from decisionlift.evaluations.common.predictions import all_recipes, database
-from decisionlift.evaluations.common.protocol import shared_splits
 from decisionlift.evaluations.common.row_benefit import Pairing, load_decision_block, outer_record
 
 _VIEWS = {"joint": "non_text_plus_joint", "both": "non_text_plus_both"}

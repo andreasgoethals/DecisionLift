@@ -13,7 +13,7 @@ from itertools import combinations
 import numpy as np
 import pandas as pd
 
-from decisionlift.core.utils.serialization import text_value
+from decisionlift.api import text_value
 from decisionlift.evaluations.common.gains import task_family
 
 LEVEL_TABLES = (
