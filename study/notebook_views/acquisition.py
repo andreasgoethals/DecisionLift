@@ -24,6 +24,12 @@ def transfer_tables(data):
     ds = ds.reset_index().groupby(["view", "strategy"], as_index=False, observed=True).agg(
         datasets=("dataset_id", "size"), correct_order=("pair_accuracy", "mean"),
         absolute_error=("absolute_error", "mean"))
+    scores = data["dataset_evaluation"]
+    # One vote per dataset even if some observed pairs were tied.
+    within = scores.assign(family=scores.task_type.map(task_family)).groupby(
+        ["dataset_id", "view", "strategy", "family"], observed=True).within_family_accuracy.mean()
+    within = within.groupby(["view", "strategy", "family"], observed=True).mean().unstack()
+    ds = ds.join(within.add_prefix("within_"), on=["view", "strategy"])
     col = data["column_evaluation"]
     col = col.assign(family=col.task_type.map(task_family)).groupby(
         ["dataset_id", "family", "strategy"], observed=True)[["loss", "regret", "pair_accuracy"]].mean()

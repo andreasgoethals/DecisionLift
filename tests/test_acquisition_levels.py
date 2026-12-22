@@ -48,6 +48,9 @@ def test_unseen_table_order_is_evaluated_under_one_shared_fit_per_pair(panel):
     means = forecast.query("strategy == 'mean' and provider == 'forward' and view == 'joint'")
     assert means.predicted.is_monotonic_decreasing
     assert scores.n_pairs.eq(5).all()
+    assert scores.within_family_pairs.eq(2).all()
+    assert scores.query("strategy == 'length'").within_family_accuracy.eq(1).all()
+    assert scores.query("strategy == 'mean'").within_family_accuracy.eq(0.5).all()
     assert scores.query("strategy == 'mean'").pair_accuracy.eq(0.5).all()
     assert scores.query("strategy == 'length'").pair_accuracy.eq(1).all()
     assert scores.query("strategy == 'length'").absolute_error.mean() < 0.03

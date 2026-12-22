@@ -40,7 +40,7 @@ PROTOCOL = {
     "row_target": "median_paid_provider_loss_reduction_scaled_by_log_classes_or_training_variance",
     "cache": "outer_train_only", "training": "leave_dataset_out_per_predictor_task_family_and_view",
     "selectors": list(CPU_RULES), "columns": "single_omission_in_separate_view",
-    "dataset_order": "leave_pair_out", "dataset_error": "leave_one_out",
+    "dataset_order": "leave_pair_out_with_same_task_breakdown", "dataset_error": "leave_one_out",
 }
 
 

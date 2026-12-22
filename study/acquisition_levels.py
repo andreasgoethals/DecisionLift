@@ -80,7 +80,7 @@ def _accuracy(total, count):
     return np.divide(total, count, out=np.full(total.shape, np.nan), where=count > 0)
 
 
-def _dataset_predictions(x, y, alpha):
+def _dataset_predictions(x, y, family, alpha):
     """LODO for errors. For ordering, refit with *both* compared datasets held out.
 
     Ranking predictions from different leave-one-out fits is misleading. Even
@@ -97,12 +97,18 @@ def _dataset_predictions(x, y, alpha):
         forecast = np.concatenate([fit(index != i) for i in index])
         wins = np.zeros_like(y)
         counts = np.zeros_like(y, dtype=int)
+        within = np.zeros_like(y)
+        matched = np.zeros_like(y, dtype=int)
         for i, j in combinations(index, 2):
             a, b = fit((index != i) & (index != j))
             pair = _scores(y[i] - y[j], a - b)
             wins[[i, j]] += np.nan_to_num(pair)
             counts[[i, j]] += np.isfinite(pair)
-        yield strategy, forecast, _accuracy(wins, counts), counts
+            # Diagnostic subset of exactly the same predictions, with no refitting.
+            if family[i] == family[j]:
+                within[[i, j]] += np.nan_to_num(pair)
+                matched[[i, j]] += np.isfinite(pair)
+        yield strategy, forecast, _accuracy(wins, counts), counts, _accuracy(within, matched), matched
 
 
 def _grid(rows, units, props):
@@ -143,11 +149,13 @@ def _dataset_tables(gains, props, alpha):
                          props.task_type.map(task_family).eq("regression")))
     grid = _grid(props.index, units, props)
     predictions, scores = [], []
-    for strategy, predicted, accuracy, counts in _dataset_predictions(x, y, alpha):
+    families = props.task_type.map(task_family).to_numpy()
+    for strategy, predicted, accuracy, counts, within, matched in _dataset_predictions(x, y, families, alpha):
         predictions.append(grid.assign(strategy=strategy, actual=y.ravel(), predicted=predicted.ravel(),
                                        raw_gain=raw.ravel()))
         scores.append(grid.assign(strategy=strategy, absolute_error=np.abs(y - predicted).ravel(),
-                                  pair_accuracy=accuracy.ravel(), n_pairs=counts.ravel()))
+                                  pair_accuracy=accuracy.ravel(), n_pairs=counts.ravel(),
+                                  within_family_accuracy=within.ravel(), within_family_pairs=matched.ravel()))
     return pairs, pd.concat(predictions, ignore_index=True), pd.concat(scores, ignore_index=True)
 
 
