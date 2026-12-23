@@ -5,11 +5,28 @@ import os
 import threading
 import time
 import weakref
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 _mutex_guard = threading.Lock()
 _mutexes = weakref.WeakValueDictionary()
+
+
+def transaction_lock(path, *, write=False, timeout=3600):
+    """Fence SQLite open through close against rollback journals on shared storage.
+
+    The first writer creates the lock. Opening an archived store read-only must
+    never create sidecars. Keep the transaction separate from long model fits.
+    """
+    from decisionlift.core.utils import paths
+
+    if not paths.on_cluster():
+        return nullcontext()
+    path = Path(path).resolve()
+    lock = path.with_name(f".{path.name}.transactions.lock")
+    if not write and not lock.is_file():
+        return nullcontext()
+    return file_lock(lock, shared=not write, timeout=timeout)
 
 
 def _thread_mutex(path):

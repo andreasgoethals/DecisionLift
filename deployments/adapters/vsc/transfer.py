@@ -13,6 +13,7 @@ import os
 import shutil
 import tempfile
 import zipfile
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from uuid import uuid4
@@ -116,6 +117,8 @@ def export_bundle(*, include_token_counts=True) -> Path:
                     existing = file_sha256(source)
                     if seen[logical_path] == existing:
                         return
+                    if _prediction_root(PurePosixPath(logical_path)) is not None:
+                        raise ValueError(f"Different prediction files across transfer tiers: {logical_path}")
                     # Same relative path on the two tiers must not erase either copy.
                     p = PurePosixPath(logical_path)
                     logical_path = str(p.with_name(f"{p.stem}__{existing[:12]}{p.suffix}"))
@@ -202,12 +205,59 @@ def export_bundle(*, include_token_counts=True) -> Path:
     return destination
 
 
+def _prediction_root(path):
+    return next((p for p in path.parents if p.name == "predictions" and p.parent.name == "results"), None)
+
+
+def _check_prediction_import(source, destination):
+    """Refuse ambiguous prediction copies instead of publishing unreachable versioned files."""
+    from decisionlift.results import packed_predictions as packs
+    from decisionlift.results import prediction_index as index
+
+    root = _prediction_root(destination)
+    if root is None:
+        return
+    if destination.exists():
+        raise ValueError(f"Conflicting prediction at {destination}. Import to a separate root for reconciliation.")
+    if destination.name.startswith("@") and destination.name.endswith(".folds.sqlite3"):
+        dataset = index._dataset(destination)
+        index.check_references(source, root.parent / "evaluation" / f"{dataset}.sqlite3")
+        phase = destination.parent
+        with index._read(source) as incoming:
+            for component, in incoming.execute("SELECT DISTINCT component FROM exports"):
+                cell = phase / index._part(component) / dataset
+                if not cell.exists():
+                    continue
+                members = {p.relative_to(cell).as_posix() for p in cell.rglob("fold_*.parquet")}
+                if (cell / packs.NAME).exists():
+                    members.update(p.relative_to(cell).as_posix() for p in packs.members(cell / packs.NAME))
+                if any(incoming.execute(
+                    "SELECT 1 FROM exports WHERE component=? AND member=?", (component, name)
+                ).fetchone() for name in members):
+                    raise ValueError(f"Conflicting local prediction for {component}/{dataset}")
+    elif destination.name == packs.NAME:
+        cell = destination.parent
+        archive = index.location(cell)
+        existing = index._read(archive) if archive.exists() else nullcontext()
+        with index._read(source) as incoming, existing as sealed:
+            for member, in incoming.execute("SELECT member FROM folds"):
+                path = cell / packs._member(member)
+                if path.exists() or (sealed is not None and sealed.execute(
+                    "SELECT 1 FROM exports WHERE component=? AND member=?",
+                    (cell.parent.name, member),
+                ).fetchone()):
+                    raise ValueError(f"Conflicting local prediction for {path}")
+    elif destination.suffix == ".parquet" and packs.get(destination) is not None:
+        raise ValueError(f"Conflicting local prediction for {destination}")
+
+
 def _publish_file(source, destination):
     """Atomic copy; preserve a local collision as a separate content-addressed version."""
     sha = file_sha256(source)
+    if destination.exists() and file_sha256(destination) == sha:
+        return "reused", destination
+    _check_prediction_import(source, destination)
     if destination.exists():
-        if file_sha256(destination) == sha:
-            return "reused", destination
         destination = destination.with_name(
             f"{destination.stem}__vsc_{sha[:12]}{destination.suffix}"
         )
@@ -363,6 +413,8 @@ def import_bundle(bundle: Path) -> dict:
             "outputs": [],
         }
         token_report = None
+        # A sealed index must never become visible before its private source.
+        prepared.sort(key=lambda item: item[2].name.endswith(".folds.sqlite3"))
         for record, source, relative in prepared:
             if record["kind"] == "cache":
                 report["caches"].append(

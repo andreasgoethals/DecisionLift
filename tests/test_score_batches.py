@@ -28,6 +28,8 @@ def test_byte_identity_and_resumable_staging(tmp_path):
     assert batches.migrate(suite, source, dest) == batches.migrate(suite, source, dest) == 3
     assert len(list(dest.rglob("*.json"))) == 1
     assert [p.stem for p in store.record_files(suite, dest)] == ["_all", "a", "XX"]
+    assert dict(store.iter_record_bytes(suite, dest)) == originals
+    assert [p for p, _ in store.iter_record_bytes(suite, dest)] == store.record_files(suite, dest)
     for path, data in originals.items():
         assert store.record_bytes(path) == data
         assert store.record_sha256(path) == hashlib.sha256(data).hexdigest()

@@ -92,14 +92,27 @@ def feature(store, provider="jev"):
     return manifest["artifact_id"]
 
 
-def test_save_block_publishes_to_another_store_with_escaped_path(tmp_path, monkeypatch):
+@pytest.mark.parametrize("layout", [None, "shared-settings", "shared-inputs"])
+def test_save_block_publishes_to_another_store_with_escaped_path(tmp_path, monkeypatch, layout):
     from decisionlift.core.utils import paths
 
     monkeypatch.setattr(paths, "REPO_ROOT", tmp_path)
     source = cache(tmp_path / "source #1.sqlite3")
     artifact = feature(source)
     block = load_block(source.path, artifact)
-    target = tmp_path / "target #2.sqlite3"
+    target = tmp_path / "target #2" / "fixture.sqlite3"
+    target.parent.mkdir()
+    if layout:
+        from decisionlift.features.stores.compact import convert
+
+        existing = cache(target)
+        if layout == "shared-inputs":
+            # The second conversion is only permitted if sharing actually saves space.
+            for i in range(8):
+                existing.put(request(f"p{i}", text="x" * 8192), response(), kind="verified_response")
+        assert convert(target, apply=True)["layout"] == "shared-settings"
+        if layout == "shared-inputs":
+            assert convert(target, share_inputs=True, apply=True)["layout"] == layout
     save_block(FeatureBlock(block.values, block.requests, {**block.manifest, "response_store": str(source.path)}), target)
     published = load_block(target, artifact)
     assert published.values.equals(block.values) and published.requests.equals(block.requests)

@@ -75,6 +75,11 @@ def test_seal_roundtrip(tmp_path, legacy):
     assert predictions.merge(private, source / "evaluation/toy.sqlite3") == "merged"
     assert predictions.merge(source / "evaluation/toy.sqlite3", private) == "merged"
     assert predictions.merge(private, tmp_path / "restored/toy.sqlite3") == "merged"
+    raw_import = tmp_path / "imported/toy.sqlite3"
+    assert predictions.merge(expanded / "evaluation/toy.sqlite3", raw_import) == "merged"
+    with predictions.readonly(raw_import) as db:
+        assert db.execute("SELECT COUNT(*) FROM parquet_prefixes").fetchone() == (1,)
+    assert predictions.merge(private, raw_import) == "merged"
     for path, data in originals.items():
         cell = path.parents[2]
         assert artifacts.prediction_files(cell) == [path]
@@ -96,6 +101,61 @@ def test_seal_roundtrip(tmp_path, legacy):
     with pytest.raises(ValueError, match="prefix"):
         artifacts.prediction_bytes(next(iter(originals)))
     assert artifacts.prediction_bytes(list(originals)[1]) == list(originals.values())[1]
+
+
+def test_incremental_reseal_preserves_all_predictions_and_rejects_overlap(tmp_path):
+    source, target, originals = _study(tmp_path)
+    seal_predictions.stage(source, target, "B5", "toy")
+    frame = pd.DataFrame({"row_id": ["r"], "prediction": [1.0]})
+    extra = artifacts.write_predictions(
+        target / "predictions", frame, evaluation="B5", component="model_0", component_kind="test",
+        dataset="toy", arm="both", predictor="linear", task_type="regression", fold=1, packed=True,
+    )
+    originals[extra] = artifacts.prediction_bytes(extra)
+    newer = tmp_path / "next/results"
+    with pytest.raises(ValueError, match="Additional live"):
+        seal_predictions.expand(target, newer, "B5", "toy")
+    receipt = seal_predictions.stage(target, newer, "B5", "toy")
+    assert receipt["evidence"]["exports"]["members"] == 3
+    assert "predictions/B5/@toy.folds.sqlite3" in receipt["source"]
+    recovered = tmp_path / "restore/results"
+    seal_predictions.expand(newer, recovered, "B5", "toy")
+    for folder in (target, newer, recovered):
+        assert {p.relative_to(folder): artifacts.prediction_bytes(p)
+                for p in artifacts.prediction_files(folder / "predictions")} == {
+                    k.relative_to(target): v for k, v in originals.items()
+                }
+    path, original = next(iter(originals.items()))
+    path.parent.mkdir(parents=True)
+    path.write_bytes(original)
+    artifacts.write_manifest(path.parent)
+    with pytest.raises(ValueError, match="Duplicate prediction member"):
+        seal_predictions.stage(target, tmp_path / "duplicate/results", "B5", "toy")
+
+
+def test_read_session_reuses_one_snapshot_then_checks_again(tmp_path, monkeypatch):
+    source, target, originals = _study(tmp_path)
+    seal_predictions.stage(source, target, "B5", "toy")
+    read = prediction_index._read
+    opens = []
+
+    def spy(path):
+        opens.append(path)
+        return read(path)
+
+    monkeypatch.setattr(prediction_index, "_read", spy)
+    first = next(iter(originals))
+    with prediction_index.session():
+        for _ in range(5):
+            assert artifacts.prediction_bytes(first) == originals[first]
+    assert len(opens) == 2
+    private = target / "evaluation/toy.sqlite3"
+    with predictions.connect(private) as db:
+        db.execute("UPDATE parquet_prefixes SET prefix=x'01'")
+    with prediction_index.session() as reader:
+        with pytest.raises(ValueError, match="prefix"):
+            artifacts.prediction_bytes(first)
+        assert reader.path is None
 
 
 def test_index_rejects_bad_sources(tmp_path):

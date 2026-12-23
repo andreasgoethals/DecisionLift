@@ -6,7 +6,7 @@
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=3
-#SBATCH --time=00:40:00
+#SBATCH --time=00:45:00
 
 # Run each stage from the same commit-named checkout on Mindwell CPU.
 set -euo pipefail

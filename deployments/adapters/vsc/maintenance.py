@@ -110,7 +110,11 @@ def protected_output(relative, evidence=()):
     if (cv_lock_path(relative) or name in evidence or name.startswith(("accepted_", "frozen_revision"))
             or name.lower().endswith((".sqlite3", ".sqlite", ".db"))
             or name.endswith((".lock", ".pending", ".partial", "-journal", "-wal", "-shm"))
-            or {"execution_sources", "execution_freezes", ".git", "launches", "accepted"} & set(parts)):
+            or {"execution_sources", "execution_freezes", ".git", "launches", "accepted",
+                ".publication-history"} & set(parts)
+            or any(a == "manifests" and b.startswith("compact-") for a, b in zip(parts, parts[1:]))):
         return True
-    reusable = {"tar", "tar_pca", "supervised_probe", "pca", "token_audit", "hosted_ledgers"}
+    # Current and archived releases are evidence. In particular older B5 editions
+    # cannot be recreated from the currently accepted regression folds.
+    reusable = {"tar", "tar_pca", "supervised_probe", "pca", "token_audit", "hosted_ledgers", "group_b"}
     return any(a == "results" and b in reusable for a, b in zip(parts, parts[1:]))

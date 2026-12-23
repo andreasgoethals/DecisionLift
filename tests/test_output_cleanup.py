@@ -75,6 +75,23 @@ def test_current_general_figure_owner_and_durable_assets(output):
     assert cleanup.phase_of(Path("figures/general/2_feature_creation/01_inputs.pdf")) == "feature_creation"
 
 
+def test_cleanup_preserves_versioned_studies_and_recovery_evidence(output):
+    root = paths.large_outputs_dir()
+    files = [root / name for name in (
+        "B/B5/results/group_b/archive/v1/report.zip",
+        "B/B5/results/group_b/archive/v2/report.zip",
+        "B/B6/results/group_b/b6_rows.zip",
+        "B/B5/.publication-history/record.json",
+        "manifests/compact-1234/retired.json",
+    )]
+    for path in files:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"keep")
+    assert not {f["path"] for f in cleanup.plan(tier="project")[2]}.intersection(map(str, files))
+    cleanup.run(tier="project", apply=True, writers_stopped=True)
+    assert all(f.read_bytes() == b"keep" for f in files)
+
+
 def test_age_pattern_and_no_implicit_deletion(output):
     old = paths.outputs_dir() / "general/0/logs/run.log"
     os.utime(old, (1, 1))

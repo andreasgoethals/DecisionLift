@@ -17,14 +17,15 @@ def dev(tmp_path, monkeypatch):
     for key in ("VSC_DATA", "SLURM_JOB_ID", "PYTEST_ADDOPTS"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("PROJECT_WORK_DIR", str(tmp_path / "workspace"))
-    # A cluster home can be a symlink. Exercise the local default in a real,
-    # isolated home without reading or claiming the user's shared package cache.
-    home = tmp_path / "home"
-    home.mkdir()
+    # The cluster home may be linked and pytest scratch may be inside an
+    # already claimed workspace. Route the hypothetical shared cache outside
+    # every such ancestor. These tests only inspect that path, never create it.
+    base = tmp_path
+    for parent in (tmp_path, *tmp_path.parents):
+        if (parent / ".project-root").exists() or (parent / ".git").exists():
+            base = parent.parent
     for key in ("HOME", "USERPROFILE"):
-        monkeypatch.setenv(key, str(home))
-    # Paths are inspected without populating the cache. A pytest temporary
-    # directory may already sit under a claimed, project-specific workspace.
+        monkeypatch.setenv(key, str(base / "decisionlift-test-home"))
     monkeypatch.delenv("UV_CACHE_DIR", raising=False)
     return importlib.import_module("src.utils.dev")
 
@@ -34,6 +35,7 @@ def test_read_only_paths_and_owned_workspace(dev):
     assert not work.exists()
     env = dev.environment()
     assert env["UV_LINK_MODE"] == "copy"
+    assert Path(env["UV_CACHE_DIR"]) == Path.home() / "Project Work" / "_Shared" / "Package Cache" / "uv"
     assert env["HF_HUB_CACHE"].startswith(str(work))
     assert env.get("HF_HOME") == os.environ.get("HF_HOME")
     assert Path((work / ".project-root").read_text().strip()) == dev.paths.REPO_ROOT

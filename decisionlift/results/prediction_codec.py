@@ -48,6 +48,13 @@ def prepare(data, *, outer):
     return _HEADER.pack(_MAGIC, key, len(raw)) + compressed, (key, prefix) if prefix else None
 
 
+def for_merge(db, body, blob):
+    """Reuse verified compression. Upgrade raw legacy Parquet on first import."""
+    if blob.startswith(_MAGIC):
+        return encoded(db, blob)
+    return prepare(blob, outer=body["metadata"].get("prediction_role") == "outer_test")
+
+
 def store(db, prepared):
     """Intern the prefix inside the same transaction as the referencing record."""
     data, entry = prepared
@@ -64,25 +71,42 @@ def store(db, prepared):
     return data
 
 
-def unpack(db, blob):
-    """Return original bytes. The caller also checks the record's full SHA-256."""
+def _verified_prefix(db, key):
+    # Only the sealed reader provides this cache, confined to its read transaction.
+    cache = getattr(db, "verified_prefixes", None)
+    if cache is not None and key in cache:
+        return cache[key]
+    row = db.execute("SELECT prefix FROM parquet_prefixes WHERE sha256=?", (key,)).fetchone()
+    if not row or hashlib.sha256(row[0]).digest() != key:
+        raise ValueError("Missing or corrupt Parquet prefix")
+    if cache is not None and len(cache) < 8 and len(row[0]) <= 2 << 20:
+        cache[key] = row[0]
+    return row[0]
+
+
+def encoded(db, blob):
+    """Detach one stored representation and its prefix from a read snapshot."""
     if not isinstance(blob, bytes):
         raise ValueError("Invalid prediction payload")
+    if not blob.startswith(_MAGIC):
+        return blob, None
+    if len(blob) <= _HEADER.size:
+        raise ValueError("Truncated prediction payload")
+    _, key, size = _HEADER.unpack_from(blob)
+    entry = None if key == _EMPTY else (key, _verified_prefix(db, key))
+    if not 0 < size <= _MAX - (len(entry[1]) if entry else 0):
+        raise ValueError("Invalid prediction payload length")
+    return blob, entry
+
+
+def _restore(prepared):
+    blob, entry = prepared
     if not blob.startswith(_MAGIC):
         return blob
     import pyarrow as pa
 
-    if len(blob) <= _HEADER.size:
-        raise ValueError("Truncated prediction payload")
-    _, key, size = _HEADER.unpack_from(blob)
-    prefix = b""
-    if key != _EMPTY:
-        row = db.execute("SELECT prefix FROM parquet_prefixes WHERE sha256=?", (key,)).fetchone()
-        if not row or hashlib.sha256(row[0]).digest() != key:
-            raise ValueError("Missing or corrupt Parquet prefix")
-        prefix = row[0]
-    if not 0 < size <= _MAX - len(prefix):
-        raise ValueError("Invalid prediction payload length")
+    _, _, size = _HEADER.unpack_from(blob)
+    prefix = entry[1] if entry else b""
     try:
         data = pa.decompress(memoryview(blob)[_HEADER.size:], size, codec="zstd", asbytes=True)
     except (ValueError, OSError) as exc:
@@ -90,8 +114,17 @@ def unpack(db, blob):
     return prefix + data
 
 
+def unpack(db, blob):
+    return _restore(encoded(db, blob))
+
+
 def checked(db, body, blob):
-    data = unpack(db, blob)
+    return checked_bytes(body, encoded(db, blob))
+
+
+def checked_bytes(body, prepared):
+    """Verify a detached payload, including any prefix, outside the DB lock."""
+    data = _restore(prepared)
     if hashlib.sha256(data).hexdigest() != body["predictions"]["sha256"]:
         raise ValueError("Corrupt prediction payload")
     return data

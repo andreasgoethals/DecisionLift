@@ -316,37 +316,35 @@ def save_block(
             ):
                 raise ValueError("Refusing to overwrite a different feature artifact.")
         else:
+            db.execute("CREATE TEMP TABLE referenced_keys (request_key TEXT PRIMARY KEY)")
+            db.executemany(
+                "INSERT INTO referenced_keys VALUES (?)",
+                ((key,) for key in block.requests.request_key.dropna().unique()),
+            )
             if source != path.resolve():
                 if not source.is_file():
                     raise ValueError(
                         "Response store is missing; cannot publish untraceable features."
                     )
                 db.execute("ATTACH DATABASE ? AS incoming", (source.as_uri() + "?mode=ro",))
-                db.execute("CREATE TEMP TABLE referenced_keys (request_key TEXT PRIMARY KEY)")
-                db.executemany(
-                    "INSERT INTO referenced_keys VALUES (?)",
-                    ((key,) for key in block.requests.request_key.dropna().unique()),
-                )
                 conflict = db.execute(
                     "SELECT 1 FROM incoming.responses i JOIN responses r USING(request_key,kind) JOIN referenced_keys k USING(request_key) WHERE i.kind='verified_response' AND i.response_json != r.response_json LIMIT 1"
                 ).fetchone()
                 if conflict:
                     raise ValueError("Conflicting cached response for identical request.")
                 db.execute(
-                    "INSERT OR IGNORE INTO responses SELECT i.* FROM incoming.responses i JOIN referenced_keys k USING(request_key) WHERE i.kind='verified_response'"
+                    "INSERT INTO responses SELECT i.* FROM incoming.responses i "
+                    "JOIN referenced_keys k USING(request_key) WHERE i.kind='verified_response' "
+                    "AND NOT EXISTS (SELECT 1 FROM responses r "
+                    "WHERE r.request_key=i.request_key AND r.kind=i.kind)"
                 )
                 db.execute(
                     "INSERT OR IGNORE INTO origins SELECT i.* FROM incoming.origins i JOIN referenced_keys k USING(request_key) WHERE i.kind='verified_response'"
                 )
-            missing = [
-                key
-                for key in block.requests.request_key.dropna().unique()
-                if db.execute(
-                    "SELECT 1 FROM responses WHERE request_key=? AND kind='verified_response'",
-                    (key,),
-                ).fetchone()
-                is None
-            ]
+            missing = db.execute(
+                "SELECT 1 FROM referenced_keys k WHERE NOT EXISTS ("
+                "SELECT 1 FROM responses r WHERE r.request_key=k.request_key AND r.kind='verified_response') LIMIT 1"
+            ).fetchone()
             if missing:
                 raise ValueError("Missing raw responses for published features.")
             db.execute(

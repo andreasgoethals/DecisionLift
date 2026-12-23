@@ -218,6 +218,12 @@ def resume_recipe(recipe, phase):
 
 
 def completed(recipe, phase):
+    rows = verified_records(recipe, phase)
+    return None if rows is None else [ref for ref, _, _ in rows]
+
+
+def verified_records(recipe, phase):
+    """Return refs, metadata and original bytes for a single verified fold."""
     path = database(recipe["dataset_id"], phase)
     if not path.exists():
         return None
@@ -231,17 +237,22 @@ def completed(recipe, phase):
             return None
         if json.loads(row[0]) != recipe:
             raise ValueError("Fold recipe identity differs")
-        result, roles = [], []
+        entries = []
         for item in json.loads(row[1]):
             stored = db.execute("SELECT body, predictions FROM records WHERE id=?", (item["id"],)).fetchone()
             if stored is None:
                 raise ValueError("Missing evaluation record")
-            body = json.loads(stored[0])
-            if digest(body) != item["sha256"] or body["metadata"]["fold_recipe_id"] != fold_id:
-                raise ValueError("Corrupt fold record")
-            codec.checked(db, body, stored[1])
-            roles.append(body["metadata"]["prediction_role"])
-            result.append(RecordRef(path, item["id"]))
+            entries.append((item, stored[0], codec.encoded(db, stored[1])))
+    # Shared file locks serialize threads in this process. Decode and hash only
+    # after releasing the lock, using bytes from the same SQLite snapshot.
+    result, roles = [], []
+    for item, text, prepared in entries:
+        body = json.loads(text)
+        if digest(body) != item["sha256"] or body["metadata"]["fold_recipe_id"] != fold_id:
+            raise ValueError("Corrupt fold record")
+        payload = codec.checked_bytes(body, prepared)
+        roles.append(body["metadata"]["prediction_role"])
+        result.append((RecordRef(path, item["id"]), body, payload))
     expected = {"outer_test"}
     if recipe["task_type"] == "binary_classification" and recipe.get("binary_threshold_policy", "inner_oof_f1") == "inner_oof_f1":
         expected.add("inner_oof_binary_threshold")
@@ -364,7 +375,8 @@ def merge(source, destination, *, timeout=3600):
             raise ValueError("Unknown incoming evaluation store")
         with connect(destination) as local:
             # Source stays on one SQLite snapshot. Validate the expensive payloads
-            # before taking the writer slot used by independent CPU fits.
+            # before the SQLite writer transaction. The ordered file leases still
+            # protect both files from replacement throughout this merge.
             initial_version = local.execute("PRAGMA data_version").fetchone()
             missing = []
             for row in incoming.execute("SELECT id, body, predictions FROM records"):
@@ -386,7 +398,10 @@ def merge(source, destination, *, timeout=3600):
             if local.execute("PRAGMA data_version").fetchone() == initial_version:
                 for key in missing:
                     row = incoming.execute("SELECT id, body, predictions FROM records WHERE id=?", (key,)).fetchone()
-                    _insert(local, _logical(incoming, row))
+                    # Already verified above in the same incoming read transaction.
+                    # Copy encoded payloads with their verified prefix directly.
+                    prepared = codec.for_merge(incoming, json.loads(row[1]), row[2])
+                    _insert_prepared(local, key, row[1], prepared)
             else:
                 # A writer committed during validation. Compare again under lock
                 # before accepting its rows, including same-key conflicts.

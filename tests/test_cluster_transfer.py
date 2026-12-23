@@ -11,6 +11,39 @@ from decisionlift.platform.vsc.transfer import export_bundle, import_bundle
 from tests.test_cache_merge import cache, request, response
 
 
+def test_prediction_import_never_hides_a_conflict_as_a_versioned_file(tmp_path):
+    from decisionlift.evaluations.common.seal_predictions import stage
+    from decisionlift.platform.vsc.transfer import _publish_file
+    from tests.test_lossless_storage import _study
+
+    source, sealed, originals = _study(tmp_path)
+    stage(source, sealed, "B5", "toy")
+    fresh = tmp_path / "import/results"
+    private = fresh / "evaluation/toy.sqlite3"
+    name = "predictions/B5/@toy.folds.sqlite3"
+    with pytest.raises(ValueError, match="Missing private"):
+        _publish_file(sealed / name, fresh / name)
+    from decisionlift.evaluations.common import predictions
+
+    incomplete = tmp_path / "incomplete/results"
+    with predictions.connect(incomplete / "evaluation/toy.sqlite3"):
+        pass
+    with pytest.raises(ValueError, match="Missing private evaluation record"):
+        _publish_file(sealed / name, incomplete / name)
+    assert not (incomplete / name).exists()
+    _publish_file(sealed / "evaluation/toy.sqlite3", private)
+    assert _publish_file(sealed / name, fresh / name)[0] == "added"
+    assert _publish_file(sealed / name, fresh / name)[0] == "reused"
+    with pytest.raises(ValueError, match="Conflicting prediction"):
+        _publish_file(private, fresh / name)
+    packed = next(iter(originals)).parents[2].relative_to(sealed) / "predictions.sqlite3"
+    with pytest.raises(ValueError, match="Conflicting local prediction"):
+        _publish_file(source / packed, fresh / packed)
+    with pytest.raises(ValueError, match="Conflicting local prediction"):
+        _publish_file(sealed / name, source / name)
+    assert not list(fresh.rglob("*__vsc_*"))
+
+
 def test_project_and_data_roundtrip(tmp_path, monkeypatch):
     monkeypatch.setenv("VSC_DATA", str(tmp_path / "DATA"))
     project = tmp_path / "PROJECT"

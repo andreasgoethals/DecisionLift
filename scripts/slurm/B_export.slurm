@@ -6,7 +6,7 @@
 #SBATCH --partition=batch_graniterapids
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=16
+#SBATCH --cpus-per-task=4
 #SBATCH --time=12:00:00
 #SBATCH --output="output/%x_%j.log"
 #SBATCH --error="output/%x_%j.log"

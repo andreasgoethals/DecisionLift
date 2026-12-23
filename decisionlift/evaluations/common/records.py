@@ -90,6 +90,19 @@ def fold_marker(recipe, phase):
     return paths.results_dir("cv_folds", digest(recipe) + ".json", phase=phase)
 
 
+def fold_contents(recipe, phase):
+    """Reuse freshly verified SQLite rows, with support for older file-backed folds."""
+    from decisionlift.evaluations.common.predictions import verified_records
+
+    rows = verified_records(recipe, phase)
+    if rows is not None:
+        return rows
+    records = completed_fold(recipe, phase)
+    if records is None:
+        return None
+    return [(path, json.loads(path.read_text(encoding="utf-8")), None) for path in records]
+
+
 def completed_fold(recipe, phase):
     """Reuse a fold only when all role records and prediction checksums still match."""
     from decisionlift.evaluations.common.predictions import completed

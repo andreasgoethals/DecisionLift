@@ -285,6 +285,9 @@ def test_block_streams_are_identical_without_extraction(blocks, monkeypatch):
         pytest.fail("Streaming a block should not extract it to a temporary directory")
 
     monkeypatch.setattr(response_packs.tempfile, "TemporaryDirectory", unexpected)
+    assert response_release.verify_response_release(index, packed) == 2
+    assert {r["local_status"] for r in response_release.inventory(index, packed, "toy", verify=True)} == {"verified"}
+    pd.testing.assert_frame_equal(_read(index, root), _read(index, packed))
     for row in doc["artifacts"]:
         def payloads(folder, row=row):
             return [(name, size, stream.read())

@@ -105,10 +105,24 @@ def _members(path):
         raise ValueError(f"Cannot reproduce original prediction manifest: {path}")
 
 
-def _exports(source, phase, dataset, cells, dest):
+def _exports(source, phase, dataset, cells, dest, existing=None):
     """Check original hash before writing references. Unmatched publications survive in full."""
     h = hashlib.sha256()
     total = shared = 0
+    if existing is not None:
+        # Keep the original member order and exact reference bytes. verify() below
+        # resolves and hashes every reference against the newly staged private DB.
+        with index._read(existing) as old:
+            _check(old, ("exports",))
+            for component, member, checksum, key, content in old.execute(
+                "SELECT component,member,sha256,record_id,content FROM exports ORDER BY rowid"
+            ):
+                index._part(component)
+                packs._member(member)
+                dest.execute("INSERT INTO exports VALUES (?,?,?,?,?)", (component, member, checksum, key, content))
+                _digest(h, (component, member, checksum))
+                total += 1
+                shared += key is not None
     with index._read(source) as db:
         db.execute("PRAGMA cache_size=-262144")
         for path in cells:
@@ -118,8 +132,11 @@ def _exports(source, phase, dataset, cells, dest):
                 if hashlib.sha256(data).hexdigest() != checksum:
                     raise ValueError(f"Corrupt published member: {member}")
                 key, stored = index.encode(db, data, dataset=dataset, component=component, phase=phase)
-                dest.execute("INSERT INTO exports VALUES (?,?,?,?,?)",
-                             (component, member, checksum, key, stored))
+                try:
+                    dest.execute("INSERT INTO exports VALUES (?,?,?,?,?)",
+                                 (component, member, checksum, key, stored))
+                except sqlite3.IntegrityError as exc:
+                    raise ValueError(f"Duplicate prediction member: {component}/{member}") from exc
                 _digest(h, (component, member, checksum))
                 total += 1
                 shared += key is not None
@@ -211,36 +228,43 @@ def expand(root, target, phase, dataset):
     return {"private": before, "members": count}
 
 
-def stage(root, target, phase, dataset):
-    """Produce a fresh candidate and a cutover receipt. Input is a closed, unsealed study."""
-    root, target, phase, dataset = _roots(root, target, phase, dataset)
-    rel = Path("evaluation") / (dataset + ".sqlite3")
-    directory = Path("predictions") / phase
-    link = index.dataset_index(directory, dataset)
-    if (root / link).exists():
-        raise FileExistsError("Dataset is already indexed")
-    original, candidate = root / rel, target / rel
+def _inventory(root, rel, directory, link, dataset):
+    existing = root / link
+    if not existing.exists() and not existing.is_symlink():
+        existing = None
     cells = sorted((root / directory).glob(f"*/{dataset}/{packs.NAME}"))
     loose = sorted((root / directory).glob(f"*/{dataset}/**/*.parquet"))
     manifests = sorted((root / directory).glob(f"*/{dataset}/*/*/{artifacts.MANIFEST}"))
     if {p.parent for p in loose} != {p.parent for p in manifests}:
         raise ValueError("Unmanifested or misplaced loose prediction files")
     cells.extend(manifests)
-    files = [original, *cells, *loose]
+    files = [root / rel, *cells, *loose]
+    if existing is not None:
+        files.append(existing)
     if any(f.resolve() != f for f in files):
         raise ValueError("Linked prediction paths are not supported")
-    old = {f.relative_to(root).as_posix(): stamp(f) for f in files}
+    return cells, existing, {f.relative_to(root).as_posix(): stamp(f) for f in files}
+
+
+def stage(root, target, phase, dataset):
+    """Seal an idle study, including any new exports beside a previous index."""
+    root, target, phase, dataset = _roots(root, target, phase, dataset)
+    rel = Path("evaluation") / (dataset + ".sqlite3")
+    directory = Path("predictions") / phase
+    link = index.dataset_index(directory, dataset)
+    original, candidate = root / rel, target / rel
+    cells, existing, old = _inventory(root, rel, directory, link, dataset)
     evidence = {"private": _copy_private(original, candidate, dataset)}
-    archive = target / link if cells else None
+    archive = target / link if cells or existing else None
     if archive:
         with _fresh(archive) as db, db:
             db.execute(index.TABLE)
-            evidence["exports"] = _exports(original, phase, dataset, cells, db)
+            evidence["exports"] = _exports(original, phase, dataset, cells, db, existing)
     new = {f.relative_to(target).as_posix(): stamp(f) for f in (candidate, archive) if f}
     if evidence != verify(candidate, archive):
         raise ValueError("Staged predictions differ from source")
     for folder, stamps in ((root, old), (target, new)):
-        if any(stamp(folder / key) != st for key, st in stamps.items()):
+        if _inventory(folder, rel, directory, link, dataset)[2] != stamps:
             raise ValueError("Prediction stores changed during verification")
     return dict(phase=phase, dataset=dataset, source=old, candidate=new, evidence=evidence,
                 before=sum(s[2] for s in old.values()), after=sum(s[2] for s in new.values()))

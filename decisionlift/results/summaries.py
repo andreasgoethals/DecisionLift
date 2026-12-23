@@ -321,8 +321,7 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
     from decisionlift.results.scoring import check_b5_record
 
     items, hashes = [], {}
-    for path in store.record_files(suite_name, root):
-        data = store.record_bytes(path)
+    for path, data in store.iter_record_bytes(suite_name, root):
         record = ScoreRecord.from_dict(json.loads(data))
         if path != record.path(root or store.default_root()):
             raise ValueError(f"Result identity differs from its stored path: {path}")
@@ -557,12 +556,13 @@ def stale_records(suite_name: str, root: Path | None, sources: dict, *, records_
     """Score records added, changed or removed since `collect` (empty when none are present,
     as in a bundle that ships only its summaries)."""
     base = store.suite_root(suite_name, root)
-    current = {p.relative_to(base).as_posix(): p for p in store.record_files(suite_name, root)}
+    current = {p.relative_to(base).as_posix(): hashlib.sha256(data).hexdigest()
+               for p, data in store.iter_record_bytes(suite_name, root)}
     if not current and not records_required:
         return []
     collected = sources.get("record_sha256") or {}
     changes = [f"added {name}" for name in current if name not in collected]
     changes += [f"changed {name}" for name in current
-                if name in collected and store.record_sha256(current[name]) != collected[name]]
+                if name in collected and current[name] != collected[name]]
     changes += [f"removed {name}" for name in collected if name not in current]
     return sorted(changes)

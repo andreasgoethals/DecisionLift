@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -65,8 +66,8 @@ def _b5_archive(root, suite):
     if not pinned:
         return False
     base = store.suite_root(suite, root)
-    inventory = {path.relative_to(base).as_posix(): store.record_sha256(path)
-                 for path in store.record_files(suite, root, evaluation="B5")}
+    inventory = {path.relative_to(base).as_posix(): hashlib.sha256(data).hexdigest()
+                 for path, data in store.iter_record_bytes(suite, root, evaluation="B5")}
     return digest(inventory) == pinned
 
 

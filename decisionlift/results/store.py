@@ -71,9 +71,7 @@ def response_index_path(suite: str, root: Path | None = None) -> Path:
     return suite_root(suite, root) / "response-index.json"
 
 
-def record_files(suite: str, root: Path | None = None, *, evaluation: str | None = None,
-                 component: str | None = None) -> list[Path]:
-    """Logical record paths. Use record_bytes or ScoreRecord.read for either layout."""
+def _record_folders(suite, root, *, evaluation=None, component=None):
     base = suite_root(suite, root)
     if not base.is_dir():
         return []
@@ -84,9 +82,33 @@ def record_files(suite: str, root: Path | None = None, *, evaluation: str | None
         for component_dir in (p for p in evaluation_dir.iterdir() if p.is_dir()):
             if component is not None and component_dir.name != component:
                 continue
-            found.extend(score_batches.paths(component_dir))
+            found.append(component_dir)
+    return sorted(found, key=lambda p: (p.as_posix().casefold() + "/", p.as_posix()))
+
+
+def _path_order(path):
     # Path ordering differs between NTFS and POSIX, including the reserved _all row.
-    return sorted(found, key=lambda path: (path.as_posix().casefold(), path.as_posix()))
+    return path.as_posix().casefold(), path.as_posix()
+
+
+def record_files(suite: str, root: Path | None = None, *, evaluation: str | None = None,
+                 component: str | None = None) -> list[Path]:
+    """Logical record paths. Use record_bytes or ScoreRecord.read for either layout."""
+    folders = _record_folders(suite, root, evaluation=evaluation, component=component)
+    return sorted((p for folder in folders for p in score_batches.paths(folder)), key=_path_order)
+
+
+def iter_record_bytes(suite: str, root: Path | None = None, **selection) -> Iterator[tuple[Path, bytes]]:
+    """Read each component once, preserving the logical filename order on all platforms."""
+    for folder in _record_folders(suite, root, **selection):
+        if score_batches.packed(folder):
+            members = score_batches.members(folder)
+            for path in sorted((folder / f"{name}.json" for name in members), key=_path_order):
+                yield path, members[path.stem]
+            del members
+        else:
+            for path in sorted(folder.glob("*.json"), key=_path_order):
+                yield path, record_bytes(path)
 
 
 def record_bytes(path: Path) -> bytes:
@@ -109,8 +131,8 @@ def component_lock(root: Path, folder: Path):
 
 
 def iter_records(suite: str, root: Path | None = None, **selection) -> Iterator[tuple[Path, ScoreRecord]]:
-    for path in record_files(suite, root, **selection):
-        yield path, ScoreRecord.read(path)
+    for path, data in iter_record_bytes(suite, root, **selection):
+        yield path, ScoreRecord.from_dict(json.loads(data.decode("utf-8")))
 
 
 def _stamp(record: ScoreRecord) -> str:

@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 from decisionlift.core import b5
-from decisionlift.results import artifacts
+from decisionlift.results import artifacts, prediction_index
 from decisionlift.results.schema import (
     Component,
     Configuration,
@@ -202,6 +202,7 @@ def _complete(folds, ids, labels, expected):
         raise ValueError("The outer folds must cover every dataset row exactly once")
 
 
+@prediction_index.session()
 def score_artifacts(root: Path, *, suite: str, evaluation: str, evaluation_version: int, revisions: dict,
                     dataset_revisions: dict, labels=dataset_labels, commit: str = "unknown",
                     created: str = "", test_folds=None, selection=None, dirty: bool | None = None, datasets=None) -> list[ScoreRecord]:
@@ -307,6 +308,7 @@ def has_predictions(record: ScoreRecord) -> bool:
     return any(isinstance(f, dict) and "artifact" in f for c in record.configurations for f in c.per_fold)
 
 
+@prediction_index.session()
 def recompute(record: ScoreRecord, root: Path, *, labels=dataset_labels, test_folds=None) -> list[str]:
     """Independently verify lineage, test-row membership and the recomputed fold and mean scores."""
     problems = []

@@ -64,6 +64,23 @@ def test_concurrent_folds_one_database_roundtrip_and_corruption(isolated_output)
         completed_fold(recipe, "B1")
 
 
+def test_outer_record_reads_one_consistent_snapshot(isolated_output, monkeypatch):
+    from decisionlift.evaluations.common.row_benefit import outer_record
+
+    recipe, ref, expected = save(0)
+    opened = []
+    real = store.readonly
+
+    def counted(path):
+        opened.append(path)
+        return real(path)
+
+    monkeypatch.setattr(store, "readonly", counted)
+    meta, table = outer_record(recipe, "B1")
+    assert meta["prediction_role"] == "outer_test" and opened == [ref.database]
+    pd.testing.assert_frame_equal(table, expected)
+
+
 def test_cluster_read_waits_for_first_writer_and_resumes_after_rollback(tmp_path, monkeypatch):
     from threading import Event
 

@@ -19,7 +19,7 @@ from decisionlift.core.utils.serialization import (
 )
 from decisionlift.evaluations.common.predictions import all_recipes, read_predictions
 from decisionlift.evaluations.common.protocol import shared_splits
-from decisionlift.evaluations.common.records import completed_fold
+from decisionlift.evaluations.common.records import fold_contents
 from decisionlift.evaluations.common.research_questions import training_defined_bins
 
 
@@ -319,13 +319,15 @@ def paired_cohorts(reference, augmented, classes, variance, train_lengths, test_
 
 
 def outer_record(recipe, phase):
-    records = completed_fold(recipe, phase)
-    (record,) = [
-        r
-        for r in records
-        if json.loads(r.read_text())["metadata"]["prediction_role"] == "outer_test"
-    ]
-    return json.loads(record.read_text())["metadata"], read_predictions(record)
+    from io import BytesIO
+
+    rows = fold_contents(recipe, phase)
+    if rows is None:
+        raise ValueError("Missing completed fold")
+    (outer,) = [r for r in rows if r[1]["metadata"]["prediction_role"] == "outer_test"]
+    record, body, payload = outer
+    table = read_predictions(record) if payload is None else pd.read_parquet(BytesIO(payload))
+    return body["metadata"], table
 
 
 def field_novelty(ds, train, test):

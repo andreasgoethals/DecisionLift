@@ -14,9 +14,11 @@ import json
 import re
 import sqlite3
 import zlib
-from contextlib import closing
+from contextlib import ExitStack, closing, contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
+from decisionlift.core.utils.locking import transaction_lock
 from decisionlift.results import prediction_codec
 
 _SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.=+-]*")
@@ -45,13 +47,66 @@ def _dataset(index):
     return _part(index.name.removeprefix("@").removesuffix(_SUFFIX))
 
 
+class _Snapshot(sqlite3.Connection):
+    """One read transaction. No prefix survives closing the connection."""
+
+
+@contextmanager
 def _read(path):
     if path.is_symlink() or path.is_junction() or not path.is_file():
         raise ValueError(f"Missing or linked prediction store: {path}")
-    db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=60)
-    db.execute("PRAGMA trusted_schema=OFF")
-    db.execute("BEGIN")
-    return closing(db)
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True,
+                                 timeout=60, factory=_Snapshot)) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("BEGIN")
+        db.verified_prefixes = {}
+        yield db
+
+
+class _Reader:
+    """Hold only one index and its private store, never across writes or a long scan."""
+
+    def __init__(self):
+        self.stack = ExitStack()
+        self.index = self.source = self.path = None
+        self.remaining = 0
+
+    def close(self):
+        self.stack.close()
+        self.index = self.source = self.path = None
+
+    def read(self, index, private, component, member):
+        if self.path != index or not self.remaining:
+            self.close()
+            self.index = self.stack.enter_context(_read(index))
+            self.path = index
+            self.remaining = 32
+        self.remaining -= 1
+        row = self.index.execute(
+            "SELECT sha256,record_id,content FROM exports WHERE component=? AND member=?",
+            (component, member),
+        ).fetchone()
+        if row is None:
+            return None
+        if row[1] is not None and self.source is None:
+            self.stack.enter_context(transaction_lock(private))
+            self.source = self.stack.enter_context(_read(private))
+        return decode(self.source, row)
+
+
+_active = ContextVar("prediction_snapshot", default=None)
+
+
+@contextmanager
+def session():
+    """Reuse handles only during a synchronous, bounded read of unchanged files."""
+    reader = _Reader()
+    token = _active.set(reader)
+    try:
+        yield reader
+    finally:
+        _active.reset(token)
+        reader.close()
 
 
 def _metadata(data):
@@ -128,25 +183,42 @@ def decode(db, row):
     return data, checksum
 
 
+def check_references(index, private):
+    """Check all sealed references against an imported store without loading payloads."""
+    if (private.parent.is_symlink() or private.parent.is_junction()
+            or private.is_symlink() or private.is_junction() or not private.is_file()):
+        raise ValueError(f"Missing private evaluation or linked store: {private}")
+    with transaction_lock(private), _read(index) as db:
+        db.execute("ATTACH DATABASE ? AS backing", (private.resolve().as_uri() + "?mode=ro",))
+        if db.execute(
+            "SELECT 1 FROM main.exports e WHERE e.record_id IS NOT NULL AND NOT EXISTS "
+            "(SELECT 1 FROM backing.records r WHERE r.id=e.record_id) LIMIT 1"
+        ).fetchone():
+            raise ValueError(f"Missing private evaluation record for {private.name}")
+
+
 def get(cell, member):
     if len(cell.parents) < 4 or cell.parents[2].name != "predictions" or cell.parents[3].name != "results":
         return None
     index = location(cell)
     if not index.exists():
         return None
-    with _read(index) as db:
-        row = db.execute("SELECT sha256,record_id,content FROM exports WHERE component=? AND member=?",
-                         (cell.parent.name, member)).fetchone()
-    if row is None:
-        return None
-    if row[1] is None:
-        return decode(None, row)
     private = cell.parents[3] / "evaluation" / (cell.name + ".sqlite3")
     for p in (private.parent, cell.parents[1], cell.parents[2]):
         if p.is_symlink() or p.is_junction():
             raise ValueError("Linked prediction index root")
-    with _read(private) as source:
-        return decode(source, row)
+    active = _active.get()
+    try:
+        if active is not None:
+            return active.read(index, private, cell.parent.name, member)
+        with session() as reader:
+            return reader.read(index, private, cell.parent.name, member)
+    except (sqlite3.Error, ValueError, OSError) as exc:
+        if active is not None:
+            active.close()
+        if isinstance(exc, sqlite3.Error):
+            raise ValueError(f"Cannot read sealed predictions: {index}") from exc
+        raise
 
 
 def members(root):

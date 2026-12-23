@@ -365,7 +365,7 @@ def write_predictions(root: Path, frame: pd.DataFrame, *, evaluation: str, compo
         legacy_dir = None
     if legacy_dir:
         prior = path.parents[2] / legacy_dir / path.parent.name / path.name
-        if prior.is_file():
+        if prior.is_file() or (prior != path and packs.get(prior) is not None):
             previous = read_predictions(prior)[1]
             if previous.get("schema") == LEGACY_PREDICTION_SCHEMA and all(previous.get(k) == v for k, v in keys.items()):
                 path, schema = prior, LEGACY_PREDICTION_SCHEMA
@@ -472,6 +472,7 @@ def prediction_files(root: Path) -> list[Path]:
     return sorted(files)
 
 
+@prediction_index.session()
 def export_prediction_cell(root: Path, destination: Path, *, evaluation: str, component: str, dataset: str) -> Path:
     """Materialize one completed cell as ordinary Parquet files under a fresh destination cell."""
     cell = prediction_cell(root, evaluation, component, dataset)

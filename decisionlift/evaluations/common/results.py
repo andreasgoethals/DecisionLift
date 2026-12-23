@@ -12,7 +12,7 @@ from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import digest, write_json
 from decisionlift.evaluations.common.cohorts import arm_recipe_id, pairing_identity
 from decisionlift.evaluations.common.predictions import all_recipes
-from decisionlift.evaluations.common.records import completed_fold
+from decisionlift.evaluations.common.records import fold_contents
 
 
 def collect(phases=("B1", "B2", "B3", "B4")):
@@ -21,10 +21,11 @@ def collect(phases=("B1", "B2", "B3", "B4")):
         for recipe in all_recipes(phase):
             if type(recipe["outer_fold"]) is not int or recipe["outer_fold"] not in range(5):
                 raise ValueError("Stored outer fold is outside the registered five-fold protocol")
-            records = completed_fold(recipe, phase)
+            records = fold_contents(recipe, phase)
+            if records is None:
+                raise ValueError("Missing completed fold")
             arm_id = arm_recipe_id(recipe)
-            for path in records:
-                record = json.loads(path.read_text(encoding="utf-8"))
+            for path, record, _ in records:
                 if record["metadata"]["prediction_role"] != "outer_test":
                     continue
                 base = {

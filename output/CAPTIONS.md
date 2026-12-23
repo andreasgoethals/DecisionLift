@@ -218,6 +218,14 @@ When decision features help: rows. Each dot shows the reduction in held-out loss
 
 Forecasts for unseen datasets, made before requesting answers. (a, b) Percentage of dataset pairs ordered correctly by gain from decision features, where gain is the share of the baseline score gap closed. Both datasets in a pair are excluded from fitting. Equal true gains are excluded and tied forecasts count half. Squares and triangles restrict the comparison to pairs within classification or within regression. Ridge uses text length, missing and repeated text, the number of text fields and the task family. Length uses median text length only. Mean forecasts the same gain for both datasets, which gives 50% by definition. (c, d) Score with all separate answers minus the score after omitting one field's answers and refitting, for datasets with at least two text fields. Negative values mean that the score rose. Ridge selects the field using text descriptors and omission results from other datasets, Shortest selects the lowest median text length, and Random is the average over all fields. Results are averaged over tabular predictors and decision models within each dataset, then equally across datasets. Points are means, shown without intervals.
 
+**07_b6_replay_joint** — `b6_replay_joint`
+
+Joint questions. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Uncertainty applies to classification.
+
+**08_b6_replay_both** — `b6_replay_both`
+
+Joint and separate questions together. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Uncertainty applies to classification.
+
 ## B/B_synthesis
 
 **01_b_ladder_headline** — `b_ladder_headline`

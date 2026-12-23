@@ -1,5 +1,7 @@
 """Materialize the scored open-weight response blocks as portable, checksummed Parquet."""
 
+import hashlib
+import io
 import json
 import tempfile
 from contextlib import ExitStack
@@ -18,10 +20,10 @@ def _index(index):
     return doc
 
 
-def _dataset_digest(folder, meta):
+def _dataset_digest(features, meta):
     import pandas as pd
 
-    ids = pd.read_parquet(folder / "features.parquet", columns=["row_id"])["row_id"]
+    ids = pd.read_parquet(features, columns=["row_id"])["row_id"]
     if len(ids) != meta["row_count"] or not ids.is_unique or ids.isna().any():
         raise ValueError("Invalid feature row identifiers")
     return artifacts.response_dataset_digest(meta, ids.tolist())
@@ -42,22 +44,57 @@ def _verified_block(suite, root, row, bindings=None):
             or artifacts.verify_manifest(folder)):
         raise ValueError(f"{key}: incomplete or invalid response directory")
     meta = json.loads((folder / "identity.json").read_text(encoding="utf-8"))
+    manifest = json.loads((folder / artifacts.MANIFEST).read_text(encoding="utf-8"))
+    _check_identity(suite, row, meta, manifest)
+    if bindings is not None and bindings.get(key[1]) != _dataset_digest(folder / "features.parquet", meta):
+        raise ValueError(f"{key}: dataset identity, class order or row IDs differ from the release index")
+    return folder, meta
+
+
+def _check_identity(suite, row, meta, manifest):
+    key = row["component"], row["dataset"], row["representation"]
     if digest(meta) != row.get("identity_sha256"):
         raise ValueError(f"{key}: response metadata differs from the release index")
-    if bindings is not None and bindings.get(key[1]) != _dataset_digest(folder, meta):
-        raise ValueError(f"{key}: dataset identity, class order or row IDs differ from the release index")
     if (meta["schema"] != "decisionlift.responses/1" or meta["suite"] != suite
             or (meta["component"], meta["dataset"], meta["representation"]) != key
             or (meta["artifact_id"], meta["revision"], meta["row_count"]) !=
                (row["artifact_id"], row["revision"], row["rows"])):
         raise ValueError(f"{key}: source identity differs from the release index")
-    # verify_manifest just hashed the files. Bind those hashes to the independent release.
-    manifest = json.loads((folder / artifacts.MANIFEST).read_text(encoding="utf-8"))
     for table in ("features", "requests"):
         filename = table + ".parquet"
         if not (meta["sha256"][filename] == row[table + "_sha256"] == manifest["files"][filename]["sha256"]):
             raise ValueError(f"{key}: {table} checksum differs from the release index")
-    return folder, meta
+
+
+def _feature_source(root, row, doc, *, bind=False):
+    """Hash the request stream without extracting it. Retain at most one feature block."""
+    if not response_packs.packed(root, row):
+        folder, meta = _verified_block(doc["suite"], root, row)
+        features = folder / "features.parquet"
+    else:
+        actual = {}
+        for name, size, stream in response_packs.block_files(root, row, doc):
+            if name == artifacts.MANIFEST:
+                manifest = json.load(stream)
+                continue
+            if name == "requests.parquet":
+                checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+            else:
+                raw = stream.read()
+                checksum = artifacts.sha256_bytes(raw)
+                if name == "identity.json":
+                    meta = json.loads(raw)
+                else:
+                    features = io.BytesIO(raw)
+            actual[name] = {"sha256": checksum, "bytes": size}
+        if manifest.get("schema") != artifacts.MANIFEST_SCHEMA or manifest.get("files") != actual:
+            raise ValueError("Incomplete or invalid response directory in archive")
+        _check_identity(doc["suite"], row, meta, manifest)
+    if bind and "dataset_sha256" in doc and (
+        doc["dataset_sha256"].get(row["dataset"]) != _dataset_digest(features, meta)
+    ):
+        raise ValueError("Dataset identity, class order or row IDs differ from the release index")
+    return features, meta
 
 
 def inventory(index, directory, suite, *, verify=False):
@@ -74,8 +111,7 @@ def inventory(index, directory, suite, *, verify=False):
         if folder.exists() or packed:
             status = "present" if packed or all((folder / f).is_file() for f in required) else "partial"
             if verify:
-                with response_packs.source(directory, row, doc) as source:
-                    _verified_block(suite, source, row, doc.get("dataset_sha256"))
+                _feature_source(directory, row, doc, bind=True)
                 status = "verified"
         rows.append({**row, "local_status": status})
     return rows
@@ -100,13 +136,12 @@ def load_features(index: Path, directory: Path, *, component: str, dataset: str,
             == (component, dataset, representation)]
     if len(rows) != 1:
         raise ValueError("Expected one indexed response block for the selected component, dataset and view")
-    with response_packs.source(directory, rows[0], doc) as source:
-        folder, meta = _verified_block(doc["suite"], source, rows[0])
-        if revision is not None and meta["revision"] != revision:
-            raise ValueError("Released model revision differs from the requested revision")
-        if data_identity is not None and meta["data_identity"] != data_identity:
-            raise ValueError("The release index does not establish this data_identity")
-        frame = pd.read_parquet(folder / "features.parquet")
+    features, meta = _feature_source(directory, rows[0], doc)
+    if revision is not None and meta["revision"] != revision:
+        raise ValueError("Released model revision differs from the requested revision")
+    if data_identity is not None and meta["data_identity"] != data_identity:
+        raise ValueError("The release index does not establish this data_identity")
+    frame = pd.read_parquet(features)
     if (list(frame.columns) != ["row_id", *meta["feature_columns"]] or len(frame) != meta["row_count"]
             or not frame.columns.is_unique or frame["row_id"].isna().any()
             or any(not pd.api.types.is_numeric_dtype(frame[c]) for c in meta["feature_columns"])):
@@ -141,8 +176,7 @@ def verify_response_release(index: Path, directory: Path, *, components=None) ->
         if (key in seen or revisions.setdefault(key[0], row["revision"]) != row["revision"]
                 or counts.setdefault(key[1], row["rows"]) != row["rows"]):
             raise ValueError(f"{key}: repeated or inconsistent response block")
-        with response_packs.source(root, row, doc) as source:
-            _, meta = _verified_block(doc["suite"], source, row, doc.get("dataset_sha256"))
+        _, meta = _feature_source(root, row, doc, bind=True)
         identity = (meta["data_identity"], meta.get("class_labels"))
         if identities.setdefault(key[1], identity) != identity:
             raise ValueError(f"{key}: dataset identity or class order changed between feature blocks")
@@ -258,9 +292,8 @@ def export_suite(suite, records: Path, destination: Path, databases: Path, *, co
             # Older indexes pin metadata per block. Only upgrade with all originals present.
             verify_response_release(index, destination)
             for row in entries:
-                with response_packs.source(destination, row, old) as source:
-                    folder, meta = _verified_block(suite.name, source, row)
-                    fingerprint = _dataset_digest(folder, meta)
+                features, meta = _feature_source(destination, row, old)
+                fingerprint = _dataset_digest(features, meta)
                 if bindings.setdefault(row["dataset"], fingerprint) != fingerprint:
                     raise ValueError("Existing feature blocks disagree on dataset identity or row IDs")
         for dataset in suite.datasets:
