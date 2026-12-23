@@ -44,7 +44,7 @@ def _random_replay(plan, seed):
             draws[0].limits)
 
 
-def _records(identifier, scorer, rules, plan, n_training, random, seed, ordered):
+def _records(identifier, scorer, rules, plan, n_training, random, seed, ordered, pool=None):
     """Compare equal request caps. The baseline uses no decision features at all."""
     gains, curves = [], []
     free = plan.free_rows
@@ -54,7 +54,6 @@ def _records(identifier, scorer, rules, plan, n_training, random, seed, ordered)
     for name in ("random", *rules):
         if name == "random":
             masks, spent, limits = random
-            scores, losses = scorer.score(masks)
             predicted = np.zeros(len(free))
             n_draws = DRAWS
         else:
@@ -63,12 +62,13 @@ def _records(identifier, scorer, rules, plan, n_training, random, seed, ordered)
                 ordered[name] = plan.rank(predicted, seed=seed)
             replay = ordered[name]
             masks, spent, limits = replay.masks[None, :, :], replay.spent, replay.limits
-            scores, losses = scorer.score(masks)
             n_draws = 1
-        if not (np.all(masks[:, 0] == free) and masks[:, -1].all()
-                and np.isfinite(scores).all() and np.isfinite(losses).all()
-                and np.allclose(scores[:, -1], full) and np.all(spent <= limits)):
+        if not (np.all(masks[:, 0] == free) and masks[:, -1].all() and np.all(spent <= limits)):
             raise ValueError(f"{identifier} {name}: failed replay boundaries")
+        scores, losses = scorer.score(masks, pool=pool)
+        if not (np.isfinite(scores).all() and np.isfinite(losses).all()
+                and np.allclose(scores[:, -1], full) and np.allclose(losses[:, -1], full_loss)):
+            raise ValueError(f"{identifier} {name}: invalid replay score or full-budget endpoint")
         mean_score, mean_loss = scores.mean(axis=0), losses.mean(axis=0)
         mean_rows = masks.sum(axis=-1).mean(axis=0)
         for k, pct in enumerate(PERCENTAGES):
@@ -85,7 +85,7 @@ def _records(identifier, scorer, rules, plan, n_training, random, seed, ordered)
     return curves, gains
 
 
-def replay_dataset(panel, dataset, workspace, *, extra=None):
+def replay_dataset(panel, dataset, workspace, *, extra=None, pool=None):
     """Reuse random permutations across providers with the same request incidence."""
     curves, rankings = [], []
     task = panel.datasets[dataset]
@@ -123,7 +123,7 @@ def replay_dataset(panel, dataset, workspace, *, extra=None):
                             ids = dict(dataset_id=dataset, task_type=task, model_id=predictor,
                                        provider=panel.providers[j], view=view, outer_fold=f)
                             values, bins = _records(ids, scorer, rules, plan, n_training,
-                                                    random, seed, ordered)
+                                                    random, seed, ordered, pool)
                             curves.extend(values)
                             rankings.extend(bins)
                     del random

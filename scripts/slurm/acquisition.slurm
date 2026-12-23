@@ -38,7 +38,8 @@ if [[ "$stage" == qualify ]]; then
 fi
 "${python_cmd[@]}" -m decisionlift.platform.vsc.freeze
 case "$stage" in
-    prepare|replay) args=(--index "${SLURM_ARRAY_TASK_ID:?}") ;;
+    prepare) args=(--index "${SLURM_ARRAY_TASK_ID:?}") ;;
+    replay) args=(--index "${SLURM_ARRAY_TASK_ID:?}" --score-workers "${SLURM_CPUS_PER_TASK:-1}") ;;
     tables|collect) args=() ;;
     *) echo "Unknown B6 stage" >&2; exit 2 ;;
 esac

@@ -33,6 +33,7 @@ from decisionlift.features.catalog import (
     ExactCounter,
     stage_tokenizers,
 )
+from decisionlift.features.extraction import token_storage
 from decisionlift.features.stores.inputs import _read_set, input_origins, iter_prepared_inputs
 
 
@@ -237,6 +238,7 @@ def audit_provider(
         closing(sqlite3.connect(destination, timeout=60)) as db,
         ExitStack() as workers,
     ):
+        token_storage.configure(db, catalog.prepares_tokens(provider))
         # Keep key/summary lookups from thrashing SQLite's default 2 MiB cache.
         # This is a bounded connection setting, not a change to saved input bytes.
         db.execute("PRAGMA cache_size=-262144")

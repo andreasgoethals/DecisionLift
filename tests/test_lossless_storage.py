@@ -1,0 +1,145 @@
+"""Lossless physical consolidation must not change any private or exchange bytes."""
+
+import hashlib
+import json
+import sqlite3
+from contextlib import closing
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from decisionlift.core.utils.serialization import digest
+from decisionlift.evaluations.common import predictions, seal_predictions
+from decisionlift.features.extraction import token_storage
+from decisionlift.results import artifacts, packed_predictions, prediction_codec, prediction_index
+
+
+def _study(tmp_path):
+    source = tmp_path / "live/results"
+    target = tmp_path / "sealed/results"
+    private = source / "evaluation/toy.sqlite3"
+    rng = np.random.default_rng(128)
+    df = pd.DataFrame({"row_id": [f"orig:{i}" for i in range(2500)],
+                       "y_true": rng.random(2500), "prediction": rng.random(2500)})
+    originals = {}
+    with predictions.connect(private) as db:
+        for i in range(2):
+            recipe = {"dataset_id": "toy", "outer_fold": 0, "model": i}
+            data = df.to_parquet(index=False)
+            sha = hashlib.sha256(data).hexdigest()
+            body = {"metadata": {**recipe, "prediction_role": "outer_test",
+                                 "fold_recipe_id": digest(recipe)},
+                    "predictions": {"sha256": sha}}
+            key = str(i)
+            db.execute("INSERT INTO records VALUES (?,?,?)", (key, json.dumps(body), data))
+            db.execute("INSERT INTO folds VALUES (?,?,?)",
+                       (digest(recipe), json.dumps(recipe), json.dumps([{"id": key, "sha256": digest(body)}])))
+            frame = df[["row_id", "prediction"]].copy()
+            if i:
+                frame.iloc[0, 1] = -1.0  # Different publication must fall back, never be rounded.
+            path = artifacts.write_predictions(
+                source / "predictions", frame, evaluation="B5", component=f"model_{i}",
+                component_kind="test", dataset="toy", arm="both", predictor="linear",
+                task_type="regression", fold=0, extra={"fold_recipe_id": digest(recipe)}, packed=True)
+            originals[target / path.relative_to(source)] = artifacts.prediction_bytes(path)
+    return source, target, originals
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_seal_roundtrip(tmp_path, legacy):
+    source, target, originals = _study(tmp_path)
+    if legacy:
+        for path, data in originals.items():
+            path = source / path.relative_to(target)
+            path.parent.mkdir(parents=True)
+            path.write_bytes(data)
+            artifacts.write_manifest(path.parent)
+            (path.parents[2] / packed_predictions.NAME).unlink()
+    proof = seal_predictions.stage(source, target, "B5", "toy")
+    assert proof["evidence"]["exports"]["members"] == 2
+    assert proof["evidence"]["exports"]["projected"] == 1
+    expanded = tmp_path / "recovery/results"
+    restored = seal_predictions.expand(target, expanded, "B5", "toy")
+    assert restored == {"private": proof["evidence"]["private"], "members": 2}
+    with predictions.readonly(expanded / "evaluation/toy.sqlite3") as db:
+        assert all(raw.startswith(b"PAR1") for raw, in db.execute("SELECT predictions FROM records"))
+    for path, data in originals.items():
+        assert artifacts.prediction_bytes(expanded / path.relative_to(target)) == data
+    with pytest.raises(FileExistsError):
+        seal_predictions.expand(target, expanded, "B5", "toy")
+    assert artifacts.prediction_files(target / "predictions") == sorted(originals)
+    private = target / "evaluation/toy.sqlite3"
+    with predictions.readonly(private) as db:
+        assert db.execute("SELECT COUNT(*) FROM parquet_prefixes").fetchone() == (1,)
+    assert predictions.merge(private, source / "evaluation/toy.sqlite3") == "merged"
+    assert predictions.merge(source / "evaluation/toy.sqlite3", private) == "merged"
+    assert predictions.merge(private, tmp_path / "restored/toy.sqlite3") == "merged"
+    for path, data in originals.items():
+        cell = path.parents[2]
+        assert artifacts.prediction_files(cell) == [path]
+        assert artifacts.prediction_bytes(path) == data
+        assert artifacts.prediction_files(path.parent) == [path]
+        assert list(artifacts.read_predictions(path)[0]) == ["row_id", "prediction"]
+        with pytest.raises(FileExistsError):
+            packed_predictions.put(path, data)
+        out = artifacts.export_prediction_cell(target / "predictions", tmp_path / "exchange",
+                                               evaluation="B5", component=cell.parent.name, dataset="toy")
+        assert (out / path.relative_to(cell)).read_bytes() == data
+        if legacy:
+            original = source / path.relative_to(target)
+            assert ((out / path.relative_to(cell)).parent / artifacts.MANIFEST).read_bytes() == (
+                original.parent / artifacts.MANIFEST
+            ).read_bytes()
+    with predictions.connect(private) as db:
+        db.execute("UPDATE parquet_prefixes SET prefix=x'01'")
+    with pytest.raises(ValueError, match="prefix"):
+        artifacts.prediction_bytes(next(iter(originals)))
+    assert artifacts.prediction_bytes(list(originals)[1]) == list(originals.values())[1]
+
+
+def test_index_rejects_bad_sources(tmp_path):
+    source, target, originals = _study(tmp_path)
+    path = next(iter(originals))
+    with closing(sqlite3.connect(source / path.parents[2].relative_to(target) / packed_predictions.NAME)) as db:
+        db.execute("UPDATE folds SET sha256='wrong'")
+        db.commit()
+    with pytest.raises(ValueError, match="Corrupt published"):
+        seal_predictions.stage(source, target, "B5", "toy")
+    with pytest.raises(ValueError, match="separate"):
+        seal_predictions.stage(source, source, "B5", "toy")
+    with pytest.raises(ValueError, match="Truncated"):
+        prediction_codec.unpack(None, b"DLZ1")
+    with pytest.raises(ValueError, match="checksum"):
+        prediction_index.decode(None, ("wrong", None, b"no"))
+
+
+def test_token_pages_are_physical_only(tmp_path):
+    a, b = tmp_path / "old.db", tmp_path / "new.db"
+    with closing(sqlite3.connect(a)) as db:
+        db.executescript("""
+        CREATE TABLE identity(id INTEGER PRIMARY KEY, recipe_json TEXT);
+        CREATE TABLE prepared_tokens(payload_sha256 TEXT PRIMARY KEY, content BLOB) WITHOUT ROWID;
+        CREATE TABLE counts(dataset_id TEXT, input_no INTEGER, input_tokens INTEGER);
+        CREATE TABLE dataset_summaries(dataset_id TEXT PRIMARY KEY,summary_json TEXT);
+        INSERT INTO identity VALUES (1,'{}');
+        INSERT INTO counts VALUES ('x',1,22);
+        INSERT INTO dataset_summaries VALUES ('x','{}');
+        """)
+        db.executemany("INSERT INTO prepared_tokens VALUES (?,?)",
+                       [(str(i), b"t" * 1536) for i in range(500)])
+        db.commit()
+        old = db.execute("PRAGMA page_size").fetchone()
+        token_storage.configure(db, True)
+        assert db.execute("PRAGMA page_size").fetchone() == old
+    proof = token_storage.stage(a, b)
+    assert proof["rows"]["prepared_tokens"] == 500
+    assert proof["after"] < proof["before"]
+    with pytest.raises(FileExistsError):
+        token_storage.stage(a, b)
+    with closing(sqlite3.connect(b)) as db, db:
+        db.execute("UPDATE dataset_summaries SET summary_json='changed'")
+    assert token_storage.fingerprint(b)["sha256"] != proof["sha256"]
+    with closing(sqlite3.connect(":memory:")) as db:
+        token_storage.configure(db, True)
+        assert db.execute("PRAGMA page_size").fetchone() == (65536,)

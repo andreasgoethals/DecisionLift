@@ -31,7 +31,14 @@ from decisionlift.evaluations.common import campaign, cohorts, data_efficiency, 
 from decisionlift.evaluations.common.cache_lock import transaction_lock
 from decisionlift.evaluations.common.cv_lock import locked_ranges
 from decisionlift.platform.vsc.maintenance import reject_links, require_idle_vsc
-from decisionlift.results import artifacts, packed_predictions, score_batches, scoring, store
+from decisionlift.results import (
+    artifacts,
+    packed_predictions,
+    prediction_index,
+    score_batches,
+    scoring,
+    store,
+)
 from decisionlift.results.schema import ScoreRecord
 from decisionlift.results.verification import provenance_problems
 
@@ -61,6 +68,8 @@ def _stamp(path):
 def _fingerprints(db, tables, remove):
     """Hash the schema and every stored byte, including unrelated results and orphan records."""
     schema = db.execute("SELECT type,name,sql FROM sqlite_schema ORDER BY type,name").fetchall()
+    if "records" in tables and any(n == "parquet_prefixes" for _, n, _ in schema):
+        tables = {**tables, "parquet_prefixes": "sha256"}
     _require({name for kind, name, _ in schema if kind == "table"} == set(tables)
              and all(kind == "table" or (kind == "index" and sql is None) for kind, _, sql in schema),
              "Unexpected SQLite schema or trigger")
@@ -172,6 +181,9 @@ def _check_pair(db, recipe, ref, spec, version, root, record, cfg):
     row = db.execute("SELECT body,predictions FROM records WHERE id=?", (rid,)).fetchone()
     _require(row is not None, f"Missing completion record: {rid}")
     body, payload = row
+    from decisionlift.results.prediction_codec import unpack
+
+    payload = unpack(db, payload)
     body = json.loads(body)
     meta = body["metadata"]
     settings = recipe["estimator_settings"]
@@ -291,6 +303,8 @@ def _idle(base, dataset):
 def retire(dataset, recovery, *, apply=None):
     plan, required = _grid(dataset)
     base = reject_links(paths.results_dir(phase="B5"))
+    index = prediction_index.dataset_index(base / "predictions" / "B5", dataset)
+    _require(not reject_links(index).exists(), "Retirement must precede sealing the B5 dataset")
     durable = paths.durable_project_override()
     _require(durable and base == durable / paths.PROJECT_NAME / paths.OUTPUT_DIR_NAME / paths.result_relative("B5")
              and paths.fold_predictions_dir("B5") == base / "predictions", "Expected durable PROJECT results")

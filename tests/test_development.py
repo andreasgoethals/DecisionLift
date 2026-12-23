@@ -17,6 +17,12 @@ def dev(tmp_path, monkeypatch):
     for key in ("VSC_DATA", "SLURM_JOB_ID", "PYTEST_ADDOPTS"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("PROJECT_WORK_DIR", str(tmp_path / "workspace"))
+    # A cluster home can be a symlink. Exercise the local default in a real,
+    # isolated home without reading or claiming the user's shared package cache.
+    home = tmp_path / "home"
+    home.mkdir()
+    for key in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(key, str(home))
     # Paths are inspected without populating the cache. A pytest temporary
     # directory may already sit under a claimed, project-specific workspace.
     monkeypatch.delenv("UV_CACHE_DIR", raising=False)

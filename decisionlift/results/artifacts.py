@@ -7,8 +7,8 @@ computed (`decisionlift.results.scoring`), so a published prediction never carri
     <root>/<evaluation>/<component>/<dataset>/<arm>[__<variant>]/<predictor>/fold_<k>.parquet
     <root>/<evaluation>/<component>/<dataset>/<arm>[__<variant>]/<predictor>/MANIFEST.json
 
-Cluster runs store these same Parquet bytes and hashes in `predictions.sqlite3` at the dataset
-level. All readers use logical fold paths. `export_prediction_cell` materializes standalone files.
+Cluster runs pack live cells in `predictions.sqlite3`. Completed cells may be indexed by
+dataset alongside private records. Use `export_prediction_cell` for standalone public files.
 
 Columns: `row_id`, then `prediction` (regression) or `p_c000`, `p_c001`, ... in the recorded
 class order. The Parquet schema metadata (`decisionlift`) records the evaluation, component,
@@ -38,6 +38,7 @@ from decisionlift.core.utils.files import atomic_output, atomic_replace, atomic_
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest
 from decisionlift.results import packed_predictions as packs
+from decisionlift.results import prediction_index
 
 MANIFEST = "MANIFEST.json"
 MANIFEST_SCHEMA = "decisionlift.artifact-manifest/1"
@@ -459,6 +460,10 @@ def _decode_predictions(path: Path, data: bytes) -> tuple[pd.DataFrame, dict]:
 def prediction_files(root: Path) -> list[Path]:
     root = Path(root)
     files = set(root.rglob("fold_*.parquet"))
+    for path in prediction_index.members(root):
+        if path in files:
+            raise ValueError(f"Duplicate loose and indexed prediction: {path}")
+        files.add(path)
     for db in root.rglob(packs.NAME):
         for path in packs.members(db):
             if path in files:

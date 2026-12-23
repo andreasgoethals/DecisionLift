@@ -6,7 +6,6 @@ database transaction. DELETE journalling is deliberate for shared filesystems.
 
 from __future__ import annotations
 
-import hashlib
 import io
 import json
 import sqlite3
@@ -20,6 +19,7 @@ from decisionlift.core.utils import paths
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import canonical_json, digest, write_json
 from decisionlift.evaluations.common.cache_lock import transaction_lock as _gate
+from decisionlift.results import prediction_codec as codec
 
 SCHEMA = "jevpfn.evaluation.v1"
 
@@ -91,11 +91,9 @@ def read_predictions(record):
     if isinstance(record, RecordRef):
         with _gate(record.database), readonly(record.database) as db:
             row = db.execute("SELECT body, predictions FROM records WHERE id=?", (record.key,)).fetchone()
-        if row is None:
-            raise ValueError("Missing evaluation record")
-        body, payload = json.loads(row[0]), row[1]
-        if hashlib.sha256(payload).hexdigest() != body["predictions"]["sha256"]:
-            raise ValueError("Corrupt prediction payload")
+            if row is None:
+                raise ValueError("Missing evaluation record")
+            payload = codec.checked(db, json.loads(row[0]), row[1])
         return pd.read_parquet(io.BytesIO(payload))
     body = json.loads(record.read_text(encoding="utf-8"))
     from decisionlift.core.utils.serialization import file_sha256
@@ -109,14 +107,31 @@ def read_predictions(record):
     return pd.read_parquet(path)
 
 
+def _insert(db, row):
+    key, text, data = row
+    outer = json.loads(text)["metadata"].get("prediction_role") == "outer_test"
+    _insert_prepared(db, key, text, codec.prepare(data, outer=outer))
+
+
+def _insert_prepared(db, key, text, prepared):
+    db.execute("INSERT INTO records VALUES (?,?,?)", (key, text, codec.store(db, prepared)))
+
+
+def _logical(db, row):
+    if row is None:
+        return None
+    return row[0], row[1], codec.unpack(db, row[2])
+
+
 def save(record, payload, run_id, phase):
     path = paths.require_project_output(database(record["metadata"]["dataset_id"], phase))
     record = {**record, "schema_version": 2}
+    text = canonical_json(record)
+    prepared = codec.prepare(payload, outer=record["metadata"].get("prediction_role") == "outer_test")
     with _gate(path, write=True), connect(path) as db:
         try:
-            db.execute(
-                "INSERT INTO records VALUES (?, ?, ?)", (run_id, canonical_json(record), payload)
-            )
+            db.execute("BEGIN IMMEDIATE")
+            _insert_prepared(db, run_id, text, prepared)
         except sqlite3.IntegrityError as exc:
             raise FileExistsError("Immutable evaluation record already exists") from exc
     # A stable small locator, not thousands of per-fold metadata files on DATA.
@@ -224,8 +239,7 @@ def completed(recipe, phase):
             body = json.loads(stored[0])
             if digest(body) != item["sha256"] or body["metadata"]["fold_recipe_id"] != fold_id:
                 raise ValueError("Corrupt fold record")
-            if hashlib.sha256(stored[1]).hexdigest() != body["predictions"]["sha256"]:
-                raise ValueError("Corrupt prediction payload")
+            codec.checked(db, body, stored[1])
             roles.append(body["metadata"]["prediction_role"])
             result.append(RecordRef(path, item["id"]))
     expected = {"outer_test"}
@@ -357,12 +371,14 @@ def merge(source, destination, *, timeout=3600):
                 body = json.loads(row[1])
                 if body["metadata"]["dataset_id"] != Path(destination).stem:
                     raise ValueError("Incoming evaluation dataset differs")
-                if hashlib.sha256(row[2]).hexdigest() != body["predictions"]["sha256"]:
-                    raise ValueError("Corrupt incoming predictions")
+                try:
+                    row = row[0], row[1], codec.checked(incoming, body, row[2])
+                except ValueError as exc:
+                    raise ValueError("Corrupt incoming predictions") from exc
                 prior = local.execute(
                     "SELECT id, body, predictions FROM records WHERE id=?", (row[0],)
                 ).fetchone()
-                if prior is not None and prior != row:
+                if prior is not None and _logical(local, prior) != row:
                     raise ValueError("Conflicting immutable evaluation record")
                 if prior is None:
                     missing.append(row[0])
@@ -370,15 +386,16 @@ def merge(source, destination, *, timeout=3600):
             if local.execute("PRAGMA data_version").fetchone() == initial_version:
                 for key in missing:
                     row = incoming.execute("SELECT id, body, predictions FROM records WHERE id=?", (key,)).fetchone()
-                    local.execute("INSERT INTO records VALUES (?, ?, ?)", row)
+                    _insert(local, _logical(incoming, row))
             else:
                 # A writer committed during validation. Compare again under lock
                 # before accepting its rows, including same-key conflicts.
                 for row in incoming.execute("SELECT id, body, predictions FROM records"):
+                    row = _logical(incoming, row)
                     prior = local.execute("SELECT id, body, predictions FROM records WHERE id=?", (row[0],)).fetchone()
                     if prior is None:
-                        local.execute("INSERT INTO records VALUES (?, ?, ?)", row)
-                    elif prior != row:
+                        _insert(local, row)
+                    elif _logical(local, prior) != row:
                         raise ValueError("Conflicting immutable evaluation record")
             for row in incoming.execute("SELECT id, recipe, records FROM folds"):
                 recipe = json.loads(row[1])

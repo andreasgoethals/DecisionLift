@@ -307,6 +307,7 @@ def prepare(provider, inputs=None, *, counter=None):
 
 def merge(provider, inputs=None, *, counter=None, shards=10):
     from decisionlift.features.catalog import ExactCounter, prepares_tokens
+    from decisionlift.features.extraction import token_storage
     from decisionlift.features.extraction.token_audit import audit_provider, selected_inputs
 
     validate_shard(0, shards)
@@ -327,6 +328,7 @@ def merge(provider, inputs=None, *, counter=None, shards=10):
         file_lock(destination.with_suffix(".lock"), timeout=1),
         closing(sqlite3.connect(destination)) as db,
     ):
+        token_storage.configure(db, prepares_tokens(provider))
         db.executescript("""
             CREATE TABLE IF NOT EXISTS identity (id INTEGER PRIMARY KEY CHECK(id=1), recipe_json TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS counts (dataset_id TEXT NOT NULL, input_no INTEGER NOT NULL,

@@ -106,7 +106,16 @@ Share the index and approved numeric blocks. Keep working databases private. Wor
 
 The private evaluation store includes outcomes. For scoring and exchange, each outer fold also produces a label-free Parquet table with the original row ID, predictions, class order, split identity and recipe metadata. A score record names the logical path and the SHA-256 of those exact Parquet bytes.
 
-On VSC the path starts at `output/B/<phase>/results/predictions/` on GPFS PROJECT. For each evaluation, component and dataset, `predictions.sqlite3` contains the Parquet bytes and checksums for all arms, predictors and folds. This keeps the file count manageable. Local runs can keep loose Parquet files. The same readers handle both layouts and reject conflicting copies.
+The logical paths start at `output/B/<phase>/results/predictions/`. A writer can keep loose Parquet files or append them to one `predictions.sqlite3` per component and dataset. In the private evaluation database the writer compresses eligible prediction payloads and shares identical row IDs and labels across folds. The digest covers the original Parquet bytes.
+
+An idle study can store all components of one dataset as a pair under the same phase's `results/` directory.
+
+| Private file | What it holds |
+|---|---|
+| `evaluation/<dataset>.sqlite3` | Complete evaluation records, including labels, timings, splits and predictions |
+| `predictions/<phase>/@<dataset>.folds.sqlite3` | Export names, checksums and the metadata needed to reconstruct each label-free fold. A fold that cannot be reconstructed byte for byte is stored in full. |
+
+Keep the pair together. The index depends on the private store. Use `prediction_files` and `read_predictions_with_checksum` from `decisionlift.results.artifacts` for all three layouts. The readers reject duplicate publications. A new component can add a working cell beside an earlier index. To exchange predictions, export standalone files using the example below. Never upload the private pair.
 
 A retry can reuse a published fold if it reproduces the same rows, predictions and scientific metadata from the same clean source revision. In that case the first publication keeps its checksum, job ID and measured cost. A conflicting prediction requires review. Different CPU allocations can contribute different folds under one requested configuration. Two distinct attempts at the same fold must be reconciled before aggregation.
 

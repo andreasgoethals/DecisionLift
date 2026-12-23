@@ -6,6 +6,8 @@ The tables stage needs only the B6 measurements and prepared input tables.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -160,9 +162,12 @@ def _shard_path(workspace, dataset, selector):
     return Path(workspace) / f"{dataset}.{selector or 'cpu'}.zip"
 
 
-def run_shard(panel, dataset, workspace, *, selector=None):
+def run_shard(panel, dataset, workspace, *, selector=None, score_workers=1):
     extra = registered_regressor(selector) if selector else None
-    data = replay_dataset(panel, dataset, workspace, extra=extra)
+    if not 1 <= score_workers <= 8:
+        raise ValueError("Allocate between one and eight scoring threads")
+    with (ThreadPoolExecutor(max_workers=score_workers) if score_workers > 1 else nullcontext()) as pool:
+        data = replay_dataset(panel, dataset, workspace, extra=extra, pool=pool)
     validate(panel, dataset, data, extra=bool(extra))
     output = _shard_path(workspace, dataset, selector)
     _write(output, data, "shard", panel.b1_hash, selector=selector, dataset_id=dataset)
@@ -189,6 +194,7 @@ def main():
     parser.add_argument("--workspace", type=Path)
     parser.add_argument("--index", type=int, help="Zero-based position in the sorted B1 dataset IDs")
     parser.add_argument("--selector", choices=("causilo_1_5",), help="Extra offline sensitivity")
+    parser.add_argument("--score-workers", type=int, default=1, help="CPU threads for multiclass replay")
     args = parser.parse_args()
     if args.stage == "verify":
         _, receipts = read(selector=args.selector)
@@ -218,7 +224,7 @@ def main():
             study_export.require_export_allocation("B6 acquisition")
             print(prepare(panel, dataset, args.workspace), flush=True)
         else:
-            run_shard(panel, dataset, args.workspace, selector=args.selector)
+            run_shard(panel, dataset, args.workspace, selector=args.selector, score_workers=args.score_workers)
 
 
 if __name__ == "__main__":

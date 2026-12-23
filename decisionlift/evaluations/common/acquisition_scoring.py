@@ -29,7 +29,10 @@ class _RankPairs:
         # For each negative, exactly one of its two entries contributes. Prefix
         # counts at a positive's left/right insertion points count strict wins
         # and wins including ties. Their average gives each tie half a win.
-        chosen = masks[:, self.negative_rows] ^ self.from_base
+        # All indices come from flatnonzero above. Keep each scan contiguous
+        # and reuse the gathered buffer instead of allocating a second mask.
+        chosen = np.take(masks, self.negative_rows, axis=1, mode="clip")
+        np.logical_xor(chosen, self.from_base, out=chosen)
         counts = np.empty((len(masks), chosen.shape[1] + 1), dtype=np.int32)
         counts[:, 0] = 0
         np.cumsum(chosen, axis=1, dtype=np.int32, out=counts[:, 1:])
@@ -88,7 +91,7 @@ class FoldScorer:
         if not np.isfinite(self.row_gain).all():
             raise ValueError("Expected finite paired losses for each test row")
 
-    def score(self, masks):
+    def score(self, masks, *, pool=None):
         """Return (headline scores, losses) with the final row dimension reduced.
 
         All rows participate in each mixed fold. Headlines are binary AUC,
@@ -101,6 +104,10 @@ class FoldScorer:
             raise ValueError("Expected boolean selection masks with one entry per test row")
         shape = masks.shape[:-1]
         rows = len(self.row_gain)
+        # A request-budget replay has draws x budgets x rows. An endpoint
+        # can include cache hits, so check the masks instead of assuming zeros.
+        shared = (masks.ndim == 3 and shape[0] > 1 and shape[1] >= 2
+                  and np.all(masks[:, 0] == masks[0, 0]) and np.all(masks[:, -1] == masks[0, -1]))
         masks = masks.reshape(-1, rows)
         primary, loss = np.full(len(masks), np.nan), np.empty(len(masks))
         # Bound prefix-count workspaces independently of the number of draws.
@@ -108,13 +115,29 @@ class FoldScorer:
         for start in range(0, len(masks), batch):
             index = slice(start, start + batch)
             m = masks[index]
+            restore = slice(None)
+            if shared and len(m) > shape[1]:
+                keys = np.arange(start, start + len(m))
+                budget = keys % shape[1]
+                keys[budget == 0] = -1
+                keys[budget == shape[1] - 1] = -2
+                _, distinct, restore = np.unique(keys, return_index=True, return_inverse=True)
+                m = m[distinct]
             error = np.where(m, self._added, self._plain).mean(axis=1)
+            error = error[restore]
             if self._variance is not None:
                 if self._test_variance > 0:
                     primary[index] = 1 - error / self._test_variance
                 loss[index] = error / self._variance
             else:
                 if self._auc:
-                    primary[index] = np.mean([p.auc(m) for p in self._auc], axis=0)
+                    if pool is not None and len(self._auc) >= 4 and m.size >= 100_000:
+                        # Ordered results preserve the serial class-reduction order.
+                        values = list(pool.map(lambda p, chunk=m: p.auc(chunk), self._auc))
+                    else:
+                        values = [p.auc(m) for p in self._auc]
+                    # Preserve the original batch shape before reducing classes.
+                    # NumPy can sum a single column in a different order.
+                    primary[index] = np.mean([v[restore] for v in values], axis=0)
                 loss[index] = error
         return primary.reshape(shape), loss.reshape(shape)

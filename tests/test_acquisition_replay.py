@@ -113,6 +113,24 @@ def test_invalid_request_policy_inputs_fail_closed():
         next(plan.random(draws=0))
 
 
+def test_parallel_multiclass_rank_pairs_preserve_serial_scores_and_masks():
+    from concurrent.futures import ThreadPoolExecutor
+
+    y = np.arange(2037) % 8
+    rng = np.random.default_rng(42)
+    p = rng.integers(1, 5, (2, len(y), 8)).astype(float)
+    a, b = p / p.sum(axis=2, keepdims=True)
+    masks = rng.random((20, 7, len(y))) < 0.5
+    original = masks.copy()
+    scorer = FoldScorer(y, a, b)
+    reference = scorer.score(masks)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        scores = scorer.score(masks[:, 1:-1], pool=pool)
+    for left, right in zip(reference, scores):
+        np.testing.assert_array_equal(left[:, 1:-1], right)
+    np.testing.assert_array_equal(masks, original)
+
+
 @pytest.mark.parametrize(("k", "positive"), [(2, 0), (2, 1), (3, 1)])
 def test_mixed_fold_auc_matches_sklearn_exhaustive_ties_and_probability_zeros(k, positive):
     y = np.arange(6) % k
@@ -146,6 +164,25 @@ def test_mixed_fold_regression_scaled_loss_and_r2_use_different_variances():
         assert loss == pytest.approx(np.mean((y - mixed) ** 2) / 7)
     np.testing.assert_allclose(scorer.row_gain, ((y - a) ** 2 - (y - b) ** 2) / 7)
     assert scorer.uncertainty is None
+
+
+def test_common_budget_endpoints_preserve_full_batch_multiclass_rounding():
+    from concurrent.futures import ThreadPoolExecutor
+
+    # More than one internal batch and a final partial draw. Include cache hits.
+    rng = np.random.default_rng(42)
+    y = np.arange(6001) % 30
+    probs = rng.uniform(size=(2, len(y), 30))
+    a, b = probs / probs.sum(axis=2, keepdims=True)
+    masks = rng.random((29, 7, len(y))) < 0.5
+    masks[:, 0] = masks[0, 0]
+    masks[:, -1] = True
+    scorer = FoldScorer(y, a, b)
+    expected = scorer.score(masks.reshape(-1, len(y)))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        actual = scorer.score(masks, pool=pool)
+    for left, right in zip(expected, actual):
+        np.testing.assert_array_equal(left, right.ravel())
 
 
 def test_constant_targets_have_undefined_headlines_and_valid_losses():
