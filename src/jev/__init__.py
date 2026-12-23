@@ -1,4 +1,4 @@
-"""Byte-frozen, fingerprinted tokenizer sources; the only package left under `src/`.
+"""Byte-frozen, fingerprinted tokenizer sources.
 
 `tokenization.py` and `decision_tokenization.py` must stay byte-for-byte identical while token
 audits use their fingerprints (AGENTS.md), and each hashes its OWN repository path
@@ -7,10 +7,9 @@ audits use their fingerprints (AGENTS.md), and each hashes its OWN repository pa
 
 Their unchanged import statements name modules that moved twice (layout v5 on 3 December 2026,
 layout v6 on 4 December 2026). `FROZEN_IMPORTS` resolves exactly those names, and only for
-these two files; active code imports `decisionlift` directly. The old parent packages
-(`src.cluster`, `src.utils`) are empty shims, not aliases of current packages: importing
-`src.cluster.preflight` binds `preflight` on its parent, and on a current package that would
-shadow a real sub-module (endless recursion, seen once through the storage-policy hook).
+these two files. The empty `src.cluster` shim and the independent checkout tools in
+`src.utils` keep those bindings off the real framework packages. Rebinding
+`preflight` on its real parent used to cause endless recursion in the storage hook.
 """
 
 from __future__ import annotations
@@ -32,7 +31,7 @@ FROZEN_IMPORTS = {
 }
 #: Old parent packages of those names: empty shims, so the import system's parent binding
 #: never lands on a current package.
-FROZEN_PACKAGES = ("src.cluster", "src.utils")
+FROZEN_PACKAGES = ("src.cluster",)
 
 
 class _FrozenImportAlias(importlib.abc.MetaPathFinder, importlib.abc.Loader):

@@ -665,9 +665,8 @@ def _stage_inputs(args) -> int:
 def _stage_hub(args) -> int:
     """Prepare separate, local Dataset and Static Space folders. Never upload."""
     import re
-    import tempfile
 
-    from decisionlift.core.utils.files import atomic_replace
+    from decisionlift.core.utils.files import atomic_replace, staging_directory
     from decisionlift.reporting import site
     from decisionlift.results import distribution, fetch, store, summaries
 
@@ -704,7 +703,7 @@ def _stage_hub(args) -> int:
             raise SystemExit("Specify a repository ID as owner/name")
         hub["dataset"] = args.dataset_id
     out.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=out.parent) as temp:
+    with staging_directory(out.parent) as temp:
         release = Path(temp) / "release"
         workspace = Path(temp) / "expanded" if args.compact else release / "dataset"
         bundle = fetch.stage(suite.name, root, workspace, responses=args.responses)

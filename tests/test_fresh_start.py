@@ -203,7 +203,7 @@ def test_delete_cleans_only_output_and_explicit_archives(
     protected = []
     archives = []
     for root in roots:
-        old_output = root / "3. experiment_0" / "results" / "old_counts.sqlite3"
+        old_output = root / "3. experiment_0" / "results" / "old_counts.txt"
         old_output.parent.mkdir(parents=True)
         old_output.write_bytes(b"old audit")
         archive = root.parent / "archived_output_JEVPFN" / "old-run" / "All Results.md"
@@ -226,7 +226,7 @@ def test_delete_cleans_only_output_and_explicit_archives(
     preview = fresh_start.run(**options)
     assert preview["status"] == "preview"
     assert all(
-        root.joinpath("3. experiment_0/results/old_counts.sqlite3").is_file() for root in roots
+        root.joinpath("3. experiment_0/results/old_counts.txt").is_file() for root in roots
     )
     assert all(p.exists() for p in archives)
     with pytest.raises(ValueError, match="writers"):
@@ -460,3 +460,13 @@ def test_local_delete_preserves_paid_evidence_only_on_apply(isolated_output, mon
     assert seen == [] and evidence.is_file()
     fresh_start.run(local=True, delete=True, apply=True, writers_stopped=True)
     assert seen == ["paid receipt"] and not evidence.exists()
+
+
+@pytest.mark.parametrize("name", ["old_counts.sqlite3", "events.db", "timing.SQLite"])
+def test_full_reset_protects_standalone_stores(tmp_path, name):
+    db = tmp_path / "3. experiment_0" / "results" / name
+    db.parent.mkdir(parents=True)
+    db.write_bytes(b"keep")
+    with pytest.raises(ValueError, match="separate retirement"):
+        fresh_start.validate_reset(tmp_path)
+    assert db.read_bytes() == b"keep"

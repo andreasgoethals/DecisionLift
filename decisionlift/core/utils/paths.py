@@ -389,8 +389,8 @@ def report_index_path(selection: str) -> Path | None:
 
 
 def captions_path() -> Path:
-    """The one captions file: `figures/CAPTIONS.md`."""
-    return figures_dir() / structure.CAPTIONS
+    """The one captions file: `CAPTIONS.md`."""
+    return notebook_outputs_dir() / structure.CAPTIONS
 
 
 def all_results_path() -> Path:

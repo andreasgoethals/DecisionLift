@@ -94,7 +94,7 @@ def runtime_evidence_figure(table):
     ax.scatter(load, y, s=16, facecolors=style.BACKGROUND_COLOR, edgecolors=colors, linewidths=1.0, zorder=3)
     ax.scatter(total, y, s=18, color=colors, zorder=3, linewidths=0)
     ax.set_xlim(0, np.nanmax(total) * 1.12 if np.isfinite(total).any() else 1)
-    ax.set_xlabel("Seconds: loading (○) to full contract (●)", fontsize=7)
+    ax.set_xlabel("Time (seconds)", fontsize=7)
     for panel in axes[1:]:
         layout.light_grid(panel)
         for i, kind in enumerate(table.kind):
@@ -123,14 +123,13 @@ def runtime_evidence_figure(table):
     open_models = table[table.kind.eq("open")]
     passed = int(open_models[[c for c, _ in gates]].eq("observed").all(axis=1).sum())
     return fig, "runtime_evidence", (
-        f"Experiment 0 evidence for {len(providers)} decision models (blue, ordered by peak memory) "
-        "and three frozen encoders (grey), read from "
-        "locally held receipts. (a) Gates: bounded runtime contract on the pinned release, questions "
-        "with known answers, controlled changes to real inputs, exact token counts of every frozen "
-        f"request, and the signed extraction review; {passed} of {len(open_models)} open-weight models "
-        "hold all five. Jev is a hosted model with a separate pilot. (b) Peak allocated GPU memory "
-        "and (c) model loading time (open circle) and complete contract runtime (filled dot) of the "
-        f"latest recorded contract, on one {', '.join(gpus) or 'recorded GPU'}."
+        f"Qualification records for {len(providers)} decision models and {len(table) - len(providers)} "
+        "frozen encoders. (a) Checks cover the pinned runtime, questions with known answers, controlled "
+        "input changes, exact token counts and extraction review. "
+        f"{passed} of {len(open_models)} open-weight models have all five records. "
+        "Jev has separate hosted pilot evidence. (b) Peak allocated memory sets the open-weight row "
+        "order. (c) Open circles show loading time and filled circles show total runtime, including "
+        f"loading, in the latest qualification run on one {', '.join(gpus) or 'recorded GPU'}."
     )
 def _profile(ax, values, position, color):
     q05, q25, q50, q75, q95 = np.nanpercentile(values, [5, 25, 50, 75, 95])

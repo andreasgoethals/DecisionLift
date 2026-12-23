@@ -51,6 +51,18 @@ python -m decisionlift verify --suite decisionlift-v1 --responses results/decisi
 
 The exporter matches the recorded artifact ID and checksums. It refuses to overwrite a changed block. If neither source blocks nor a portable copy are available, the index alone cannot reconstruct probabilities. A changed input, question, model revision or inference setting requires its own compatible response.
 
+### Store a complete model in one file
+
+For a single download, keep the expanded block. If all datasets and both views of a model are available, the same readers accept `artifacts/responses/<component>.zip`. It stores each Parquet file, identity and manifest byte for byte. The release index remains at the suite root. Raw provider logs and checkpoints are separate.
+
+Build one model at a time into a separate directory. For example, with `STAGING` set to an unused, private directory outside the checkout, run
+
+```sh
+python -m decisionlift.results.response_packs results/decisionlift-v1/response-index.json results/decisionlift-v1/artifacts/responses "$STAGING" cloudflare
+```
+
+Repeat for every indexed component before verifying the complete set with `python -m decisionlift verify --suite decisionlift-v1 --responses "$STAGING"`. A retry checks the existing archive against the original. Preserve the previous generation and its recovery copy. Use a separate, inactive release root. Switch new readers to the verified release with writers stopped. Keep the previous root intact until every old reader has finished. Mixing an archive and an expanded copy of the same block in a single directory is ambiguous and fails validation. The download protocol still supports one block at a time.
+
 ## Weights and working stores
 
 The storage adapter resolves the durable root. On VSC, use the project's GPFS PROJECT directory. Every path below is relative to that root.

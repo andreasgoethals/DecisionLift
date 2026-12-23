@@ -148,7 +148,7 @@ STAGES = (
     ("RQ2 · Group B", "B3", "Against label-trained TAR and classifiers", "B/B3"),
     ("RQ2 · Group B", "B4", "Native systems and optional paired gains", "B/B4"),
     ("RQ2 · Group B", "B5", "Amount of labelled training data", "B/B5"),
-    ("RQ2 · Group B", "B6", "When decision features help", "B/B6"),
+    ("RQ2 · Group B", "B6", "When answers help (base analysis)", "B/B6"),
     ("RQ2 · Group B", "12", "Confirmatory family: 12 primary contrasts", "general/4_synthesis"),
 )
 

@@ -6,6 +6,7 @@
   // (decisionlift/, study/, src/jev), so every import reads `from decisionlift.core.utils.paths import
   // ...`. Without this, Pylance cannot resolve any of them in a fresh clone and underlines
   // every import in every file until someone runs `pip install -e .`.
+  "python.defaultInterpreterPath": "${userHome}/Project Work/DecisionLift/.venv",
   "python.analysis.extraPaths": ["."],
   "python.analysis.typeCheckingMode": "basic",
 
@@ -41,16 +42,20 @@
   },
   "search.exclude": {
     "tfm-library": true,
+    "dm-library": true,
+    "vsc-library": true,
     "output": true,
     "output_JEVPFN": true,
     "data": true,
     ".venv": true
   },
-  "python.analysis.exclude": ["tfm-library", "output", "output_JEVPFN", "data"],
+  "python.analysis.exclude": ["dm-library", "vsc-library", "tfm-library", "output", "output_JEVPFN", "data"],
 
   // The submodule is READ-ONLY by rule. This makes the editor enforce what the rule asks,
   // so an accidental edit there is not even possible.
   "files.readonlyInclude": {
+    "dm-library/**": true,
+    "vsc-library/**": true,
     "tfm-library/**": true
   },
 

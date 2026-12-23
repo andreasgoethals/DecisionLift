@@ -103,7 +103,7 @@ def validate_deletion_tree(root):
 def validate_reset(root):
     validate_deletion_tree(root)
     for path in root.rglob("*"):
-        if path.is_file() and protected_output(path.relative_to(root), selective=False):
+        if path.is_file() and protected_output(path.relative_to(root)):
             raise ValueError(f"Protected output requires separate retirement. Archive instead: {path}")
 
 

@@ -1,1 +1,1 @@
-"""Compatibility shim: only the byte-frozen tokenizers remain here (`src.jev`); see decisionlift."""
+"""Frozen tokenizer compatibility and checkout-only development commands."""

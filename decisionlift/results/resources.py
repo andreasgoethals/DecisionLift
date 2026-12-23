@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import tempfile
 from dataclasses import asdict
 from pathlib import Path
@@ -10,7 +11,7 @@ from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 from decisionlift.core.metadata import LoadedDataset, TaskMetadata
 from decisionlift.core.utils.serialization import digest
-from decisionlift.results import artifacts, distribution, response_release
+from decisionlift.results import artifacts, distribution, response_packs, response_release
 
 INDEX = "resources.json"
 FILES = ("features.parquet", "requests.parquet", "identity.json", artifacts.MANIFEST)
@@ -217,13 +218,17 @@ def pack(suite, blocks, root, snapshot, *, selection: distribution.Selection | N
         if selection and (row["component"], row["dataset"], row["representation"]) not in selection.features:
             continue
         dest = root / feature_path(row["component"], row["dataset"], row["representation"])
-        source = artifacts.relative_member(blocks, row["folder"])
         dest.parent.mkdir(parents=True, exist_ok=True)
-        with ZipFile(dest, "x") as archive:
+        with response_packs.source(blocks, row, doc) as base, ZipFile(dest, "x") as archive:
+            source = artifacts.relative_member(base, row["folder"])
             for name in FILES:
-                archive.writestr(ZipInfo(name), artifacts.relative_member(source, name).read_bytes())
+                path = artifacts.relative_member(source, name)
+                info = ZipInfo(name)
+                info.file_size = path.stat().st_size
+                with path.open("rb") as src, archive.open(info, "w") as stream:
+                    shutil.copyfileobj(src, stream, 1 << 20)
         # Verify the packed copy, even if a local response directory changed between checks.
-        with tempfile.TemporaryDirectory(dir=root) as tmp:
+        with tempfile.TemporaryDirectory(prefix="decisionlift-verify-") as tmp:
             _unpack(dest, Path(tmp), doc, row)
     paths = _selected_paths(selection) if selection else _names(doc)
     _write(root / INDEX, {"schema": _PUBLIC_SCHEMA if selection else _SCHEMA,

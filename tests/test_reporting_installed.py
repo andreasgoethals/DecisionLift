@@ -52,3 +52,17 @@ def test_site_links_come_from_metadata_not_a_personal_url(tables, tmp_path):
     index = site.build(tables, tmp_path / "b")
     card = (index.parent / "README.md").read_text(encoding="utf-8")
     assert site.repository_url() is None or site.repository_url() + "/blob/main/LICENSE" in card
+
+def test_csv_excludes_unmeasured_candidates(tables, tmp_path):
+    import pandas as pd
+
+    fixture = dict(tables)
+    for name in ("models", "behaviour"):
+        extra = {"component": "future_candidate", "status": "missing", "kind": "decision"}
+        row = pd.DataFrame([extra], columns=tables[name].columns)
+        fixture[name] = pd.concat([tables[name], row], ignore_index=True)
+    index = site.build(fixture, tmp_path / "csv-site")
+    for filename in ("models.csv", "behaviour.csv"):
+        frame = pd.read_csv(index.parent / "data" / filename)
+        assert not frame.component.eq("future_candidate").any()
+    assert "future_candidate" not in index.read_text(encoding="utf-8")

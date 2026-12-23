@@ -1,6 +1,6 @@
 """Open-Jev 1.1 uses a pinned Qwen base and a calibrated, independent candidate scorer."""
 
-from ._shared import Candidate, Prepared, module, tokenizer
+from ._shared import Candidate, Prepared, module, read, tokenizer, verified_base
 
 
 class OpenJev(Candidate):
@@ -15,18 +15,20 @@ class OpenJev(Candidate):
                     text = tok.apply_chat_template([{"role": "user", "content": prompt}],
                                                    tokenize=False, add_generation_prompt=True,
                                                    enable_thinking=False)
+                    # Match the publisher's batched tokenizer call, including its defaults.
                     sequences.append(tok(text, truncation=False)["input_ids"])
             return Prepared.from_ids(*sequences)
 
         return encode
 
     def runtime(self, weights, folder, torch):
-        from huggingface_hub import snapshot_download
-
+        # DecisionModel.load reopens the base named by the adapter configuration.
+        cfg = self.checkpoint_settings
+        saved = read(weights, "package/checkpoint/model.json")
+        if (saved["model_id"], saved["revision"]) != (cfg["base_model"], cfg["base_model_revision"]):
+            raise ValueError("Open-Jev requests a different base checkpoint")
+        verified_base(cfg)
         api = module(folder / "source/jev", "jev", "serving")
-        # The publisher reopens its named base. Require that exact snapshot in the offline cache.
-        snapshot_download(self.checkpoint_settings["base_model"],
-                          revision=self.checkpoint_settings["base_model_revision"], local_files_only=True)
         return api.load_predictor(checkpoint=weights / "package/checkpoint", device="cuda:0", max_length=4096,
                                   batch_size=1, prefix_cache=False).predict
 

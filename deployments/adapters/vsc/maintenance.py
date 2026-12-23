@@ -17,8 +17,20 @@ def require_idle_vsc(*, allow_current=False):
     failures = storage_policy_failures(cpu_cluster())
     if failures:
         raise ValueError("; ".join(failures))
-    # Check both clusters; unrelated jobs such as CreditPFN do not block maintenance.
+    # This checks our own project jobs only. Shared consumers still require separate clearance.
     checkout = paths.REPO_ROOT.resolve()
+    # A slow federation query can time out even when no jobs are queued.
+    # Discard both listings on timeout. A previous listing could go stale
+    # while the other controller is unreachable. Never retry a write.
+    for attempt in range(2):
+        try:
+            return _check_queues(checkout, allow_current, timeout=30 * (attempt + 1))
+        except subprocess.TimeoutExpired:
+            if attempt:
+                raise
+
+
+def _check_queues(checkout, allow_current, *, timeout):
     active = []
     # --noheader suppresses federation cluster labels too. Query separately so an
     # equal numeric ID on another cluster cannot be mistaken for this allocation.
@@ -26,7 +38,7 @@ def require_idle_vsc(*, allow_current=False):
         listing = subprocess.check_output(
             ["squeue", "--me", "--clusters=" + cluster, "--noheader", "--format=%i|%j|%Z"],
             text=True,
-            timeout=30,
+            timeout=timeout,
         )
         for line in listing.splitlines():
             if not line.strip() or line.startswith("CLUSTER:"):
@@ -46,7 +58,7 @@ def require_idle_vsc(*, allow_current=False):
             work = Path(directory)
             in_project = directory.startswith("/") and (
                 work.resolve().is_relative_to(checkout)
-                or any(part.casefold() in {"decisionlift", "jevpfn"} for part in work.parts)
+                or any(part.casefold() in {"decisionlift", "5. decisionlift", "jevpfn", "5. jevpfn"} for part in work.parts)
             )
             if name.lower().startswith(("jevpfn", "decisionlift-")) or in_project:
                 active.append(cluster + ":" + job)
@@ -92,11 +104,11 @@ def cv_lock_path(path):
     return any(a == "results" and b == "cv_locks" for a, b in zip(path.parts, path.parts[1:]))
 
 
-def protected_output(relative, evidence=(), *, selective=True):
+def protected_output(relative, evidence=()):
     """Preserve signed reviews, reproducibility evidence and irreplaceable stores as a unit."""
     parts, name = relative.parts, relative.name
     if (cv_lock_path(relative) or name in evidence or name.startswith(("accepted_", "frozen_revision"))
-            or (selective and name.endswith(".sqlite3"))
+            or name.lower().endswith((".sqlite3", ".sqlite", ".db"))
             or name.endswith((".lock", ".pending", ".partial", "-journal", "-wal", "-shm"))
             or {"execution_sources", "execution_freezes", ".git", "launches", "accepted"} & set(parts)):
         return True

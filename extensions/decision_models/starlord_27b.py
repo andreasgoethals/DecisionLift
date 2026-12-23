@@ -14,9 +14,12 @@ def _imports(folder):
     root = (folder / "inference").resolve()
     old = sys.path.copy()
     for path in root.rglob("*.py"):
-        existing = sys.modules.get(path.stem)
+        base = root / "vendor" if path.is_relative_to(root / "vendor") else root
+        relative = path.relative_to(base).with_suffix("")
+        name = ".".join(relative.parent.parts if path.name == "__init__.py" else relative.parts)
+        existing = sys.modules.get(name)
         if existing and Path(getattr(existing, "__file__", "") or "").resolve() != path:
-            raise ValueError(f"Starlord needs an isolated environment for {path.stem}")
+            raise ValueError(f"Starlord needs an isolated environment for {name}")
     try:
         sys.path[:0] = [str(root / "vendor"), str(root)]
         yield
@@ -38,15 +41,14 @@ class Starlord(Candidate):
             engine = api.DecisionEngine(str(weights))
 
         def run(request):
-            with _imports(folder):
-                compiled = api.compile_request(request, max_choice_options=512)
-                raw, count = engine.predict_probabilities(**request)
-                values = {}
-                for item in compiled.questions:
-                    calibrated = api.calibrate(item.question_type, raw[item.question_id])
-                    values[item.question_id] = [calibrated[key] for key in item.option_ids]
-                return api.format_response(model=self.model, compiled=compiled, probabilities=values,
-                                           input_tokens=count)
+            compiled = api.compile_request(request, max_choice_options=512)
+            raw, count = engine.predict_probabilities(**request)
+            values = {}
+            for item in compiled.questions:
+                calibrated = api.calibrate(item.question_type, raw[item.question_id])
+                values[item.question_id] = [calibrated[key] for key in item.option_ids]
+            return api.format_response(model=self.model, compiled=compiled, probabilities=values,
+                                       input_tokens=count)
 
         return run
 

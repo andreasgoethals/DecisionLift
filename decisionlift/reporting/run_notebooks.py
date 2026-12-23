@@ -6,7 +6,7 @@
 
     notebooks/<group>/<name>.ipynb                   group: general, A, B (paper/ reserved)
     output/figures/<group>/<name>/*.pdf       written by the notebooks (+ _figures.json)
-    output/figures/CAPTIONS.md                all figure captions
+    output/CAPTIONS.md                all figure captions
     output/All_Results.md                     every notebook's printed summary
     output/[<group>/]<folder>/{logs,manifests,results}/notebook/   _run.json, _report.txt, logs
     output/[<group>/]<exp folder>/manifests/reports.json   pointers into the two documents
@@ -23,14 +23,17 @@ outputs are saved back into its .ipynb, with cell progress printed during execut
 THE RUNNER DOES NOT SAVE FIGURES; each notebook does, through `FigureSaver`, so an interactive
 *Run All* produces exactly the same PDFs. The runner adds parallelism and the two documents.
 
-NOTEBOOKS ARE DISCOVERED, NOT LISTED, then ordered as the registry lists them (CAPTIONS.md
-follows that order; All_Results.md is alphabetical). A notebook the registry does not declare,
-or one outside `notebooks/<group>/`, is refused rather than silently skipped.
+Call run_all() for an automatic CPU and memory budget. Previous runtimes determine launch
+order. Results follow the registry. The two Markdown documents are alphabetical.
+A notebook must be declared in the registry and live under `notebooks/<group>/`.
 """
 
 from __future__ import annotations
 
+import json
+import math
 import os
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -59,7 +62,7 @@ from decisionlift.core.utils.paths import (
     report_index_path,
     reports_dir,
 )
-from decisionlift.core.utils.serialization import write_json
+from decisionlift.core.utils.serialization import file_sha256, write_json
 from decisionlift.reporting.notebook_report import atomic_text
 
 #: Per-cell execution timeout; notebook kernels are shut down after failures.
@@ -69,6 +72,56 @@ DEFAULT_TIMEOUT = 1800
 STDOUT_FILE = "stdout.log"
 
 
+def _available_memory() -> int | None:
+    """Bytes immediately available to the process, including Linux cgroup caps."""
+    import psutil
+
+    free = []
+    with suppress(OSError, NotImplementedError):
+        free.append(int(psutil.virtual_memory().available))
+    if sys.platform.startswith("linux"):
+        for folder, limit, usage in (
+            (Path("/sys/fs/cgroup"), "memory.max", "memory.current"),
+            (Path("/sys/fs/cgroup/memory"), "memory.limit_in_bytes", "memory.usage_in_bytes"),
+        ):
+            with suppress(OSError, ValueError):
+                free.append(max(0, int((folder / limit).read_text()) - int((folder / usage).read_text())))
+    return min(free) if free else None
+
+
+def _memory_workers() -> int:
+    # Each worker runs both nbclient and a kernel. Leave a margin for the host
+    # and shared report writer. This is a scheduling estimate, not an OS limit.
+    available = _available_memory()
+    if available is None:
+        return 1
+    return max(1, (available - (1 << 30)) // (2 << 30))
+
+
+def _previous_seconds(name: str) -> float | None:
+    """A missing or invalid receipt affects queue order only."""
+    try:
+        prior = json.loads((notebook_artifacts(name) / "_run.json").read_text(encoding="utf-8"))
+        if isinstance(prior, dict) and prior.get("ok") is True and prior.get("name") == name:
+            seconds = float(prior["seconds"])
+            if math.isfinite(seconds) and seconds > 0:
+                return seconds
+    except (OSError, KeyError, TypeError, ValueError, OverflowError):
+        pass
+    return None
+
+
+def _schedule(names, workers):
+    if workers == 1 or len(names) <= workers:
+        return names
+    estimates = {name: _previous_seconds(name) for name in names}
+    # Start the longest analyses first. An unseen notebook gets the median
+    # duration and equal estimates retain their relative order.
+    known = [value for value in estimates.values() if value is not None]
+    default = statistics.median(known) if known else 0
+    return tuple(sorted(names, key=lambda name: -(estimates[name] or default)))
+
+
 def worker_count(n_notebooks: int, requested: int | None = None) -> int:
     """Use available CPUs automatically, including affinity and Slurm allocation limits."""
     available = os.cpu_count() or 1
@@ -76,7 +129,12 @@ def worker_count(n_notebooks: int, requested: int | None = None) -> int:
         # Some hosts expose affinity without allowing it to be queried.
         with suppress(OSError):
             available = min(available, len(os.sched_getaffinity(0)))
-    available = min(available, allocated_cpus(default=available))
+    elif os.name == "nt":
+        import psutil
+
+        with suppress(psutil.Error, AttributeError, OSError):
+            available = min(available, len(psutil.Process().cpu_affinity()))
+    available = min(available, allocated_cpus(default=available), _memory_workers())
     if requested is not None and requested < 1:
         raise ValueError("workers must be positive")
     return max(1, min(n_notebooks, available, requested or available))
@@ -141,22 +199,79 @@ def discover(names: tuple[str, ...] | None = None) -> tuple[str, ...]:
 # ---------------------------------------------------------------------------
 
 
+def _unfinished(name: str, reason: str, *, status: str = "FAILED") -> NotebookResult:
+    """Supersede the old receipt even if no kernel or report could be started."""
+    write_json(notebook_artifacts(name) / "_run.json",
+               {"name": name, "ok": False, "status": status, "reason": reason})
+    atomic_text(reports_dir(name), f"{status}: {name}\n{reason}")
+    return NotebookResult(name, False, 0.0, 0, reason)
+
+
+def _output_hashes(name: str) -> dict[str, str | None]:
+    """Bind the executed file, its captured report and the ordered PDF inventory."""
+    manifest = figures_dir(name) / "_figures.json"
+    return {
+        "notebook": file_sha256(notebooks_dir() / f"{name}.ipynb"),
+        "report": file_sha256(reports_dir(name)),
+        "manifest": file_sha256(manifest) if manifest.is_file() else None,
+    }
+
+
+def _current_figures(name: str) -> bool:
+    """Check separately scheduled producers without relying on file timestamps."""
+    from decisionlift.reporting.figures import read_manifest
+
+    receipt = notebook_artifacts(name) / "_run.json"
+    try:
+        before = receipt.read_bytes()
+        run = json.loads(before)
+        if run.get("name") != name or run.get("ok") is not True:
+            return False
+        if run.get("output_sha256") != _output_hashes(name):
+            return False
+        entries = read_manifest(name)
+        if not entries:
+            return False
+        for item in entries:
+            stem = item["stem"]
+            path = figures_dir(name) / f"{stem}.pdf"
+            if (path.parent != figures_dir(name) or path.is_symlink()
+                    or not path.is_file() or file_sha256(path) != item.get("sha256")):
+                return False
+        return before == receipt.read_bytes()
+    except (OSError, KeyError, TypeError, AttributeError, ValueError):
+        return False
+
+
+def _missing_producers() -> list[str]:
+    from decisionlift.core.utils.config import load_yaml
+
+    producers = {row["notebook"] for row in load_yaml("paper_figures")["figures"] if row.get("figures")}
+    return sorted(n for n in producers if n != "general/4_synthesis" and not _current_figures(n))
+
+
 def run_one(
     name: str, timeout: int = DEFAULT_TIMEOUT, scratch: str | None = None
 ) -> NotebookResult:
     """Execute one actual notebook, persist outputs and stream compact progress."""
+    from decisionlift.reporting.figures import read_manifest
+
     started = time.monotonic()
-    name = discover((name,))[0]
+    if name not in {entry.id for entry in layout().notebooks}:
+        name = discover((name,))[0]
     nb_path = notebooks_dir() / f"{name}.ipynb"
     if not nb_path.is_file():
-        return NotebookResult(name, False, 0.0, 0, f"{nb_path} not found")
+        return _unfinished(name, f"{nb_path} not found")
+    if name == "general/4_synthesis" and (missing := _missing_producers()):
+        return _unfinished(name, "Missing or stale figure producers. Rerun " + ", ".join(missing),
+                           status="SKIPPED")
     out_dir = figures_dir(name)
     out_dir.mkdir(parents=True, exist_ok=True)
     log_dir = notebook_artifacts(name, kind="logs")
     log_dir.mkdir(parents=True, exist_ok=True)
     text_path = log_dir / STDOUT_FILE
     stderr_path = log_dir / "stderr.log"
-    atomic_text(reports_dir(name), f"RUNNING: {name}; previous report superseded.")
+    _unfinished(name, "Previous report superseded.", status="RUNNING")
     backup = notebook_artifacts(name, kind="results") / "_previous.ipynb"
     command = [
         sys.executable,
@@ -194,6 +309,11 @@ def run_one(
                 "MKL_NUM_THREADS": "1",
                 "OPENBLAS_NUM_THREADS": "1",
                 "NUMEXPR_NUM_THREADS": "1",
+                "VECLIB_MAXIMUM_THREADS": "1",
+                "BLIS_NUM_THREADS": "1",
+                "POLARS_MAX_THREADS": "1",
+                "ARROW_NUM_THREADS": "1",
+                "RAYON_NUM_THREADS": "1",
             },
         ) as proc,
     ):
@@ -202,7 +322,7 @@ def run_one(
         returncode = proc.wait()
     seconds = time.monotonic() - started
     stderr = stderr_path.read_text(encoding="utf-8")
-    n_figs = len(list(out_dir.glob("*.pdf")))
+    n_figs = len(read_manifest(name)) if not returncode else 0
     tail = "\n".join(stderr.strip().splitlines()[-12:]) if returncode else ""
     if returncode:
         atomic_text(reports_dir(name), f"FAILED: {name}\n{tail}")
@@ -221,6 +341,7 @@ def run_one(
             "full_stderr": str(stderr_path),
             "full_report": str(reports_dir(name)),
             "figures": str(out_dir),
+            "output_sha256": _output_hashes(name) if not returncode else None,
         },
     )
     print(
@@ -249,7 +370,7 @@ def _captured_text(name: str) -> str:
 
 
 def write_captions(notebooks: tuple[str, ...]) -> Path:
-    """ONE CAPTIONS.md for the project, grouped per notebook, in notebook order.
+    """ONE CAPTIONS.md for the project, grouped by notebook ID.
 
     Built from each `_figures.json`, so it regenerates from disk after an interactive run. A
     figure with no caption gets a loud placeholder rather than being skipped — a gap should be
@@ -260,7 +381,7 @@ def write_captions(notebooks: tuple[str, ...]) -> Path:
     lines = [
         "# Figure captions",
         "",
-        "Generated by `python -m decisionlift.reporting.run_notebooks`. Grouped by notebook, figures in",
+        "Generated by `python -m decisionlift.reporting.run_notebooks`. Sorted by notebook ID, figures in",
         "the order that notebook drew them. Caption text is passed to",
         "`FigureSaver.save(..., caption=...)` in the notebook — edits here are overwritten.",
         "",
@@ -271,9 +392,18 @@ def write_captions(notebooks: tuple[str, ...]) -> Path:
         "Keep their declared size in a manuscript so labels retain their intended print size.",
         "",
     ]
-    for name in notebooks:
-        entries = read_manifest(name)
+    for name in sorted(notebooks):
         lines += [f"## {name}", ""]
+        receipt = notebook_artifacts(name) / "_run.json"
+        if receipt.is_file():
+            try:
+                finished = json.loads(receipt.read_text(encoding="utf-8")).get("ok") is True
+            except (AttributeError, ValueError):
+                finished = False
+            if not finished:
+                lines += ["_Latest run incomplete. Previous captions withheld._", ""]
+                continue
+        entries = read_manifest(name)
         if not entries:
             lines += ["_No figures produced._", ""]
             continue
@@ -284,7 +414,9 @@ def write_captions(notebooks: tuple[str, ...]) -> Path:
             lines.append("")
     path = captions_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    atomic_text(path, "\n".join(lines))
+    from decisionlift.reporting.execute_notebook import portable_report
+
+    atomic_text(path, portable_report("\n".join(lines), REPO_ROOT))
     return path
 
 
@@ -302,7 +434,7 @@ def write_all_results(notebooks: tuple[str, ...]) -> Path:
     lines = [
         "# All Results",
         "",
-        "Every notebook's printed summary, verbatim, one block per notebook in alphabetical",
+        "Every notebook's printed summary, with local paths and account names redacted, in alphabetical",
         "order. Each block follows that notebook's own section order.",
         "Generated by `python -m decisionlift.reporting.run_notebooks`.",
         "",
@@ -312,7 +444,9 @@ def write_all_results(notebooks: tuple[str, ...]) -> Path:
         lines += ["---", "", f"## {name}", "", "```", text or "(no output captured)", "```", ""]
     path = all_results_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    atomic_text(path, "\n".join(lines))
+    from decisionlift.reporting.execute_notebook import portable_report
+
+    atomic_text(path, portable_report("\n".join(lines), REPO_ROOT))
     for group in sorted(_experiment_folders(notebooks)):
         members = tuple(name for name in names if notebook_folder(name) == group)
         # No per-folder report copies: each experiment folder (e.g. B/B1) indexes the
@@ -338,38 +472,58 @@ def run_all(
     notebooks: tuple[str, ...] | None = None,
     max_workers: int | None = None,
     timeout: int = DEFAULT_TIMEOUT,
+    rebuild_reports: bool = True,
 ) -> list[NotebookResult]:
-    """Run independent notebooks in parallel, then the figure index and summary documents.
+    """Execute every selected notebook once with its own fresh kernel.
 
-    Rebuilt even when a notebook failed, from whatever the successful ones wrote: a
-    half-updated summary beats a stale one, and the failure is reported separately.
+    Independent work starts longest first. The final synthesis reads the other
+    notebooks' PDFs, so it only runs after they all succeed. The default writes
+    one combined report and one caption index after the workers have stopped.
     """
     names = discover(notebooks)
     if not names:
         return []
-    workers = worker_count(len(names), max_workers)
+    synthesis = "general/4_synthesis"
+    tasks = tuple(n for n in names if n != synthesis)
+    workers = worker_count(len(tasks), max_workers)
+    completed = {}
 
-    results: list[NotebookResult] = []
-    with (
-        tempfile.TemporaryDirectory(prefix="decisionlift-run-") as scratch,
-        ThreadPoolExecutor(max_workers=workers) as pool,
-    ):
-        synthesis = "general/4_synthesis"
-        futures = {pool.submit(run_one, name, timeout, scratch): name for name in names
-                   if name != synthesis}
-        for fut in as_completed(futures):
-            results.append(fut.result())
-        # The synthesis reads the PDFs produced by the other notebooks in this run.
+    def execute(name):
+        try:
+            return run_one(name, timeout, scratch)
+        except Exception as exc:
+            # One failed kernel launch should not discard other completed runs.
+            message = f"{type(exc).__name__}: {exc}"
+            return _unfinished(name, message)
+
+    with tempfile.TemporaryDirectory(prefix="decisionlift-run-") as scratch:
+        order = _schedule(tasks, workers)
+        if workers == 1:
+            for name in order:
+                completed[name] = execute(name)
+        else:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                futures = {pool.submit(execute, name): name for name in order}
+                for future in as_completed(futures):
+                    completed[futures[future]] = future.result()
         if synthesis in names:
-            results.append(run_one(synthesis, timeout, scratch))
+            failed = [n for n in tasks if not completed[n].ok]
+            if failed:
+                reason = "Skipped because these notebooks failed: " + ", ".join(failed)
+                completed[synthesis] = _unfinished(synthesis, reason, status="SKIPPED")
+            else:
+                completed[synthesis] = execute(synthesis)
 
+    if rebuild_reports:
+        _summaries(tuple(dict.fromkeys((*discover(), *names))))
+    return [completed[name] for name in names]
+
+
+def _summaries(names):
     from decisionlift.core.utils.locking import file_lock
 
     with file_lock(notebook_outputs_dir() / ".reports.lock"):
-        all_names = tuple(dict.fromkeys((*discover(), *names)))
-        write_captions(all_names)
-        write_all_results(all_names)
-    return sorted(results, key=lambda r: names.index(r.name))
+        return write_captions(names), write_all_results(names)
 
 
 def summarise(results: list[NotebookResult]) -> str:
@@ -412,12 +566,17 @@ def main(argv: list[str] | None = None) -> int:
         "--workers",
         type=int,
         default=None,
-        help="optional cap; defaults to available CPUs/notebooks",
+        help="cap the automatic CPU, memory and notebook worker limit",
     )
     parser.add_argument(
         "--timeout", type=int, default=DEFAULT_TIMEOUT, help="timeout in seconds per notebook cell"
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--defer-summaries", action="store_true",
+        help="delay combined reports until one final --summaries-only pass",
+    )
+    mode.add_argument(
         "--summaries-only",
         action="store_true",
         help="rebuild both documents from disk, run nothing",
@@ -430,20 +589,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.summaries_only:
-        from decisionlift.core.utils.locking import file_lock
-
-        print(f"Rebuilding summaries from disk for: {', '.join(names)}")
-        all_names = tuple(dict.fromkeys((*discover(), *names)))
-        with file_lock(notebook_outputs_dir() / ".reports.lock"):
-            print(f"  captions  -> {write_captions(all_names)}")
-            print(f"  summaries -> {write_all_results(all_names)}")
+        captions, reports = _summaries(tuple(dict.fromkeys((*discover(), *names))))
+        print(f"  captions  -> {captions}")
+        print(f"  summaries -> {reports}")
         return 0
 
     print(
         f"Running {len(names)} notebook(s) with {worker_count(len(names), args.workers)} parallel processes: {', '.join(names)}",
         flush=True,
     )
-    results = run_all(names, max_workers=args.workers, timeout=args.timeout)
+    results = run_all(names, max_workers=args.workers, timeout=args.timeout, rebuild_reports=not args.defer_summaries)
     print(summarise(results))
     return 0 if all(r.ok for r in results) else 1
 

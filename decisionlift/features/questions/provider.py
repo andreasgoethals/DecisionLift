@@ -199,6 +199,8 @@ def semantic_question(question: dict) -> dict:
         choices = question["allowed_answers"]
         if not 2 <= len(choices) <= 255:
             raise ValueError("The documented Choice limit is 2–255 options.")
+        if len({canonical_json(value) for value in choices}) != len(choices):
+            raise ValueError("Duplicate class in decision request")
         descriptions = question.get("answer_descriptions")
         if descriptions is not None and (
             len(descriptions) != len(choices)
@@ -271,19 +273,19 @@ def response_features(request: IntendedRequest, response: dict) -> dict[str, flo
             "model": settings["model"],
             "questions": {QUESTION_ID: semantic_question(payload["question"])},
         }
-    if response.get("model") != wire["model"]:
+    if not isinstance(response, dict) or response.get("model") != wire["model"]:
         raise ValueError("Response model differs from the pinned request model.")
-    if set(response.get("answers", {})) != {QUESTION_ID}:
+    if not isinstance(response.get("answers"), dict) or set(response["answers"]) != {QUESTION_ID}:
         raise ValueError("Response must contain exactly the requested semantic answer.")
     answer = response["answers"][QUESTION_ID]
     question = wire["questions"][QUESTION_ID]
-    if answer.get("type") != question["type"]:
+    if not isinstance(answer, dict) or answer.get("type") != question["type"]:
         raise ValueError("Response type does not match the request.")
     if answer["type"] == "noul":
         return {"p_positive": _number(answer.get("noul"), 0, 1)}
     keys = list(question["criteria"]) if answer["type"] == "choice" else [str(i) for i in range(9)]
     probabilities = answer.get("probabilities", {})
-    if set(probabilities) != set(keys):
+    if not isinstance(probabilities, dict) or set(probabilities) != set(keys):
         raise ValueError("Response probability keys do not match the complete answer space.")
     raw_values = [_number(probabilities[k], 0, 1) for k in keys]
     values, _ = probability_distribution(raw_values, provider)

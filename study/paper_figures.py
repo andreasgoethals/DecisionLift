@@ -7,13 +7,14 @@ figure files already exist under ``output/figures/<notebook ID>/`` (pending othe
 
 from __future__ import annotations
 
+import json
 import re
 from fnmatch import fnmatch
 from pathlib import Path
 
 import pandas as pd
 
-from decisionlift.api import structure
+from decisionlift.api import file_sha256, structure
 
 SCHEMA = "jevpfn.paper_figures.v1"
 CONFIG = "paper_figures"
@@ -58,7 +59,15 @@ def saved_stems(folder: Path) -> list[str]:
     """Saved figure stems in one notebook's figure folder (``NN_<stem>.pdf``)."""
     if not folder.is_dir():
         return []
-    return sorted(m["stem"] for p in folder.glob("*.pdf") if (m := _SAVED.match(p.name)))
+    manifest = folder / "_figures.json"
+    listed = None
+    if manifest.is_file():
+        listed = {row["stem"]: row.get("sha256") for row in json.loads(manifest.read_bytes())}
+    return sorted(
+        m["stem"] for p in folder.glob("*.pdf")
+        if not p.is_symlink() and (m := _SAVED.match(p.name))
+        and (listed is None or (p.stem in listed and listed[p.stem] in (None, file_sha256(p))))
+    )
 
 
 def resolve(raw: dict | None = None, *, figures_root: Path | None = None) -> pd.DataFrame:

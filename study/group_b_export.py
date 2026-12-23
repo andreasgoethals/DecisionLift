@@ -413,7 +413,7 @@ def _b6_analysis(gains, roster, cfg, fixed, meaning_status):
         associations=group_b.dataset_associations(contrasts, properties, primary=mod["primary"],
                                                   primary_contrast=primary, n_boot=mod["n_boot"], **stats),
         model_usefulness=usefulness,
-        model_relations=group_b.model_relations(usefulness, diagnostics, decision_gains=gains,
+        model_relations=group_b.model_relations(usefulness, diagnostics, decision_gains=gains, datasets=properties,
                                                 dataset_diagnostics=per_dataset, n_boot=mod["n_boot"], **stats),
         dataset_model_associations=group_b.dataset_model_associations(
             gains, per_dataset, diagnostics=cfg["dataset_model"]["diagnostics"], roster=roster,

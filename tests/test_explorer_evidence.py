@@ -5,6 +5,17 @@ import pytest
 from decisionlift.reporting import benchmark, site
 
 
+def test_chart_names_match_the_source_revision():
+    from decisionlift.core.registry import discover
+
+    key = "REG_TEXT_BABIES_PRICES"
+    revision = discover("datasets")[key].meta.revision
+    row = {"id": key, "revision": revision, "name": "Author's display name"}
+    assert benchmark._dataset_names({"datasets": [row]})[key] == "Baby Products"
+    row["revision"] = "older"
+    assert benchmark._dataset_names({"datasets": [row]})[key] == row["name"]
+
+
 def test_additive_panel_tracks_paired_score_differences_and_fixed_reference():
     models = pd.DataFrame([{"component": name, "kind": "decision", "revision": name*40} for name in "abc"])
     sources = {"datasets": [{"id": "test"}], "headline": {"strong_predictors": ["p"]},

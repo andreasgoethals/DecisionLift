@@ -86,7 +86,7 @@ def test_figures_dir_is_per_notebook() -> None:
     data = figures / "general" / "1_data_and_questions"
     assert paths.figures_dir("general/1_data_and_questions") == data
     assert paths.figures_dir("some_notebook") == data / "some_notebook"
-    assert paths.captions_path() == figures / "CAPTIONS.md"
+    assert paths.captions_path() == root / "CAPTIONS.md"
     assert paths.all_results_path() == root / "All_Results.md"
     assert paths.archive_dir() == root.parent / "archive"
     assert paths.figures_dir(phase="B1") == figures / "B" / "B1"

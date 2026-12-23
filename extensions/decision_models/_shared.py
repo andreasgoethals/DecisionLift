@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import importlib.metadata
 import json
+import operator
 import os
 import sys
 import tempfile
@@ -51,16 +52,39 @@ def _lock(name):
     return _PINS[name]["sha256"]
 
 
+def verified_base(settings):
+    """Check the separately staged, offline base, including every immutable shard."""
+    from huggingface_hub import snapshot_download
+
+    from decisionlift.features.extraction.checkpoint_hashes import hashes
+
+    name, revision = settings["base_model"], settings["base_model_revision"]
+    bundle = json.loads(Path(__file__).with_name("_base.json").read_bytes())[revision]
+    if bundle["model"] != name or digest(bundle) != settings["base_manifest"]:
+        raise ValueError("The base model differs from its manifest")
+    folder = Path(snapshot_download(name, revision=revision, local_files_only=True))
+    expected = bundle["sha256"]
+    found = hashes(folder)
+    # Tokenizers also discover optional files (e.g. added_tokens.json). Limit
+    # the snapshot to the verified runtime assets and inert publisher notices.
+    if {k: v for k, v in found.items() if k not in {"README.md", "LICENSE", ".gitattributes"}} != expected:
+        raise ValueError("Incomplete or modified base checkpoint")
+    return folder
+
+
 def _check(folder, name):
+    root = folder.resolve(strict=True)
     for relative, expected in _lock(name).items():
         file = folder / relative
-        if not file.is_file() or file.is_symlink() or file_sha256(file) != expected:
+        if not file.is_file() or file.resolve() != root / relative or file_sha256(file) != expected:
             raise ValueError(f"{name}: missing or modified source asset {relative}")
-    # Prevent a stray __init__.py, module or compiled extension overriding a pinned module.
+    # Tokenizers can silently pick up an unlisted template, added vocabulary
+    # or cached code. These folders are staged exclusively from the source lock.
     for file in folder.rglob("*"):
-        if (file.suffix.lower() in {".py", ".so", ".pyd"} and
-                file.relative_to(folder).as_posix() not in _lock(name)):
-            raise ValueError(f"{name}: unexpected module in the tokenizer snapshot")
+        if file.is_symlink() or getattr(file, "is_junction", lambda: False)():
+            raise ValueError(f"{name}: linked path in the tokenizer snapshot")
+        if file.is_file() and file.relative_to(folder).as_posix() not in _lock(name):
+            raise ValueError(f"{name}: unexpected file in the tokenizer snapshot: {file.name}")
 
 
 def _fetch(path, url, expected):
@@ -94,7 +118,17 @@ class Prepared:
 
     @classmethod
     def from_ids(cls, *sequences, shared_count=None):
-        rows = tuple(tuple(int(x) for x in ids) for ids in sequences)
+        # numpy and tensor scalars may be integral. Converting strings, floats
+        # or truth values with int() would hash a different sequence silently.
+        def token(value):
+            if isinstance(value, bool):
+                raise ValueError("Invalid native token id")
+            try:
+                return operator.index(value)
+            except TypeError as exc:
+                raise ValueError("Invalid native token id") from exc
+
+        rows = tuple(tuple(token(x) for x in ids) for ids in sequences)
         total = sum(map(len, rows))
         count = total if shared_count is None else shared_count
         if (not rows or any(not row for row in rows) or type(count) is not int
@@ -138,18 +172,26 @@ class Candidate(DecisionPlugin):
     """One interface for a checked source bundle, native input audit and weight-backed inference."""
 
     @classmethod
-    def pinned(cls, name, limit, **settings):
+    def pinned(cls, name, limit, *, probability_decimals=None, **settings):
         locked = _PINS[name]
         pins = {k: v for k, v in locked.items() if k != "sha256"}
+        if "base_model_revision" in pins:
+            base = json.loads(Path(__file__).with_name("_base.json").read_bytes())[pins["base_model_revision"]]
+            pins["base_manifest"] = digest(base)
         pins.update(context_tokens=limit, reference="https://huggingface.co/" + locked["model"]
                     + "/tree/" + locked["revision"], **settings)
         return cls(name=name, model=pins["model"], revision=pins["revision"], provider=name,
-                   family="local_candidate", order=1000 + list(_PINS).index(name),
+                   family="local_candidate", probability_decimals=probability_decimals, order=1000 + list(_PINS).index(name),
                    resources=Resources(gpu="cuda", cpus=14, max_batch=1), checkpoint_settings=pins)
 
     @cached_property
     def implementation(self):
-        return digest([file_sha256(Path(x)) for x in (__file__, sys.modules[type(self).__module__].__file__)])
+        modules = [__file__, sys.modules[type(self).__module__].__file__]
+        # Include the per-release declaration when two checkpoints share a runtime.
+        declaration = Path(__file__).with_name(self.name + ".py")
+        if declaration != Path(modules[1]):
+            modules.append(declaration)
+        return digest([file_sha256(Path(x)) for x in modules])
 
     def preview(self, request):
         return {"transport": "self_hosted_publisher_forward",
@@ -196,6 +238,10 @@ class Candidate(DecisionPlugin):
             raise ValueError("Incompatible checkpoint, adapter or counter")
         _check(counter.folder, self.name)
         folder = Path(folder)
+        for entry in folder.rglob("*"):
+            if (entry.suffix.lower() in {".py", ".so", ".pyd", ".pyc"}
+                    and entry.relative_to(folder).as_posix() not in self.required_tokenizer_files):
+                raise ValueError(f"{self.name}: unexpected module in the checkpoint")
         for file in self.required_tokenizer_files:
             if file_sha256(folder / file) != _lock(self.name)[file]:
                 raise ValueError(f"Checkpoint differs from the tokenizer audit for {file}")
@@ -210,9 +256,10 @@ class Candidate(DecisionPlugin):
         if question != semantic_question(payload["question"]):
             raise ValueError("Question differs from audited request")
         raw = client.model({"state": payload["state"], "questions": {QUESTION_ID: question}})
-        if not isinstance(raw, dict) or set(raw.get("answers", {})) != {QUESTION_ID}:
+        if (not isinstance(raw, dict) or not isinstance(raw.get("answers"), dict)
+                or set(raw["answers"]) != {QUESTION_ID} or not isinstance(raw["answers"][QUESTION_ID], dict)):
             raise ValueError("Expected one answer for the requested question")
-        n = raw.get("usage", {}).get("input_tokens")
+        n = raw["usage"].get("input_tokens") if isinstance(raw.get("usage"), dict) else None
         if type(n) is not int or n <= 0 or raw["usage"].get("usage_estimated"):
             raise ValueError("Publisher did not report measured input tokens")
         return raw

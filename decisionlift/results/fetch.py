@@ -247,13 +247,43 @@ def install(bundle: Path, suite: str, root: Path, *, force: bool = False, member
         return _install_locked(bundle, suite, root, force, members)
 
 
+def _check_features(target, folders, *, new_index=False):
+    """Verify installed blocks, including no-op retries, before committing summaries."""
+    from decisionlift.results import response_packs, response_release
+
+    blocks = target / "artifacts" / "responses"
+    packs = {p.stem for p in blocks.glob("*.zip")} if new_index else set()
+    unseen = set(folders)
+    if new_index:
+        # A records-only update can also strand a previous selective download.
+        unseen.update(p.relative_to(blocks).as_posix() for p in blocks.glob("*/*/*__*") if p.is_dir())
+    if not unseen and not packs:
+        return
+    index = target / "response-index.json"
+    doc = response_release._index(index)
+    if doc["suite"] != target.name:
+        raise ValueError("Feature release suite mismatch")
+    if packs:
+        # A forced records-only upgrade must not invalidate an installed archive.
+        response_release.verify_response_release(index, blocks, components=packs)
+    for row in doc["artifacts"]:
+        if row["folder"] in unseen:
+            unseen.remove(row["folder"])
+            if row["component"] not in packs:
+                with response_packs.source(blocks, row, doc) as source:
+                    response_release._verified_block(doc["suite"], source, row, doc.get("dataset_sha256"))
+    if unseen:
+        raise ValueError(f"Unindexed feature block: {min(unseen)}")
+
+
 def _install_locked(bundle, suite, root, force, members):
-    from decisionlift.core.utils.files import atomic_output, staging_directory
+    from decisionlift.core.utils.files import staging_directory
     from decisionlift.results import summaries
     from decisionlift.results.artifacts import relative_member, sha256_file
 
     target = relative_member(root, suite)
     moves, destinations = [], set()
+    folders = set()
     files = sorted(p for p in bundle.rglob("*") if p.is_file()) if members is None else list(members)
     for path in files:
         relative = path.relative_to(bundle)
@@ -262,6 +292,13 @@ def _install_locked(bundle, suite, root, force, members):
         if destination in destinations:
             raise ValueError(f"Duplicate install destination {name}")
         destinations.add(destination)
+        if name.parts[:2] == ("artifacts", "responses"):
+            from decisionlift.results import response_packs
+
+            blocks = target / "artifacts" / "responses"
+            folders.add(Path(*name.parts[2:-1]).as_posix())
+            if response_packs.contains_identical(blocks, Path(*name.parts[2:]), path):
+                continue
         if destination.is_file():
             if sha256_file(destination) == sha256_file(path):
                 continue
@@ -273,6 +310,7 @@ def _install_locked(bundle, suite, root, force, members):
     tables = target / "summaries"
     payload = [(src, dst) for src, dst in moves if dst.parent != tables]
     if not moves:
+        _check_features(target, folders)
         return len(files)
     from decisionlift.core.utils.files import ReplacementBlocked, atomic_replace
 
@@ -290,9 +328,15 @@ def _install_locked(bundle, suite, root, force, members):
                 old = stage / str(i)
                 if destination.is_file():
                     shutil.copyfile(destination, old)
-                with atomic_output(destination) as temporary:
-                    shutil.copyfile(path, temporary)
+                # Never leave .pending files in a strict four-member block.
+                destination.parent.mkdir(exist_ok=True, parents=True)
+                temporary = stage / f"{i}.pending"
+                shutil.copyfile(path, temporary)
+                atomic_replace(temporary, destination)
                 changed.append((destination, old))
+            _check_features(target, folders, new_index=any(
+                dst == target / "response-index.json" for _, dst in payload
+            ))
             if len(payload) != len(moves):
                 tables.mkdir(parents=True, exist_ok=True)
                 summaries.publish_tables(reports, tables)
@@ -379,9 +423,13 @@ def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False, respons
             from decisionlift.results.response_release import verify_response_release
 
             verify_response_release(index, blocks)
-            for entry in json.loads(index.read_text(encoding="utf-8"))["artifacts"]:
+            from decisionlift.results import response_packs
+
+            doc = json.loads(index.read_text(encoding="utf-8"))
+            for entry in doc["artifacts"]:
                 folder = entry["folder"]
-                shutil.copytree(relative_member(blocks, folder), bundle / BUNDLE_ARTIFACTS / "responses" / folder)
+                with response_packs.source(blocks, entry, doc) as source:
+                    shutil.copytree(relative_member(source, folder), bundle / BUNDLE_ARTIFACTS / "responses" / folder)
     return bundle
 
 

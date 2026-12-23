@@ -174,3 +174,17 @@ def test_linked_figure_folders_are_never_cleared(isolated_output, monkeypatch, l
     with pytest.raises(ValueError, match="Linked figure output"):
         figures.FigureSaver("nb")
     assert victim.read_bytes() == b"%PDF"
+
+
+def test_retire_only_unchanged_owned_pdfs(isolated_output, fig):
+    saver = figures.FigureSaver("nb")
+    changed = saver(fig, "plot", "The first plot.")
+    untouched = saver(fig, "again", "The second plot.")
+    other = saver.folder / "03_unlisted.pdf"
+    other.write_bytes(b"unknown")
+    changed.write_bytes(b"edited")
+    fresh = figures.FigureSaver("nb")
+    assert not untouched.exists() and other.read_bytes() == b"unknown"
+    with pytest.raises(FileExistsError):
+        fresh(fig, "plot", "A later plot.")
+    assert changed.read_bytes() == b"edited"

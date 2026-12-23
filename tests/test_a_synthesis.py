@@ -104,3 +104,17 @@ def test_synthesis_figures_render(inputs, measures):
         assert width == style.WIDTH_FULL and height <= style.MAX_HEIGHT + 1e-9
         assert caption and "significant" not in caption.lower()
         plt.close(fig)
+
+
+def test_partial_results_remain_visible_but_unranked(inputs):
+    a1, values, properties = inputs
+    subset = values[values.metric.eq("classification_auc")]
+    provider = subset.provider.iloc[0]
+    observed = subset[subset.provider.eq(provider)]
+    reduced = values.drop(observed.index[0])
+    out = a_synthesis.model_measures(reduced, a1["quality"], pd.DataFrame(), pd.DataFrame(), properties)
+    row = out.set_index("provider").loc[provider]
+    assert row.n_classification_auc == len(observed) - 1
+    assert np.isnan(row.classification_auc)
+    if len(observed) > 1:
+        assert np.isfinite(row.observed_classification_auc)

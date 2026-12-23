@@ -453,7 +453,23 @@ def matched_text_gains(summaries: dict) -> pd.DataFrame:
     return pairs.groupby(level=["dataset", "metric"])[["B2", "B3"]].mean().reset_index()
 
 
-def text_gain_figure(gains: pd.DataFrame):
+def _dataset_names(sources):
+    """Use the study's short names only for the matching catalogue revision."""
+    from decisionlift.core.registry import discover
+
+    plugins = discover("datasets")
+    names = {}
+    for row in sources.get("datasets", []):
+        key = row["id"]
+        plugin = plugins.get(key)
+        name = row.get("name") or key
+        if plugin and plugin.meta.revision == row.get("revision"):
+            name = (getattr(plugin, "catalog_entry", None) or {}).get("name") or name
+        names[key] = name
+    return names
+
+
+def text_gain_figure(gains: pd.DataFrame, *, labels: dict | None = None):
     """Show the residual signal above each embedding without pooling outcome scales."""
     import matplotlib.pyplot as plt
     from matplotlib.ticker import MaxNLocator
@@ -466,9 +482,7 @@ def text_gain_figure(gains: pd.DataFrame):
         style.MAX_HEIGHT, .8 + .44 * len(groups) + .17 * len(gains))))
     for ax, (title, part) in zip(axes[:, 0], groups):
         positions = np.arange(len(part))
-        names = [name.split("_TEXT_")[-1].replace("_", " ").title().replace("Us Accidents", "US Accidents")
-                 .replace("Scimagojr", "SCImago")
-                 for name in part.dataset]
+        names = [fill((labels or {}).get(name, name), width=26) for name in part.dataset]
         ax.grid(axis="y", visible=False)
         ax.axvline(0, color=style.MEDIAN_COLOR, lw=.8)
         ax.plot([part.B2, part.B3], [positions - .12, positions + .12], color=style.MISSING_COLOR, lw=1.2)
@@ -595,7 +609,7 @@ def figures(summaries: dict, section=None):
     if section in (None, "gain"):
         gains = matched_text_gains(summaries)
         if not gains.empty:
-            yield text_gain_figure(gains)
+            yield text_gain_figure(gains, labels=_dataset_names(summaries["_sources"]))
     if section in (None, "association") and have["utility"] and have["axes"] and "site_per_dataset" in summaries:
         associations = matched_associations(summaries)
         if not associations.empty:

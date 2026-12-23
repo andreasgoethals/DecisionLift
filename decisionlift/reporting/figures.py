@@ -2,7 +2,7 @@
 figure, cleared before drawing.
 
     output/figures/<notebook>/01_<name>.pdf   the figure — vector, for the paper
-    output/figures/<notebook>/_figures.json   ordered captions (-> figures/CAPTIONS.md)
+    output/figures/<notebook>/_figures.json   ordered captions (-> CAPTIONS.md)
 
 PDF ONLY. Figures use A4 dimensions from `decisionlift/reporting/style.py`; dense audits are split
 across panels rather than shrinking labels below the print-size minimum.
@@ -13,9 +13,8 @@ THE NOTEBOOK SAVES ITS OWN FIGURES, not the runner: a runner that captures them 
 behalf only works inside the runner, so *Run All* in Jupyter — where figures are actually iterated
 on — produces nothing, and the two paths silently disagree.
 
-THE FOLDER IS CLEARED ON CONSTRUCTION, before anything is drawn, and only ever this notebook's
-own: a stale PDF beside a fresh one is how a paper ends up with a figure that no longer matches
-the code that made it.
+Only PDFs with matching hashes in this notebook's previous manifest can be retired.
+Legacy, changed and unrecognised files are preserved, even on a name collision.
 
 THE NUMBERED PREFIX makes alphabetical order equal drawing order, so `CAPTIONS.md` is rebuildable
 from disk without re-executing anything.
@@ -24,22 +23,19 @@ from disk without re-executing anything.
 from __future__ import annotations
 
 import json
+import re
+from io import BytesIO
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 
 from decisionlift.core.utils.paths import figures_dir, notebook_outputs_dir
+from decisionlift.core.utils.serialization import file_sha256
 from decisionlift.reporting.notebook_report import atomic_text, record_figure
 
 #: Vector already, but heatmaps and scatter clouds inside a PDF rasterise, so it still needs a
 #: print DPI.
 DPI = 300
-
-#: The only things ever deleted from a notebook's folder. Anything else a person put there
-#: survives: a cleaner that removes what it does not recognise eventually removes something
-#: irreplaceable.
-#: `CAPTIONS.md` belongs to the runner (rebuilt from the manifests), not here.
-_OWNED = ("*.pdf", "_figures.json", "_stdout.txt", "_failure.txt")
 
 MANIFEST = "_figures.json"
 
@@ -50,40 +46,59 @@ def manifest_path(notebook: str) -> Path:
 
 def read_manifest(notebook: str) -> list[dict]:
     """What this notebook drew last time it ran, in order. `[]` if it never has."""
-    path = manifest_path(notebook)
-    if not path.is_file():
+    return _entries(manifest_path(notebook))
+
+
+def _entries(path: Path) -> list[dict]:
+    if path.is_symlink() or not path.is_file():
         return []
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
+        rows = json.loads(path.read_text(encoding="utf-8"))
+        return rows if isinstance(rows, list) and all(isinstance(row, dict) for row in rows) else []
+    except (UnicodeError, json.JSONDecodeError):
         # A run killed mid-write leaves truncated JSON. That is a missing manifest, not a crash:
         # the figures are still on disk and the next run rewrites it.
         return []
 
 
-def clear(notebook: str) -> int:
-    """Delete this notebook's own figures and manifest; returns how many went.
+def _owned(folder: Path) -> dict[Path, str]:
+    return {
+        folder / f"{stem}.pdf": row["sha256"]
+        for row in _entries(folder / MANIFEST)
+        if isinstance(stem := row.get("stem"), str) and re.fullmatch(r"\d{2,}_[\w-]+", stem)
+        and isinstance(row.get("sha256"), str)
+    }
 
-    Scoped to one folder, to the patterns above, and non-recursive, so it cannot reach a sibling
-    notebook's figures.
-    """
+
+def _unchanged(path: Path, sha: str | None) -> bool:
+    return bool(sha) and not path.is_symlink() and path.is_file() and file_sha256(path) == sha
+
+
+def clear(notebook: str) -> int:
+    """Retire only this notebook's unchanged generated figures and its manifest."""
     folder = _safe_folder(notebook)
     if not folder.is_dir():
         return 0
     removed = 0
-    for pattern in _OWNED:
-        for path in folder.glob(pattern):
-            if path.is_file():
-                path.unlink()
-                removed += 1
+    for path, digest in _owned(folder).items():
+        if _unchanged(path, digest):
+            path.unlink()
+            removed += 1
+    manifest = folder / MANIFEST
+    if not manifest.is_symlink() and manifest.is_file():
+        manifest.unlink()
+        removed += 1
     return removed
 
 
 def _save_pdf(fig: plt.Figure, path: Path) -> None:
     # Matplotlib restores a missing layout engine from rcParams after saving. Keep a
     # hand-positioned diagram manual for the subsequent inline display as well.
-    with plt.rc_context({"figure.constrained_layout.use": False, "figure.autolayout": False}):
-        fig.savefig(path, format="pdf", dpi=DPI)
+    with BytesIO() as data:
+        with plt.rc_context({"figure.constrained_layout.use": False, "figure.autolayout": False}):
+            fig.savefig(data, format="pdf", dpi=DPI)
+        with path.open("xb") as stream:
+            stream.write(data.getbuffer())
 
 
 class FigureSaver:
@@ -138,7 +153,7 @@ class FigureSaver:
         _guard(path, self.folder)
         _save_pdf(fig, path)
         self.entries.append(
-            {"index": index, "stem": stem, "name": name, "caption": caption.strip()}
+            {"index": index, "stem": stem, "name": name, "caption": caption.strip(), "sha256": file_sha256(path)}
         )
         # Rewritten after every figure, so a notebook that dies halfway still has a manifest
         # describing the figures it did produce.
@@ -165,8 +180,7 @@ class DirectorySaver:
     """`FigureSaver` for an explicit folder outside the study layout (e.g. an installed wheel).
 
     Writes the same `<NN>_<name>.pdf` files and `_figures.json` captions. It never clears the
-    folder: a caller-chosen directory may hold files this saver did not write, so a re-run
-    overwrites figures of the same number and name and leaves everything else alone.
+    folder. A rerun may replace only unchanged, previously generated files of the same name.
     """
 
     def __init__(self, folder: Path) -> None:
@@ -174,6 +188,7 @@ class DirectorySaver:
         if self.folder.is_symlink():
             raise ValueError(f"Linked figure output folder is not allowed: {self.folder}")
         self.folder.mkdir(parents=True, exist_ok=True)
+        self.previous = _owned(self.folder)
         self.entries: list[dict] = []
 
     def __call__(self, fig: plt.Figure, name: str, caption: str = "", **kwargs) -> Path:
@@ -186,8 +201,12 @@ class DirectorySaver:
         stem = f"{index:02d}_{_slug(name)}"
         path = self.folder / f"{stem}.pdf"
         _guard(path, self.folder)
+        if _unchanged(path, self.previous.get(path)):
+            path.unlink()
         _save_pdf(fig, path)
-        self.entries.append({"index": index, "stem": stem, "name": name, "caption": caption.strip()})
+        self.entries.append(
+            {"index": index, "stem": stem, "name": name, "caption": caption.strip(), "sha256": file_sha256(path)}
+        )
         atomic_text(self.folder / MANIFEST, json.dumps(self.entries, indent=2))
         return path
 

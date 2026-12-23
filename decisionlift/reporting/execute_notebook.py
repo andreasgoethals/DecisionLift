@@ -21,8 +21,8 @@ def _redaction_account(root: Path):
     return None
 
 
-def portable_outputs(notebook, root, account):
-    """Keep results and embedded figures readable outside the author's checkout."""
+def _display_filter(root: Path, account):
+    """Use the same substitutions in notebook cells and standalone Markdown."""
     replacements = {}
     for prefix, alias in ((root, "."), (Path.home(), "~")):
         for value in (str(prefix), prefix.as_posix(), str(prefix).replace("\\", "\\\\")):
@@ -33,6 +33,17 @@ def portable_outputs(notebook, root, account):
             text = text.replace(prefix, alias)
         return platform.redact_paths(text, account=account)
 
+    return display
+
+
+def portable_report(text: str, root: Path) -> str:
+    """Keep local paths and the scheduler account out of a shared report."""
+    return _display_filter(root, _redaction_account(root))(text)
+
+
+def portable_outputs(notebook, root, account):
+    """Keep results and embedded figures readable outside the author's checkout."""
+    display = _display_filter(root, account)
     for cell in notebook["cells"]:
         for output in cell.get("outputs", []):
             if output["output_type"] == "stream":

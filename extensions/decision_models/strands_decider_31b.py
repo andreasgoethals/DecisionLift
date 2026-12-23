@@ -25,4 +25,5 @@ class StrandsDecider(Candidate):
         return lambda request: engine.evaluate(api.Request.model_validate(request)).model_dump(mode="json")
 
 
-MODEL = StrandsDecider.pinned("strands_decider_31b", 32768)
+# The pinned core/readout.py rounds both probabilities and scores to four places.
+MODEL = StrandsDecider.pinned("strands_decider_31b", 32768, probability_decimals=4)

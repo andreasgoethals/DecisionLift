@@ -1,0 +1,47 @@
+# Hosted decision models
+
+These optional adapters translate one text-only study request into the provider's native binary, categorical or ordered question. They retain the full answer distribution for the shared decoder. Installation, listing and previews require neither keys nor inference. A preview has no results and cannot enter a ranking. The [open-weight adapters](../decision_models/README.md) use the same questions.
+
+## Inspect without sending
+
+Run from the checkout with the development environment active.
+
+```sh
+python -m pytest -q tests/test_hosted_candidates.py
+```
+
+A module exports a route named `SPEC` and a preview-only backend. Call `SPEC.preview(request)` with a label-free `IntendedRequest` to see the JSON body. Registering the preview directory alone never installs a measured model. To contribute a release, first verify its identity with the provider. A local plug-in can then export `MODEL = SPEC.pin(release, checked_on)`, where `checked_on` is the ISO date of that check. The release must be distinct from the service alias. For a service that echoes a versioned identifier, set `reported_model` to the exact expected reply identity. Keep the provider's dated confirmation with the experiment. A matching alias alone cannot establish that the weights stayed fixed.
+
+The new plug-in uses the standard `HostedDecisionModel` interface and joins the same guarded extraction path. The provider, canonical request, request mapping, release, endpoint and deployment identify a paid request. The check date and expected reply ID describe verification. Changing those two fields rechecks the saved response without paying for another identical request. A new release always needs a new revision. A response that echoes only a service name remains distinguishable from one that reports the exact version. Only the publisher's documented host is used. Put credentials in the existing secret store or environment. Never include a key in a plug-in, request settings, notebook or report.
+
+Open a client only after readiness checks. Call `client.authorize()` explicitly after those checks. Use `MODEL.body_limit(max_request_bytes)` with a documented limit to test the exact wire body, including a named deployment. For Sqwish, supply a persisted `dispatch_scope` to `open_client`. Keep it for recovery of the same dispatch and change it for every intentional replay. An idempotency key cannot settle an ambiguous charge. Stop and reconcile it with the provider.
+
+Sage and Gemini keep the parsed original in `provider_response` alongside the billing fields. Contradictory counts leave the charge reserved and halt extraction. A missing model ID prevents verification. Keep strict probability checks unless a publisher documents rounding for that release. In that case provide both `probability_decimals` and `precision_evidence` to `pin`. Preserve the reference alongside the contribution. The v1 fixtures cover every wire format. Version the mapping before changing a request body.
+
+## Contracts reviewed on 22 December 2026
+
+| Service and reference | Module | Service ID to verify | Environment key |
+|---|---|---|---|
+| [TypeSafe](https://docs.typesafe.ai/api) | `jev_116` | `jev-1.16.0` | `TYPESAFE_API_KEY` |
+| [OpenAI](https://developers.openai.com/api/reference/resources/decisions/methods/create) | `luna` | `gpt-6-luna` | `OPENAI_API_KEY` |
+| [Google](https://ai.google.dev/gemini-api/docs/decisions) | `gemini_decision_2` | `gemini-decision-2` | `GEMINI_API_KEY` |
+| [Inception](https://docs.inceptionlabs.ai/api-reference/decisions/create-a-decision) | `mercury_decide` | `mercury-decide` | `INCEPTION_API_KEY` |
+| [Celeris](https://docs.celeris.ai/decisions) | `celeris_11` | `celeris-1.1-decision` | `CELERIS_API_KEY` |
+| [SubQ](https://docs.subq.ai/endpoints/decisions-api) | `subq_snap` | `subq-snap-1.3` | `SUBQ_API_KEY` |
+| [Sqwish](https://docs.sqwish.ai/quickstart) | `kettei_fat` | `kettei-fat` | `SQWISH_API_KEY` |
+| [Levanto](https://docs.levanto.ai/systemone) | `sage` | `levanto-sage-2` | `LEVANTO_API_KEY` |
+| [Cadentic](https://decide.sh/docs) | `decide_11` | `decide-1.1` | `DECIDE_API_KEY` |
+| [Upstage](https://console.upstage.ai/api/systemone) | `solar_decide` | `solar-decide` | `UPSTAGE_API_KEY` |
+| [Sciforium](https://www.sciforium.ai/models/solon-1-0) | `solon` | `Sciforium/Solon-1.0` | `SCIFORIUM_API_KEY` |
+| [Alibaba](https://docs.modelstudio.console.alibabacloud.com/en/model-studio/decision-model-api) | `bailian` | `decision-model` | `DASHSCOPE_API_KEY` |
+| [Microsoft](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision) | `microsoft_11` | `microsoft-decision-1.1` | `AZURE_API_KEY` |
+
+Liquid's existing [d1.2-ultra adapter](../../decisionlift/models/decision/liquid_ultra.py) uses a separate catalogue check. Jev 1.16 likewise stays separate from the benchmark's Jev 1.14 route.
+
+- For Alibaba, supply the Frankfurt workspace label as `resource`. Microsoft requires a resource label and `deployment`. The latter selects the deployment while the reply identifies its underlying model.
+- Confirm Sciforium's deployment identifier before dispatch. The listed identity is the publisher's checkpoint name. Verify that Google reports model identity for the selected release. A reply with no model identifier stays unverified. For Levanto, both the documented top-level fields and a nested `meta` envelope preserve the reported model and token counts. Conflicting fields fail validation. A credit rejection stops dispatch.
+- The protocols differ. OpenAI returns a list with named answers. Sqwish reports a top probability and a separate expected ordinal level. Missing, ambiguous and mismatched answers must stay out of verified features. Providers without a verified price have no cost estimate.
+
+## Before admitting a release
+
+The fixtures test JSON translation, version checks, cache identity, credentials and malformed responses. They cannot establish production availability, token limits, billing, numerical agreement or benchmark results. Confirm evaluation rights, version evidence, context and pricing, enforce spending and rate limits, and check a separately authorised pilot against the provider reference. Run the normal qualification and [submission](../../CONTRIBUTING.md) checks before adding a participant. The candidate modules include no live campaign command.

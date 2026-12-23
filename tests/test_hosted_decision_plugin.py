@@ -8,6 +8,7 @@ extractor, response decoder and feature-block materialisation run unchanged.
 from __future__ import annotations
 
 import json
+import sys
 import textwrap
 
 import pandas as pd
@@ -92,8 +93,12 @@ def acme(tmp_path, monkeypatch):
     for name in ("DECISIONLIFT_ACME_API_API_KEY", "DECISIONLIFT_SECRETS_FILE"):
         monkeypatch.delenv(name, raising=False)
     registry.refresh()
-    yield registry.decision_model("acme_api")
-    registry.refresh()
+    try:
+        yield registry.decision_model("acme_api")
+    finally:
+        # Forget the temporary module before pytest retires its directory.
+        sys.modules.pop(f"{package.__name__}.acme_api", None)
+        registry.refresh()
 
 
 @pytest.fixture

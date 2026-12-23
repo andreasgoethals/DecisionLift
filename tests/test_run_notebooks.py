@@ -18,6 +18,7 @@ from decisionlift.reporting import run_notebooks as rn
 
 
 def test_automatic_workers_use_cpu_and_slurm_limits(monkeypatch):
+    monkeypatch.setattr(rn, "_available_memory", lambda: 64 << 30)
     monkeypatch.setattr(rn.os, "cpu_count", lambda: 16)
     monkeypatch.setattr(rn.os, "sched_getaffinity", lambda _: set(range(8)), raising=False)
     monkeypatch.delenv("SLURM_CPUS_PER_TASK", raising=False)
@@ -73,7 +74,7 @@ def test_synthesis_reads_figures_from_the_current_run(isolated_output, monkeypat
 
 
 def test_discovery_follows_registry_order(tmp_path, monkeypatch) -> None:
-    """Registry order (general, then A, B) is the order CAPTIONS.md uses, so it has to be
+    """Registry order (general, then A, B) is the order run_all returns, so it has to be
     stable — and discovered rather than listed, because a hard-coded list stops covering a
     notebook someone added."""
     monkeypatch.setattr(rn, "notebooks_dir", lambda: tmp_path)
@@ -271,6 +272,16 @@ def test_account_redaction_preserves_unrelated_identifiers():
         "$SLURM_JOB_ACCOUNT /$SLURM_JOB_ACCOUNT/activity impact")
 
 
+def test_combined_report_hides_operational_paths(isolated_output, monkeypatch):
+    from decisionlift.reporting import execute_notebook
+
+    monkeypatch.setattr(execute_notebook, "_redaction_account", lambda root: "lp_example")
+    monkeypatch.setattr(rn, "_captured_text", lambda name: f"{rn.REPO_ROOT}/table lp_example 0.87")
+    text = rn.write_all_results(("a",)).read_text(encoding="utf-8")
+    assert "./table $SLURM_JOB_ACCOUNT 0.87" in text
+    assert str(rn.REPO_ROOT) not in text and "lp_example" not in text
+
+
 def test_portable_outputs_preserve_figures_numbers_and_source(tmp_path):
     from decisionlift.reporting.execute_notebook import portable_outputs
 
@@ -288,3 +299,96 @@ def test_portable_outputs_preserve_figures_numbers_and_source(tmp_path):
         "text/html": "<p>$VSC_DATA/report on $SLURM_JOB_ACCOUNT</p>",
         "image/png": "aW1hZ2U=",
     }
+
+
+def test_worker_limits_and_longest_first_order(monkeypatch):
+    monkeypatch.setattr(rn, "_available_memory", lambda: 5 << 30)
+    assert rn._memory_workers() == 2
+    monkeypatch.setattr(rn, "_available_memory", lambda: None)
+    assert rn._memory_workers() == 1
+    names = ("fast", "new", "slow", "medium")
+    monkeypatch.setattr(rn, "_previous_seconds", {"fast": 1, "new": None, "slow": 100, "medium": 20}.get)
+    assert rn._schedule(names, 2) == ("slow", "new", "medium", "fast")
+    assert rn._schedule(names, 1) == names
+
+
+def test_parallel_simulated_workers_finish_before_synthesis(isolated_output, monkeypatch):
+    import threading
+
+    names = ("general/4_synthesis", "A/A1", "B/B2")
+    monkeypatch.setattr(rn, "discover", lambda names_in=None: names)
+    monkeypatch.setattr(rn, "worker_count", lambda n, cap: 2)
+    barrier = threading.Barrier(2, timeout=5)
+    finished = []
+    summaries = []
+
+    def fake(name, timeout, scratch):
+        if name == names[0]:
+            assert set(finished) == set(names[1:])
+        else:
+            barrier.wait()
+        finished.append(name)
+        return rn.NotebookResult(name, True, 0.1, 0)
+
+    monkeypatch.setattr(rn, "run_one", fake)
+    monkeypatch.setattr(rn, "_summaries", summaries.append)
+    results = rn.run_all()
+    assert [r.name for r in results if r.ok] == list(names)
+    assert finished[-1] == names[0]
+    assert summaries == [names]
+
+
+def test_kernel_start_error_prevents_stale_synthesis(isolated_output, monkeypatch):
+    names = ("B/B1", "B/B2", "general/4_synthesis")
+    monkeypatch.setattr(rn, "discover", lambda names_in=None: names)
+    seen = []
+
+    def run(name, timeout, scratch):
+        seen.append(name)
+        if name == "B/B1":
+            raise OSError("kernel launch")
+        return rn.NotebookResult(name, True, 0.1, 0)
+
+    monkeypatch.setattr(rn, "run_one", run)
+    monkeypatch.setattr(rn, "_summaries", lambda _: pytest.fail("Requested deferred reports"))
+    results = rn.run_all(max_workers=1, rebuild_reports=False)
+    assert seen == ["B/B1", "B/B2"]
+    assert [r.ok for r in results] == [False, True, False]
+    assert "B/B1" in results[-1].error
+    for name, status in ((names[0], "FAILED"), (names[-1], "SKIPPED")):
+        receipt = json.loads((rn.notebook_artifacts(name) / "_run.json").read_bytes())
+        assert receipt["ok"] is False and receipt["status"] == status
+    assert rn.write_captions(names).read_text(encoding="utf-8").count("Previous captions withheld") == 2
+
+
+def test_separate_synthesis_verifies_saved_inputs(isolated_output, monkeypatch, tmp_path):
+    from decisionlift.core.utils import config
+
+    producer, final = "B/B1", "general/4_synthesis"
+    monkeypatch.setattr(config, "load_yaml", lambda _: {
+        "figures": [{"notebook": n, "figures": ["plot"]} for n in (producer, final)]
+    })
+    monkeypatch.setattr(rn, "notebooks_dir", lambda: tmp_path)
+    for name in (producer, final):
+        nb = tmp_path / f"{name}.ipynb"
+        nb.parent.mkdir(parents=True)
+        nb.write_text("{}")
+    assert rn._missing_producers() == [producer]
+    pdf = rn.figures_dir(producer) / "01_plot.pdf"
+    pdf.parent.mkdir(parents=True, exist_ok=True)
+    pdf.write_bytes(b"original")
+    rn.write_json(pdf.parent / "_figures.json", [{"stem": pdf.stem, "sha256": rn.file_sha256(pdf)}])
+    rn.atomic_text(rn.reports_dir(producer), "text")
+    receipt = rn.notebook_artifacts(producer) / "_run.json"
+    values = {"name": producer, "output_sha256": rn._output_hashes(producer)}
+    for status in ("RUNNING", "FAILED"):
+        rn.write_json(receipt, dict(values, ok=False, status=status))
+        assert not rn.run_one(final).ok
+    rn.write_json(receipt, dict(values, ok=True))
+    assert rn._missing_producers() == []
+    pdf.write_bytes(b"edited")
+    assert not rn.run_one(final).ok
+    pdf.write_bytes(b"original")
+    assert rn._current_figures(producer)
+    rn.atomic_text(rn.reports_dir(producer), "changed")
+    assert not rn._current_figures(producer)

@@ -6,7 +6,7 @@ from pathlib import Path
 from decisionlift.core.utils.files import atomic_text
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest
-from decisionlift.results import artifacts, store
+from decisionlift.results import artifacts, response_packs, store
 
 
 def _index(index):
@@ -32,6 +32,8 @@ def _verified_block(suite, root, row, bindings=None):
         raise ValueError(f"{key}: response directory differs from the declared identity")
     folder = artifacts.relative_member(root, row["folder"])
     required = {artifacts.MANIFEST, "features.parquet", "requests.parquet", "identity.json"}
+    if folder.is_dir() and (extra := sorted(f.name for f in folder.iterdir() if f.name not in required)):
+        raise ValueError(f"{key}: incomplete or invalid response directory, unexpected file {folder / extra[0]}")
     if (key[2] not in {"joint", "per_column"} or not folder.is_dir()
             or {f.name for f in folder.iterdir()} != required
             or any((folder / f).is_symlink() for f in required)
@@ -57,7 +59,7 @@ def _verified_block(suite, root, row, bindings=None):
 
 
 def inventory(index, directory, suite, *, verify=False):
-    """An index describes the release. Only installed blocks have a complete local directory."""
+    """Report local availability against the release index for directories and archives."""
     doc = _index(index)
     if doc["suite"] != suite:
         raise ValueError("Wrong suite in response index")
@@ -66,10 +68,12 @@ def inventory(index, directory, suite, *, verify=False):
         folder = artifacts.relative_member(directory, row["folder"])
         required = (artifacts.MANIFEST, "features.parquet", "requests.parquet", "identity.json")
         status = "absent"
-        if folder.exists():
-            status = "present" if all((folder / f).is_file() for f in required) else "partial"
+        packed = response_packs.packed(directory, row)
+        if folder.exists() or packed:
+            status = "present" if packed or all((folder / f).is_file() for f in required) else "partial"
             if verify:
-                _verified_block(suite, directory, row, doc.get("dataset_sha256"))
+                with response_packs.source(directory, row, doc) as source:
+                    _verified_block(suite, source, row, doc.get("dataset_sha256"))
                 status = "verified"
         rows.append({**row, "local_status": status})
     return rows
@@ -94,12 +98,13 @@ def load_features(index: Path, directory: Path, *, component: str, dataset: str,
             == (component, dataset, representation)]
     if len(rows) != 1:
         raise ValueError("Expected one indexed response block for the selected component, dataset and view")
-    folder, meta = _verified_block(doc["suite"], directory, rows[0])
-    if revision is not None and meta["revision"] != revision:
-        raise ValueError("Released model revision differs from the requested revision")
-    if data_identity is not None and meta["data_identity"] != data_identity:
-        raise ValueError("The release index does not establish this data_identity")
-    frame = pd.read_parquet(folder / "features.parquet")
+    with response_packs.source(directory, rows[0], doc) as source:
+        folder, meta = _verified_block(doc["suite"], source, rows[0])
+        if revision is not None and meta["revision"] != revision:
+            raise ValueError("Released model revision differs from the requested revision")
+        if data_identity is not None and meta["data_identity"] != data_identity:
+            raise ValueError("The release index does not establish this data_identity")
+        frame = pd.read_parquet(folder / "features.parquet")
     if (list(frame.columns) != ["row_id", *meta["feature_columns"]] or len(frame) != meta["row_count"]
             or not frame.columns.is_unique or frame["row_id"].isna().any()
             or any(not pd.api.types.is_numeric_dtype(frame[c]) for c in meta["feature_columns"])):
@@ -134,7 +139,8 @@ def verify_response_release(index: Path, directory: Path, *, components=None) ->
         if (key in seen or revisions.setdefault(key[0], row["revision"]) != row["revision"]
                 or counts.setdefault(key[1], row["rows"]) != row["rows"]):
             raise ValueError(f"{key}: repeated or inconsistent response block")
-        _, meta = _verified_block(doc["suite"], root, row, doc.get("dataset_sha256"))
+        with response_packs.source(root, row, doc) as source:
+            _, meta = _verified_block(doc["suite"], source, row, doc.get("dataset_sha256"))
         identity = (meta["data_identity"], meta.get("class_labels"))
         if identities.setdefault(key[1], identity) != identity:
             raise ValueError(f"{key}: dataset identity or class order changed between feature blocks")
@@ -193,6 +199,9 @@ def export_suite(suite, records: Path, destination: Path, databases: Path, *, co
                 raise ValueError(f"{model}: existing response revision differs")
         # Reusing a publication never reads the large response blobs. When its source is
         # installed, compare the pinned identities before accepting a retry of the same model.
+        new = expected.keys() - prior.keys()
+        for model in new:
+            response_packs.require_no_archive(destination, model)
         retained = prior.keys() & expected.keys()
         if retained:
             for dataset in suite.datasets:
@@ -204,7 +213,8 @@ def export_suite(suite, records: Path, destination: Path, databases: Path, *, co
                 for model in retained:
                     for view in ("joint", "per_column"):
                         row = prior[model][dataset, view]
-                        if not artifacts.relative_member(destination, row["folder"]).exists():
+                        if not (response_packs.packed(destination, row) or
+                                artifacts.relative_member(destination, row["folder"]).exists()):
                             absent[row["artifact_id"]] = row
                 if not db.is_file():
                     if absent:
@@ -222,7 +232,6 @@ def export_suite(suite, records: Path, destination: Path, databases: Path, *, co
                         "suite": suite.name, "dataset": dataset, "revisions": revisions,
                         "indexed_blocks": absent})
             verify_response_release(index, destination, components=retained)
-        new = expected.keys() - prior.keys()
         if not new:
             return old
         bindings = dict(old.get("dataset_sha256", {}))
@@ -230,11 +239,9 @@ def export_suite(suite, records: Path, destination: Path, databases: Path, *, co
             # Older indexes pin metadata per block. Only upgrade with all originals present.
             verify_response_release(index, destination)
             for row in entries:
-                folder = artifacts.relative_member(destination, row["folder"])
-                meta = json.loads((folder / "identity.json").read_bytes())
-                if digest(meta) != row["identity_sha256"]:
-                    raise ValueError("Metadata changed while indexing dataset identities")
-                fingerprint = _dataset_digest(folder, meta)
+                with response_packs.source(destination, row, old) as source:
+                    folder, meta = _verified_block(suite.name, source, row)
+                    fingerprint = _dataset_digest(folder, meta)
                 if bindings.setdefault(row["dataset"], fingerprint) != fingerprint:
                     raise ValueError("Existing feature blocks disagree on dataset identity or row IDs")
         for dataset in suite.datasets:

@@ -84,3 +84,31 @@ const input=[["a",.8],["b",.8001],["c",null],["d",.8],["e",.6]];
 console.log(JSON.stringify([true,false].map(direction=>Object.fromEntries(rankColumn(input,direction)))));
 """)
     assert values == [{"a": 2, "b": 4, "d": 2, "e": 1}, {"a": 2, "b": 1, "d": 2, "e": 4}]
+
+
+def test_gain_breakdown_omits_missing_pairs():
+    code = site.PAGE.split("function gainBreakdown(", 1)[1].split("function complementSummary(", 1)[0]
+    result = _javascript("""
+const finite=Number.isFinite, distinct=x=>[...new Set(x)], mean=x=>x.length?x.reduce((a,b)=>a+b)/x.length:null;
+function gainBreakdown(""" + code + """
+console.log(JSON.stringify(gainBreakdown([.02,null,NaN].map(change=>({change,metric:'auc',dataset:'a'})))));
+""")
+    assert result == dict(higher=1, lower=0, tied=0, auc=.02, r2=None, n=1)
+
+
+def test_public_selector_excludes_registration_and_gate_only_rows():
+    import pandas as pd
+
+    tables = {name: pd.DataFrame() for name in site.DOWNLOADS}
+    tables.update(
+        _sources={"suite": "offline", "suite_version": "1", "records": 2, "headline": {}},
+        leaderboard=pd.DataFrame({"component": ["tested"]}),
+        behaviour=pd.DataFrame({"component": ["candidate", "partial"], "status": ["missing", "partial"]}),
+        models=pd.DataFrame({"component": ["candidate", "tested", "partial", "reference"],
+                             "kind": ["decision", "decision", "decision", "predictor"]}),
+    )
+    public = site.payload(tables, {"candidate": "Unused"})
+    assert set(public["labels"]) == {"tested", "partial"}
+    assert [row["component"] for row in public["behaviour"]] == ["partial"]
+    assert {row["component"] for row in public["models"]} == {"tested", "partial", "reference"}
+    assert len(tables["models"]) == 4  # Internal qualification records are preserved.

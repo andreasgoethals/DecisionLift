@@ -4,18 +4,34 @@ The Bison checkpoint publishes a readout and a wire contract. This is a local co
 port, pending a numerical comparison with the publisher. It never calls a hosted alias.
 """
 
+from functools import cached_property
+
+from decisionlift.core.utils.serialization import digest
 from decisionlift.features.questions.provider import QUESTION_ID
 from decisionlift.models.decision.runtimes.frontier import vendor_files
 
 from ._shared import Candidate, Prepared, module, read, tokenizer
 
+REVISION = "81ce62f1597c91e46767d4d02d6ac2e18534fe94"
+
+
+def _vendor():
+    source, manifest = vendor_files()
+    if manifest["revision"] != REVISION:
+        raise ValueError("Bison requires the reviewed OneJev revision")
+    return source, manifest
+
 
 def _api(name):
-    source, _ = vendor_files()
+    source, _ = _vendor()
     return module(source / "qev", "_dl_bison_qev", name)
 
 
 class Bison(Candidate):
+    @cached_property
+    def implementation(self):
+        return digest([super().implementation, _vendor()[1]])
+
     def encoder(self, folder):
         if read(folder, "readout.json") != {"readout": "slot_lm", "n_slots": 256, "head_dim": 256}:
             raise ValueError("Bison readout differs from the compatibility port")
@@ -47,4 +63,4 @@ class Bison(Candidate):
 
 
 MODEL = Bison.pinned("bison_1", 131072, implementation="onejev-slot-lm-compatibility",
-                     runtime_revision="81ce62f1597c91e46767d4d02d6ac2e18534fe94")
+                     runtime_revision=REVISION)

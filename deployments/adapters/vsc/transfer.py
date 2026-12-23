@@ -219,7 +219,17 @@ def _publish_file(source, destination):
     with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".import_") as scratch:
         temporary = Path(scratch) / "output.partial"
         shutil.copyfile(source, temporary)
-        temporary.replace(destination)
+        if file_sha256(temporary) != sha:
+            raise ValueError("Source changed during output import")
+        try:
+            if os.name == "nt":
+                temporary.rename(destination)  # On Windows rename refuses an existing file.
+            else:
+                os.link(temporary, destination)  # Scratch name expires on context exit.
+        except FileExistsError:
+            if file_sha256(destination) == sha:
+                return "reused", destination
+            raise ValueError("Concurrent output import. Retry to retain both versions.") from None
     return "added", destination
 
 

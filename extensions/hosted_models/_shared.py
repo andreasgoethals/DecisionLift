@@ -1,0 +1,252 @@
+"""Opt-in hosted routes. A service name is never an immutable release by itself."""
+
+from __future__ import annotations
+
+import json
+import re
+from contextvars import ContextVar
+from dataclasses import dataclass
+from datetime import date
+from uuid import NAMESPACE_URL, uuid5
+
+from decisionlift.api import CredentialSpec, HostedBackend, HostedDecisionModel, Pricing, RateLimits
+from decisionlift.core.utils.serialization import canonical_json, digest
+from decisionlift.features.questions.provider import QUESTION_ID
+from decisionlift.models.decision.hosted.client import BodySizeEnvelope, HostedClient
+
+from . import _wire
+
+
+def _offline(argv):
+    if argv:
+        raise ValueError("No hosted campaign is qualified for this candidate")
+    return 0
+
+
+def _unqualified(*args, **kwargs):
+    raise ValueError("Select a reviewed release before opening or decoding this candidate")
+
+
+@dataclass(frozen=True)
+class Route:
+    """One provider contract. Only the publisher's documented host can receive a key."""
+
+    name: str
+    provider: str
+    model: str
+    endpoint: str
+    env: str
+    protocol: str = "systemone"
+    auth: str = "Authorization"
+    uses_deployment: bool = False
+
+    def body(self, request, model=None):
+        return _wire.body(self.protocol, model or self.model, json.loads(request.payload_json))
+
+    def preview(self, request):
+        return {"transport": "hosted_api", "model": self.model, "endpoint": self.endpoint,
+                "body": self.body(request), "live_verified": False, "status": "needs_release_pin"}
+
+    def candidate(self):
+        # A preview cannot consume credits or be mistaken for an evaluated decision model.
+        return HostedBackend(self.name + "_preview", _unqualified, _offline, preview=self.preview,
+                             decode_response=_unqualified, request_body=self.body)
+
+    def pin(self, release, checked_on, *, resource=None, deployment=None, reported_model=None,
+            probability_decimals=None, precision_evidence=None):
+        """Create a model for a reviewed release. No discovery, credentials or inference here."""
+        if (not isinstance(release, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/@+-]*", release)
+                or release.lower() in {"main", "latest", "default", "stable", "current", self.model.lower()}):
+            raise ValueError("Specify a distinct provider release identifier")
+        if reported_model is not None and (not isinstance(reported_model, str) or not reported_model.strip()):
+            raise ValueError("Invalid reported model")
+        if probability_decimals is not None:
+            if (type(probability_decimals) is not int or not 1 <= probability_decimals <= 12
+                    or not isinstance(precision_evidence, str) or not precision_evidence.strip()):
+                raise ValueError("Document the publisher's precision before allowing rounded probabilities")
+        elif precision_evidence is not None:
+            raise ValueError("Declare the documented probability precision")
+        if not isinstance(checked_on, str) or date.fromisoformat(checked_on).isoformat() != checked_on:
+            raise ValueError("Expected YYYY-MM-DD for the release check")
+        endpoint = self.endpoint
+        if "{resource}" in endpoint:
+            if not isinstance(resource, str) or not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", resource):
+                raise ValueError("Expected the provider's resource label only")
+            endpoint = endpoint.format(resource=resource)
+        elif resource is not None:
+            raise ValueError("This provider has a fixed endpoint")
+        if self.uses_deployment:
+            if not isinstance(deployment, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", deployment):
+                raise ValueError("Supply the Foundry deployment name")
+        elif deployment is not None:
+            raise ValueError("This route does not use a deployment name")
+        return Pinned(self, release, checked_on, endpoint, deployment or self.model, reported_model or self.model,
+                      probability_decimals, precision_evidence)
+
+
+class Pinned(HostedDecisionModel):
+    """The release is externally documented. Reply identifiers are checked separately."""
+
+    def __init__(self, spec, release, checked_on, endpoint, deployment, reported_model,
+                 probability_decimals, precision_evidence):
+        self.spec, self.name, self.provider = spec, spec.name, spec.provider
+        self.model, self.revision = spec.model, release
+        self.endpoint, self.deployment, self.reported_model = endpoint, deployment, reported_model
+        self.checked_on = checked_on
+        self.probability_decimals = probability_decimals
+        self.precision_evidence = precision_evidence
+        self.pricing, self.rate_limits = Pricing(), RateLimits()
+        self.credentials = CredentialSpec(spec.name, env_var=spec.env)
+        # Reviewed release is already in settings.version. Evidence about an
+        # unchanged request can improve without making the provider bill us twice.
+        binding = digest([endpoint, deployment])
+        self.backend = HostedBackend(
+            self.name, self._client, _offline, credentials=self.credentials, preview=self._preview,
+            decode_response=self._decode, request_body=self._body,
+            api_mapping_version=f"{self.name}-{spec.protocol}-v1-{binding}",
+        )
+
+    def body_limit(self, max_request_bytes):
+        """Use the actual wire identity, including a named Foundry deployment."""
+        return BodySizeEnvelope(self.deployment, max_request_bytes)
+
+    def _check(self, settings):
+        expected = dict(provider=self.name, model=self.model, version=self.revision,
+                        api_mapping_version=self.api_mapping_version, request_configuration={})
+        if any(settings.get(k) != v for k, v in expected.items()):
+            raise ValueError("Request differs from the selected hosted release or route")
+
+    def _preview(self, request):
+        return {"transport": "hosted_api", "model": self.model, "version": self.revision,
+                "release_checked_on": self.checked_on, "live_verified": False,
+                "reported_model": self.reported_model, "probability_decimals": self.probability_decimals,
+                "body": self.spec.body(request, self.deployment)}
+
+    def _body(self, request):
+        self._check(json.loads(request.settings_json))
+        return self.spec.body(request, self.deployment)
+
+    def _envelope(self, reply):
+        if self.spec.protocol == "gemini" and isinstance(reply, dict):
+            usage = reply.get("usage")
+            if isinstance(usage, dict):
+                counts = dict(usage)
+                for key in ("input_tokens", "output_tokens"):
+                    alias = "total_" + key
+                    if alias in counts:
+                        if key in counts and (type(counts[key]) is not int or counts[key] != counts[alias]):
+                            raise ValueError("Conflicting provider token counts")
+                        counts[key] = counts[alias]
+                    if key in counts and (type(counts[key]) is not int or counts[key] < 0):
+                        raise ValueError("Invalid provider token count")
+                return {**reply, "usage": counts}
+        return self._sage_envelope(reply)
+
+    def _sage_envelope(self, reply):
+        """Keep the original metadata and expose the same fields to decoding and accounting."""
+        if self.name != "sage" or not isinstance(reply, dict) or "meta" not in reply:
+            return reply
+        meta = reply["meta"]
+        if not isinstance(meta, dict) or "error" in meta:
+            raise ValueError("Invalid Sage response metadata")
+        keys = ("model", "version", "usage")
+        for key in keys:
+            if key in meta and key in reply and canonical_json(reply[key]) != canonical_json(meta[key]):
+                raise ValueError("Conflicting Sage response metadata")
+        return {**reply, **{key: meta[key] for key in keys if key in meta}}
+
+    def ledger_reply(self, raw):
+        """Keep the original provider payload even when its billing fields conflict."""
+        # The ledger expects a mapping with top-level model and usage. Save the
+        # exact parsed response alongside these two projections when necessary.
+        if isinstance(raw, dict) and self.name != "sage" and self.spec.protocol != "gemini":
+            return raw
+        try:
+            view = self._envelope(raw) if isinstance(raw, dict) else {}
+        except (ValueError, TypeError):
+            view = {}  # No trustworthy count. The ledger holds the reservation and stops.
+        return {"provider_response": raw, "model": view.get("model"), "usage": view.get("usage")}
+
+    def _decode(self, request, reply):
+        settings = json.loads(request.settings_json)
+        self._check(settings)
+        try:
+            if not isinstance(reply, dict) or "error" in reply:
+                raise ValueError("Missing or failed decision")
+            if "provider_response" in reply:
+                raw = reply["provider_response"]
+                if not isinstance(raw, dict) or "error" in raw or self.ledger_reply(raw) != reply:
+                    raise ValueError("Invalid saved provider response")
+                reply = raw
+            reply = self._envelope(reply)
+            if (reply.get("model") != self.reported_model
+                    or reply.get("version", self.revision) != self.revision):
+                raise ValueError("Missing or mismatched provider model or release")
+            answer = _wire.decode(self.spec.protocol, json.loads(request.payload_json), reply, self.name)
+            if not isinstance(answer, dict) or "error" in answer:
+                raise ValueError("Invalid answer")
+        except (KeyError, TypeError, AttributeError) as exc:
+            raise ValueError("Malformed decision response") from exc
+        return dict(provider=self.name, model=self.model, version=self.revision, settings_sha256=digest(settings),
+                    answers={QUESTION_ID: answer}, usage=reply.get("usage"),
+                    release_observed="version" in reply, checked_on=self.checked_on,
+                    reported_model=reply["model"], precision_evidence=self.precision_evidence)
+
+    def _client(self, settings, *, allow_network=False, http=None, dispatch_scope=None):
+        self._check(settings)
+        return Client(self, allow_network=allow_network, http=http, dispatch_scope=dispatch_scope)
+
+
+class Receipt(dict):
+    """The extractor logs this evidence separately from the native answer."""
+
+    def __init__(self, model, raw):
+        view = model.ledger_reply(raw)
+        super().__init__(view)
+        try:
+            observed = model._envelope(raw).get("version") if isinstance(raw, dict) else None
+        except (ValueError, TypeError):
+            observed = None  # Preserve an ambiguous paid reply for reconciliation.
+        self.release_evidence = {
+            "checked_on": model.checked_on, "expected_version": model.revision,
+            "reported_version": observed if isinstance(observed, str) else None,
+            "reported_model": view.get("model") if isinstance(view.get("model"), str) else None,
+            "probability_decimals": model.probability_decimals, "precision_evidence": model.precision_evidence,
+        }
+
+
+class Client(HostedClient):
+    """Use DecisionLift's guarded extractor for dispatch. Never retry an ambiguous charge."""
+
+    def __init__(self, model, *, allow_network, http, dispatch_scope):
+        super().__init__(allow_network=allow_network, http=http)
+        self.model = model
+        self.provider_label, self.endpoint = model.provider, model.endpoint
+        self.credentials = model.credentials
+        if model.spec.protocol == "sqwish" and (not isinstance(dispatch_scope, str) or not dispatch_scope.strip()):
+            raise ValueError("A persisted dispatch scope is required for Sqwish, distinct per replay")
+        self.dispatch_scope = dispatch_scope
+        self._dispatch = ContextVar("sqwish_dispatch")
+
+    def headers(self):
+        headers = super().headers()
+        if self.model.spec.auth != "Authorization":
+            headers[self.model.spec.auth] = headers.pop("Authorization").removeprefix("Bearer ")
+        if self.model.spec.protocol == "sqwish":
+            headers["Idempotency-Key"] = self._dispatch.get()
+        return headers
+
+    def request_body(self, request):
+        return self.model.backend.request_body(request)
+
+    def evaluate(self, request):
+        if self.model.spec.protocol != "sqwish":
+            return Receipt(self.model, super().evaluate(request))
+        # One logical delivery can be recovered, while a separately scheduled
+        # replay gets a distinct key. Never carry the current key between workers.
+        identity = digest([self.endpoint, self.dispatch_scope, request.cache_key])
+        token = self._dispatch.set(str(uuid5(NAMESPACE_URL, identity)))
+        try:
+            return Receipt(self.model, super().evaluate(request))
+        finally:
+            self._dispatch.reset(token)

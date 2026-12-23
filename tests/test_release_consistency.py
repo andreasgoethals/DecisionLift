@@ -74,6 +74,7 @@ def test_bundle_member_rejects_an_internal_link(tmp_path):
 def test_staged_file_can_recover_after_windows_sharing_failure(monkeypatch, tmp_path):
     from decisionlift.core.utils import files
 
+    monkeypatch.delenv("DECISIONLIFT_RELEASE_STAGING", raising=False)
     result = tmp_path / "output"
     result.write_bytes(b"old")
     monkeypatch.setattr(files.time, "sleep", lambda _: None)
@@ -93,3 +94,25 @@ def test_staged_file_can_recover_after_windows_sharing_failure(monkeypatch, tmp_
             publish()
         saved, = tmp_path.glob(".export-*/output")
     assert result.read_bytes() == b"old" and saved.read_bytes() == b"new"
+
+
+def test_release_staging_uses_a_private_workspace_and_keeps_recovery(tmp_path, monkeypatch):
+    from decisionlift.core.utils import files
+
+    out = tmp_path / "published"
+    out.mkdir()
+    scratch = tmp_path / "external"
+    monkeypatch.setenv("DECISIONLIFT_RELEASE_STAGING", str(scratch))
+    with files.staging_directory(out) as staged:
+        assert staged.parent == scratch and not list(out.iterdir())
+        (staged / "complete").write_bytes(b"ready")
+        files.atomic_replace(staged / "complete", out / "complete")
+    assert not list(scratch.iterdir())
+    assert (out / "complete").read_bytes() == b"ready"
+    with pytest.raises(files.ReplacementBlocked), files.staging_directory(out) as staged:
+        (staged / "replacement").write_bytes(b"retry")
+        raise files.ReplacementBlocked("busy")
+    assert (staged / "replacement").read_bytes() == b"retry"
+    monkeypatch.setenv("DECISIONLIFT_RELEASE_STAGING", "relative")
+    with pytest.raises(ValueError, match="absolute"), files.staging_directory(out):
+        pytest.fail("unvalidated location")

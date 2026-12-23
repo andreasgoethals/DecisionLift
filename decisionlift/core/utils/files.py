@@ -17,8 +17,18 @@ class ReplacementBlocked(PermissionError):
 def staging_directory(parent: Path):
     """Clean scratch space unless a completed replacement needs recovery."""
     import shutil
+    from os import environ
 
-    stage = Path(tempfile.mkdtemp(dir=parent, prefix=".export-"))
+    destination = Path(parent)
+    stage_parent = destination
+    if configured := environ.get("DECISIONLIFT_RELEASE_STAGING"):
+        stage_parent = Path(configured)
+        if not stage_parent.is_absolute() or stage_parent.resolve() != stage_parent:
+            raise ValueError("Expected an absolute external staging directory without links")
+        stage_parent.mkdir(parents=True, exist_ok=True)
+        if destination.stat().st_dev != stage_parent.stat().st_dev:
+            raise ValueError("Release staging and destination must share a filesystem")
+    stage = Path(tempfile.mkdtemp(dir=stage_parent, prefix=".export-"))
     try:
         yield stage
     except ReplacementBlocked:

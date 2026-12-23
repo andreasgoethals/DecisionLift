@@ -6,7 +6,7 @@ A fixed question makes the answer specific to the target before the model has se
 
 B5 uses the same labelled rows for each input comparison. For each training draw it refits the tabular predictor, learns PCA from the training rows and trains a supervised predictor on frozen E5-small. The revised grid adds ten draws per split at both 32 and 64 rows. It uses ridge for every linear regression, including its matching baseline. It compares structured inputs, decision features, frozen embeddings and the supervised predictor. Only B3 evaluates a fine-tuned encoder and its combination with decision features at the full training budget.
 
-**B6 asks when an answer is worth buying.** First, measure how the gain varies across datasets, predictors, fields and rows. Then hold out a dataset and forecast where the calls would help using only information available beforehand. Finally, replay the saved predictions under a limit on new requests. A call shared by several rows costs one request. Obtaining the training features has a separate cost.
+**B6 asks when an answer is worth buying.** First, measure how the gain varies across datasets, predictors, fields and rows. Then hold out a dataset and forecast where the calls would help using only information available beforehand. Finally, replay the saved predictions under a limit on new requests. A call shared by several rows costs one request. Obtaining the training features has a separate cost. The dataset and field analyses have local results. The row-budget replay still awaits verified results.
 
 ### Reproducing the selection analysis
 
@@ -24,6 +24,8 @@ done
 python -m study.acquisition_study collect --workspace "$WORK"
 python -m study.acquisition_study verify
 ```
+
+The B6 associations describe the observed tasks. The reversal ratio compares distances before and after option realignment and can be negative. A2 reports a different measure, the fraction of informative reversals followed. Treat correlations between the initial gap and its share closed cautiously because the gap also appears in the denominator. Model comparisons with different sets of tasks resample shared datasets together and tasks unique to each measure separately. Pooled correlations include between-dataset differences. The within-dataset estimate gives each eligible dataset one vote.
 
 The [B6 notebook](../notebooks/B/B6.ipynb) needs just those reports and the underlying B1 and B6 exports. The private arrays contain labels and predictions. Keep them out of public releases.
 
@@ -53,7 +55,7 @@ Generated files under `output/` stay local. Dataset-level comparisons use paired
 
 ## Reproduction
 
-Run `python -m decisionlift.reporting.run_notebooks --workers 1` from the repository root. Each notebook uses a fresh kernel. The study reads compact, checksummed exports and shows missing coverage explicitly. It does not launch model fits. Figure composition lives in [notebook_views](notebook_views/) and shared visual styles live in [reporting](../decisionlift/reporting/).
+From the checkout call [`run_all()`](../documentation/README.md#run-the-notebooks) in the study environment, or run `python -m decisionlift.reporting.run_notebooks`. Each notebook uses a fresh kernel. The runner schedules independent notebooks together within the available resources. Set `--workers 1` for serial execution. The study reads compact, checksummed exports and shows missing coverage explicitly. It does not launch model fits. Figure composition lives in [notebook_views](notebook_views/) and shared visual styles live in [reporting](../decisionlift/reporting/).
 
 `dataset_intervals.py` computes per-dataset A1 and A3 bootstrap intervals locally with the same draws and seed as the A2 meaning-swap analysis. It checks the point estimates against the export and saves resumable results and `dataset_intervals.csv` under `output/A/<A1|A3>/results/dataset_intervals/<cohort key>/`. These intervals describe variation within a dataset. The main downstream comparisons use paired differences across datasets.
 

@@ -35,32 +35,23 @@ To prepare the processed tables from a study checkout with local inputs, run `de
 
 ## Reproduce the full study
 
-From the local repository root in Windows PowerShell, create a Python 3.12 environment. The editable install (distribution `decisionlift`) reads configuration from the checkout; run commands from the repository root. The library submodules are optional background material. They are unnecessary for installing the package or running the tests.
+Run these commands from the checkout root with Python 3.12 and uv installed. The [development launcher](../documentation/README.md) creates an external environment, checks the lock and matches the CPU controller's package versions. The library submodules are optional background reading. The environment is independent of them.
 
 Use a separate environment for each model runtime. Native models can require incompatible Torch or Transformers versions. The checkout contains four pinned source dependencies in dependency groups (`strands`, `contexttab`, `kumo` and `limix`). In the appropriate runtime, use a recent pip with `python -m pip install --group strands`, substituting the group name as needed. The standalone package excludes Git dependencies and the VSC adapter.
 
 ```powershell
-py -3.12 -m venv --prompt DecisionLift .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev,notebooks,control]"
-.\.venv\Scripts\python.exe -m ipykernel install --sys-prefix --name decisionlift --display-name "DecisionLift"
-```
-
-Then pin every shared package to the exact version in the VSC CPU image, so a local pass
-does not fail on the cluster because of the environment. Rerun it after any other install;
-`tests/test_environment_parity.py` fails with the differing packages when the venv drifts.
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install @(.\.venv\Scripts\python.exe -c "from decisionlift.core.utils.config import load_yaml; [print(f'{k}=={v}') for k,v in load_yaml('0/control_runtime')['packages'].items()]")
+py -3.12 -B -m src.utils.dev sync --extra dev
+py -3.12 -B -m src.utils.dev run --extra dev python -m pytest -q tests/test_environment_parity.py
 ```
 
 Prepare the pinned data and questions, audit the inputs, and run the notebooks.
 
 ```powershell
-.\.venv\Scripts\python.exe -m decisionlift.datasets.support.prepare
-.\.venv\Scripts\python.exe -m decisionlift.features.questions.preparation
-.\.venv\Scripts\python.exe -m decisionlift.features.questions.question_audit
-.\.venv\Scripts\python.exe -m decisionlift.reporting.run_notebooks
-.\.venv\Scripts\python.exe -m pytest -q
+py -3.12 -B -m src.utils.dev run --extra dev python -m decisionlift.datasets.support.prepare
+py -3.12 -B -m src.utils.dev run --extra dev python -m decisionlift.features.questions.preparation
+py -3.12 -B -m src.utils.dev run --extra dev python -m decisionlift.features.questions.question_audit
+py -3.12 -B -m src.utils.dev run --extra dev python -m decisionlift.reporting.run_notebooks --workers 1
+py -3.12 -B -m src.utils.dev run --extra dev python -m pytest -q
 ```
 
 Check `$LASTEXITCODE` after each command and stop on failure. These commands never submit inference jobs.
@@ -68,13 +59,32 @@ Dataset preparation does require access to the original sources. Preparation reu
 `decisionlift.features.questions.preparation --rebuild` regenerates the question stores transactionally while
 preserving paid responses and features. The [CPU runtime specification](../config/general/0/control_runtime.yaml) records the shared dependencies.
 
+## Refresh all notebooks
+
+With the study environment active, one function runs the notebooks against existing local results.
+
+```python
+from decisionlift.reporting.run_notebooks import run_all
+
+runs = run_all()
+failed = [run.name for run in runs if not run.ok]
+if failed:
+    raise RuntimeError(f"Check these notebooks before using the reports: {failed}")
+```
+
+The runner uses available CPU and memory, starts longer independent notebooks first and limits threads inside each kernel. Pass `max_workers=2` to cap concurrency. The command above uses one worker for machines with shared resources. Each notebook gets a fresh kernel. The cross-study synthesis waits for the other notebooks to succeed. Review `output/All_Results.md` and `output/CAPTIONS.md` after completion.
+
+For separate one-notebook invocations, `--defer-summaries` saves rebuilding the combined files after every run. When all the runs succeed, use `python -m decisionlift.reporting.run_notebooks --summaries-only` once. This final step reads the existing reports and figure manifests without starting any kernels.
+
+Each notebook saves PDF hashes in `_figures.json`. A rerun clears only files that still match its manifest. If an edited PDF or an older file without a recorded hash occupies a new figure's name, move that file to a safe location before retrying. Failed or skipped runs withhold their captions until a successful rerun.
+
 ## Check the runtime
 
 `decisionlift check-platform local` verifies the adapter's call signatures without executing jobs. The [adapter guide](../decisionlift/platform/README.md) explains how to add a site. Choose the reference deployment only inside a checkout on the corresponding cluster. Saved data and results keep the same relative names when their physical roots change.
 
 ## Results and storage
 
-Each notebook opens with its research question. Each group has a synthesis notebook. Decision models keep one colour family per architecture throughout, with darker shades for larger models; `decisionlift/reporting/style.py` defines every colour. The local notebook runner executes fresh kernels and ends each notebook with its full printed summary. Use `--only GROUP/NAME` to execute one notebook or `--summaries-only` to rebuild the aggregate from saved reports. Paper figures are under `output/figures/<group>/<name>/`. Captions are in `output/figures/CAPTIONS.md` and collected summaries in `output/All_Results.md`.
+Each notebook opens with its research question. Each group has a synthesis notebook. Read colours against the legend for each experiment. Paired gains, model identity and compute cost use different scales. The local notebook runner executes fresh kernels and ends each notebook with its full printed summary. Use `--only GROUP/NAME` to execute one notebook or `--summaries-only` to rebuild the aggregate from saved reports. Paper figures are under `output/figures/<group>/<name>/`. Captions are in `output/CAPTIONS.md` and collected summaries in `output/All_Results.md`.
 
 | Artifact | Location relative to the appropriate storage root |
 |---|---|

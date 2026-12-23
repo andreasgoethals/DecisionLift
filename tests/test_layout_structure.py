@@ -202,7 +202,8 @@ def test_figure_groups_follow_notebooks():
     ("B/B3/results/tar/D/fold_0/manifest.json", "B/B3/results/tar/D/fold_0/manifest.json"),
     ("general/0/manifests/x.json", "general/0/manifests/x.json"),
     ("figures/general/1_data_and_questions/a.pdf", "figures/general/1_data_and_questions/a.pdf"),
-    ("figures/CAPTIONS.md", "figures/CAPTIONS.md"),
+    ("CAPTIONS.md", "CAPTIONS.md"),
+    ("figures/CAPTIONS.md", "CAPTIONS.md"),
     ("All_Results.md", "All_Results.md"),
 ])
 def test_output_translation(old, new):

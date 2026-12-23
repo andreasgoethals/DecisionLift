@@ -131,8 +131,16 @@ def model_measures(a1_values: pd.DataFrame, quality: pd.DataFrame, mode_effects:
 
     def put(name, values, how="median"):
         stats = values.groupby("provider").value.agg([how, "count"]) if not values.empty else pd.DataFrame()
-        out[name] = out.provider.map(stats[how]) if not stats.empty else np.nan
+        observed = out.provider.map(stats[how]) if not stats.empty else pd.Series(np.nan, index=out.index)
         out[f"n_{name}"] = out.provider.map(stats["count"]).fillna(0).astype(int) if not stats.empty else 0
+        # Compare on the same set of observed tasks for this metric, never the
+        # easiest available subset. Retain the partial estimate for inspection.
+        key = "dataset_id" if "dataset_id" in values else "dataset"
+        expected = 0 if values.empty else values[key].nunique()
+        if not values.empty and values.duplicated(["provider", key]).any():
+            raise ValueError(f"Duplicate model and dataset for {name}")
+        out[f"observed_{name}"] = observed
+        out[name] = observed.where(out[f"n_{name}"].eq(expected))
 
     for metric in ("classification_auc", "regression_spearman", "mean_top_probability",
                    "mean_normalized_entropy", "consensus_agreement"):

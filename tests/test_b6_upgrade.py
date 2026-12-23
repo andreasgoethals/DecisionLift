@@ -284,3 +284,14 @@ def test_shared_a2_factors_match_the_validated_robustness_factors():
     assert variant_factors() == robustness.variant_factors() == robustness.A2_VARIANT_FACTOR
     studies = robustness.a2_studies()
     assert presentation_factors(studies) == robustness.presentation_factors(studies)
+
+
+def test_paired_bootstrap_preserves_domain_sizes():
+    from decisionlift.evaluations.common.gains import _paired_dataset_weights
+
+    universe = list(range(18))
+    left = set(range(9))
+    for right in [set(universe), set(range(9, 18)), set(range(5, 14))]:
+        weights = _paired_dataset_weights(universe, left, right, np.random.default_rng(42), 200)
+        for group in (left, right, left & right):
+            assert (weights[:, sorted(group)].sum(axis=1) == len(group)).all()

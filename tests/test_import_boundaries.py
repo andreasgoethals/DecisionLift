@@ -329,7 +329,7 @@ def test_framework_code_reaches_vsc_only_through_the_platform_hooks():
     assert not found, found
 
 
-def test_only_the_frozen_tokenizer_shim_imports_src():
+def test_src_imports_are_limited_to_tokenizers_and_checkout_tools():
     roots = [ROOT / "decisionlift", ROOT / "deployments", ROOT / "study", ROOT / "src", ROOT / "tests", ROOT / "scripts"]
     bad = []
     for base in roots:
@@ -342,15 +342,22 @@ def test_only_the_frozen_tokenizer_shim_imports_src():
                 continue  # this file checks the shim itself
             for module in set(_imports(path)):
                 if module == "src" or module.startswith("src."):
+                    if relative == "src/utils/dev.py" and module in {"src.utils", "src.utils._work"}:
+                        continue
+                    if relative == "tests/test_development.py" and module == "src.utils.dev":
+                        continue
                     if relative.startswith("tests/") and module.startswith("src.jev"):
                         continue  # tests exercise the frozen tokenizers through their package
                     bad.append(f"{relative} -> {module}")
     assert not bad, "\n".join(sorted(bad))
 
 
-def test_src_holds_only_the_frozen_tokenizers_and_their_shim():
+def test_src_is_limited_to_frozen_tokenizers_and_checkout_tools():
     found = sorted(p.relative_to(SRC).as_posix() for p in SRC.rglob("*.py") if "__pycache__" not in p.parts)
-    assert found == ["__init__.py", "jev/__init__.py", "jev/decision_tokenization.py", "jev/tokenization.py"]
+    assert found == [
+        "__init__.py", "jev/__init__.py", "jev/decision_tokenization.py", "jev/tokenization.py",
+        "utils/__init__.py", "utils/_work.py", "utils/dev.py",
+    ]
 
 
 def test_no_top_level_package_shadows_the_standard_library():
@@ -422,7 +429,7 @@ def test_every_module_imports(relative):
 #: Cluster-specific names: the VSC site, its clusters, partitions, account and storage, and the
 #: Slurm environment. Only the platform adapters (`decisionlift/platform/`) may use them in code
 #: (names, attributes and strings; docstrings and comments may describe a deployment).
-CLUSTER_NAMES = re.compile(r"mindwell|vsc|slurm_|gpfs|graniterapids|gpu_b200|lp_verbekelab", re.IGNORECASE)
+CLUSTER_NAMES = re.compile(r"mindwell|vsc|slurm_|gpfs|graniterapids|gpu_b200|\blp_[a-z0-9]+\b", re.IGNORECASE)
 #: Reviewed framework references kept for compatibility: the hook registry's historical names.
 CLUSTER_REFERENCE_REGISTRY = {
     "core/utils/paths.py": 3,  # `on_vsc`, `native_gpfs_project` and its historical hook

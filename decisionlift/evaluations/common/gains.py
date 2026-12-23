@@ -812,7 +812,19 @@ def dataset_associations(gains, properties, *, primary=(), primary_contrast=None
     return out
 
 
-def model_relations(usefulness: pd.DataFrame, diagnostics: pd.DataFrame, *, decision_gains=None,
+def _paired_dataset_weights(universe, left, right, rng, n_boot):
+    """Keep the number shared and the number unique to each measurement fixed."""
+    weights = np.zeros((n_boot, len(universe)))
+    for group in (left & right, left - right, right - left):
+        if not group:
+            continue
+        indices = [i for i, dataset in enumerate(universe) if dataset in group]
+        picks = rng.integers(0, len(group), (n_boot, len(group)))
+        weights[:, indices] = np.stack([np.bincount(pick, minlength=len(group)) for pick in picks])
+    return weights
+
+
+def model_relations(usefulness: pd.DataFrame, diagnostics: pd.DataFrame, *, decision_gains=None, datasets=None,
                     dataset_diagnostics=None, n_permutations=5000, seed=SEED, min_units=5,
                     n_boot=0) -> pd.DataFrame:
     """Relate comparable per-model usefulness to Group A diagnostics, with one BH adjustment.
@@ -829,11 +841,18 @@ def model_relations(usefulness: pd.DataFrame, diagnostics: pd.DataFrame, *, deci
         return out
     from decisionlift.evaluations.common.moderator_statistics import spearman_rows
 
-    gains, _ = _single_decision_rows(decision_gains, decision_gains[["dataset_id", "task_type"]].drop_duplicates())
+    if datasets is None:
+        datasets = decision_gains[["dataset_id", "task_type"]].drop_duplicates()
+    gains, tasks = _single_decision_rows(decision_gains, datasets)
+    ceiling = near_ceiling_controls(gains)
+    missing = pd.MultiIndex.from_frame(gains[["model_id", "dataset_id"]]).isin(pd.MultiIndex.from_frame(ceiling))
+    gains.loc[missing, "headroom_share"] = np.nan
     families = gains.drop_duplicates("dataset_id").set_index("dataset_id").task_family
     wide = {o: gains.pivot_table(index=["model_id", "mode", "provider"], columns="dataset_id", values=o,
                                  aggfunc="first") for o in ("raw_gain", "headroom_share")}
     per_dataset = dataset_diagnostics if dataset_diagnostics is not None else pd.DataFrame(columns=["provider"])
+    if "dataset_id" in per_dataset:
+        per_dataset = per_dataset[per_dataset.dataset_id.isin(tasks.index)]
     covariates = {c: per_dataset.pivot_table(index="provider", columns="dataset_id", values=c, aggfunc="first")
                   for c in per_dataset if c not in ("provider", "dataset_id")}
     constants = diagnostics.set_index("provider")
@@ -848,11 +867,12 @@ def model_relations(usefulness: pd.DataFrame, diagnostics: pd.DataFrame, *, deci
         if row.task_family != "all":
             useful = useful.loc[:, families.reindex(useful.columns).eq(row.task_family).to_numpy()]
         values = covariates.get(row.property)
-        universe = sorted(set(useful.columns) | (set(values.columns) if values is not None else set()))
-        if len(universe) not in draws:  # common resamples for every row over the same universe size
-            picks = rng.integers(0, len(universe), (n_boot, len(universe)))
-            draws[len(universe)] = np.stack([np.bincount(d, minlength=len(universe)) for d in picks]).astype(float)
-        weights = draws[len(universe)]
+        left = frozenset(useful.dropna(axis=1, how="all").columns)
+        right = frozenset(values.columns) if values is not None else frozenset()
+        universe = sorted(left | right)
+        if (left, right) not in draws:
+            draws[left, right] = _paired_dataset_weights(universe, left, right, rng, n_boot)
+        weights = draws[left, right]
         means = _cluster_means(useful.reindex(columns=universe).to_numpy(float), weights)
         if values is not None:
             covariate = _cluster_means(values.reindex(index=providers, columns=universe).to_numpy(float), weights)
@@ -874,6 +894,8 @@ def dataset_model_associations(gains: pd.DataFrame, dataset_diagnostics: pd.Data
     datasets and its two-sided p-value permutes the diagnostic across models within every
     dataset (BH across the table). ``pooled_rho`` pools all dataset x model cells, with a
     dataset-cluster bootstrap interval only (between-dataset differences enter it).
+    ``datasets`` and ``within_cells`` describe the within-dataset comparison.
+    ``pooled_datasets`` and ``cells`` describe the pooled comparison.
     Diagnostics absent from the inputs keep a row with their status (`unavailable`).
     """
     from decisionlift.evaluations.common.moderator_statistics import (
@@ -881,13 +903,16 @@ def dataset_model_associations(gains: pd.DataFrame, dataset_diagnostics: pd.Data
         spearman_rows,
     )
 
-    columns = ["model_id", "diagnostic", "outcome", "datasets", "cells", "mean_within_rho",
+    columns = ["model_id", "diagnostic", "outcome", "datasets", "cells", "within_cells", "pooled_datasets",
+               "mean_within_rho",
                "within_ci_low", "within_ci_high", "p_value", "pooled_rho", "pooled_ci_low",
                "pooled_ci_high", "status", "q_value_bh"]
     cells = gains[gains.family.eq("decision") & gains.representation.str.startswith("decision/both/")
                   & ~gains.representation.str.endswith("/median")].copy()
     cells["provider"] = cells.representation.str.split("/").str[2]
     cells = cells[cells.provider.isin(roster)]
+    if outcome == "raw_gain" and cells.task_type.map(task_family).nunique() > 1:
+        raise ValueError("Pool raw gains within one task family at a time")
     rows = []
     for model, group in cells.groupby("model_id", sort=True):
         for name in diagnostics:
@@ -895,11 +920,13 @@ def dataset_model_associations(gains: pd.DataFrame, dataset_diagnostics: pd.Data
             if name not in dataset_diagnostics:
                 rows.append(row | {"status": (unavailable or {}).get(name, "diagnostic_absent")})
                 continue
-            pair = (group.merge(dataset_diagnostics[["provider", "dataset_id", name]], on=["provider", "dataset_id"])
+            pair = (group.merge(dataset_diagnostics[["provider", "dataset_id", name]], on=["provider", "dataset_id"],
+                                validate="one_to_one")
                     .replace([np.inf, -np.inf], np.nan).dropna(subset=[outcome, name]))
             blocks = [(d[name].to_numpy(float), d[outcome].to_numpy(float)) for _, d in pair.groupby("dataset_id")]
             within = [(x, y) for x, y in blocks if len(x) >= min_units and np.ptp(x) > 0 and np.ptp(y) > 0]
-            row.update(datasets=len(within), cells=len(pair))
+            row.update(datasets=len(within), cells=len(pair), within_cells=sum(len(x) for x, _ in within),
+                       pooled_datasets=len(blocks))
             rng = np.random.default_rng(seed)
             if len(within) >= min_datasets:
                 rhos = np.array([spearman_rows(x, y)[0] for x, y in within])
@@ -1060,9 +1087,9 @@ def lodo_evaluation(predictions: pd.DataFrame, *, threshold=0.0, n_shuffles=2000
                     null_acc.append(a)
         null_rho, null_acc = np.asarray(null_rho, float), np.asarray(null_acc, float)
         valid = null_rho[np.isfinite(null_rho)]  # undefined null correlations are not exceedances
-        result.update(shuffle_p_rho=float((1 + np.sum(valid >= rho)) / (1 + len(valid)))
+        result.update(shuffle_p_rho=float((1 + np.sum(valid >= rho - 1e-12)) / (1 + len(valid)))
                       if np.isfinite(rho) and len(valid) else np.nan,
-                      shuffle_p_accuracy=(float((1 + np.sum(null_acc >= accuracy)) / (1 + len(null_acc)))
+                      shuffle_p_accuracy=(float((1 + np.sum(null_acc >= accuracy - 1e-12)) / (1 + len(null_acc)))
                                          if len(null_acc) else np.nan),
                       shuffles=len(null_rho), valid_rho_shuffles=len(valid))
     return result

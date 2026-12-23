@@ -218,7 +218,7 @@ def test_real_grid_keeps_all_twenty_one_inputs_and_current_producer():
 
 
 @pytest.mark.parametrize("directory", ["/data/DecisionLift", "/data/DecisionLift/output/manifests/execution_sources/b",
-                                       "/data/JEVPFN/scripts"])
+                                       "/data/JEVPFN/scripts", "/data/5. DecisionLift/work"])
 def test_frozen_maintenance_blocks_custom_jobs_in_sibling_checkout(monkeypatch, tmp_path, directory):
     monkeypatch.setattr(paths, "on_cluster", lambda: True)
     monkeypatch.setattr(paths, "REPO_ROOT", tmp_path / "DecisionLift/output/manifests/execution_sources/a")
@@ -234,3 +234,28 @@ def test_frozen_maintenance_blocks_custom_jobs_in_sibling_checkout(monkeypatch, 
     monkeypatch.setattr(maintenance.subprocess, "check_output", queue)
     with pytest.raises(RuntimeError, match=r"maintenance: wice:47$"):
         maintenance.require_idle_vsc(allow_current=True)
+
+
+@pytest.mark.parametrize("permanent", [False, True])
+def test_idle_query_restarts_both_clusters_after_timeout(monkeypatch, permanent):
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
+    monkeypatch.setattr(maintenance, "storage_policy_failures", lambda _: [])
+    seen = []
+
+    def queue(command, **kwargs):
+        cluster = next(arg.split("=")[1] for arg in command if arg.startswith("--clusters="))
+        seen.append((cluster, kwargs["timeout"]))
+        if cluster == "mindwell" and (permanent or len(seen) == 2):
+            raise maintenance.subprocess.TimeoutExpired(command, kwargs["timeout"])
+        if len(seen) == 3 and not permanent:
+            return "87|decisionlift-worker|/shared/DecisionLift"
+        return ""
+
+    monkeypatch.setattr(maintenance.subprocess, "check_output", queue)
+    if permanent:
+        with pytest.raises(maintenance.subprocess.TimeoutExpired):
+            maintenance.require_idle_vsc(allow_current=True)
+    else:
+        with pytest.raises(RuntimeError, match="wice:87"):
+            maintenance.require_idle_vsc(allow_current=True)
+    assert seen == [("wice", 30), ("mindwell", 30), ("wice", 60), ("mindwell", 60)]

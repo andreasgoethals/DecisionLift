@@ -157,10 +157,30 @@ def _minimum_gap(sources) -> float:
     return MINIMUM_HEADROOM
 
 
-def payload(summaries: dict, labels: dict) -> dict:
-    sources = summaries["_sources"]
-    components = sorted(set(summaries["leaderboard"].component) | set(summaries["behaviour"].component))
+def _measured_tables(summaries: dict) -> tuple[dict, list[str]]:
+    # Registration and gate receipts alone are not empirical evidence. Keep
+    # diagnostic rows for measured participants, including unranked comparisons.
+    behaviour = summaries["behaviour"]
+    observed = set(summaries["leaderboard"].component)
+    if "status" in behaviour:
+        observed.update(behaviour.loc[behaviour.status.isin(["measured", "partial"]), "component"])
+    elif "value" in behaviour:
+        observed.update(behaviour.loc[behaviour.value.notna(), "component"])
+    components = sorted(observed)
     models = summaries["models"]
+    if {"kind", "component"} <= set(models):
+        models = models.loc[models.kind.ne("decision") | models.component.isin(observed)]
+    summaries = {**summaries, "models": models,
+                 "behaviour": behaviour.loc[behaviour.component.isin(observed)]}
+    return summaries, components
+
+
+def payload(summaries: dict, labels: dict) -> dict:
+    return _payload(*_measured_tables(summaries), labels)
+
+
+def _payload(summaries: dict, components: list[str], labels: dict) -> dict:
+    sources, models = summaries["_sources"], summaries["models"]
     if {"kind", "component", "display_name"} <= set(models):
         defaults = models[models.kind.eq("decision")].set_index("component").display_name.dropna().to_dict()
         labels = {**defaults, **labels}
@@ -229,6 +249,7 @@ def write_site_manifest(out: Path) -> Path:
 def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict | None = None) -> Path:
     """Write `<out>/index.html`, `<out>/data/*.csv`, the card and `MANIFEST.json`; returns the index."""
     out = Path(out)
+    summaries, components = _measured_tables(summaries)
     (out / "data").mkdir(parents=True, exist_ok=True)
     for name in DOWNLOADS:
         summaries[name].to_csv(out / "data" / f"{name}.csv", index=False, lineterminator="\n")
@@ -264,7 +285,7 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
                         "the catalogue. Each export identifies the snapshot in its file name."])
     with card.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(attribution) + "\n")
-    snapshot = payload(summaries, labels or {})
+    snapshot = _payload(summaries, components, labels or {})
     from decisionlift.reporting.benchmark import (
         gain_after_tuning,
         matched_associations,

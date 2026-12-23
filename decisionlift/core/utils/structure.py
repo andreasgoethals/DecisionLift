@@ -10,7 +10,7 @@ separate DecisionSubtext repository on 3 December 2026):
 
     <group>/<folder>/{logs,manifests,results}/[notebook/]   per registry entry
     figures/<group>/<folder>/   one folder per notebook: PDFs and `_figures.json`
-    figures/CAPTIONS.md         every caption;  All_Results.md   every notebook's report
+    CAPTIONS.md         every caption;  All_Results.md   every notebook's report
     ../archive/                 previous-layout records, beside (not inside) the output root
 
 Earlier names (layouts v1-v5: the old output root `output_JEVPFN`, phase IDs such as
@@ -84,11 +84,11 @@ NOTEBOOK_RECORD_KINDS = ("logs", "manifests", "results")
 #: Sub-folder of `<folder>/{logs,manifests,results}/` holding the folder notebook's records,
 #: apart from the experiment's own manifests/logs/results.
 NOTEBOOK_RECORDS = "notebook"
-#: The one top-level figures folder: `figures/<group>/<name>/` per notebook, plus CAPTIONS.md.
+#: The one top-level figures folder: `figures/<group>/<name>/` per notebook.
 FIGURES = "figures"
 #: Notebook records kept beside the PDFs in `figures/<group>/<name>/`.
 FIGURE_RECORDS = ("_figures.json", "_stdout.txt", "_failure.txt")
-#: The two generated project documents: `All_Results.md` and `figures/CAPTIONS.md`.
+#: The two generated project documents: `All_Results.md` and `CAPTIONS.md`.
 ALL_RESULTS = "All_Results.md"
 CAPTIONS = "CAPTIONS.md"
 REPORT_NAMES = frozenset({ALL_RESULTS, CAPTIONS})
@@ -483,6 +483,8 @@ def is_current(parts, reg: Registry | None = None) -> bool:
     parts = tuple(parts)
     if not parts:
         return False
+    if parts == (CAPTIONS,):
+        return True
     if parts[0] == FIGURES:
         return len(parts) == 2 and parts[1] == CAPTIONS or (
             len(parts) >= 3 and f"{parts[1]}/{parts[2]}" in {e.figure_group for e in reg.entries})
@@ -512,6 +514,8 @@ def translate_output(relative, reg: Registry | None = None, *, legacy: bool = Tr
     parts = PurePosixPath(*Path(relative).parts).parts if str(relative) not in {"", "."} else ()
     if not parts:
         return None
+    if parts in {(CAPTIONS,), (FIGURES, CAPTIONS)}:
+        return PurePosixPath(CAPTIONS)
     if not legacy:
         current = parts in {(ALL_RESULTS,), (FIGURES, CAPTIONS)} or is_current(parts, reg)
         return PurePosixPath(*parts) if current else None

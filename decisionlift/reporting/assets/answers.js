@@ -6,8 +6,11 @@ const groups={
   A3:{name:"Text & answer similarity",keys:["a3_similarity"],question:"How do models group texts?",
     intro:"Two descriptions can use similar words yet point to different outcomes. We ask whether a model groups texts in the same way as a general text encoder."}
 };
-const geometry=panels.filter(p=>p.evaluation==="A3"&&p.metric==="spearman"&&
-  D.answer_reporting?.geometry?.some(name=>p.arm==="geometry/"+name));
+const geometry=(D.answer_reporting?.geometry||[]).flatMap(name=>{
+  const matches=panels.filter(p=>p.evaluation==="A3"&&p.metric==="spearman"&&
+    p.variant==null&&p.arm==="geometry/"+name);
+  return matches.length===1?matches:[];
+});
 function comparisonRows(roster,axis,observations){
   return roster.flatMap(id=>{
     const row=observations.find(r=>r.component===id&&r.axis===axis);
@@ -17,10 +20,14 @@ function comparisonRows(roster,axis,observations){
 }
 function measureRows(k,dataset,relative){
   if(k==="a3_similarity")return models.map(id=>{
-    const numbers=geometry.map(p=>dataset?p.cells.find(([c,d])=>c===id&&d===dataset)?.[2]:
-      (cellsOf(p,id).length===D.dataset_count?mean(cellsOf(p,id).map(r=>r.value)):null));
-    const value=dataset?mean(numbers):val(id,k);
-    return {id,value,n:dataset?1:D.dataset_count,numbers};
+    const byEncoder=geometry.map(p=>new Map(p.cells.filter(([c,d,v])=>
+      c===id&&(!dataset||d===dataset)&&finite(v)).map(([,d,v])=>[d,v])));
+    const total=dataset?1:D.dataset_count;
+    const complete=byEncoder.length>0&&byEncoder.length===D.answer_reporting.geometry.length;
+    const n=complete?[...byEncoder[0].keys()].filter(d=>byEncoder.every(m=>m.has(d))).length:0;
+    const numbers=byEncoder.map(m=>m.size===total?mean([...m.values()]):null);
+    const value=n===total?(dataset?mean(numbers):val(id,k)):null;
+    return {id,value,n,total,numbers};
   });
   if(dataset){
     return models.flatMap(id=>{

@@ -112,6 +112,13 @@ def test_response_release_extends_one_model_without_rewriting_the_first(tmp_path
     response_release.export_suite(suite, tmp_path, out, tmp_path, components=["first"])
     index = store.response_index_path("toy", tmp_path)
     known_good = index.read_bytes()
+    ahead = out / "extra.zip"
+    ahead.write_bytes(b"pack arrived before its index")
+    with pytest.raises(ValueError, match="archive already exists"):
+        response_release.export_suite(suite, tmp_path, out, tmp_path, components=["extra"])
+    assert index.read_bytes() == known_good and not (out / "extra").exists()
+    assert ahead.read_bytes() == b"pack arrived before its index"
+    ahead.unlink()
     # A contributor may have the tracked index but none of the first participant's files.
     with sqlite3.connect(database) as db:
         key = artifacts.sha256_bytes(b"extrajoint")

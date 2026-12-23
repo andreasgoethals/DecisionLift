@@ -128,13 +128,13 @@ def test_incomplete_gpfs_stage_requires_separate_publication_review(output, monk
 def test_partial_figure_cleanup_invalidates_combined_reports(output):
     root = paths.outputs_dir()
     report = root / "B/B1/results/notebook/_report.txt"
-    for name in ("figures/B/B1/01_plot.pdf", "figures/CAPTIONS.md",
+    for name in ("figures/B/B1/01_plot.pdf", "figures/CAPTIONS.md", "CAPTIONS.md",
                  "All_Results.md", report.relative_to(root).as_posix()):
         file = root / name
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text("old")
     cleanup.run(tier="data", phases=["B1"], kinds=["figures"], apply=True, writers_stopped=True)
-    for name in ("All_Results.md", "figures/CAPTIONS.md"):
+    for name in ("All_Results.md", "figures/CAPTIONS.md", "CAPTIONS.md"):
         assert not (root / name).exists(), name
     assert not report.exists()
 

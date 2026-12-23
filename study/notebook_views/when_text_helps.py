@@ -89,7 +89,8 @@ def within_dataset_relations(table):
         "Each dataset ranks decision models by a behaviour and by the gain from their combined views. "
         "Points average these Spearman correlations equally across eligible datasets (counts in parentheses). "
         "Lines show 95% dataset bootstrap intervals. The reversal ratio compares distances before and "
-        "after realignment. It is undefined when the answer never moves. These associations are descriptive."
+        "after realignment. It can be negative and is undefined without movement. It differs from the "
+        "fraction of informative reversals followed in A2. These associations are descriptive."
     )
 
 

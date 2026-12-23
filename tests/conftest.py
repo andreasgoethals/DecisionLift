@@ -194,7 +194,7 @@ def pytest_sessionstart(session):
     if not os.environ.get("VSC_DATA") and (problems := _local_interpreter_problems()):
         raise pytest.UsageError(
             f"{sys.executable} does not satisfy pyproject.toml: {'; '.join(problems)}. "
-            "Run the suite with the project venv: .venv\\Scripts\\python.exe -m pytest -q")
+            "Run python -B -m src.utils.dev run --extra dev python -m pytest -q")
     if os.environ.get("VSC_DATA"):
         # On VSC the real output tree is shared with concurrent production jobs (token
         # shards, setup receipts, controller logs), so a before/after snapshot cannot tell

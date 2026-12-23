@@ -288,3 +288,18 @@ def test_failed_import_does_not_replace_a_local_partial(tmp_path, monkeypatch):
         transfer._publish_file(source, destination)
     assert set(tmp_path.iterdir()) == {source, other}
     assert other.read_bytes() == b"other"
+
+
+def test_import_preserves_concurrent_destination(tmp_path, monkeypatch):
+    source, dest = tmp_path / "source", tmp_path / "dest"
+    source.write_bytes(b"new")
+    copy = transfer.shutil.copyfile
+
+    def race(src, tmp):
+        copy(src, tmp)
+        dest.write_bytes(b"other")
+
+    monkeypatch.setattr(transfer.shutil, "copyfile", race)
+    with pytest.raises(ValueError, match="Concurrent"):
+        transfer._publish_file(source, dest)
+    assert dest.read_bytes() == b"other"
