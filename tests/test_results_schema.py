@@ -289,13 +289,15 @@ def test_a1_suite_wide_compute_record_is_a_declared_scope(tmp_path, monkeypatch)
     a1 = dataclasses.replace(get("A1"), score_export=lambda suite: [per_dataset, compute])
     monkeypatch.setattr(registry, "evaluation", lambda n: a1 if n == "A1" else get(n))
     assert cli.main(["--root", str(tmp_path), "score", "--suite", "decisionlift-v1", "--evaluation", "A1"]) == 0
-    assert (tmp_path / "decisionlift-v1" / "A1" / "liquid" / "_all.json").is_file()
+    assert s.ScoreRecord.read(compute.path(tmp_path)) == compute
     cells = {c["dataset"]: c for c in cli.plan_cells("decisionlift-v1", "liquid", tmp_path, "A1")}
     assert cells[store.ALL_DATASETS]["present"] and cells[name]["present"]
-    (tmp_path / "decisionlift-v1" / "A1" / "liquid" / "_all.json").unlink()
+    from decisionlift.results import score_batches
+    score_batches.publish(compute.path(tmp_path).parent, {name: store.record_bytes(per_dataset.path(tmp_path))})
+    assert store.record_files("decisionlift-v1", tmp_path) == [per_dataset.path(tmp_path)]
     assert cli.main(["--root", str(tmp_path), "cell", "--suite", "decisionlift-v1", "--evaluation", "A1",
                      "--component", "liquid", "--dataset", store.ALL_DATASETS]) == 0
-    assert (tmp_path / "decisionlift-v1" / "A1" / "liquid" / "_all.json").is_file()
+    assert s.ScoreRecord.read(compute.path(tmp_path)) == compute
     # An evaluation that does not declare the suite-wide scope still rejects it.
     a3 = dataclasses.replace(get("A3"), score_export=lambda suite: [dataclasses.replace(compute, evaluation="A3")])
     monkeypatch.setattr(registry, "evaluation", lambda n: a3 if n == "A3" else get(n))

@@ -66,20 +66,22 @@ def _members(doc, component):
     return set(names)
 
 
-@contextmanager
-def source(root, row, doc):
-    """Yield the logical responses root. Materialise at most one block at a time."""
+def block_files(root, row, doc, names=FILES):
+    """Stream each member while its archive is open. Consumers must read it before advancing."""
+    prefix = _key(row)
+    if set(names) != set(FILES) or len(names) != len(FILES):
+        raise ValueError("Invalid feature file inventory")
     if not packed(root, row):
-        yield Path(root)
+        folder = artifacts.relative_member(root, prefix)
+        for name in names:
+            path = artifacts.relative_member(folder, name)
+            with path.open("rb") as stream:
+                yield name, path.stat().st_size, stream
         return
     component = row["component"]
     expected = _members(doc, component)
-    prefix = _key(row)
     try:
-        with (
-            ZipFile(_archive(root, component)) as archive,
-            tempfile.TemporaryDirectory(prefix="decisionlift-block-") as temp,
-        ):
+        with ZipFile(_archive(root, component)) as archive:
             infos = archive.infolist()
             if (
                 len(infos) != len(expected)
@@ -87,14 +89,27 @@ def source(root, row, doc):
                 or any(i.compress_type != ZIP_STORED or i.flag_bits & 1 for i in infos)
             ):
                 raise ValueError("Invalid feature archive inventory")
-            folder = artifacts.relative_member(Path(temp), prefix)
-            folder.mkdir(parents=True)
-            for name in FILES:
-                with archive.open(prefix + "/" + name) as src, (folder / name).open("xb") as dst:
-                    shutil.copyfileobj(src, dst, 1 << 20)
-            yield Path(temp)
+            for name in names:
+                info = archive.getinfo(prefix + "/" + name)
+                with archive.open(info) as stream:
+                    yield name, info.file_size, stream
     except BadZipFile as exc:
         raise ValueError("Corrupt feature archive") from exc
+
+
+@contextmanager
+def source(root, row, doc):
+    """Materialise one block for consumers that require physical paths."""
+    if not packed(root, row):
+        yield Path(root)
+        return
+    with tempfile.TemporaryDirectory(prefix="decisionlift-block-") as temp:
+        folder = artifacts.relative_member(Path(temp), _key(row))
+        folder.mkdir(parents=True)
+        for name, _, stream in block_files(root, row, doc):
+            with (folder / name).open("xb") as dst:
+                shutil.copyfileobj(stream, dst, 1 << 20)
+        yield Path(temp)
 
 
 def contains_identical(root, relative, incoming):
@@ -194,7 +209,7 @@ def publish(index, directory, staged, component):
 
     directory = Path(directory)
     staged = Path(staged)
-    if any(p.is_symlink() or p.resolve() != p.absolute() for p in (directory, staged)) or any(
+    if any(p.is_symlink() or p.is_junction() for p in (directory, staged)) or any(
         a.resolve().is_relative_to(b.resolve())
         for a, b in ((directory, staged), (staged, directory))
     ):
@@ -234,6 +249,43 @@ def publish(index, directory, staged, component):
         atomic_replace(work, target)
         temp.rmdir()
     return target
+
+
+def install_new(index, directory, destination, components, *, publish_index=None):
+    """Install verified packs under the caller's release lock. Commit the index last."""
+    from decisionlift.core.utils.files import (
+        ReplacementBlocked,
+        atomic_replace,
+        atomic_text,
+        staging_directory,
+    )
+
+    destination.mkdir(parents=True, exist_ok=True)
+    with staging_directory(destination) as stage:
+        # Keep pack locks outside the permanent release and avoid a nested index lock.
+        archives = [publish(index, directory, stage / "ready", c) for c in sorted(components)]
+        installed = []
+        try:
+            for path in archives:
+                target = _archive(destination, path.stem)
+                _reject_expanded(destination, path.stem)
+                if target.exists():
+                    raise FileExistsError(target)
+                atomic_replace(path, target)
+                installed.append((path, target))
+            if publish_index is not None:
+                atomic_text(publish_index, index.read_text(encoding="utf-8"))
+        except BaseException:
+            blocked = []
+            for path, target in reversed(installed):
+                try:
+                    atomic_replace(target, path)
+                except OSError as exc:
+                    blocked.append((target.name, exc))
+            if blocked:
+                names = ", ".join(name for name, _ in blocked)
+                raise ReplacementBlocked(f"Cannot restore {names}. Check recovered files in {stage}") from blocked[0][1]
+            raise
 
 
 def _sha(stream):

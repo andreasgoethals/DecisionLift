@@ -91,18 +91,15 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           python - <<'PY'
-          import os, subprocess
+          import subprocess
           from pathlib import Path
           from decisionlift import suites
-          from decisionlift.results import ScoreRecord, store, verification
+          from decisionlift.results import ScoreRecord, verification
 
-          paths = subprocess.check_output(["git", "diff", "-z", "--name-only", "--no-renames", "--diff-filter=AM",
-                                           "HEAD^1", "HEAD", "--", "results"]).split(b"\0")
-          for raw in filter(None, paths):
-              p = Path(os.fsdecode(raw))
-              if len(p.parts) != 5 or p.parts[2] in store.RESERVED or p.suffix != ".json":
-                  continue
-              record = ScoreRecord.read(p)  # schema, including the declared metric ranges
+          for p in verification.submitted_scores():
+              record = ScoreRecord.read(p)
+              if record.path(Path("results")).as_posix() != p.as_posix():
+                  raise SystemExit(f"Wrong record path {p}")
               suite = suites.load(record.suite)
               problems = verification.provenance_problems(record)
               if record.provenance.origin == "historical_conversion" and p.parts[2] not in ("0", "A1", "A2", "A3"):

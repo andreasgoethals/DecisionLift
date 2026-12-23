@@ -199,6 +199,8 @@ def test_publisher_manifest_and_precision():
         assert cfg["base_model"] == locked["model"]
         assert cfg["base_manifest"] == api.digest(locked)
         assert len([key for key in locked["sha256"] if key.endswith(".safetensors")]) == 18
+        assert {"crc32.txt", "generation_config.json", "merges.txt", "preprocessor_config.json",
+                "video_preprocessor_config.json", "vocab.json"} <= locked["sha256"].keys()
 
 
 def test_bison_checks_vendored_revision(monkeypatch):
@@ -222,3 +224,25 @@ def test_base_snapshot_cannot_silently_change_tokenization(tmp_path, monkeypatch
     files["added_tokens.json"] = "a" * 64
     with pytest.raises(ValueError, match="modified base"):
         api.verified_base(cfg)
+
+
+def test_bison_selects_the_publishers_block_mask(monkeypatch, tmp_path):
+    from extensions.decision_models import bison_1
+
+    attention = {"full_attention": "block_bidirectional", "sliding_attention": "causal"}
+    settings = {"attention": attention, "readout": "slot_lm", "head_dim": 256, "n_slots": 256}
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"baseten_modeling_overrides": settings}))
+    reader = Mock(OVERRIDES_KEY="modeling_overrides")
+    reader.ReadoutConfig.load.return_value = SimpleNamespace(noncausal=True, readout="slot_lm", n_slots=256)
+    monkeypatch.setattr(bison_1, "_api", lambda name: reader)
+    bison_1._configure_readout(tmp_path)
+    assert reader.OVERRIDES_KEY == "baseten_modeling_overrides"
+    reader.ReadoutConfig.load.assert_called_once_with(tmp_path)
+    reader.ReadoutConfig.load.return_value.noncausal = False
+    with pytest.raises(ValueError, match="preserve"):
+        bison_1._configure_readout(tmp_path)
+    attention["sliding_attention"] = "block_bidirectional"
+    config.write_text(json.dumps({"baseten_modeling_overrides": settings}))
+    with pytest.raises(ValueError, match="overrides"):
+        bison_1._configure_readout(tmp_path)

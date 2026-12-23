@@ -93,7 +93,7 @@ def test_restore_evidence_uses_content_and_preserves_records(tmp_path):
 
     _bundle(tmp_path)
     root = tmp_path / "local"
-    original = {f: f.read_bytes() for f in store.record_files("toy", root)}
+    original = {f: store.record_bytes(f) for f in store.record_files("toy", root)}
     (target,) = artifacts.evidence_dir("toy", root).iterdir()
     data = target.read_bytes()
     target.unlink()
@@ -107,7 +107,7 @@ def test_restore_evidence_uses_content_and_preserves_records(tmp_path):
     assert main(["--root", str(root), "restore-evidence", "--suite", "toy", "--from", str(src)]) == 0
     assert target.read_bytes() == data
     assert artifacts.restore_evidence("toy", root, [src]) == 0
-    assert original == {f: f.read_bytes() for f in store.record_files("toy", root)}
+    assert original == {f: store.record_bytes(f) for f in store.record_files("toy", root)}
     target.write_bytes(b"wrong")
     with pytest.raises(ValueError, match="corrupt"):
         artifacts.restore_evidence("toy", root, [src])

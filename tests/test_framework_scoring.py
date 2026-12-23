@@ -113,7 +113,7 @@ def _check_prediction_exchange(tmp_path, records, root, record, labels, partitio
     summaries = store.summaries_dir("toy", records)
     summaries.mkdir(parents=True)
     (summaries / "sources.json").write_text(json.dumps({"record_sha256": {
-        record.path(records).relative_to(base).as_posix(): artifacts.sha256_file(record.path(records))}}))
+        record.path(records).relative_to(base).as_posix(): store.record_sha256(record.path(records))}}))
     artifacts.write_manifest(summaries)
     published = base / "artifacts" / "predictions"
     shutil.copytree(root, published)

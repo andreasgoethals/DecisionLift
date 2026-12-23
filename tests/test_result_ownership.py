@@ -32,3 +32,26 @@ def test_author_id_and_grants_come_from_outside_the_submission(monkeypatch, tmp_
     git("commit", "-qam", "self grant")
     assert ownership.main(["--base", "HEAD~2", "--user-id", "456"]) == 1
     assert ownership.main(args + ["123"]) == 1
+
+
+def test_batch_change_cannot_hide_a_dataset_deletion(monkeypatch, tmp_path):
+    from decisionlift.results import score_batches
+
+    monkeypatch.chdir(tmp_path)
+
+    def commit(*names):
+        folder = tmp_path / "results/s/B1/mine"
+        folder.mkdir(parents=True, exist_ok=True)
+        score_batches.publish(folder, {name: b"{}" for name in names})
+        subprocess.run(["git", "add", "results"], check=True)
+        subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                        "-c", "commit.gpgsign=false", "commit", "-qm", "batch"], check=True)
+
+    subprocess.run(["git", "init", "-q"], check=True)
+    (tmp_path / ".gitattributes").write_text("@scores.json -text\n")
+    commit("alpha", "beta")
+    commit("alpha", "beta", "gamma")
+    assert not ownership.ownership_problems(ownership.changes_between("HEAD~1", "HEAD"), {"mine"})
+    commit("alpha", "gamma")
+    errors = ownership.ownership_problems(ownership.changes_between("HEAD~1", "HEAD"), {"mine"})
+    assert len(errors) == 1 and "never deletes" in errors[0]

@@ -108,7 +108,7 @@ def test_headline_needs_reviewed_controls_and_scores_even_after_method_qualified
     assert tables["_sources"]["headline"]["mean_kendall_tau"] is None
     assert row(digests).utility == pytest.approx(.2)
     changed = replace(scored, configurations=(replace(scored.configurations[0], metrics={"roc_auc": .99}),))
-    changed.write(tmp_path)
+    store.write_record(changed, tmp_path, supersede=True)
     assert pd.isna(row(digests).utility)
 
 

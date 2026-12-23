@@ -90,10 +90,10 @@ def test_a_cell_with_some_planned_configurations_is_partial_not_recorded(tmp_pat
 def test_rescoring_identical_content_preserves_the_stored_record(tmp_path):
     first = record()
     store.write_record(first, tmp_path)
-    before = first.path(tmp_path).read_bytes()
+    before = store.record_bytes(first.path(tmp_path))
     later = replace(first, provenance=replace(first.provenance, created="2026-12-14T09:00:00Z"))
     assert store.write_record(later, tmp_path)[1] == "unchanged"
-    assert first.path(tmp_path).read_bytes() == before
+    assert store.record_bytes(first.path(tmp_path)) == before
 
 
 def test_summaries_report_score_records_changed_since_collection(tmp_path):

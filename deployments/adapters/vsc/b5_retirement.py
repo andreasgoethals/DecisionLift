@@ -26,12 +26,12 @@ import pandas as pd
 from decisionlift.core import registry
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.locking import file_lock
-from decisionlift.core.utils.serialization import digest, file_sha256
+from decisionlift.core.utils.serialization import digest
 from decisionlift.evaluations.common import campaign, cohorts, data_efficiency, predictions
 from decisionlift.evaluations.common.cache_lock import transaction_lock
 from decisionlift.evaluations.common.cv_lock import locked_ranges
 from decisionlift.platform.vsc.maintenance import reject_links, require_idle_vsc
-from decisionlift.results import artifacts, packed_predictions, scoring, store
+from decisionlift.results import artifacts, packed_predictions, score_batches, scoring, store
 from decisionlift.results.schema import ScoreRecord
 from decisionlift.results.verification import provenance_problems
 
@@ -127,7 +127,8 @@ def _arm(row):
 
 
 def _accepted(path, dataset, component, required, root):
-    record = ScoreRecord.read(_closed(path))
+    _closed(path.with_name(score_batches.NAME) if score_batches.packed(path.parent) else path)
+    record = ScoreRecord.read(path)
     linear = tuple(c for c in record.configurations if c.predictor == "linear")
     evaluation = registry.evaluation("B5")
     _require(record.suite == SUITE and record.evaluation == "B5" and record.dataset.name == dataset
@@ -316,16 +317,18 @@ def retire(dataset, recovery, *, apply=None):
         for component in sorted({s["component"] for s in plan.values()}):
             path = scores / SUITE / "B5" / component / f"{dataset}.json"
             cell = artifacts.prediction_cell(base / "predictions", "B5", component, dataset)
+            lock(store.component_lock_path(scores, path.parent))
             for root, item in ((scores, path), (base / "predictions", cell)):
                 lock(store.lock_path(root, hashlib.sha256(item.relative_to(root).as_posix().encode()).hexdigest()))
             files.append((cell / packed_predictions.NAME).relative_to(base))
-            snapshots[path] = _stamp(path)
+            physical = path.with_name(score_batches.NAME) if score_batches.packed(path.parent) else path
+            snapshots[physical] = _stamp(physical)
             snapshots[recovery / files[-1]] = _stamp(recovery / files[-1])
             for folder in (base, recovery):
                 _closed(folder / files[-1])
                 _require(not any((folder / files[-1].parent).rglob("*.parquet")), "Loose prediction files remain")
             records[component] = _accepted(path, dataset, component, required[component], recovery / "predictions")
-            releases[component] = file_sha256(path)
+            releases[component] = store.record_sha256(path)
         targets, versions = _deletions(dataset, recovery, plan, records)
         proof = dict(dataset=dataset, base=str(base), recovery=str(recovery), scores=releases, stores={})
         pending = []

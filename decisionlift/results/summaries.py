@@ -322,7 +322,7 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
 
     items, hashes = [], {}
     for path in store.record_files(suite_name, root):
-        data = path.read_bytes()
+        data = store.record_bytes(path)
         record = ScoreRecord.from_dict(json.loads(data))
         if path != record.path(root or store.default_root()):
             raise ValueError(f"Result identity differs from its stored path: {path}")
@@ -493,15 +493,18 @@ def publish_tables(stage, folder):
             atomic_replace(path, dest)
             updated.append(dest)
     except BaseException:
-        try:
-            for dest in reversed(updated):
+        errors = []
+        for dest in reversed(updated):
+            try:
                 previous = backup / dest.name
                 if previous.is_file():
                     atomic_replace(previous, dest)
                 else:
                     dest.unlink(missing_ok=True)
-        except OSError as exc:
-            raise ReplacementBlocked(f"Cannot restore all previous tables. Recovery files retained at {stage}") from exc
+            except OSError as exc:
+                errors.append(exc)
+        if errors:
+            raise ReplacementBlocked(f"Cannot restore all previous tables. Recovery files retained at {stage}") from errors[0]
         raise
 
 
@@ -560,6 +563,6 @@ def stale_records(suite_name: str, root: Path | None, sources: dict, *, records_
     collected = sources.get("record_sha256") or {}
     changes = [f"added {name}" for name in current if name not in collected]
     changes += [f"changed {name}" for name in current
-                if name in collected and artifacts.sha256_file(current[name]) != collected[name]]
+                if name in collected and store.record_sha256(current[name]) != collected[name]]
     changes += [f"removed {name}" for name in collected if name not in current]
     return sorted(changes)

@@ -1,16 +1,31 @@
 # Results bundles
 
-This repository contains score records, derived summaries and a response index. The [public leaderboard](https://huggingface.co/spaces/AndreasG2001/DecisionLift) embeds the summaries needed for its charts. The single private Dataset holds the larger research files alongside the scores. The following table describes the expanded local layout.
+This repository contains score records, derived summaries and a response index. The [public leaderboard](https://huggingface.co/spaces/AndreasG2001/DecisionLift) embeds the summaries needed for its charts. The single private Dataset holds the larger research files alongside the scores. The table compares local storage with the expanded interchange format. The [compact release](#choose-the-smallest-download) on the Hub stores the original score JSON in one Parquet table.
 
 | Content | Under `results/<suite>/` | When shared under `<suite>/` | Tracked |
 | --- | --- | --- | --- |
-| Score records | `<evaluation>/<component>/<dataset>.json` | `records/<evaluation>/<component>/<dataset>.json` | Yes |
+| Score records | `<evaluation>/<component>/@scores.json` | `records/<evaluation>/<component>/<dataset>.json` | Yes |
 | Tables and checksums | `summaries/` | `summaries/` | Yes |
 | Portable block inventory | `response-index.json` | `response-index.json` | Yes |
 | Prepared tables and metadata | `prepared/<dataset>/` | `prepared/<dataset>/` in the private Dataset | No |
 | Responses, evidence and predictions | `artifacts/` | `artifacts/` | No |
 
 Previous score records live under `superseded/`. Locks stay outside the release. The [framework notebook](../notebooks/general/5_framework_results.ipynb) reads the published tables on a CPU.
+
+## Read or update one score
+
+Each evaluation keeps one indexed JSON file per component. The first line lists each dataset, the byte length of its score and its SHA-256 digest. The following array stores the original score documents verbatim. Each dataset keeps its own identity, revision and provenance. The reader can seek to one score without parsing the other scores.
+
+`store.record_files` returns logical paths such as `A2/strands/BIN_TEXT_JIGSAW_TOXICITY.json`. Read them through `ScoreRecord.read` or `store.record_bytes`. Use `store.write_record` for additions. It locks just that component and atomically replaces its batch. Previous directories with loose scores remain readable and writable. Do not mix the two layouts in a component.
+
+```python
+from decisionlift.results import store
+
+for path, score in store.iter_records("decisionlift-v1", evaluation="A2", component="strands"):
+    print(score.dataset.name, store.record_sha256(path))
+```
+
+To migrate another checkout, stop writers first. Run `decisionlift.results.score_batches.migrate(suite, source_root, empty_staging_root)` with separate results roots. It copies current scores only and checks every member. Keep summaries, history, indexes and evidence. Verify the complete staged suite against the original inventory before switching readers. Retain an independent recovery copy until the switch has been verified.
 
 ## Choose the smallest download
 
@@ -53,7 +68,7 @@ The exporter matches the recorded artifact ID and checksums. It refuses to overw
 
 ### Store a complete model in one file
 
-For a single download, keep the expanded block. If all datasets and both views of a model are available, the same readers accept `artifacts/responses/<component>.zip`. It stores each Parquet file, identity and manifest byte for byte. The release index remains at the suite root. Raw provider logs and checkpoints are separate.
+The command above writes a ZIP per model into a new destination. For a single block download, keep the expanded block. If all datasets and both views of a model are available, the same readers accept `artifacts/responses/<component>.zip`. It stores each Parquet file, identity and manifest byte for byte. The release index remains at the suite root. Raw provider logs and checkpoints are separate.
 
 Build one model at a time into a separate directory. For example, with `STAGING` set to an unused, private directory outside the checkout, run
 

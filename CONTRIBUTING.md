@@ -178,13 +178,13 @@ Fork the repository on GitHub and work on a branch of your fork. A private repos
 
 ```sh
 git switch -c results-my-decider
-git add -- results/decisionlift-v1/A1/my_decider/*.json
+git add -- results/decisionlift-v1/A1/my_decider/@scores.json
 git diff --cached --name-only
 git commit -m "Submit A1 records for my_decider"
 git push -u origin results-my-decider
 ```
 
-Stage each additional evaluation folder the same way. Inspect the staged paths before committing. Submit only the canonical score JSON files for your component. A cell lives at `results/<suite>/<evaluation>/<component>/<dataset>.json`. Keep generated summaries, inputs, features, weights and evidence outside the pull request.
+Stage each additional evaluation folder the same way. Inspect the staged paths before committing. Submit only the canonical score JSON files for your component. The [score writer](results/README.md#read-or-update-one-score) stores each new evaluation and component in one `@scores.json` file. Each cell remains independently verifiable. Use a fresh results root or keep an existing legacy component in its original layout. Keep generated summaries, inputs, features, weights and evidence outside the pull request.
 
 Open a pull request from that branch to the benchmark’s `main` branch. In the description give the suite and Dataset snapshot, component revision, command, coverage, known failures and how the reviewer can reproduce the evidence. Ask the maintainer for a grant to your numeric GitHub account ID before changing records for an existing component. Submit a new adapter in a separate code review.
 

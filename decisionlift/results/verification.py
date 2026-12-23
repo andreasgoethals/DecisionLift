@@ -9,6 +9,48 @@ from decisionlift.core import registry
 from decisionlift.core.utils.paths import fold_predictions_dir
 
 
+def submitted_scores(base="HEAD^1", head="HEAD"):
+    """Identify new or changed logical scores in the checked-out merge commit.
+
+    A batch edit or a change of storage layout must not resubmit unchanged peers
+    as new evidence. The complete suite is still subject to release verification.
+    """
+    import os
+    import subprocess
+
+    from decisionlift.results import score_batches, store
+
+    changed = subprocess.check_output(["git", "diff", "-z", "--name-only", "--no-renames",
+                                       "--diff-filter=AM", base, head, "--", "results"])
+    folders = {p.parent for raw in changed.split(b"\0") if raw and len((p := Path(os.fsdecode(raw))).parts) == 5
+               and p.parts[2] not in store.RESERVED and p.suffix == ".json"}
+    if not folders:
+        return
+    tree = subprocess.check_output(["git", "ls-tree", "-r", "-z", base, "--", "results"])
+    previous = {}
+    with subprocess.Popen(["git", "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as git:
+        for entry in filter(None, tree.split(b"\0")):
+            meta, name = entry.split(b"\t", 1)
+            path = Path(os.fsdecode(name))
+            if path.parent not in folders or path.suffix != ".json":
+                continue
+            oid = meta.split()[2]
+            git.stdin.write(oid + b"\n")
+            git.stdin.flush()
+            actual, kind, size = git.stdout.readline().split()
+            data = git.stdout.read(int(size))
+            if actual != oid or kind != b"blob" or len(data) != int(size) or git.stdout.read(1) != b"\n":
+                raise ValueError(f"Cannot read the base score blob at {path}")
+            previous.update(score_batches.blob_digests(path, data))
+        git.stdin.close()
+        if git.wait():
+            raise ValueError("Cannot verify base score inventory")
+    for folder in sorted(folders):
+        for path in score_batches.paths(folder):
+            if previous.get(path) != store.record_sha256(path):
+                yield path
+
+
 def _b5_archive(root, suite):
     """Only the exact historical panel remains valid under the revised study.
 
@@ -16,14 +58,14 @@ def _b5_archive(root, suite):
     cannot approve its own stale records by regenerating a summary manifest.
     """
     from decisionlift.core.utils.serialization import digest
-    from decisionlift.results import artifacts, store
+    from decisionlift.results import store
 
     identities = registry.suite_documents().get(suite, {}).get("release_identities", {})
     pinned = identities.get("archived_record_inventories", {}).get("B5.v1")
     if not pinned:
         return False
     base = store.suite_root(suite, root)
-    inventory = {path.relative_to(base).as_posix(): artifacts.sha256_file(path)
+    inventory = {path.relative_to(base).as_posix(): store.record_sha256(path)
                  for path in store.record_files(suite, root, evaluation="B5")}
     return digest(inventory) == pinned
 
@@ -274,7 +316,7 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
                     if component and path.parent.name not in owners.get(path.parent.parent.name, (component,)):
                         continue
                     expected_paths.add(name)
-                    if name in present and artifacts.sha256_file(path) != checksum:
+                    if name in present and store.record_sha256(path) != checksum:
                         if base / name not in invalid:
                             failures += 1
                         invalid.add(base / name)

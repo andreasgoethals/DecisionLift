@@ -16,20 +16,38 @@ from pathlib import PurePosixPath
 GRANTS = ".github/result-owners.json"
 ATTESTATIONS = "decisionlift/suites/attestations/"
 #: Folders of `results/<suite>/` that hold no submitted records.
-RESERVED = ("superseded", "summaries", "artifacts", "site", "receipts")
+RESERVED = ("prepared", "superseded", "summaries", "artifacts", "site", "receipts")
 SUITES = "decisionlift/suites"
 
 
 def record_component(path: str) -> str | None:
     """The component of a score-record path (`results/<suite>/<evaluation>/<component>/<x>.json`)."""
     parts = PurePosixPath(path).parts
-    if (len(parts) == 5 and parts[0] == "results" and parts[2].casefold() not in RESERVED
-            and path == "/".join(parts) and parts[4].endswith(".json")
-            and all(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", part)
-                    for part in (*parts[1:4], parts[4][:-5]))
-            and all(not part.endswith(".") for part in (*parts[1:4], parts[4][:-5]))):
+    if (len(parts) != 5 or parts[0] != "results" or parts[2].casefold() in RESERVED
+            or path != "/".join(parts) or not parts[4].endswith(".json")):
+        return None
+    identifiers = parts[1:4] if parts[4] == "@scores.json" else parts[1:4] + (parts[4][:-5],)
+    if all(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", part)
+           and ".." not in part and not part.endswith(".") for part in identifiers):
         return parts[3]
     return None
+
+
+def _batch_names(revision: str, path: str) -> set[str]:
+    """Read only the bounded index from Git. Never import code from a submission."""
+    limit = 4 << 20
+    with subprocess.Popen(["git", "cat-file", "blob", f"{revision}:{path}"],
+                          stdout=subprocess.PIPE) as proc:
+        header = proc.stdout.readline(limit + 1)
+        proc.stdout.close()  # The remaining blob may be large.
+    if len(header) > limit or not header.endswith(b',"records":[\n'):
+        raise ValueError(f"{path}: invalid batch index")
+    # Full framing, identities and hashes are checked by the separate verification job.
+    index = json.loads(header + b"]}")["index"]
+    names = {name for name, _, _ in index if isinstance(name, str)}
+    if not names or len(names) != len(index):
+        raise ValueError(f"{path}: missing or duplicate score names")
+    return names
 
 
 def ownership_problems(changes, owned) -> list[str]:
@@ -93,6 +111,14 @@ def changes_between(base: str, head: str) -> list[tuple[str, str]]:
         regular = {e.split("\t", 1)[1] for e in entries if e.startswith("100644 blob ")}
         changes = [("T" if record_component(p) and s in {"A", "M"} and p not in regular else s, p)
                    for s, p in changes]
+    # A batch edit can drop a complete dataset without deleting a Git file.
+    batches = [p for status, p in changes if status == "M" and record_component(p)
+               and p.endswith("/@scores.json")]
+    if batches:
+        ancestor = _git("merge-base", base, head).strip()
+        for path in batches:
+            if _batch_names(ancestor, path) - _batch_names(head, path):
+                changes.append(("D", path))
     return changes
 
 

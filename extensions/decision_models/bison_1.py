@@ -27,6 +27,23 @@ def _api(name):
     return module(source / "qev", "_dl_bison_qev", name)
 
 
+def _configure_readout(folder):
+    # Base Labs stores its overrides under a publisher-specific key. Without
+    # this mapping the upstream reader silently falls back to causal attention.
+    key = "baseten_modeling_overrides"
+    config = read(folder, "config.json")
+    mask = {"full_attention": "block_bidirectional", "sliding_attention": "causal"}
+    if ("modeling_overrides" in config or config.get(key) != {
+            "attention": mask, "readout": "slot_lm", "head_dim": 256, "n_slots": 256}):
+        raise ValueError("Unexpected Bison modeling overrides")
+    # Only the private _dl_bison_qev namespace sees this publisher's config key.
+    readout = _api("readout")
+    readout.OVERRIDES_KEY = key
+    parsed = readout.ReadoutConfig.load(folder)
+    if not parsed.noncausal or parsed.readout != "slot_lm" or parsed.n_slots != 256:
+        raise ValueError("Bison readout did not preserve the publisher's mask")
+
+
 class Bison(Candidate):
     @cached_property
     def implementation(self):
@@ -49,6 +66,7 @@ class Bison(Candidate):
         return encode
 
     def runtime(self, weights, folder, torch):
+        _configure_readout(weights)
         model = _api("engine").DecisionEngine(str(weights), device="cuda:0", max_branch_tokens=131072,
                                               max_request_tokens=131072, fork_mode="sequential")
         if model.info.extra["attention"] != "noncausal" or model.info.extra["readout"] != "slot_lm":

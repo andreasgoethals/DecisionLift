@@ -159,14 +159,20 @@ class ScoreRecord:
 
     def write(self, root: Path) -> Path:
         validate(self.to_dict())
+        from decisionlift.results import score_batches
+
         target = self.path(root)
+        if score_batches.packed(target.parent):
+            raise ValueError("Use store.write_record to update batched scores")
         target.parent.mkdir(parents=True, exist_ok=True)
         atomic_text(target, json.dumps(self.to_dict(), indent=1, sort_keys=False, allow_nan=False) + "\n")
         return target
 
     @classmethod
     def read(cls, path: Path) -> ScoreRecord:
-        return cls.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
+        from decisionlift.results import score_batches
+
+        return cls.from_dict(json.loads(score_batches.read(Path(path)).decode("utf-8")))
 
     # -- merging -------------------------------------------------------------------------
     @property

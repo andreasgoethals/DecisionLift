@@ -31,13 +31,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -21171,13 +21171,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -38256,13 +38256,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -45950,13 +45950,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -47363,13 +47363,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -53402,13 +53402,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -61181,13 +61181,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -68000,13 +68000,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -69466,13 +69466,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -81479,13 +81479,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -87450,6 +87450,8 @@ classification shortest         7    0.008277        0.006147       0.736533
 7. Selecting rows and replaying call budgets
 ========================================================================================
 
+Row selection requires a verified replay of saved predictions. The descriptive results cannot establish call savings.
+
 
 ========================================================================================
 8. Reference analyses and statistics
@@ -88098,7 +88100,7 @@ B/B6: 6 figures -> .\output\figures\B\B6
       When decision features help: rows. Each dot shows the reduction in held-out loss after adding both decision views. Positive values indicate improvement. Dots average eligible datasets and predictors and lines show the predictor range. Groups use text length or classification uncertainty available before extraction. Counts in parentheses give contributing datasets. Group composition can differ. The high versus low count compares the two outer bands only when both are observed for the same dataset and predictor. Regression error is scaled by the training target variance.
   06  b6_transfer
       Forecasts for unseen datasets, made before requesting answers. (a, b) Percentage of dataset pairs ordered correctly by gain from decision features, where gain is the share of the baseline score gap closed. Both datasets in a pair are excluded from fitting. Equal true gains are excluded and tied forecasts count half. Squares and triangles restrict the comparison to pairs within classification or within regression. Ridge uses text length, missing and repeated text, the number of text fields and the task family. Length uses median text length only. Mean forecasts the same gain for both datasets, which gives 50% by definition. (c, d) Score with all separate answers minus the score after omitting one field's answers and refitting, for datasets with at least two text fields. Negative values mean that the score rose. Ridge selects the field using text descriptors and omission results from other datasets, Shortest selects the lowest median text length, and Random is the average over all fields. Results are averaged over tabular predictors and decision models within each dataset, then equally across datasets. Points are means, shown without intervals.
-The table, field and request comparisons use verified measurements. The original prediction files stay in private storage.
+The dataset and field forecasts use verified transfer measurements. The row replay is unavailable. No request savings are claimed.
 ```
 
 ---
@@ -88128,13 +88130,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -93437,13 +93439,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -96734,13 +96736,13 @@ Execution provenance
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -105550,13 +105552,13 @@ Execution provenance
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -109305,13 +109307,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -162803,13 +162805,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "bab467ae84fbc51033425ca00b367aea6c50b3b4",
+  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
   "git_dirty": true,
-  "tfm_library_pin": "cd9a055f4c7880f19ebac39f9b5065b767d8350a",
+  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
   "submodule_status": [
-    "ea1ffa4eb2cbb62d7c37b54deedaf19ae3fe2967 dm-library (remotes/origin/HEAD)",
-    " cd9a055f4c7880f19ebac39f9b5065b767d8350a tfm-library (remotes/origin/HEAD)",
-    " 7d55b8038a52be6edc0ad3bf46a29f06c79fb4d8 vsc-library (remotes/origin/HEAD)"
+    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
+    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
+    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",

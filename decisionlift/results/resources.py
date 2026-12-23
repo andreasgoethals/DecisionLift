@@ -219,13 +219,11 @@ def pack(suite, blocks, root, snapshot, *, selection: distribution.Selection | N
             continue
         dest = root / feature_path(row["component"], row["dataset"], row["representation"])
         dest.parent.mkdir(parents=True, exist_ok=True)
-        with response_packs.source(blocks, row, doc) as base, ZipFile(dest, "x") as archive:
-            source = artifacts.relative_member(base, row["folder"])
-            for name in FILES:
-                path = artifacts.relative_member(source, name)
+        with ZipFile(dest, "x") as archive:
+            for name, size, src in response_packs.block_files(blocks, row, doc, FILES):
                 info = ZipInfo(name)
-                info.file_size = path.stat().st_size
-                with path.open("rb") as src, archive.open(info, "w") as stream:
+                info.file_size = size
+                with archive.open(info, "w") as stream:
                     shutil.copyfileobj(src, stream, 1 << 20)
         # Verify the packed copy, even if a local response directory changed between checks.
         with tempfile.TemporaryDirectory(prefix="decisionlift-verify-") as tmp:

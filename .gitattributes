@@ -7,6 +7,9 @@
 # Notebooks are JSON: diff them as text, never as a blob.
 *.ipynb text
 
+# Offsets and digests cover original score bytes, including any embedded CRLF.
+@scores.json -text diff
+
 # Binary, so git never tries to normalise line endings inside them and never offers a
 # useless textual diff.
 *.pdf binary

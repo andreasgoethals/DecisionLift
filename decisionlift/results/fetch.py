@@ -98,7 +98,8 @@ def _check_predictions(folder, references):
             raise ValueError(f"{name}: prediction checksum differs from its record")
 
 
-def bundle_problems(bundle: Path, *, artifacts: bool, responses: bool = False, suite=None) -> list[str]:
+def bundle_problems(bundle: Path, *, artifacts: bool, responses: bool = False, suite=None,
+                    score_source: Path | None = None) -> list[str]:
     """Problems of one downloaded suite bundle (`<suite>/` with records/, summaries/, artifacts/)."""
     from decisionlift.results import ScoreRecord
     from decisionlift.results import artifacts as evidence
@@ -150,7 +151,15 @@ def bundle_problems(bundle: Path, *, artifacts: bool, responses: bool = False, s
         except (OSError, ValueError, TypeError, KeyError) as exc:
             problems.append(f"summaries/records.parquet: {exc}")
     records = bundle / "records"
-    present = {p.relative_to(records).as_posix(): p for p in records.rglob("*.json")} if records.is_dir() else {}
+    from decisionlift.results import store
+
+    if score_source is None:
+        present = {p.relative_to(records).as_posix(): p for p in records.rglob("*.json")} if records.is_dir() else {}
+    else:
+        if records.exists() or score_source.name != bundle.name:
+            return ["Cannot mix staged scores with an external record source"]
+        present = {p.relative_to(score_source).as_posix(): p
+                   for p in store.record_files(bundle.name, score_source.parent)}
     for name in sorted(listed.keys() - present.keys()):
         problems.append(f"records/{name}: listed in sources.json but missing")
     for name in sorted(present.keys() - listed.keys()):
@@ -158,7 +167,7 @@ def bundle_problems(bundle: Path, *, artifacts: bool, responses: bool = False, s
     keys, predictions = set(), {}
     b5_versions = set()
     for name in sorted(listed.keys() & present.keys()):
-        if sha256_file(present[name]) != listed[name]:
+        if store.record_sha256(present[name]) != listed[name]:
             problems.append(f"records/{name}: checksum differs from sources.json")
             continue
         try:
@@ -237,14 +246,23 @@ def bundle_problems(bundle: Path, *, artifacts: bool, responses: bool = False, s
 
 def install(bundle: Path, suite: str, root: Path, *, force: bool = False, members=None) -> int:
     """Return the number of verified files present, including unchanged files on a retry."""
+    from contextlib import ExitStack
+
     from decisionlift.core.utils.locking import file_lock
     from decisionlift.results import artifacts, store
 
     artifacts._part(suite, "suite")
     root = Path(root).resolve()
+    files = sorted(p for p in bundle.rglob("*") if p.is_file()) if members is None else list(members)
+    groups = {path.parent.relative_to(bundle / "records").as_posix()
+              for path in files if path.is_relative_to(bundle / "records")}
+    if len({g.casefold() for g in groups}) != len(groups):
+        raise ValueError("Case-colliding score components in download")
     with (file_lock(store.lock_path(root, f"response-index-{suite}")),
-          file_lock(store.lock_path(root, f"summaries/{suite}"))):
-        return _install_locked(bundle, suite, root, force, members)
+          file_lock(store.lock_path(root, f"summaries/{suite}")), ExitStack() as locks):
+        for group in sorted(groups, key=str.casefold):
+            locks.enter_context(store.component_lock(root, artifacts.relative_member(root / suite, group)))
+        return _install_locked(bundle, suite, root, force, files)
 
 
 def _check_features(target, folders, *, new_index=False):
@@ -278,13 +296,13 @@ def _check_features(target, folders, *, new_index=False):
 
 def _install_locked(bundle, suite, root, force, members):
     from decisionlift.core.utils.files import staging_directory
-    from decisionlift.results import summaries
+    from decisionlift.results import score_batches, summaries
     from decisionlift.results.artifacts import relative_member, sha256_file
 
     target = relative_member(root, suite)
-    moves, destinations = [], set()
+    moves, destinations, groups = [], set(), {}
     folders = set()
-    files = sorted(p for p in bundle.rglob("*") if p.is_file()) if members is None else list(members)
+    files = members
     for path in files:
         relative = path.relative_to(bundle)
         name = relative.relative_to("records") if relative.parts[0] == "records" else relative
@@ -292,6 +310,13 @@ def _install_locked(bundle, suite, root, force, members):
         if destination in destinations:
             raise ValueError(f"Duplicate install destination {name}")
         destinations.add(destination)
+        if relative.parts[0] == "records":
+            folder = destination.parent
+            if len(name.parts) != 3 or destination.suffix != ".json" or destination.name == score_batches.NAME:
+                raise ValueError(f"Unexpected score path {name}")
+            if score_batches.packed(folder) or not any(folder.glob("*.json")):
+                groups.setdefault(folder, []).append((path, destination))
+                continue
         if name.parts[:2] == ("artifacts", "responses"):
             from decisionlift.results import response_packs
 
@@ -309,7 +334,7 @@ def _install_locked(bundle, suite, root, force, members):
     priority = {"MANIFEST.json": 1, "response-index.json": 2}
     tables = target / "summaries"
     payload = [(src, dst) for src, dst in moves if dst.parent != tables]
-    if not moves:
+    if not moves and not groups:
         _check_features(target, folders)
         return len(files)
     from decisionlift.core.utils.files import ReplacementBlocked, atomic_replace
@@ -317,19 +342,56 @@ def _install_locked(bundle, suite, root, force, members):
     # Roll back records, indexes and newly installed files together with the tables.
     # Back up changed destinations only. A first installation copies no previous data.
     with staging_directory(root) as stage:
+        # Keep the wire format independently verifiable. Merge only the selected
+        # datasets, then commit batches through the same all-or-rollback path.
+        for i, (folder, updates) in enumerate(groups.items()):
+            values = score_batches.members(folder)
+            changed_group = False
+            for source, logical in updates:
+                data = source.read_bytes()
+                if values.get(logical.stem) == data:
+                    continue
+                if logical.stem in values and not force:
+                    raise SystemExit(f"{logical} differs from the published bundle; rerun with --force to replace it")
+                score_batches.check_path(logical, data)
+                values[logical.stem] = data
+                changed_group = True
+            if changed_group:
+                staged = stage / f"batch-{i}"
+                score_batches.publish(staged, values)
+                entry = staged / score_batches.NAME, folder / score_batches.NAME
+                payload.append(entry)
+                moves.append(entry)
         reports = stage / "tables"
         reports.mkdir()
         for path, destination in moves:
             if destination.parent == tables:
                 shutil.copyfile(path, reports / destination.name)
-        changed = []
+        changed, created = [], []
+
+        def ensure_directory(folder):
+            # Remember only directories created by this installation. A failed
+            # first block must not leave a phantom partial block in the inventory.
+            missing = []
+            while folder != root and not folder.exists():
+                missing.append(folder)
+                folder = folder.parent
+            for directory in reversed(missing):
+                try:
+                    directory.mkdir()
+                except FileExistsError:
+                    if not directory.is_dir() or directory.is_symlink() or directory.is_junction():
+                        raise
+                else:
+                    created.append(directory)
+
         try:
             for i, (path, destination) in enumerate(sorted(payload, key=lambda p: priority.get(p[1].name, 0))):
                 old = stage / str(i)
                 if destination.is_file():
                     shutil.copyfile(destination, old)
                 # Never leave .pending files in a strict four-member block.
-                destination.parent.mkdir(exist_ok=True, parents=True)
+                ensure_directory(destination.parent)
                 temporary = stage / f"{i}.pending"
                 shutil.copyfile(path, temporary)
                 atomic_replace(temporary, destination)
@@ -338,7 +400,7 @@ def _install_locked(bundle, suite, root, force, members):
                 dst == target / "response-index.json" for _, dst in payload
             ))
             if len(payload) != len(moves):
-                tables.mkdir(parents=True, exist_ok=True)
+                ensure_directory(tables)
                 summaries.publish_tables(reports, tables)
         except BaseException:
             errors = []
@@ -350,6 +412,16 @@ def _install_locked(bundle, suite, root, force, members):
                         destination.unlink(missing_ok=True)
                 except OSError as exc:
                     errors.append(exc)
+            for directory in reversed(created):
+                try:
+                    directory.rmdir()
+                except FileNotFoundError:
+                    pass
+                except OSError as exc:
+                    import errno
+
+                    if exc.errno not in (errno.ENOTEMPTY, errno.EEXIST):
+                        errors.append(exc)
             if errors:
                 raise ReplacementBlocked(f"Cannot restore the entire release. Recovery files at {stage}") from errors[0]
             raise
@@ -391,7 +463,8 @@ def _stage_record_artifacts(base, bundle, records):
             packed_predictions.put(files.relative_member(published, key), data)
 
 
-def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False, responses: bool = False) -> Path:
+def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False, responses: bool = False,
+          stream_scores: bool = False) -> Path:
     """Arrange a local suite in the published layout under `out/<suite>/` (for upload; offline)."""
     from decisionlift.results import store
     from decisionlift.results.artifacts import BUNDLE_ARTIFACTS, relative_member
@@ -400,11 +473,13 @@ def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False, respons
     bundle = Path(out) / suite
     if bundle.exists() and any(bundle.iterdir()):
         raise ValueError("Stage in an empty directory to avoid mixing releases")
-    records = store.record_files(suite, root)
+    if stream_scores and (artifacts or responses):
+        raise ValueError("Streaming scores is only for compact releases")
+    records = [] if stream_scores else store.record_files(suite, root)
     for path in records:
         destination = bundle / "records" / path.relative_to(base)
         destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, destination)
+        destination.write_bytes(store.record_bytes(path))
     summaries = store.summaries_dir(suite, root)
     inventory = json.loads((summaries / "MANIFEST.json").read_bytes())
     (bundle / "summaries").mkdir(parents=True, exist_ok=True)

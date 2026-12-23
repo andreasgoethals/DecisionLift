@@ -36,7 +36,7 @@ def mirror(tmp_path, monkeypatch):
     for name in names:
         target = bundle / "records" / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(origin / name, target)
+        target.write_bytes(store.record_bytes(origin / name))
     release = distribution.release_snapshot(suite, bundle, responses=False)
     remote = tmp_path / "hub"
     card = compact.pack(bundle, remote)
@@ -72,7 +72,7 @@ def test_compact_round_trip_and_selective_download(mirror, nested):
     assert ("metadata/release.json" in received) == nested
     assert fetch.fetch(suite, root, **options) == len(compact.TABLE_FILES) + len(names)
     for name in names:
-        assert (root / suite.name / name).read_bytes() == (origin / name).read_bytes()
+        assert store.record_bytes(root / suite.name / name) == store.record_bytes(origin / name)
     with pytest.raises(ValueError, match="No downloadable feature"):
         fetch.fetch_features(suite, root, component="lev", dataset="test", representation="joint", **options)
 

@@ -207,7 +207,7 @@ def _bundle(tmp_path):
     folder.mkdir(parents=True)
     (folder / "sources.json").write_text(json.dumps({"suite": "toy", "suite_version": suite.version,
                                                        "records": 1, "record_sha256": {
-        p.relative_to(store.suite_root("toy", root)).as_posix(): artifacts.sha256_file(p)
+        p.relative_to(store.suite_root("toy", root)).as_posix(): store.record_sha256(p)
         for p in store.record_files("toy", root)}}), encoding="utf-8")
     artifacts.write_manifest(folder)
     from decisionlift.results import fetch

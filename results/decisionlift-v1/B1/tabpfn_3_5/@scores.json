@@ -1,0 +1,3205 @@
+{"decisionlift.score_batch":1,"index":[["BIN_TEXT_FAKE_JOB_POSTING",7576,"d09d7b66714f2b8da757d1f9ab044e25677fb2dbfde6957c8c30b33609667fb8"],["BIN_TEXT_JIGSAW_TOXICITY",7568,"64f3a8b78608a825e6d8c3debcce9a4fe94d588b0c595323646f27ab95b6eee6"],["BIN_TEXT_KICKSTARTER_FUNDING",7651,"bddc1aafd1eec546519d40bff1405b5a67b22e2d9f030af790d1f7b83db45cd1"],["MUL_TEXT_DATA_SCIENTIST_SALARY",7806,"93c4c9d695e3e57db8730395758397b92341c8e322cbe149d6b6a2b63fa22840"],["MUL_TEXT_MICHELIN_RESTAURANTS",7779,"1b85b578294ab0aea67584dbb5c17b21af2bf3f92c09402936c5e4589579f5dd"],["MUL_TEXT_PRODUCT_SENTIMENT",7720,"3691b3b871d4972786701eab05b7a19808e20dbfb306d84e46e70482cb53d0d2"],["MUL_TEXT_US_ACCIDENTS",7626,"8dda87d4a1121bb91dce936a34d2172136ab4ad0118872c6a6a420fb64554e60"],["MUL_TEXT_WINE_REVIEW",7605,"8d08503aacbe21adac367b8bfb722c6030b6d0505ed49c2a7df3f7764e94d2f5"],["MUL_TEXT_WOMEN_CLOTHING_REVIEW",7804,"dc8467ced146d8e49008f47b92b68e7fef0f9498098ba26eb4aee2d6f09c97b6"],["REG_TEXT_BABIES_PRICES",7461,"84ae153f5c003ceeb1c0201ab88e956da2c44a995a085e79c177450b209030b7"],["REG_TEXT_BOOK_PRICE",7397,"b7a0ad2f4c4e6c147afee44b29522ba48d6552d5a356331930d191e0a8053584"],["REG_TEXT_BOOK_READABILITY",7510,"2ba978bc60f3a8b85b57888189e0b74722cf526a8df321910e5588fe7af637a5"],["REG_TEXT_MERCARI_MARKETPLACE",7602,"4bc9639aa92f3ae0affa5fff30fffcd7b52e79c71cf81984b3d0208a295450f8"],["REG_TEXT_MONTGOMERY_SALARIES",7583,"a3e848b4f4a9eddb25b594b3e1c86ffc90edc49325fb50e13e529a2c255f6339"],["REG_TEXT_ROTTEN_TOMATOES",7506,"ce3d20ee14ed6ba93e6b34d142913178f61ebed2d7de146f9405cdfb18d2fb5a"],["REG_TEXT_SCIMAGOJR_IMPACT",7518,"036f805aee4b893a5e0d2762bff9c8d5796ab60787189b0fab83fbd379fe9219"],["REG_TEXT_VANCOUVER_SALARIES",7566,"457b0a7e33b2e1fc5dbf8624531530591a4bb973b4fab34c9bdca4a0ad830402"],["REG_TEXT_VIDEO_GAMES_SALES",7558,"2e57d2b30629aece41238ac5ff5ad837c626b3ef97a863439ea102660333828b"]],"records":[
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "BIN_TEXT_FAKE_JOB_POSTING",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.7362298291139636,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "9411beebf343549d929bdcb05a32b4b7fdc98a5fa7ad07e01c7a27c3fc45c6df",
+     "rows": 2545,
+     "score": 0.7528000746686577,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "d353137632f2387b5c8eab58ed4b278a1304ebcf75d8306551431047b09566a3",
+     "rows": 2545,
+     "score": 0.7391693111816315,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "c717953b7d8bb0595a1a593eec9e10fa0aaf6089055fe1dac2aaaf18525ad4f4",
+     "rows": 2545,
+     "score": 0.7442075788687698,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "accfe51f6c913b7f1b91f0e6f9bf8bc750239ca9e604223041c5ed8c390b3e87",
+     "rows": 2545,
+     "score": 0.7125275340675751,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "8bfd28f07475a67f1fb60d1d1864cf046b271995b0ce3cf8bdc29b4d9f729c32",
+     "rows": 2545,
+     "score": 0.7324446467831841,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.6904386154153972,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "03f47ef3ff480ab4ba2883c8e7f863a4ef625c87bd2a6bf0daef2dff6e0298a2",
+     "rows": 2545,
+     "score": 0.696865783087549,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "f0ba51da5d11fa197a9156db4d43589f710d639cb30ea2152ed52099d7bdd776",
+     "rows": 2545,
+     "score": 0.7072185924958,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "7c04b082b77b2b4795d8a7ae3ef905ecf428d6f528b77e9f463627e63fa0c04a",
+     "rows": 2545,
+     "score": 0.6915232406197499,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "5a85a15ae658211892e874e8657c4d1917c420592fc34df6b6dfd206e10f6ed0",
+     "rows": 2545,
+     "score": 0.6816352436064962,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "b18e00bce79f0bc1748a2ac83c6ad8c1f7e77bed723a38dc6f40581e077cfaa6",
+     "rows": 2545,
+     "score": 0.6749502172673907,
+     "metric": "roc_auc",
+     "split_id": "169e3a4d1274134a209ad8d23fb70d422bf70b2a82ba31d9aef09c4cf3bb6733",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 95.8625911011768,
+  "cpu_seconds": 171.07950419000028
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:15:09.219449+00:00",
+  "job_ids": [
+   "12101449"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/non_text/tabpfn_3_5/fold_0.parquet": "9411beebf343549d929bdcb05a32b4b7fdc98a5fa7ad07e01c7a27c3fc45c6df",
+   "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/non_text/tabpfn_3_5/fold_1.parquet": "d353137632f2387b5c8eab58ed4b278a1304ebcf75d8306551431047b09566a3",
+   "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/non_text/tabpfn_3_5/fold_2.parquet": "c717953b7d8bb0595a1a593eec9e10fa0aaf6089055fe1dac2aaaf18525ad4f4",
+   "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/non_text/tabpfn_3_5/fold_3.parquet": "accfe51f6c913b7f1b91f0e6f9bf8bc750239ca9e604223041c5ed8c390b3e87",
+   "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/non_text/tabpfn_3_5/fold_4.parquet": "8bfd28f07475a67f1fb60d1d1864cf046b271995b0ce3cf8bdc29b4d9f729c32",
+   "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/structured_only/tabpfn_3_5/fold_0.parquet": "03f47ef3ff480ab4ba2883c8e7f863a4ef625c87bd2a6bf0daef2dff6e0298a2",
+   "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/structured_only/tabpfn_3_5/fold_1.parquet": "f0ba51da5d11fa197a9156db4d43589f710d639cb30ea2152ed52099d7bdd776",
+   "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/structured_only/tabpfn_3_5/fold_2.parquet": "7c04b082b77b2b4795d8a7ae3ef905ecf428d6f528b77e9f463627e63fa0c04a",
+   "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/structured_only/tabpfn_3_5/fold_3.parquet": "5a85a15ae658211892e874e8657c4d1917c420592fc34df6b6dfd206e10f6ed0",
+   "B1/tabpfn_3_5/BIN_TEXT_FAKE_JOB_POSTING/structured_only/tabpfn_3_5/fold_4.parquet": "b18e00bce79f0bc1748a2ac83c6ad8c1f7e77bed723a38dc6f40581e077cfaa6"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "BIN_TEXT_JIGSAW_TOXICITY",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.5982934157295714,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "d56db21adcd27830ff86629fa20ba5fd545a6cd5d12919283695909f4c5a21e8",
+     "rows": 20000,
+     "score": 0.6037860842925974,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "a995b1eb4660a6b29af83a284dc6941f326efdffaafd0772f7aaa9f72f21bf12",
+     "rows": 20000,
+     "score": 0.6022828537621996,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "08ca8789e5a3e12a4611de1eef5ba5f221e0af0ccd3eccebe609a7077b949c75",
+     "rows": 20000,
+     "score": 0.59504123082346,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "4b332c4e6b4b215f4a9d52315cc773688bd4403a262a8022d6fcf1c7fddbd7e3",
+     "rows": 20000,
+     "score": 0.5866002233703999,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "5371f936cda9a3600c5095f9c92de70012ccc4cc196abe0dae6d46eaf72f30b1",
+     "rows": 20000,
+     "score": 0.6037566863992004,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.5980639325177217,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "b16fbca9016733c794e9939ae6fd132b1a190ffabff35b472c4488573ff83abd",
+     "rows": 20000,
+     "score": 0.6042488005675234,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "7cfcc9a80585ecd3c625c81fbf1761352de8d5e5660b9aeb9d475144f02314a9",
+     "rows": 20000,
+     "score": 0.6010685693778663,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "c22b6f3fe44c366167e783a0344e6760b623fe130e8d48208c749b1ac05c5233",
+     "rows": 20000,
+     "score": 0.5951973823415369,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "f5f544048deaf987ec23be8cd47118ed3ced0a4e6eefceaaf0dab471527bf651",
+     "rows": 20000,
+     "score": 0.5860482239024815,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "b1acffd53456539188d665cda6215bdedfb70d370d31d1eb85c9ce24c0f6a925",
+     "rows": 20000,
+     "score": 0.6037566863992004,
+     "metric": "roc_auc",
+     "split_id": "9bca15729b502f1f4d96f63040da4bbd8176b21745431f90d75e5d7a709a5d4e",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 1188.0329699691792,
+  "cpu_seconds": 1273.185181066996
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:15:09.779762+00:00",
+  "job_ids": [
+   "12101521"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/non_text/tabpfn_3_5/fold_0.parquet": "d56db21adcd27830ff86629fa20ba5fd545a6cd5d12919283695909f4c5a21e8",
+   "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/non_text/tabpfn_3_5/fold_1.parquet": "a995b1eb4660a6b29af83a284dc6941f326efdffaafd0772f7aaa9f72f21bf12",
+   "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/non_text/tabpfn_3_5/fold_2.parquet": "08ca8789e5a3e12a4611de1eef5ba5f221e0af0ccd3eccebe609a7077b949c75",
+   "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/non_text/tabpfn_3_5/fold_3.parquet": "4b332c4e6b4b215f4a9d52315cc773688bd4403a262a8022d6fcf1c7fddbd7e3",
+   "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/non_text/tabpfn_3_5/fold_4.parquet": "5371f936cda9a3600c5095f9c92de70012ccc4cc196abe0dae6d46eaf72f30b1",
+   "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/structured_only/tabpfn_3_5/fold_0.parquet": "b16fbca9016733c794e9939ae6fd132b1a190ffabff35b472c4488573ff83abd",
+   "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/structured_only/tabpfn_3_5/fold_1.parquet": "7cfcc9a80585ecd3c625c81fbf1761352de8d5e5660b9aeb9d475144f02314a9",
+   "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/structured_only/tabpfn_3_5/fold_2.parquet": "c22b6f3fe44c366167e783a0344e6760b623fe130e8d48208c749b1ac05c5233",
+   "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/structured_only/tabpfn_3_5/fold_3.parquet": "f5f544048deaf987ec23be8cd47118ed3ced0a4e6eefceaaf0dab471527bf651",
+   "B1/tabpfn_3_5/BIN_TEXT_JIGSAW_TOXICITY/structured_only/tabpfn_3_5/fold_4.parquet": "b1acffd53456539188d665cda6215bdedfb70d370d31d1eb85c9ce24c0f6a925"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "BIN_TEXT_KICKSTARTER_FUNDING",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.6758086405648964,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "a385da764a409e0fb6ac59e07ff16dbab80718698317ce70ef0ae8557629de1b",
+     "rows": 17301,
+     "score": 0.6761433415220506,
+     "metric": "roc_auc",
+     "split_id": "bde13fd0152ce7d5df5c7777cab8538f2d1b8f00a4ece13fa19141eb1d870994",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "d4f92bf6e8886925b636d281803430a79b23371958b067ed13f767ca9acc8620",
+     "rows": 17301,
+     "score": 0.6734842334034836,
+     "metric": "roc_auc",
+     "split_id": "bde13fd0152ce7d5df5c7777cab8538f2d1b8f00a4ece13fa19141eb1d870994",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "fb546cc43b621d715850d5a6544a47ce58299fd3f85787de41c30c1ddd5bcb24",
+     "rows": 17300,
+     "score": 0.6746242989156165,
+     "metric": "roc_auc",
+     "split_id": "bde13fd0152ce7d5df5c7777cab8538f2d1b8f00a4ece13fa19141eb1d870994",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "25b78889d3e3fa9a2053a899c69c179ea33acc41c6c71e794d9b272c1efd0d4a",
+     "rows": 17300,
+     "score": 0.6720576265093006,
+     "metric": "roc_auc",
+     "split_id": "bde13fd0152ce7d5df5c7777cab8538f2d1b8f00a4ece13fa19141eb1d870994",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "8277ca83ccbda359cfc94f1c9feeb30e5254c59f0e968030887102190e770af5",
+     "rows": 17300,
+     "score": 0.6827337024740313,
+     "metric": "roc_auc",
+     "split_id": "bde13fd0152ce7d5df5c7777cab8538f2d1b8f00a4ece13fa19141eb1d870994",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc": 0.6757256235300144,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "dd7d37001d43890263cde97cc9365d6eebec10cc6a8bcfb592827c68133468e5",
+     "rows": 17301,
+     "score": 0.6761496631851688,
+     "metric": "roc_auc",
+     "split_id": "bde13fd0152ce7d5df5c7777cab8538f2d1b8f00a4ece13fa19141eb1d870994",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "3d6c9adf341cc5eeb968809e5409b0e5acdce8980927581f4ed2fdd69014df2e",
+     "rows": 17301,
+     "score": 0.6731578343380143,
+     "metric": "roc_auc",
+     "split_id": "bde13fd0152ce7d5df5c7777cab8538f2d1b8f00a4ece13fa19141eb1d870994",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "6643cc15fd98a429a5f02072e1be6d4b021a901d8aa7d292685376100814ec79",
+     "rows": 17300,
+     "score": 0.6744039226046079,
+     "metric": "roc_auc",
+     "split_id": "bde13fd0152ce7d5df5c7777cab8538f2d1b8f00a4ece13fa19141eb1d870994",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "3749686b6494d10c0526bf04250eb6c4f580213ec004ce3e9fc441526c34c9ee",
+     "rows": 17300,
+     "score": 0.6719555341145309,
+     "metric": "roc_auc",
+     "split_id": "bde13fd0152ce7d5df5c7777cab8538f2d1b8f00a4ece13fa19141eb1d870994",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "bcd92d1048ddaaf62650c01ffb847ce85e04a4a4b498afc1ce366714c7406ee3",
+     "rows": 17300,
+     "score": 0.6829611634077505,
+     "metric": "roc_auc",
+     "split_id": "bde13fd0152ce7d5df5c7777cab8538f2d1b8f00a4ece13fa19141eb1d870994",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 761.14720747502,
+  "cpu_seconds": 843.5443892869941
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:16:11.861339+00:00",
+  "job_ids": [
+   "12093494"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/non_text/tabpfn_3_5/fold_0.parquet": "a385da764a409e0fb6ac59e07ff16dbab80718698317ce70ef0ae8557629de1b",
+   "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/non_text/tabpfn_3_5/fold_1.parquet": "d4f92bf6e8886925b636d281803430a79b23371958b067ed13f767ca9acc8620",
+   "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/non_text/tabpfn_3_5/fold_2.parquet": "fb546cc43b621d715850d5a6544a47ce58299fd3f85787de41c30c1ddd5bcb24",
+   "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/non_text/tabpfn_3_5/fold_3.parquet": "25b78889d3e3fa9a2053a899c69c179ea33acc41c6c71e794d9b272c1efd0d4a",
+   "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/non_text/tabpfn_3_5/fold_4.parquet": "8277ca83ccbda359cfc94f1c9feeb30e5254c59f0e968030887102190e770af5",
+   "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/structured_only/tabpfn_3_5/fold_0.parquet": "dd7d37001d43890263cde97cc9365d6eebec10cc6a8bcfb592827c68133468e5",
+   "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/structured_only/tabpfn_3_5/fold_1.parquet": "3d6c9adf341cc5eeb968809e5409b0e5acdce8980927581f4ed2fdd69014df2e",
+   "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/structured_only/tabpfn_3_5/fold_2.parquet": "6643cc15fd98a429a5f02072e1be6d4b021a901d8aa7d292685376100814ec79",
+   "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/structured_only/tabpfn_3_5/fold_3.parquet": "3749686b6494d10c0526bf04250eb6c4f580213ec004ce3e9fc441526c34c9ee",
+   "B1/tabpfn_3_5/BIN_TEXT_KICKSTARTER_FUNDING/structured_only/tabpfn_3_5/fold_4.parquet": "bcd92d1048ddaaf62650c01ffb847ce85e04a4a4b498afc1ce366714c7406ee3"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "MUL_TEXT_DATA_SCIENTIST_SALARY",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.6044908856801842,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "d0a37aafc638afb83a27f8ae103f83ec2ae73bdba51e62f78318331b7053ee4a",
+     "rows": 3169,
+     "score": 0.6079468780876949,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "d3b9e00f3dbcbfa8670bb1a7dd822bc588d9a3c0e2d86ab6ff61a177973175b6",
+     "rows": 3168,
+     "score": 0.5988399963510127,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "347c12ea68228fc72d05bc24bab21dec64a86cf09acba79d5f8a16d3620611be",
+     "rows": 3168,
+     "score": 0.6061296034879841,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "4d7c078b9e7b68b88a9d1336c221076bf5d4b189660572a5c48a597e96942331",
+     "rows": 3168,
+     "score": 0.6087851960080881,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "83b5b1ad3e6758266dfe5b2e4fa3c59728a682c4dfef79db6f854442bdaf4f30",
+     "rows": 3168,
+     "score": 0.6007527544661412,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.5526161575044889,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "c7acfd53dabe594dafb4f5e5bf65105019c8ed9b97d64df13a50d3b91ead30fe",
+     "rows": 3169,
+     "score": 0.5490580069228359,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "4c35651f1fa484a8348c565be871bdffb9c6e841334579a86787c19f073e7743",
+     "rows": 3168,
+     "score": 0.5529144497543692,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "f278103f4b09afe53ffba2bda253c5dc31c5f2fa05d7c5655d173bd422fe298c",
+     "rows": 3168,
+     "score": 0.5513123973538056,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "dcee5fb1d469e533fee61d40d3e874c8b7ed076accf1758bc9b18b0eb0629bae",
+     "rows": 3168,
+     "score": 0.5566038358730804,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "c0781a612f9927f4dfdb3d449fd8adc436ab06c106dfb28333dbea41905e84fa",
+     "rows": 3168,
+     "score": 0.5531920976183535,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "8a697535239b7d4b1000ebf963a3650879402850e5baab55326bd9c9afbd7487",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 56.738285742059816,
+  "cpu_seconds": 73.41140397700046
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:17:10.038357+00:00",
+  "job_ids": [
+   "12101467"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/non_text/tabpfn_3_5/fold_0.parquet": "d0a37aafc638afb83a27f8ae103f83ec2ae73bdba51e62f78318331b7053ee4a",
+   "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/non_text/tabpfn_3_5/fold_1.parquet": "d3b9e00f3dbcbfa8670bb1a7dd822bc588d9a3c0e2d86ab6ff61a177973175b6",
+   "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/non_text/tabpfn_3_5/fold_2.parquet": "347c12ea68228fc72d05bc24bab21dec64a86cf09acba79d5f8a16d3620611be",
+   "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/non_text/tabpfn_3_5/fold_3.parquet": "4d7c078b9e7b68b88a9d1336c221076bf5d4b189660572a5c48a597e96942331",
+   "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/non_text/tabpfn_3_5/fold_4.parquet": "83b5b1ad3e6758266dfe5b2e4fa3c59728a682c4dfef79db6f854442bdaf4f30",
+   "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/structured_only/tabpfn_3_5/fold_0.parquet": "c7acfd53dabe594dafb4f5e5bf65105019c8ed9b97d64df13a50d3b91ead30fe",
+   "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/structured_only/tabpfn_3_5/fold_1.parquet": "4c35651f1fa484a8348c565be871bdffb9c6e841334579a86787c19f073e7743",
+   "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/structured_only/tabpfn_3_5/fold_2.parquet": "f278103f4b09afe53ffba2bda253c5dc31c5f2fa05d7c5655d173bd422fe298c",
+   "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/structured_only/tabpfn_3_5/fold_3.parquet": "dcee5fb1d469e533fee61d40d3e874c8b7ed076accf1758bc9b18b0eb0629bae",
+   "B1/tabpfn_3_5/MUL_TEXT_DATA_SCIENTIST_SALARY/structured_only/tabpfn_3_5/fold_4.parquet": "c0781a612f9927f4dfdb3d449fd8adc436ab06c106dfb28333dbea41905e84fa"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "MUL_TEXT_MICHELIN_RESTAURANTS",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.879773426448241,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "ebdc01670ae3b83715dea2d6319aca76fb119de697074e0203d7d83f8aabaf88",
+     "rows": 3769,
+     "score": 0.882437516749657,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "5a337d0f9fc29f8ba018bb7bb3e67d652f85c19d758d6d3d12a818b5ba4cc9bd",
+     "rows": 3769,
+     "score": 0.8768171296888994,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "c24a967f31a7d8f11d5f7701530b12d54b6ce3fb1cb37f9f4851c91a83f96381",
+     "rows": 3769,
+     "score": 0.8831405207368924,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "3627b0b1f46c084bff563bdec1b8fdbb01d2ec8e0c3e334d5afabbcec62460a7",
+     "rows": 3768,
+     "score": 0.8738203576276756,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "72075ba745e87bcdd49fc63b5328ad072c8efd4622892b6edfd219adbe5cb534",
+     "rows": 3768,
+     "score": 0.8826516074380804,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.8792962592039139,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "0927d0057f3d2a6705721b0a09a04242f2664c547a8a611cdf7516d1d65c0220",
+     "rows": 3769,
+     "score": 0.8822835202389833,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "ed1713c583d892407e73aae98d30e1a2fc5df3c6dba5da5cd60cd0ed4492b284",
+     "rows": 3769,
+     "score": 0.8756166123222211,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "c52f471bdd3fda041c2d4f335dffb5bd014490049bc2e3cb2be4cba48b814c9a",
+     "rows": 3769,
+     "score": 0.882941085279852,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "db10c7299a7c9f281347023cd5f65598c2170b4f615f31c30823291ce3c7971e",
+     "rows": 3768,
+     "score": 0.8733124112170527,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "c5222521ddd61777a8546382647aa89cc04def685829856cca3ea904183a3d9c",
+     "rows": 3768,
+     "score": 0.88232766696146,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ea72c70fd71d16bdbc45c825073e847ad3e618516ae0133ad376a9e405fc877d",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 61.77330296009313,
+  "cpu_seconds": 80.01848001799976
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:18:05.661820+00:00",
+  "job_ids": [
+   "12101537"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/non_text/tabpfn_3_5/fold_0.parquet": "ebdc01670ae3b83715dea2d6319aca76fb119de697074e0203d7d83f8aabaf88",
+   "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/non_text/tabpfn_3_5/fold_1.parquet": "5a337d0f9fc29f8ba018bb7bb3e67d652f85c19d758d6d3d12a818b5ba4cc9bd",
+   "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/non_text/tabpfn_3_5/fold_2.parquet": "c24a967f31a7d8f11d5f7701530b12d54b6ce3fb1cb37f9f4851c91a83f96381",
+   "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/non_text/tabpfn_3_5/fold_3.parquet": "3627b0b1f46c084bff563bdec1b8fdbb01d2ec8e0c3e334d5afabbcec62460a7",
+   "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/non_text/tabpfn_3_5/fold_4.parquet": "72075ba745e87bcdd49fc63b5328ad072c8efd4622892b6edfd219adbe5cb534",
+   "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/structured_only/tabpfn_3_5/fold_0.parquet": "0927d0057f3d2a6705721b0a09a04242f2664c547a8a611cdf7516d1d65c0220",
+   "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/structured_only/tabpfn_3_5/fold_1.parquet": "ed1713c583d892407e73aae98d30e1a2fc5df3c6dba5da5cd60cd0ed4492b284",
+   "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/structured_only/tabpfn_3_5/fold_2.parquet": "c52f471bdd3fda041c2d4f335dffb5bd014490049bc2e3cb2be4cba48b814c9a",
+   "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/structured_only/tabpfn_3_5/fold_3.parquet": "db10c7299a7c9f281347023cd5f65598c2170b4f615f31c30823291ce3c7971e",
+   "B1/tabpfn_3_5/MUL_TEXT_MICHELIN_RESTAURANTS/structured_only/tabpfn_3_5/fold_4.parquet": "c5222521ddd61777a8546382647aa89cc04def685829856cca3ea904183a3d9c"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "MUL_TEXT_PRODUCT_SENTIMENT",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.8263898380587393,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "ba7bfa3d5919f6207c5d2eedf0f6fa3aacbe8771b82cf8a3e4b2b3497ed08794",
+     "rows": 1019,
+     "score": 0.8263020866778457,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "fc0c22334a27f16857e17385cccb63893860a262cd22c3d89151da0c1503c7a0",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "813ea7cb169e68a13df4cf04ba3bd1449840d9dcbdc4a3e7256bfdc77b74a168",
+     "rows": 1018,
+     "score": 0.8344999953038923,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "fc0c22334a27f16857e17385cccb63893860a262cd22c3d89151da0c1503c7a0",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "8b04d518a1447706f3c1453cec9e77f847084b757aa98e9e40c8d6e2e86caea8",
+     "rows": 1018,
+     "score": 0.8188700254255779,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "fc0c22334a27f16857e17385cccb63893860a262cd22c3d89151da0c1503c7a0",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "38aba135e441c95c19cb8e785809f5a45882c69a6272a6b15569e836f9dfac3a",
+     "rows": 1018,
+     "score": 0.8367504782752158,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "fc0c22334a27f16857e17385cccb63893860a262cd22c3d89151da0c1503c7a0",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "cf2ce6a8c17724cbc0c7e59576715c1da0f097398fdc11e469b81274f18bef4f",
+     "rows": 1018,
+     "score": 0.8155266046111651,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "fc0c22334a27f16857e17385cccb63893860a262cd22c3d89151da0c1503c7a0",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.8263898380587393,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "fee396876dcf7de32cc030b3b59f930ef4a9a6b47cce44d6465ef3ab76143e32",
+     "rows": 1019,
+     "score": 0.8263020866778457,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "fc0c22334a27f16857e17385cccb63893860a262cd22c3d89151da0c1503c7a0",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "9115c80f4f6e84f5e87727d2a17cb1b78ef5fe40b6c57e8fb4a5a86006ba5119",
+     "rows": 1018,
+     "score": 0.8344999953038923,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "fc0c22334a27f16857e17385cccb63893860a262cd22c3d89151da0c1503c7a0",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "f14956bc04e3496c504becbdebd261a17784bbb53972c13af34f6885a3b7de5c",
+     "rows": 1018,
+     "score": 0.8188700254255779,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "fc0c22334a27f16857e17385cccb63893860a262cd22c3d89151da0c1503c7a0",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "8f6684fa14a9a4edef043dbb3f995b432291087b10476ead1520b76173b43a8f",
+     "rows": 1018,
+     "score": 0.8367504782752158,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "fc0c22334a27f16857e17385cccb63893860a262cd22c3d89151da0c1503c7a0",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "8a0ae9ac8dc3f5fa9d209700cbed4bc7113935cdbf2d8c4e300049a7240b5a8e",
+     "rows": 1018,
+     "score": 0.8155266046111651,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "fc0c22334a27f16857e17385cccb63893860a262cd22c3d89151da0c1503c7a0",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 35.70072169599007,
+  "cpu_seconds": 52.6785535500001
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:18:05.425264+00:00",
+  "job_ids": [
+   "12093488"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/non_text/tabpfn_3_5/fold_0.parquet": "ba7bfa3d5919f6207c5d2eedf0f6fa3aacbe8771b82cf8a3e4b2b3497ed08794",
+   "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/non_text/tabpfn_3_5/fold_1.parquet": "813ea7cb169e68a13df4cf04ba3bd1449840d9dcbdc4a3e7256bfdc77b74a168",
+   "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/non_text/tabpfn_3_5/fold_2.parquet": "8b04d518a1447706f3c1453cec9e77f847084b757aa98e9e40c8d6e2e86caea8",
+   "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/non_text/tabpfn_3_5/fold_3.parquet": "38aba135e441c95c19cb8e785809f5a45882c69a6272a6b15569e836f9dfac3a",
+   "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/non_text/tabpfn_3_5/fold_4.parquet": "cf2ce6a8c17724cbc0c7e59576715c1da0f097398fdc11e469b81274f18bef4f",
+   "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/structured_only/tabpfn_3_5/fold_0.parquet": "fee396876dcf7de32cc030b3b59f930ef4a9a6b47cce44d6465ef3ab76143e32",
+   "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/structured_only/tabpfn_3_5/fold_1.parquet": "9115c80f4f6e84f5e87727d2a17cb1b78ef5fe40b6c57e8fb4a5a86006ba5119",
+   "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/structured_only/tabpfn_3_5/fold_2.parquet": "f14956bc04e3496c504becbdebd261a17784bbb53972c13af34f6885a3b7de5c",
+   "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/structured_only/tabpfn_3_5/fold_3.parquet": "8f6684fa14a9a4edef043dbb3f995b432291087b10476ead1520b76173b43a8f",
+   "B1/tabpfn_3_5/MUL_TEXT_PRODUCT_SENTIMENT/structured_only/tabpfn_3_5/fold_4.parquet": "8a0ae9ac8dc3f5fa9d209700cbed4bc7113935cdbf2d8c4e300049a7240b5a8e"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "MUL_TEXT_US_ACCIDENTS",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9469397087529947,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "5a368de38618bd796e15339bb5ba42d36f0ef29f2bb95a4e8954c9aabdac38e8",
+     "rows": 20001,
+     "score": 0.9441396271228291,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "0d8b706e85100ff687233be9d82b51d8f05d8b3a83482e99b686144dab25a37b",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "4a0b74c68e305f64f4299041aef2a2649cd23b3f4f50be95ba5d1efab68fb74a",
+     "rows": 20000,
+     "score": 0.9487045349693037,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "0d8b706e85100ff687233be9d82b51d8f05d8b3a83482e99b686144dab25a37b",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "1e89f06cee5bfbbd1efb893bfce075266b0583b72e72c9996f9eee9b6d3eaf3d",
+     "rows": 20000,
+     "score": 0.9452024324406529,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "0d8b706e85100ff687233be9d82b51d8f05d8b3a83482e99b686144dab25a37b",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "808da3008f7f48c8285865479787c54bd1913c2cbcfaa6bd2bb42eecb120a26d",
+     "rows": 20000,
+     "score": 0.9469524200062452,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "0d8b706e85100ff687233be9d82b51d8f05d8b3a83482e99b686144dab25a37b",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "455e0111a2b52aa3d5b21caa50e04af68fd69469f255354a42781f1ec6ff71e7",
+     "rows": 20000,
+     "score": 0.9496995292259418,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "0d8b706e85100ff687233be9d82b51d8f05d8b3a83482e99b686144dab25a37b",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.9455294102244661,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "c579c142ffb979672485888fb1f306469fa58a5e02ea0fee561975925b2bd460",
+     "rows": 20001,
+     "score": 0.9419911420359042,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "0d8b706e85100ff687233be9d82b51d8f05d8b3a83482e99b686144dab25a37b",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "2b3d97ebcd01aae70b0df2e0d8c58fd7bff664edefb6b87a7c6602f8bd85e208",
+     "rows": 20000,
+     "score": 0.9472568171919056,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "0d8b706e85100ff687233be9d82b51d8f05d8b3a83482e99b686144dab25a37b",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "a608cc3bba8a9a31a300365209bc9acd75f4fa5278126aee01dde317c2c51f75",
+     "rows": 20000,
+     "score": 0.9445350563413191,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "0d8b706e85100ff687233be9d82b51d8f05d8b3a83482e99b686144dab25a37b",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "103857f205a44956d27edfea1014ad70cc04471d11298316ed08372e9c7b4009",
+     "rows": 20000,
+     "score": 0.9452149846495299,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "0d8b706e85100ff687233be9d82b51d8f05d8b3a83482e99b686144dab25a37b",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "1b7e14862865223809c294f693d57a8dc4350395cdf397b6e6aa9885d392b75b",
+     "rows": 20000,
+     "score": 0.9486490509036716,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "0d8b706e85100ff687233be9d82b51d8f05d8b3a83482e99b686144dab25a37b",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 547.8145178380073,
+  "cpu_seconds": 563.9756693800047
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:19:05.607079+00:00",
+  "job_ids": [
+   "12093495"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/non_text/tabpfn_3_5/fold_0.parquet": "5a368de38618bd796e15339bb5ba42d36f0ef29f2bb95a4e8954c9aabdac38e8",
+   "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/non_text/tabpfn_3_5/fold_1.parquet": "4a0b74c68e305f64f4299041aef2a2649cd23b3f4f50be95ba5d1efab68fb74a",
+   "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/non_text/tabpfn_3_5/fold_2.parquet": "1e89f06cee5bfbbd1efb893bfce075266b0583b72e72c9996f9eee9b6d3eaf3d",
+   "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/non_text/tabpfn_3_5/fold_3.parquet": "808da3008f7f48c8285865479787c54bd1913c2cbcfaa6bd2bb42eecb120a26d",
+   "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/non_text/tabpfn_3_5/fold_4.parquet": "455e0111a2b52aa3d5b21caa50e04af68fd69469f255354a42781f1ec6ff71e7",
+   "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/structured_only/tabpfn_3_5/fold_0.parquet": "c579c142ffb979672485888fb1f306469fa58a5e02ea0fee561975925b2bd460",
+   "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/structured_only/tabpfn_3_5/fold_1.parquet": "2b3d97ebcd01aae70b0df2e0d8c58fd7bff664edefb6b87a7c6602f8bd85e208",
+   "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/structured_only/tabpfn_3_5/fold_2.parquet": "a608cc3bba8a9a31a300365209bc9acd75f4fa5278126aee01dde317c2c51f75",
+   "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/structured_only/tabpfn_3_5/fold_3.parquet": "103857f205a44956d27edfea1014ad70cc04471d11298316ed08372e9c7b4009",
+   "B1/tabpfn_3_5/MUL_TEXT_US_ACCIDENTS/structured_only/tabpfn_3_5/fold_4.parquet": "1b7e14862865223809c294f693d57a8dc4350395cdf397b6e6aa9885d392b75b"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "MUL_TEXT_WINE_REVIEW",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.8718833594722957,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "5659da2fc60651da162328255d4e1a182e6e09b1a83a729468fe944da49fc8cd",
+     "rows": 16825,
+     "score": 0.873998685285881,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "b6115e1dab8c136fccdcd6ccee0377df98f9feb2c78155f4c4e54b3b66f13528",
+     "rows": 16825,
+     "score": 0.8712237614520701,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "c1045e88efc1e518621381a7594a2c5e445b62ce900b26c25c065d5e1624f222",
+     "rows": 16825,
+     "score": 0.8719129157591191,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "e3e74c436fc212ef65fae54a8651935e36b712c6857563e7e54a2f154dda63da",
+     "rows": 16824,
+     "score": 0.8720749652486615,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "64db4a2f4ed6896c639a78511ae70e8d45f8b333b17a7fa5acebd66d3acc3303",
+     "rows": 16824,
+     "score": 0.8702064696157464,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.8718321005441835,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "5fc6a7d7c4ec6c61271f0954c730dd0ae2ee10224d4603ba95a1b607bb527146",
+     "rows": 16825,
+     "score": 0.8738009441344923,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "6238a2b518b6eead4fa516cf231a311f73af0b1f5fc66dd5e90ae86d6fb583a2",
+     "rows": 16825,
+     "score": 0.8709437779452307,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "7d3fb59d3f3f09fe519bd4a453a1ee2b0a28f6d9c689ae960dadb00e15e15af3",
+     "rows": 16825,
+     "score": 0.8719516600623757,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "8d5c7a3ed76b8fc4d152603893bb7dd0e79e40932432a7c0821958a129427127",
+     "rows": 16824,
+     "score": 0.8720782512054547,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "a3bc9d7ee185ac78f84c6044a75cd3388953282100921a6b43c7ad546afcd2b9",
+     "rows": 16824,
+     "score": 0.8703858693733643,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "ebdc4d3d0e009fc57f0fdc56202fa3a2c55d2d1b51b2e790178c1b46c45fb15a",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 322.7680412979971,
+  "cpu_seconds": 342.16099738699984
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:19:04.430759+00:00",
+  "job_ids": [
+   "12101450"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/non_text/tabpfn_3_5/fold_0.parquet": "5659da2fc60651da162328255d4e1a182e6e09b1a83a729468fe944da49fc8cd",
+   "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/non_text/tabpfn_3_5/fold_1.parquet": "b6115e1dab8c136fccdcd6ccee0377df98f9feb2c78155f4c4e54b3b66f13528",
+   "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/non_text/tabpfn_3_5/fold_2.parquet": "c1045e88efc1e518621381a7594a2c5e445b62ce900b26c25c065d5e1624f222",
+   "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/non_text/tabpfn_3_5/fold_3.parquet": "e3e74c436fc212ef65fae54a8651935e36b712c6857563e7e54a2f154dda63da",
+   "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/non_text/tabpfn_3_5/fold_4.parquet": "64db4a2f4ed6896c639a78511ae70e8d45f8b333b17a7fa5acebd66d3acc3303",
+   "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/structured_only/tabpfn_3_5/fold_0.parquet": "5fc6a7d7c4ec6c61271f0954c730dd0ae2ee10224d4603ba95a1b607bb527146",
+   "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/structured_only/tabpfn_3_5/fold_1.parquet": "6238a2b518b6eead4fa516cf231a311f73af0b1f5fc66dd5e90ae86d6fb583a2",
+   "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/structured_only/tabpfn_3_5/fold_2.parquet": "7d3fb59d3f3f09fe519bd4a453a1ee2b0a28f6d9c689ae960dadb00e15e15af3",
+   "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/structured_only/tabpfn_3_5/fold_3.parquet": "8d5c7a3ed76b8fc4d152603893bb7dd0e79e40932432a7c0821958a129427127",
+   "B1/tabpfn_3_5/MUL_TEXT_WINE_REVIEW/structured_only/tabpfn_3_5/fold_4.parquet": "a3bc9d7ee185ac78f84c6044a75cd3388953282100921a6b43c7ad546afcd2b9"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "MUL_TEXT_WOMEN_CLOTHING_REVIEW",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.8016557725036486,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "92b8190cf7593b8df94f2217992292480e29ddc4a6ff48968c5d8727d8e698e3",
+     "rows": 3758,
+     "score": 0.7956207981201737,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "7353bf033bd80a73f3f6b4e90a230be71f36e90e9592ec3d36cd51ae08d2ee41",
+     "rows": 3758,
+     "score": 0.8025461324464013,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "242b0f97c656ceea756146e5dffdf9895ae85b470101e941bb00df171057dac6",
+     "rows": 3758,
+     "score": 0.792329718893623,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "168211f889d4805b47fc65a022090a524119e81e378dfb15b5cc828fbb3eac6a",
+     "rows": 3757,
+     "score": 0.8138969947359225,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "fd1166372e7f9c96b1bf4beeb4ebfc87a30ad8ae43b2f4f0507e17f8f01b5233",
+     "rows": 3757,
+     "score": 0.8038852183221236,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "roc_auc_ovr_macro": 0.8006227633897456,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "aa56f5b72bf314fd9a8345723534e4472cdde6f7e112ab5fed026f71014123b2",
+     "rows": 3758,
+     "score": 0.7958424889367259,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "4ba78c83e0e8e9982d8df1ec721e35a979e318c8ee53c17609a79cd0924a33ab",
+     "rows": 3758,
+     "score": 0.8014838642076854,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "4eadb04489fab5bee52ac564396ab9fb340526475c3be6e71ecaf64223040fe9",
+     "rows": 3758,
+     "score": 0.7898749775604663,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "cfafcf002b225365489176699a8762ac192a9c2eee17400b94ac86f9472bea77",
+     "rows": 3757,
+     "score": 0.8130194879114251,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "e9bea57b62fc40911a0cd171c46f2336d241067214bbafd3830af982fcb41f13",
+     "rows": 3757,
+     "score": 0.8028929983324247,
+     "metric": "roc_auc_ovr_macro",
+     "split_id": "1e049c8decb74b88bfbc460223abb68339a9e2f6fe5748c42afa3b859c8610aa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 63.14598068091436,
+  "cpu_seconds": 81.52054187600007
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:22:04.661056+00:00",
+  "job_ids": [
+   "12101522"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/non_text/tabpfn_3_5/fold_0.parquet": "92b8190cf7593b8df94f2217992292480e29ddc4a6ff48968c5d8727d8e698e3",
+   "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/non_text/tabpfn_3_5/fold_1.parquet": "7353bf033bd80a73f3f6b4e90a230be71f36e90e9592ec3d36cd51ae08d2ee41",
+   "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/non_text/tabpfn_3_5/fold_2.parquet": "242b0f97c656ceea756146e5dffdf9895ae85b470101e941bb00df171057dac6",
+   "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/non_text/tabpfn_3_5/fold_3.parquet": "168211f889d4805b47fc65a022090a524119e81e378dfb15b5cc828fbb3eac6a",
+   "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/non_text/tabpfn_3_5/fold_4.parquet": "fd1166372e7f9c96b1bf4beeb4ebfc87a30ad8ae43b2f4f0507e17f8f01b5233",
+   "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/structured_only/tabpfn_3_5/fold_0.parquet": "aa56f5b72bf314fd9a8345723534e4472cdde6f7e112ab5fed026f71014123b2",
+   "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/structured_only/tabpfn_3_5/fold_1.parquet": "4ba78c83e0e8e9982d8df1ec721e35a979e318c8ee53c17609a79cd0924a33ab",
+   "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/structured_only/tabpfn_3_5/fold_2.parquet": "4eadb04489fab5bee52ac564396ab9fb340526475c3be6e71ecaf64223040fe9",
+   "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/structured_only/tabpfn_3_5/fold_3.parquet": "cfafcf002b225365489176699a8762ac192a9c2eee17400b94ac86f9472bea77",
+   "B1/tabpfn_3_5/MUL_TEXT_WOMEN_CLOTHING_REVIEW/structured_only/tabpfn_3_5/fold_4.parquet": "e9bea57b62fc40911a0cd171c46f2336d241067214bbafd3830af982fcb41f13"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "REG_TEXT_BABIES_PRICES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.41694562185649325,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "cc16e7bee5274e0b673c2c9c788547b4368fdc84bf8e62da361a8f20d0e34e88",
+     "rows": 1017,
+     "score": 0.3986398466102373,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "b84f7cfb6394fc138f78796a017dfb89ce616d6458dca5a33534241d528acaf2",
+     "rows": 1017,
+     "score": 0.43615315719691683,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "1e03a1b4e77aa6715fb3537ee5138f209da42433c2a018ec858516b2d61f9660",
+     "rows": 1017,
+     "score": 0.4693247983583446,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "efa24d99453e363408609f34391dcee4c570b9f7d80d6374033e4d1ab1f1870e",
+     "rows": 1017,
+     "score": 0.4098442518573422,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "2ea8ac1bd3962abc433afd3c4c3b80078d018b2e8d6d7e106f6beba417089c0b",
+     "rows": 1017,
+     "score": 0.37076605525962547,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.40392645331641475,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "95d6e56a86b4c11727a9bd65841f378cf5e38f84637d25b53fe86f37cb6fa738",
+     "rows": 1017,
+     "score": 0.3915624061708124,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "5f9fa6e0a369c8c552b695d9e48bfb811bebf9578c185bf32797858ebf3c713e",
+     "rows": 1017,
+     "score": 0.4223565044194989,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "8908076ab373e83279763951f06e2968e51c5d75eb879da466054972acb4061d",
+     "rows": 1017,
+     "score": 0.4541786982081568,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "80f339334a049f768d2f5d14d477f547bda5bc5c47a14fcf24fee0fb94ace20a",
+     "rows": 1017,
+     "score": 0.3892816602794624,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "2b2c242889d5d29355375b69f629c22e3808c2be73513d370a75c10be9bd98ba",
+     "rows": 1017,
+     "score": 0.3622529975041433,
+     "metric": "r2",
+     "split_id": "fa6e6194936fa612e6f6fc10945474da2e931c8940e8b6ff4460cc4e0e6472b7",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 38.65126663391129,
+  "cpu_seconds": 55.64403583599993
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:23:04.025687+00:00",
+  "job_ids": [
+   "12101446"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/non_text/tabpfn_3_5/fold_0.parquet": "cc16e7bee5274e0b673c2c9c788547b4368fdc84bf8e62da361a8f20d0e34e88",
+   "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/non_text/tabpfn_3_5/fold_1.parquet": "b84f7cfb6394fc138f78796a017dfb89ce616d6458dca5a33534241d528acaf2",
+   "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/non_text/tabpfn_3_5/fold_2.parquet": "1e03a1b4e77aa6715fb3537ee5138f209da42433c2a018ec858516b2d61f9660",
+   "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/non_text/tabpfn_3_5/fold_3.parquet": "efa24d99453e363408609f34391dcee4c570b9f7d80d6374033e4d1ab1f1870e",
+   "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/non_text/tabpfn_3_5/fold_4.parquet": "2ea8ac1bd3962abc433afd3c4c3b80078d018b2e8d6d7e106f6beba417089c0b",
+   "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/structured_only/tabpfn_3_5/fold_0.parquet": "95d6e56a86b4c11727a9bd65841f378cf5e38f84637d25b53fe86f37cb6fa738",
+   "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/structured_only/tabpfn_3_5/fold_1.parquet": "5f9fa6e0a369c8c552b695d9e48bfb811bebf9578c185bf32797858ebf3c713e",
+   "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/structured_only/tabpfn_3_5/fold_2.parquet": "8908076ab373e83279763951f06e2968e51c5d75eb879da466054972acb4061d",
+   "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/structured_only/tabpfn_3_5/fold_3.parquet": "80f339334a049f768d2f5d14d477f547bda5bc5c47a14fcf24fee0fb94ace20a",
+   "B1/tabpfn_3_5/REG_TEXT_BABIES_PRICES/structured_only/tabpfn_3_5/fold_4.parquet": "2b2c242889d5d29355375b69f629c22e3808c2be73513d370a75c10be9bd98ba"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "REG_TEXT_BOOK_PRICE",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.22669949315395316,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "06ba74d3927045c2f134ed36b2e19a79f88fccce7b03b992f45be9486aaaeebd",
+     "rows": 998,
+     "score": 0.22112105181477704,
+     "metric": "r2",
+     "split_id": "ae0346bd9b18cf8a0ea1fa6f65d41ff4136f6dbde1fb58d743617cdc6f0b8e62",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "65fe11a9a7ad4ab6cdb187ccaebbe35e76f41158eb0032fa806123b59bea5473",
+     "rows": 998,
+     "score": 0.22884829479070068,
+     "metric": "r2",
+     "split_id": "ae0346bd9b18cf8a0ea1fa6f65d41ff4136f6dbde1fb58d743617cdc6f0b8e62",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "d43ec0c7c3fd0e053dd57ae40ae7fc0def686d205cf5960b8a1862cf154b3680",
+     "rows": 998,
+     "score": 0.23297245033796876,
+     "metric": "r2",
+     "split_id": "ae0346bd9b18cf8a0ea1fa6f65d41ff4136f6dbde1fb58d743617cdc6f0b8e62",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "f414cdcaa06d8fce41a9bd3dc7fa7f66edf2491b7005fc61d33b67c24ad0fb52",
+     "rows": 998,
+     "score": 0.22758485055464694,
+     "metric": "r2",
+     "split_id": "ae0346bd9b18cf8a0ea1fa6f65d41ff4136f6dbde1fb58d743617cdc6f0b8e62",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "3209f29d05370335b996bf4d255a1f8bdfd3baae80a2f83d4677a0e87e7c3fa3",
+     "rows": 997,
+     "score": 0.22297081827167242,
+     "metric": "r2",
+     "split_id": "ae0346bd9b18cf8a0ea1fa6f65d41ff4136f6dbde1fb58d743617cdc6f0b8e62",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.22669949315395316,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "6bb24082e968b688e4f0832e0c09184dd1d3fff7ee84ead099c31251802a45cd",
+     "rows": 998,
+     "score": 0.22112105181477704,
+     "metric": "r2",
+     "split_id": "ae0346bd9b18cf8a0ea1fa6f65d41ff4136f6dbde1fb58d743617cdc6f0b8e62",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "b07b1e95869c47f64a91f7f76e38978372113591ae4767701229963ca23a1944",
+     "rows": 998,
+     "score": 0.22884829479070068,
+     "metric": "r2",
+     "split_id": "ae0346bd9b18cf8a0ea1fa6f65d41ff4136f6dbde1fb58d743617cdc6f0b8e62",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "295326747a315a63ba19699baee96d902a5c6eb55d960b637071c0034a103bf9",
+     "rows": 998,
+     "score": 0.23297245033796876,
+     "metric": "r2",
+     "split_id": "ae0346bd9b18cf8a0ea1fa6f65d41ff4136f6dbde1fb58d743617cdc6f0b8e62",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "aa1eb6e198363ff19435736c061082fa33fe987047b6dab0093375b8e2538a06",
+     "rows": 998,
+     "score": 0.22758485055464694,
+     "metric": "r2",
+     "split_id": "ae0346bd9b18cf8a0ea1fa6f65d41ff4136f6dbde1fb58d743617cdc6f0b8e62",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "a60e42607ff714de5da2c484fbed3b4d8ebe0b46162dc013b2542a594f256208",
+     "rows": 997,
+     "score": 0.22297081827167242,
+     "metric": "r2",
+     "split_id": "ae0346bd9b18cf8a0ea1fa6f65d41ff4136f6dbde1fb58d743617cdc6f0b8e62",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 37.580041197128594,
+  "cpu_seconds": 54.75576635699993
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:24:03.304975+00:00",
+  "job_ids": [
+   "12101440"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/non_text/tabpfn_3_5/fold_0.parquet": "06ba74d3927045c2f134ed36b2e19a79f88fccce7b03b992f45be9486aaaeebd",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/non_text/tabpfn_3_5/fold_1.parquet": "65fe11a9a7ad4ab6cdb187ccaebbe35e76f41158eb0032fa806123b59bea5473",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/non_text/tabpfn_3_5/fold_2.parquet": "d43ec0c7c3fd0e053dd57ae40ae7fc0def686d205cf5960b8a1862cf154b3680",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/non_text/tabpfn_3_5/fold_3.parquet": "f414cdcaa06d8fce41a9bd3dc7fa7f66edf2491b7005fc61d33b67c24ad0fb52",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/non_text/tabpfn_3_5/fold_4.parquet": "3209f29d05370335b996bf4d255a1f8bdfd3baae80a2f83d4677a0e87e7c3fa3",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/structured_only/tabpfn_3_5/fold_0.parquet": "6bb24082e968b688e4f0832e0c09184dd1d3fff7ee84ead099c31251802a45cd",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/structured_only/tabpfn_3_5/fold_1.parquet": "b07b1e95869c47f64a91f7f76e38978372113591ae4767701229963ca23a1944",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/structured_only/tabpfn_3_5/fold_2.parquet": "295326747a315a63ba19699baee96d902a5c6eb55d960b637071c0034a103bf9",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/structured_only/tabpfn_3_5/fold_3.parquet": "aa1eb6e198363ff19435736c061082fa33fe987047b6dab0093375b8e2538a06",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_PRICE/structured_only/tabpfn_3_5/fold_4.parquet": "a60e42607ff714de5da2c484fbed3b4d8ebe0b46162dc013b2542a594f256208"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "REG_TEXT_BOOK_READABILITY",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.8152333079336873,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "08f1b5c779bb4e10dd9aa1919ab3d8bd8f95467d195c5766f9e4c08f5241985f",
+     "rows": 945,
+     "score": 0.8029809311965616,
+     "metric": "r2",
+     "split_id": "312d4a587957e9a372654f3b4ae209bb0a6cd289103ca50a2b5369f21337dea2",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "f2a51d9e9f362ce20891ab2e1aef9f2ce2749e6783cb77d64ef9900884dac89e",
+     "rows": 945,
+     "score": 0.8261205678659184,
+     "metric": "r2",
+     "split_id": "312d4a587957e9a372654f3b4ae209bb0a6cd289103ca50a2b5369f21337dea2",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "abfa3a89bc89731baceede878a1f2038bea8e277afcdcc876c1b9ffc00f06ee3",
+     "rows": 945,
+     "score": 0.8327011793745875,
+     "metric": "r2",
+     "split_id": "312d4a587957e9a372654f3b4ae209bb0a6cd289103ca50a2b5369f21337dea2",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "4dcf95fdf527c5e1ed2787aca16daea49139af995ee5c47ca0868015b254b179",
+     "rows": 945,
+     "score": 0.8099523379291431,
+     "metric": "r2",
+     "split_id": "312d4a587957e9a372654f3b4ae209bb0a6cd289103ca50a2b5369f21337dea2",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "8d2be01e47a4936e63a08ff56c6a9e424079b5b781385e899932960c72447ba4",
+     "rows": 944,
+     "score": 0.8044115233022263,
+     "metric": "r2",
+     "split_id": "312d4a587957e9a372654f3b4ae209bb0a6cd289103ca50a2b5369f21337dea2",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.8140606766539573,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "ed0dff932482a88179920e875e9816feea319cbdca4c7b14d5a0b443abd6113f",
+     "rows": 945,
+     "score": 0.8008446673308839,
+     "metric": "r2",
+     "split_id": "312d4a587957e9a372654f3b4ae209bb0a6cd289103ca50a2b5369f21337dea2",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "e31a55f8706f6a98cfa83d248a6722bba91d40dba90a91528b558b446a81486a",
+     "rows": 945,
+     "score": 0.8255272403042659,
+     "metric": "r2",
+     "split_id": "312d4a587957e9a372654f3b4ae209bb0a6cd289103ca50a2b5369f21337dea2",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "421cd7ab79cfd151a0bbe25861bb1cd17c4d67213f256bb612442e303f750b6a",
+     "rows": 945,
+     "score": 0.8339829392386964,
+     "metric": "r2",
+     "split_id": "312d4a587957e9a372654f3b4ae209bb0a6cd289103ca50a2b5369f21337dea2",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "5b7338acfc73ec4c714bb5d06517b51b00ecd03ee00ec663a4b373f36619bc25",
+     "rows": 945,
+     "score": 0.8075521532107773,
+     "metric": "r2",
+     "split_id": "312d4a587957e9a372654f3b4ae209bb0a6cd289103ca50a2b5369f21337dea2",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "30ad6cd34905d24e54c42601c1d15d5764f8aa42fa59c6e28beb5d573b6ba3e3",
+     "rows": 944,
+     "score": 0.8023963831851626,
+     "metric": "r2",
+     "split_id": "312d4a587957e9a372654f3b4ae209bb0a6cd289103ca50a2b5369f21337dea2",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 42.80510778503958,
+  "cpu_seconds": 61.19134981899993
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:25:05.095484+00:00",
+  "job_ids": [
+   "12101512"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/non_text/tabpfn_3_5/fold_0.parquet": "08f1b5c779bb4e10dd9aa1919ab3d8bd8f95467d195c5766f9e4c08f5241985f",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/non_text/tabpfn_3_5/fold_1.parquet": "f2a51d9e9f362ce20891ab2e1aef9f2ce2749e6783cb77d64ef9900884dac89e",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/non_text/tabpfn_3_5/fold_2.parquet": "abfa3a89bc89731baceede878a1f2038bea8e277afcdcc876c1b9ffc00f06ee3",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/non_text/tabpfn_3_5/fold_3.parquet": "4dcf95fdf527c5e1ed2787aca16daea49139af995ee5c47ca0868015b254b179",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/non_text/tabpfn_3_5/fold_4.parquet": "8d2be01e47a4936e63a08ff56c6a9e424079b5b781385e899932960c72447ba4",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/structured_only/tabpfn_3_5/fold_0.parquet": "ed0dff932482a88179920e875e9816feea319cbdca4c7b14d5a0b443abd6113f",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/structured_only/tabpfn_3_5/fold_1.parquet": "e31a55f8706f6a98cfa83d248a6722bba91d40dba90a91528b558b446a81486a",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/structured_only/tabpfn_3_5/fold_2.parquet": "421cd7ab79cfd151a0bbe25861bb1cd17c4d67213f256bb612442e303f750b6a",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/structured_only/tabpfn_3_5/fold_3.parquet": "5b7338acfc73ec4c714bb5d06517b51b00ecd03ee00ec663a4b373f36619bc25",
+   "B1/tabpfn_3_5/REG_TEXT_BOOK_READABILITY/structured_only/tabpfn_3_5/fold_4.parquet": "30ad6cd34905d24e54c42601c1d15d5764f8aa42fa59c6e28beb5d573b6ba3e3"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "REG_TEXT_MERCARI_MARKETPLACE",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.1399231553614293,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "0c3fd077379ef667e926f290b0c50bbcbb2332edcc2dd15b41fdddd51cb348fe",
+     "rows": 20000,
+     "score": 0.13675537720536202,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "ab89dd0eca77a7fd2efcee2b6df6b15035463f1894983e41ca540b5a60193c46",
+     "rows": 20000,
+     "score": 0.14264749745311545,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "4ce21b0e362671c836ef6188896545913abe4231be3ba86b8b95e8ce32a6c940",
+     "rows": 20000,
+     "score": 0.14152335567420016,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "172d7645ebdfac361556a9bfca5b46f944c7f4768a03e63814be6acf55b03a18",
+     "rows": 20000,
+     "score": 0.1409666993482076,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "fad50ecf65bfefeacf40c3ec0373ae0bfd65d4f3f7a018f99f7960799de0cd2e",
+     "rows": 20000,
+     "score": 0.13772284712626126,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.1091646781787857,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "94e252182c8d40359d952c0ab18aad1bac5aeb7bd721c80937d8d1bbea341d39",
+     "rows": 20000,
+     "score": 0.10678311456416834,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "3f7b0eb997edbfc14ffd6bbc913cb5e05eaae9058ae52356fbcb2491cd07938b",
+     "rows": 20000,
+     "score": 0.11292650096232282,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "aa511d9dc0fcef8b5321181c6fa758b5be134c22e3287011fe53c5d1de1ad1b2",
+     "rows": 20000,
+     "score": 0.1104590639359152,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "c923dbd38ec84e049a38c0c752d0e28900e22baec8492fa44e2f13735013cfa4",
+     "rows": 20000,
+     "score": 0.10915863424000594,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "3355c53d205e3e7786dddd91197eb4f0c33a4cbadbb7988237868b508fb15a3c",
+     "rows": 20000,
+     "score": 0.10649607719151621,
+     "metric": "r2",
+     "split_id": "991067177eb06112fb209141d3b787951c30577767b542ebf36b83578fc342e1",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 385.2080302221875,
+  "cpu_seconds": 404.27362578900033
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:26:05.597241+00:00",
+  "job_ids": [
+   "12101453"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/non_text/tabpfn_3_5/fold_0.parquet": "0c3fd077379ef667e926f290b0c50bbcbb2332edcc2dd15b41fdddd51cb348fe",
+   "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/non_text/tabpfn_3_5/fold_1.parquet": "ab89dd0eca77a7fd2efcee2b6df6b15035463f1894983e41ca540b5a60193c46",
+   "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/non_text/tabpfn_3_5/fold_2.parquet": "4ce21b0e362671c836ef6188896545913abe4231be3ba86b8b95e8ce32a6c940",
+   "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/non_text/tabpfn_3_5/fold_3.parquet": "172d7645ebdfac361556a9bfca5b46f944c7f4768a03e63814be6acf55b03a18",
+   "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/non_text/tabpfn_3_5/fold_4.parquet": "fad50ecf65bfefeacf40c3ec0373ae0bfd65d4f3f7a018f99f7960799de0cd2e",
+   "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/structured_only/tabpfn_3_5/fold_0.parquet": "94e252182c8d40359d952c0ab18aad1bac5aeb7bd721c80937d8d1bbea341d39",
+   "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/structured_only/tabpfn_3_5/fold_1.parquet": "3f7b0eb997edbfc14ffd6bbc913cb5e05eaae9058ae52356fbcb2491cd07938b",
+   "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/structured_only/tabpfn_3_5/fold_2.parquet": "aa511d9dc0fcef8b5321181c6fa758b5be134c22e3287011fe53c5d1de1ad1b2",
+   "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/structured_only/tabpfn_3_5/fold_3.parquet": "c923dbd38ec84e049a38c0c752d0e28900e22baec8492fa44e2f13735013cfa4",
+   "B1/tabpfn_3_5/REG_TEXT_MERCARI_MARKETPLACE/structured_only/tabpfn_3_5/fold_4.parquet": "3355c53d205e3e7786dddd91197eb4f0c33a4cbadbb7988237868b508fb15a3c"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "REG_TEXT_MONTGOMERY_SALARIES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.9835709147088496,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "a723928de89f25ab57923cb16c21c78a08a9025c4e066afa4ce979773d4ffd26",
+     "rows": 1846,
+     "score": 0.9818147282101274,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "3ca110df2d281a7dc153a9f931741fcbc26db9c735b549e8b721dcad906fcd85",
+     "rows": 1846,
+     "score": 0.9863457550482554,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "73d688cbc63e0e030fee0f977210b909e8ea7931de9fab7faad944ade6914f6e",
+     "rows": 1846,
+     "score": 0.9811546898119154,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "1f05ce46152179c3929a967b381e89bec19c0d3dfdd7552356d92e6f26f8fedd",
+     "rows": 1845,
+     "score": 0.9867102187300363,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "4f48c230803f8122c3b882672231375d5f3b1e5942af90d64f50ae7b4ccf4091",
+     "rows": 1845,
+     "score": 0.9818291817439133,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.9835709147088496,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "ba785ea4b90a4fb32c1aa35d1045d4d323a831054e982ef2087af3bbab193fbf",
+     "rows": 1846,
+     "score": 0.9818147282101274,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "79a1612bc5dcc7b0826a7fa24c58bb6937e8d2e70ef4f8150b1d503e2eb107cd",
+     "rows": 1846,
+     "score": 0.9863457550482554,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "e5e1d99a097b7e5c57bda777da22231808b78d32f3e9aaa0f3e7ac8caf3a77b5",
+     "rows": 1846,
+     "score": 0.9811546898119154,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "3e676291857eb32f32a5868cb46ff4d341ed6df742aa0fe6b1b06e951167c5af",
+     "rows": 1845,
+     "score": 0.9867102187300363,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "b183e3d8ae0c2cbe556b358af1dceeacad3529e5966890c2604bdd0e258d1874",
+     "rows": 1845,
+     "score": 0.9818291817439133,
+     "metric": "r2",
+     "split_id": "ee6b0c9dd7f203bc993a8e010b5e854fe75bf4bec1e3e2624027af73eb28ca98",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 44.88106182492629,
+  "cpu_seconds": 64.74056095100023
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:26:05.191910+00:00",
+  "job_ids": [
+   "12101483"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/non_text/tabpfn_3_5/fold_0.parquet": "a723928de89f25ab57923cb16c21c78a08a9025c4e066afa4ce979773d4ffd26",
+   "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/non_text/tabpfn_3_5/fold_1.parquet": "3ca110df2d281a7dc153a9f931741fcbc26db9c735b549e8b721dcad906fcd85",
+   "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/non_text/tabpfn_3_5/fold_2.parquet": "73d688cbc63e0e030fee0f977210b909e8ea7931de9fab7faad944ade6914f6e",
+   "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/non_text/tabpfn_3_5/fold_3.parquet": "1f05ce46152179c3929a967b381e89bec19c0d3dfdd7552356d92e6f26f8fedd",
+   "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/non_text/tabpfn_3_5/fold_4.parquet": "4f48c230803f8122c3b882672231375d5f3b1e5942af90d64f50ae7b4ccf4091",
+   "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/structured_only/tabpfn_3_5/fold_0.parquet": "ba785ea4b90a4fb32c1aa35d1045d4d323a831054e982ef2087af3bbab193fbf",
+   "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/structured_only/tabpfn_3_5/fold_1.parquet": "79a1612bc5dcc7b0826a7fa24c58bb6937e8d2e70ef4f8150b1d503e2eb107cd",
+   "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/structured_only/tabpfn_3_5/fold_2.parquet": "e5e1d99a097b7e5c57bda777da22231808b78d32f3e9aaa0f3e7ac8caf3a77b5",
+   "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/structured_only/tabpfn_3_5/fold_3.parquet": "3e676291857eb32f32a5868cb46ff4d341ed6df742aa0fe6b1b06e951167c5af",
+   "B1/tabpfn_3_5/REG_TEXT_MONTGOMERY_SALARIES/structured_only/tabpfn_3_5/fold_4.parquet": "b183e3d8ae0c2cbe556b358af1dceeacad3529e5966890c2604bdd0e258d1874"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "REG_TEXT_ROTTEN_TOMATOES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.25386318176292233,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "9754ea6c341e5306a700b84c1a244e86ccadb2398898c5fa79514f84c0745414",
+     "rows": 1432,
+     "score": 0.2457840290305915,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "5ba3d88d88bf4965098241e8923ac7b9aab726ad02c730900899777e3169b7d8",
+     "rows": 1432,
+     "score": 0.2664639337896807,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "963a616f392689810948e1b451aaa30162595e25819141d0ae5a0f5e1eb54488",
+     "rows": 1432,
+     "score": 0.27638015948779215,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "ceb4938d55ed4fb3bcc1d44f4d0cbedd2919636b2400743ce36a1dce94a3a2ce",
+     "rows": 1431,
+     "score": 0.24562765320483626,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "ee0907ca76e160ee9787fb158e3e3d015a5869d669eb115f40f9502093b965ad",
+     "rows": 1431,
+     "score": 0.23506013330171105,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.21037550225905116,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "54a2118b4f21ceff2f89b67c47c7a0bd7f56359de3caa5e0b644e7848e1e6adf",
+     "rows": 1432,
+     "score": 0.1947986190263059,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "104a8e5581eaaa6590f491a98a3dd4468369c375c262df37372e5485ac3c873d",
+     "rows": 1432,
+     "score": 0.2381396644084719,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "0f130163ce4ad825e3c8533587b1eaf741d92c866181241dcb14bf935aa4e8e5",
+     "rows": 1432,
+     "score": 0.22573089046386863,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "753b19d0f83b36bab6954dfe12205e12379367b2dbc9a570eccdfaf9ecc52562",
+     "rows": 1431,
+     "score": 0.2006921302786122,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "b3d3ff423a38ce14034f7bf37248fe5e402770d860e7f625665caa900ba5440a",
+     "rows": 1431,
+     "score": 0.19251620711799722,
+     "metric": "r2",
+     "split_id": "723249b7bdd4f548e883ce5d037c7501cba68dd607ecc670c4642e0308c5a537",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 47.01665013600723,
+  "cpu_seconds": 64.09670483100008
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:27:13.784743+00:00",
+  "job_ids": [
+   "12101496"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/non_text/tabpfn_3_5/fold_0.parquet": "9754ea6c341e5306a700b84c1a244e86ccadb2398898c5fa79514f84c0745414",
+   "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/non_text/tabpfn_3_5/fold_1.parquet": "5ba3d88d88bf4965098241e8923ac7b9aab726ad02c730900899777e3169b7d8",
+   "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/non_text/tabpfn_3_5/fold_2.parquet": "963a616f392689810948e1b451aaa30162595e25819141d0ae5a0f5e1eb54488",
+   "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/non_text/tabpfn_3_5/fold_3.parquet": "ceb4938d55ed4fb3bcc1d44f4d0cbedd2919636b2400743ce36a1dce94a3a2ce",
+   "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/non_text/tabpfn_3_5/fold_4.parquet": "ee0907ca76e160ee9787fb158e3e3d015a5869d669eb115f40f9502093b965ad",
+   "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/structured_only/tabpfn_3_5/fold_0.parquet": "54a2118b4f21ceff2f89b67c47c7a0bd7f56359de3caa5e0b644e7848e1e6adf",
+   "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/structured_only/tabpfn_3_5/fold_1.parquet": "104a8e5581eaaa6590f491a98a3dd4468369c375c262df37372e5485ac3c873d",
+   "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/structured_only/tabpfn_3_5/fold_2.parquet": "0f130163ce4ad825e3c8533587b1eaf741d92c866181241dcb14bf935aa4e8e5",
+   "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/structured_only/tabpfn_3_5/fold_3.parquet": "753b19d0f83b36bab6954dfe12205e12379367b2dbc9a570eccdfaf9ecc52562",
+   "B1/tabpfn_3_5/REG_TEXT_ROTTEN_TOMATOES/structured_only/tabpfn_3_5/fold_4.parquet": "b3d3ff423a38ce14034f7bf37248fe5e402770d860e7f625665caa900ba5440a"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "REG_TEXT_SCIMAGOJR_IMPACT",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.789241874714161,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "2ae653a9b375a412470fb571495a62f119c867c9b8b77fc2b1bb790a71ead21e",
+     "rows": 6228,
+     "score": 0.792634989731175,
+     "metric": "r2",
+     "split_id": "f5f63b44b5b43403845805b7895d867987fab87b1ffe8066c4a4b7d35e6afffa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "294fdb648a12b3dc5f608262cb9acd55595798726d0530b634884bca4a2c94bc",
+     "rows": 6227,
+     "score": 0.8121845646770995,
+     "metric": "r2",
+     "split_id": "f5f63b44b5b43403845805b7895d867987fab87b1ffe8066c4a4b7d35e6afffa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "b1dc4487533bea51f7d10e0d16d773656fff12bb14ed4718f2b7f04fef607807",
+     "rows": 6227,
+     "score": 0.753871223435311,
+     "metric": "r2",
+     "split_id": "f5f63b44b5b43403845805b7895d867987fab87b1ffe8066c4a4b7d35e6afffa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "e09c49abe7f9aa5e99afc144b9c9e6c5a937458dec26af0dc3bb47b71a95db73",
+     "rows": 6227,
+     "score": 0.7847827115189892,
+     "metric": "r2",
+     "split_id": "f5f63b44b5b43403845805b7895d867987fab87b1ffe8066c4a4b7d35e6afffa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "776a1c38fd1087b12a9d1dd23dac6cc0ba365717af9c031caf90847bf170e9ec",
+     "rows": 6227,
+     "score": 0.8027358842082302,
+     "metric": "r2",
+     "split_id": "f5f63b44b5b43403845805b7895d867987fab87b1ffe8066c4a4b7d35e6afffa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.7897357018823401,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "16d40638822bd98ff4a7f1f89de45cb96337978a5a1dcfb9fb912ea0895656c6",
+     "rows": 6228,
+     "score": 0.7962213530485117,
+     "metric": "r2",
+     "split_id": "f5f63b44b5b43403845805b7895d867987fab87b1ffe8066c4a4b7d35e6afffa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "adc6583880a3511fb1b48ae4d0e22f899724ebf917c4cc996f58821da274622c",
+     "rows": 6227,
+     "score": 0.8124718815708117,
+     "metric": "r2",
+     "split_id": "f5f63b44b5b43403845805b7895d867987fab87b1ffe8066c4a4b7d35e6afffa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "3946357369253471b1f813c4d5cabb719ceb2d0332561fc45ecc20aa9b46d9a2",
+     "rows": 6227,
+     "score": 0.7533296571158292,
+     "metric": "r2",
+     "split_id": "f5f63b44b5b43403845805b7895d867987fab87b1ffe8066c4a4b7d35e6afffa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "a36038ced2daebf409f596d14830f022fc19a8230d75570d2b3346bb512b25db",
+     "rows": 6227,
+     "score": 0.7839381544693296,
+     "metric": "r2",
+     "split_id": "f5f63b44b5b43403845805b7895d867987fab87b1ffe8066c4a4b7d35e6afffa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "249a3bb2520ee58e8984846896c426366d375c8de1976029ecb42dd6edbfabe3",
+     "rows": 6227,
+     "score": 0.802717463207218,
+     "metric": "r2",
+     "split_id": "f5f63b44b5b43403845805b7895d867987fab87b1ffe8066c4a4b7d35e6afffa",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 109.03851694293553,
+  "cpu_seconds": 128.78258072400018
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:28:07.768579+00:00",
+  "job_ids": [
+   "12093493"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/non_text/tabpfn_3_5/fold_0.parquet": "2ae653a9b375a412470fb571495a62f119c867c9b8b77fc2b1bb790a71ead21e",
+   "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/non_text/tabpfn_3_5/fold_1.parquet": "294fdb648a12b3dc5f608262cb9acd55595798726d0530b634884bca4a2c94bc",
+   "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/non_text/tabpfn_3_5/fold_2.parquet": "b1dc4487533bea51f7d10e0d16d773656fff12bb14ed4718f2b7f04fef607807",
+   "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/non_text/tabpfn_3_5/fold_3.parquet": "e09c49abe7f9aa5e99afc144b9c9e6c5a937458dec26af0dc3bb47b71a95db73",
+   "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/non_text/tabpfn_3_5/fold_4.parquet": "776a1c38fd1087b12a9d1dd23dac6cc0ba365717af9c031caf90847bf170e9ec",
+   "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/structured_only/tabpfn_3_5/fold_0.parquet": "16d40638822bd98ff4a7f1f89de45cb96337978a5a1dcfb9fb912ea0895656c6",
+   "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/structured_only/tabpfn_3_5/fold_1.parquet": "adc6583880a3511fb1b48ae4d0e22f899724ebf917c4cc996f58821da274622c",
+   "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/structured_only/tabpfn_3_5/fold_2.parquet": "3946357369253471b1f813c4d5cabb719ceb2d0332561fc45ecc20aa9b46d9a2",
+   "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/structured_only/tabpfn_3_5/fold_3.parquet": "a36038ced2daebf409f596d14830f022fc19a8230d75570d2b3346bb512b25db",
+   "B1/tabpfn_3_5/REG_TEXT_SCIMAGOJR_IMPACT/structured_only/tabpfn_3_5/fold_4.parquet": "249a3bb2520ee58e8984846896c426366d375c8de1976029ecb42dd6edbfabe3"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "REG_TEXT_VANCOUVER_SALARIES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.36479316482497753,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "814af615a057533f62415b84884ab8f8d09b8745aa2919f6d29deff0f60bef9a",
+     "rows": 8915,
+     "score": 0.34353490031907763,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "4b7d55ffac6e740548fa805a2e564136a796b4120ab13491f5775c49c5757492",
+     "rows": 8915,
+     "score": 0.3552766422559732,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "f5b72d9a8a0ac5815bd98b2e7f128fe3ec4d1c3d703481e2a6c6d664f8c32251",
+     "rows": 8915,
+     "score": 0.3692156663908901,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "9850cf15c2b1ba3c834f29ee6f85d5f260475df37825c4e94a56f456ce3221e9",
+     "rows": 8915,
+     "score": 0.3818045807523629,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "70fd4094afe6efbeebd61734949f3e70d7da846c2fab4bc1692e863691113012",
+     "rows": 8914,
+     "score": 0.374134034406584,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.36479316482497753,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "eeeff056fd8168f30f37afe8b66251c87c118dec61c76ae6fa45d496a6419d79",
+     "rows": 8915,
+     "score": 0.34353490031907763,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "409044156d38eaeaee7fd463df9086aed12bdeebbc77e1357d90d8d2a21c0946",
+     "rows": 8915,
+     "score": 0.3552766422559732,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "4727c4cd94db96b34cc3745fb5c65e96dcb1b7c3ef3d6f6d9fa899d258671b36",
+     "rows": 8915,
+     "score": 0.3692156663908901,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "b8caad61922377d8e24f7216dde7f8faed41d45b9c72ce0134e68e1d77dd8bee",
+     "rows": 8915,
+     "score": 0.3818045807523629,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "aa0e4c1f9a18c2925c3079ea2d025ebd857a825c040f92d79562051fc33a9220",
+     "rows": 8914,
+     "score": 0.374134034406584,
+     "metric": "r2",
+     "split_id": "686cc0e7db11b2b3c80823da48c42d298619fc5bc405b1d329647ae05faaa909",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 120.44990528511698,
+  "cpu_seconds": 140.46621927800007
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:28:03.702040+00:00",
+  "job_ids": [
+   "12101547"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/non_text/tabpfn_3_5/fold_0.parquet": "814af615a057533f62415b84884ab8f8d09b8745aa2919f6d29deff0f60bef9a",
+   "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/non_text/tabpfn_3_5/fold_1.parquet": "4b7d55ffac6e740548fa805a2e564136a796b4120ab13491f5775c49c5757492",
+   "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/non_text/tabpfn_3_5/fold_2.parquet": "f5b72d9a8a0ac5815bd98b2e7f128fe3ec4d1c3d703481e2a6c6d664f8c32251",
+   "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/non_text/tabpfn_3_5/fold_3.parquet": "9850cf15c2b1ba3c834f29ee6f85d5f260475df37825c4e94a56f456ce3221e9",
+   "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/non_text/tabpfn_3_5/fold_4.parquet": "70fd4094afe6efbeebd61734949f3e70d7da846c2fab4bc1692e863691113012",
+   "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/tabpfn_3_5/fold_0.parquet": "eeeff056fd8168f30f37afe8b66251c87c118dec61c76ae6fa45d496a6419d79",
+   "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/tabpfn_3_5/fold_1.parquet": "409044156d38eaeaee7fd463df9086aed12bdeebbc77e1357d90d8d2a21c0946",
+   "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/tabpfn_3_5/fold_2.parquet": "4727c4cd94db96b34cc3745fb5c65e96dcb1b7c3ef3d6f6d9fa899d258671b36",
+   "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/tabpfn_3_5/fold_3.parquet": "b8caad61922377d8e24f7216dde7f8faed41d45b9c72ce0134e68e1d77dd8bee",
+   "B1/tabpfn_3_5/REG_TEXT_VANCOUVER_SALARIES/structured_only/tabpfn_3_5/fold_4.parquet": "aa0e4c1f9a18c2925c3079ea2d025ebd857a825c040f92d79562051fc33a9220"
+  },
+  "dirty": false
+ }
+}
+,
+{
+ "schema": "decisionlift.score/1",
+ "evaluation": "B1",
+ "evaluation_version": 1,
+ "suite": "decisionlift-v1",
+ "component": {
+  "kind": "predictor",
+  "name": "tabpfn_3_5",
+  "revision": "e08e039c8331ce4f6feb78e84c71d20847504dc4946c04343cc393cb05fc7874"
+ },
+ "dataset": {
+  "name": "REG_TEXT_VIDEO_GAMES_SALES",
+  "revision": "version 1; upstream 3bb95079a6146ed35d45187e98bcad5b063273a1"
+ },
+ "configurations": [
+  {
+   "arm": "non_text",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.05884396364255475,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/non_text/tabpfn_3_5/fold_0.parquet",
+     "sha256": "d5b8c674ebfb1ddc9b3254f9086ef74033b1649f191960e513470d85b511d0c1",
+     "rows": 3320,
+     "score": 0.06075790312909091,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/non_text/tabpfn_3_5/fold_1.parquet",
+     "sha256": "7b37155ca2f583e3de3c85b15dc7b1f5425ac63205956c6bdc36b0010b5c42dd",
+     "rows": 3320,
+     "score": 0.05518023296940722,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/non_text/tabpfn_3_5/fold_2.parquet",
+     "sha256": "76dcce25718cdf499c91e2a04075c5c7f2bec020add5d8bc619419400f8fddaf",
+     "rows": 3320,
+     "score": 0.06966425942144994,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/non_text/tabpfn_3_5/fold_3.parquet",
+     "sha256": "36cb57e0c0277508d970d93e403dc2915309790a94777ac1b1d34f9924befcfd",
+     "rows": 3319,
+     "score": 0.043190190452224164,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/non_text/tabpfn_3_5/fold_4.parquet",
+     "sha256": "4f68015c47297694a0f3f965e69d1499f222e9377c564d4ce1c086872b881112",
+     "rows": 3319,
+     "score": 0.06542723224060154,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  },
+  {
+   "arm": "structured_only",
+   "predictor": "tabpfn_3_5",
+   "feature_set": null,
+   "status": "ok",
+   "metrics": {
+    "r2": 0.05932864215768792,
+    "folds": 5
+   },
+   "per_fold": [
+    {
+     "fold": 0,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/structured_only/tabpfn_3_5/fold_0.parquet",
+     "sha256": "04f3efb36c3b6201d8e48c0c9f96f85d61e155ef4b3382e0673dc4107e380f7a",
+     "rows": 3320,
+     "score": 0.061434503294331866,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 1,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/structured_only/tabpfn_3_5/fold_1.parquet",
+     "sha256": "5b469644c7ad71e762701e90342e555ad71f557f8f57c32262b9ddfd1e62c416",
+     "rows": 3320,
+     "score": 0.056439743881201876,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 2,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/structured_only/tabpfn_3_5/fold_2.parquet",
+     "sha256": "342449dcc568e2f9e00063c4ca303acfe15ae16df91d779578d7450668bea96f",
+     "rows": 3320,
+     "score": 0.06916740839321256,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 3,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/structured_only/tabpfn_3_5/fold_3.parquet",
+     "sha256": "e4697d83bee68e3baa8f723ccf0490727317817f53b32d98f142b33f4f608ae7",
+     "rows": 3319,
+     "score": 0.043491515637584466,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    },
+    {
+     "fold": 4,
+     "artifact": "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/structured_only/tabpfn_3_5/fold_4.parquet",
+     "sha256": "b08ecf22e3f5e7632d168c4926247ac5ba20bdb0bb42f847a69072feb084ea22",
+     "rows": 3319,
+     "score": 0.06611003958210881,
+     "metric": "r2",
+     "split_id": "f54b0a91f527250de35678fa51cc02dc442d666750f43a3aaa1efec9b325a9db",
+     "predictor_checkpoint": "ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e425b60254aa8"
+    }
+   ],
+   "ci": {}
+  }
+ ],
+ "cost": {
+  "gpu_seconds": null,
+  "requests": null,
+  "tokens": null,
+  "hardware": "NVIDIA B200",
+  "wall_seconds": 57.026134951098356,
+  "cpu_seconds": 75.20790070699952
+ },
+ "provenance": {
+  "commit": "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08",
+  "versions": {
+   "B1": 1,
+   "prediction_source_commits": [
+    "81476e23a0feafaa2b0ca1b12bc354aa37dd7b08"
+   ]
+  },
+  "created": "2026-12-18T03:29:03.182775+00:00",
+  "job_ids": [
+   "12101463"
+  ],
+  "artifact_checksums": {
+   "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/non_text/tabpfn_3_5/fold_0.parquet": "d5b8c674ebfb1ddc9b3254f9086ef74033b1649f191960e513470d85b511d0c1",
+   "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/non_text/tabpfn_3_5/fold_1.parquet": "7b37155ca2f583e3de3c85b15dc7b1f5425ac63205956c6bdc36b0010b5c42dd",
+   "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/non_text/tabpfn_3_5/fold_2.parquet": "76dcce25718cdf499c91e2a04075c5c7f2bec020add5d8bc619419400f8fddaf",
+   "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/non_text/tabpfn_3_5/fold_3.parquet": "36cb57e0c0277508d970d93e403dc2915309790a94777ac1b1d34f9924befcfd",
+   "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/non_text/tabpfn_3_5/fold_4.parquet": "4f68015c47297694a0f3f965e69d1499f222e9377c564d4ce1c086872b881112",
+   "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/structured_only/tabpfn_3_5/fold_0.parquet": "04f3efb36c3b6201d8e48c0c9f96f85d61e155ef4b3382e0673dc4107e380f7a",
+   "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/structured_only/tabpfn_3_5/fold_1.parquet": "5b469644c7ad71e762701e90342e555ad71f557f8f57c32262b9ddfd1e62c416",
+   "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/structured_only/tabpfn_3_5/fold_2.parquet": "342449dcc568e2f9e00063c4ca303acfe15ae16df91d779578d7450668bea96f",
+   "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/structured_only/tabpfn_3_5/fold_3.parquet": "e4697d83bee68e3baa8f723ccf0490727317817f53b32d98f142b33f4f608ae7",
+   "B1/tabpfn_3_5/REG_TEXT_VIDEO_GAMES_SALES/structured_only/tabpfn_3_5/fold_4.parquet": "b08ecf22e3f5e7632d168c4926247ac5ba20bdb0bb42f847a69072feb084ea22"
+  },
+  "dirty": false
+ }
+}
+]}

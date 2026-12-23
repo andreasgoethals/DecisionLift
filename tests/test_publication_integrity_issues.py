@@ -48,25 +48,31 @@ def test_repacked_equivalent_sqlite_and_real_changes(tmp_path):
 
 
 def test_failed_download_rolls_back_changed_and_new_records(tmp_path, monkeypatch):
-    from decisionlift.results import fetch, summaries
+    from decisionlift.results import fetch, store, summaries
+    from tests.test_score_batches import sample
 
     root, bundle = tmp_path / "tree", tmp_path / "download"
-    (root / "toy").mkdir(parents=True)
-    (root / "toy" / "old.json").write_text("original")
-    (bundle / "records").mkdir(parents=True)
+    previous, addition = sample("old"), sample("new")
+    store.write_record(previous, root)
+    old = store.record_bytes(previous.path(root))
+    for item in (previous, addition):
+        dst = bundle / "records" / item.path(root).relative_to(root / item.suite)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(json.dumps(item.to_dict()).encode())
     (bundle / "summaries").mkdir()
-    for path in ["records/new.json", "records/old.json", "summaries/x.csv"]:
-        (bundle / path).write_text("new")
+    (bundle / "summaries/x.csv").write_text("new")
 
     def fail(*args):
-        assert (root / "toy/new.json").exists()
+        assert store.record_bytes(previous.path(root)) != old
+        assert store.record_bytes(addition.path(root))
         raise PermissionError("locked table")
 
     monkeypatch.setattr(summaries, "publish_tables", fail)
     with pytest.raises(PermissionError, match="locked table"):
-        fetch.install(bundle, "toy", root, force=True)
-    assert (root / "toy/old.json").read_text() == "original"
-    assert not (root / "toy/new.json").exists()
+        fetch.install(bundle, previous.suite, root, force=True)
+    assert store.record_bytes(previous.path(root)) == old
+    with pytest.raises(FileNotFoundError):
+        store.record_bytes(addition.path(root))
 
 
 def test_formula_safe_identity_roundtrip():

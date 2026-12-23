@@ -1,6 +1,6 @@
 """Transport a single suite in a small number of Hub files.
 
-The local and review format remains one JSON document per measurement.
+Local indexed batches and exported records share one logical document per measurement.
 Parquet stores the *original* UTF-8 bytes as text. Re-serialising a parsed
 document would invalidate the checksums in sources.json.
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from decisionlift.results import artifacts, summaries
+from decisionlift.results import artifacts, store, summaries
 
 MEASUREMENTS = "measurements.parquet"
 _COLUMNS = ("evaluation", "component", "dataset", "record_json")
@@ -21,17 +21,17 @@ TABLE_FILES = ("sources.json", artifacts.MANIFEST,
                *(f"{name}.{suffix}" for name in summaries.TABLES for suffix in ("csv", "parquet")))
 
 
-def _records(bundle: Path):
+def _records(bundle: Path, records: Path):
     inventory = json.loads((bundle / "summaries" / "sources.json").read_bytes())["record_sha256"]
     for key, sha in sorted(inventory.items()):
-        path = artifacts.relative_member(bundle / "records", key)
-        raw = path.read_bytes()
+        path = artifacts.relative_member(records, key)
+        raw = store.record_bytes(path)
         if artifacts.sha256_bytes(raw) != sha:
             raise ValueError(f"{key} changed during staging")
         yield dict(zip(_COLUMNS, (*key[:-5].split("/"), raw.decode("utf-8")), strict=True))
 
 
-def pack(bundle: Path, root: Path) -> str:
+def pack(bundle: Path, root: Path, *, score_source: Path | None = None) -> str:
     """Build the intermediate snapshot. Point Hub viewers at the final paths."""
     from itertools import batched
     from shutil import copyfile
@@ -40,12 +40,13 @@ def pack(bundle: Path, root: Path) -> str:
 
     if (bundle / artifacts.BUNDLE_ARTIFACTS).exists():
         raise ValueError("A compact release is limited to measurement records, tables and the index")
+    records = score_source if score_source is not None else bundle / "records"
     root.mkdir()
     with pq.ParquetWriter(root / MEASUREMENTS, _SCHEMA, compression="zstd") as writer:
-        for batch in batched(_records(bundle), 256):
+        for batch in batched(_records(bundle, records), 256):
             writer.write_table(pa.Table.from_pylist(list(batch), schema=_SCHEMA))
-    # Do a full hash round trip against the transient staging copy.
-    _unpack_records(root / MEASUREMENTS, bundle / "records", bundle / "summaries", compare=True)
+    # Compare against the original bytes again, including changes while packing.
+    _unpack_records(root / MEASUREMENTS, records, bundle / "summaries", compare=True)
     for name in TABLE_FILES:
         copyfile(bundle / "summaries" / name, root / name)
     index = bundle / "response-index.json"
@@ -83,7 +84,7 @@ def _unpack_records(source: Path, records: Path, tables: Path, *, compare=False)
                     raise ValueError(f"Unlisted, duplicate or changed measurement {key}")
                 path = artifacts.relative_member(records, key)
                 if compare:
-                    if path.read_bytes() != raw:
+                    if store.record_bytes(path) != raw:
                         raise ValueError(f"Measurement changed during staging: {key}")
                 else:
                     path.parent.mkdir(parents=True, exist_ok=True)

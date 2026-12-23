@@ -275,10 +275,11 @@ def plan_cells(suite_name: str, component: str, root: Path, evaluation: str | No
             paths = [Path(root) / suite_name / name / owner / f"{dataset}.json" for owner in owners]
             states = {}
             for owner, path in zip(owners, paths, strict=True):
-                if not path.is_file():
+                try:
+                    record = ScoreRecord.read(path)
+                except FileNotFoundError:
                     states[path] = "missing"
                     continue
-                record = ScoreRecord.read(path)
                 if (record.suite, record.evaluation, record.component.name, record.dataset.name) != (
                     suite.name, name, owner, dataset
                 ):
@@ -706,8 +707,11 @@ def _stage_hub(args) -> int:
     with staging_directory(out.parent) as temp:
         release = Path(temp) / "release"
         workspace = Path(temp) / "expanded" if args.compact else release / "dataset"
-        bundle = fetch.stage(suite.name, root, workspace, responses=args.responses)
-        problems = fetch.bundle_problems(bundle, artifacts=False, responses=args.responses, suite=suite)
+        # A compact release streams the verified records directly into Parquet.
+        source = store.suite_root(suite.name, root) if args.compact else None
+        bundle = fetch.stage(suite.name, root, workspace, responses=args.responses, stream_scores=args.compact)
+        problems = fetch.bundle_problems(bundle, artifacts=False, responses=args.responses, suite=suite,
+                                         score_source=source)
         if problems:
             raise SystemExit("Release verification failed\n" + "\n".join(problems[:20]))
         snapshot = distribution.release_snapshot(suite, bundle, responses=args.responses)
@@ -723,7 +727,7 @@ def _stage_hub(args) -> int:
         if args.compact:
             from decisionlift.results import compact
 
-            front = compact.pack(bundle, release / "dataset")
+            front = compact.pack(bundle, release / "dataset", score_source=source)
             if args.private_assets or selection:
                 from decisionlift.results import resources
 
@@ -1002,7 +1006,7 @@ def _export(args) -> int:
             raise SystemExit("A suite response release requires every selected dataset and its complete response blocks")
         from decisionlift.results.response_release import export_suite
         index = export_suite(suites.load(args.suite), Path(args.root), out, paths.jev_cache_path("decision_features"),
-                             components=args.component or None)
+                             components=args.component or None, pack_new=True)
         print(f"Verified and exported {len(index['artifacts'])} response blocks to {out}")
         return 0
     stores = [Path(args.store)] if args.store else [

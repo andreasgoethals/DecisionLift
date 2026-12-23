@@ -195,6 +195,11 @@ def test_response_release_extends_one_model_without_rewriting_the_first(tmp_path
     assert any("response-index" in problem for problem in fetch.bundle_problems(published, artifacts=True))
     with pytest.raises(ValueError, match="empty directory"):
         fetch.stage("toy", tmp_path, tmp_path / "share")
+    packed = tmp_path / "portable"
+    response_release.export_suite(suite, tmp_path, packed, tmp_path, components=["first"], pack_new=True)
+    assert (packed / "first.zip").is_file() and not (packed / "first").exists()
+    assert response_release.verify_response_release(index, packed, components=["first"]) == 2
+    assert index.read_bytes() == original
     copy = tmp_path / "second-machine"
     response_release.export_suite(suite, tmp_path, copy, tmp_path, components=["first"])
     assert index.read_bytes() == original and not (copy / "extra").exists()

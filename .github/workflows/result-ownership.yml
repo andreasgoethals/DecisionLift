@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: github.event.pull_request.author_association != 'OWNER'
-    # This job reads Git metadata only. Never check out the submitted tree,
+    # Read Git metadata and bounded score indexes. Never check out the submitted tree,
     # install its dependencies or execute its code in this workflow.
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4

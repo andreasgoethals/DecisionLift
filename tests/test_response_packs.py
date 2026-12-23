@@ -71,6 +71,29 @@ def blocks(tmp_path):
     return index, root, packed
 
 
+def test_new_participant_archives_publish_index_last(blocks, tmp_path, monkeypatch):
+    from decisionlift.core.utils import files
+
+    index, root, packed = blocks
+    final = tmp_path / "installed.json"
+    real = files.atomic_text
+
+    def interrupt(path, payload):
+        if path == final:
+            assert (packed / "model.zip").is_file()
+            raise OSError("index unavailable")
+        real(path, payload)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(files, "atomic_text", interrupt)
+        with pytest.raises(OSError, match="index unavailable"):
+            response_packs.install_new(index, root, packed, {"model"}, publish_index=final)
+    assert not final.exists() and not (packed / "model.zip").exists()
+    response_packs.install_new(index, root, packed, {"model"}, publish_index=final)
+    assert response_release.verify_response_release(final, packed) == 2
+    assert [f.name for f in packed.iterdir()] == ["model.zip"]
+
+
 def _read(index, root):
     return response_release.load_features(
         index, root, component="model", dataset="rows", representation="joint", row_ids=["s", "r"]
@@ -188,6 +211,8 @@ def test_retry_with_interrupted_feature_install(blocks, tmp_path, monkeypatch):
         m.setattr(files, "atomic_replace", stop)
         with pytest.raises(files.ReplacementBlocked):
             fetch.install(bundle, "toy", installed)
+    assert not folder.exists()
+    assert fetch.install(bundle, "toy", installed, members=[bundle / index.name]) == 1
     assert fetch.install(bundle, "toy", installed) == 5
     _read(installed / "toy" / index.name, folder.parents[2])
     (folder / ".stray.pending").touch()
@@ -247,3 +272,59 @@ def test_publish_respects_an_already_installed_release(blocks, tmp_path, differe
     for path in (installed, index):
         path.write_text(json.dumps(fresh))
     assert response_packs.publish(index, root, packed, "model").is_file()
+
+
+def test_block_streams_are_identical_without_extraction(blocks, monkeypatch):
+    from decisionlift.results import resources
+
+    index, root, packed = blocks
+    doc = json.loads(index.read_bytes())
+    response_packs.publish(index, root, packed, "model")
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Streaming a block should not extract it to a temporary directory")
+
+    monkeypatch.setattr(response_packs.tempfile, "TemporaryDirectory", unexpected)
+    for row in doc["artifacts"]:
+        def payloads(folder, row=row):
+            return [(name, size, stream.read())
+                    for name, size, stream in response_packs.block_files(folder, row, doc, resources.FILES)]
+
+        streamed = payloads(packed)
+        assert streamed == payloads(root)
+        assert tuple(name for name, _, _ in streamed) == resources.FILES
+        assert all(size == len(data) for _, size, data in streamed)
+
+
+def test_rollback_attempts_every_pack_even_after_a_sharing_violation(tmp_path, monkeypatch):
+    from decisionlift.core.utils import files
+
+    index, destination = tmp_path / "source.json", tmp_path / "installed"
+    index.write_text("{}")
+
+    recovery = []
+
+    def pack(index, directory, staged, component):
+        staged.mkdir(exist_ok=True)
+        path = staged / f"{component}.zip"
+        path.write_bytes(b"fixture")
+        recovery.append(path)
+        return path
+
+    def stop(source, dest):
+        if source == destination / "two.zip":
+            raise PermissionError("locked")
+        source.replace(dest)
+
+    def fail_index(*args):
+        raise OSError("index unavailable")
+
+    monkeypatch.setattr(response_packs, "publish", pack)
+    monkeypatch.setattr(files, "atomic_text", fail_index)
+    monkeypatch.setattr(files, "atomic_replace", stop)
+    with pytest.raises(files.ReplacementBlocked):
+        response_packs.install_new(index, tmp_path, destination, {"one", "two"}, publish_index=index)
+    assert (destination / "two.zip").is_file()
+    assert not (destination / "one.zip").exists()
+    assert recovery[0].name == "one.zip"
+    assert recovery[0].read_bytes() == b"fixture"

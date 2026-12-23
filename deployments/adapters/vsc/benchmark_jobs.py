@@ -254,7 +254,7 @@ def _check_feature_scope(body):
         raise ValueError("Array arms differ from the selected production feature set")
 
 
-def write_plan(body):
+def write_plan(body, *, walltime=None):
     from decisionlift.platform.vsc.freeze import check_if_present
     from decisionlift.platform.vsc.scheduling import project_export, submission_command
 
@@ -318,6 +318,11 @@ def write_plan(body):
     submissions = []
     for tier in _tiers(body["tasks"]):
         manifest = {**body, "tasks": tier, "frozen": frozen}
+        if walltime is not None:
+            from decisionlift.platform.vsc.b5_walltime import retime_tier
+
+            manifest = retime_tier(manifest, walltime)
+            tier = manifest["tasks"]
         if environment != body["model"]:
             manifest["predictor_environment"] = environment
             manifest["control_container_id"] = control_id
@@ -583,6 +588,8 @@ def main():
                         help="Pin a reviewed B0 production release to this manifest without editing study defaults")
     parser.add_argument("--profile-runtime", choices=("DecisionLift", "linear"),
                         help="Select the sealed controller or model image for a linear fold profile")
+    parser.add_argument("--walltime-reference", type=Path, help="Reviewed same-hardware B5 timing JSON")
+    parser.add_argument("--walltime-sha256", help="Expected SHA-256 of that timing file")
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--run-manifest")
     parser.add_argument("--sha256")
@@ -590,6 +597,11 @@ def main():
     parser.add_argument("--worker", type=int, default=None)
     parser.add_argument("--dataset-for-index", action="store_true")
     args = parser.parse_args()
+    if ((args.walltime_reference is not None or args.walltime_sha256 is not None)
+            and (not args.walltime_reference or not args.walltime_sha256 or not args.write
+                 or args.phase != "B5" or args.profile_fold or args.check_gpu_packing
+                 or args.run_manifest or args.dataset_for_index)):
+        parser.error("Use both walltime flags when writing B5 production manifests")
     if args.b5_revision is not None and (
         args.phase != "B5" or args.profile_fold or args.check_gpu_packing or args.run_manifest or args.dataset_for_index
     ):
@@ -623,9 +635,14 @@ def main():
         # argparse applies `type` to given values only: resolve an omitted cohort explicitly.
         cohort=cohort_name(args.cohort),
     )
+    options = {}
+    if args.walltime_reference is not None:
+        from decisionlift.platform.vsc.b5_walltime import load_reference
+
+        options["walltime"] = load_reference(args.walltime_reference, args.walltime_sha256, body)
     print(
         json.dumps(
-            write_plan(body)
+            write_plan(body, **options)
             if args.write
             else {
                 **{k: v for k, v in body.items() if k not in ("arms", "tasks")},

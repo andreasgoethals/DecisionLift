@@ -1,6 +1,8 @@
 """Materialize the scored open-weight response blocks as portable, checksummed Parquet."""
 
 import json
+import tempfile
+from contextlib import ExitStack
 from pathlib import Path
 
 from decisionlift.core.utils.files import atomic_text
@@ -153,9 +155,11 @@ def verify_response_release(index: Path, directory: Path, *, components=None) ->
     return len(seen)
 
 
-def export_suite(suite, records: Path, destination: Path, databases: Path, *, components=None) -> dict:
+def export_suite(suite, records: Path, destination: Path, databases: Path, *, components=None, pack_new=False) -> dict:
     """Append complete participants. Existing participants keep their released files and hashes.
 
+    With pack_new the only new permanent feature artifact is one ZIP per participant.
+    Raw per-block files exist only in operating-system scratch during assembly.
     The index has ONE location, the tracked `results/<suite>/response-index.json` of the records
     root; its folders are relative to `destination` (normally `results/<suite>/artifacts/responses`).
     """
@@ -164,7 +168,7 @@ def export_suite(suite, records: Path, destination: Path, databases: Path, *, co
         raise ValueError("Select at least one component to publish")
     destination = Path(destination).resolve()
     index = store.response_index_path(suite.name, records)
-    with file_lock(store.lock_path(records, f"response-index-{suite.name}")):
+    with file_lock(store.lock_path(records, f"response-index-{suite.name}")), ExitStack() as staging:
         old = json.loads(index.read_text(encoding="utf-8")) if index.exists() else {}
         if old and (old.get("schema"), old.get("suite"), old.get("suite_version")) != (
                 "decisionlift.response-index/1", suite.name, suite.version):
@@ -200,9 +204,20 @@ def export_suite(suite, records: Path, destination: Path, databases: Path, *, co
         # Reusing a publication never reads the large response blobs. When its source is
         # installed, compare the pinned identities before accepting a retry of the same model.
         new = expected.keys() - prior.keys()
-        for model in new:
-            response_packs.require_no_archive(destination, model)
         retained = prior.keys() & expected.keys()
+        # A Git checkout may have its index and no payloads. Stage whole absent
+        # participants off-tree. Never shadow partial or legacy installations.
+        fresh = {model for model in new | retained if pack_new
+                 and not artifacts.relative_member(destination, model).exists()
+                 and not (destination / (model + ".zip")).exists()}
+        for model in sorted(new):
+            response_packs.require_no_archive(destination, model)
+        scratch = (Path(staging.enter_context(tempfile.TemporaryDirectory(prefix="decisionlift-release-"))).resolve()
+                   if fresh else None)
+        expanded = scratch / "blocks" if scratch else destination
+        if prior and set(old.get("dataset_sha256", {})) != set(suite.datasets) and new:
+            fresh -= retained  # Upgrading legacy bindings needs every block in the same root.
+        restore = retained & fresh
         if retained:
             for dataset in suite.datasets:
                 db = Path(databases) / (dataset + ".sqlite3")
@@ -227,10 +242,14 @@ def export_suite(suite, records: Path, destination: Path, databases: Path, *, co
                         row = prior[model][dataset, view]
                         if (model, view, row["artifact_id"], row["revision"]) not in identities:
                             raise ValueError(f"{model}/{dataset}/{view}: source differs from the published identity")
-                if absent:
-                    artifacts.export_responses(db, destination, components=retained, release={
-                        "suite": suite.name, "dataset": dataset, "revisions": revisions,
-                        "indexed_blocks": absent})
+                for models, folder in ((retained - restore, destination), (restore, expanded)):
+                    missing = {k: v for k, v in absent.items() if v["component"] in models}
+                    if missing:
+                        artifacts.export_responses(db, folder, components=models, release={
+                            "suite": suite.name, "dataset": dataset, "revisions": revisions,
+                            "indexed_blocks": missing})
+            if restore:
+                response_packs.install_new(index, expanded, destination, restore)
             verify_response_release(index, destination, components=retained)
         if not new:
             return old
@@ -248,19 +267,29 @@ def export_suite(suite, records: Path, destination: Path, databases: Path, *, co
             db = Path(databases) / (dataset + ".sqlite3")
             if not db.is_file():
                 raise FileNotFoundError(f"Missing full response store: {db}")
-            found = artifacts.export_responses(db, destination, components=new, release={
-                "suite": suite.name, "dataset": dataset, "revisions": revisions, "dataset_sha256": bindings})
+            found = []
+            for models, folder in ((new - fresh, destination), (new & fresh, expanded)):
+                if models:
+                    batch = artifacts.export_responses(db, folder, components=models, release={
+                        "suite": suite.name, "dataset": dataset, "revisions": revisions, "dataset_sha256": bindings})
+                    for item in batch:
+                        item["folder"] = Path(item["folder"]).relative_to(folder).as_posix()
+                    found.extend(batch)
             keys = {(item["component"], item["representation"]) for item in found}
             if len(keys) != len(found) or keys != {(c, v) for c in new for v in ("joint", "per_column")}:
                 raise ValueError(f"{dataset}: missing or ambiguous full response blocks")
             row_counts = {c[(dataset, "joint")]["rows"] for c in prior.values()}
             if len(row_counts.union(item["rows"] for item in found)) != 1:
                 raise ValueError(f"{dataset}: response blocks disagree on the number of source rows")
-            for item in found:
-                item["folder"] = Path(item["folder"]).relative_to(destination).as_posix()
             entries.extend(found)
         document = {"schema": "decisionlift.response-index/1", "suite": suite.name, "dataset_sha256": bindings,
                     "suite_version": suite.version, "datasets": len(suite.datasets), "models": len(set(prior) | new),
                     "artifacts": sorted(entries, key=lambda x: (x["component"], x["dataset"], x["representation"]))}
-        atomic_text(index, json.dumps(document, indent=1, sort_keys=True) + "\n")
+        payload = json.dumps(document, indent=1, sort_keys=True) + "\n"
+        if new & fresh:
+            proposed = scratch / "index.json"
+            atomic_text(proposed, payload)
+            response_packs.install_new(proposed, expanded, destination, new & fresh, publish_index=index)
+        else:
+            atomic_text(index, payload)
         return document

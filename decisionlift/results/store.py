@@ -1,19 +1,19 @@
-"""Layer 2 of the results: score records on disk, `results/<suite>/<evaluation>/<component>/<dataset>.json`.
+"""Layer 2 of the results: scores keyed by suite, evaluation, component and dataset.
 
 The three result layers:
 
 1. Artifacts (large): per-dataset SQLite response stores, their Parquet exports and the
    out-of-fold prediction Parquet files (`decisionlift.results.artifacts`), each folder with a
    checksum manifest. They live on the durable storage of the platform.
-2. Score records (this module): small JSON files in the `decisionlift.score/1` schema, one per
-   suite, evaluation, component and dataset, tracked in Git.
+2. Score records (this module): one indexed JSON file per component and evaluation.
+   Each dataset keeps its own `decisionlift.score/1` record, tracked in Git.
 3. Summaries (`decisionlift.results.summaries`): Parquet and CSV tables rebuilt from layer 2,
    never edited by hand.
 
 Writing a record never deletes one. An identical record is left alone; a compatible record
 (same schema, evaluation and version, suite, component, dataset revision and source commit)
 is merged; anything else (another version, a rerun at another commit, conflicting content) is
-refused unless the caller asks to supersede it, in which case the old file MOVES to
+refused unless the caller asks to supersede it, in which case the prior record is archived in
 `results/<suite>/superseded/...` with a timestamped name.
 
 `_all` is the reserved dataset name of a component-level record whose values are not per
@@ -30,8 +30,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from decisionlift.core.utils import paths
-from decisionlift.core.utils.files import atomic_text
+from decisionlift.core.utils.files import atomic_output
 from decisionlift.core.utils.locking import file_lock
+from decisionlift.results import score_batches
 from decisionlift.results.schema import MergeError, ScoreRecord
 
 #: Dataset name of a component-level record (values over the whole suite, not per dataset).
@@ -72,7 +73,7 @@ def response_index_path(suite: str, root: Path | None = None) -> Path:
 
 def record_files(suite: str, root: Path | None = None, *, evaluation: str | None = None,
                  component: str | None = None) -> list[Path]:
-    """Current record files of one suite (never superseded copies, summaries or artifacts)."""
+    """Logical record paths. Use record_bytes or ScoreRecord.read for either layout."""
     base = suite_root(suite, root)
     if not base.is_dir():
         return []
@@ -83,9 +84,28 @@ def record_files(suite: str, root: Path | None = None, *, evaluation: str | None
         for component_dir in (p for p in evaluation_dir.iterdir() if p.is_dir()):
             if component is not None and component_dir.name != component:
                 continue
-            found.extend(component_dir.glob("*.json"))
+            found.extend(score_batches.paths(component_dir))
     # Path ordering differs between NTFS and POSIX, including the reserved _all row.
     return sorted(found, key=lambda path: (path.as_posix().casefold(), path.as_posix()))
+
+
+def record_bytes(path: Path) -> bytes:
+    """Original, individually hashed bytes of a logical score."""
+    return score_batches.read(Path(path))
+
+
+def record_sha256(path: Path) -> str:
+    return hashlib.sha256(record_bytes(path)).hexdigest()
+
+
+def component_lock_path(root: Path, folder: Path) -> Path:
+    """Serialise concurrent dataset writes to the same component."""
+    key = folder.relative_to(root).as_posix().casefold().encode()
+    return lock_path(root, hashlib.sha256(key).hexdigest())
+
+
+def component_lock(root: Path, folder: Path):
+    return file_lock(component_lock_path(root, folder))
 
 
 def iter_records(suite: str, root: Path | None = None, **selection) -> Iterator[tuple[Path, ScoreRecord]]:
@@ -111,7 +131,7 @@ def write_record(record: ScoreRecord, root: Path | None = None, *, supersede: bo
     A record with the same identity (schema, evaluation and version, suite, component,
     dataset revision) from the same source commit merges with the stored one. Anything that
     cannot merge (another identity, another source commit, conflicting configurations) is
-    refused with `MergeError` unless `supersede` is set; the stored file then MOVES under
+    refused with `MergeError` unless `supersede` is set; the prior record is then archived under
     `superseded/` (with `archive=False`, used only by migrations of version-controlled
     records, the old file is replaced and Git history keeps it).
 
@@ -123,8 +143,7 @@ def write_record(record: ScoreRecord, root: Path | None = None, *, supersede: bo
     target = record.path(root)
     if dry_run:
         return _write_locked(record, root, target, supersede, archive, dry_run=True)
-    identity = hashlib.sha256(target.relative_to(root).as_posix().encode()).hexdigest()
-    with file_lock(lock_path(root, identity)):
+    with component_lock(root, target.parent):
         return _write_locked(record, root, target, supersede, archive, dry_run=False)
 
 
@@ -134,11 +153,29 @@ def lock_path(root: Path, name: str) -> Path:
 
 
 def _write_locked(record, root, target, supersede, archive, *, dry_run):
-    if not target.exists():
+    from decisionlift.results.schema import validate
+
+    folder = target.parent
+    if root.is_symlink() or root.is_junction() or folder.resolve() != root.resolve() / folder.relative_to(root):
+        raise ValueError(f"Redirected score folder {folder}")
+    batched = score_batches.packed(folder) or not any(folder.glob("*.json"))
+
+    def save(item):
+        if not batched:
+            item.write(root)
+            return
+        validate(item.to_dict())
+        values = score_batches.members(folder)
+        values[item.dataset.name] = (json.dumps(item.to_dict(), indent=1, allow_nan=False) + "\n").encode()
+        score_batches.publish(folder, values)
+
+    try:
+        prior = record_bytes(target)
+    except FileNotFoundError:
         if not dry_run:
-            record.write(root)
+            save(record)
         return target, "written"
-    stored = ScoreRecord.read(target)
+    stored = score_batches.check_path(target, prior)
     if stored.to_dict() == record.to_dict():
         return target, "unchanged"
     reason = ("holds a record of another schema, evaluation, component or dataset version"
@@ -155,7 +192,7 @@ def _write_locked(record, root, target, supersede, archive, *, dry_run):
                        ).to_dict() == stored.to_dict():
                 return target, "unchanged"
             if not dry_run:
-                merged.write(root)
+                save(merged)
             return target, "merged"
     if not supersede:
         raise MergeError(f"{target} {reason}; rerun with --supersede (supersede=True) to replace it "
@@ -164,12 +201,12 @@ def _write_locked(record, root, target, supersede, archive, *, dry_run):
         if archive:
             destination = superseded_path(stored, root)
             destination.parent.mkdir(parents=True, exist_ok=True)
-            previous = target.read_text(encoding="utf-8")
-            if destination.exists() and destination.read_text(encoding="utf-8") != previous:
+            if destination.exists() and destination.read_bytes() != prior:
                 raise FileExistsError(f"Superseded copy differs: {destination}")
             if not destination.exists():
-                atomic_text(destination, previous)
-        record.write(root)
+                with atomic_output(destination) as tmp:
+                    tmp.write_bytes(prior)
+        save(record)
     return target, "superseded"
 
 
