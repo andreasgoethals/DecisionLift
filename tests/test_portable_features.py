@@ -12,6 +12,32 @@ from decisionlift.features.stores.merge import ARTIFACT_SQL
 from study import study_audit
 
 
+def test_failed_feature_rollback_retains_external_recovery(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from decisionlift.core.utils.files import ReplacementBlocked, staging_directory
+
+    scratch = tmp_path / "scratch"
+    monkeypatch.setenv("DECISIONLIFT_RELEASE_STAGING", str(scratch))
+    dest = tmp_path / "features.sqlite3"
+    dest.write_bytes(b"old")
+    original = Path.replace
+
+    def fail(source, target):
+        if source.parent.name == "previous" or source.name == "later":
+            raise PermissionError("locked")
+        return original(source, target)
+
+    monkeypatch.setattr(Path, "replace", fail)
+    with pytest.raises(ReplacementBlocked, match="Restore"), staging_directory(tmp_path) as stage:
+        assert stage.parent == scratch
+        first = stage / "first"
+        first.write_bytes(b"new")
+        portable_features._install_stores([(first, dest), (stage / "later", tmp_path / "second")], stage)
+    assert (stage / "previous" / dest.name).read_bytes() == b"old"
+    assert dest.read_bytes() == b"new"
+
+
 def bundle(tmp_path, provider, version="first", *, feature_bytes=b"x"):
     db_path = tmp_path / f"{provider}-{version}.sqlite3"
     artifacts = []

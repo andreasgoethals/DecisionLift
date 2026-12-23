@@ -47,16 +47,12 @@ def _dataset(index):
     return _part(index.name.removeprefix("@").removesuffix(_SUFFIX))
 
 
-class _Snapshot(sqlite3.Connection):
-    """One read transaction. No prefix survives closing the connection."""
-
-
 @contextmanager
 def _read(path):
     if path.is_symlink() or path.is_junction() or not path.is_file():
         raise ValueError(f"Missing or linked prediction store: {path}")
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True,
-                                 timeout=60, factory=_Snapshot)) as db:
+                                 timeout=60, factory=prediction_codec.Snapshot)) as db:
         db.execute("PRAGMA trusted_schema=OFF")
         db.execute("BEGIN")
         db.verified_prefixes = {}
@@ -198,6 +194,8 @@ def check_references(index, private):
 
 
 def get(cell, member):
+    # Resolve relative depth without following links through a protected root.
+    cell = cell.absolute()
     if len(cell.parents) < 4 or cell.parents[2].name != "predictions" or cell.parents[3].name != "results":
         return None
     index = location(cell)
@@ -225,7 +223,8 @@ def members(root):
     """Logical descendants even when a sealed cell directory no longer exists."""
     from decisionlift.results.packed_predictions import _member
 
-    root = Path(root)
+    supplied = Path(root)
+    root = supplied.absolute()
     candidates = set(root.rglob("@*" + _SUFFIX))
     for parent in root.parents:
         if parent.name == "predictions" and parent.parent.name == "results":
@@ -248,4 +247,4 @@ def members(root):
             for component, member in rows:
                 path = phase / _part(component) / dataset / _member(member)
                 if path.is_relative_to(root):
-                    yield path
+                    yield supplied / path.relative_to(root)

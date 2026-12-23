@@ -56,8 +56,6 @@ PROFILED_PHASES = ("B1", "B2", "B3", "B4")
 #: (Rotten Tomatoes decision + E5, 557 columns) runs a full-fold profile on a real B200 with
 #: every column per estimator, recording peak GPU memory and fold time.
 KUMO_OVERRIDE_PROFILE = "kumo_max_columns_override_b200_profile"
-#: Longest Mindwell bucket (benchmark_sizing.TIME_BUCKETS_HOURS[-1]); five folds must fit.
-LONGEST_JOB_SECONDS = 72 * 3600
 
 
 def kumo_override_arm(arms):
@@ -477,40 +475,45 @@ def profile_resources(record):
 
 
 def verify_kumo_override_profile(report, planned):
-    """Real B200, every column kept, exclusive device, measured memory, five folds in time."""
+    """Require the declared GPU, every column, exclusive memory and time for five folds."""
+    from decisionlift.core.platform import allocation_limits
+
+    limits = allocation_limits()
     measured = report.get("resources") or {}
     seconds, reserved = measured.get("fold_wall_seconds"), measured.get("peak_gpu_reserved_bytes")
     total = measured.get("gpu_total_bytes")
     if (
         not isinstance(report.get("kumo_max_columns_override"), int)
         or report["kumo_max_columns_override"] < planned["predictor_columns"]
-        or "B200" not in str(measured.get("gpu_name") or "")
+        or not limits.accepts_gpu(measured.get("gpu_name"))
         or measured.get("device_workers") != 1
         or type(reserved) is not int or type(total) is not int or not 0 < reserved <= total
         or type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds <= 0
-        or 1.5 * 5 * seconds + 1800 > LONGEST_JOB_SECONDS
+        or 1.5 * 5 * seconds + 1800 > limits.time_buckets_hours[-1] * 3600
     ):
         raise ValueError(f"B0 lacks a passing {KUMO_OVERRIDE_PROFILE} for {planned['dataset_id']}")
 
 
 def verify_profile_resources(report, gpu):
     """A profile qualifies a real, exclusive device and one schedulable five-fold arm."""
+    from decisionlift.core.platform import allocation_limits
     from decisionlift.evaluations.common import benchmark_sizing as sizing
 
+    limits = allocation_limits()
     measured = report.get("resources") or {}
     wall = measured.get("fold_wall_seconds")
     rss = measured.get("peak_rss_bytes")
     if (type(wall) not in (int, float) or not math.isfinite(wall) or wall <= 0
-            or wall * 5 * 1.5 + 1800 > LONGEST_JOB_SECONDS
+            or wall * 5 * 1.5 + 1800 > limits.time_buckets_hours[-1] * 3600
             or type(rss) is not int or rss < 1 or measured.get("device_workers") != 1
-            or sizing._memory_mib({"peak_rss_bytes": rss}, 1) > sizing._memory_ceiling(gpu)):
+            or sizing._memory_mib({"peak_rss_bytes": rss}, 1) > sizing._memory_ceiling(gpu, limits)):
         raise ValueError("B0 profile lacks feasible measured wall time, host memory or exclusive workers")
     device = measured.get("device", "")
     if gpu:
         reserved, total = measured.get("peak_gpu_reserved_bytes"), measured.get("gpu_total_bytes")
-        if (not device.startswith("cuda") or "B200" not in str(measured.get("gpu_name"))
+        if (not isinstance(device, str) or not device.startswith("cuda") or not limits.accepts_gpu(measured.get("gpu_name"))
                 or type(reserved) is not int or type(total) is not int or not 0 < reserved <= total):
-            raise ValueError("B0 GPU profile lacks measured B200 memory or device evidence")
+            raise ValueError(f"B0 GPU profile lacks measured {limits.gpu_family or 'GPU'} memory or device evidence")
     elif device != "cpu":
         raise ValueError("B0 CPU profile has the wrong device")
 

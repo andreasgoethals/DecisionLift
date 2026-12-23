@@ -20,7 +20,12 @@ from uuid import uuid4
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import write_json
-from decisionlift.platform.vsc.maintenance import protected_output, reject_links, require_idle_vsc
+from decisionlift.platform.vsc.maintenance import (
+    evidence_names,
+    protected_output,
+    reject_links,
+    require_idle_vsc,
+)
 
 
 def archive_directory(source, destination):
@@ -100,10 +105,24 @@ def validate_deletion_tree(root):
                 raise ValueError(f"Refusing to delete a mounted output entry: {entry}")
 
 
-def validate_reset(root):
+def _validate_all(roots, targets):
+    # A receipt in a retained archive may protect a file on the other tier.
+    sources = set(roots.values())
+    sources.update(p.parent / "archived_output_JEVPFN" for p in tuple(sources))
+    evidence = set()
+    for source in sources:
+        validate_deletion_tree(source)
+        evidence.update(evidence_names(source))
+    for _, target in targets:
+        validate_reset(target, evidence=evidence)
+
+
+def validate_reset(root, *, evidence=None):
     validate_deletion_tree(root)
+    if evidence is None:
+        evidence = evidence_names(root)
     for path in root.rglob("*"):
-        if path.is_file() and protected_output(path.relative_to(root)):
+        if path.is_file() and protected_output(path.relative_to(root), evidence):
             raise ValueError(f"Protected output requires separate retirement. Archive instead: {path}")
 
 
@@ -199,8 +218,7 @@ def run(*, apply=False, writers_stopped=False, local=False, delete=False, includ
         ]
         # Preview checks the same boundaries as execution, without writing anything.
         if not apply:
-            for _, target in deletion_targets:
-                validate_reset(target)
+            _validate_all(roots, deletion_targets)
     if not apply:
         return report
     if not writers_stopped:
@@ -212,8 +230,7 @@ def run(*, apply=False, writers_stopped=False, local=False, delete=False, includ
         with file_lock(journal_root / ".maintenance.lock", timeout=1):
             # Validate every tier before deleting any of them. Paths are exact output
             # siblings of the validated project roots, never user-supplied subpaths.
-            for _, target in deletion_targets:
-                validate_reset(target)
+            _validate_all(roots, deletion_targets)
             if local:
                 from decisionlift.features.extraction.smoke import preserve_smoke_state
 

@@ -4,7 +4,6 @@ import json
 import os
 import shutil
 import sqlite3
-import tempfile
 import zipfile
 from contextlib import closing
 from pathlib import Path
@@ -14,6 +13,7 @@ import pandas as pd
 from decisionlift.core.registry import load_catalog, selected_entries
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
+from decisionlift.core.utils.files import ReplacementBlocked, staging_directory
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import file_sha256
 from decisionlift.features.stores.features import feature_inventory
@@ -86,7 +86,7 @@ def import_bundle(bundle, expected_sha256, *, add_providers=False):
     root.mkdir(parents=True, exist_ok=True)
     with (
         file_lock(root / ".import.lock"),
-        tempfile.TemporaryDirectory(dir=root, prefix=".import-") as staging,
+        staging_directory(root) as staging,
         zipfile.ZipFile(bundle) as archive,
     ):
         report = json.loads(archive.read("manifest.json"))
@@ -159,6 +159,7 @@ def _install_stores(checked, staging):
             candidate.replace(destination)
             installed.append((destination, previous))
     except BaseException as original:
+        recoveries = []
         for destination, previous in reversed(installed):
             try:
                 if previous is None:
@@ -167,9 +168,11 @@ def _install_stores(checked, staging):
                     previous.replace(destination)
             except OSError as exc:
                 if previous is not None:
-                    recovery = destination.with_suffix(".sqlite3.recovery-" + staging.name)
-                    previous.rename(recovery)
-                    original.add_note(f"Restore {destination} from {recovery}. {exc}")
+                    recoveries.append(f"Restore {destination} from {previous}. {exc}")
                 else:
                     original.add_note(f"Could not roll back new file {destination}. {exc}")
+        if recoveries:
+            # Leave every remaining backup available even if a file lock
+            # prevents moving it to a second recovery location.
+            raise ReplacementBlocked(" ".join(recoveries)) from original
         raise

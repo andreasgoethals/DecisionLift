@@ -33,7 +33,7 @@ jobs:
           (Path(os.environ['RUNNER_TEMP']) / 'control.txt').write_text(''.join(f'{k}=={v}\n' for k,v in lock.items()))
           PY
           python -m pip install -r "$RUNNER_TEMP/control.txt" setuptools wheel '.[jev,notebooks]'
-      - run: python -m ruff check decisionlift tests study scripts setup.py deployments
+      - run: python -m ruff check decisionlift tests study scripts setup.py deployments src extensions
       - run: python -m pytest -q
   installation:
     runs-on: ${{ matrix.os }}

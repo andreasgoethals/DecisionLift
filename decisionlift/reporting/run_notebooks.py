@@ -303,6 +303,7 @@ def run_one(
             encoding="utf-8",
             env={
                 **os.environ,
+                "DECISIONLIFT_DEFER_SUMMARIES": "1",
                 "DECISIONLIFT_NOTEBOOK_SCRATCH": scratch or str(notebook_cache_dir()),
                 "PYTHONIOENCODING": "utf-8",
                 "OMP_NUM_THREADS": "1",

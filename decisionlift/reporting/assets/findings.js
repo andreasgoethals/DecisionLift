@@ -147,7 +147,7 @@ function complementSummary(card){
 function modelChoice(){
   const n=scoreByModel.get(ranked[0])?.datasets;
   const paths=matchedRanks(D.paired_gains,ranked,preds,n);
-  const timed=costScores("utility"),best=efficientSet(timed);
+  const timed=gpuTime?costScores("utility"):[],best=efficientSet(timed);
   if(!paths.length&&!best.length)return;
   const pair=node(root,"choice-grid");
   if(paths.length){
@@ -168,7 +168,7 @@ function modelChoice(){
   if(best.length){
     const card=node(pair,"card choice");
     heading(card,"B1   /   Extraction cost","What does a larger compute budget buy?");
-    html("p","Choose a time budget to find the largest share of the gap closed among "+count(timed.length,"model")+". B200 time covers feature extraction only.",card);
+    html("p","Choose a time budget to find the largest share of the gap closed among "+count(timed.length,"model")+". "+hardware[0]+" time covers feature extraction only.",card);
     const group=node(card,"cost-choice");
     const selected=best.find(p=>p.id===state.spending)||best.at(-1);
     choose(group,"find-cost","GPU seconds per 1,000 requests",best.map(r=>[r.id,fmt(Math.ceil(r.x*10)/10,1)+" s"]),selected.id,spending=>setState({spending}));

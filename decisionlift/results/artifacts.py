@@ -34,7 +34,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from decisionlift.core.utils.files import atomic_output, atomic_replace, atomic_text
+from decisionlift.core.utils.files import (
+    atomic_output,
+    atomic_replace,
+    atomic_text,
+    staging_directory,
+)
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest
 from decisionlift.results import packed_predictions as packs
@@ -483,7 +488,7 @@ def export_prediction_cell(root: Path, destination: Path, *, evaluation: str, co
     if not files:
         raise FileNotFoundError(cell)
     target.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+    with staging_directory(target.parent) as tmp:
         staged = Path(tmp) / "cell"
         folders = set()
         for path in files:
@@ -587,8 +592,6 @@ def _publish_response(folder: Path, manifest: dict, tables: dict[str, bytes], ou
                     or any(sha256_file(folder / name) != manifest["sha256"][name] for name in tables)):
                 raise FileExistsError(f"Different or incomplete response export already exists: {folder}")
             return
-        from decisionlift.core.utils.files import staging_directory
-
         with staging_directory(folder.parent) as work:
             staged = Path(work) / "artifact"
             staged.mkdir()

@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -32,6 +33,34 @@ def parts(inputs, counter, count=10):
         audit.audit_provider("liquid", inputs, counter=counter, shard=(i, count), batch_size=1)
         for i in range(count)
     ]
+
+
+def test_resume_never_treats_missing_length_evidence_as_empty():
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.execute("CREATE TABLE counts (input_no INTEGER)")
+        db.execute("INSERT INTO counts VALUES (1)")
+        audit.initialize_sequences(db, {})
+        with pytest.raises(ValueError, match="Missing sequence overflow evidence"):
+            audit.initialize_sequences(db, {"counter": {"audit_sequence_limit": 4}})
+
+
+def test_native_sequence_overflow_survives_merge_and_restart(inputs, counter):
+    counter.limit = 9
+    counter.identity["audit_sequence_limit"] = 4
+
+    def audit_batch(payloads):
+        for size in counter.count_many(payloads):
+            yield size + 4, size
+
+    counter.audit_lengths = audit_batch
+    parts(inputs, counter, count=2)
+    result = shards.merge("liquid", inputs, counter=counter, shards=2)
+    # Counts 8, 10 and 9. Both 10 and 9 include a sequence longer than four.
+    assert result["total_input_tokens"] == 27 and result["overflow_unique_inputs"] == 2
+    assert result["overflow_source_rows"] == 2
+    parts(inputs, counter, count=3)
+    again = shards.merge("liquid", inputs, counter=counter, shards=3)
+    assert again["overflow_unique_inputs"] == 2 and len(counter.calls) == 3
 
 
 def test_ten_parts_cover_even_tiny_dataset_and_merge_matches_serial(inputs, counter):

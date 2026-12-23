@@ -1,4 +1,5 @@
 """Regression coverage for independent deployments, paired science and portable exports."""
+import os
 from types import SimpleNamespace
 
 import pandas as pd
@@ -74,7 +75,7 @@ def test_bundle_member_rejects_an_internal_link(tmp_path):
 def test_staged_file_can_recover_after_windows_sharing_failure(monkeypatch, tmp_path):
     from decisionlift.core.utils import files
 
-    monkeypatch.delenv("DECISIONLIFT_RELEASE_STAGING", raising=False)
+    assert "DECISIONLIFT_RELEASE_STAGING" not in os.environ
     result = tmp_path / "output"
     result.write_bytes(b"old")
     monkeypatch.setattr(files.time, "sleep", lambda _: None)

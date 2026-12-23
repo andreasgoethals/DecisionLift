@@ -181,6 +181,32 @@ def saved_request_audit():
     return {**scope, "self_hosted": counts.to_dict("records")}
 
 
+def _sequence_measurements(db, counter, batch, dataset_id):
+    """Keep actual charged lengths. Save only per-sequence exceptions separately."""
+    lengths = []
+    limit = counter.identity["audit_sequence_limit"]
+    if type(limit) is not int or not 0 < limit <= counter.limit:
+        raise ValueError("Invalid native sequence limit")
+    measured = counter.audit_lengths([r["payload"] for r in batch])
+    for row, (total, longest) in zip(batch, measured, strict=True):
+        if type(total) is not int or type(longest) is not int or not 0 < longest <= total:
+            raise ValueError("Invalid audited token lengths")
+        lengths.append(total)
+        if longest > limit:
+            db.execute("INSERT INTO sequence_overflows VALUES (?,?,?)", (dataset_id, row["input_no"], longest))
+    return lengths
+
+
+def initialize_sequences(db, recipe):
+    if "audit_sequence_limit" in recipe.get("counter", {}):
+        if (not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sequence_overflows'").fetchone()
+                and db.execute("SELECT 1 FROM counts LIMIT 1").fetchone()):
+            raise ValueError("Missing sequence overflow evidence for existing token counts")
+        db.execute("CREATE TABLE IF NOT EXISTS sequence_overflows (dataset_id TEXT NOT NULL, "
+                   "input_no INTEGER NOT NULL, longest INTEGER NOT NULL, "
+                   "PRIMARY KEY(dataset_id,input_no)) WITHOUT ROWID")
+
+
 def audit_provider(
     provider, inputs=None, *, counter=None, batch_size=256, preparation_workers=1, shard=None
 ):
@@ -254,6 +280,8 @@ def audit_provider(
             raise ValueError("Token audit identity differs from its saved counts")
         db.execute("INSERT OR IGNORE INTO identity VALUES (1,?)", (canonical_json(recipe),))
         db.commit()
+        sequences = "audit_sequence_limit" in counter.identity
+        initialize_sequences(db, recipe)
         if hasattr(counter, "attach_cache"):
             counter.attach_cache(db, writable=True)
         if shard is not None:
@@ -300,7 +328,8 @@ def audit_provider(
             last_progress = dataset_started
             while batch := list(islice(records, batch_size)):
                 with db:
-                    lengths = count_many([r["payload"] for r in batch])
+                    lengths = (_sequence_measurements(db, counter, batch, dataset_id) if sequences
+                               else count_many([r["payload"] for r in batch]))
                     if len(lengths) != len(batch) or any(
                         isinstance(v, bool) or not isinstance(v, int) or v < 1 for v in lengths
                     ):
@@ -339,8 +368,15 @@ def audit_provider(
             )
             overflows = []
             affected_rows = set()
+            oversized = dict(db.execute(
+                "SELECT input_no,longest FROM sequence_overflows WHERE dataset_id=?", (dataset_id,)
+            )) if sequences else {}
+            predicate = "input_tokens>?"
+            if oversized:
+                predicate += (" OR EXISTS(SELECT 1 FROM sequence_overflows s WHERE "
+                              "s.dataset_id=counts.dataset_id AND s.input_no=counts.input_no)")
             for number, sha, count in db.execute(
-                "SELECT input_no,payload_sha256,input_tokens FROM counts WHERE dataset_id=? AND input_tokens>? ORDER BY input_no",
+                f"SELECT input_no,payload_sha256,input_tokens FROM counts WHERE dataset_id=? AND ({predicate}) ORDER BY input_no",
                 (dataset_id, counter.limit),
             ):
                 origins = list(
@@ -352,6 +388,8 @@ def audit_provider(
                         "input_no": number,
                         "payload_sha256": sha,
                         "input_tokens": count,
+                        **({"longest_sequence": oversized[number],
+                            "sequence_limit": counter.identity["audit_sequence_limit"]} if number in oversized else {}),
                         "origins": origins,
                     }
                 )

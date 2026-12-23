@@ -6,12 +6,13 @@ from contextlib import closing
 
 import pytest
 
-from decisionlift.core.utils.serialization import digest, file_sha256, write_json
+from decisionlift.core.utils.serialization import canonical_json, digest, file_sha256, write_json
 from decisionlift.platform.vsc import token_retirement as retirement
 
 
-def _merge(tmp_path):
-    audit = digest({})
+def _merge(tmp_path, *, sequences=False):
+    recipe = {"counter": {"audit_sequence_limit": 6}} if sequences else {}
+    audit = digest(recipe)
     parent = tmp_path / "audit"
     shards, receipts = parent / "shards", tmp_path / "metadata" / "token_shards"
     shards.mkdir(parents=True)
@@ -28,6 +29,12 @@ def _merge(tmp_path):
                 CREATE TABLE prepared_tokens(payload_sha256 TEXT PRIMARY KEY, prepared_sha256 TEXT, content BLOB);
                 INSERT INTO prepared_tokens VALUES ('key','sha',x'0102');
             """)
+            db.execute("UPDATE identity SET recipe_json=?", (canonical_json(recipe),))
+            if sequences:
+                db.execute("CREATE TABLE sequence_overflows(dataset_id TEXT, input_no INTEGER, longest INTEGER,"
+                           " PRIMARY KEY(dataset_id, input_no))")
+                if idx in (-1, 2):
+                    db.execute("INSERT INTO sequence_overflows VALUES ('test', 2, 7)")
             for i in range(10) if idx == -1 else [idx]:
                 db.execute("INSERT INTO counts VALUES ('test', ?, 'key', 8)", (i,))
             if idx >= 0:
@@ -75,6 +82,17 @@ def test_any_unmerged_row_blocks_whole_group(tmp_path, change):
     with closing(sqlite3.connect(merged)) as db, db:
         db.execute(change)
     with pytest.raises(ValueError, match="Unmerged"):
+        retirement.inspect_group(merged, file_sha256(merged), receipts)
+    assert len(list(shards.glob("*.sqlite3"))) == 10
+
+
+def test_sequence_exceptions_must_survive_retirement(tmp_path):
+    merged, receipts, shards = _merge(tmp_path, sequences=True)
+    proof = retirement.inspect_group(merged, file_sha256(merged), receipts)
+    assert sum(p["sequence_overflows"] for p in proof["partitions"]) == 1
+    with closing(sqlite3.connect(merged)) as db, db:
+        db.execute("DELETE FROM sequence_overflows")
+    with pytest.raises(ValueError, match="Unmerged sequence_overflows"):
         retirement.inspect_group(merged, file_sha256(merged), receipts)
     assert len(list(shards.glob("*.sqlite3"))) == 10
 

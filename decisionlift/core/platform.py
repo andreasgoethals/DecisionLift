@@ -17,6 +17,7 @@ replace either side.
 
 from __future__ import annotations
 
+import re
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
@@ -149,6 +150,21 @@ class AllocationLimits:
     cpu_node_cores: int
     cpu_mib_per_core: int
     gpu_mib_per_core: int
+    gpu_family: str | None = None
+    time_buckets_hours: tuple[int, ...] = (2, 6, 12, 24, 48, 72)
+
+    def __post_init__(self):
+        buckets = tuple(self.time_buckets_hours)
+        if (not buckets or any(type(h) is not int or h < 1 for h in buckets)
+                or buckets != tuple(sorted(set(buckets)))):
+            raise ValueError("Expected increasing positive hour buckets")
+        object.__setattr__(self, "time_buckets_hours", buckets)
+        if self.gpu_family is not None and (not isinstance(self.gpu_family, str) or not self.gpu_family.strip()):
+            raise ValueError("Invalid GPU family")
+
+    def accepts_gpu(self, name):
+        return bool(isinstance(name, str) and name.strip() and
+                    (self.gpu_family is None or re.search(rf"\b{re.escape(self.gpu_family)}\b", name)))
 
 
 def allocation_limits() -> AllocationLimits:

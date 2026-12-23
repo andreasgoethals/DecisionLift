@@ -460,6 +460,28 @@ def test_kumo_override_profile_requires_real_b200_memory_and_time(change):
         q.verify_kumo_override_profile(_b200_report(**change), planned)
 
 
+def test_platform_supplies_hardware_and_runtime_limits(monkeypatch):
+    from dataclasses import replace
+
+    from decisionlift.core import platform
+    from decisionlift.evaluations.common import benchmark_sizing
+    from decisionlift.platform import reference_limits
+
+    limits = replace(reference_limits(), gpu_family="H100", time_buckets_hours=(1, 4))
+    monkeypatch.setattr(platform, "allocation_limits", lambda: limits)
+    planned = {"dataset_id": "d", "predictor_columns": 557}
+    with pytest.raises(ValueError):
+        q.verify_kumo_override_profile(_b200_report(fold_wall_seconds=600), planned)
+    measured = _b200_report(gpu_name="NVIDIA H100", fold_wall_seconds=600)
+    q.verify_kumo_override_profile(measured, planned)
+    q.verify_profile_resources(measured, True)
+    with pytest.raises(ValueError):
+        q.verify_profile_resources(_b200_report(gpu_name="NVIDIA H100"), True)
+    request = benchmark_sizing.resources(None, gpu=True, threads=2, workers_per_task=1,
+                                         arm_rows=[1000], limits=limits)
+    assert request["time_hours"] == 4
+
+
 def test_signed_open_provider_scope_excludes_paid_arms_and_binds_selectors(reports, tmp_path, monkeypatch):
     from decisionlift.evaluations.common import acceptance
 

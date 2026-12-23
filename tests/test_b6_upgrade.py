@@ -128,7 +128,7 @@ def test_meaning_swap_scores_keep_only_completed_current_roster_runs(monkeypatch
 
     # This fixture isolates score/profile selection. The paired SQLite and prior-A2
     # reconciliation have their own tests using real request and database schemas.
-    monkeypatch.setattr(meaning_swap, "_prior_export", lambda: (None, "parent"))
+    monkeypatch.setattr(meaning_swap, "_prior_export", lambda cohort: (None, "parent"))
     monkeypatch.setattr(meaning_swap, "_validate_scientific", lambda *args: None)
     monkeypatch.setattr(benchmark_export.paths, "results_dir", lambda *a, **k: tmp_path / "absent")
     table, status = benchmark_export.meaning_swap_scores(["m0"])

@@ -352,9 +352,8 @@ def token_evidence(provider, counter):
     except FileNotFoundError:
         raise ValueError(
             f"Exact token audit report is missing: {path}. "
-            "From the cluster checkout, run sbatch scripts/slurm/0_tokens.slurm "
-            "and wait for COMPLETED 0:0 before retrying GPU inference. "
-            "The CPU audit reuses matching counts still on PROJECT, or recounts if absent. "
+            "Run the exact CPU token audit before GPU inference. "
+            "It reuses matching counts on persistent storage and recounts missing ones. "
             "Do not rebuild the container or bypass this check."
         ) from None
     matches = [r for r in combined["self_hosted"] if r["provider"] == provider]
@@ -378,8 +377,7 @@ def token_evidence(provider, counter):
     database = paths.token_audit_dir() / f"{provider}_{report['audit_id']}.sqlite3"
     if not database.is_file():
         raise ValueError(
-            "Detailed exact counts are missing from PROJECT. Run "
-            "sbatch scripts/slurm/0_tokens.slurm and wait for COMPLETED 0:0."
+            "Detailed exact counts are missing. Run the exact CPU token audit again."
         )
     with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         saved = db.execute("SELECT recipe_json FROM identity WHERE id=1").fetchone()

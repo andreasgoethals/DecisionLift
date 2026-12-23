@@ -121,11 +121,15 @@ def _label_budget(metrics: pd.DataFrame, plan: dict) -> pd.DataFrame:
     b = b[~b.duplicated([*keys, "draw"], keep=False) & b.status.eq("ok") & b.value.notna()]
     base = b[b.arm.eq("non_text")][[*match, "draw", "value"]].rename(columns={"value": "baseline"})
     pairs = b[~b.arm.eq("non_text")].merge(base, on=[*match, "draw"], validate="many_to_one")
+    # Mean baselines must be bit-identical across arms for the same draws.
+    pairs = pairs.sort_values("draw", kind="stable")
     pairs["gain"] = pairs.value - pairs.baseline
     summary = pairs.groupby(keys, as_index=False, observed=True).agg(
         draws=("draw", "size"), last=("draw", "max"), baseline=("baseline", "mean"), gain=("gain", "mean"))
     complete = summary.draws.eq(summary.training_size.map(needed)) & summary["last"].eq(summary.draws - 1)
-    return summary.loc[complete].drop(columns="last")
+    result = summary.loc[complete].drop(columns="last")
+    result.attrs["budget_version"] = version
+    return result
 
 
 def _datasets(sources):
@@ -172,6 +176,12 @@ def _measured_tables(summaries: dict) -> tuple[dict, list[str]]:
         models = models.loc[models.kind.ne("decision") | models.component.isin(observed)]
     summaries = {**summaries, "models": models,
                  "behaviour": behaviour.loc[behaviour.component.isin(observed)]}
+    # Never let an unscored registration enter a drill-down or CSV via a
+    # secondary arm. Keep reference predictors and partial Group A evidence.
+    for key in ("per_dataset", "cost", "metric_intervals", "site_per_dataset"):
+        frame = summaries.get(key)
+        if frame is not None and {"kind", "component"} <= set(frame):
+            summaries[key] = frame.loc[frame.kind.ne("decision") | frame.component.isin(observed)]
     return summaries, components
 
 
@@ -234,11 +244,24 @@ def front_matter(summaries: dict, hub: dict | None = None) -> str:
     return "\n".join([*lines, "---", ""]) + "\n"
 
 
+def _check_destination(out: Path) -> None:
+    """Refuse unrelated files before writing or signing a site release."""
+    allowed = {"README.md", "index.html", "MANIFEST.json", "data", *(f"data/{name}.csv" for name in DOWNLOADS)}
+    if out.is_symlink() or out.is_junction():
+        raise ValueError(f"Linked site directory: {out}")
+    for path in out.rglob("*"):
+        member = path.relative_to(out).as_posix()
+        if (member not in allowed or path.is_symlink() or path.is_junction()
+                or (member == "data") != path.is_dir() or (path.is_file() and path.stat().st_nlink != 1)):
+            raise ValueError(f"Unexpected site entry: {member}. Build into a clean directory.")
+
+
 def write_site_manifest(out: Path) -> Path:
     """`MANIFEST.json` with the SHA-256 of every page file (index, card, data/*.csv)."""
     from decisionlift.core.utils.files import atomic_text
     from decisionlift.results import artifacts
 
+    _check_destination(out)
     files = {p.relative_to(out).as_posix(): {"sha256": artifacts.sha256_file(p), "bytes": p.stat().st_size}
              for p in sorted(Path(out).rglob("*")) if p.is_file() and p.name != artifacts.MANIFEST}
     target = Path(out) / artifacts.MANIFEST
@@ -249,6 +272,7 @@ def write_site_manifest(out: Path) -> Path:
 def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict | None = None) -> Path:
     """Write `<out>/index.html`, `<out>/data/*.csv`, the card and `MANIFEST.json`; returns the index."""
     out = Path(out)
+    _check_destination(out)
     summaries, components = _measured_tables(summaries)
     (out / "data").mkdir(parents=True, exist_ok=True)
     for name in DOWNLOADS:
@@ -316,7 +340,7 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
             snapshot["label_budget"] = _records(budget)
             snapshot["columns"]["label_budget"] = list(budget.columns)
             snapshot["budget_curves"] = budget_plan.get("curves", {})
-            snapshot["budget_version"] = budget_plan.get("version")
+            snapshot["budget_version"] = budget.attrs["budget_version"]
         snapshot["context_scores"] = _records(context)
         snapshot["complements"] = _complement_cells(context, summaries["_sources"], summaries["models"])
         snapshot["columns"]["context_scores"] = list(context.columns)

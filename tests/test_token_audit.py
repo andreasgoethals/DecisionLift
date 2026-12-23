@@ -276,7 +276,7 @@ def test_deleted_summary_recovers_from_counts_without_retokenizing(inputs):
     token_audit.save_reports([report])
     summary = paths.manifests_dir("0") / "before_extraction/token_audit.json"
     summary.unlink()
-    with pytest.raises(ValueError, match="0_tokens.slurm"):
+    with pytest.raises(ValueError, match="exact CPU token audit"):
         token_evidence("liquid", counter)
 
     def no_recount(rows):

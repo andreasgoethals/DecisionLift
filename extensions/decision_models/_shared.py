@@ -147,6 +147,7 @@ class Counter:
         self.identity = {
             "provider": self.provider, "limit": self.limit, "source": digest(_PINS[self.provider]),
             "implementation": plugin.implementation,
+            "audit_sequence_limit": plugin.checkpoint_settings.get("per_sequence_tokens", self.limit),
             "packages": {x: importlib.metadata.version(x) for x in ("transformers", "tokenizers")},
         }
         self.identity["counter_id"] = digest(self.identity)
@@ -163,8 +164,14 @@ class Counter:
     def __call__(self, payload):
         return self.plan(request_for(payload)).count
 
+    def audit_lengths(self, payloads):
+        """Measure before enforcing the context window. Never truncate a sequence."""
+        for payload in payloads:
+            plan = self.encode(request_for(payload))
+            yield plan.count, max(map(len, plan.sequences))
+
     def count_many(self, payloads):
-        return [self(x) for x in payloads]
+        return [total for total, _ in self.audit_lengths(payloads)]
 
 
 @dataclass(frozen=True)

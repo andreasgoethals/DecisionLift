@@ -115,7 +115,10 @@ def test_training_budget_uses_complete_draw_pairs_and_excludes_other_variants():
         ("e", "embedder", "non_text_plus_frozen_e5", "joint/64+n128_draw1", .2),
     ], columns=["component", "kind", "arm", "variant", "value"]).assign(
         evaluation="B5", dataset="test", status="ok", predictor="p", task_type="regression", metric="r2")
-    row, = site._label_budget(frame, design).to_dict("records")
+    budget = site._label_budget(frame, design)
+    assert budget.attrs["budget_version"] == 1
+    pd.testing.assert_frame_equal(budget, site._label_budget(frame.iloc[::-1], design))
+    row, = budget.to_dict("records")
     assert row["component"] == "dm"
     assert row["draws"] == 2 and row["training_size"] == 128
     assert row["gain"] == pytest.approx(.1) and row["baseline"] == pytest.approx(.625)

@@ -3,7 +3,7 @@
 Source: MulTaBench 3bb95079a6146ed35d45187e98bcad5b063273a1,
 multabench/preprocessing/feat_types.py::detect_text_features, _is_text_feature,
 is_date_feature; numerical precheck: TabSTAR 1.1.15::is_numerical_feature,
-is_mostly_numerical, is_numeric. See docs/DATA_SOURCES.md.
+is_mostly_numerical, is_numeric. See the pinned source in decisionlift/datasets/upstream/.
 
 This follows the upstream algorithm, not a natural-language detector. We preserve CSV
 column order instead of upstream set iteration. No upstream model package is imported.

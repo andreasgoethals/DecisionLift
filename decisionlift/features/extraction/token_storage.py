@@ -47,6 +47,8 @@ def fingerprint(path):
         order_by = dict(_ORDER)
         if any(name == "dataset_summaries" for _, name, _ in schema):
             order_by["dataset_summaries"] = "dataset_id"
+        if any(name == "sequence_overflows" for _, name, _ in schema):
+            order_by["sequence_overflows"] = "dataset_id,input_no"
         if ({name for kind, name, _ in schema if kind == "table"} != set(order_by)
                 or any(kind not in {"index", "table"} for kind, _, _ in schema)):
             raise ValueError("Expected a complete prepared-token store")

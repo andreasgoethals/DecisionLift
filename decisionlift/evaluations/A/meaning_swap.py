@@ -236,11 +236,20 @@ def record_metrics(summary: dict, store, store_sha256: str, kind=None, *, resamp
     return {**renamed, **bounded}, ci
 
 
-def _raw_receipts(roster, datasets=None):
+def _result_root(cohort):
+    """Use a separate namespace for each later roster. Preserve first-edition paths."""
+    from decisionlift.evaluations.common.cohorts import cohort_key, cohort_name
+
+    root = paths.results_dir(RESULT_KIND, phase="A2")
+    name = cohort_name(cohort)
+    return root if name == "open_weight" else root / cohort_key(name)
+
+
+def _raw_receipts(roster, datasets=None, *, cohort="open_weight"):
     """Find current individual full-run receipts before native export."""
     cfg = config()
     expected_config = digest(identity_view(cfg))
-    root = paths.results_dir(RESULT_KIND, phase="A2")
+    root = _result_root(cohort)
     seen = set()
     for path in sorted(root.glob("*/*/*.json")):
         dataset, provider = path.relative_to(root).parts[:2]
@@ -281,37 +290,35 @@ def _raw_receipts(roster, datasets=None):
         yield path, body
 
 
-def _scope():
+def _scope(cohort="open_weight"):
     from decisionlift.core.registry import dataset
     from decisionlift.evaluations.common.cohorts import cohort_record
     from decisionlift.evaluations.common.components import dataset_scope
 
-    # The study export pins one cohort: its decision roster AND its dataset list, so a
-    # registered extension dataset never changes the identity of the published export.
-    cohort = "open_weight"
+    # Resolve the selected roster and its dataset panel together.
     eligible = config()["eligible_tasks"]
     dataset_ids = sorted(n for n in dataset_scope(cohort) if dataset(n).meta.task_type in eligible)
     return cohort_record(cohort)["decision_roster"], dataset_ids
 
 
-def export_path():
-    return paths.results_dir(RESULT_KIND, phase="A2") / Path(config()["export"]).name
+def export_path(cohort="open_weight"):
+    return _result_root(cohort) / Path(config()["export"]).name
 
 
-def _export_identity():
-    roster, datasets = _scope()
+def _export_identity(cohort="open_weight"):
+    roster, datasets = _scope(cohort)
     return digest(dict(config=identity_view(config()), code=experiment_code(), roster=roster, datasets=datasets))
 
 
-def read_export(target=None):
+def read_export(target=None, *, cohort="open_weight"):
     """Read the compact native export after checking the version, membership and every table checksum."""
     from decisionlift.evaluations.common import study_export
 
     frames, receipt = study_export.read_export(
-        target or export_path(), schema="decisionlift.meaning_swap.v2", tables=("cells", "sources"),
-        identity=_export_identity())
+        target or export_path(cohort), schema="decisionlift.meaning_swap.v2", tables=("cells", "sources"),
+        identity=_export_identity(cohort))
     if frames:
-        roster, datasets = _scope()
+        roster, datasets = _scope(cohort)
         expected = {(p, d) for p in roster for d in datasets}
         for frame in frames.values():
             if len(frame) != len(expected) or set(zip(frame.provider, frame.dataset)) != expected:
@@ -327,19 +334,19 @@ def read_export(target=None):
     return frames, receipt
 
 
-def completed_receipts(roster, datasets=None):
+def completed_receipts(roster, datasets=None, *, cohort="open_weight"):
     """Use the verified compact export when transferred, or the available individual full receipts."""
-    target = export_path()
+    target = export_path(cohort)
     if not target.is_file():
         sources = None
         pilots, frozen = {}, {}
-        for path, body in _raw_receipts(roster, datasets):
+        for path, body in _raw_receipts(roster, datasets, cohort=cohort):
             if sources is None:
-                sources = _prior_export()
+                sources = _prior_export(cohort)
             _validate_scientific(path, body, *sources, pilots, frozen)
             yield path, body
         return
-    frames, receipt = read_export(target)
+    frames, receipt = read_export(target, cohort=cohort)
     if receipt["status"] != "verified_export":
         raise ValueError(f"Unverified compact meaning-swap export: {receipt['status']}")
     for row in frames["sources"].itertuples(index=False):
@@ -556,10 +563,10 @@ def _verified_pairs(store, sample, settings, kind, contexts, controls=None, *, j
     return effects
 
 
-def _prior_export():
+def _prior_export(cohort="open_weight"):
     from decisionlift.evaluations.A import robustness_export
 
-    tables, receipt = robustness_export.read_export(cohort="open_weight")
+    tables, receipt = robustness_export.read_export(cohort=cohort)
     if receipt["status"] != "verified_export":
         raise ValueError("Require the verified paired A2 source export")
     return tables["sources"], receipt["sha256"]
@@ -606,12 +613,16 @@ def _measure_pair(db, n, payloads, native, client, batch, context, archive, reco
     return deviation
 
 
-def run(dataset, provider, *, pilot, client=None):
+def run(dataset, provider, *, pilot, client=None, cohort="open_weight"):
     from decisionlift.features.catalog import SELF_HOSTED
     from decisionlift.features.extraction.self_hosted import SelfHostedClient
 
     if provider not in SELF_HOSTED:
         raise ValueError("The meaning reversal covers the self-hosted cohort; hosted Jev needs its own budget")
+    if not pilot:
+        roster, eligible = _scope(cohort)
+        if provider not in roster or dataset not in eligible:
+            raise ValueError("Meaning reversal outside the selected A2 cohort or dataset panel")
     cfg = config()
     path = paths.dataset_question_path(dataset)
     limit = min(cfg["pilot_requests"], cfg["requests_per_dataset"]) if pilot else cfg["requests_per_dataset"]
@@ -639,14 +650,15 @@ def run(dataset, provider, *, pilot, client=None):
     )
     controls = None
     if not pilot:
-        sources, checksum = _prior_export()
+        sources, checksum = _prior_export(cohort)
         prior, old_store, evidence = _admitted_a2_run(sources, dataset, provider, design["settings"])
         if (prior["design"]["source"] != identity or _wording_sample(prior["sample"]) != trials
                 or prior["design"]["wording"] != digest(wording)):
             raise ValueError("Different frozen A2 bank, wording or sampled requests")
         controls = _a2_controls(old_store, prior, trials)
         design.update(evidence, a2_export_sha256=checksum, a0_pilots=_qualifying_pilots(cfg, provider, design, sources))
-    folder = paths.results_dir(RESULT_KIND, dataset, provider, phase="A0" if pilot else "A2")
+    folder = (paths.results_dir(RESULT_KIND, dataset, provider, phase="A0") if pilot else
+              _result_root(cohort) / paths.output_component(dataset) / paths.output_component(provider))
     folder.mkdir(parents=True, exist_ok=True)
     store = folder / (digest(design) + ".sqlite3")
     execution = _platform.allocation_receipt()
@@ -740,20 +752,21 @@ def _validate_scientific(path, body, old_sources, old_checksum, pilots, frozen):
         raise ValueError(f"{provider}/{dataset}: summary or job IDs differ from native measurements")
 
 
-def build_export():
+def build_export(*, cohort="open_weight"):
     """Reconcile every registered full result with its native pairs, A0 pilots and selected original A2 source."""
     from decisionlift.core.registry import dataset as dataset_plugin
     from decisionlift.evaluations.common import study_export
 
     # The platform hook owns the site, allocation and storage-route checks.
     study_export.require_export_allocation("A2 meaning reversal")
-    roster, datasets = _scope()
+    roster, datasets = _scope(cohort)
     expected = {(p, d) for p in roster for d in datasets}
-    found = {(b["design"]["provider"], b["design"]["dataset"]): (path, b) for path, b in _raw_receipts(roster, datasets)}
+    found = {(b["design"]["provider"], b["design"]["dataset"]): (path, b)
+             for path, b in _raw_receipts(roster, datasets, cohort=cohort)}
     if set(found) != expected:
         raise ValueError(f"Require every registered meaning-swap cell; missing {len(expected - found.keys())}"
                          f" of {len(expected)}")
-    old_sources, old_checksum = _prior_export()
+    old_sources, old_checksum = _prior_export(cohort)
     cells, sources, pilots, frozen = [], [], {}, {}
     for (provider, dataset), (path, body) in sorted(found.items()):
         _validate_scientific(path, body, old_sources, old_checksum, pilots, frozen)
@@ -764,11 +777,11 @@ def build_export():
                             model_revision=body["decision_settings"]["version"], receipt_sha256=file_sha256(path),
                             store_sha256=body["store_sha256"], receipt_json=canonical_json(compact)))
     target = study_export.write_export(
-        export_path(), {"cells": pd.DataFrame(cells), "sources": pd.DataFrame(sources)},
-        schema="decisionlift.meaning_swap.v2", identity=_export_identity(), origin=study_export.job_origin(),
+        export_path(cohort), {"cells": pd.DataFrame(cells), "sources": pd.DataFrame(sources)},
+        schema="decisionlift.meaning_swap.v2", identity=_export_identity(cohort), origin=study_export.job_origin(),
         extra=dict(a2_export_sha256=old_checksum, providers=len(roster), datasets=len(datasets)),
         run=run_identity("A2/meaning_swap"), commits=study_export.input_commits(b for _, b in found.values()))
-    read_export(target)
+    read_export(target, cohort=cohort)
     return target
 
 
@@ -779,12 +792,13 @@ if __name__ == "__main__":
     mode.add_argument("--pilot-suite", action="store_true")
     mode.add_argument("--export", action="store_true")
     parser.add_argument("--provider")
+    parser.add_argument("--cohort", default="open_weight", help="The roster used by the paired A2 source export")
     parser.add_argument("--pilot", action="store_true")
     args = parser.parse_args()
     if args.export:
         if args.provider or args.pilot:
             parser.error("--export verifies the complete cohort")
-        print(build_export(), flush=True)
+        print(build_export(cohort=args.cohort), flush=True)
     elif not args.provider:
         parser.error("--provider is required for native measurements")
     elif args.pilot_suite:
@@ -792,6 +806,6 @@ if __name__ == "__main__":
 
         shared = SelfHostedClient(args.provider, allow_model_runs=True)
         for name in config()["qualifying_datasets"]:
-            print(run(name, args.provider, pilot=True, client=shared), flush=True)
+            print(run(name, args.provider, pilot=True, client=shared, cohort=args.cohort), flush=True)
     else:
-        print(run(args.dataset, args.provider, pilot=args.pilot))
+        print(run(args.dataset, args.provider, pilot=args.pilot, cohort=args.cohort))

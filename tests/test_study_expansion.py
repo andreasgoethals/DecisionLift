@@ -1,0 +1,34 @@
+from decimal import Decimal
+
+import pytest
+
+from study.expansion import STEPS, RequestBudget, next_step, queue
+
+
+def test_one_complete_release_before_the_next():
+    first, second, *_ = queue().items()
+    name, pin = first
+    assert len(queue()) == 17
+    assert next_step({}) == (*first, "qualification")
+    steps = list(STEPS)
+    entry = {"revision": pin, "completed": steps[:2]}
+    assert next_step({name: entry}) == (*first, "A1")
+    assert next_step({name: dict(entry, completed=steps)}) == (*second, "qualification")
+    with pytest.raises(ValueError, match="order"):
+        next_step({name: entry, second[0]: dict(entry, revision=second[1])})
+    with pytest.raises(ValueError, match="prefix"):
+        next_step({name: dict(entry, completed=["features"])})
+    with pytest.raises(ValueError, match="revision"):
+        next_step({name: dict(entry, revision="latest")})
+    assert next_step({n: dict(revision=p, completed=steps) for n, p in queue().items()}) is None
+
+
+def test_credit_estimate_is_for_one_model_and_rounds_up():
+    budget = RequestBudget()
+    assert budget.allowance == 2_100_000_000
+    assert budget.dollars("0.042") == Decimal("88.20")
+    assert RequestBudget(100_000_000).allowance == 200_000_000
+    assert RequestBudget(1).dollars("0.000001") == Decimal("0.01")
+    for value in ["-0.1", "nan", "inf"]:
+        with pytest.raises(ValueError):
+            budget.dollars(value)

@@ -114,6 +114,74 @@ def test_complete_replay_and_transfer(tmp_path, task):
         open_arrays(tmp_path, wrong, IDS[0])
 
 
+def test_replay_sensitivity_keeps_extremes_and_pairs_costs():
+    from study.notebook_views.acquisition import allocation_checks, display_budgets
+
+    rows = []
+    for ds in ["a", "b"]:
+        for p in ["linear", "tree"]:
+            for provider in ["a", "b", "c"]:
+                delta = -12. if (ds, p, provider) == ("a", "linear", "a") else .1
+                for rule, pct, score in [("ridge", 0, .3), ("ridge", 25, .4 + delta), ("random", 25, .4)]:
+                    rows.append(dict(dataset_id=ds, model_id=p, task_type="regression", provider=provider,
+                                     outer_fold=0, baseline=.2, view="joint", strategy=rule, budget=pct, score=score))
+    frame = pd.DataFrame(rows)
+    totals, panels = allocation_checks({"budget_folds": frame})
+    row = totals.iloc[0]
+    assert row.wins == 1
+    assert row.over_random == pytest.approx((1.1 - 12) / 12)
+    assert row.median_provider == row.without_linear == pytest.approx(.1)
+    assert row.omit_max == pytest.approx(.1)
+    assert row.omit_min == pytest.approx(panels.over_random.min())
+    assert row.cache_gain + row.new_gain == pytest.approx(row.over_random + .2)
+    with pytest.raises(ValueError, match="Incomplete paired cached"):
+        allocation_checks({"budget_folds": frame.iloc[1:]})
+    raw = pd.DataFrame({"budget": [0, 25, 100], "over_random": [1e-17, .01, -1e-16]})
+    assert list(display_budgets({"budget_summary": raw}).over_random) == [0, .01, 0]
+    assert raw.over_random[0] != 0
+    raw.loc[0, "over_random"] = .01
+    with pytest.raises(ValueError, match="endpoints"):
+        display_budgets({"budget_summary": raw})
+
+
+def test_target_outcomes_cannot_change_row_priority_or_purchases(tmp_path, monkeypatch):
+    from decisionlift.evaluations.common.acquisition_replay import RequestPlan
+
+    panel, parts = _example("binary_classification")
+    target = IDS[0]
+    for dataset in IDS:
+        data = prepare_arrays(panel, dataset, parts[dataset])
+        np.savez(tmp_path / f"{dataset}.npz", **data)
+
+    # Capture actual purchases, for every budget and both views in each held-out fold.
+    original = RequestPlan.rank
+    orders = []
+
+    def observe(self, scores, **kwargs):
+        replay = original(self, scores, **kwargs)
+        orders.append((np.array(scores, copy=True), replay.masks.copy()))
+        return replay
+
+    monkeypatch.setattr(RequestPlan, "rank", observe)
+    with threadpool_limits(limits=1):
+        first = replay_dataset(panel, target, tmp_path)["budget_folds"]
+        before = orders.copy()
+        orders.clear()
+        with open_arrays(tmp_path, panel, target) as stored:
+            changed = dict(stored)
+        for key, values in changed.items():
+            if key.startswith("truth"):
+                changed[key] = 1 - values
+            elif key.startswith("target_"):
+                changed[key] = -values - np.arange(len(values))
+        np.savez(tmp_path / f"{target}.npz", **changed)
+        second = replay_dataset(panel, target, tmp_path)["budget_folds"]
+    assert before and not first.score.equals(second.score)
+    for (x, bought), (y, again) in zip(before, orders, strict=True):
+        np.testing.assert_array_equal(x, y)
+        np.testing.assert_array_equal(bought, again)
+
+
 def test_mismatched_folds_rejected():
     panel, parts = _example("regression")
     part = parts[IDS[0]][0]

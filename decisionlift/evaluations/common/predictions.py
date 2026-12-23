@@ -60,7 +60,8 @@ def _initialize(db):
 
 @contextmanager
 def readonly(path):
-    with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=120)) as db:
+    with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True,
+                                 timeout=120, factory=codec.Snapshot)) as db:
         yield db
 
 
@@ -369,6 +370,7 @@ def merge(source, destination, *, timeout=3600):
         readonly(source) as incoming,
     ):
         incoming.execute("BEGIN")
+        incoming.verified_prefixes = {}
         if incoming.execute("SELECT value FROM metadata WHERE key='schema'").fetchone() != (
             SCHEMA,
         ):
@@ -384,13 +386,17 @@ def merge(source, destination, *, timeout=3600):
                 if body["metadata"]["dataset_id"] != Path(destination).stem:
                     raise ValueError("Incoming evaluation dataset differs")
                 try:
-                    row = row[0], row[1], codec.checked(incoming, body, row[2])
+                    decoded = codec.checked(incoming, body, row[2])
                 except ValueError as exc:
                     raise ValueError("Corrupt incoming predictions") from exc
                 prior = local.execute(
                     "SELECT id, body, predictions FROM records WHERE id=?", (row[0],)
                 ).fetchone()
-                if prior is not None and _logical(local, prior) != row:
+                if prior == row:
+                    # Identical bytes can refer to a corrupt local prefix.
+                    # Verify it independently, but only decompress the suffix once.
+                    codec.encoded(local, prior[2])
+                elif prior is not None and _logical(local, prior) != (row[0], row[1], decoded):
                     raise ValueError("Conflicting immutable evaluation record")
                 if prior is None:
                     missing.append(row[0])

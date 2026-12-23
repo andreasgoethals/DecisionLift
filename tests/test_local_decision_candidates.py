@@ -113,6 +113,17 @@ def test_reject_unlisted_files_in_pinned_snapshot(monkeypatch, tmp_path, filenam
         api._check(tmp_path, "fixture")
 
 
+def test_measure_overflow_before_blocking_inference(monkeypatch):
+    counter = object.__new__(api.Counter)
+    counter.limit = counter.sequence_limit = 3
+    counter.encode = lambda _: api.Prepared.from_ids([1, 2, 3, 4], [1])
+    monkeypatch.setattr(api, "request_for", lambda x: x)
+    assert counter.count_many([{}]) == [5]
+    assert list(counter.audit_lengths([{}])) == [(5, 4)]
+    with pytest.raises(ValueError, match="truncation"):
+        counter({})
+
+
 def test_native_count_limits_are_per_sequence_and_per_request():
     two = api.Prepared.from_ids([1, 2, 3], [1, 2, 4], shared_count=4)
     assert two.count == 4

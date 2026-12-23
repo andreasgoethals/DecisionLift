@@ -13,6 +13,18 @@ import pytest
 from decisionlift.core.utils import paths
 
 
+def test_explicit_stage_expands_user(monkeypatch):
+    monkeypatch.setenv("DECISIONLIFT_STAGING_ROOT", "~/dl_data")
+    assert paths.staging_override() == Path.home() / "dl_data"
+
+
+def test_installed_config_file_requires_study(monkeypatch, tmp_path):
+    monkeypatch.setattr(paths.structure, "INSTALLED", True)
+    monkeypatch.setattr(paths.structure, "REGISTRY", tmp_path / "absent.yaml")
+    with pytest.raises(paths.StudyConfigurationMissing):
+        paths.config_file("A2_question_versions.csv")
+
+
 def test_repo_root_is_the_repository() -> None:
     """Resolved from `__file__`, so it is the same from any working directory."""
     assert (paths.REPO_ROOT / "pyproject.toml").is_file()

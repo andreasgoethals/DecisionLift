@@ -7,6 +7,7 @@ partial reruns; rebuilding the combined report never requires rerunning the note
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -109,7 +110,11 @@ def finish_report(notebook: str, summary: str = "") -> None:
     text = f"{notebook}\n" + "\n\n".join(_sections) + "\n\n" + summary
     print(text)
     atomic_text(paths.reports_dir(notebook), text)
-    # Independent notebook processes finish concurrently. Protect aggregate replacement on Windows.
+    # A runner records success only after the kernel exits. Its parent owns
+    # aggregate updates (including the explicit --defer-summaries mode).
+    if os.environ.get("DECISIONLIFT_DEFER_SUMMARIES") == "1":
+        return
+    # Interactive executions still refresh the combined reports.
     with file_lock(paths.notebook_outputs_dir() / ".reports.lock"):
         names = discover()
         write_captions(names)

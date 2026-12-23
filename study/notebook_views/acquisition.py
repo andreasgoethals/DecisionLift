@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from matplotlib.lines import Line2D
 
 from decisionlift.evaluations.common.gains import task_family
@@ -145,6 +146,17 @@ def transfer(ds, col):
     )
 
 
+def display_budgets(data):
+    """Identical masks have no policy effect at zero or full budget."""
+    summary = data["budget_summary"].copy()
+    ends = summary.budget.isin([0, 100])
+    for column in summary.filter(regex="^(loss_)?over_random(_low|_high)?$"):
+        if not np.allclose(summary.loc[ends, column], 0, atol=1e-10):
+            raise ValueError(f"Different budget endpoints in {column}")
+        summary.loc[ends, column] = 0.0
+    return summary
+
+
 def budget_table(data):
     s = data["budget_summary"]
     return s.loc[s.budget.eq(PRIMARY_BUDGET), [
@@ -172,6 +184,47 @@ def predictor_table(data):
     groups = ["family", "model_id"]
     by_dataset = paired.groupby([*groups, "dataset_id"], observed=True)[metrics].mean()
     return by_dataset.groupby(groups, observed=True)[metrics].mean().reset_index()
+
+
+def allocation_checks(data):
+    """Match the 25% replay to random and the warm cache, preserving every observed fit."""
+    c = data["budget_folds"]
+    keys = ["dataset_id", "task_type", "view", "model_id", "provider", "outer_fold"]
+    paid = c[c.budget.eq(PRIMARY_BUDGET)]
+    selected = paid.loc[paid.strategy.eq("ridge"), [*keys, "score", "baseline"]]
+    if selected.empty:
+        raise ValueError("Missing ridge replay")
+    for name, reference in [
+        ("random", paid[paid.strategy.eq("random")]),
+        ("cached", c[c.strategy.eq("ridge") & c.budget.eq(0)]),
+    ]:
+        selected = selected.merge(reference[[*keys, "score"]].rename(columns={"score": name}),
+                                  on=keys, how="outer", validate="one_to_one", indicator=True)
+        if not selected._merge.eq("both").all():
+            raise ValueError(f"Incomplete paired {name} replay")
+        selected = selected.drop(columns="_merge")
+    selected["family"] = selected.task_type.map(task_family)
+    selected["cache_gain"] = selected.cached - selected.baseline
+    selected["new_gain"] = selected.score - selected.cached
+    selected["over_random"] = selected.score - selected.random
+    effects = ["over_random", "cache_gain", "new_gain"]
+    groups = ["family", "view", "dataset_id"]
+    # Collapse folds first. Taking a median over folds would answer a different question.
+    pairs = selected.groupby([*groups, "model_id", "provider"], observed=True)[effects].mean()
+    by_model = pairs.groupby([*groups, "model_id"], observed=True)
+    by_table = pairs.groupby(groups, observed=True)[effects].mean()
+    medians = by_model.over_random.median().groupby(groups, observed=True).mean()
+    by_table["median_provider"] = medians
+    nonlinear = pairs.loc[pairs.index.get_level_values("model_id") != "linear", "over_random"]
+    by_table["without_linear"] = nonlinear.groupby(groups, observed=True).mean()
+    rows = []
+    for (family, view), subset in by_table.groupby(["family", "view"], observed=True):
+        delta = subset.over_random
+        omitted = (delta.sum() - delta) / (len(delta) - 1) if len(delta) > 1 else delta * np.nan
+        rows.append(dict(family=family, view=view, datasets=len(delta),
+                         wins=int((delta > 1e-12).sum()), **subset.mean().to_dict(),
+                         omit_min=omitted.min(), omit_max=omitted.max()))
+    return pd.DataFrame(rows), by_table.reset_index()
 
 
 def allocation(data, *, view):

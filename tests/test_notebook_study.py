@@ -70,6 +70,15 @@ def test_headline_summary_never_selects_best_recipe():
         study.headline_summary(pd.concat([fixture_folds(), fixture_folds().iloc[:1]]))
 
 
+def test_confirmatory_status_on_partial_exports():
+    from study.study_audit import _confirmatory_status
+
+    assert _confirmatory_status({"status": "awaiting_export", "missing": ["B2_x"]}) == ("waiting", "waiting for B2")
+    assert _confirmatory_status({"status": "pending", "insufficient_headroom": []}) == ("waiting", "pending")
+    assert "for 2 " in _confirmatory_status({"status": "stopped", "insufficient_headroom": ["a", "b"]})[1]
+    assert _confirmatory_status({"status": "compared"})[0] == "verified"
+
+
 def test_nonfinite_or_misnumbered_fold_cannot_complete_a_report():
     frame = fixture_folds()
     frame.loc[frame.outer_fold.eq(0), "value"] = np.inf

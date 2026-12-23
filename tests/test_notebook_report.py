@@ -36,6 +36,14 @@ def test_complete_tables_json_and_plot_values_are_printed_and_saved(
     assert "Two plotted observations." in paths.captions_path().read_text(encoding="utf-8")
 
 
+def test_runner_defers_aggregates_until_success(isolated_output, monkeypatch):
+    monkeypatch.setenv("DECISIONLIFT_DEFER_SUMMARIES", "1")
+    monkeypatch.setattr(run_notebooks, "discover", lambda: pytest.fail("premature aggregate"))
+    report.begin_report()
+    report.finish_report("sample", "Finished")
+    assert "Finished" in paths.reports_dir("sample").read_text(encoding="utf-8")
+
+
 def test_rebuild_keeps_other_summaries_without_non_experiment_output_folders(isolated_output):
     names = ("01_data_exploration", "03_feature_creation")
     report.atomic_text(paths.reports_dir(names[0]), "Complete exploration detail")

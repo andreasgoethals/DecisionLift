@@ -204,8 +204,13 @@ def bundle_problems(bundle: Path, *, artifacts: bool, responses: bool = False, s
                     or (suite is not None and inventory.get("suite_version") != suite.version)):
                 raise ValueError("unrecognised or wrong-suite response index")
             if artifacts or responses:
+                from decisionlift.results import response_packs
+
                 verify_response_release(index, blocks)
                 for entry in inventory["artifacts"]:
+                    if response_packs.packed(blocks, entry):
+                        allowed_artifacts.add(f"{evidence.BUNDLE_ARTIFACTS}/responses/{entry['component']}.zip")
+                        continue
                     allowed_artifacts.update(
                         f"{evidence.BUNDLE_ARTIFACTS}/responses/{entry['folder']}/{name}"
                         for name in (evidence.MANIFEST, "features.parquet", "requests.parquet", "identity.json")

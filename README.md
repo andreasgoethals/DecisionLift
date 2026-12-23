@@ -92,7 +92,8 @@ python -m decisionlift verify --suite decisionlift-v1 --responses results/decisi
 | [`decisionlift/suites`](decisionlift/suites) | Named, versioned suites (`decisionlift-v1.yaml`). |
 | [`study/`](study/README.md) | This paper's audits, exports, analysis and notebook panels. It uses `decisionlift.api` and a short list of public modules; nothing in `decisionlift` imports it. |
 | [`config/`](config) | The paper's study configuration (rosters, experiment settings, layout registry). It is not part of the installed package. |
-| [`src/jev`](src/jev) | The two byte-frozen tokenizers only. |
+| [`src/jev`](src/jev) | Two byte-frozen tokenizers retained for reproducibility. |
+| [`src/utils`](src/utils) | Local development launcher, environment and temporary workspace management. |
 
 [`decisionlift/README.md`](decisionlift/README.md) maps the framework packages and their dependencies. [`tests/test_import_boundaries.py`](tests/test_import_boundaries.py) enforces the dependency rules. [`config/structure.yaml`](config/structure.yaml) (layout v6) maps every gate and experiment to its config, notebook and output folder.
 
@@ -161,7 +162,7 @@ The [score release](results/decisionlift-v1/) covers A1–A3, B1–B4, B5 versio
 
 **How many labels are available?** The [B5 notebook](notebooks/B/B5.ipynb) compares 63,756 configurations across 318,780 fold scores, including draws of 32 and 64 labels. Early linear regressions were unstable with low-rank embeddings or inputs far outside the small training sample. The current version uses ridge regression and limits each numeric input to its training range, including for the baseline. Negative scores remain visible.
 
-**Which calls are worth making?** The [B6 study](notebooks/B/B6.ipynb) replays predictions from all 18 tables. At a quarter of the new joint requests, a ridge rule trained on other tables gained 0.0518 AUC over the structured baseline, compared with 0.0508 for random allocation. On regression the corresponding gains were 0.0800 and 0.0894 R². The answers can help even when forecasting which rows to ask about adds little. Training requests count separately. The [replay reports](study/README.md#reproducing-the-selection-analysis) are study diagnostics outside the model ranking.
+**Which calls are worth making?** The [B6 study](notebooks/B/B6.ipynb) replays predictions from all 18 tables. At a quarter of the new joint requests, a ridge rule trained on other tables gained 0.0518 AUC over the structured baseline, compared with 0.0508 for random allocation. On regression the corresponding gains were 0.0800 and 0.0894 R². The rule beat random allocation on five of nine classification tables and three of nine regression tables. The ranking carried over poorly even though the answers helped on average. A quarter of new joint requests still uses roughly 86% of all calls once training is included. The [replay reports](study/README.md#reproducing-the-selection-analysis) are study diagnostics outside the model ranking.
 
 The revised B1 leaderboard includes all 18 datasets. On Montgomery Salaries the Causilo and TabPFN baselines exceed 0.98 R², so small changes can produce large percentages. Compare the raw scores too. We removed the original minimum gap after examining the scores. The 12 comparisons therefore use an amended analysis. Holm adjustment controls multiplicity within this family and cannot undo the decision to change the rule after seeing results. The original evidence remains available for replay.
 

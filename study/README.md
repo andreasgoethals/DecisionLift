@@ -8,6 +8,8 @@ B5 uses the same labelled rows for each input comparison. For each training draw
 
 **B6 asks when an answer is worth buying.** First, measure how the gain varies across datasets, predictors, fields and rows. Then hold out a dataset and forecast where the calls would help using only information available beforehand. Finally, replay the saved predictions under a limit on new requests. A call shared by several rows costs one request. Obtaining the training features has a separate cost. The verified study includes all 18 tables. The row analysis uses the same held-out predictions for every rule. A zero budget still allows cached answers. Compare each rule with random allocation at the same cap and report savings including training calls.
 
+For B6.3, the [notebook](../notebooks/B/B6.ipynb) pairs ridge with 100 random orders at 25% of new joint requests. Subtract the zero-budget score to isolate the gain from new calls. Subtract the random score to assess allocation. The policy sees the unlabelled batch in advance. Repeated inputs can favour rules that unlock several rows at once. The comparison with random alone cannot isolate what the selector learned. The supplementary table also gives the median paired difference across decision models within each predictor, an estimate excluding linear regression and the range from omitting each dataset in turn. These descriptive checks leave fits and selector training intact.
+
 ### Reproducing the selection analysis
 
 Run `python -m study.acquisition_study tables` with the verified B6 export and prepared tables. This estimates gain on an unseen dataset and tests which single field to omit. The two questions have different outcomes. A rule can rank datasets correctly while estimating their gains poorly.
@@ -62,3 +64,32 @@ From the checkout call [`run_all()`](../documentation/README.md#run-the-notebook
 `dataset_intervals.py` computes per-dataset A1 and A3 bootstrap intervals locally with the same draws and seed as the A2 meaning-swap analysis. It checks the point estimates against the export and saves resumable results and `dataset_intervals.csv` under `output/A/<A1|A3>/results/dataset_intervals/<cohort key>/`. These intervals describe variation within a dataset. The main downstream comparisons use paired differences across datasets.
 
 The study imports `decisionlift.api` and the modules allowed by [the dependency tests](../tests/test_import_boundaries.py). The wheel excludes this directory. The campaign audit reads the site ledger through `decisionlift.platform.vsc.compute_ledger`. The optional [progress reader](study_audit.py) checks a dated transfer against its checksum, cohort and planned configurations. It reads only fold identities. When several experiment exports include the same baseline, the audit counts it once and flags disagreement between copies.
+
+## Adding one model at a time
+
+`python -m study.expansion` prints the proposed next step and a queue. It runs offline. Model discovery, a load test and a scored submission are separate milestones. Keep the 16-model reference cohort and its fitted controls fixed. Start a new results edition for additions. Before paying for features, review input coverage, revision and permissions, then check all supported answer types, batching, repeatability, context limits, throughput and probability calibration against the publisher's reference.
+
+For each qualified model, extract both views once. Run A1–A3, then qualify the new Group B arms at B0. Reuse shared B1–B5 controls and the original B4 native systems. Only decision-dependent fits and comparisons need new work. Rebuild the B6 diagnostics and verify predictions, costs, feature blocks and scores before deciding whether to continue. Keep the candidate out of published comparisons until review. Stop between models and report the selection order when interpreting the extended cohort.
+
+Use `python -m study.expansion --progress PATH` to resume from a private JSON log. Each key is an adapter name. Its value has the exact `revision` from the [candidate pins](../extensions/decision_models/_pins.json) and a `completed` list in the order of [STEPS](expansion.py). Record a step only after checking its underlying evidence. The log cannot qualify a model or submit a job.
+
+The starting order uses [JevBench capability](https://benchmarkheaven.com/jev-models) as observed on 23 December 2026. Its coverage of the proposed checkpoints is wider than that of the other boards. The point estimate breaks scheduling ties within the leading group. Close scores carry no claim of superiority. Use the [Decision Index](https://huggingface.co/datasets/multimodalart/decision-index-leaderboard) for remaining exact model matches, then list unscored models separately. [Artificial Analysis](https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index) provides context on a smaller panel. Keep these scores separate from DecisionLift results and never use a sibling release as a proxy. All scores refer to published systems. Their serving settings can differ from our pinned adapters.
+
+For a new open-weight edition, pass the same `--cohort` to the paired A2 comparison, the meaning reversal and its export. The first edition retains its original paths. New rosters use separate directories keyed by the cohort and its pinned revisions. A single-model addition can use the declared `_added` cohort. Keep the source export and pilot receipts with that cohort. Never substitute a different panel when a measurement is missing.
+
+### Hosted runs
+
+A hosted run follows the same steps. Confirm the price, grant, data processing terms, output use, exact model and version evidence before a pilot. Keep API activity and cost accounting on the local machine. Use the [service adapters](../extensions/hosted_models/README.md) with the shared guarded client. Record both requests and actual billable tokens, keep a separate ledger for deliberate robustness repeats and stop on version drift, ambiguous charges or exhausted credit. Only verified feature blocks go to the [compute adapter](../deployments/adapters/vsc/hosted_features.py). Public release is a separate review.
+
+For a private handoff, record `provider`, `model`, `version` and `datasets` in `plan.json`. Each dataset ID maps to the two feature artifact IDs under `joint` and `per_column`. Review these IDs against the feature inventory on the source machine. Keep the approved plan and printed SHA-256 independent of the copy you transfer.
+
+```sh
+# On the extraction machine
+python -m deployments.adapters.vsc.hosted_features plan.json release.zip pack data/jev_cache
+# After transferring the archive privately, inside a fresh compute workspace
+python -m deployments.adapters.vsc.hosted_features plan.json release.zip stage "$SHA256" "$NEW_WORKSPACE"
+```
+
+Set `DECISIONLIFT_STAGING_ROOT` to the same `$NEW_WORKSPACE` when reading the two views. The adapter uses the framework resolver for both shared roots (`DecisionLift/data/jev_cache`) and project roots already named `DecisionLift` (`data/jev_cache`). The archive contains feature values, row and request identifiers and their manifests. It cannot replace the original inputs, usage records or raw answers. Keep it private and retain those originals for audits.
+
+`python -m study.expansion --usd-per-million 0.042` estimates an input allowance for one model. The first 16 tokenizers measured 1,698,127 distinct inputs. Pricing another 72,876 presentation trials and 12,000 meaning trials at the original input lengths gives a median of 947.5 million tokens and a high of 1,877,046,047. Adding 10% and rounding up gives 2.1 billion input tokens. This estimate excludes output fees, retries and pilots. The provider may tokenize differently. Check its counter before a run and cap actual spend at the smaller of the authorised amount and remaining grant.

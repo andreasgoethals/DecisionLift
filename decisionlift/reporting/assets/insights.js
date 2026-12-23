@@ -86,8 +86,9 @@ function inspect(box,c,other,k,yKey){
   const cols=node(body,"pairline muted");cols.prepend(node(null));html("span",titleOf(k),cols);html("span",titleOf(yKey),cols);
   body.prepend(cols);
   if(diff){
-    const show=yKey==="utility"?v=>delta(v*100,1):v=>delta(v);
-    html("p","Difference in "+titleOf(yKey).toLowerCase()+" "+show(diff[0])+(yKey==="utility"?" percentage points":"")+
+    const points=yKey==="utility"||yKey==="validity";
+    const show=points?v=>delta(v*100,1):v=>delta(v);
+    html("p","Difference in "+titleOf(yKey).toLowerCase()+" "+show(diff[0])+(points?" percentage points":"")+
       " · paired "+conf(yKey)+" interval ["+show(diff[1])+", "+show(diff[2])+"]. "+
       (diff[1]<=0&&diff[2]>=0?"The interval includes zero, so the order is uncertain.":"These are descriptive comparisons."),body,"pairNote");
   }

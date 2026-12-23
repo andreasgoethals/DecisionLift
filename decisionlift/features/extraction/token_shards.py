@@ -60,6 +60,31 @@ def has_prepared(db):
     return bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='prepared_tokens'").fetchone())
 
 
+def _sequence_exceptions(source, target, recipe, dataset, start, stop):
+    """Preserve sparse native-context failures across sharding and restart."""
+    if "audit_sequence_limit" not in recipe.get("counter", {}):
+        return
+    scope = dataset, start, stop
+    sql = ("SELECT input_no,longest FROM sequence_overflows "
+           "WHERE dataset_id=? AND input_no>=? AND input_no<?")
+    incoming = dict(source.execute(sql, scope))
+    current = dict(target.execute(sql, scope))
+    for number in incoming.keys() | current.keys():
+        key = dataset, number
+        query = "SELECT input_tokens FROM counts WHERE dataset_id=? AND input_no=?"
+        row = source.execute(query, key).fetchone()
+        if row is None:
+            if number in incoming:
+                raise ValueError("Orphaned sequence overflow")
+            continue
+        if number in incoming and not recipe["counter"]["audit_sequence_limit"] < incoming[number] <= row[0]:
+            raise ValueError("Invalid native sequence overflow")
+        if target.execute(query, key).fetchone() and incoming.get(number) != current.get(number):
+            raise ValueError("Conflicting sequence overflows")
+    target.executemany("INSERT OR IGNORE INTO sequence_overflows VALUES (?,?,?)",
+                       ((dataset, number, length) for number, length in incoming.items()))
+
+
 def copy_counts(source, target, dataset, start, stop):
     """Compare existing counts in memory, then insert one dataset range in bulk."""
     rows = source.execute(
@@ -201,14 +226,9 @@ def seed_existing(db, original, recipe, inputs, index, count):
             raise ValueError("Existing token counts lack prepared tokens; review before reuse")
         for item in inputs:
             n = item["unique_inputs"]
-            copy_rows(
-                old,
-                db,
-                item["dataset_id"],
-                n * index // count,
-                n * (index + 1) // count,
-                prepared=prepared,
-            )
+            start, stop = n * index // count, n * (index + 1) // count
+            _sequence_exceptions(old, db, recipe, item["dataset_id"], start, stop)
+            copy_rows(old, db, item["dataset_id"], start, stop, prepared=prepared)
 
 
 def finish_shard(destination, recipe, shard, seconds):
@@ -337,7 +357,10 @@ def merge(provider, inputs=None, *, counter=None, shards=10):
         """)
         db.execute("INSERT OR IGNORE INTO identity VALUES (1,?)", (canonical_json(recipe),))
         db.commit()
+        from decisionlift.features.extraction.token_audit import initialize_sequences
+
         identity(db, recipe)
+        initialize_sequences(db, recipe)
         prepared = prepares_tokens(provider)
         if prepared:
             db.execute(
@@ -405,6 +428,7 @@ def merge(provider, inputs=None, *, counter=None, shards=10):
                                     raise ValueError(
                                         "Incomplete or mismatched token partition coverage"
                                     )
+                        _sequence_exceptions(source, db, recipe, item["dataset_id"], start, stop)
                         rows = copy_counts(source, db, item["dataset_id"], start, stop)
                         if prepared:
                             for _, _, key, count in rows:

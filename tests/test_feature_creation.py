@@ -272,6 +272,70 @@ def test_features_require_verified_complete_cache(dataset, cfg, tmp_path):
     assert block.values.row_id.tolist() == ["csv:0", "csv:1", "csv:2"]
 
 
+@pytest.mark.parametrize("folder", ["fresh", "DecisionLift"])
+def test_private_feature_handoff_both_views(dataset, cfg, tmp_path, monkeypatch, folder):
+    import sqlite3
+    from contextlib import closing
+    from zipfile import ZipFile
+
+    from decisionlift.core.utils import paths
+    from decisionlift.evaluations.common.features import load_feature_selection
+    from deployments.adapters.vsc.hosted_features import pack, stage
+
+    cache = ResponseCache(tmp_path / "responses.sqlite3")
+    blocks = {}
+    for view in ["per_column", "joint"]:
+        cfg["jev"]["representation"] = view
+        populate(dataset, cfg, cache)
+        block = materialize_cached_block(dataset, cfg, cache)
+        blocks[view] = block
+        source = save_block(block).parent
+    pin = {k: block.manifest["identity"][k] for k in ("provider", "model", "version")}
+    plan = dict(**pin, datasets={"fixture": {v: b.manifest["artifact_id"] for v, b in blocks.items()}})
+    dest = tmp_path / "transfer.zip"
+    checksum = pack(plan, source, dest)
+    with ZipFile(dest) as archive:
+        assert len(archive.namelist()) == 7
+        assert b"response_store" not in archive.read("fixture/joint/manifest.json")
+    work = tmp_path / folder
+    work.mkdir()
+    monkeypatch.setenv("DECISIONLIFT_STAGING_ROOT", str(work))
+    with pytest.raises(ValueError, match="checksum"):
+        stage(plan, dest, "0" * 64, work)
+    with pytest.raises(ValueError, match="reviewed plan"):
+        stage({**plan, "version": "another"}, dest, checksum, work)
+    assert not paths.jev_cache_path().exists()
+    root = stage(plan, dest, checksum, work)
+    assert root == paths.jev_cache_path()
+    dbfile = root / "fixture.sqlite3"
+    with closing(sqlite3.connect(dbfile)) as db:
+        assert db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall() == [("feature_artifacts",)]
+    for restored in load_feature_selection(dbfile, pin, artifact_pins=plan["datasets"]["fixture"]):
+        original = blocks[restored.manifest["identity"]["representation"]]
+        pd.testing.assert_frame_equal(original.values, restored.values)
+        pd.testing.assert_frame_equal(original.requests, restored.requests)
+    with pytest.raises(FileExistsError):
+        stage(plan, dest, checksum, work)
+    with pytest.raises(FileExistsError):
+        pack(plan, source, dest)
+    with pytest.raises(ValueError, match="artifact pins"):
+        pack({**pin, "datasets": {"../fixture": {}}}, source, tmp_path / "invalid.zip")
+    for bad_plan in (None, {**pin, "datasets": []}, {**pin, "datasets": {"fixture": None}}):
+        with pytest.raises(ValueError):
+            pack(bad_plan, source, tmp_path / "invalid.zip")
+
+    # The artifact ID fixes the input recipe. It does not cover arbitrary added metadata.
+    invalid = tmp_path / "invalid.zip"
+    with closing(sqlite3.connect(source / "fixture.sqlite3")) as db, db:
+        key = plan["datasets"]["fixture"]["joint"]
+        raw, = db.execute("SELECT manifest_json FROM feature_artifacts WHERE artifact_id=?", (key,)).fetchone()
+        meta = {**json.loads(raw), "private_note": "local operator detail"}
+        db.execute("UPDATE feature_artifacts SET manifest_json=? WHERE artifact_id=?", (json.dumps(meta), key))
+    with pytest.raises(ValueError, match="metadata"):
+        pack(plan, source, invalid)
+    assert not invalid.exists()
+
+
 def test_dataset_sqlite_roundtrip_idempotence_and_corruption(dataset, cfg, tmp_path):
     cache = ResponseCache(tmp_path / "responses.sqlite3")
     populate(dataset, cfg, cache)

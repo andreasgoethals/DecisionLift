@@ -237,9 +237,9 @@ def test_compact_export_checks_full_membership_and_retains_undefined_scores(tmp_
     from decisionlift.evaluations.common import study_export
     from decisionlift.results.schema import Component, Cost, DatasetRef, Provenance, ScoreRecord
 
-    monkeypatch.setattr(ms, "_scope", lambda: (["m"], ["d", "f"]))
+    monkeypatch.setattr(ms, "_scope", lambda cohort: (["m"], ["d", "f"]))
     target = tmp_path / "meaning_swap.zip"
-    monkeypatch.setattr(ms, "export_path", lambda: target)
+    monkeypatch.setattr(ms, "export_path", lambda cohort: target)
     cells = pd.DataFrame([dict(dataset=d, provider="m", meaning_following=None, measured=3) for d in ("d", "f")])
     # One paired request store per cell: request 0 follows the reversed meaning, request 1
     # ignores it, request 2 is uninformative (a near-uniform original barely changes).
@@ -305,6 +305,39 @@ def test_section_leaves_the_registered_a2_identity_unchanged():
     assert canonical_json(section)
 
 
+def test_later_roster_does_not_read_original_meaning_evidence(monkeypatch, tmp_path):
+    from decisionlift.evaluations.A import robustness_export
+
+    monkeypatch.setattr(ms.paths, "results_dir", lambda *args, **kw: tmp_path)
+    assert ms.export_path("paper") == ms.export_path("open_weight") == ms.export_path()
+    assert ms.export_path("registered").parent != ms.export_path().parent
+    calls = []
+
+    def read(*, cohort):
+        calls.append(cohort)
+        return {"sources": []}, {"status": "verified_export", "sha256": "pinned"}
+
+    monkeypatch.setattr(robustness_export, "read_export", read)
+    assert ms._prior_export("registered") == ([], "pinned")
+    assert calls == ["registered"]
+
+
+def test_score_hooks_do_not_share_or_retain_other_exports(tmp_path):
+    from decisionlift.evaluations.A import score_exports
+
+    def converter(key, checks):
+        score_exports._evidence(key * 64, tmp_path / key)
+        checks.append({"equal": True})
+        return []
+
+    first, second = map(score_exports.checked_export, (converter, converter))
+    first("a")
+    second("b")
+    first("c")
+    assert first.evidence == {"c" * 64: tmp_path / "c"}
+    assert second.evidence == {"b" * 64: tmp_path / "b"}
+
+
 def test_meaning_swap_export_route_is_the_platform_allocation_hook(monkeypatch):
     """Site and partition checks belong to `core.platform.require_export_allocation`."""
     from decisionlift.evaluations.A import meaning_swap as swap
@@ -312,6 +345,6 @@ def test_meaning_swap_export_route_is_the_platform_allocation_hook(monkeypatch):
 
     monkeypatch.setattr(study_export, "require_export_allocation", lambda study: None)
     monkeypatch.delenv("SLURM_JOB_PARTITION", raising=False)
-    monkeypatch.setattr(swap, "_raw_receipts", lambda roster, datasets: iter(()))
+    monkeypatch.setattr(swap, "_raw_receipts", lambda roster, datasets, *, cohort: iter(()))
     with pytest.raises(ValueError, match="Require every registered meaning-swap cell"):
         swap.build_export()

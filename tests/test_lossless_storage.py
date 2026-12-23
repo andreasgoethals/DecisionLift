@@ -158,6 +158,45 @@ def test_read_session_reuses_one_snapshot_then_checks_again(tmp_path, monkeypatc
         assert reader.path is None
 
 
+def test_relative_sealed_cell_cannot_be_duplicated(tmp_path, monkeypatch):
+    source, target, originals = _study(tmp_path)
+    seal_predictions.stage(source, target, "B5", "toy")
+    path, data = next(iter(originals.items()))
+    for root in (target / "predictions", path.parents[2].parent):
+        # A previous sealed run has no physical per-model directory. Mimic a
+        # resumed writer entering the parent before adding a new live cell.
+        root.mkdir(exist_ok=True)
+        monkeypatch.chdir(root)
+        relative = path.relative_to(root)
+        assert artifacts.prediction_files(relative.parents[2]) == [relative]
+        assert artifacts.prediction_bytes(relative) == data
+        with pytest.raises(FileExistsError, match="sealed"):
+            packed_predictions.put(relative, data)
+
+
+def test_private_recovery_must_be_explicit(tmp_path):
+    source, sealed, _ = _study(tmp_path)
+    proof = seal_predictions.stage(source, sealed, "B0", "toy")
+    target = tmp_path / "restored/results"
+    with pytest.raises(ValueError):
+        seal_predictions.expand(sealed, target, "B0", "toy")
+    assert seal_predictions.expand(sealed, target, "B0", "toy", private_only=True) == {
+        "private": proof["evidence"]["private"], "members": 0,
+    }
+
+
+def test_identical_merge_verifies_destination_prefix(tmp_path):
+    source, sealed, _ = _study(tmp_path)
+    seal_predictions.stage(source, sealed, "B5", "toy")
+    private = sealed / "evaluation/toy.sqlite3"
+    copy = tmp_path / "copy/toy.sqlite3"
+    predictions.merge(private, copy)
+    with closing(sqlite3.connect(copy)) as db, db:
+        db.execute("UPDATE parquet_prefixes SET prefix=x'01'")
+    with pytest.raises(ValueError, match="prefix"):
+        predictions.merge(private, copy)
+
+
 def test_index_rejects_bad_sources(tmp_path):
     source, target, originals = _study(tmp_path)
     path = next(iter(originals))
@@ -174,7 +213,8 @@ def test_index_rejects_bad_sources(tmp_path):
         prediction_index.decode(None, ("wrong", None, b"no"))
 
 
-def test_token_pages_are_physical_only(tmp_path):
+@pytest.mark.parametrize("sequences", [False, True])
+def test_token_pages_are_physical_only(tmp_path, sequences):
     a, b = tmp_path / "old.db", tmp_path / "new.db"
     with closing(sqlite3.connect(a)) as db:
         db.executescript("""
@@ -186,6 +226,11 @@ def test_token_pages_are_physical_only(tmp_path):
         INSERT INTO counts VALUES ('x',1,22);
         INSERT INTO dataset_summaries VALUES ('x','{}');
         """)
+        if sequences:
+            db.executescript("""
+            CREATE TABLE sequence_overflows(dataset_id TEXT,input_no INTEGER,longest INTEGER);
+            INSERT INTO sequence_overflows VALUES ('x',1,21);
+            """)
         db.executemany("INSERT INTO prepared_tokens VALUES (?,?)",
                        [(str(i), b"t" * 1536) for i in range(500)])
         db.commit()
@@ -194,6 +239,13 @@ def test_token_pages_are_physical_only(tmp_path):
         assert db.execute("PRAGMA page_size").fetchone() == old
     proof = token_storage.stage(a, b)
     assert proof["rows"]["prepared_tokens"] == 500
+    if sequences:
+        assert proof["rows"]["sequence_overflows"] == 1
+        with closing(sqlite3.connect(b)) as db, db:
+            db.execute("UPDATE sequence_overflows SET longest=20")
+        assert token_storage.fingerprint(b)["sha256"] != proof["sha256"]
+        with closing(sqlite3.connect(b)) as db, db:
+            db.execute("UPDATE sequence_overflows SET longest=21")
     assert proof["after"] < proof["before"]
     with pytest.raises(FileExistsError):
         token_storage.stage(a, b)

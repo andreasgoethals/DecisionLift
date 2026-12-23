@@ -6,7 +6,7 @@ import keyword
 import re
 from pathlib import Path
 
-_OPEN = """from decisionlift.api import OpenWeightDecisionModel, Resources
+_OPEN = """from decisionlift.api import Loaded, OpenWeightDecisionModel, Resources
 
 
 class Adapter(OpenWeightDecisionModel):
@@ -20,11 +20,11 @@ class Adapter(OpenWeightDecisionModel):
         raise NotImplementedError("Count the exact token sequence without truncation")
 
     # Override asset_urls() and stage_tokenizer() for separately staged assets.
-    def load(self, folder, counter, candidate, torch):
+    def load(self, folder, counter, candidate, torch) -> Loaded:
         raise NotImplementedError("Return Loaded with runtime and versioned settings")
 
     def predict(self, client, payload, question):
-        raise NotImplementedError("Return ordered probabilities and usage via native_response")
+        raise NotImplementedError("Return the ordered answers and usage in the open-weight response format")
 
 
 MODEL = Adapter()

@@ -2,6 +2,8 @@
 
 The framework runs on any hardware through one interface, [`decisionlift.core.platform`](../core/platform.py). Framework code calls its functions, such as `executor()`, `configured_root()`, `validate_accelerator()` and `job_context()`. Each call goes to the adapter selected when the call is made. Framework code never imports an adapter.
 
+The optional `allocation_limits()` hook returns `AllocationLimits`. Its `gpu_family` and ordered `time_buckets_hours` govern device checks and job sizing. The reference profile still requires B200 measurements and a maximum job length of 72 hours. A profile from different hardware belongs to a separate study.
+
 ## Selecting an adapter
 
 `DECISIONLIFT_PLATFORM` names the adapter in one of three ways:

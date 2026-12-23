@@ -36,42 +36,48 @@ function marketNote(box){
 }
 function costScores(measure,usd=false,price=0){
   const rows=[];
+  if(!D.cost_metric||hardware.length!==1||!hardware[0])return rows;
+  if(usd&&(!gpuTime||hardware[0]!=="B200"))return rows;
   for(const id of baseOrder){
-    const c=D.cost.find(t=>t.component===id&&t.kind==="decision"&&t.hardware?.toLowerCase()==="b200");
-    const seconds=c?.gpu_seconds_per_1000_requests,y=val(id,measure);
-    if(!finite(seconds)||seconds<=0||!finite(y))continue;
-    rows.push({id,x:usd?seconds*price/3600:seconds,y,seconds});
+    const c=D.cost.find(t=>t.component===id&&t.kind==="decision"&&t.hardware?.toUpperCase()===hardware[0]);
+    const raw=c?.[D.cost_metric],y=val(id,measure);
+    if(!finite(raw)||raw<=0||!finite(y))continue;
+    rows.push({id,x:usd?raw*price/3600:raw,y,raw});
   }
   return rows;
 }
 function frontier(){
   banner("Efficiency frontier    /    Extraction cost","What fits your compute budget?",
-    "Compare the cost of answering 1,000 distinct questions with the information those answers provide. The steps show the best observed score you can afford at each budget.");
+    "Compare "+costName+" with the information the answers provide. The steps show the best observed score you can afford at each budget.");
+  if(hardware.length!==1||!hardware[0]){
+    html("p","The frontier needs measurements on a common hardware platform.",root,"note");return;
+  }
   const measures=["utility",...tuningKeys,"binary_auc","multiclass_auc","regression_rho","validity"].filter(k=>scoreKeys.includes(k)||tuningKeys.includes(k));
   if(!measures.length){html("p","This release has no eligible performance measurements.",root,"note");return;}
-  const measure=loadLabel("measure",measures),units=loadLabel("units",["gpu","usd"]);
+  const market=gpuTime&&hardware[0]==="B200";
+  const measure=loadLabel("measure",measures),units=market?loadLabel("units",["gpu","usd"]):"gpu";
   const usd=units==="usd",rate=Number(state.rate);
   const price=rate>=.01&&rate<=999&&Math.abs(rate*100-Math.round(rate*100))<1e-8?rate:8.5;
   const axis=loadLabel("scale",["linear","log"]),names=loadLabel("marks",["frontier","all","focus"]);
   const plotMode=loadLabel("view",["all","detail"]);
-  const unit=usd?"Estimated USD":"B200 seconds";
-  const priceOf=x=>usd?"$"+fmt(x,x<.01?5:3):fmt(x,1)+" s";
+  const unit=usd?"Estimated USD":gpuTime?hardware[0]+" seconds":costName;
+  const priceOf=x=>usd?"$"+fmt(x,x<.01?5:3):gpuTime?fmt(x,1)+" s":fmt(x,4);
   const description=k=>k==="utility"?"B1 · Gap closed":extraScores[k]?"B3 · "+titleOf(k)+" over fine-tuned E5":
     "A"+(k==="validity"?"2":"1")+" · "+titleOf(k);
   const card=node(root,"card budget");
   const controls=node(card,"front-controls");
   choose(controls,"front-score","Outcome",entries(measures,description),measure,measure=>setState({measure,zoom:""}));
-  choose(controls,"front-cost","Cost per 1,000 requests",[["gpu","B200 time"],["usd","Market estimate · USD"]],units,units=>setState({units}));
+  if(market)choose(controls,"front-cost","Cost per 1,000 requests",[["gpu","B200 time"],["usd","Market estimate · USD"]],units,units=>setState({units}));
   if(usd)priceScenario(controls,price);
   choose(controls,"front-scale","Cost scale",[["linear","Linear"],["log","Logarithmic"]],axis,scale=>setState({scale}));
   choose(controls,"front-labels","Model labels",[["frontier","On frontier"],["all","All models"],["focus","Selected model"]],names,marks=>setState({marks}));
   if(usd)marketNote(card);
   const rows=costScores(measure,usd,price);
-  if(!rows.length){html("p","No matched B200 timing and score measurements.",card,"note");return;}
+  if(!rows.length){html("p","No matched cost and score measurements.",card,"note");return;}
   const best=efficientSet(rows),selected=rows.find(p=>p.id===state.focus)||best[best.length-1];
   const zoom=Number(loadLabel("zoom",["1","2","3","4"]));
   const top=node(card,"front-top"),header=node(top);
-  html("h2",unit+" per 1,000 requests",header);
+  html("h2",unit+(gpuTime?" per 1,000 requests":""),header);
   html("p",rows.length+" of "+models.length+" models with both measures · "+best.length+" on the frontier · Upper left is better",header,"muted");
   const tools=node(top,"front-tools");
   const key=(name,action,desc)=>{
@@ -93,7 +99,7 @@ function frontier(){
   html("span",best.includes(selected)?"On the frontier. No equally good model costs less and none scores higher for the same cost.":
     label(alternative.id)+" reaches "+showVal(alternative.y,measure)+" for "+priceOf(alternative.x)+" at the same or lower cost.",facts);
   button(bar,"Model profile →",()=>openProfile(selected.id),"link");
-  exportRows(bar,rows.map(r=>({component:r.id,model:label(r.id),[measure]:r.y,frontier:best.includes(r),b200_seconds_per_1000:r.seconds,
+  exportRows(bar,rows.map(r=>({component:r.id,model:label(r.id),[measure]:r.y,frontier:best.includes(r),hardware:hardware[0],[D.cost_metric]:r.raw,
     ...(usd?{usd_per_b200_hour:price,estimated_usd_per_1000:r.x}:{})})),"frontier-"+measure);
   html("p",helpOf(measure)+" Costs cover the full extraction workload. One row can need several requests. Repeated inputs can share one answer. Small differences in the plotted averages may be within sampling uncertainty.",card,"fine");
 }
@@ -129,7 +135,7 @@ function plotFrontier(box,{rows,best,measure,axis,names,selected,zoom,plotMode,p
     el("text",{x:x(v),y:b+18,"text-anchor":"middle"},svg,String(+v.toPrecision(4)));
   }
   el("text",{x:l,y:18,class:"axis-label"},svg,titleOf(measure)+" ↑");
-  el("text",{x:(l+r)/2,y:h-9,"text-anchor":"middle",class:"axis-label"},svg,unit+" / 1,000 requests");
+  el("text",{x:(l+r)/2,y:h-9,"text-anchor":"middle",class:"axis-label"},svg,unit+(gpuTime?" / 1,000 requests":""));
   const clip=el("clipPath",{id:"frontier-window"},el("defs",{},svg));
   el("rect",{x:l,y:t,width:r-l,height:b-t},clip);
   const path=stairPath(best,x,y,Math.max(r,x(best.at(-1).x)));

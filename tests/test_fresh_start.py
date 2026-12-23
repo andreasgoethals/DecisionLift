@@ -12,6 +12,20 @@ from decisionlift.core.utils import paths
 from decisionlift.platform.vsc import fresh_start, maintenance
 
 
+def test_cross_tier_retained_archive_protects_named_evidence(isolated_output, monkeypatch):
+    monkeypatch.setattr(fresh_start, "require_idle_vsc", lambda: None)
+    archive = paths.outputs_dir().parent / "archived_output_JEVPFN"
+    archive.mkdir(parents=True)
+    evidence = paths.large_outputs_dir() / "measurement.txt"
+    evidence.parent.mkdir(parents=True)
+    evidence.write_text("unique")
+    (archive / "review.json").write_text(json.dumps({"evidence": [{"path": evidence.name}]}))
+    for apply in (False, True):
+        with pytest.raises(ValueError, match="Protected output"):
+            fresh_start.run(delete=True, apply=apply, writers_stopped=True)
+    assert evidence.read_text() == "unique"
+
+
 def test_archive_both_tiers_preserves_every_file_and_protected_data(isolated_output, monkeypatch):
     monkeypatch.setattr(fresh_start, "require_idle_vsc", lambda: None)
     roots = [paths.outputs_dir(), paths.large_outputs_dir()]

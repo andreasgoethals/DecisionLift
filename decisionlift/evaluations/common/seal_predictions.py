@@ -186,7 +186,7 @@ def _copy_private(source, candidate, dataset, *, expand=False):
         return _private(source, dataset, db, expand=expand)
 
 
-def expand(root, target, phase, dataset):
+def expand(root, target, phase, dataset, *, private_only=False):
     """Rebuild a self-contained, legacy-readable copy of the sealed snapshot.
 
     Only the snapshot is restored. Refuse later additions so callers cannot
@@ -200,10 +200,19 @@ def expand(root, target, phase, dataset):
         (root / folder).glob(f"*/{dataset}/{packs.NAME}")
     ):
         raise ValueError("Additional live exports exist alongside the snapshot")
-    stamps = {p: stamp(p) for p in (source, root / rel)}
+    # An absent index could also indicate damage to a paired snapshot.
+    # Require explicit confirmation that the original stage had no exports.
+    if private_only and (source.exists() or source.is_symlink()):
+        raise ValueError("A private-only recovery cannot omit the export index")
+    stores = (root / rel,) if private_only else (source, root / rel)
+    stamps = {p: stamp(p) for p in stores}
     before = _copy_private(root / rel, target / rel, dataset, expand=True)
     if _private(target / rel, dataset) != before:
         raise ValueError("Restored evaluation differs")
+    if private_only:
+        if _inventory(root, rel, folder, source.relative_to(root), dataset)[2] != {rel.as_posix(): stamps[root / rel]}:
+            raise ValueError("Prediction stores changed during recovery")
+        return {"private": before, "members": 0}
     count = 0
     with index._read(source) as archive, index._read(target / rel) as db:
         _check(archive, ("exports",))
@@ -277,7 +286,10 @@ def main():
     parser.add_argument("phase")
     parser.add_argument("dataset")
     parser.add_argument("--expand", action="store_true", help="Restore a sealed pair to independent stores")
+    parser.add_argument("--private-only", action="store_true", help="Expand a snapshot staged without exports")
     options = vars(parser.parse_args())
+    if not options["expand"] and options.pop("private_only"):
+        parser.error("--private-only requires --expand")
     action = expand if options.pop("expand") else stage
     print(json.dumps(action(**options), sort_keys=True))
 

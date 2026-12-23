@@ -154,7 +154,7 @@ def test_missing_token_report_stops_before_model_loading(isolated_output, monkey
     monkeypatch.setattr(gc, "ExactCounter", lambda _: SimpleNamespace(limit=limit))
     loader = Mock()
     monkeypatch.setattr(gc, "SelfHostedClient", loader)
-    with pytest.raises(ValueError, match="0_tokens.slurm"):
+    with pytest.raises(ValueError, match="exact CPU token audit"):
         gc.run("cloudflare", execute=True)
     loader.assert_not_called()
     reports = list(

@@ -34,6 +34,12 @@ The runner starts longer analyses first using previous successful timings. Each 
 
 The default limit respects CPU affinity, scheduler allocation and available memory. It reserves 1 GiB and estimates 2 GiB per worker. Use `run_all(max_workers=2)` or the command-line option `--workers 2` for a lower cap on a shared machine. Use a single worker when required by the host. For separately scheduled runs, pass `--defer-summaries` to each `--only` invocation, finish with `general/4_synthesis` after the others succeed and run `--summaries-only` once. The synthesis checks the executed notebook, report, ordered manifest and PDF hashes for the producers in the figure plan. If the receipt is incomplete, missing or predates these checks, rerun the listed producer first.
 
+## Transfer and recovery
+
+The development launcher sets `DECISIONLIFT_RELEASE_STAGING` outside the checkout. Local input packing, result transfers, portable feature imports and prediction exports use that directory for temporary files. For direct use, choose an absolute, unlinked directory on the destination filesystem. A failed replacement can leave a completed recovery copy there. Check the reported paths before cleaning it.
+
+A sealed prediction index needs its matching private evaluation store. Use `python -m decisionlift.evaluations.common.seal_predictions ROOT EMPTY_DESTINATION PHASE DATASET --expand` to restore an independent copy. Use `--private-only` only when the original staging receipt lists no export index. A missing index from a paired snapshot is a recovery error.
+
 ## Rebuild a report
 
 The notebooks require the corresponding study inputs and verified exports. A source checkout alone supports the released score tables. To rerun a single notebook with its study artifacts available, use

@@ -675,6 +675,16 @@ def _a0_status(exports):
     return status, f"Replay {len(replay)}/{total}, geometry {geometry}/{len(entries)}, meaning {len(meaning)}/{len(required)}"
 
 
+def _confirmatory_status(result):
+    if result["status"] == "compared":
+        return "verified", "compared (Holm over all declared contrasts)"
+    if result.get("insufficient_headroom"):
+        n = len(result["insufficient_headroom"])
+        return "waiting", f"stopped · no positive headroom for {n} predictor–dataset pairs"
+    missing = [m.split("_")[0] for m in result.get("missing") or []]
+    return "waiting", "waiting for " + ", ".join(missing) if missing else str(result["status"])
+
+
 def study_status(exports=None):
     """One row per stage of the study with a status and the receipt behind it (no outcomes).
 
@@ -733,14 +743,7 @@ def study_status(exports=None):
     def confirmatory():
         from study import learner_scores
 
-        result = learner_scores.run_confirmatory_family()
-        if result["status"] == "compared":
-            return "verified", "compared (Holm over all declared contrasts)"
-        if result.get("insufficient_headroom"):
-            n = len(result["insufficient_headroom"])
-        return "waiting", f"stopped · no positive headroom for {n} predictor–dataset pairs"
-        missing = [m.split("_")[0] for m in result.get("missing") or []]
-        return "waiting", "waiting for " + ", ".join(missing) if missing else str(result["status"])
+        return _confirmatory_status(learner_scores.run_confirmatory_family())
 
     readers = {"0": runtime, "FC": features, "A0": lambda: _a0_status(exports), "B0": b0, "12": confirmatory}
     rows = []

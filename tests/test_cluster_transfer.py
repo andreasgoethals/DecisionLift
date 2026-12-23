@@ -34,6 +34,10 @@ def test_prediction_import_never_hides_a_conflict_as_a_versioned_file(tmp_path):
     _publish_file(sealed / "evaluation/toy.sqlite3", private)
     assert _publish_file(sealed / name, fresh / name)[0] == "added"
     assert _publish_file(sealed / name, fresh / name)[0] == "reused"
+    from decisionlift.platform.vsc.transfer import snapshot
+
+    backup = snapshot(sealed / name, tmp_path / "backup.sqlite3")
+    assert _publish_file(backup, fresh / name)[0] == "reused"
     with pytest.raises(ValueError, match="Conflicting prediction"):
         _publish_file(private, fresh / name)
     packed = next(iter(originals)).parents[2].relative_to(sealed) / "predictions.sqlite3"

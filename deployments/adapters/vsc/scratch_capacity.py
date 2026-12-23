@@ -91,7 +91,7 @@ def _provider_cache_bound_locked(source, provider):
     """
     with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        from decisionlift.features.stores.compact import packed
+        from decisionlift.features.stores.compact import packed, provider_keys
 
         compact = packed(db)
         if compact:
@@ -100,8 +100,7 @@ def _provider_cache_bound_locked(source, provider):
         for table, predicate, columns in (
             ("responses", "json_extract(settings_json,'$.provider')=?",
              ("payload_json", "settings_json", "response_json")),
-            ("origins", "request_key IN (SELECT request_key FROM responses WHERE "
-             "json_extract(settings_json,'$.provider')=?)", ("provenance_json",)),
+            ("origins", f"(request_key,kind) IN ({provider_keys(db)})", ("provenance_json",)),
             ("failures", "json_extract(settings_json,'$.provider')=?",
              ("payload_json", "settings_json", "error_type")),
             ("feature_artifacts", "json_extract(manifest_json,'$.identity.provider')=?",

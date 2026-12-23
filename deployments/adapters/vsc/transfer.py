@@ -11,7 +11,6 @@ import hashlib
 import json
 import os
 import shutil
-import tempfile
 import zipfile
 from contextlib import nullcontext
 from datetime import UTC, datetime
@@ -20,6 +19,7 @@ from uuid import uuid4
 
 from decisionlift.core.utils import paths, structure
 from decisionlift.core.utils.config import load_yaml
+from decisionlift.core.utils.files import staging_directory
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import file_sha256, write_json
 from decisionlift.features.stores.merge import merge_cache, snapshot, validate_cache
@@ -102,7 +102,7 @@ def export_bundle(*, include_token_counts=True) -> Path:
     bundle_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "_" + uuid4().hex[:8]
     destination = root / f"JEVPFN_{bundle_id}.zip"
     records, seen = [], {}
-    with tempfile.TemporaryDirectory(dir=root, prefix="snapshot_") as scratch:
+    with staging_directory(root) as scratch:
         # A failed export removes only its private archive and snapshots.
         partial = Path(scratch) / destination.with_suffix(".partial").name
         with zipfile.ZipFile(
@@ -254,8 +254,20 @@ def _check_prediction_import(source, destination):
 def _publish_file(source, destination):
     """Atomic copy; preserve a local collision as a separate content-addressed version."""
     sha = file_sha256(source)
-    if destination.exists() and file_sha256(destination) == sha:
-        return "reused", destination
+    if destination.exists():
+        prediction_db = destination.suffix == ".sqlite3" and _prediction_root(destination) is not None
+        if prediction_db:
+            from decisionlift.platform.vsc.scratch_stage import _backup_page_identity
+
+            for db in (source, destination):
+                if db.is_symlink() or any(Path(str(db) + s).exists() for s in ("-wal", "-journal", "-shm")):
+                    raise ValueError(f"Linked or active prediction database: {db}")
+            # SQLite backup changes header counters even for an unchanged fold.
+            # Accept no differences to table contents or index pages.
+            if _backup_page_identity(source) == _backup_page_identity(destination):
+                return "reused", destination
+        elif file_sha256(destination) == sha:
+            return "reused", destination
     _check_prediction_import(source, destination)
     if destination.exists():
         destination = destination.with_name(
@@ -266,7 +278,7 @@ def _publish_file(source, destination):
                 raise ValueError("Conflicting versioned output file")
             return "reused", destination
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".import_") as scratch:
+    with staging_directory(destination.parent) as scratch:
         temporary = Path(scratch) / "output.partial"
         shutil.copyfile(source, temporary)
         if file_sha256(temporary) != sha:
@@ -328,7 +340,7 @@ def import_bundle(bundle: Path) -> dict:
     bundle = Path(bundle).resolve()
     with (
         file_lock(root / ".import.lock", timeout=1),
-        tempfile.TemporaryDirectory(dir=root, prefix="import_") as scratch,
+        staging_directory(root) as scratch,
     ):
         with zipfile.ZipFile(bundle) as archive:
             names = archive.namelist()

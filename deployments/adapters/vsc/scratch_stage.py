@@ -914,7 +914,7 @@ def _provider_cache_locked(source, destination, provider, after=None):
     cache = ResponseCache(destination, dataset_id)
     with cache._connect() as db:
         db.execute("ATTACH DATABASE ? AS upstream", (source.resolve().as_uri() + "?mode=ro",))
-        from decisionlift.features.stores.compact import packed
+        from decisionlift.features.stores.compact import packed, provider_keys
 
         # Views do not expose rowid. Filter the one settings dictionary before
         # walking the matching response keys instead of re-parsing each JSON.
@@ -927,9 +927,9 @@ def _provider_cache_locked(source, destination, provider, after=None):
             sql = ("SELECT * FROM upstream.responses WHERE rowid > ? "
                    "AND json_extract(settings_json,'$.provider')=?")
         db.execute("INSERT INTO responses " + sql, (after.get("responses", 0), provider))
+        keys = provider_keys(db, "upstream")
         db.execute("INSERT INTO origins SELECT o.* FROM upstream.origins o "
-                   "JOIN upstream.responses r ON r.request_key=o.request_key AND r.kind=o.kind "
-                   "WHERE o.rowid > ? AND json_extract(r.settings_json,'$.provider')=?",
+                   f"WHERE o.rowid > ? AND (o.request_key,o.kind) IN ({keys})",
                    (after.get("origins", 0), provider))
         tables = {r[0] for r in db.execute("SELECT name FROM upstream.sqlite_master WHERE type='table'")}
         if "failures" in tables:

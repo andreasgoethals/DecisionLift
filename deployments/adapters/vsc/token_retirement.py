@@ -41,15 +41,19 @@ def _verify_rows(part, merged, index, total, audit_id):
         tables = {r[0] for r in db.execute(
             "SELECT name FROM main.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
         known = {"partition", "identity", "counts"}
-        if tables not in (known, known | {"prepared_tokens"}):
-            raise ValueError(f"Unrecognised shard tables {tables}")
         identity = db.execute("SELECT * FROM main.identity").fetchall()
         if (len(identity) != 1 or identity != db.execute("SELECT * FROM full_db.identity").fetchall()
                 or hashlib.sha256(identity[0][1].encode("utf-8")).hexdigest() != audit_id
                 or db.execute("SELECT * FROM main.partition").fetchall() != [(1, index, total)]):
             raise ValueError(f"Wrong partition or identity for {part.name}")
+        recipe = json.loads(identity[0][1])
+        if "audit_sequence_limit" in recipe.get("counter", {}):
+            known.add("sequence_overflows")
+        if tables not in (known, known | {"prepared_tokens"}):
+            raise ValueError(f"Missing or unrecognised shard tables {tables}")
         result = {}
         for table, columns in (
+            ("sequence_overflows", ["dataset_id", "input_no", "longest"]),
             ("counts", ["dataset_id", "input_no", "payload_sha256", "input_tokens"]),
             ("prepared_tokens", ["payload_sha256", "prepared_sha256", "content"]),
         ):
@@ -77,6 +81,13 @@ def inspect_group(merged, backup_sha, receipts, total=10, *, local_copy=None):
         if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
             raise ValueError(f"Corrupt merged file {merged.name}")
         expected = db.execute("SELECT COUNT(*) FROM counts").fetchone()[0]
+        recipe = json.loads(db.execute("SELECT recipe_json FROM identity WHERE id=1").fetchone()[0])
+        sequences = "audit_sequence_limit" in recipe.get("counter", {})
+        has_lengths = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sequence_overflows'")
+        if bool(has_lengths.fetchone()) != sequences:
+            raise ValueError("Merged database disagrees with sequence overflow policy")
+        if sequences:
+            expected_lengths = db.execute("SELECT COUNT(*) FROM sequence_overflows").fetchone()[0]
     audit_id = merged.stem.rsplit("_", 1)[1]
     provider = merged.stem.rsplit("_", 1)[0]
     final_path = reject_links(receipts.parent / f"tokens_{provider}_{audit_id[:12]}.json")
@@ -110,6 +121,8 @@ def inspect_group(merged, backup_sha, receipts, total=10, *, local_copy=None):
         result.append(dict(name=part.name, sha256=report["database_sha256"], size=size, **checked))
     if not expected or sum(r["counts"] for r in result) != expected:
         raise ValueError(f"Incomplete merge for {merged.name}")
+    if sequences and sum(r["sequence_overflows"] for r in result) != expected_lengths:
+        raise ValueError("Incomplete partition coverage of sequence overflows")
     return dict(name=merged.name, sha256=backup_sha, partitions=result)
 
 

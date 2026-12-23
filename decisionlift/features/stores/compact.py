@@ -110,6 +110,17 @@ def packed(db, schema="main"):
     return _verified_layout(db, schema) is not None
 
 
+def provider_keys(db, schema="main"):
+    """SQL for request identities by provider, without reading shared payloads."""
+    layout = _verified_layout(db, schema)
+    if not layout:
+        return (f"SELECT request_key,kind FROM {schema}.responses "
+                "WHERE json_extract(settings_json,'$.provider')=?")
+    physical = "response_entries" if layout is SHARED else "response_records"
+    return (f"SELECT request_key,kind FROM {schema}.{physical} WHERE settings_id IN "
+            f"(SELECT id FROM {schema}.response_settings WHERE json_extract(settings_json,'$.provider')=?)")
+
+
 def check_tables(db, schema="main"):
     compact = _verified_layout(db, schema)
     tables = set()

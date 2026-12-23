@@ -8,6 +8,7 @@ rewrite Arrow values, re-encode Parquet or change the digest of a record.
 from __future__ import annotations
 
 import hashlib
+import sqlite3
 import struct
 
 # Legacy rows start with PAR1. Size is the decompressed suffix length.
@@ -15,6 +16,10 @@ _HEADER = struct.Struct("<4s32sI")
 _MAGIC = b"DLZ1"
 _EMPTY = bytes(32)
 _MAX = 512 << 20
+
+
+class Snapshot(sqlite3.Connection):
+    """Prefix verification is valid within a single explicit read transaction."""
 
 
 def _prefix(data):
@@ -72,7 +77,7 @@ def store(db, prepared):
 
 
 def _verified_prefix(db, key):
-    # Only the sealed reader provides this cache, confined to its read transaction.
+    # Only explicit read snapshots enable caching. Never cache across commits.
     cache = getattr(db, "verified_prefixes", None)
     if cache is not None and key in cache:
         return cache[key]

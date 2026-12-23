@@ -100,6 +100,24 @@ def _read(index, root):
     )
 
 
+def test_packed_bundle_verification_allows_only_indexed_models(blocks, tmp_path):
+    from decisionlift.results.fetch import bundle_problems
+
+    index, root, _ = blocks
+    bundle = tmp_path / "toy"
+    summaries = bundle / "summaries"
+    summaries.mkdir(parents=True)
+    (summaries / "sources.json").write_text(json.dumps({"record_sha256": {}}))
+    artifacts.write_manifest(summaries)
+    packed = bundle / "artifacts/responses"
+    response_packs.publish(index, root, packed, "model")
+    (bundle / index.name).write_bytes(index.read_bytes())
+    assert bundle_problems(bundle, artifacts=False, responses=True) == []
+    (packed / "unreferenced.zip").touch()
+    problems = bundle_problems(bundle, artifacts=False, responses=True)
+    assert any("unreferenced.zip" in reason for reason in problems)
+
+
 def test_stable_roundtrip_and_readers(blocks):
     index, root, packed = blocks
     target = response_packs.publish(index, root, packed, "model")

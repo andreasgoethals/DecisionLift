@@ -41,6 +41,8 @@ def _isolate_routing_environment(tmp_path, monkeypatch):
         "DECISIONLIFT_B0_WORKERS",
         "DECISIONLIFT_EXECUTION_ROOT",
         "DECISIONLIFT_STAGING_ROOT",
+        # Failure simulations retain blocked artifacts. Keep them inside each test.
+        "DECISIONLIFT_RELEASE_STAGING",
         "DECISIONLIFT_PROJECT_ROOT",
         "VSC_PROJECT_ROOT",
         "DECISIONLIFT_DURABLE_ROOT",

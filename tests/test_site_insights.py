@@ -19,6 +19,26 @@ def _javascript(source):
     return json.loads(result.stdout)
 
 
+def test_frontier_respects_release_cost_and_hardware():
+    render = site.PAGE.split("function costScores(", 1)[1].split("function frontier()", 1)[0]
+    result = _javascript("""
+const D={cost_metric:'elapsed',cost:[{kind:'decision',hardware:'h100',component:'x',elapsed:2}]};
+const finite=Number.isFinite,baseOrder=['x'],val=()=>.4,hardware=['H100'];
+let gpuTime=false;
+function costScores(""" + render + """
+const raw=costScores("utility"), denied=costScores("utility",true,8);
+gpuTime=true;
+D.cost_metric="gpu_seconds_per_1000_requests";
+D.cost[0][D.cost_metric]=3600;
+const other=costScores("utility",true,8);
+hardware[0]="B200"; D.cost[0].hardware="B200";
+const priced=costScores("utility",true,8);
+hardware.push("H100");
+console.log(JSON.stringify([raw[0].x,denied,other,priced[0].x,costScores("utility")]));
+""")
+    assert result == [2, [], [], 8, []]
+
+
 def test_relative_view_uses_unchanged_reviewed_panels_and_handles_degenerate_ranges():
     code = site.PAGE[site.PAGE.index("function relativeGains("):].split("const ranked=", 1)[0]
     output = _javascript("const finite=Number.isFinite;\n" + code + """

@@ -13,7 +13,6 @@ import math
 from decisionlift.core.platform import allocation_limits
 
 UNPROFILED_CPU_WORKERS = 8
-TIME_BUCKETS_HOURS = (2, 6, 12, 24, 48, 72)
 VRAM_HEADROOM = 0.85  # CUDA contexts, fragmentation and allocator caching.
 
 
@@ -177,7 +176,7 @@ def estimated_arm_seconds(summary, rows):
     if "test_seconds_per_row" in summary and not isinstance(rows, tuple):
         rows = (math.ceil(0.8 * rows), math.ceil(0.2 * rows))
     if isinstance(rows, tuple):
-        # B5 keeps the full held-out fold even at 128 training examples.
+        # B5 keeps the full held-out fold even at 32 training examples.
         train, test = rows
         if "test_seconds_per_row" in summary:
             seconds = (summary["fixed_fold_seconds"] + train * summary["fit_seconds_per_row"]
@@ -191,7 +190,8 @@ def estimated_arm_seconds(summary, rows):
 
 def task_batches(summary, indices, workloads, workers):
     """Keep every arm once in execution order, respecting the longest round-robin worker."""
-    limit = (TIME_BUCKETS_HOURS[-1] * 3600 - 1800) / 1.5
+    longest = allocation_limits().time_buckets_hours[-1]
+    limit = (longest * 3600 - 1800) / 1.5
     batch, loads = [], [0.0] * workers
     for i in indices:
         cost = estimated_arm_seconds(summary, workloads[i])
@@ -202,7 +202,7 @@ def task_batches(summary, indices, workloads, workers):
                 batch = []
         else:
             if cost > limit:
-                raise ValueError(f"One five-fold arm exceeds the {TIME_BUCKETS_HOURS[-1]}-hour job limit")
+                raise ValueError(f"One five-fold arm exceeds the {longest}-hour job limit")
             worker = len(batch) % workers
             if loads[worker] and loads[worker] + cost > (24 * 3600 - 1800) / 1.5:
                 yield batch
@@ -230,15 +230,17 @@ def worker_queues(summary, batch, workloads, workers):
 def resources(summary, *, gpu, threads, workers_per_task, arm_rows, worker_rows=None, fold_count=5, devices=1,
               limits=None):
     """Slurm request for one task; time is bucketed so tasks can share an array."""
+    limits = limits or allocation_limits()
+    buckets = limits.time_buckets_hours
     estimates = [estimated_arm_seconds(summary, rows) for rows in arm_rows]
     if any(e is None for e in estimates):
-        hours = 48  # Unprofiled default; resume makes a timeout recoverable.
+        hours = next((b for b in buckets if b >= 48), buckets[-1])
     else:
         longest_worker = max(sum(estimates[i::workers_per_task]) for i in range(workers_per_task))
         if worker_rows is not None:
             longest_worker = max(sum(estimated_arm_seconds(summary, r) for r in q) for q in worker_rows)
         seconds = 1.5 * longest_worker * fold_count / 5 + 1800
-        hours = next((b for b in TIME_BUCKETS_HOURS if seconds <= b * 3600), None)
+        hours = next((b for b in buckets if seconds <= b * 3600), None)
         if hours is None:
             raise ValueError("Projected task exceeds the longest supported Slurm walltime")
     cpus = threads * workers_per_task

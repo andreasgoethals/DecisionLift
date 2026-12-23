@@ -19,6 +19,7 @@ from uuid import uuid4
 from decisionlift.core.registry import load_catalog, selected_entries
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
+from decisionlift.core.utils.files import staging_directory
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import file_sha256, write_json
 from decisionlift.features.stores.inputs import _read_set
@@ -108,7 +109,8 @@ def pack(destination):
     partial = destination.with_suffix(".zip.partial")
     if partial.exists():
         raise FileExistsError("Interrupted bundle exists; choose a new output filename")
-    with tempfile.TemporaryDirectory(prefix="input_pack_", dir=destination.parent) as temporary:
+    with staging_directory(destination.parent) as temporary:
+        partial = temporary / partial.name
         with zipfile.ZipFile(
             partial, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=True
         ) as archive:
@@ -127,7 +129,10 @@ def pack(destination):
             archive.writestr(
                 "manifest.json", json.dumps({"schema": SCHEMA, "files": records}, indent=2)
             )
-        partial.rename(destination)
+        if os.name == "nt":
+            partial.rename(destination)
+        else:
+            os.link(partial, destination)  # Atomic no-replace on shared filesystems.
     destination.with_suffix(".zip.sha256").write_text(
         file_sha256(destination) + "  " + destination.name + "\n", encoding="utf-8"
     )

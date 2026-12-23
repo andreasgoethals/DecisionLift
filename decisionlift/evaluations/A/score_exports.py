@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from contextvars import ContextVar
 from dataclasses import replace
 from pathlib import Path
 
@@ -47,9 +48,8 @@ from decisionlift.results.schema import (
     ScoreRecord,
 )
 
-#: Local files behind the evidence keys of the records built in this process
-#: (`{sha256: path}`), so a caller can install them in the suite bundle.
-EVIDENCE: dict[str, Path] = {}
+# An export may reference several files. Collect only this invocation's paths.
+_EVIDENCE: ContextVar[dict[str, Path] | None] = ContextVar("score_evidence", default=None)
 #: Fixed seed and draws of the per-dataset request bootstrap.
 INTERVAL = {"resamples": 2000, "seed": 0}
 
@@ -73,8 +73,9 @@ def _is_numeric(series: pd.Series) -> bool:
 
 def _evidence(checksum: str, path) -> dict[str, str]:
     """The `artifact_checksums` entry of one evidence file, remembering where it lives locally."""
-    if path is not None:
-        EVIDENCE[checksum] = Path(path)
+    paths = _EVIDENCE.get()
+    if path is not None and paths is not None:
+        paths[checksum] = Path(path)
     return {evidence_key(checksum): checksum}
 
 
@@ -411,15 +412,15 @@ def convert_a2(suite, checks: list) -> list[ScoreRecord]:
                  .rename_axis(None, axis=1),
                  stored_skill[[*columns, "skill"]].sort_values(columns).reset_index(drop=True).astype({"skill": float}),
                  checks)
-    return _attach_meaning_receipts(records, roster, suite.datasets)
+    return _attach_meaning_receipts(records, roster, suite.datasets, cohort=cohort)
 
 
-def _attach_meaning_receipts(records, roster, datasets):
+def _attach_meaning_receipts(records, roster, datasets, *, cohort="open_weight"):
     import json
 
     from decisionlift.evaluations.A import meaning_swap
 
-    tables, exported = meaning_swap.read_export()
+    tables, exported = meaning_swap.read_export(cohort=cohort)
     if exported["status"] == "awaiting_export":
         return records
     if exported["status"] != "verified_export":
@@ -517,13 +518,20 @@ def checked_export(converter):
     """Adapt a Group A export reader to the standard evaluation scoring hook."""
     def score(suite):
         checks = []
-        records = converter(suite, checks)
-        failed = [check["check"] for check in checks if not check["equal"]]
-        if not checks or failed:
-            raise ValueError(f"Scientific export failed its score comparisons: {failed}")
+        paths = {}
+        score.evidence.clear()
+        token = _EVIDENCE.set(paths)
+        try:
+            records = converter(suite, checks)
+            failed = [check["check"] for check in checks if not check["equal"]]
+            if not checks or failed:
+                raise ValueError(f"Scientific export failed its score comparisons: {failed}")
+        finally:
+            _EVIDENCE.reset(token)
+        score.evidence.update(paths)
         return records
 
     # Local files behind the evidence keys of the records built (`{sha256: path}`), so the
     # migration can install them in the suite bundle.
-    score.evidence = EVIDENCE
+    score.evidence = {}
     return score

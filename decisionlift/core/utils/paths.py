@@ -31,7 +31,7 @@ STAGING_ENV_VARS = ("DECISIONLIFT_STAGING_ROOT", "DECISIONLIFT_PROJECT_ROOT")
 
 def _env_path(name: str) -> Path | None:
     value = os.environ.get(name)
-    return Path(value) if value else None
+    return Path(value).expanduser() if value else None
 
 
 # ---------------------------------------------------------------------------
@@ -567,15 +567,22 @@ def config_section(name: str) -> str | None:
 
 def config_file(filename: str) -> Path:
     """A registered non-YAML config file (e.g. `A2_A2_question_versions.csv`)."""
+    if structure.INSTALLED and not structure.REGISTRY.is_file():
+        raise StudyConfigurationMissing(filename)
     folder = structure.registry().config_index().get(filename)
     if folder is None or Path(filename).name != filename:
         raise ValueError(f"Unregistered config file: {filename}")
     return structure.config_directory(REPO_ROOT) / folder / filename
 
 
+def staging_data_dir(root: Path) -> Path:
+    """The data folder for an explicit storage tier or a per-project job root."""
+    return _under(root, "data")
+
+
 def jev_cache_path(relative: str = "jev_cache") -> Path:
     """Permanent responses survive every output-cleanup operation."""
-    root = _under(staging_root(), "data") if _use_staging() else REPO_ROOT / "data"
+    root = staging_data_dir(staging_root()) if _use_staging() else REPO_ROOT / "data"
     path = (root / relative).resolve()
     if not path.is_relative_to(root.resolve()) or any(
         path.is_relative_to((root / name).resolve()) for name in ("processed", "raw")

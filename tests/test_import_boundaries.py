@@ -267,12 +267,6 @@ def test_the_study_uses_only_the_api_and_the_listed_public_modules():
     assert not bad, "\n".join(sorted(bad))
 
 
-#: Files of the parallel qualification work (owned by another branch) that still name the VSC
-#: platform; fold them in after that branch merges. They may not grow.
-VSC_REFERENCE_PENDING = {
-    "evaluations/common/predictor_contracts.py",
-    "evaluations/common/qualification.py", "evaluations/gates/B0.py", "evaluations/gates/gate_0.py",
-}
 #: The hook registry and its compatibility names: the only framework code that names VSC.
 VSC_REFERENCE_REGISTRY = {
     "platform/__init__.py",  # selects a bundled platform and unions their patterns
@@ -291,7 +285,7 @@ def test_framework_modules_never_import_the_vsc_platform():
     # Includes `from decisionlift.platform import vsc` and `import_module("...platform.vsc...")`;
     # only the platform registry may name the bundled platform.
     bad = [f"{relative} -> {m}" for relative, path in _outside_vsc_platform()
-           if relative not in VSC_REFERENCE_REGISTRY | VSC_REFERENCE_PENDING
+           if relative not in VSC_REFERENCE_REGISTRY
            for m in set(_imports(path)) if _within(m, "decisionlift.platform.vsc")]
     assert not bad, "\n".join(sorted(bad))
 
@@ -324,7 +318,7 @@ def _code_mentions_vsc(path) -> list[int]:
 
 def test_framework_code_reaches_vsc_only_through_the_platform_hooks():
     found = {relative: _code_mentions_vsc(path) for relative, path in _outside_vsc_platform()
-             if relative not in VSC_REFERENCE_REGISTRY | VSC_REFERENCE_PENDING}
+             if relative not in VSC_REFERENCE_REGISTRY}
     found = {relative: lines for relative, lines in found.items() if lines}
     assert not found, found
 

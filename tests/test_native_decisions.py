@@ -27,6 +27,19 @@ def test_native_plan_has_a_raw_control_and_one_arm_per_decision_model():
     assert (spec["component"], spec["component_kind"]) == (augmented[0]["provider"], "decision")
 
 
+def test_completion_excludes_deferred_native_extension(monkeypatch):
+    from decisionlift.core.utils import config
+    from decisionlift.evaluations.common import spec
+
+    arms = campaign.benchmark_plan(cohort="open_weight", only_phase="B4")
+    monkeypatch.setattr(campaign, "benchmark_plan", lambda **kw: arms)
+    cells = spec.benchmark_cells("open_weight")
+    assert len(cells) == 54
+    assert {owner for _, owner, _ in cells} == {a["model"] for a in arms}
+    monkeypatch.setattr(config, "load_yaml", lambda name: {"candidate_combinations": features.NATIVE_FEATURE_SETS})
+    assert len(spec.benchmark_cells("open_weight")) == 54 + 16 * 18
+
+
 def test_native_numeric_block_preserves_rows_and_does_not_add_flags():
     df = pd.DataFrame({"n": [2, 1], "review": [None, "good"]})
     data = SimpleNamespace(frame=df, features=df, metadata=SimpleNamespace(

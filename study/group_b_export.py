@@ -332,7 +332,7 @@ def dataset_properties_and_redundancy(*, roster=None):
     return properties, redundancy
 
 
-def meaning_swap_scores(roster):
+def meaning_swap_scores(roster, *, cohort=None):
     """Completed A2/meaning_swap runs (not pilots) of the roster's models under the current
     section configuration: (provider, dataset_id, meaning_following) and a status line."""
     from decisionlift.evaluations.A import meaning_swap
@@ -340,7 +340,7 @@ def meaning_swap_scores(roster):
     columns = ["provider", "dataset_id", "meaning_following"]
     rows = [{"provider": body["design"]["provider"], "dataset_id": body["design"]["dataset"],
              "meaning_following": body["summary"]["meaning_following"]}
-            for _, body in meaning_swap.completed_receipts(roster)]
+            for _, body in meaning_swap.completed_receipts(roster, cohort=cohort)]
     table = pd.DataFrame(rows, columns=columns)
     if table.empty:
         return table, "not_available: no completed A2/meaning_swap run of the roster under the current section"
@@ -563,7 +563,7 @@ def build_tables(study, folds, *, cohort=None, publishing=False) -> dict[str, pd
         from decisionlift.evaluations.common.row_benefit import summaries
 
         properties, redundancy = dataset_properties_and_redundancy(roster=roster)
-        meaning, meaning_status = meaning_swap_scores(roster)
+        meaning, meaning_status = meaning_swap_scores(roster, cohort=cohort)
         measured, _ = summaries(cohort=cohort)
         tables.update(b6_tables(gains, head, roster=roster, properties=properties, redundancy=redundancy,
                                 group_a=_group_a_frames(cohort=cohort), measured=measured, meaning=meaning,

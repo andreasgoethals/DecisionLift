@@ -28,6 +28,17 @@ def refit_benchmark_fold(*, plan: dict):
     return reexecute_prediction(plan=plan)
 
 
+def study_arms(arms):
+    """Distinguish a requested study panel from optional executable recipes."""
+    from decisionlift.core.utils.config import load_yaml
+    from decisionlift.evaluations.common.features import NATIVE_FEATURE_SETS
+
+    native = tuple(load_yaml("B4")["candidate_combinations"])
+    if native not in (NATIVE_FEATURE_SETS[:1], NATIVE_FEATURE_SETS):
+        raise ValueError(f"Unknown B4 campaign selection: {native}")
+    return [a for a in arms if a["phase"] != "B4" or a["feature_set"] in native]
+
+
 def benchmark_cells(cohort):
     """Match the owners used by the prediction writer to executable arm specifications.
 
@@ -38,7 +49,7 @@ def benchmark_cells(cohort):
     from decisionlift.evaluations.common.campaign import benchmark_plan, prediction_artifact_spec
 
     cells = {}
-    for a in benchmark_plan(cohort=cohort):
+    for a in study_arms(benchmark_plan(cohort=cohort)):
         if a.get("unsupported_reason") or a.get("width_status") == "unsupported_width":
             continue
         artifact = prediction_artifact_spec(a)

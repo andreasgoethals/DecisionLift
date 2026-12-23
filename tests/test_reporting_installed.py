@@ -61,8 +61,17 @@ def test_csv_excludes_unmeasured_candidates(tables, tmp_path):
         extra = {"component": "future_candidate", "status": "missing", "kind": "decision"}
         row = pd.DataFrame([extra], columns=tables[name].columns)
         fixture[name] = pd.concat([tables[name], row], ignore_index=True)
+    raw = pd.DataFrame([dict(component="future_candidate", kind="decision", status="ok",
+                             evaluation="B1", metric="roc_auc", value=.95, arm="non_text_plus_both",
+                             dataset="never", variant="")])
+    fixture["per_dataset"] = pd.concat([tables["per_dataset"], raw], ignore_index=True)
     index = site.build(fixture, tmp_path / "csv-site")
     for filename in ("models.csv", "behaviour.csv"):
         frame = pd.read_csv(index.parent / "data" / filename)
         assert not frame.component.eq("future_candidate").any()
     assert "future_candidate" not in index.read_text(encoding="utf-8")
+    stale = index.parent / "data/obsolete.csv"
+    stale.write_text("obsolete")
+    with pytest.raises(ValueError, match="Unexpected site entry"):
+        site.build(fixture, index.parent)
+    assert stale.read_text() == "obsolete"
