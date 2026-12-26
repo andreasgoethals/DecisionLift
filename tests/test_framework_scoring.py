@@ -324,6 +324,48 @@ def _identity_fixture(root, *, checkpoints, dirty=(False,) * 5, arm="decision", 
     return score, labels, partitions
 
 
+@pytest.mark.parametrize("outcome", ["retry", "occupied", "blocked"])
+def test_prediction_export_handles_sharing_conflicts(tmp_path, monkeypatch, outcome):
+    from decisionlift.core.utils import files
+
+    root, dest = tmp_path / "packed", tmp_path / "export"
+    _identity_fixture(root, checkpoints=["a"] * 5, packed=True)
+    cell = dict(evaluation="B1", component="toy", dataset="example")
+    target = artifacts.prediction_cell(dest, **cell)
+    original = os.rename
+    attempts = []
+
+    def interrupted(source, destination, *args, **kwargs):
+        if Path(destination) == target:
+            attempts.append(Path(source))
+            if outcome == "occupied":
+                target.mkdir()
+                (target / "prior").write_bytes(b"keep")
+            if outcome != "retry" or len(attempts) == 1:
+                raise PermissionError("sharing violation")
+        return original(source, destination, *args, **kwargs)
+
+    monkeypatch.setattr(os, "rename", interrupted)
+    monkeypatch.setattr(files.time, "sleep", lambda _: None)
+    if outcome == "occupied":
+        with pytest.raises(FileExistsError):
+            artifacts.export_prediction_cell(root, dest, **cell)
+        assert len(attempts) == 1 and (target / "prior").read_bytes() == b"keep"
+        assert not attempts[0].exists()
+        return
+    if outcome == "blocked":
+        with pytest.raises(files.ReplacementBlocked):
+            artifacts.export_prediction_cell(root, dest, **cell)
+        assert not target.exists()
+        published = attempts[-1]
+    else:
+        published = artifacts.export_prediction_cell(root, dest, **cell)
+        assert len(attempts) == 2 and published == target
+        assert not attempts[0].exists()
+    assert len(artifacts.prediction_files(published)) == 5
+    assert not artifacts.verify_manifest(published / "decision" / "linear")
+
+
 def test_scoring_and_recompute_read_each_fold_once_in_both_layouts(tmp_path, monkeypatch):
     from decisionlift.results import packed_predictions
 

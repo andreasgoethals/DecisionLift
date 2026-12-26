@@ -46,10 +46,6 @@ The binary panel uses each dataset’s median probability for the positive class
 
 Cells show the percentage of distinct joint requests where two models choose the same class (lower triangle) or the same most likely evidence level (upper triangle). Ties abstain. Each dataset counts equally. Average-linkage clustering places models with similar answers together using the mean of the two agreements. Agreement can reflect shared errors.
 
-**08_cd_a1_outputs_joint_requests** — `cd_A1_outputs_joint_requests`
-
-The diagram ranks 16 learners by mean rank across 9 datasets for joint requests (log loss). Rank 1 is best. The bar above the axis shows the descriptive Nemenyi critical difference. Ranks are descriptive.
-
 ## A/A2
 
 **01_wording_and_meaning** — `wording_and_meaning`
@@ -164,7 +160,7 @@ Decision and label-trained row benefits. Each point compares the reductions in l
 
 **01_b4_native_references** — `b4_native_references`
 
-Native-text systems. The first two columns show the median score across tabular predictors before and after adding both decision views. Each predictor uses the median over decision models. Other columns give whole-system scores on the same test folds. Darker cells indicate higher scores. Shading runs from 0 to 1 and values keep their original scale. AUC is macro one-vs-rest for multiclass tasks. A comparison between systems changes both the predictor and text processing.
+Native-text systems. The first two columns show the median score across tabular predictors before and after adding both decision views. Each predictor uses the median over decision models. Other columns give whole-system scores on the same test folds. Numbers are absolute scores. Colour shows the difference between each native system and the second column on the same dataset. Green favours the native system, brown favours decision features. Differences beyond ±0.10 saturate the scale. AUC is macro one-vs-rest for multiclass tasks. A comparison between systems changes both the predictor and text processing.
 
 ## B/B5
 
@@ -220,11 +216,7 @@ Forecasts for unseen datasets, made before requesting answers. (a, b) Percentage
 
 **07_b6_replay_joint** — `b6_replay_joint`
 
-Joint questions. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Coverage prioritises rows unlocked per request, without a benefit forecast. Uncertainty applies to classification. Classification loss uses natural logs.
-
-**08_b6_replay_both** — `b6_replay_both`
-
-Joint and separate questions together. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Coverage prioritises rows unlocked per request, without a benefit forecast. Uncertainty applies to classification. Classification loss uses natural logs.
+Joint questions. Top panels group rows needing a new answer by forecast benefit or text length. Loss reduction compares the structured and augmented predictors on the same rows. Within each dataset, quintile means are weighted by eligible row counts. Classification uses natural log loss. Regression scales squared error by training target variance. Bottom panels subtract each control’s score from the ridge policy’s score on the entire test fold. Positive values favour ridge. Each fold starts with its training cache and counts distinct new requests. Random averages 100 orders. Coverage prioritises the number of rows unlocked per request. Each dataset contributes equally within its task family. At the 25% cap, offset bars give descriptive 95% percentile intervals from 2,000 paired dataset resamples. The selectors share training datasets.
 
 ## B/B_synthesis
 
@@ -236,17 +228,9 @@ Adding decisions to tabular predictors. Each column keeps the tabular predictor 
 
 Input choice by dataset. Each cell gives the median share of the gap to a perfect score closed across eligible tabular predictors. Teal shows gains and brown shows losses. Decision inputs use the median over the full model cohort within each predictor. An asterisk marks reduced coverage and a cross marks missing data. Compare cells within the same row to hold the dataset fixed.
 
-**03_b_quality_vs_compute** — `b_quality_vs_compute`
-
-Time and predictive gain. The B1 score averages the share of the gap closed across predictors and the same 18 eligible datasets. Right bars show GPU-seconds spent extracting joint and separate answers per 1,000 distinct requests. A row can generate several requests. Reusing the stored answers requires no additional extraction.
-
-**04_b_quality_vs_compute_fits** — `b_quality_vs_compute_fits`
+**03_b_quality_vs_compute_fits** — `b_quality_vs_compute_fits`
 
 Time and predictive gain. The left panel shows the median across predictors of their mean gain as a share of the gap to a perfect score. Green indicates decision features. The right panel shows median time to fit the predictor per 1,000 training rows. Whole systems include their native text processing in the measured fit and use the median structured baseline as a reference.
-
-**05_b_labelled_data** — `b_labelled_data`
-
-Gain against labelled training rows (B5). Share of the gap to a perfect score closed by adding text to the same predictor on the same training rows. Each step doubles the sample. A k denotes 1,024 rows. At each size, we average the five-fold gain over draws. We use DerSimonian–Laird random effects when every dataset has positive draw variance, dividing each variance by its number of draws. With a single draw or an undefined or zero variance, datasets receive equal weight and the interval uses the spread across datasets. Vertical lines show 95% intervals. Points at each budget are offset for readability. The main curve covers every dataset through 2,048 rows. The extended curve covers only the datasets with at least 16,384 training rows in every fold, at every size. The decision line uses both views and the median over the complete decision-model cohort. Frozen embeddings and the supervised probe use E5-small per column. Both panels share one axis. A missing point means the gap ratio is unavailable for the full cohort. Raw gains remain in B5.
 
 ## general/0
 
@@ -284,7 +268,7 @@ Of 90 official text columns across 20 datasets, the 12 with the largest 99th per
 
 **01_extraction_compute** — `extraction_compute`
 
-Recorded extraction cost for the decision models (blue, ordered by pooled cost) and frozen encoders (grey). (a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides total recorded inference time by the pooled input count. Open circles divide successful job time, including setup and publication, by the audited workload in thousands of inputs. (b) Total recorded inference GPU-hours, labelled with successful timed input executions as a percentage of the audited number of distinct inputs. (c) Feature views (per-column and joint, per dataset) with a complete published feature block (green, count at right) or with recorded requests but no complete block (amber). Encoder vectors have a separate store. 375 verified native run journals supply these measurements, including 11 without a final summary. Repeated successful executions count each time they consumed compute. The decision-model workload is 1,698,127 distinct requests per model. The encoder workload is 1,181,154 distinct texts per encoder. Hosted model charges are recorded separately in USD.
+Recorded extraction cost for the decision models (blue, ordered by pooled cost) and frozen encoders (grey). (a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides total recorded inference time by the pooled input count. Open circles divide successful job time, including setup and publication, by the audited workload in thousands of inputs. (b) Total recorded inference GPU-hours, labelled with successful timed input executions as a percentage of the audited number of distinct inputs. (c) Feature views (per-column and joint, per dataset) with a complete published feature block (green, count at right) or with recorded requests but no complete block (amber). Encoder vectors have a separate store. 375 verified native run journals supply these measurements, including 11 without a final summary. 3 later or separate finalized runs are also included. Repeated successful executions count each time they consumed compute. The decision-model workload is 1,698,127 distinct requests per model. The encoder workload is 1,181,154 distinct texts per encoder. Hosted model charges are recorded separately in USD.
 
 **02_predictor_input_widths** — `predictor_input_widths`
 
@@ -292,33 +276,25 @@ Planned number of predictor input columns for each B1 (decision features) and B2
 
 ## general/3_study_audit
 
-**01_arm_completeness** — `arm_completeness`
-
-Completeness of every planned benchmark arm in the verified result exports, per study and arm family (columns) and dataset (rows). Each cell holds one sliver per predictor, left to right: Linear/logistic, CatBoost, Causilo 1.5, TabPFN-3.5, TabSTAR v1.1, ConTextTab, AG-MM. Complete means every planned arm of the family has five defined outer folds of the headline metric; amber marks missing whole decision models (roster gap); white marks combinations not planned by design. Studies without an export are not drawn.
-
-**02_failure_register** — `failure_register`
+**01_failure_register** — `failure_register`
 
 Terminal Slurm job attempts per pipeline stage from the compute ledger, ordered by the number of attempts. (a) Finished attempts, log scale. (b) Share of a stage's attempts by final state; the label gives the share not completed. “Cancelled” includes deliberate stops at handovers; failed attempts remain part of the record.
 
-**03_fit_runtime** — `fit_runtime`
+**02_fit_runtime** — `fit_runtime`
 
 Mean outer-fold fit wall time against the number of predictor input columns for every complete exported arm (11904 arms), one panel per predictor; colour is the arm family. Times below 0.01 s are drawn at 0.01 s. Extraction and PCA preparation are recorded separately and are not part of the fit time.
 
-**04_compute_and_spending** — `compute_and_spending`
+**03_compute_and_spending** — `compute_and_spending`
 
 (a) GPU-hours (elapsed time × allocated GPUs) and (b) CPU core-hours per study from the Slurm compute ledger, in the same study order. Filled bars are hours of successful jobs; outlines include every finished attempt, also failed, cancelled and timed-out jobs. Labels give the total hours and the share used by successful jobs. (c) recorded Jev charges and open reservations per dataset from the stored job ledgers (one record per request), with the fixed per-dataset allocation as a vertical tick; the title gives committed spending against the cumulative ceiling.
 
 ## general/4_synthesis
 
-**01_study_status** — `study_status`
-
-Status of the 14 stages of the study, grouped by research question (RQ1 Group A, RQ2 Group B) after the preparation stages. Each chip gives the stage and its status, read from the receipts the owning notebook reads: Experiment 0 acceptance files, feature stores, qualification pilot records, predictor contracts and profiles, verified result exports and the state of the confirmatory family; the right column states that receipt, and group headings count the complete stages. A0 checks the original replay and geometry evidence plus the paired pilot stores for the answer-meaning extension. 13 stages are complete, 1 partial or under review and 0 waiting. No scientific outcome is shown.
-
-**02_study_at_a_glance** — `study_at_a_glance`
+**01_study_at_a_glance** — `study_at_a_glance`
 
 Each predictor keeps its structured columns. Diamonds include answers from separate and joint requests. Circles show text alternatives. The shaded pairs compare E5-small with and without answers. Decision rows use the median across models within each predictor and task. We average raw score changes across predictors, then across datasets within each task family. Lines show 95% dataset bootstrap intervals. Classification uses ROC AUC or multiclass macro AUC. The two panels have different scales.
 
-**03_confirmatory_family** — `confirmatory_family`
+**02_confirmatory_family** — `confirmatory_family`
 
 All 12 planned comparisons across 18 datasets. The reanalysis retains every positive baseline gap. Filled markers give the median paired dataset difference. Hollow circles give the paired mean where supplied. Positive values favour the first arm. Lines are 95% dataset-bootstrap percentile intervals. Red diamonds mark two-sided Wilcoxon tests with Holm-adjusted p < 0.05 across the full family. The bars give Bayesian signed-rank posterior probabilities below, within and above the region of practical equivalence (±0.01).
 
@@ -348,10 +324,6 @@ Each cell averages the gain from adding decision features to the indicated predi
 
 How much do decision probabilities add when the predictor already has text? Each point compares the same predictor with and without the answers. We take the median change across the fixed model roster, then the mean across predictors for each dataset. Both versions use E5-small with 32 components per field. Points left of zero indicate harm. The two task families have separate scales.
 
-**07_behaviour_vs_utility** — `behaviour_vs_utility`
+**07_within_task_links** — `within_task_links`
 
-Each row compares a raw measure with lift on the same tasks. D/M gives the numbers of datasets and complete models. Positive values indicate more lift at larger raw values, including larger errors or changes. These descriptive associations do not measure effects within a task.
-
-**08_within_task_links** — `within_task_links`
-
-Each cell averages Spearman correlations across decision models within one task and predictor. We average predictors first, then datasets. Parentheses give the number of datasets with complete model measurements. A negative sign for error or sensitivity means lower values tend to accompany larger gains. These exploratory associations do not validate a selection rule.
+Each column names the inputs already available before adding the answers. B1 includes structured values and text-presence indicators. B2 and B3 add the indicated embedding to B1. Within each dataset and predictor, we correlate model ranks on each diagnostic and on the added AUC or R². Cells show the mean Spearman correlation, averaging predictors first and then datasets. Parentheses count datasets with complete model measurements and defined ranks. Green indicates a positive association. A negative value for error or sensitivity means that lower values tend to accompany larger gains. These descriptive comparisons do not validate a selection rule.

@@ -43,11 +43,20 @@ def staging_directory(parent: Path):
         shutil.rmtree(stage)
 
 
-def atomic_replace(temporary: Path, path: Path) -> None:
-    """Retry sharing violations; retain both old output and recovery copy on failure."""
+def atomic_replace(temporary: Path, path: Path, *, fresh_directory: bool = False) -> None:
+    """Retry sharing violations and preserve a completed stage if publication stays blocked.
+
+    A fresh directory is a nonempty export. Recheck its destination on every
+    attempt. The rename also refuses to replace a concurrent nonempty directory.
+    """
     for attempt in range(7):
         try:
-            os.replace(temporary, path)
+            if fresh_directory:
+                if os.path.lexists(path):
+                    raise FileExistsError(path)
+                os.rename(temporary, path)
+            else:
+                os.replace(temporary, path)
             return
         except PermissionError as exc:
             if attempt == 6:

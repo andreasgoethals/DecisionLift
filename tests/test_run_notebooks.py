@@ -209,6 +209,8 @@ def test_end_to_end_a_notebook_saves_its_own_figure(isolated_output, monkeypatch
         [
             "import sys\n"
             f"sys.path.insert(0, r{str(REPO_ROOT)!r})\n"
+            "from pathlib import Path\n"
+            "assert Path.cwd().name == 'general'\n"
             "import matplotlib.pyplot as plt\n"
             "from decisionlift.reporting import figures, style\n"
             "style.apply()\n"
@@ -249,7 +251,7 @@ def test_end_to_end_a_notebook_saves_its_own_figure(isolated_output, monkeypatch
 
 @pytest.mark.slow
 @pytest.mark.notebook
-def test_cell_failure_saves_partial_outputs_and_error(isolated_output, monkeypatch):
+def test_cell_failure_preserves_existing_notebook_and_reports_error(isolated_output, monkeypatch):
     nb_dir = isolated_output / "notebooks"
     monkeypatch.setattr(rn, "notebooks_dir", lambda: nb_dir)
     target = nb_dir / "general" / "3_study_audit.ipynb"
@@ -257,12 +259,13 @@ def test_cell_failure_saves_partial_outputs_and_error(isolated_output, monkeypat
         target,
         ["print('before error')", "raise ValueError('expected failure')", "print('must not run')"],
     )
+    before = target.read_bytes()
     result = rn.run_one("general/3_study_audit")
     assert not result.ok
-    executed = json.loads(target.read_text(encoding="utf-8"))
-    assert "before error" in "".join(executed["cells"][0]["outputs"][0]["text"])
-    assert executed["cells"][1]["outputs"][0]["output_type"] == "error"
-    assert executed["cells"][2]["execution_count"] is None
+    assert target.read_bytes() == before
+    logs = rn.notebook_artifacts("general/3_study_audit", kind="logs")
+    assert "expected failure" in (logs / "_failure.txt").read_text(encoding="utf-8")
+    assert not (rn.notebook_artifacts("general/3_study_audit", kind="results") / "_previous.ipynb").exists()
 
 
 def test_account_redaction_preserves_unrelated_identifiers():

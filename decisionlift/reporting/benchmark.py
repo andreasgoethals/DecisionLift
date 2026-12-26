@@ -9,7 +9,8 @@ never drawn as an empty panel. There is no composite score.
     leaderboard        paired gain intervals and measured extraction costs
     behaviour_profile  direct discrimination, then robustness and calibration
     predictor_matrix   gain for each model and predictor
-    behaviour_vs_utility  behaviour and gain on matching datasets
+    within_task_links     behaviour and incremental gain within the same task
+    behaviour_vs_utility  average profiles when within-task links are unavailable
 """
 
 from __future__ import annotations
@@ -422,7 +423,7 @@ def within_task_figure(links: pd.DataFrame):
     image = ax.imshow(values, cmap=style.EFFECT_CMAP, vmin=-1, vmax=1, aspect="auto")
     ax.grid(False)
     ax.set_yticks(range(len(axes)), [f"{_DIAGNOSTICS[k]}  ({counts[k]})" for k in axes])
-    ax.set_xticks(range(3), ["Structured + flags", "With generic E5", "With fine-tuned E5"])
+    ax.set_xticks(range(3), ["B1   Structured", "B2   + frozen E5", "B3   + fine-tuned E5"])
     ax.xaxis.tick_top()
     ax.tick_params(length=0, pad=5)
     for (i, j), value in np.ndenumerate(values):
@@ -431,10 +432,14 @@ def within_task_figure(links: pd.DataFrame):
         ax.text(j, i, f"{value:+.2f}", ha="center", va="center", color=ink, fontsize=8)
     ax.set_title("Does behaviour track which model adds more on the same task?", pad=12)
     return fig, "within_task_links", (
-        "Each cell averages Spearman correlations across decision models within one task and predictor. "
-        "We average predictors first, then datasets. Parentheses give the number of datasets with "
-        "complete model measurements. A negative sign for error or sensitivity means lower values "
-        "tend to accompany larger gains. These exploratory associations do not validate a selection rule.")
+        "Each column names the inputs already available before adding the answers. B1 includes "
+        "structured values and text-presence indicators. B2 and B3 add the indicated embedding to B1. "
+        "Within each dataset and predictor, we correlate model ranks on each diagnostic and on the "
+        "added AUC or R². Cells show the mean Spearman correlation, averaging predictors first and "
+        "then datasets. Parentheses count datasets with complete model measurements and defined ranks. "
+        "Green indicates a positive association. A negative value for error or sensitivity means that "
+        "lower values tend to accompany larger gains. These descriptive comparisons do not validate "
+        "a selection rule.")
 
 
 def matched_text_gains(summaries: dict) -> pd.DataFrame:
@@ -612,11 +617,12 @@ def figures(summaries: dict, section=None):
             yield text_gain_figure(gains, labels=_dataset_names(summaries["_sources"]))
     if section in (None, "association") and have["utility"] and have["axes"] and "site_per_dataset" in summaries:
         associations = matched_associations(summaries)
-        if not associations.empty:
-            yield association_figure(associations)
         links = within_task_links(summaries)
         if not links.empty:
             yield within_task_figure(links)
+        elif not associations.empty:
+            # Partial releases can support averages before full within-task panels exist.
+            yield association_figure(associations)
     if section in (None, "gain") and have["cost"] and not inline_cost:
         yield cost_figure(summaries["cost"], names, metric)
     if section not in (None, "behaviour"):

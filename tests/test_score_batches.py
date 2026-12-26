@@ -138,13 +138,13 @@ def test_safe_ancestor_alias_keeps_links_inside_results_forbidden(tmp_path):
         store.write_record(r, redirected)
 
 
-def test_submission_checks_only_changed_logical_members(tmp_path, monkeypatch):
+def test_submission_checks_only_changed_logical_members(git_workspace, monkeypatch):
     import subprocess
     from pathlib import Path
 
     from decisionlift.results.verification import submitted_scores
 
-    monkeypatch.chdir(tmp_path)
+    monkeypatch.chdir(git_workspace)
 
     def commit():
         subprocess.run(["git", "add", "results", ".gitattributes"], check=True)

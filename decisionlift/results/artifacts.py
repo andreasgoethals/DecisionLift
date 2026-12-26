@@ -503,7 +503,7 @@ def export_prediction_cell(root: Path, destination: Path, *, evaluation: str, co
             folders.add(out.parent)
         for folder in folders:
             write_manifest(folder)
-        staged.rename(target)
+        atomic_replace(staged, target, fresh_directory=True)
     return target
 
 

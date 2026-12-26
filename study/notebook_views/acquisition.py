@@ -6,9 +6,10 @@ import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
 
+from decisionlift.evaluations.common.acquisition_replay import PERCENTAGES
 from decisionlift.evaluations.common.gains import task_family
 from decisionlift.reporting import layout, style
-from study.acquisition_policies import PRIMARY_BUDGET
+from study.acquisition_policies import DRAWS, N_RESAMPLES, PRIMARY_BUDGET
 
 _NAMES = {"ridge": "Ridge", "boosted": "Boosted trees", "length": "Length",
           "uncertainty": "Uncertainty", "random": "Random", "mean": "Mean",
@@ -230,63 +231,73 @@ def allocation_checks(data):
 
 
 def allocation(data, *, view):
-    summary = data["budget_summary"]
-    rows = data["dataset_quintiles"]
+    """Distinguish ordering individual rows from allocating shared requests."""
     if view not in {"joint", "both"}:
         raise ValueError("Unknown budget view")
-    fig, grid = plt.subplots(2, 2, figsize=(style.WIDTH_FULL, 4.65), layout="none")
-    fig.subplots_adjust(left=.115, right=.985, bottom=.185, top=.932, hspace=.65, wspace=.37)
-    handles = {}
+    summary, rows = data["budget_summary"], data["dataset_quintiles"]
+    controls = [("over_random", "Ridge − random", _INK["ridge"], "o", "-")]
+    if "over_coverage" in summary:
+        controls.append(("over_coverage", "Ridge − coverage", style.COVERAGE_INK, "D", "--"))
+    fig, grid = plt.subplots(2, 2, figsize=(style.WIDTH_FULL, 4.45), layout="none")
+    fig.subplots_adjust(left=.115, right=.985, bottom=.155, top=.93, hspace=.79, wspace=.37)
     for j, family in enumerate(("classification", "regression")):
         ax, curve = grid[:, j]
         part = summary[summary.family.eq(family) & summary.view.eq(view)]
         bins = rows[rows.family.eq(family) & rows.view.eq(view)]
-        if part.empty or bins.empty:
-            raise ValueError("Both task families are required")
+        ridge = part[part.strategy.eq("ridge")].sort_values("budget")
+        if tuple(ridge.budget) != PERCENTAGES or ridge.datasets.nunique() != 1:
+            raise ValueError("Incomplete or duplicate budget grid")
+        count = int(ridge.datasets.iloc[0])
         unit = "AUC" if not j else "R²"
-        ax.set_title(f"{'ab'[j]}   {family.title()}", loc="left", fontsize=8.5)
+        ax.set_title(f"{'ab'[j]}   {family.title()}  ·  {count} datasets", loc="left", fontsize=8.5)
         ax.set_xticks(range(1, 6), ["Low", "2", "3", "4", "High"])
-        ax.set_xlabel("Predicted benefit group", fontsize=_FONT)
+        ax.set_xlabel("Quintile by forecast or text length", fontsize=_FONT)
         ax.set_ylabel("Log loss reduction" if not j else "Scaled MSE reduction", fontsize=_FONT)
-        curve.set_title(f"{'cd'[j]}   {family.title()}", loc="left", fontsize=8.5)
-        curve.axvline(PRIMARY_BUDGET, ls=":", lw=1, color=style.NON_TEXT_COLOR)
-        curve.set_xticks([0, 25, 50, 75, 100], ["0", "25", "50", "75", "100"])
-        curve.set_xlabel("New request budget (%)", fontsize=_FONT)
-        curve.set_ylabel(f"Gain in {unit}", fontsize=_FONT)
-        # The rank sensitivity preserves the ridge ordering. Show it in the
-        # table, and keep the figure focused on the two matched controls.
-        methods = ["ridge", "boosted", "random", "length", "uncertainty"]
-        for k, method in enumerate(methods):
-            series = part.loc[part.strategy.eq(method)].sort_values("budget")
-            if series.empty:
+        for method, marker, line in (("ridge", "o", "-"), ("boosted", "s", "--"), ("length", "^", ":")):
+            selected = bins[bins.strategy.eq(method)]
+            if selected.empty and method != "ridge":
                 continue
-            values = bins.loc[bins.strategy.eq(method)].groupby("quintile").gain.mean()
-            if set(values.index) != set(range(1, 6)):
+            values = selected.pivot(index="dataset_id", columns="quintile", values="gain")
+            if (tuple(values.columns) != (1, 2, 3, 4, 5) or len(values) != count
+                    or not np.isfinite(values.to_numpy()).all()):
                 raise ValueError("Incomplete quintile summary")
-            kw = dict(color=_INK[method], ls="--" if method == "random" else "-",
-                      marker="os^D.vx+*"[k], lw=1.35 if k < 2 else 1, markersize=3,
-                      zorder=10-k, label=_NAMES[method])
-            ax.plot(values.index, values, **kw)
-            handles[method], = curve.plot(series.budget, series.gain, **kw)
-        coverage = part.loc[part.strategy.eq("coverage")].sort_values("budget")
-        if not coverage.empty:
-            handles["coverage"], = curve.plot(
-                coverage.budget, coverage.gain, color=style.COVERAGE_INK, marker="P", markersize=3,
-                lw=1.2, ls="-.", label="Coverage", zorder=9)
+            ax.plot(values.columns, values.mean(), color=_INK[method], marker=marker, ls=line,
+                    lw=1.35, markersize=3.5, label=_NAMES[method])
+        curve.set_title(f"{'cd'[j]}   Does prioritising rows improve {unit}?", loc="left", fontsize=8.5)
+        curve.set_xticks([0, 10, 25, 50, 75, 100])
+        curve.set_xlabel("Cap on new requests (%)", fontsize=_FONT)
+        curve.set_ylabel(f"Difference in {unit}", fontsize=_FONT)
+        curve.axvline(PRIMARY_BUDGET, ls=":", lw=.9, color=style.NON_TEXT_COLOR)
+        for i, (metric, label, colour, marker, line) in enumerate(controls):
+            delta = ridge[metric].to_numpy(dtype=float)
+            if not np.isfinite(delta).all() or not np.allclose(delta[[0, -1]], 0, atol=1e-10):
+                raise ValueError("Allocation methods must agree at the budget endpoints")
+            curve.plot(ridge.budget, delta, color=colour, marker=marker, ls=line, label=label,
+                       markersize=3.5, lw=1.35, markerfacecolor=colour if not i else "white")
+            # Offset only the interval strokes. The markers sit at the exact cap.
+            lo, hi = ridge.loc[ridge.budget.eq(PRIMARY_BUDGET), [metric + "_low", metric + "_high"]].iloc[0]
+            if not np.isfinite([lo, hi]).all() or lo > hi:
+                raise ValueError("Invalid paired budget interval")
+            x = PRIMARY_BUDGET + (2*i - len(controls) + 1) * 1.5
+            curve.vlines(x, lo, hi, color=colour, lw=1.3, zorder=1)
+            curve.hlines([lo, hi], x - 1.1, x + 1.1, color=colour, lw=1.0, zorder=1)
         for panel in [ax, curve]:
             layout.light_grid(panel, axis="y")
             panel.tick_params(labelsize=_FONT, length=0)
-            panel.axhline(0, color=style.NON_TEXT_COLOR, lw=.7, zorder=-1)
-    fig.legend(handles=list(handles.values()), loc="lower center", ncol=3, frameon=False,
-               fontsize=_FONT, handlelength=2, columnspacing=1.6)
+            panel.axhline(0, color=style.NON_TEXT_COLOR, lw=.8, zorder=0)
+    for panel, y in ((grid[0, 0], .495), (grid[1, 0], .005)):
+        fig.legend(*panel.get_legend_handles_labels(), loc="lower center", bbox_to_anchor=(.5, y),
+                   ncol=3, frameon=False, fontsize=_FONT, handlelength=2.3, columnspacing=1.8)
     label = "Joint questions" if view == "joint" else "Joint and separate questions together"
-    control = ("Coverage prioritises rows unlocked per request, without a benefit forecast. "
-               if "coverage" in handles else "")
+    coverage = (" Coverage prioritises the number of rows unlocked per request." if len(controls) > 1 else "")
     yield fig, f"b6_replay_{view}", (
-        f"{label}. Top panels group purchase-eligible rows by predicted benefit. The outcome "
-        "is the reduction in held-out loss. Bottom panels show the gain over structured "
-        "predictions for the whole test fold, averaged within datasets and then across them. "
-        "A budget of zero still allows answers cached from training requests. The dotted line "
-        "marks the primary budget of 25% of new requests. Random averages 100 orders. "
-        f"{control}Uncertainty applies to classification. Classification loss uses natural logs."
+        f"{label}. Top panels group rows needing a new answer by forecast benefit or text length. "
+        "Loss reduction compares the structured and augmented predictors on the same rows. Within each dataset, quintile means "
+        "are weighted by eligible row counts. "
+        "Classification uses natural log loss. Regression scales squared error by training target variance. "
+        "Bottom panels subtract each control’s score from the ridge policy’s score on the entire test fold. "
+        "Positive values favour ridge. Each fold starts with its training cache and counts distinct new "
+        f"requests. Random averages {DRAWS} orders.{coverage} Each dataset contributes equally within its "
+        f"task family. At the {PRIMARY_BUDGET}% cap, offset bars give descriptive 95% percentile intervals "
+        f"from {N_RESAMPLES:,} paired dataset resamples. The selectors share training datasets."
     )

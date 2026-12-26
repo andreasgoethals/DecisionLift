@@ -143,8 +143,8 @@ def test_changed_since_degrades_gracefully(monkeypatch):
 
 
 @pytest.mark.skipif(GIT is None, reason="git is not installed")
-def test_changed_since_lists_source_files_changed_after_a_commit(tmp_path, monkeypatch):
-    repo = tmp_path / "repo"
+def test_changed_since_lists_source_files_changed_after_a_commit(git_workspace, monkeypatch):
+    repo = git_workspace
     (repo / "src").mkdir(parents=True)
     (repo / "notes").mkdir()
 

@@ -185,8 +185,15 @@ def qualification_figure(table, profiles=None):
     ax.set_xticks(range(len(columns)), columns, fontsize=7, rotation=30, ha="left")
     ax.xaxis.tick_top()
     pending = set(table.model[table.qualification.ne("qualified")]) if "qualification" in table else set()
-    ax.set_yticks(range(len(rows)), [style.PREDICTOR_LABELS.get(m, m) + (" (pending qualification)" if m in pending else "")
-                                     for m in rows], fontsize=7)
+    # The table above already names each pending admission. When all are pending,
+    # repeating the same phrase costs a third of the width needed for the counts.
+    all_pending = bool(models) and all(model in pending for model in models)
+    if all_pending:
+        ax.set_title("Current checkout  ·  all predictors await qualification", fontsize=8.5, loc="left")
+    ax.set_yticks(range(len(rows)), [
+        style.PREDICTOR_LABELS.get(m, m) + (" (pending qualification)" if m in pending and not all_pending else "")
+        for m in rows
+    ], fontsize=7)
     for tick in (ax.get_yticklabels()[-1], ax.get_xticklabels()[-1]):
         tick.set_fontweight("semibold")
     ax.tick_params(length=0)

@@ -6,6 +6,7 @@ Two things, both so the suite behaves the same on a laptop, in CI and on a compu
 from __future__ import annotations
 
 import os
+import stat
 import sys
 from pathlib import Path
 
@@ -24,6 +25,20 @@ GUARDED_TREES = ("output", "output_JEVPFN", "data")
 # half-works depending on whether someone ran `pip install -e .` is a suite people stop trusting.
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
+
+
+@pytest.fixture
+def git_workspace(tmp_path):
+    """Give each Git test a private checkout that pytest can retire on Windows."""
+    repo = tmp_path / "DecisionLift"
+    repo.mkdir()
+    yield repo
+    # Git marks loose objects read-only on Windows. Leave cleanup and the
+    # decision to retain a failed fixture to pytest. Never change shared files.
+    if os.name == "nt":
+        for obj in (repo / ".git" / "objects").glob("??/*"):
+            if obj.resolve() == obj and obj.is_file() and obj.stat().st_nlink == 1:
+                obj.chmod(stat.S_IWRITE)
 
 
 @pytest.fixture(autouse=True)

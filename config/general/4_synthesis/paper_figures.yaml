@@ -6,7 +6,7 @@
 # produce them yet. Read by study.paper_figures.
 schema: jevpfn.paper_figures.v1
 proposed: 19-11-2026
-revised: 16-12-2026
+revised: 26-12-2026
 figures:
 - id: fig1_headline_gain
   title: What decision models add - per-dataset gains and model ranks
@@ -19,8 +19,8 @@ figures:
 - id: fig2_representation_ladder_and_compute
   title: Decision features against embedding, label-trained and native alternatives, and compute
   notebook: B/B_synthesis
-  figures: [b_ladder_*, b_quality_vs_compute]
-  note: Select the ladder that answers the comparison in the text. Extraction time has its own request denominator.
+  figures: [b_ladder_*, b_quality_vs_compute_fits]
+  note: Compare gains and fitting time per 1,000 training rows. The model leaderboard reports extraction separately.
   placement: undecided
   status: planned
 - id: fig3_dataset_and_model_explanations
@@ -37,6 +37,20 @@ figures:
   note: Refits measure the loss from omitting a field. Held-out datasets test whether forecasts improve field choices and row selection at the same request budget.
   placement: undecided
   status: planned
+- id: fig_label_budgets
+  title: How the benefit changes with labelled training data
+  notebook: B/B5
+  figures: [b5_main_curve, b5_label_requirements]
+  note: Keep the common 18-dataset curve separate from the seven larger datasets. Show missed targets.
+  placement: undecided
+  status: available_when_results_exist
+- id: fig_behaviour_and_gain
+  title: Which behaviours correspond to larger gains on the same task?
+  notebook: general/5_framework_results
+  figures: [within_task_links]
+  note: Hold the task and predictor fixed before averaging rank correlations. Retain the diagnostic-specific sample sizes.
+  placement: undecided
+  status: available_when_results_exist
 - id: fig_primary_contrasts
   title: Paired utility against no text, frozen E5-small and supervised TAR
   notebook: general/4_synthesis

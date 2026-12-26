@@ -224,15 +224,19 @@ def _side_value(ax, y, value, *, fmt="+.3f", color=style.PREDICTOR_INK):
             transform=ax.get_yaxis_transform(), va="center", ha="left", fontsize=7.2, color=color)
 
 
-def _matrix(ax, table, *, limit, fmt=".2f", cmap=style.EFFECT_CMAP, vmin=None):
+def _matrix(ax, table, *, limit, fmt=".2f", cmap=style.EFFECT_CMAP, vmin=None, shade=None):
     """Values stay legible if a single extreme estimate saturates the colour range."""
     vmin = -limit if vmin is None else vmin
-    image = ax.imshow(table, aspect="auto", cmap=cmap, vmin=vmin, vmax=limit)
+    shade = table if shade is None else shade
+    if shade.shape != table.shape:
+        raise ValueError("Matrix annotations and colours need the same shape")
+    image = ax.imshow(shade, aspect="auto", cmap=cmap, vmin=vmin, vmax=limit)
     for (i, j), v in np.ndenumerate(table):
         if not np.isfinite(v):
             ax.text(j, i, "×", ha="center", va="center", color=style.PREDICTOR_INK, fontsize=7)
             continue
-        rgb = image.cmap(image.norm(v))[:3]
+        colour_value = shade[i, j]
+        rgb = image.cmap(image.norm(colour_value))[:3] if np.isfinite(colour_value) else (1, 1, 1)
         brightness = np.dot(rgb, [.2126, .7152, .0722])
         text = format(v, fmt).replace("-", "−")
         ax.text(j, i, text, ha="center", va="center", fontsize=7.3,
@@ -1022,6 +1026,10 @@ def size_curves_by_predictor(curves, *, name, what, family, representations=SIZE
     arms = [r for r in representations if r in set(data.representation)]
     for ax, model in zip(axes.flat, models):
         _size_lines(ax, data, arms, model, intervals=False)
+        # Repeated seven-tick labels overlap at four panels per page.
+        sizes = sorted(set(data.training_size))
+        if len(sizes) > 5:
+            _size_ticks(ax, [*sizes[:-1:2], sizes[-1]])
         ax.set_title(style.PREDICTOR_LABELS.get(model, model), loc="left", fontsize=7.5)
     for ax in axes.flat[len(models):]:
         ax.axis("off")
@@ -1085,21 +1093,32 @@ def native_references(scores, *, name, what):
               *[style.PREDICTOR_LABELS.get(d[7:], d[7:]) for d in columns[2:]]]
     fig, ax = plt.subplots(figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.15 + .18 * len(ids))),
                            layout="constrained")
-    _matrix(ax, table.to_numpy(float), limit=1, vmin=0, cmap=style.AGREEMENT_CMAP, fmt=".3f")
+    # The numbers answer "how good?". The colours answer "which system is ahead here?".
+    scores = table.to_numpy(float)
+    compared = scores - scores[:, 1:2]
+    compared[:, :2] = np.nan
+    image = _matrix(ax, scores, shade=compared, limit=.1, fmt=".3f")
+    key = fig.colorbar(image, ax=ax, orientation="horizontal", shrink=.72, aspect=40,
+                       pad=.035, extend="both", ticks=[-.1, -.05, 0, .05, .1])
+    key.ax.tick_params(labelsize=7, length=2)
+    key.set_label("Native system score minus score with decision features", fontsize=7.5)
+    key.outline.set_visible(False)
     row_labels = [f"{names[d]}   ·   {'R²' if t == 'regression' else 'AUC'}" for d, t in zip(ids, tasks)]
     ax.set_yticks(range(len(ids)), row_labels, fontsize=7.2)
     ax.set_xticks(range(len(labels)), labels, fontsize=7.3)
     ax.xaxis.tick_top()
-    ax.axvline(1.5, color="white", lw=2)
+    ax.axvline(1.5, color=style.MEDIAN_COLOR, lw=.8)
     for i in range(1, len(tasks)):
         if tasks[i] != tasks[i - 1]:
-            ax.axhline(i - .5, color="white", lw=2)
-    ax.set_title("Held-out score   ·   compare systems within each row", loc="left", fontsize=8.5, pad=9)
+            ax.axhline(i - .5, color=style.MEDIAN_COLOR, lw=.65)
+    ax.set_title("Held-out scores   ·   tabular predictors and native text systems", loc="left", fontsize=8.5, pad=9)
     yield fig, name, (
         f"{what}. The first two columns show the median score across tabular predictors before and "
         "after adding both decision views. Each predictor uses the median over decision models. Other "
-        "columns give whole-system scores on the same test folds. Darker cells indicate higher scores. "
-        "Shading runs from 0 to 1 and values keep their original scale. AUC is macro one-vs-rest for "
+        "columns give whole-system scores on the same test folds. Numbers are absolute scores. "
+        "Colour shows the difference between each native system and the second column on the same "
+        "dataset. Green favours the native system, brown favours decision features. Differences beyond "
+        "±0.10 saturate the scale. AUC is macro one-vs-rest for "
         "multiclass tasks. A comparison between systems changes both the predictor and text processing.")
 
 

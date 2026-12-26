@@ -56,7 +56,7 @@ def portable_outputs(notebook, root, account):
                     output["data"][mime] = display(value)
 
 
-def execute(path: Path, *, root: Path, capture: Path, backup: Path, timeout: int) -> None:
+def execute(path: Path, *, root: Path, capture: Path, failure: Path, timeout: int) -> None:
     """Run in the active interpreter. Compute-only installations do not need Jupyter."""
     import nbformat
     from jupyter_client import AsyncKernelManager
@@ -72,7 +72,6 @@ def execute(path: Path, *, root: Path, capture: Path, backup: Path, timeout: int
             )
 
     original = path.read_bytes()
-    atomic_text(backup, original.decode("utf-8"))
     notebook = nbformat.reads(original.decode("utf-8"), as_version=4)
     for cell in notebook.cells:
         if cell.cell_type == "code":
@@ -118,13 +117,13 @@ def execute(path: Path, *, root: Path, capture: Path, backup: Path, timeout: int
         notebook,
         km=manager,
         timeout=timeout,
-        resources={"metadata": {"path": str(root)}},
+        resources={"metadata": {"path": str(path.resolve().parent)}},
         on_cell_start=cell_start,
         on_cell_executed=cell_done,
         extra_arguments=["--matplotlib=inline"],
     )
     threading.Thread(target=heartbeat, daemon=True).start()
-    def save_outputs(completed):
+    def save_outputs():
         portable_outputs(notebook, root, _redaction_account(root))
         streams = [
             o.get("text", "")
@@ -137,30 +136,25 @@ def execute(path: Path, *, root: Path, capture: Path, backup: Path, timeout: int
         executed = nbformat.writes(notebook)
         # Never overwrite edits made by someone while a long notebook was running.
         if hashlib.sha256(path.read_bytes()).digest() != hashlib.sha256(original).digest():
-            recovered = backup.with_name("recovered.executed.ipynb")
+            recovered = failure.with_name(f"recovered-{time.time_ns()}.json")
             atomic_text(recovered, executed)
             raise RuntimeError(
-                f"Notebook changed during execution; saved outputs separately at {recovered}"
+                f"Notebook changed during execution. Executed JSON saved at {recovered}"
             )
         atomic_text(path, executed)
-        progress(
-            "saved executed outputs"
-            if completed
-            else "saved partial outputs, including the error"
-        )
+        progress("saved executed outputs")
 
     try:
         client.execute(cleanup_kc=True)
-    except BaseException as exc:
-        stop.set()
-        try:
-            save_outputs(False)
-        except Exception as save_error:
-            exc.add_note(f"Could not save partial notebook outputs: {save_error}")
+        save_outputs()
+    except Exception as exc:
+        # Keep the last complete notebook. Never replace it with a partial execution.
+        atomic_text(failure, portable_report(str(exc), root))
         raise
     else:
+        failure.unlink(missing_ok=True)
+    finally:
         stop.set()
-        save_outputs(True)
 
 
 def main():
@@ -170,7 +164,7 @@ def main():
     parser.add_argument("path", type=Path)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--capture", type=Path, required=True)
-    parser.add_argument("--backup", type=Path, required=True)
+    parser.add_argument("--failure", type=Path, required=True)
     parser.add_argument("--timeout", type=int, required=True)
     args = parser.parse_args()
     try:
@@ -178,7 +172,7 @@ def main():
             args.path,
             root=args.root,
             capture=args.capture,
-            backup=args.backup,
+            failure=args.failure,
             timeout=args.timeout,
         )
     except Exception:

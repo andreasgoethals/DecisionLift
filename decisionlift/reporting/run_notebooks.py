@@ -69,7 +69,7 @@ from decisionlift.reporting.notebook_report import atomic_text
 DEFAULT_TIMEOUT = 1800
 
 #: Per-notebook text capture; rich outputs also remain in the source .ipynb.
-STDOUT_FILE = "stdout.log"
+STDOUT_FILE = "_stdout.txt"
 
 
 def _available_memory() -> int | None:
@@ -272,7 +272,7 @@ def run_one(
     text_path = log_dir / STDOUT_FILE
     stderr_path = log_dir / "stderr.log"
     _unfinished(name, "Previous report superseded.", status="RUNNING")
-    backup = notebook_artifacts(name, kind="results") / "_previous.ipynb"
+    failure = log_dir / "_failure.txt"
     command = [
         sys.executable,
         "-X",
@@ -285,8 +285,8 @@ def run_one(
         str(REPO_ROOT),
         "--capture",
         str(text_path),
-        "--backup",
-        str(backup),
+        "--failure",
+        str(failure),
         "--timeout",
         str(timeout),
     ]
@@ -337,7 +337,7 @@ def run_one(
             "seconds": seconds,
             "interpreter": sys.executable,
             "notebook": str(nb_path),
-            "backup": str(backup),
+            "failure": str(failure) if returncode else None,
             "full_stdout": str(text_path),
             "full_stderr": str(stderr_path),
             "full_report": str(reports_dir(name)),

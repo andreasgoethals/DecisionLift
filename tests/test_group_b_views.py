@@ -129,7 +129,13 @@ def test_b2_b3_and_b4_figures_render(exports):
     _check(representation_views.complementarity(b2["complementarity_summary"], name="d", what="Test"))
     scores = views.native_scores(views.fold_long(exports["B4"]["folds"]), roster=ROSTER)
     assert {"native/tabstar", "baseline", "decision/both/median"} <= set(scores.representation)
-    _check(figures.native_references(scores, name="e", what="Test"))
+    (native, _, _), = _check(figures.native_references(scores, name="e", what="Test"))
+    shade = native.axes[0].images[0].get_array()
+    assert np.ma.getmaskarray(shade)[:, :2].all()
+    ids = figures.ordered_datasets(scores.dataset_id)[0]
+    panel = scores.groupby(["dataset_id", "representation"]).value.median().unstack().reindex(ids)
+    contrasts = panel[sorted(c for c in panel if c.startswith("native/"))].sub(panel["decision/both/median"], axis=0)
+    np.testing.assert_allclose(shade[:, 2:], contrasts.to_numpy())
 
 
 def test_synthesis_ladder_win_matrix_and_compute(exports):
@@ -150,8 +156,8 @@ def test_synthesis_ladder_win_matrix_and_compute(exports):
     extraction = pd.DataFrame({"provider": ROSTER, "gpu_hours_per_1000_requests": np.linspace(0.01, 0.5, len(ROSTER))})
     costs = views.compute_costs(b1["folds"], rows=views.dataset_rows(), extraction=extraction, roster=ROSTER)
     single = b1["summary"][b1["summary"].representation.str.startswith("decision/both/")]
-    figures = _check(synthesis.quality_vs_compute(views.pareto_points([ladder, single], costs),
-                                                    name="d", what="Test"), count=2)
+    measured = views.pareto_points([ladder, single], costs)
+    figures = _check(synthesis.quality_vs_compute(measured, name="d", what="Test"), count=2)
     assert [entry[1] for entry in figures] == ["d", "d_fits"]
     # A legacy summary does not distinguish an absent fold from a ceiling.
     # Recover the eligible rows from dataset pairs, as in the actual study.
@@ -159,7 +165,15 @@ def test_synthesis_ladder_win_matrix_and_compute(exports):
     points = views.quality_cost_panel(ladder, without_counts, b2, b4, extraction=extraction, roster=ROSTER)
     assert set(f"decision/both/{p}" for p in ROSTER) <= set(points.representation)
     no_cost = views.compute_costs(b1["folds"], rows=views.dataset_rows(), roster=ROSTER)
-    assert list(synthesis.quality_vs_compute(views.pareto_points([ladder], no_cost), name="x", what="x")) == []
+    # Fit-time measurements remain useful without a GPU extraction ledger.
+    fit_only = views.pareto_points([ladder], no_cost)
+    figures = _check(synthesis.quality_vs_compute(fit_only, name="x", what="x"))
+    assert [entry[1] for entry in figures] == ["x_fits"]
+    selected = _check(synthesis.quality_vs_compute(measured, name="y", what="y", show_extraction=False))
+    assert [entry[1] for entry in selected] == ["y_fits"]
+    # Without a training-row denominator, do not infer a rate from absolute fit times.
+    assert points.fit_hours_per_1000_rows.isna().all()
+    _check(synthesis.quality_vs_compute(points, name="z", what="z", show_extraction=False), count=0)
 
 
 def test_synthesis_combines_every_experiment_on_the_headline_estimand(exports):

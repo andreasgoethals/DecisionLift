@@ -477,19 +477,20 @@ def labelled_data(curves, *, name, what, representations=None):
         "point means the gap ratio is unavailable for the full cohort. Raw gains remain in B5.")
 
 
-def quality_vs_compute(points, *, name, what, fit_arms=None):
+def quality_vs_compute(points, *, name, what, fit_arms=None, show_extraction=True):
     """Use distinct units and independent row orders for two different resource questions."""
     if points is None or points.empty:
         return
     extraction, training = "gpu_hours_per_1000_requests", "fit_hours_per_1000_rows"
     models = points.loc[points.representation.str.startswith("decision/both/") &
                         ~points.representation.str.endswith("/median")].copy()
-    if not (models[extraction] > 0).any():
-        return
+    panels = []
     aligned = "utility" in models.columns
-    if aligned:
-        models = models[np.isfinite(models.utility)].assign(value=lambda t: t.utility)
-    panels = [(models, extraction, "GPU-seconds per 1,000 requests")]
+    if show_extraction and extraction in models:
+        if aligned:
+            models = models[np.isfinite(models.utility)].assign(value=lambda t: t.utility)
+        if (models[extraction] > 0).any():
+            panels.append((models, extraction, "GPU-seconds per 1,000 requests"))
     if training in points:
         individual = points.representation.str.match(r"^decision(?:\+\w+)?/") & ~points.representation.str.endswith("/median")
         compares = points.loc[~individual]

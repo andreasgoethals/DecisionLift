@@ -744,10 +744,10 @@ source scripts/container_build_path.sh
     source = (ROOT / 'scripts/build_decision_container.sh').read_text()
     assert 'source scripts/container_build_path.sh' in source
 
-def test_benchmark_job_checkout_verifies_its_release_commit(tmp_path):
+def test_benchmark_job_checkout_verifies_its_release_commit(tmp_path, git_workspace):
     import shutil
 
-    main = tmp_path / "DecisionLift"
+    main = git_workspace
     scripts = main / "scripts"
     scripts.mkdir(parents=True)
     shutil.copyfile(ROOT / "scripts/storage_environment.sh", scripts / "storage_environment.sh")

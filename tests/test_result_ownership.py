@@ -3,21 +3,21 @@ import subprocess
 from decisionlift.results import ownership
 
 
-def test_author_id_and_grants_come_from_outside_the_submission(monkeypatch, tmp_path):
-    monkeypatch.chdir(tmp_path)
+def test_author_id_and_grants_come_from_outside_the_submission(monkeypatch, git_workspace):
+    monkeypatch.chdir(git_workspace)
 
     def git(*args):
         subprocess.run(["git", "-c", "user.name=Same", "-c", "user.email=same@example.org",
                         "-c", "commit.gpgsign=false", *args], check=True)
 
     git("init", "-q")
-    grants = tmp_path / ownership.GRANTS
+    grants = git_workspace / ownership.GRANTS
     grants.parent.mkdir()
     grants.write_text('{"mine":[123]}')
-    suite = tmp_path / "decisionlift/suites/s.yaml"
+    suite = git_workspace / "decisionlift/suites/s.yaml"
     suite.parent.mkdir(parents=True)
     suite.write_text("release_identities: {component_revisions: {reserved: pin}}")
-    record = tmp_path / "results/s/B1/mine/D.json"
+    record = git_workspace / "results/s/B1/mine/D.json"
     record.parent.mkdir(parents=True)
     record.write_text("{}")
     git("add", ".")
@@ -34,13 +34,13 @@ def test_author_id_and_grants_come_from_outside_the_submission(monkeypatch, tmp_
     assert ownership.main(args + ["123"]) == 1
 
 
-def test_batch_change_cannot_hide_a_dataset_deletion(monkeypatch, tmp_path):
+def test_batch_change_cannot_hide_a_dataset_deletion(monkeypatch, git_workspace):
     from decisionlift.results import score_batches
 
-    monkeypatch.chdir(tmp_path)
+    monkeypatch.chdir(git_workspace)
 
     def commit(*names):
-        folder = tmp_path / "results/s/B1/mine"
+        folder = git_workspace / "results/s/B1/mine"
         folder.mkdir(parents=True, exist_ok=True)
         score_batches.publish(folder, {name: b"{}" for name in names})
         subprocess.run(["git", "add", "results"], check=True)
@@ -48,7 +48,7 @@ def test_batch_change_cannot_hide_a_dataset_deletion(monkeypatch, tmp_path):
                         "-c", "commit.gpgsign=false", "commit", "-qm", "batch"], check=True)
 
     subprocess.run(["git", "init", "-q"], check=True)
-    (tmp_path / ".gitattributes").write_text("@scores.json -text\n")
+    (git_workspace / ".gitattributes").write_text("@scores.json -text\n")
     commit("alpha", "beta")
     commit("alpha", "beta", "gamma")
     assert not ownership.ownership_problems(ownership.changes_between("HEAD~1", "HEAD"), {"mine"})

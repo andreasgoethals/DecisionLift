@@ -249,3 +249,39 @@ def test_mismatched_folds_rejected():
     part.augmented = part.baseline
     with pytest.raises(ValueError, match="replay differs"):
         prepare_arrays(panel, IDS[0], [part])
+
+
+def test_replay_panels_show_paired_changes_and_exclude_other_views():
+    import matplotlib.pyplot as plt
+
+    from decisionlift.evaluations.common.acquisition_replay import PERCENTAGES
+    from study.notebook_views.acquisition import allocation
+
+    curves, groups = [], []
+    for family, effect in (("classification", .002), ("regression", -.027)):
+        for pct in PERCENTAGES:
+            delta = effect if pct == 25 else 0.
+            curves.append(dict(family=family, view="joint", strategy="ridge", budget=pct, datasets=2,
+                               over_random=delta, over_random_low=delta-.003, over_random_high=delta+.003,
+                               over_coverage=-delta, over_coverage_low=-delta-.004, over_coverage_high=-delta+.004))
+        for table in ("one", "two"):
+            for q in range(1, 6):
+                groups.append(dict(dataset_id=table, family=family, view="joint", strategy="ridge",
+                                   quintile=q, gain=effect*q))
+    data = {"budget_summary": pd.DataFrame([*curves, dict(curves[0], view="both", over_random=.5)]),
+            "dataset_quintiles": pd.DataFrame(groups)}
+    fig, name, caption = next(allocation(data, view="joint"))
+    try:
+        assert name == "b6_replay_joint" and "paired dataset" in caption
+        for ax, delta in zip(fig.axes[2:], (.002, -.027), strict=True):
+            for policy, value in (("Ridge − random", delta), ("Ridge − coverage", -delta)):
+                (line,) = [trace for trace in ax.get_lines() if trace.get_label() == policy]
+                assert dict(zip(line.get_xdata(), line.get_ydata()))[25] == value
+    finally:
+        plt.close(fig)
+    data["budget_summary"].loc[0, "over_random"] = .1
+    try:
+        with pytest.raises(ValueError, match="budget endpoints"):
+            next(allocation(data, view="joint"))
+    finally:
+        plt.close("all")
