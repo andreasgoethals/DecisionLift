@@ -227,13 +227,13 @@ def test_migration_rebind_preserves_36_completed_jobs_and_all_encoder_partitions
 
 
 @pytest.mark.parametrize("changed", [False, True])
-def test_retirement_removes_only_verified_old_project_and_preserves_allocation(tmp_path, monkeypatch, changed):
+def test_retirement_removes_only_verified_old_project_and_preserves_allocation(disposable_tree, monkeypatch, changed):
     import os
 
     from decisionlift.core.utils.serialization import file_sha256
     from decisionlift.platform.vsc import maintenance, project_migration, storage_migration
 
-    source, destination = tmp_path / "old/DecisionLift", tmp_path / "new/DecisionLift"
+    source, destination = disposable_tree / "old/DecisionLift", disposable_tree / "new/DecisionLift"
     unrelated = source.parent / "another-project"
     unrelated.mkdir(parents=True)
     (unrelated / "keep").write_bytes(b"other research")
@@ -243,13 +243,13 @@ def test_retirement_removes_only_verified_old_project_and_preserves_allocation(t
         (p / "data/raw").mkdir(parents=True)
         (p / "data/raw/input.csv").write_bytes(b"preserve original data")
     (source / "data/raw").chmod(0o500)
-    root = tmp_path / "records"
+    root = disposable_tree / "records"
     root.mkdir()
     monkeypatch.setattr(storage_migration, "records", lambda: root)
     monkeypatch.setattr(maintenance, "require_idle_vsc", lambda **k: None)
     monkeypatch.setattr(paths, "checkpoints_dir", lambda: destination / "checkpoints")
     monkeypatch.setenv("SLURM_JOB_ID", "fixture")
-    monkeypatch.setenv("VSC_SCRATCH_GPFS1", str(tmp_path / "scratch"))
+    monkeypatch.setenv("VSC_SCRATCH_GPFS1", str(disposable_tree / "scratch"))
     monkeypatch.setattr(os, "getuid", lambda: source.stat().st_uid, raising=False)
     proof = root / "proof.json"
     write_json(proof, {"passed": True})
@@ -262,7 +262,7 @@ def test_retirement_removes_only_verified_old_project_and_preserves_allocation(t
                                        "evidence": [{"path": str(proof), "sha256": file_sha256(proof)}]})
     from decisionlift.platform.vsc.scratch_stage import MARKER
 
-    work = tmp_path / "scratch/decisionlift-work/fixture/DecisionLift"
+    work = disposable_tree / "scratch/decisionlift-work/fixture/DecisionLift"
     write_json(work / MARKER, {"runtime": "fixture", "durable_root": str(source), "files": {}})
     write_json(root / "workspaces_published.json", {"workspaces": [{
         "runtime": "fixture", "working_root": str(work), "old_marker_sha256": file_sha256(work / MARKER)}]})
@@ -270,7 +270,7 @@ def test_retirement_removes_only_verified_old_project_and_preserves_allocation(t
     from decisionlift.platform.vsc import containers, control_runtime
 
     executing = destination / "containers/control-v1"
-    host = tmp_path / "unmasked_control"
+    host = disposable_tree / "unmasked_control"
     for relative in ("container.sif", "deps.sqfs", "bin/python"):
         p = host / relative
         p.parent.mkdir(parents=True, exist_ok=True)

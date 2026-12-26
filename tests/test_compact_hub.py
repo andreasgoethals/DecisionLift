@@ -35,10 +35,10 @@ def test_upstream_seconds_conversion_preserves_missing_times():
 
 
 @pytest.fixture
-def mirror(tmp_path, monkeypatch):
+def mirror(disposable_tree, monkeypatch):
     suite = suites.load()
     origin = store.suite_root(suite.name, store.default_root())
-    bundle = tmp_path / "input" / suite.name
+    bundle = disposable_tree / "input" / suite.name
     tables = shutil.copytree(origin / "summaries", bundle / "summaries")
     meta = tables / "sources.json"
     sources = json.loads(meta.read_bytes())
@@ -57,7 +57,7 @@ def mirror(tmp_path, monkeypatch):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(store.record_bytes(origin / name))
     release = distribution.release_snapshot(suite, bundle, responses=False)
-    remote = tmp_path / "hub"
+    remote = disposable_tree / "hub"
     card = compact.pack(bundle, remote)
     assert "config_name: measurements" in card
     (remote / "release.json").write_text(json.dumps(release), encoding="utf-8")
@@ -76,7 +76,7 @@ def mirror(tmp_path, monkeypatch):
         return local_dir
 
     monkeypatch.setitem(sys.modules, "huggingface_hub", SimpleNamespace(snapshot_download=download))
-    return suite, remote, tmp_path / "out", received, origin, names
+    return suite, remote, disposable_tree / "out", received, origin, names
 
 
 @pytest.mark.parametrize("nested", [False, True])

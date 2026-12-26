@@ -41,6 +41,17 @@ def git_workspace(tmp_path):
                 obj.chmod(stat.S_IWRITE)
 
 
+@pytest.fixture
+def disposable_tree(tmp_path):
+    """Let pytest remove copied read-only directories in an owned Windows fixture."""
+    yield tmp_path
+    if os.name == "nt":
+        for folder in tmp_path.rglob("*"):
+            if (folder.is_dir() and folder.resolve() == folder
+                    and folder.stat().st_file_attributes & stat.FILE_ATTRIBUTE_READONLY):
+                folder.chmod(stat.S_IWRITE)
+
+
 @pytest.fixture(autouse=True)
 def _isolate_routing_environment(tmp_path, monkeypatch):
     """Synthetic tests choose their own tiers; never inherit a real job's output roots.

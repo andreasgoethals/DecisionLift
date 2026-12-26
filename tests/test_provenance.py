@@ -79,11 +79,12 @@ def test_pca_identity_survives_moving_the_implementation(tmp_path):
     assert copy.implementation_identity() == pca_cache.implementation_identity()
 
 
-def test_a_copied_checkout_has_the_same_versions(tmp_path, monkeypatch):
+def test_a_copied_checkout_has_the_same_versions(disposable_tree, monkeypatch):
     names = ("A1", "A2/meaning_swap", "B1/protocol", "B5")
     expected = provenance.versions(*names)
-    shutil.copytree(paths.REPO_ROOT / "config", tmp_path / "copy" / "config")
-    monkeypatch.setattr(paths, "REPO_ROOT", tmp_path / "copy")
+    checkout = disposable_tree / "copy"
+    shutil.copytree(paths.REPO_ROOT / "config", checkout / "config")
+    monkeypatch.setattr(paths, "REPO_ROOT", checkout)
     assert provenance.versions(*names) == expected
 
 

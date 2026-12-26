@@ -70,11 +70,11 @@ def test_nonfinite_targets_cannot_be_binned_as_high_or_low():
             outcome_levels([0, bad], [0])
 
 
-def test_report_only_download_uses_a_single_pattern_and_verifies_before_install(tmp_path):
+def test_report_only_download_uses_a_single_pattern_and_verifies_before_install(disposable_tree):
     import shutil
 
     suite = suites.load()
-    remote = tmp_path / "source"
+    remote = disposable_tree / "source"
     origin = store.summaries_dir(suite.name, store.default_root())
     folder = shutil.copytree(origin, remote / suite.name / "summaries")
 
@@ -82,15 +82,15 @@ def test_report_only_download_uses_a_single_pattern_and_verifies_before_install(
         assert patterns == [f"{suite.name}/summaries/**"]
         return remote
 
-    dest = tmp_path / "summaries"
+    dest = disposable_tree / "summaries"
     options = dict(repo="owner/toy", revision="a"*40, snapshot=snapshot)
     assert fetch.fetch_summaries(suite, dest, **options) == 2 * len(summaries.TABLES) + 2
     assert {p.name for p in (dest / suite.name).iterdir()} == {"summaries"}
     assert summaries.load(suite.name, dest)["_stale"] == []
     (folder / "cost.csv").write_bytes(b"bad")
     with pytest.raises(ValueError, match="manifest"):
-        fetch.fetch_summaries(suite, tmp_path / "bad", **options)
-    assert not Path(tmp_path / "bad").exists()
+        fetch.fetch_summaries(suite, disposable_tree / "bad", **options)
+    assert not Path(disposable_tree / "bad").exists()
 
 
 def test_redistribution_requires_approval_for_the_actual_panel(monkeypatch):
