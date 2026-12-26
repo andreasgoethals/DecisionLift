@@ -137,3 +137,45 @@ def test_drex_native_preparation_is_rechecked_and_never_truncated():
     with pytest.raises(ValueError, match="one native Drex forward"):
         r.predict({"state": {"body": "abc"}, "questions": {"semantic": {"type": "noul"}}})
     assert not hooks
+
+
+def test_mapika_probability_and_expectation_have_different_precision(monkeypatch):
+    from decisionlift.features.questions import provider
+    from extensions.decision_models.mapika_2b import MODEL
+
+    monkeypatch.setattr(provider, "_decision_model", lambda name: MODEL)
+    values = [0.3333, 0.3333, 0.0, 0.3333] + [0.0] * 5
+    corrected, evidence = probability_distribution(values, MODEL.name)
+    assert sum(corrected) == pytest.approx(1.0)
+    assert evidence["maximum_absolute_adjustment"] <= 0.00005
+    assert provider.score_consistency(1.33, values, MODEL.name)["policy"] == MODEL.score_policy
+    with pytest.raises(ValueError, match="inconsistent"):
+        provider.score_consistency(1.34, values, MODEL.name)
+    with pytest.raises(ValueError):
+        probability_distribution([0.333, 0.333, 0.333], MODEL.name)
+
+
+def test_expectation_can_be_rounded_independently_of_exact_probabilities(monkeypatch):
+    from decisionlift.features.questions import provider
+
+    monkeypatch.setattr(provider, "_decision_model", lambda name: types.SimpleNamespace(score_decimals=2))
+    values = [1 / 3, 1 / 3, 0.0, 1 / 3] + [0.0] * 5
+    assert provider.score_consistency(1.33, values, "fixture")["rounding_envelope_used"]
+    with pytest.raises(ValueError, match="inconsistent"):
+        provider.score_consistency(1.34, values, "fixture")
+
+
+def test_clef_publisher_rounds_both_probabilities_and_expectation(monkeypatch):
+    from decisionlift.features.questions import provider
+    from extensions.decision_models.clef_2 import MODEL
+
+    monkeypatch.setattr(provider, "_decision_model", lambda name: MODEL)
+    values = [0.3333, 0.3333, 0.0, 0.3333] + [0.0] * 5
+    corrected, evidence = probability_distribution(values, MODEL.name)
+    assert sum(corrected) == pytest.approx(1.0)
+    assert evidence["maximum_absolute_adjustment"] <= 0.00005
+    assert provider.score_consistency(1.3333, values, MODEL.name)["policy"] == MODEL.score_policy
+    with pytest.raises(ValueError, match="inconsistent"):
+        provider.score_consistency(1.33, values, MODEL.name)
+    with pytest.raises(ValueError):
+        probability_distribution([0.333, 0.333, 0.333], MODEL.name)

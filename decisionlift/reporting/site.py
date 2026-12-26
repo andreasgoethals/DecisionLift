@@ -172,7 +172,9 @@ def _measured_tables(summaries: dict) -> tuple[dict, list[str]]:
         observed.update(behaviour.loc[behaviour.value.notna(), "component"])
     components = sorted(observed)
     models = summaries["models"]
+    unmeasured = set()
     if {"kind", "component"} <= set(models):
+        unmeasured = set(models.loc[models.kind.eq("decision"), "component"]) - observed
         models = models.loc[models.kind.ne("decision") | models.component.isin(observed)]
     summaries = {**summaries, "models": models,
                  "behaviour": behaviour.loc[behaviour.component.isin(observed)]}
@@ -182,6 +184,8 @@ def _measured_tables(summaries: dict) -> tuple[dict, list[str]]:
         frame = summaries.get(key)
         if frame is not None and {"kind", "component"} <= set(frame):
             summaries[key] = frame.loc[frame.kind.ne("decision") | frame.component.isin(observed)]
+        elif frame is not None and "component" in frame and unmeasured:
+            summaries[key] = frame.loc[~frame.component.isin(unmeasured)]
     return summaries, components
 
 

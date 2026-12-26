@@ -70,7 +70,7 @@ def _job_record(row):
                 (raw.get("usage") or {}).get("input_tokens"), request.get("settings", {}).get("provider"))
 
 
-def _recoveries(db, *, include_archived):
+def verified_recoveries(db, *, include_archived=False):
     """Import a review for accounting only after verifying its before-state, action and result."""
     from decisionlift.features.extraction.recovery import _resolved_state
 
@@ -81,7 +81,6 @@ def _recoveries(db, *, include_archived):
         queries.append("""SELECT record_key,json_extract(record_json,'$.request_key'),
             json_extract(record_json,'$.record_json'),json_extract(record_json,'$.record_sha256')
             FROM imported_extraction_records WHERE table_name='extraction_recoveries'""")
-    out = defaultdict(dict)
     for query in queries:
         for identifier, key, raw, sha in db.execute(query):
             record = json.loads(raw)
@@ -95,10 +94,17 @@ def _recoveries(db, *, include_archived):
                     or approval.get("expected_job_sha256") != digest(before)
                     or after != _resolved_state(before, approval)):
                 raise ValueError("Stored billing recovery differs from its approved job state")
-            old, new = _job_record(before), _job_record(after)
-            if old in out[key] and out[key][old] != new:
-                raise ValueError("Conflicting reviews of the same Jev dispatch")
-            out[key][old] = new
+            yield record
+
+
+def _recoveries(db, *, include_archived):
+    out = defaultdict(dict)
+    for record in verified_recoveries(db, include_archived=include_archived):
+        key = record["before"]["request_key"]
+        old, new = _job_record(record["before"]), _job_record(record["after"])
+        if old in out[key] and out[key][old] != new:
+            raise ValueError("Conflicting reviews of the same Jev dispatch")
+        out[key][old] = new
     return out
 
 
@@ -174,6 +180,31 @@ def ledger_jobs(db):
         terminal = any(s.status == "completed" for s in observed)
         provider = next((s.provider for s in observed if s.provider), None)
         yield LedgerUsage(key, provider, terminal and not reserved, spent, reserved)
+
+
+def prepare_running_balance(cache):
+    """Bootstrap a dedicated campaign ledger once per run, never from a saved balance."""
+    with cache._connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if _has_billing_archives(db):
+            raise ValueError("Archived spending requires full reconciliation")
+        from decisionlift.features.stores.compact import ADMISSION
+
+        db.execute(ADMISSION["admission_balance"].replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "))
+        db.execute("INSERT OR REPLACE INTO admission_balance VALUES (1, ?)", (committed_for_admission(db),))
+        for name, ddl in ADMISSION.items():
+            if name != "admission_balance":
+                db.execute(f"DROP TRIGGER IF EXISTS {name}")
+                db.execute(ddl)
+
+
+def running_commitment(db):
+    if _has_billing_archives(db):
+        raise ValueError("Archive added to a live campaign")
+    row = db.execute("SELECT amount FROM admission_balance WHERE id=1").fetchone()
+    if not row or row[0] < -1e-10:
+        raise ValueError("Missing or invalid cumulative balance")
+    return max(0, row[0])
 
 
 def committed_for_admission(db):

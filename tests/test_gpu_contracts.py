@@ -18,6 +18,32 @@ from decisionlift.features.stores.inputs import prepare_dataset_inputs
 from decisionlift.platform.vsc import gpu_contracts as gc
 
 
+def test_unqualified_candidates_do_not_join_automatic_campaign(monkeypatch):
+    from decisionlift.platform.vsc import containers
+
+    monkeypatch.setattr(containers, "open_models", lambda: {
+        "official": SimpleNamespace(family="extended"),
+        "screened": SimpleNamespace(family="local_candidate"),
+    })
+    assert containers.campaign_providers() == ("official",)
+
+
+def test_empty_input_is_blocked_before_the_extension_counter():
+    from decisionlift.features.extraction.self_hosted import SelfHostedClient
+
+    client = SimpleNamespace(settings={}, counter=Mock())
+    request = SimpleNamespace(settings_json="{}", payload_json='{"state":{"text":{}}}')
+    with pytest.raises(ValueError, match="Empty text"):
+        SelfHostedClient._prepare(client, request)
+    client.counter.assert_not_called()
+
+
+def test_sequence_audit_does_not_invoke_incompatible_token_pool():
+    counter = SimpleNamespace(identity={"audit_sequence_limit": 30})
+    with pytest.raises(ValueError, match="sharded"):
+        audit_provider("fixture", counter=counter, preparation_workers=2)
+
+
 class FakeClient:
     def __init__(self, provider):
         self.settings = {
@@ -81,6 +107,44 @@ def test_real_harness_reopens_features_without_extra_forwards(isolated_output, p
     assert (
         not paths.jev_cache_path().exists()
     )  # Synthetic values never become real dataset features.
+
+
+@pytest.mark.parametrize("error", [
+    "request/semantic: 66324 tokens exceeds max_length=32768; no truncation",
+    "question 'semantic' needs 66129 tokens; the limit is 32768",
+    "question 'semantic': prompt of 66027 tokens (65571 state + 456 question) exceeds the limit of 32768 tokens",
+    "Native joint input has 66324 tokens, exceeding budget 32768",
+    "semantic: 66324 tokens exceed max_input_tokens=32768; input is not truncated",
+])
+def test_native_counter_can_reject_before_returning_a_total(error):
+    assert gc._publisher_overflow(ValueError(error), 32768)
+    assert not gc._publisher_overflow(ValueError(error), 16384)
+    assert not gc._publisher_overflow(ValueError("1 tokens exceeds max_length=32768"), 32768)
+    assert not gc._publisher_overflow(RuntimeError("CUDA out of memory"), 32768)
+
+
+def test_boundary_probe_uses_per_sequence_limit(isolated_output):
+    class Native(FakeClient):
+        sequence_limit = 80
+
+        def audit_lengths(self, payloads):
+            for payload in payloads:
+                count = super().__call__(payload)
+                assert count < self.limit
+                yield count, count
+
+        def __call__(self, payload):
+            count = super().__call__(payload)
+            if count > self.sequence_limit:
+                raise ValueError("Native context exceeded, truncation is forbidden")
+            return count
+
+    client = Native("intern")
+    client.limit = 9 * client.sequence_limit
+    directory = paths.results_dir("native_fixture", phase="0")
+    directory.mkdir(parents=True)
+    assert all(gc.exercise_boundaries(gc.MeasuredClient(client, 1), directory).values())
+    assert client.forwards == 1
 
 
 @pytest.mark.parametrize("provider", ["cloudflare", "intern"])

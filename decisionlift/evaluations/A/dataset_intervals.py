@@ -547,7 +547,11 @@ def a3_field_draws(encoder_distances: dict, decision_distances: dict, k: int, *,
     rankers = {key: Ranker(d) for key, d in vectors.items()}
     cells = [(("decision", p), ("encoder", e)) for p in decision_distances for e in encoder_distances]
     cells += [(("encoder", a), ("encoder", b)) for a, b in combinations(encoder_distances, 2)]
-    terms = {cell: _neighbour_terms(vectors[cell[0]], vectors[cell[1]], k) for cell in cells}
+    # Match relation() on the original field. Neighbour sets stay fixed
+    # during resampling, so a degenerate draw cannot redefine eligibility.
+    eligible = {key for key, d in vectors.items() if n >= 3 and np.ptp(d) != 0}
+    terms = {cell: _neighbour_terms(vectors[cell[0]], vectors[cell[1]], k)
+             for cell in cells if all(key in eligible for key in cell)}
     out = defaultdict(list)
     for counts in count_draws(n, resamples=resamples, seed=seed):
         c = counts.astype(float)
@@ -567,7 +571,8 @@ def a3_field_draws(encoder_distances: dict, decision_distances: dict, k: int, *,
                 rho = float(sa @ sb / (na * nb)) if distinct >= 3 and na > 1e-12 and nb > 1e-12 else np.nan
                 out[cell[0][1], cell[1][1], "spearman"].append(rho)
             for cell in cells:
-                out[cell[0][1], cell[1][1], "neighbour_overlap"].append(float(row @ terms[cell] / n))
+                overlap = float(row @ terms[cell] / n) if cell in terms else np.nan
+                out[cell[0][1], cell[1][1], "neighbour_overlap"].append(overlap)
     return {key: np.asarray(v) for key, v in out.items()}
 
 
@@ -677,14 +682,19 @@ def a3_dataset(dataset_id, body, comparisons, references, *, resamples=RESAMPLES
     for kind, table in (("decision", published), ("embedder", published_refs)):
         for record in table.to_dict("records"):
             for metric in A3_METRICS:
-                stacked = np.stack([d[record["provider"], record["encoder"], metric] for d in field_draws])
-                with np.errstate(invalid="ignore"):
-                    draws = np.nanmean(stacked, axis=0) if len(stacked) > 1 else stacked[0]
+                pair = record["provider"], record["encoder"]
+                valid = [i for i, d in enumerate(field_draws)
+                         if np.isfinite(d[pair[0], pair[1], "neighbour_overlap"]).any()]
+                draws = np.full(resamples, np.nan)
+                if valid:
+                    stacked = np.stack([field_draws[i][pair[0], pair[1], metric] for i in valid])
+                    counts = np.isfinite(stacked).sum(axis=0)
+                    np.divide(np.nansum(stacked, axis=0), counts, out=draws, where=counts > 0)
                 low, high, undefined = interval(draws)
                 rows.append({"experiment": "A3", "dataset": dataset_id, "provider": record["provider"], "kind": kind,
                              "arm": f"geometry/{record['encoder']}", "feature_set": None, "metric": metric,
                              **entry(record[metric], low, high, unit="text_within_field",
-                                     units=sum(len(s["rows"]) for s in measured), undefined=undefined,
+                                     units=sum(len(measured[i]["rows"]) for i in valid), undefined=undefined,
                                      resamples=resamples, seed=seed)})
     return rows, checks
 

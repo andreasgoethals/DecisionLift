@@ -121,17 +121,38 @@ def provider_keys(db, schema="main"):
             f"(SELECT id FROM {schema}.response_settings WHERE json_extract(settings_json,'$.provider')=?)")
 
 
+# Derived accounting acceleration only. Exclude it from archival copies.
+# Accept the exact definitions used by the live writer, never arbitrary triggers.
+ADMISSION = {
+    "admission_balance": "CREATE TABLE admission_balance (id INTEGER PRIMARY KEY CHECK(id=1), "
+                         "amount REAL NOT NULL)",
+    **{f"admission_{event}": f"CREATE TRIGGER admission_{event} AFTER {event} ON extraction_jobs BEGIN "
+       f"UPDATE admission_balance SET amount=amount+({delta}) WHERE id=1; END"
+       for event, delta in (
+           ("INSERT", "NEW.spent_usd + NEW.reserved_usd"),
+           ("DELETE", "-OLD.spent_usd - OLD.reserved_usd"),
+           ("UPDATE", "(NEW.spent_usd - OLD.spent_usd) + (NEW.reserved_usd - OLD.reserved_usd)"),
+       )},
+}
+
+
 def check_tables(db, schema="main"):
     compact = _verified_layout(db, schema)
     tables = set()
-    for kind, name in db.execute(
-        f"SELECT type,name FROM {schema}.sqlite_master WHERE name NOT LIKE 'sqlite_%'"
+    derived = {}
+    for kind, name, ddl in db.execute(
+        f"SELECT type,name,sql FROM {schema}.sqlite_master WHERE name NOT LIKE 'sqlite_%'"
     ):
+        if name in ADMISSION:
+            derived[name] = ddl
+            continue
         if compact and name in compact:
             continue
         if kind != "table" or name not in AUX | {"responses"}:
             raise ValueError("Unknown cache schema; refusing automatic merge")
         tables.add(name)
+    if derived and (derived != ADMISSION or "extraction_jobs" not in tables):
+        raise ValueError("Unknown cache schema for admission accounting")
     if compact:
         physical = "response_entries" if compact is SHARED else "response_records"
         if db.execute(f"PRAGMA {schema}.foreign_key_check({physical})").fetchone():

@@ -179,12 +179,12 @@ def test_pilot_cache_separates_parity_rules(tmp_path, monkeypatch):
     pilots = {}
     design = dict(dataset="d", provider="m", settings="weights", config="c", experiment_code="v")
     rule = ms.replay_evidence.PARITY_RULE
-    for run in (design, dict(design, parity_rule=rule), design):
+    for run in (design, dict(design, parity_rule=rule), design, dict(design, parity_tolerance=0.1)):
         # The sample is deliberately empty so validation stops after pilot selection.
         body = {"design": run, "sample": {}, "extraction_comparison": {}}
         with pytest.raises(ValueError, match="qualification differs"):
             ms._validate_scientific(tmp_path / "r.json", body, None, "source", pilots, {})
-    assert calls == [None, rule]
+    assert calls == [None, rule, None]
 
 
 def test_interrupted_pair_replays_original_and_rejects_mixed_native_jobs(tmp_path, monkeypatch):

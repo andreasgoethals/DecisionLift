@@ -35,7 +35,7 @@ def queue():
 def next_step(progress):
     """Report the first outstanding step from an operator's reviewed progress log.
 
-    Entries form a strict prefix. A plan cannot replace the underlying scientific
+    Entries form a strict prefix, with explicit deferrals for unstarted pins. A plan cannot replace the underlying scientific
     acceptance checks and grants no permission to run the next step.
     """
     if not isinstance(progress, dict):
@@ -54,6 +54,11 @@ def next_step(progress):
         done = entry.get("completed")
         if not isinstance(done, list) or tuple(done) != STEPS[:len(done)]:
             raise ValueError("Progress must be a prefix of the study steps")
+        if "deferred_reason" in entry:
+            reason = entry["deferred_reason"]
+            if done or not isinstance(reason, str) or not reason.strip():
+                raise ValueError("Defer only unstarted candidates with a documented reason")
+            continue
         if len(done) < len(STEPS):
             pending = name, revision, STEPS[len(done)]
     return pending
@@ -90,7 +95,9 @@ def main():
         print(f"{plan.requests:,} requests, {plan.allowance:,} input tokens, USD {plan.dollars(args.usd_per_million)}")
         return
     progress = json.loads(args.progress.read_bytes()) if args.progress else {}
-    print(json.dumps({"next": next_step(progress), "queue": list(queue())}, indent=2))
+    action = next_step(progress)
+    deferred = {k: v["deferred_reason"] for k, v in progress.items() if "deferred_reason" in v}
+    print(json.dumps({"next": action, "queue": list(queue()), "deferred": deferred}, indent=2))
 
 
 if __name__ == "__main__":

@@ -262,6 +262,8 @@ def test_faster_gate_caps_rps_and_shares_backoff_without_changing_money_bound(wo
     {"account_limits_verified": False}, {"requests_per_second": 81},
     {"input_tokens_per_second": 100001}, {"verified_account_input_tokens_per_second": None},
     {"token_rate_policy": "unbounded"},
+    {"requests_per_second": 1, "verified_account_requests_per_second": True},
+    {"verified_account_input_tokens_per_second": float("inf")},
 ])
 def test_faster_gate_requires_explicit_verified_limits(changes, workload):
     from decisionlift.features.extraction.hosted import rate_gate

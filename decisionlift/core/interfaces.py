@@ -199,6 +199,7 @@ class DecisionModel:
     open-weight model `client` holds what `load` returned. The probability readout is
     `features.questions.provider.response_features`; `probability_decimals` declares a
     documented/observed rounding precision (None: strict sum-to-one checks).
+    Declare `score_decimals` only when the scalar uses a different precision.
 
     Presentation hooks replace name-keyed dispatch in the evaluations: `preview(request)`
     (offline call shape), `native_input(counter, payload)` (digest of the exact model input

@@ -265,10 +265,51 @@ def _materialize_cached_block(
     return FeatureBlock(values, pd.DataFrame(references), manifest)
 
 
+def materialize_views(dataset_id, settings, cache, input_set_id, *, destination=None):
+    """Build both views from one verified response store and return their handoff IDs."""
+    import copy
+
+    from decisionlift.core.registry import load_dataset
+    from decisionlift.core.utils.config import load_config
+    from decisionlift.features.questions.question_bank import load_question_bank
+    from decisionlift.features.stores.inputs import _read_set
+
+    entry = next(e for e in load_catalog()["datasets"] if e["id"] == dataset_id)
+    dataset = load_dataset(entry, allow_download=False)
+    with closing(
+        sqlite3.connect(
+            paths.dataset_question_path(dataset_id).resolve().as_uri() + "?mode=ro", uri=True
+        )
+    ) as db:
+        _, recipe, _, _ = _read_set(db, input_set_id)
+    if (
+        dataset.source["data_identity"] != recipe["data_identity"]
+        or dataset.metadata.fingerprint != recipe["task_schema_sha256"]
+    ):
+        raise ValueError("Raw data differs from the prepared inputs used for extraction")
+    bank = load_question_bank(paths.decision_inputs_dir(), bank_id=recipe["bank_id"])
+    cfg = load_config("feature_creation")
+    views = {}
+    for mode in ("per_column", "joint"):
+        mode_cfg = copy.deepcopy(cfg)
+        mode_cfg["jev"]["representation"] = mode
+        block = materialize_cached_block(
+            dataset, mode_cfg, cache, question_bank=bank,
+            question_variant=recipe["question_variant"], provider_settings=settings,
+        )
+        _, views[mode] = _persist_block(block, destination, phase="feature_creation")
+    return views
+
+
 def save_block(
     block: FeatureBlock, directory: Path | None = None, *, phase="feature_creation"
 ) -> Path:
     """One transactional dataset SQLite file; compressed Parquet tables are embedded."""
+    path, _ = _persist_block(block, directory, phase=phase)
+    return path
+
+
+def _persist_block(block: FeatureBlock, directory: Path | None, *, phase) -> tuple[Path, str]:
     from decisionlift.features.stores.cache import ResponseCache
 
     identity = block.manifest["identity"]
@@ -303,7 +344,7 @@ def save_block(
                 "SELECT manifest_json FROM feature_artifacts WHERE artifact_id=?", (retained_id,)
             ).fetchone()[0])
             _record_saved_block(path, kept, reused=True, phase=phase)
-            return path
+            return path, retained_id
         existing = db.execute(
             "SELECT manifest_json FROM feature_artifacts WHERE artifact_id=?", (artifact_id,)
         ).fetchone()
@@ -359,7 +400,7 @@ def save_block(
     _record_saved_block(
         path, json.loads(existing[0]) if existing else manifest, reused=bool(existing), phase=phase
     )
-    return path
+    return path, artifact_id
 
 
 def _record_saved_block(folder, manifest, *, reused, phase="feature_creation"):

@@ -38,8 +38,10 @@ def probability_decimals(provider: str) -> int | None:
     return getattr(_decision_model(provider), "probability_decimals", None)
 
 
-def _rounding_half_step(values, provider):
+def _rounding_half_step(values, provider, *, score=False):
     digits = probability_decimals(provider)
+    if score:
+        digits = getattr(_decision_model(provider), "score_decimals", digits)
     if digits is None:
         return None
     scale = 10**digits
@@ -106,8 +108,7 @@ def score_consistency(score, values, provider):
     accept a discrepancy only if a normalized latent distribution and score could
     both round to the observed two-decimal fields. Strands' pinned infer._to_answer
     explicitly rounds both fields to four decimals, so its envelope is 100x narrower.
-    This is an explicit compatibility
-    policy, not a claim that the provider guarantees this rounding.
+    A separate score precision applies only when declared by the model.
     """
     values = [_number(v, 0, 1) for v in values]
     expected = sum(i * p for i, p in enumerate(values))
@@ -118,7 +119,15 @@ def score_consistency(score, values, provider):
         if half_step is None:
             raise ValueError("Regression score is inconsistent because the probabilities do not sum to one.")
         _rounding_bounds(values, half_step)
-    if not exact and (half_step := _rounding_half_step([score, *values], provider)) is not None:
+    if not exact and probability_decimals(provider) is None:
+        # Some publishers round only the expectation, leaving probabilities exact.
+        score_step = _rounding_half_step([score], provider, score=True)
+        if score_step is not None:
+            lower, upper = expected - score_step, expected + score_step
+    elif not exact and (half_step := _rounding_half_step(values, provider)) is not None:
+        score_step = _rounding_half_step([score], provider, score=True)
+        if score_step is None:
+            raise ValueError("Regression score is inconsistent with its probabilities.")
         lows, highs = _rounding_bounds(values, half_step)
 
         def extreme(order):
@@ -132,8 +141,8 @@ def score_consistency(score, values, provider):
                 raise ValueError("Rounded probabilities cannot represent a distribution.")
             return sum(i * p for i, p in enumerate(candidate))
 
-        lower = extreme(range(len(values))) - half_step
-        upper = extreme(reversed(range(len(values)))) + half_step
+        lower = extreme(range(len(values))) - score_step
+        upper = extreme(reversed(range(len(values)))) + score_step
     if not exact and not lower - 1e-8 <= score <= upper + 1e-8:
         raise ValueError("Regression score is inconsistent with its probabilities.")
     return {

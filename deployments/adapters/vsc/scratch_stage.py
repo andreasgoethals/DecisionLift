@@ -1020,13 +1020,14 @@ def stage(runtime, *, datasets=None):
                 f"checkpoints/decision_models/{runtime}",
                 f"checkpoints/tokenizers/{runtime}",
             ]
-            if runtime in {"nimble", "strands"}:
+            from decisionlift.features.catalog import checkpoint_settings
+
+            settings = checkpoint_settings(runtime)
+            if settings.get("base_model"):
                 inputs += [f"checkpoints/decision_models/{runtime}_base"]
             if runtime == "strands":
                 # The publisher loads its separate base by HF ID, even offline.
-                from decisionlift.core.utils.config import load_yaml
-
-                base = load_yaml("extractors")["candidates"][runtime]["base_model"]
+                base = settings["base_model"]
                 inputs += ["checkpoints/huggingface/hub/models--" + base.replace("/", "--")]
         else:
             # Predictor pins explicitly declare assets; never duplicate the ten

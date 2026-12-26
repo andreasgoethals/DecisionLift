@@ -169,7 +169,8 @@ class HostedReplay:
         worker = self.workers[variant]
         # The atomic reservation includes this ledger's previous usage itself.
         other_usage = committed - ledger_total(worker.cache.path)
-        worker.available_usd = min(self.limit.dataset_budget_usd, JEV_CEILING_USD - other_usage)
+        ceiling = min(JEV_CEILING_USD, self.cfg["live_extraction"]["campaign_spending_limit_usd"])
+        worker.available_usd = min(self.limit.dataset_budget_usd, ceiling - other_usage)
         tagged = IntendedRequest(
             request.payload_json,
             request.settings_json,

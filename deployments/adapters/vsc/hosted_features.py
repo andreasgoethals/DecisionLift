@@ -1,6 +1,6 @@
 """Private, one-model handoff from the local extractor to a fresh compute workspace.
 
-The pack holds native feature blocks only. Never copy a response cache, an API
+The pack holds native blocks and verified semantic hashes. Never copy a response cache, an API
 credential, a spending ledger or a user-supplied SQLite database into a job.
 """
 
@@ -19,9 +19,10 @@ from decisionlift.core.utils.files import atomic_output, staging_directory
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import canonical_json, digest, file_sha256
 from decisionlift.features.stores.features import read_sql_block
+from decisionlift.features.stores.portable_features import source_payload_hashes
 
 _VIEWS = ("joint", "per_column")
-_SCHEMA = "decisionlift.private-features/1"
+_SCHEMA = "decisionlift.private-features/2"
 _TABLE = ("CREATE TABLE feature_artifacts (artifact_id TEXT PRIMARY KEY, manifest_json TEXT NOT NULL,"
           " features_parquet BLOB NOT NULL, requests_parquet BLOB NOT NULL)")
 _FILES = ("manifest.json", "features.parquet", "requests.parquet")
@@ -47,8 +48,9 @@ def _panel(plan):
     return pin
 
 
-def _check(db, key, dataset, view, pin):
-    manifest = read_sql_block(db, key).manifest
+def _check(db, key, dataset, view, pin, *, hashes=None, keys=None):
+    block = read_sql_block(db, key)
+    manifest = block.manifest
     if set(manifest) - {
         "identity", "artifact_id", "status", "namespace", "row_count", "row_ids_sha256",
         "feature_columns", "text_columns", "class_labels", "regression_index_to_direction",
@@ -60,6 +62,10 @@ def _check(db, key, dataset, view, pin):
             or identity["dataset_id"] != dataset or identity["representation"] != view
             or any(identity[k] != v for k, v in pin.items())):
         raise ValueError("Block does not match the reviewed model or dataset")
+    if hashes is not None:
+        hashes.update(source_payload_hashes(db, block))
+    if keys is not None:
+        keys.update(block.requests.request_key.dropna().unique())
     return digest([
         {k: v for k, v in identity.items() if k != "representation"},
         manifest["row_ids_sha256"], manifest["text_columns"], manifest["class_labels"],
@@ -89,9 +95,14 @@ def pack(plan, source: Path, target: Path):
                     raise ValueError("Expected a regular dataset store")
                 with closing(sqlite3.connect(src.resolve(strict=True).as_uri() + "?mode=ro", uri=True)) as db:
                     db.execute("BEGIN")
-                    recipes = {_check(db, ids[v], dataset, v, pin) for v in _VIEWS}
+                    hashes = {}
+                    recipes = {_check(db, ids[v], dataset, v, pin, hashes=hashes) for v in _VIEWS}
                     if len(recipes) != 1:
                         raise ValueError("The two feature views have conflicting identities")
+                    # One 32-byte digest per distinct request in sorted key order.
+                    # Never serialize raw prompts, provider metadata or replies.
+                    archive.writestr(ZipInfo(f"{dataset}/payloads.sha256"),
+                                     b"".join(bytes.fromhex(hashes[k]) for k in sorted(hashes)))
                     for view in _VIEWS:
                         raw, x, refs = db.execute(
                             "SELECT manifest_json, features_parquet, requests_parquet "
@@ -119,6 +130,7 @@ def stage(plan, bundle: Path, sha256: str, workspace: Path):
             raise ValueError("Feature transfer checksum mismatch")
         with staging_directory(parent) as tmp, ZipFile(bundle) as archive:
             expected = {"release.json", *(n for *_, files in _paths(plan) for n in files)}
+            expected.update(f"{dataset}/payloads.sha256" for dataset in plan["datasets"])
             if (set(archive.namelist()) != expected or len(archive.infolist()) != len(expected)
                     or any(i.compress_type != ZIP_STORED for i in archive.infolist())
                     or json.loads(archive.read("release.json")) != [_SCHEMA, digest(plan)]):
@@ -126,6 +138,7 @@ def stage(plan, bundle: Path, sha256: str, workspace: Path):
             ready = tmp / "ready"
             ready.mkdir()
             recipe = None
+            keys = set()
             for dataset, view, key, names in _paths(plan):
                 path = ready / f"{dataset}.sqlite3"
                 with closing(sqlite3.connect(path)) as db, db:
@@ -133,11 +146,20 @@ def stage(plan, bundle: Path, sha256: str, workspace: Path):
                         db.execute(_TABLE)
                     raw, x, refs = (archive.read(n) for n in names)
                     db.execute("INSERT INTO feature_artifacts VALUES (?,?,?,?)", (key, raw.decode(), x, refs))
-                    current = _check(db, key, dataset, view, pin)
+                    current = _check(db, key, dataset, view, pin, keys=keys)
                     if view == _VIEWS[0]:
                         recipe = current
                     elif current != recipe:
                         raise ValueError("The two feature views have conflicting identities")
+                    else:
+                        data = archive.read(f"{dataset}/payloads.sha256")
+                        if len(data) != 32 * len(keys):
+                            raise ValueError("Missing or unexpected request hashes")
+                        db.execute("CREATE TABLE payload_hashes (request_key TEXT PRIMARY KEY,"
+                                   " payload_sha256 BLOB NOT NULL)")
+                        db.executemany("INSERT INTO payload_hashes VALUES (?,?)",
+                                       ((k, data[32*i:32*i+32]) for i, k in enumerate(sorted(keys))))
+                        keys.clear()
             if file_sha256(bundle) != sha256:
                 raise ValueError("Feature archive changed during import")
             ready.rename(dest)

@@ -117,14 +117,14 @@ def load_decision_block(dataset_id, provider, mode, cfg):
         decision_selector,
     )
     from decisionlift.features.stores.features import feature_inventory
-    from decisionlift.features.stores.portable_features import portable_path
+    from decisionlift.features.stores.portable_features import feature_source, portable_path
 
     try:
         selector = decision_selector(cfg, provider, dataset_id)
     except ValueError:
         return None, "no_configured_feature_selector"
     pins = decision_artifact_pins(cfg, dataset_id, provider)
-    for path in (paths.dataset_cache_path(dataset_id), portable_path(dataset_id)):
+    for path in (feature_source(dataset_id, provider), portable_path(dataset_id)):
         if not path.is_file():
             continue
         inventory = match_artifact_pins(feature_inventory(path), pins)

@@ -5,6 +5,7 @@ benchmark rows. Preserve the service's complete engine accounting alongside prom
 """
 
 from tempfile import TemporaryDirectory
+from weakref import finalize
 
 from ._shared import Candidate, Prepared, module, read, tokenizer
 
@@ -21,6 +22,26 @@ def _config(folder):
     config["routing"]["mode"] = "fast_only"
     config["usage"]["basis"] = "each_once"
     return config
+
+
+def _shutdown(engine, state):
+    try:
+        # The pinned vLLM release defaults to forcing worker exit after only 5 s.
+        engine.engine.llm_engine.engine_core.shutdown(timeout=60)
+    finally:
+        state.cleanup()
+
+
+class _Session:
+    """Own the worker and its temporary state for exactly one model lifetime."""
+
+    def __init__(self, engine, state):
+        self.close = finalize(self, _shutdown, engine, state)
+
+    def __call__(self, request):
+        if not self.close.alive:
+            raise RuntimeError("MetaDecision session is closed")
+        return self.service.answer(request)
 
 
 class MetaDecision(Candidate):
@@ -50,10 +71,14 @@ class MetaDecision(Candidate):
         core.validate_calibration(calibration, config["model"]["model_key"])
         quota = _service(folder, "quota").RuntimeCounter(config)
         engine = _service(folder, "backends").create_backend(config)
-        service = core.Service(config, calibration, engine, quota)
-        _service(folder, "server").install_extensions(service, config)
-        service._decisionlift_state = state
-        return service.answer
+        session = _Session(engine, state)
+        try:
+            session.service = core.Service(config, calibration, engine, quota)
+            _service(folder, "server").install_extensions(session.service, config)
+        except BaseException:
+            session.close()
+            raise
+        return session
 
 
 MODEL = MetaDecision.pinned("metadecision_rain", 6653, routing="fast_only", usage_basis="each_once")

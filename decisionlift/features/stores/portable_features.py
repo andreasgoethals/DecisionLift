@@ -15,7 +15,7 @@ from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.files import ReplacementBlocked, staging_directory
 from decisionlift.core.utils.locking import file_lock
-from decisionlift.core.utils.serialization import file_sha256
+from decisionlift.core.utils.serialization import digest, file_sha256
 from decisionlift.features.stores.features import feature_inventory
 
 
@@ -23,13 +23,63 @@ def portable_path(dataset_id):
     return paths.jev_cache_path("decision_features") / f"{paths.output_component(dataset_id)}.sqlite3"
 
 
+def _overlay(dataset_id):
+    """The staged, read-only feature directory is independent of working and durable storage."""
+    root = os.environ.get("DECISIONLIFT_FEATURE_STORE")
+    if not root:
+        return None
+    directory = Path(root)
+    if not directory.is_absolute() or directory.resolve() != directory or not directory.is_dir():
+        raise ValueError("Expected an absolute staged feature directory")
+    path = directory / f"{paths.output_component(dataset_id)}.sqlite3"
+    if path.is_symlink():
+        raise ValueError("Unexpected linked feature store")
+    return path if path.is_file() else None
+
+
+def feature_source(dataset_id, provider):
+    """Select only the added provider from the overlay. Keep the existing cohort in place."""
+    overlay = _overlay(dataset_id)
+    if overlay and feature_inventory(overlay).provider.eq(provider).any():
+        return overlay
+    return paths.dataset_cache_path(dataset_id)
+
+
 def notebook_inventory(dataset_id):
     canonical = paths.dataset_cache_path(dataset_id)
     portable = portable_path(dataset_id)
     tables = [feature_inventory(canonical).assign(feature_store=str(canonical), portable=False)]
+    if overlay := _overlay(dataset_id):
+        tables.insert(0, feature_inventory(overlay).assign(feature_store=str(overlay), portable=True))
     if portable.is_file():
         tables.append(feature_inventory(portable).assign(feature_store=str(portable), portable=True))
     return pd.concat(tables, ignore_index=True).drop_duplicates("artifact_id", keep="first")
+
+
+def source_payload_hashes(db, block):
+    """Verify each provider-specific request and return the provider-neutral question digest."""
+    identity = block.manifest["identity"]
+    keys = block.requests.request_key.dropna().unique().tolist()
+    result = {}
+    for offset in range(0, len(keys), 400):
+        batch = keys[offset : offset + 400]
+        query = (
+            "SELECT request_key,payload_json,settings_json FROM responses "
+            "WHERE kind='verified_response' AND request_key IN ("
+            + ",".join("?" for _ in batch)
+            + ")"
+        )
+        for key, payload_json, settings_json in db.execute(query, batch):
+            payload, settings = json.loads(payload_json), json.loads(settings_json)
+            if digest({"payload": payload, "settings": settings}) != key:
+                raise ValueError("Stored request checksum mismatch")
+            for name in ("provider", "model", "version"):
+                if settings.get(name, "jev" if name == "provider" else None) != identity[name]:
+                    raise ValueError("Feature artifact and cached provider settings differ")
+            result[key] = digest(payload)
+    if set(result) != set(keys):
+        raise ValueError("Feature artifact is missing its source responses")
+    return result
 
 
 def verified_payload_hashes(path, keys):

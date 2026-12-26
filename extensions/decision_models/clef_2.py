@@ -1,5 +1,7 @@
 """Clef 2 uses a Qwen4 processor and a joint schema head."""
 
+from dataclasses import replace
+
 from ._shared import Candidate, Prepared, module
 
 
@@ -24,4 +26,9 @@ class ClefTwo(Candidate):
         return lambda request: api.systemone(model, processor, dict(request, model=self.model))
 
 
-MODEL = ClefTwo.pinned("clef_2", 16384)
+# The pinned joint_schema_model.systemone_answer rounds both fields to four places.
+MODEL = replace(
+    ClefTwo.pinned("clef_2", 16384, probability_decimals=4),
+    probability_policy="clef-four-decimal-simplex-v1",
+    score_policy="clef-four-decimal-envelope-v1",
+)

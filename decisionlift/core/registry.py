@@ -35,6 +35,7 @@ import importlib.util
 import os
 import pkgutil
 import sys
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 from types import ModuleType
@@ -384,6 +385,30 @@ def component(name: str, *kinds: str):
 
 
 # -- models ----------------------------------------------------------------------------------
+@contextmanager
+def hosted_release(model):
+    """Expose one reviewed API release to all workers of an isolated CLI process.
+
+    Enter before starting workers and leave after joining them. Never replace a
+    built-in, an included plug-in, or a separately registered transport.
+    """
+    if model.access != "api" or model.backend is None or model.name != model.backend.name:
+        raise ValueError("A hosted release needs a matching model and backend")
+    decisions, backends = discover("decision"), discover("hosted")
+    if model.name in decisions or model.name in backends:
+        raise ValueError(f"Duplicate hosted release {model.name}")
+    original = _CACHE["decision"], _CACHE["hosted"]
+    try:
+        _add(decisions, "decision", model, "reviewed release")
+        _add(backends, "hosted", model.backend, "reviewed release")
+        _CACHE["decision"], _CACHE["hosted"] = _ordered(decisions), _ordered(backends)
+        yield model
+    finally:
+        _CACHE["decision"], _CACHE["hosted"] = original
+        for kind in ("decision", "hosted"):
+            _ORIGINS.pop((kind, model.name), None)
+
+
 def decision_models(access: str | None = None) -> dict:
     """Registered decision models, optionally of one access route (`open_weight` | `api`)."""
     models = discover("decision")

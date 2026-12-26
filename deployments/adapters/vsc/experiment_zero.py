@@ -19,9 +19,9 @@ from decisionlift.core import registry
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.logging_setup import get_logger
 from decisionlift.core.utils.serialization import digest, write_json
-from decisionlift.features.catalog import SELF_HOSTED
 from decisionlift.features.extraction.token_shards import plan as token_plan
 from decisionlift.platform.vsc.accounting import diagnostic_tail, terminal_state
+from decisionlift.platform.vsc.containers import SELF_HOSTED
 from decisionlift.platform.vsc.job_graph import AccountingUnavailable, advance
 from decisionlift.platform.vsc.maintenance import require_idle_vsc
 

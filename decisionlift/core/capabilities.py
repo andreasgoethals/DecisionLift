@@ -88,9 +88,11 @@ def validate(plugin, kind: str) -> list[str]:
     """Problems with a plug-in's capability declarations (empty when consistent)."""
     name = getattr(plugin, "name", repr(plugin))
     problems = []
-    precision = getattr(plugin, "probability_decimals", None)
-    if kind == "decision" and precision is not None and (type(precision) is not int or not 0 <= precision <= 15):
-        problems.append(f"{name}: probability_decimals must be an integer from 0 to 15")
+    if kind == "decision":
+        for field in ("probability_decimals", "score_decimals"):
+            precision = getattr(plugin, field, None)
+            if precision is not None and (type(precision) is not int or not 0 <= precision <= 15):
+                problems.append(f"{name}: {field} must be an integer from 0 to 15")
     if kind in FLAGGED_KINDS:
         if getattr(plugin, "access", None) not in ACCESS:
             problems.append(f"{name}: access must be one of {ACCESS}")

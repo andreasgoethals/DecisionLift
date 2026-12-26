@@ -32,3 +32,12 @@ def test_credit_estimate_is_for_one_model_and_rounds_up():
     for value in ["-0.1", "nan", "inf"]:
         with pytest.raises(ValueError):
             budget.dollars(value)
+
+def test_deferral_needs_a_pin_reason_and_no_work_in_progress():
+    first, second, *_ = queue().items()
+    name, pin = first
+    entry = dict(revision=pin, completed=[], deferred_reason="Context limit exceeded")
+    assert next_step({name: entry}) == (*second, "qualification")
+    for bad in [dict(deferred_reason=" "), dict(completed=list(STEPS[:1])), dict(revision="latest")]:
+        with pytest.raises(ValueError):
+            next_step({name: entry | bad})

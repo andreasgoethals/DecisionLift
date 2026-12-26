@@ -9,8 +9,9 @@ Synthetic outputs stay under Experiment 0; real pilot responses are permanently 
 from __future__ import annotations
 
 import argparse
-import copy
+import json
 import os
+import re
 import sqlite3
 import time
 from contextlib import ExitStack, closing
@@ -226,25 +227,53 @@ def exercise_boundaries(client, directory):
     features = response_features(request, cache.get(request, kind="verified_response"))
     if len([k for k in features if k.startswith("p_")]) != 30:
         raise AssertionError("The 30-class test lost output probabilities")
+    return {"complete_30_class_vector": True, **check_rejections(raw, request)}
+
+
+def _publisher_overflow(exc, window):
+    """Some encoders stop before returning IDs. Verify both numbers in their error."""
+    match = re.search(
+        r"\b(\d+) tokens\b.{0,110}?\b(?:max_length|max_input_tokens|limit (?:is|of)|budget)[= ](\d+)\b",
+        str(exc),
+    )
+    return bool(match and int(match[1]) > window and int(match[2]) == window)
+
+
+def check_rejections(raw, request):
+    """Require the same rejection on the cold counter and the actual inference path."""
     checks = {}
+    window = getattr(raw.counter, "sequence_limit", raw.counter.limit)
     for name, text in (
         ("empty", {}),
-        ("overlong", {"body": "unrelatedword " * (raw.counter.limit + 1)}),
+        ("overlong", {"body": "unrelatedword " * (window + 1)}),
     ):
-        changed = copy.deepcopy(payload)
+        changed = json.loads(request.payload_json)
         changed["state"]["text"] = text
-        if name == "overlong" and raw.counter(changed) <= raw.counter.limit:
-            raise AssertionError("Overflow fixture is not actually over the model's window")
+        if name == "overlong":
+            try:
+                if hasattr(raw.counter, "audit_lengths"):
+                    (count, longest), = raw.counter.audit_lengths([changed])
+                else:
+                    count = longest = raw.counter(changed)
+            except Exception as exc:
+                if not _publisher_overflow(exc, window):
+                    raise
+            else:
+                if count <= raw.counter.limit and longest <= window:
+                    raise AssertionError("Overflow fixture is not actually over the model's window")
         try:
             raw.evaluate(replace(request, payload_json=canonical_json(changed)))
-        except ValueError as exc:
-            expected = "Empty text" if name == "empty" else "Context overflow"
-            if expected not in str(exc):
+        except Exception as exc:
+            if name == "empty":
+                if not isinstance(exc, ValueError) or not str(exc).startswith("Empty text"):
+                    raise
+            elif not (_publisher_overflow(exc, window)
+                      or isinstance(exc, ValueError) and str(exc).startswith(("Context overflow", "Native context exceeded"))):
                 raise
             checks[f"{name}_rejected"] = True
         else:
             raise AssertionError(f"{name} input reached the model instead of being rejected")
-    return {"complete_30_class_vector": True, **checks}
+    return checks
 
 
 def real_sample(evidence, counts):

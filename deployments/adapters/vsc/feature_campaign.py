@@ -23,8 +23,8 @@ from decisionlift.core.utils.acceptance import reviewed_acceptance
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, write_json
-from decisionlift.features.catalog import SELF_HOSTED
 from decisionlift.platform.vsc.accounting import diagnostic_tail
+from decisionlift.platform.vsc.containers import SELF_HOSTED
 from decisionlift.platform.vsc.experiment_zero import scheduler_state
 from decisionlift.platform.vsc.freeze import check_if_present, runtime_pins
 from decisionlift.platform.vsc.job_graph import SubmissionDeferred, advance

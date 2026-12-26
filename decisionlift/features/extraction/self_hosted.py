@@ -8,7 +8,6 @@ token evidence. Full extraction has a separate switch and reviewed acceptance ma
 from __future__ import annotations
 
 import argparse
-import copy
 import importlib.metadata
 import json
 import os
@@ -26,7 +25,7 @@ from decisionlift.core import registry
 from decisionlift.core.interfaces import Loaded, check_decision_model
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.acceptance import reviewed_acceptance
-from decisionlift.core.utils.config import load_config, load_yaml
+from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.events import append_event
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
@@ -34,6 +33,7 @@ from decisionlift.features import catalog
 from decisionlift.features.catalog import ExactCounter, checkpoint_settings, open_models
 from decisionlift.features.extraction.checkpoints import verify_checkpoint
 from decisionlift.features.questions.provider import response_features, semantic_question
+from decisionlift.features.questions.requests import require_nonempty_text
 from decisionlift.features.questions.templates import TEMPLATE_VERSION
 from decisionlift.features.stores.cache import ResponseCache
 from decisionlift.features.stores.inputs import _read_set, iter_prepared_inputs, prepared_request
@@ -142,6 +142,7 @@ class SelfHostedClient:
         if json.loads(request.settings_json) != self.settings:
             raise ValueError("Request differs from the loaded checkpoint/runtime")
         payload = json.loads(request.payload_json)
+        require_nonempty_text(payload)
         count = self.counter(payload)
         if count > self.counter.limit:
             raise ValueError("Context overflow; no truncation or row removal")
@@ -595,38 +596,9 @@ def run(provider, *, execute=False, full=False, continue_on_error=False, retry_f
 
 
 def _materialize(dataset_id, settings, cache, input_set_id):
-    from decisionlift.core.registry import load_catalog, load_dataset
-    from decisionlift.features.questions.question_bank import load_question_bank
-    from decisionlift.features.stores.features import materialize_cached_block, save_block
+    from decisionlift.features.stores.features import materialize_views
 
-    entry = next(e for e in load_catalog()["datasets"] if e["id"] == dataset_id)
-    dataset = load_dataset(entry, allow_download=False)
-    with closing(
-        sqlite3.connect(
-            paths.dataset_question_path(dataset_id).resolve().as_uri() + "?mode=ro", uri=True
-        )
-    ) as db:
-        _, recipe, _, _ = _read_set(db, input_set_id)
-    if (
-        dataset.source["data_identity"] != recipe["data_identity"]
-        or dataset.metadata.fingerprint != recipe["task_schema_sha256"]
-    ):
-        raise ValueError("Raw data differs from the prepared inputs used for extraction")
-    bank = load_question_bank(paths.decision_inputs_dir(), bank_id=recipe["bank_id"])
-    cfg = load_config("feature_creation")
-    for mode in ("per_column", "joint"):
-        mode_cfg = copy.deepcopy(cfg)
-        mode_cfg["jev"]["representation"] = mode
-        save_block(
-            materialize_cached_block(
-                dataset,
-                mode_cfg,
-                cache,
-                question_bank=bank,
-                question_variant=recipe["question_variant"],
-                provider_settings=settings,
-            )
-        )
+    return materialize_views(dataset_id, settings, cache, input_set_id)
 
 
 def main():

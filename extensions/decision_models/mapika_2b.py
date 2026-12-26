@@ -1,11 +1,15 @@
 """Mapika Decider. The publisher counts shared state once for isolated score levels."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 from ._shared import Candidate, Prepared, module, read, tokenizer
 
 
 class Mapika(Candidate):
+    # The pinned systemone.format_answer rounds the expectation independently.
+    score_decimals = 2
+
     def encoder(self, folder):
         api = module(folder / "source/decider", "decider", "infer")
         schema = module(folder / "source/decider", "decider", "systemone")
@@ -30,4 +34,8 @@ class Mapika(Candidate):
         return lambda request: model.system_one(**request, independent=True, max_state_tokens=32768)
 
 
-MODEL = Mapika.pinned("mapika_2b", 9 * 32768, per_sequence_tokens=32768, independent=True)
+MODEL = replace(
+    Mapika.pinned("mapika_2b", 9 * 32768, per_sequence_tokens=32768, independent=True, probability_decimals=4),
+    probability_policy="mapika-four-decimal-simplex-v1",
+    score_policy="mapika-two-decimal-score-four-decimal-probabilities-v1",
+)

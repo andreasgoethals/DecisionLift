@@ -127,6 +127,11 @@ def test_public_selector_excludes_registration_and_gate_only_rows():
         models=pd.DataFrame({"component": ["candidate", "tested", "partial", "reference"],
                              "kind": ["decision", "decision", "decision", "predictor"]}),
     )
+    for key in ("metric_intervals", "site_per_dataset"):
+        tables[key] = pd.DataFrame({"component": ["candidate", "partial", "reference"]})
+    cleaned, _ = site._measured_tables(tables)
+    for key in ("metric_intervals", "site_per_dataset"):
+        assert list(cleaned[key].component) == ["partial", "reference"]
     public = site.payload(tables, {"candidate": "Unused"})
     assert set(public["labels"]) == {"tested", "partial"}
     assert [row["component"] for row in public["behaviour"]] == ["partial"]

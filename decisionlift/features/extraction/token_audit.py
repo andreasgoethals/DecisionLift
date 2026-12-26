@@ -221,6 +221,8 @@ def audit_provider(
         limit = catalog.checkpoint_settings(provider).get("context_tokens")
         if type(limit) is not int or limit < 1 or counter.limit != limit:
             raise ValueError("Configured context window differs from the pinned tokenizer")
+    if preparation_workers > 1 and "audit_sequence_limit" in counter.identity:
+        raise ValueError("Use sharded audits for counters with per-sequence limits")
     inputs = selected_inputs() if inputs is None else inputs
     recipe = {
         "schema": "jevpfn.exact_tokens.v1",

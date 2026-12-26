@@ -295,7 +295,7 @@ def test_private_feature_handoff_both_views(dataset, cfg, tmp_path, monkeypatch,
     dest = tmp_path / "transfer.zip"
     checksum = pack(plan, source, dest)
     with ZipFile(dest) as archive:
-        assert len(archive.namelist()) == 7
+        assert len(archive.namelist()) == 8
         assert b"response_store" not in archive.read("fixture/joint/manifest.json")
     work = tmp_path / folder
     work.mkdir()
@@ -309,7 +309,8 @@ def test_private_feature_handoff_both_views(dataset, cfg, tmp_path, monkeypatch,
     assert root == paths.jev_cache_path()
     dbfile = root / "fixture.sqlite3"
     with closing(sqlite3.connect(dbfile)) as db:
-        assert db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall() == [("feature_artifacts",)]
+        assert db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall() == [
+            ("feature_artifacts",), ("payload_hashes",)]
     for restored in load_feature_selection(dbfile, pin, artifact_pins=plan["datasets"]["fixture"]):
         original = blocks[restored.manifest["identity"]["representation"]]
         pd.testing.assert_frame_equal(original.values, restored.values)

@@ -19,7 +19,7 @@ import yaml
 
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
-from decisionlift.features.catalog import SELF_HOSTED
+from decisionlift.features.catalog import open_models
 from decisionlift.platform.vsc import runtime_profiles
 from decisionlift.platform.vsc.maintenance import reject_links, require_idle_vsc
 
@@ -38,6 +38,15 @@ PREDICTORS = (
     "contexttab",
     "ag_mm",
 )
+
+
+def campaign_providers():
+    """An installed screening plug-in is not enrolled in the VSC feature campaign."""
+    return tuple(name for name, plugin in open_models().items()
+                 if getattr(plugin, "family", None) != "local_candidate")
+
+
+SELF_HOSTED = campaign_providers()
 RUNTIMES = (*SELF_HOSTED, *PREDICTORS, "e5_tar")
 
 

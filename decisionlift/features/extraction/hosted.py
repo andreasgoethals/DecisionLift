@@ -5,6 +5,7 @@ Execution additionally requires reviewed account/context/budget configuration an
 """
 
 import argparse
+import math
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
@@ -85,7 +86,8 @@ def rate_gate(review, limits):
         for requested, verified in (("requests_per_second", "verified_account_requests_per_second"),
                                     ("input_tokens_per_second", "verified_account_input_tokens_per_second")):
             bound = review.get(verified)
-            if not isinstance(bound, (int, float)) or not 0 < review[requested] <= bound:
+            if (type(bound) not in (int, float) or not math.isfinite(bound)
+                    or type(review[requested]) not in (int, float) or not 0 < review[requested] <= bound):
                 raise ValueError("Requested pace exceeds the verified account limit")
         return RateGate(limits, provider_enforced_tokens=True)
     return RateGate(limits)
@@ -127,7 +129,10 @@ def run(cfg, *, execute=False, full=False, dataset_ids=None, transport_factory=N
             raise ValueError("Prefix validation requires one worker and full extraction disabled")
         if prefix_policy != load_yaml("0/jev_prefix_pilot"):
             raise ValueError("Prefix policy differs from the reviewed bounded configuration")
-        if review["requests_per_second"] > review["verified_account_requests_per_second"]:
+        bound = review["verified_account_requests_per_second"]
+        if (type(bound) not in (int, float) or not math.isfinite(bound)
+                or type(review["requests_per_second"]) not in (int, float)
+                or not 0 < review["requests_per_second"] <= bound):
             raise ValueError("Pilot rate exceeds the verified account limit")
     if full and (
         review.get("full_feature_creation_enabled") is not True

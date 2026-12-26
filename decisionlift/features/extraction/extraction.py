@@ -21,7 +21,12 @@ from decisionlift.core.utils import paths
 from decisionlift.core.utils.events import append_event
 from decisionlift.core.utils.serialization import canonical_json, digest
 from decisionlift.core.utils.timing import TimingJournal
-from decisionlift.features.extraction.spending import committed_for_admission, register_policy
+from decisionlift.features.extraction.spending import (
+    committed_for_admission,
+    prepare_running_balance,
+    register_policy,
+    running_commitment,
+)
 from decisionlift.features.questions.provider import (
     api_preview,
     pinned_jev_model,
@@ -274,6 +279,7 @@ class DatasetExtractor:
         phase="feature_creation",
         policy_revision_manifest=None,
         campaign_available_usd=None,
+        fast_admission=False,
         timings=None,
         log=None,
     ):
@@ -299,6 +305,10 @@ class DatasetExtractor:
         self.policy_sha256 = register_policy(
             cache, limits, revision_manifest=policy_revision_manifest, stage=phase
         )
+        self._commitment = committed_for_admission
+        if fast_admission:
+            prepare_running_balance(cache)
+            self._commitment = running_commitment
 
     def _observe_model(self, source, response):
         model = response.get("model")
@@ -367,7 +377,7 @@ class DatasetExtractor:
                 return status
             if attempts >= self.limits.max_attempts:
                 return "attempt_limit"
-            if committed_for_admission(db) + reservation > self.available_usd + 1e-12:
+            if self._commitment(db) + reservation > self.available_usd + 1e-12:
                 return "budget_stop"
             db.execute(
                 "UPDATE extraction_jobs SET status='sending',attempts=attempts+1,reserved_usd=?,owner_session=?,policy_sha256=? WHERE request_key=?",
@@ -446,6 +456,15 @@ class DatasetExtractor:
                     return "release_unverified"
             self._observe_model("cache_hit", cached)
             response_features(request, cached)
+            # If a process stopped between publishing the verified response and
+            # marking its paid job complete, finish that same job without a call.
+            with self.cache._connect() as db:
+                db.execute(
+                    "UPDATE extraction_jobs SET status='completed',error_type=NULL "
+                    "WHERE request_key=? AND status IN ('received','invalid_response') "
+                    "AND reserved_usd=0 AND raw_response_json=?",
+                    (request.cache_key, canonical_json(cached)),
+                )
             append_event(self.log, "cache_hit", request_key=request.cache_key)
             self.timings.record("cache_reuse", dataset_id=self.cache.dataset_id,
                                 item_keys=[request.cache_key])
@@ -509,6 +528,10 @@ class DatasetExtractor:
                     return self._release_unsent(request, reason)
                 started = time.perf_counter()
                 response = self.client.evaluate(request)
+                if not isinstance(response, dict):
+                    raise ValueError("Expected a JSON object in a paid response")
+                # Reject NaN and infinity inside the ambiguous-dispatch guard.
+                canonical_json(response)
                 seconds = time.perf_counter() - started
             except ReleaseNotDispatched:
                 return self._release_unsent(request, "release_unverified")

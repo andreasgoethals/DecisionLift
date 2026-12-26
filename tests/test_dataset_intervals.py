@@ -51,6 +51,15 @@ def test_constant_resample_is_undefined_and_left_out():
     assert np.isnan(di.weighted_spearman(di.Ranker([1.0, 1.0, 1.0]), di.Ranker([1.0, 2.0, 3.0]), np.ones(3)))
 
 
+def test_geometry_intervals_exclude_undefined_original_fields():
+    for distances in ([0.2], [0.2] * 6):
+        right = {"m": np.asarray(distances)}
+        left = {"e": np.arange(len(distances), dtype=float)}
+        draws = di.a3_field_draws(left, right, 1, resamples=8, seed=3)
+        assert np.isnan(draws["m", "e", "neighbour_overlap"]).all()
+        assert np.isnan(draws["m", "e", "spearman"]).all()
+
+
 def test_geometry_draws_use_distinct_text_pairs_only():
     rng = np.random.default_rng(4)
     n = 12

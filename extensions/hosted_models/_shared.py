@@ -39,9 +39,13 @@ class Route:
     protocol: str = "systemone"
     auth: str = "Authorization"
     uses_deployment: bool = False
+    disable_storage: bool = False
 
     def body(self, request, model=None):
-        return _wire.body(self.protocol, model or self.model, json.loads(request.payload_json))
+        body = _wire.body(self.protocol, model or self.model, json.loads(request.payload_json))
+        if self.disable_storage:
+            body["store"] = False
+        return body
 
     def preview(self, request):
         return {"transport": "hosted_api", "model": self.model, "endpoint": self.endpoint,
@@ -100,10 +104,11 @@ class Pinned(HostedDecisionModel):
         # Reviewed release is already in settings.version. Evidence about an
         # unchanged request can improve without making the provider bill us twice.
         binding = digest([endpoint, deployment])
+        mapping = "v2-no-store" if spec.disable_storage else "v1"
         self.backend = HostedBackend(
             self.name, self._client, _offline, credentials=self.credentials, preview=self._preview,
             decode_response=self._decode, request_body=self._body,
-            api_mapping_version=f"{self.name}-{spec.protocol}-v1-{binding}",
+            api_mapping_version=f"{self.name}-{spec.protocol}-{mapping}-{binding}",
         )
 
     def body_limit(self, max_request_bytes):

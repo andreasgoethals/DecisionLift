@@ -728,7 +728,8 @@ def _validate_scientific(path, body, old_sources, old_checksum, pilots, frozen):
     dataset, provider = design["dataset"], design["provider"]
     prior, old_store, evidence = _admitted_a2_run(old_sources, dataset, provider, design["settings"])
     sample = {int(n): t for n, t in body["sample"].items()}
-    key = (provider, design["settings"], design.get("parity_rule"), design["experiment_code"], design["config"])
+    key = (provider, design["settings"], design.get("parity_rule"), design.get("parity_tolerance", 0.001),
+           design["experiment_code"], design["config"])
     if key not in pilots:
         pilots[key] = _qualifying_pilots(config(), provider, design, old_sources)
     store = path.with_suffix(".sqlite3")

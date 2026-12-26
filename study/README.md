@@ -71,7 +71,7 @@ The study imports `decisionlift.api` and the modules allowed by [the dependency 
 
 For each qualified model, extract both views once. Run A1–A3, then qualify the new Group B arms at B0. Reuse shared B1–B5 controls and the original B4 native systems. Only decision-dependent fits and comparisons need new work. Rebuild the B6 diagnostics and verify predictions, costs, feature blocks and scores before deciding whether to continue. Keep the candidate out of published comparisons until review. Stop between models and report the selection order when interpreting the extended cohort.
 
-Use `python -m study.expansion --progress PATH` to resume from a private JSON log. Each key is an adapter name. Its value has the exact `revision` from the [candidate pins](../extensions/decision_models/_pins.json) and a `completed` list in the order of [STEPS](expansion.py). Record a step only after checking its underlying evidence. The log cannot qualify a model or submit a job.
+Use `python -m study.expansion --progress PATH` to resume from a private JSON log. Each key is an adapter name. Its value has the exact `revision` from the [candidate pins](../extensions/decision_models/_pins.json) and a `completed` list in the order of [STEPS](expansion.py). Record a step only after checking its underlying evidence. If an unstarted release is blocked, record its revision, an empty `completed` list and a nonempty `deferred_reason`. This preserves its priority and explains the omission. Resolve deferrals in a later edition. The log cannot qualify a model or submit a job.
 
 The starting order uses [JevBench capability](https://benchmarkheaven.com/jev-models) as observed on 23 December 2026. Its coverage of the proposed checkpoints is wider than that of the other boards. The point estimate breaks scheduling ties within the leading group. Close scores carry no claim of superiority. Use the [Decision Index](https://huggingface.co/datasets/multimodalart/decision-index-leaderboard) for remaining exact model matches, then list unscored models separately. [Artificial Analysis](https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index) provides context on a smaller panel. Keep these scores separate from DecisionLift results and never use a sibling release as a proxy. All scores refer to published systems. Their serving settings can differ from our pinned adapters.
 
@@ -79,17 +79,40 @@ For a new open-weight edition, pass the same `--cohort` to the paired A2 compari
 
 ### Hosted runs
 
-A hosted run follows the same steps. Confirm the price, grant, data processing terms, output use, exact model and version evidence before a pilot. Keep API activity and cost accounting on the local machine. Use the [service adapters](../extensions/hosted_models/README.md) with the shared guarded client. Record both requests and actual billable tokens, keep a separate ledger for deliberate robustness repeats and stop on version drift, ambiguous charges or exhausted credit. Only verified feature blocks go to the [compute adapter](../deployments/adapters/vsc/hosted_features.py). Public release is a separate review.
+A hosted model answers the same questions on the extraction machine. The compute site receives verified features. Keep the local response stores, receipts, token counts, provider evidence and credentials private. Never pass a key as a command argument. The [adapter guide](../extensions/hosted_models/README.md) explains how to verify the release and configure credentials.
 
-For a private handoff, record `provider`, `model`, `version` and `datasets` in `plan.json`. Each dataset ID maps to the two feature artifact IDs under `joint` and `per_column`. Review these IDs against the feature inventory on the source machine. Keep the approved plan and printed SHA-256 independent of the copy you transfer.
+Use a separate private JSON plan for each pinned release. This example is disabled and illustrates the fields. Replace its dates, bounds, allowance and rates with reviewed values. The expiry date is the first **excluded** day in UTC. Set `expires_on` to `"no_expiry"` only if the provider confirms that the grant never expires. An unknown expiry blocks dispatch. The runner supports a fixed positive input price in USD per million tokens and zero output charge. It cannot bill a tiered tariff or a service with output fees.
 
-```sh
-# On the extraction machine
-python -m deployments.adapters.vsc.hosted_features plan.json release.zip pack data/jev_cache
-# After transferring the archive privately, inside a fresh compute workspace
-python -m deployments.adapters.vsc.hosted_features plan.json release.zip stage "$SHA256" "$NEW_WORKSPACE"
+```json
+{
+  "provider": "subq_snap",
+  "pin": {"release": "1.3", "checked_on": "2026-12-24"},
+  "price_source": "https://docs.subq.ai/using-the-api/release-notes",
+  "price_checked_on": "2026-12-24",
+  "input_usd_per_million": 0.04, "output_usd_per_million": 0,
+  "credit_limit_usd": 1, "expires_on": "2026-12-25",
+  "max_billed_input_tokens": 393216, "max_request_bytes": 33554432,
+  "requests_per_second": 1, "tokens_per_second": 100000, "workers": 1,
+  "terms_and_inputs_reviewed": false, "provider_hard_stop": false
+}
 ```
 
-Set `DECISIONLIFT_STAGING_ROOT` to the same `$NEW_WORKSPACE` when reading the two views. The adapter uses the framework resolver for both shared roots (`DecisionLift/data/jev_cache`) and project roots already named `DecisionLift` (`data/jev_cache`). The archive contains feature values, row and request identifiers and their manifests. It cannot replace the original inputs, usage records or raw answers. Keep it private and retain those originals for audits.
+The default pacing reserves the worst-case token count for each time slot. If the provider enforces a token rate with documented unbilled refusals, a reviewed plan may add `"provider_enforced_tokens": true`. The client still enforces the request rate, shared backoff and full monetary reservations. Choose this before the pilot and verify throttling on a small sample.
 
-`python -m study.expansion --usd-per-million 0.042` estimates an input allowance for one model. The first 16 tokenizers measured 1,698,127 distinct inputs. Pricing another 72,876 presentation trials and 12,000 meaning trials at the original input lengths gives a median of 947.5 million tokens and a high of 1,877,046,047. Adding 10% and rounding up gives 2.1 billion input tokens. This estimate excludes output fees, retries and pilots. The provider may tokenize differently. Check its counter before a run and cap actual spend at the smaller of the authorised amount and remaining grant.
+1. Run `python -m study.hosted_campaign plan.json inspect` offline. Check all input sources, the endpoint, the release proof, the rate limits and which outputs may be reused. Confirm the provider stops at the remaining grant with no paid fallback. Only then change the two review flags and inspect again. Save the printed root and approval digest independently.
+2. Run `python -m study.hosted_campaign plan.json pilot --approval "$APPROVAL"`. This sends the first distinct input of each nonempty dataset. Compare the returned version, answers, token counts and debit with the provider. Keep the pilot receipt digest. This transport check is separate from study acceptance.
+3. After approval, use `extract --approval "$APPROVAL" --pilot-receipt "$PILOT"` with the same command prefix and plan. Existing answers are reused. The `usage` action is offline. It reports attempts, completed requests, input and reported output tokens, missing counters, cost at the reviewed price and unresolved reservations. Compare the estimated charge with the provider statement. Stop on discrepancies. Restore the complete ledger and receipts together after interruption. Rerunning the pilot returns its original receipt. Stop all writers before [reconciling a held request](../decisionlift/features/extraction/recovery.py) against provider evidence. A confirmed charge without a token count remains part of spend and is reported separately as `unmetered_usd`.
+4. For A2, use `replay-pilot` with the same digests and `--dataset ID`. The full `replay` also needs `--acceptance PATH`. Deliberate repeats have separate request identities and share the same grant. Do not start a second workspace against that allowance.
+5. Use `materialize --approval "$APPROVAL"` after all datasets are complete. Review the two artifact IDs per dataset in `transfer.json`. Set `ROOT` to the printed campaign root. Pack only the features. Transfer the reviewed manifest and archive privately and verify their identity against the trusted source digest before staging in a fresh workspace.
+
+```sh
+python -m deployments.adapters.vsc.hosted_features "$ROOT/transfer.json" release.zip pack "$ROOT/stores"
+# On the compute site
+python -m deployments.adapters.vsc.hosted_features transfer.json release.zip stage "$SHA256" "$NEW_WORKSPACE"
+```
+
+Staging checks the two views and their provenance. Study admission and public release each require their own review.
+
+Set `DECISIONLIFT_FEATURE_STORE` to the absolute directory printed by `stage`. Keep the job’s normal working and durable storage settings. The added provider is read from this directory. Other providers still use their original stores. The version 2 archive carries both sets of features, their row and request identifiers, the manifests and one 32-byte semantic hash per distinct request. Group A can verify that the same questions were asked without transferring the text. Group B reads the pinned blocks. Register the same release and exact feature selectors in a separate study cohort before either evaluation. Run A2 presentation trials on the extraction machine. Their input signatures cover the exact request sent to the provider. The separate meaning-reversal check requires the native tokenizer and the original replay evidence. Leave that cell unmeasured for a hosted release without those records. Keep both the archive and local originals private.
+
+`python -m study.expansion --usd-per-million 0.042` estimates an input allowance for one model. The first 16 tokenizers measured 1,698,127 distinct inputs. Pricing another 72,876 presentation trials and 12,000 meaning trials at the original input lengths gives a median of 947.5 million tokens and a high of 1,877,046,047. Adding 10% and rounding up gives 2.1 billion input tokens. This estimate excludes output fees, retries and pilots. This is a planning allowance for a single pass. A model that evaluates several sequences for the same question can use substantially more. Check its counter before a run and cap actual spend at the smaller of the authorised amount and remaining grant.

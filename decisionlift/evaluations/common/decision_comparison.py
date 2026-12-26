@@ -6,7 +6,6 @@ Metrics use all aligned inputs; only illustrative scatter points are subsampled.
 
 from __future__ import annotations
 
-import json
 import sqlite3
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import closing, nullcontext
@@ -26,6 +25,7 @@ from decisionlift.features.questions.provider import probability_decimals
 from decisionlift.features.stores.features import FeatureBlock, load_block
 from decisionlift.features.stores.portable_features import (
     notebook_inventory,
+    source_payload_hashes,
     verified_payload_hashes,
 )
 
@@ -62,29 +62,8 @@ def payload_hashes(path: Path, block: FeatureBlock) -> dict[str, str]:
     Provider settings deliberately differ, but the actual semantic payload must match.
     Reading stored payloads also detects provider-specific shortening of a source row.
     """
-    identity = block.manifest["identity"]
-    keys = block.requests.request_key.dropna().unique().tolist()
-    result = {}
     with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)) as db:
-        for offset in range(0, len(keys), 400):
-            batch = keys[offset : offset + 400]
-            query = (
-                "SELECT request_key,payload_json,settings_json FROM responses "
-                "WHERE kind='verified_response' AND request_key IN ("
-                + ",".join("?" for _ in batch)
-                + ")"
-            )
-            for key, payload_json, settings_json in db.execute(query, batch):
-                payload, settings = json.loads(payload_json), json.loads(settings_json)
-                if digest({"payload": payload, "settings": settings}) != key:
-                    raise ValueError("Stored request checksum mismatch")
-                for name in ("provider", "model", "version"):
-                    if settings.get(name, "jev" if name == "provider" else None) != identity[name]:
-                        raise ValueError("Feature artifact and cached provider settings differ")
-                result[key] = digest(payload)
-    if set(result) != set(keys):
-        raise ValueError("Feature artifact is missing its source responses")
-    return result
+        return source_payload_hashes(db, block)
 
 
 def normalize_group(block: FeatureBlock, group: str, hashes: dict[str, str]) -> GroupFeatures:

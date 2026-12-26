@@ -477,6 +477,7 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
         decision_artifact_pins,
         decision_selector,
     )
+    from decisionlift.features.stores.portable_features import feature_source
 
     selectors, additions, checksums = {}, [], {}
     for provider in providers:
@@ -495,8 +496,8 @@ def run_arm(arm, *, allow_model_runs=False, profile=False, outer_fold=None, coho
                 for mode in modes
                 for block in _cached(
                     ("decision", provider, entry["id"], digest(selector), digest(pins), mode),
-                    lambda mode=mode, selector=selector, pins=pins: load_feature_selection(
-                        paths.dataset_cache_path(entry["id"]), selector, (mode,), artifact_pins=pins,
+                    lambda mode=mode, selector=selector, pins=pins, provider=provider: load_feature_selection(
+                        feature_source(entry["id"], provider), selector, (mode,), artifact_pins=pins,
                     ),
                 )
             ]

@@ -11,8 +11,8 @@ from pathlib import Path
 
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
-from decisionlift.features.catalog import SELF_HOSTED
 from decisionlift.features.extraction.token_audit import selected_inputs
+from decisionlift.platform.vsc.containers import SELF_HOSTED
 
 PROVIDERS = SELF_HOSTED
 

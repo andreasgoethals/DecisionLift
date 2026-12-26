@@ -34,7 +34,7 @@ from decisionlift.core.interfaces import (
 )
 from decisionlift.core.metadata import LoadedDataset, TaskMetadata
 from decisionlift.core.platform import Platform, check_platform
-from decisionlift.core.registry import decision_routes, discover, include, select
+from decisionlift.core.registry import decision_routes, discover, hosted_release, include, select
 from decisionlift.core.spec import EvaluationSpec, Selection
 from decisionlift.core.utils import paths, structure
 from decisionlift.core.utils.files import atomic_output
@@ -86,6 +86,9 @@ digest = _late("decisionlift.core.utils.serialization", "digest")
 file_sha256 = _late("decisionlift.core.utils.serialization", "file_sha256")
 text_value = _late("decisionlift.core.utils.serialization", "text_value")
 write_json = _late("decisionlift.core.utils.serialization", "write_json")
+timing_journal = _late("decisionlift.core.utils.timing", "TimingJournal")
+hosted_usage = _late("decisionlift.features.extraction.hosted_usage", "read_usage")
+materialize_views = _late("decisionlift.features.stores.features", "materialize_views")
 weight_inventory = _late("decisionlift.features.weights", "weight_inventory")
 verify_weights = _late("decisionlift.features.weights", "verify_weights")
 
@@ -185,6 +188,7 @@ __all__ = [
     "ReexecutableEvaluation", "ReexecutionUnavailable", "Resources", "ScoreRecord",
     "Platform", "atomic_output", "check_platform", "check_decision_model", "collect", "decision_routes", "discover", "load_features", "native_response",
     "feature_inventory", "include", "multabench_dataset", "partition_index", "plan", "publish_evidence", "released_dataset", "released_features", "select", "verify", "verify_weights", "weight_inventory",
+    "hosted_release", "hosted_usage", "materialize_views", "timing_journal",
     # Study-facing utilities.
     "analysis_entries", "canonical_json", "dataset", "digest", "evidence_path", "file_lock", "file_sha256", "identity_view", "load_catalog",
     "load_config", "load_dataset", "load_yaml", "observed_log_losses", "shared_splits", "paths", "reviewed_acceptance", "run_identity",
