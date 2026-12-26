@@ -93,6 +93,15 @@ def test_pilot_reuse_accounting_and_transfer(local, tmp_path, monkeypatch):
             assert usage["input_tokens"] == len(api.calls) * 50
             assert usage["spent_usd"] == pytest.approx(usage["input_tokens"] / 1e6)
             assert usage["held_usd"] == usage["unresolved"] == usage["missing_output_counts"] == 0
+        from decisionlift.features.extraction.recovery import ledger_path
+
+        path = c.store(local[0])
+        assert ledger_path(path.stem, [c.model.name, c.root.name, "stores"]) == path.resolve()
+        with pytest.raises(ValueError):
+            ledger_path(path.stem, [c.model.name, c.root.name, "../stores"])
+        assert c.report()["observed_releases"] == [
+            dict(model="subq-snap-1.3", version=None, replies=len(api.calls))
+        ]
         assert c.execute("pilot", approval=approval, http=api)["pilot_receipt"] == receipt
         assert len(api.calls) == summary["distinct_inputs"]
         with closing(sqlite3.connect(c.store(local[0]))) as db:

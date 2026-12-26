@@ -129,6 +129,7 @@ def study_version_names(study) -> tuple[str, ...]:
 
 
 def _fold_metrics(batch):
+    from decisionlift.evaluations.common.predictions import verified_folds
     from decisionlift.evaluations.common.records import fold_contents
 
     phase, recipes, metrics, *_ = batch
@@ -136,9 +137,11 @@ def _fold_metrics(batch):
     for recipe in recipes:
         if type(recipe["outer_fold"]) is not int or recipe["outer_fold"] not in range(5):
             raise ValueError("Stored outer fold is outside the registered five-fold protocol")
-        records = fold_contents(recipe, phase)
+    for recipe, records in verified_folds(recipes, phase):
         if records is None:
-            continue
+            records = fold_contents(recipe, phase)  # legacy file-backed folds
+            if records is None:
+                continue
         for _, record, _ in records:
             if record["metadata"]["prediction_role"] != "outer_test":
                 continue

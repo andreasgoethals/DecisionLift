@@ -81,7 +81,17 @@ def test_complete_replay_and_transfer(tmp_path, task):
     with threadpool_limits(limits=1):
         results = replay_dataset(panel, IDS[0], tmp_path)
     study.validate(panel, IDS[0], results)
+    prior = {k: v.loc[~v.strategy.isin(["ridge_rank", "coverage"])].copy() for k, v in results.items()}
+    with threadpool_limits(limits=1):
+        extended = replay_dataset(panel, IDS[0], tmp_path, prior=prior)
+    study.validate(panel, IDS[0], extended)
+    for k in results:
+        pd.testing.assert_frame_equal(
+            results[k].sort_values(list(results[k])).reset_index(drop=True),
+            extended[k].sort_values(list(extended[k])).reset_index(drop=True),
+        )
     curves = results["budget_folds"]
+    assert {"coverage", "ridge_rank"} <= set(curves.strategy)
     assert curves.query("budget == 0").augmented_rows.eq(2).all()
     assert curves.query("budget == 100").score.eq(1).all()
     assert curves.query("strategy == 'random'").draws.eq(100).all()
@@ -100,6 +110,9 @@ def test_complete_replay_and_transfer(tmp_path, task):
     with pytest.raises(ValueError, match="Incomplete paired"):
         predictor_table({"budget_folds": curves.drop(index=missing)})
     s = tables["budget_summary"]
+    assert np.allclose(s.new_gain + s.cache_gain, s.gain)
+    assert np.allclose(s.query("strategy == 'coverage'").over_coverage, 0)
+    assert np.allclose(s.query("budget == 100").new_gain_retained, 1)
     assert s.query("strategy == 'random'").over_random.eq(0.).all()
     assert np.allclose(s.query("budget == 100").gain_retained, 1.)
     with pytest.raises(ValueError, match="incomplete budget grid"):
@@ -112,6 +125,37 @@ def test_complete_replay_and_transfer(tmp_path, task):
     wrong = Panel(panel.datasets, panel.models, panel.providers, panel.endpoints, "other")
     with pytest.raises(ValueError, match="stale"):
         open_arrays(tmp_path, wrong, IDS[0])
+
+
+def test_fully_cached_dataset_contributes_scores_without_inventing_rankings(tmp_path):
+    panel, parts = _example("regression")
+    for record in parts[IDS[0]]:
+        record.training_keys = np.arange(40)
+    for dataset in IDS:
+        np.savez(tmp_path / f"{dataset}.npz", **prepare_arrays(panel, dataset, parts[dataset]))
+    with threadpool_limits(limits=1):
+        tables = replay_dataset(panel, IDS[0], tmp_path)
+    study.validate(panel, IDS[0], tables)
+    assert tables["ranking_folds"].empty
+    data = summarise(tables["budget_folds"], tables["ranking_folds"])
+    assert data["dataset_quintiles"].empty
+    assert data["budget_summary"].new_gain.eq(0).all()
+    assert data["budget_summary"].new_saving.eq(0).all()
+
+
+def test_rank_control_removes_offsets_and_ignores_free_rows():
+    from study.acquisition_policies import allocation_controls
+
+    scores = np.array([-100., -3., -2., -2.])
+    free = np.array([True, False, False, False])
+    controls = allocation_controls(scores, free)
+    assert np.array_equal(controls["coverage"], np.ones(4))
+    assert np.allclose(controls["ridge_rank"], [0, 1 / 3, 5 / 6, 5 / 6])
+    shifted = allocation_controls(scores + 500., free)
+    assert np.array_equal(controls["ridge_rank"], shifted["ridge_rank"])
+    assert not allocation_controls(scores, np.ones(4, bool))["ridge_rank"].any()
+    assert study._protocol("transfer")["version"] == study._protocol("rows")["version"] == 1
+    assert study._protocol("rows_v2")["version"] == study._protocol("shard")["version"] == 2
 
 
 def test_replay_sensitivity_keeps_extremes_and_pairs_costs():
@@ -180,6 +224,19 @@ def test_target_outcomes_cannot_change_row_priority_or_purchases(tmp_path, monke
     for (x, bought), (y, again) in zip(before, orders, strict=True):
         np.testing.assert_array_equal(x, y)
         np.testing.assert_array_equal(bought, again)
+
+
+def test_replay_rejects_different_requests_across_predictors():
+    panel, parts = _example("regression")
+    endpoints = dict(panel.endpoints)
+    endpoints.update({(d, "second", *k): v for (d, _, *k), v in panel.endpoints.items()})
+    multiple = Panel(panel.datasets, ("linear", "second"), panel.providers, endpoints, panel.b1_hash)
+    original = parts[IDS[0]][0]
+    for key in ("keys", "training_keys"):
+        other = SimpleNamespace(**{**vars(original), "predictor": "second"})
+        setattr(other, key, getattr(original, key) + 1)
+        with pytest.raises(ValueError, match="inconsistent requests"):
+            prepare_arrays(multiple, IDS[0], [original, other])
 
 
 def test_mismatched_folds_rejected():

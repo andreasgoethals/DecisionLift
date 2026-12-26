@@ -155,6 +155,8 @@ def dataset_checks(cfg: dict, *, review_overlap=False) -> list[dict]:
 
 
 def _validate_artifacts(cfg: dict, report: dict) -> None:
+    from decisionlift.features.stores.portable_features import artifact_source
+
     catalog = {entry["id"]: entry for entry in selected_entries(load_catalog(), cfg)}
     for reference in cfg.get("feature_artifacts", []):
         item = {"reference": reference, "status": "failed"}
@@ -164,7 +166,7 @@ def _validate_artifacts(cfg: dict, report: dict) -> None:
             dataset_id = reference["dataset_id"]
             if dataset_id not in catalog:
                 raise ValueError("Feature artifact dataset is excluded or unknown")
-            block = load_block(paths.dataset_cache_path(dataset_id), reference["artifact_id"])
+            block = load_block(artifact_source(dataset_id, reference["artifact_id"]), reference["artifact_id"])
             dataset = load_dataset(catalog[dataset_id], allow_download=False)
             identity = block.manifest["identity"]
             if (
@@ -277,6 +279,7 @@ def decision_feature_checks(cfg):
         decision_selector,
     )
     from decisionlift.features.stores.features import feature_view
+    from decisionlift.features.stores.portable_features import feature_source
 
     results = []
     for entry in selected_entries(load_catalog(), cfg):
@@ -289,7 +292,7 @@ def decision_feature_checks(cfg):
             try:
                 selector = decision_selector(cfg, provider, entry["id"])
                 pins = decision_artifact_pins(cfg, entry["id"], provider)
-                blocks = load_feature_selection(paths.dataset_cache_path(entry["id"]), selector, artifact_pins=pins)
+                blocks = load_feature_selection(feature_source(entry["id"], provider), selector, artifact_pins=pins)
                 for feature_set in ("non_text_plus_per_column", "non_text_plus_joint", "non_text_plus_both"):
                     assemble_feature_set(dataset, blocks, feature_set, selector=selector)
                 ids, checksums = {}, {}

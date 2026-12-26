@@ -8,11 +8,30 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pandas as pd
 import pyarrow.parquet as pq
 import pytest
 
 from decisionlift import suites
-from decisionlift.results import artifacts, compact, distribution, fetch, hub_layout, store
+from decisionlift.results import (
+    artifacts,
+    compact,
+    distribution,
+    fetch,
+    hub_layout,
+    hub_tables,
+    store,
+)
+
+
+def test_upstream_seconds_conversion_preserves_missing_times():
+    frame = pd.DataFrame({"timestamp": pd.to_datetime(["2000-01-01", None])})
+    ref = dict(rows=2, study_dtypes=["object"], seconds_as_nanoseconds=["timestamp"])
+    expected = pd.DataFrame({"timestamp": pd.Series(["1970-01-01 00:00:00.946684800", None], dtype=object)})
+    ref["study_frame_sha256"] = hub_tables.frame_fingerprint(expected)
+    restored = hub_tables._restore(frame, ref)
+    assert pd.Timestamp(restored.timestamp[0]).value == 946684800
+    assert pd.isna(restored.timestamp[1])
 
 
 @pytest.fixture

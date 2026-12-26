@@ -31,7 +31,8 @@ def _restore(frame, ref):
         if name in ref.get("seconds_as_nanoseconds", ()):
             # The original release represented seconds as nanoseconds. Retain the
             # original strings because the models saw those values in this study.
-            values = pd.to_datetime(values.astype("datetime64[ns]").astype("int64") // 10**9, unit="ns")
+            seconds = values.astype("datetime64[ns]").astype("int64") // 10**9
+            values = pd.to_datetime(seconds, unit="ns").where(values.notna())
         if pd.api.types.is_datetime64_any_dtype(values) and dtype == "object":
             values = values.astype(str).where(values.notna(), float("nan"))
         frame[name] = values.astype(dtype)

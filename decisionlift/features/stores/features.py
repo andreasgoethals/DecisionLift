@@ -83,6 +83,12 @@ def block_identity(
     return identity
 
 
+def _build_event(path, event, **fields):
+    # Detached transfers have their own receipts and do not belong in study logs.
+    if path is not None:
+        append_event(path, event, **fields)
+
+
 def materialize_cached_block(
     dataset,
     cfg: dict,
@@ -117,9 +123,9 @@ def materialize_cached_block(
             }
         )
     artifact_id = digest(identity)
-    event_log = paths.logs_dir(phase) / "builds" / f"{artifact_id}.log"
+    event_log = None if phase is None else paths.logs_dir(phase) / "builds" / f"{artifact_id}.log"
     started = time.perf_counter()
-    append_event(
+    _build_event(
         event_log,
         "materialization_started",
         dataset_id=identity["dataset_id"],
@@ -138,14 +144,14 @@ def materialize_cached_block(
             provider_settings,
         )
     except Exception as exc:
-        append_event(
+        _build_event(
             event_log,
             "materialization_failed",
             error_type=type(exc).__name__,
             seconds=time.perf_counter() - started,
         )
         raise
-    append_event(
+    _build_event(
         event_log,
         "materialization_complete",
         rows=len(block.values),
@@ -243,7 +249,7 @@ def _materialize_cached_block(
             )
         records.append(record)
         if (position + 1) % 10000 == 0:
-            append_event(
+            _build_event(
                 event_log, "progress", completed_rows=position + 1, total_rows=len(features)
             )
     values = pd.DataFrame(records)
@@ -265,7 +271,7 @@ def _materialize_cached_block(
     return FeatureBlock(values, pd.DataFrame(references), manifest)
 
 
-def materialize_views(dataset_id, settings, cache, input_set_id, *, destination=None):
+def materialize_views(dataset_id, settings, cache, input_set_id, *, destination=None, record_manifest=True):
     """Build both views from one verified response store and return their handoff IDs."""
     import copy
 
@@ -296,8 +302,11 @@ def materialize_views(dataset_id, settings, cache, input_set_id, *, destination=
         block = materialize_cached_block(
             dataset, mode_cfg, cache, question_bank=bank,
             question_variant=recipe["question_variant"], provider_settings=settings,
+            phase="feature_creation" if record_manifest else None,
         )
-        _, views[mode] = _persist_block(block, destination, phase="feature_creation")
+        # Detached campaigns own their discovery receipt. Always persist the
+        # portable manifest inside the same transaction as the Parquet bytes.
+        _, views[mode] = _persist_block(block, destination, phase="feature_creation" if record_manifest else None)
     return views
 
 
@@ -404,6 +413,8 @@ def _persist_block(block: FeatureBlock, directory: Path | None, *, phase) -> tup
 
 
 def _record_saved_block(folder, manifest, *, reused, phase="feature_creation"):
+    if phase is None:
+        return
     artifact_id = manifest["artifact_id"]
     identity = manifest["identity"]
     # The embedded manifest is portable; DATA retains only a compact discovery index.

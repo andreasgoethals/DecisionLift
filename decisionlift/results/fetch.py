@@ -24,6 +24,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from decisionlift.results import prediction_index
+
 
 def hub_snapshot(repo: str, revision: str | None, patterns: list[str], target: Path, *, api=None, downloads=None,
                  reviews=None) -> Path:
@@ -85,6 +87,7 @@ def _prediction_refs(record):
             yield key, checksum
 
 
+@prediction_index.session()
 def _check_predictions(folder, references):
     from decisionlift.results import artifacts
 
@@ -433,6 +436,7 @@ def _install_locked(bundle, suite, root, force, members):
     return len(files)
 
 
+@prediction_index.session()
 def _stage_record_artifacts(base, bundle, records):
     """Build fresh label-free cells. Private stores and stray working files stay on the host."""
     from decisionlift.results import ScoreRecord, packed_predictions
@@ -440,6 +444,7 @@ def _stage_record_artifacts(base, bundle, records):
 
     source = base / files.BUNDLE_ARTIFACTS / "predictions"
     published = bundle / files.BUNDLE_ARTIFACTS / "predictions"
+    pending, size = [], 0
     for record_path in records:
         record = ScoreRecord.read(record_path)
         for key, expected in record.provenance.artifact_checksums.items():
@@ -461,11 +466,18 @@ def _stage_record_artifacts(base, bundle, records):
             if files.sha256_bytes(data) != expected:
                 raise ValueError(f"{key}: prediction checksum differs from its record")
             # Recheck the label-free schema and identity before copying any incoming bytes.
-            _, metadata = files.read_predictions(path)
+            _, metadata = files._decode_predictions(path, data)
             if (metadata["evaluation"], metadata["component"], metadata["dataset"]) != (
                     record.evaluation, record.component.name, record.dataset.name):
                 raise ValueError(f"{key}: prediction identity differs from its record")
-            packed_predictions.put(files.relative_member(published, key), data)
+            target = files.relative_member(published, key)
+            if pending and (target.parents[2] != pending[0][0].parents[2]
+                            or len(pending) >= 64 or size + len(data) > 16 << 20):
+                packed_predictions.put_many(pending)
+                pending, size = [], 0
+            pending.append((target, data))
+            size += len(data)
+    packed_predictions.put_many(pending)
 
 
 def stage(suite: str, root: Path, out: Path, *, artifacts: bool = False, responses: bool = False,

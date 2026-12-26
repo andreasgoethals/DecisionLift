@@ -146,13 +146,21 @@ def _dataset_files(folder: Path, expected: str, suite, private_assets=False, sel
     return {path_map.get(k, k): v for k, v in data.items()}
 
 
-def public_links(suite):
+def public_links(suite, *, verified=None):
     """Only public links belong on a board built from a private archive."""
     from decisionlift.results import distribution
 
     sources = distribution.register(suite)
     ids = sorted({entry["multabench"]["repo"] for entry in sources.values() if entry.get("multabench")})
-    return {"repository": (suite.hub or {}).get("repository"), "upstream_datasets": ids}
+    links = {"repository": (suite.hub or {}).get("repository"), "upstream_datasets": ids}
+    reviews = (verified or {}).get("source_reviews")
+    if reviews:
+        # Only the public fields of the revision-checked source catalogue.
+        links["source_reviews"] = {
+            dataset: {key: row[key] for key in ("terms", "finding", "scope", "checked")}
+            for dataset, row in reviews.items() if dataset in suite.datasets
+        }
+    return links
 
 
 def _public_destination(api, dataset, suite):
@@ -204,7 +212,7 @@ def publish(suite, *, api, build_site, dataset_parent, space_parent, public=Fals
         # A public Space may display aggregate metrics from a private release.
         # Build from an allowlist so the browser receives no private identifiers or file URLs.
         if public_space and not public:
-            source = public_links(suite)
+            source = public_links(suite, verified=source)
         build_site(summaries.load(suite.name, root), root / "site", hub=source)
         page = {name: (root / "site" / name).read_bytes() for name in ("README.md", "index.html")}
         _check(api.repo_info(dataset.id, repo_type="dataset"), revision, public=public)

@@ -46,6 +46,16 @@ def _study(tmp_path):
     return source, target, originals
 
 
+def test_sealed_pair_reopens_under_an_arbitrary_staging_name(tmp_path):
+    source, target, originals = _study(tmp_path)
+    staged = tmp_path / "independent-check"
+    seal_predictions.stage(source, staged, "B5", "toy")
+    for path, data in originals.items():
+        member = staged / path.relative_to(target)
+        assert artifacts.prediction_bytes(member) == data
+        assert artifacts.prediction_files(member.parents[2]) == [member]
+
+
 @pytest.mark.parametrize("legacy", [False, True])
 def test_seal_roundtrip(tmp_path, legacy):
     source, target, originals = _study(tmp_path)

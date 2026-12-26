@@ -1,6 +1,7 @@
 """Private B6 replay inputs. Rows stay in disposable scratch, never in the export."""
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -88,6 +89,7 @@ def prepare_arrays(panel, dataset_id, parts):
     # Every provider yields one request layout per fold/view, reused by all predictors.
     # AcquisitionInputs constructs these outside its predictor loop.
     priced = {}
+    layouts = {}
     task = panel.datasets[dataset_id]
 
     def shared(key, value):
@@ -123,6 +125,12 @@ def prepare_arrays(panel, dataset_id, parts):
         arrays[f"arm_{name}_{j}"] = p.augmented
         # Identical requests across predictors. Share a plan across providers
         # only when equivalence classes and warm-cache costs actually agree.
+        # A predictor may change scores, never the requests bought by a row.
+        # Keep small fingerprints instead of retaining every provider's arrays.
+        layout = tuple((a.shape, a.dtype.str, hashlib.sha256(np.ascontiguousarray(a)).digest())
+                       for a in (p.keys, p.training_keys))
+        if layouts.setdefault((view, f, j), layout) != layout:
+            raise ValueError(f"{dataset_id}: inconsistent requests across predictors")
         if m == 0:
             keys, cost = _requests(p.keys, p.training_keys)
             key = (view, f, cost, keys.shape, keys.tobytes())

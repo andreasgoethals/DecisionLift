@@ -8,7 +8,10 @@ from study.expansion import STEPS, RequestBudget, next_step, queue
 def test_one_complete_release_before_the_next():
     first, second, *_ = queue().items()
     name, pin = first
-    assert len(queue()) == 17
+    assert len(queue()) == 16
+    assert "torchcast_31b" not in queue()
+    assert list(queue())[:5] == ["starlord_27b", "strands_decider_31b", "karpo_31b",
+                                 "knowline_gen2", "bison_1"]
     assert next_step({}) == (*first, "qualification")
     steps = list(STEPS)
     entry = {"revision": pin, "completed": steps[:2]}

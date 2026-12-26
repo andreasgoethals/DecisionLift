@@ -100,6 +100,11 @@ def _feature_job(submit_line: str) -> tuple[str | None, str | None]:
     except ValueError:
         return None, None
     for i, token in enumerate(tokens):
+        if (token.endswith("/run.sh") and i + 6 < len(tokens) and tokens[i + 4] == "features"
+                and tokens[i + 6].endswith("/review.json")):
+            model = tokens[i + 6].rsplit("/", 2)[-2]
+            if re.fullmatch(r"[a-z0-9_]+", model):
+                return model, tokens[i + 5]
         if token.rsplit("/", 1)[-1] == "feature_creation.slurm" and i + 1 < len(tokens):
             return tokens[i + 1], (tokens[i + 4] or None) if i + 4 < len(tokens) else None
     return None, None
@@ -192,7 +197,7 @@ def collect(since: str, clusters=("mindwell", "wice")) -> list[dict]:
         end = stop.isoformat() if stop <= today else "now"
         for cluster in clusters:
             text = subprocess.check_output(
-                ["sacct", f"--clusters={cluster}", "--allocations", "--noheader", "--parsable2",
+                ["sacct", f"--clusters={cluster}", "--duplicates", "--allocations", "--noheader", "--parsable2",
                  f"--starttime={first}", f"--endtime={end}", "--format=" + ",".join(FIELDS)],
                 text=True, timeout=300,
             )

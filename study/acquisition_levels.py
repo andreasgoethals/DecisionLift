@@ -44,7 +44,7 @@ def _field_profiles(multiple):
             text = features[name].map(text_value).dropna().astype(str)
             rows.append({
                 "dataset_id": key, "text_column": j, "column_name": name,
-                "log10_median_text_chars": np.log10(max(1, text.str.len().median())),
+                "log10_median_text_chars": np.log10(max(1, text.str.len().median())) if len(text) else 0.0,
                 "missing_text_share": 1 - len(text) / len(features),
                 "repeated_text_share": text.duplicated(keep=False).mean() if len(text) else 0,
             })

@@ -12,6 +12,15 @@ from decisionlift.core.utils import paths
 from decisionlift.platform.vsc import fresh_start, maintenance
 
 
+@pytest.mark.parametrize("kind", [
+    "predictions", "outputs", "response_bias", "robustness", "meaning_swap", "geometry",
+    "row_benefit", "complementarity",
+])
+def test_cleanup_preserves_scientific_evidence(kind):
+    for name in ("run.zip", "MANIFEST.json", "rows.parquet"):
+        assert maintenance.protected_output(Path("study/results") / kind / "nested" / name)
+
+
 def test_cross_tier_retained_archive_protects_named_evidence(isolated_output, monkeypatch):
     monkeypatch.setattr(fresh_start, "require_idle_vsc", lambda: None)
     archive = paths.outputs_dir().parent / "archived_output_JEVPFN"

@@ -10,7 +10,7 @@ from pathlib import Path
 # Capability scores on the JevBench text board, 23 December 2026. No averaging
 # over incompatible benchmarks. See study/README.md for omissions and ties.
 CAPABILITY = {
-    "starlord_27b": 91.3, "strands_decider_31b": 90.4, "torchcast_31b": 89.5,
+    "starlord_27b": 91.3, "strands_decider_31b": 90.4,
     "karpo_31b": 87.2, "knowline_gen2": 87.0, "bison_1": 85.5, "t_decision_27b": 85.1,
     "nemotron_decision_8b": 79.8, "metadecision_rain": 78.9, "clef_2": 73.9,
     "decision2_vega": 71.3, "open_jev_27b": 68.0, "mapika_2b": 44.6,
@@ -23,11 +23,15 @@ STEPS = ("qualification", "features", "A1", "A2", "A3", "B0", "B1", "B2", "B3", 
 PINS = Path(__file__).resolve().parents[1] / "extensions/decision_models/_pins.json"
 
 
+# Retain the audited checkpoint and native implementation for reproducibility.
+EXCLUDED = {"torchcast_31b": "The unshortened panel exceeds the 16,384-token window."}
+
+
 def queue():
     pins = json.loads(PINS.read_bytes())
     order = [*sorted(CAPABILITY, key=CAPABILITY.get, reverse=True),
              *sorted(SECONDARY, key=SECONDARY.get, reverse=True), *UNSCORED]
-    if set(order) != set(pins) or len(order) != len(pins):
+    if set(order) != set(pins).difference(EXCLUDED) or len(order) + len(EXCLUDED) != len(pins):
         raise ValueError("Review the candidate list against the pinned releases")
     return {name: pins[name]["revision"] for name in order}
 

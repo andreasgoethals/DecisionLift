@@ -87,7 +87,11 @@ def evidence_names(root):
         conventional = path.name.startswith("accepted_") or "accepted" in path.relative_to(root).parts
         if not conventional and b'"evidence"' not in raw and b"\\u" not in raw:
             continue
-        receipt = json.loads(raw)
+        try:
+            receipt = json.loads(raw)
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            # Unknown references may protect other files. Cleanup must fail closed.
+            raise ValueError(f"Cannot verify evidence in {path}") from exc
         if not isinstance(receipt, dict) or not isinstance(receipt.get("evidence"), list):
             continue
         for item in receipt["evidence"]:
@@ -116,5 +120,9 @@ def protected_output(relative, evidence=()):
         return True
     # Current and archived releases are evidence. In particular older B5 editions
     # cannot be recreated from the currently accepted regression folds.
-    reusable = {"tar", "tar_pca", "supervised_probe", "pca", "token_audit", "hosted_ledgers", "group_b"}
+    reusable = {
+        "tar", "tar_pca", "supervised_probe", "pca", "token_audit", "hosted_ledgers", "group_b",
+        "predictions", "evaluation", "outputs", "response_bias", "robustness", "meaning_swap",
+        "geometry", "row_benefit", "complementarity", "robustness_archive_audit", "group_a",
+    }
     return any(a == "results" and b in reusable for a, b in zip(parts, parts[1:]))

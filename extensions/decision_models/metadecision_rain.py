@@ -9,6 +9,11 @@ from weakref import finalize
 
 from ._shared import Candidate, Prepared, module, read, tokenizer
 
+# The checkpoint supports longer sequences than its published server preset.
+# Keep the three-token readout reserve in both the CPU planner and the engine.
+_WINDOW = 32768
+_PROMPT = _WINDOW - 3
+
 
 def _service(folder, name):
     return module(folder / "service", "_dl_metadecision", name)
@@ -21,6 +26,9 @@ def _config(folder):
     core.apply_budget_tier(config)
     config["routing"]["mode"] = "fast_only"
     config["usage"]["basis"] = "each_once"
+    config["limits"].update(max_prompt_tokens=_PROMPT, physical_max_prompt_tokens=_PROMPT)
+    config["model"]["vllm_max_model_len"] = _WINDOW
+    config["model"]["vllm_options"]["max_model_len"] = _WINDOW
     return config
 
 
@@ -41,7 +49,14 @@ class _Session:
     def __call__(self, request):
         if not self.close.alive:
             raise RuntimeError("MetaDecision session is closed")
-        return self.service.answer(request)
+        response = self.service.answer(request)
+        details = response["usage"]["questions"]
+        if set(details) != set(request["questions"]) or any(
+            detail.get(flag) for detail in details.values()
+            for flag in ("fast_oom_retry", "physical_truncated", "truncated", "character_precompressed")
+        ):
+            raise ValueError("MetaDecision did not use the full planned input")
+        return response
 
 
 class MetaDecision(Candidate):
@@ -81,4 +96,5 @@ class MetaDecision(Candidate):
         return session
 
 
-MODEL = MetaDecision.pinned("metadecision_rain", 6653, routing="fast_only", usage_basis="each_once")
+MODEL = MetaDecision.pinned("metadecision_rain", _PROMPT, routing="fast_only",
+                            usage_basis="each_once", context_window=_WINDOW)

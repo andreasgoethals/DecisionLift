@@ -8,7 +8,7 @@ from contextlib import closing
 from .spending import policy_settings, verified_recoveries
 
 
-def read_usage(path, dataset_id, limits):
+def read_usage(path, dataset_id, limits, *, releases=None):
     """Report one local campaign ledger. No requests, cache writes or disclosure of raw answers."""
     result = dict(completed=0, attempts=0, input_tokens=0, output_tokens=0,
                   missing_output_counts=0, unmetered_usd=0.0, spent_usd=0.0, held_usd=0.0, unresolved=0)
@@ -37,6 +37,18 @@ def read_usage(path, dataset_id, limits):
                 cost = approval["input_tokens"] * limits.input_price_per_million / 1e6
                 if not math.isclose(cost, charge, abs_tol=1e-10):
                     raise ValueError("Reviewed token cost disagrees with the campaign price")
+        if releases is not None:
+            # Keep an absent observed version distinct from the version requested.
+            # Older ledgers without this column still support cost reconciliation.
+            columns = {r[1] for r in db.execute("PRAGMA table_info(extraction_jobs)")}
+            if "release_evidence_json" in columns:
+                for model, version, n in db.execute("""
+                    SELECT json_extract(release_evidence_json,'$.reported_model'),
+                           json_extract(release_evidence_json,'$.reported_version'), COUNT(*)
+                    FROM extraction_jobs WHERE raw_response_json IS NOT NULL GROUP BY 1, 2
+                """):
+                    key = (model, version)
+                    releases[key] = releases.get(key, 0) + n
         query = """
             SELECT status,COUNT(*),SUM(attempts),SUM(COALESCE(input_tokens,0)),
                    SUM(spent_usd),SUM(reserved_usd),

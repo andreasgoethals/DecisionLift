@@ -468,7 +468,7 @@ def _mode_effects(trials, links, base):
 
 
 def collect(root: Path, cfg: dict, *, roster=None, load_targets=None, question_path=None,
-            within_run=None) -> dict[str, pd.DataFrame]:
+            within_run=None, selected_receipts=None) -> dict[str, pd.DataFrame]:
     """All export tables from completed campaigns (labels only for the quality scores)."""
     from decisionlift.evaluations.A.zero_shot import target_values
 
@@ -520,6 +520,8 @@ def collect(root: Path, cfg: dict, *, roster=None, load_targets=None, question_p
                 or links.loc[links["mode"] == "joint", "row_position"].duplicated().any()):
             raise ValueError("Incomplete or invalid source-row links for the frozen replay sample")
         archive = body.get("extraction_comparison") or {}
+        if selected_receipts is not None:
+            selected_receipts.append(body)
         tables["sources"].append({**base, "file": file.name, "json_sha256": file_sha256(file),
                                   "design_sha256": digest(design), "requests": len(trials),
                                   "model": pin["model"], "version": pin["version"],
@@ -625,15 +627,15 @@ def build(*, cohort=None):
                       review_path=paths.manifests_dir("A2") / policy["verification"],
                       manifests=paths.manifests_dir("A0") / "robustness_archive_audit",
                       stores=paths.results_dir("robustness_archive_audit", phase="A0"))
-    tables = collect(root, cfg, roster=roster, within_run=review)
+    receipts = []
+    tables = collect(root, cfg, roster=roster, within_run=review, selected_receipts=receipts)
     if tables["sources"].empty:
         raise ValueError("No completed scientific robustness campaign matches the selected releases")
     tables.update(historical_tables())
-    receipts = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(root.rglob("*.json"))]
     target = study_export.write_export(export_path(cohort), tables, schema=SCHEMA,
                                        identity=analysis_identity(cfg, cohort), origin=study_export.job_origin(),
                                        extra=record, run=run_identity("A2"),
-                                       commits=study_export.input_commits(r for r in receipts if r.get("completed") is True))
+                                       commits=study_export.input_commits(receipts))
     print(f"{target}  SHA256 {file_sha256(target)}", flush=True)
 
 

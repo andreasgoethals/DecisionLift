@@ -81479,13 +81479,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "7ed697e1c4bf2dbf22d9cc796df4ac35c9c17f96",
+  "git_head": "23f4c4f0abae1a637ffaa56ce23e5df03e579fcd",
   "git_dirty": true,
-  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
+  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
-    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
-    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
-    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
+    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
+    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
+    " f80f1dcde260f2961559de9f20aaa9da6f535976 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -81707,9 +81707,9 @@ B6 acquisition evidence (transfer)
 B6 acquisition evidence (rows)
 {
   "input": "974d9bdeb94c2a7b81b2b2369d1a070980df92bcc16428cb2f8ce9dc1a2528a0",
-  "archive": "c40c560ac4b6af3c834bf2560b74fc42c09b1922b6dde4c1af9d968d1bfa96c1",
+  "archive": "0b6947e4d3d5b1d4e3b3cfa224d8fd47da279667898259f5f37c7a751f648b85",
   "protocol": {
-    "version": 1,
+    "version": 2,
     "primary": [
       "joint",
       "ridge",
@@ -81740,7 +81740,12 @@ B6 acquisition evidence (rows)
     ],
     "columns": "single_omission_in_separate_view",
     "dataset_order": "leave_pair_out_with_same_task_breakdown",
-    "dataset_error": "leave_one_out"
+    "dataset_error": "leave_one_out",
+    "controls": [
+      "coverage",
+      "ridge_rank"
+    ],
+    "rank_weight": "within_fold_average_rank_among_paid_rows"
   }
 }
 
@@ -87448,36 +87453,16 @@ Figure: b6_transfer
 
 
 Unseen datasets · higher correct ordering and lower absolute error are better
- view strategy  datasets  correct_order  absolute_error  within_classification  within_regression
- both   length        18       0.383578        0.217073               0.451389           0.303385
- both     mean        18       0.500000        0.207670               0.500000           0.500000
- both    ridge        18       0.593239        0.246377               0.688802           0.521701
-joint   length        18       0.488868        0.218161               0.585938           0.255642
-joint     mean        18       0.500000        0.219129               0.500000           0.500000
-joint    ridge        18       0.670037        0.218328               0.752604           0.557726
+ view strategy  datasets  correct_order  absolute_error  median_error  within_classification  within_regression
+ both   length        18       0.383578        0.217073      0.200626               0.451389           0.303385
+ both     mean        18       0.500000        0.207670      0.189799               0.500000           0.500000
+ both    ridge        18       0.593239        0.246377      0.242504               0.688802           0.521701
+joint   length        18       0.488868        0.218161      0.193841               0.585938           0.255642
+joint     mean        18       0.500000        0.219129      0.178224               0.500000           0.500000
+joint    ridge        18       0.670037        0.218328      0.218756               0.752604           0.557726
 
 
 One omitted field · lower score loss is better
-        family strategy  datasets  score_lost  avoidable_loss  correct_order
-classification   random         7    0.015278        0.013149       0.500000
-classification    ridge         7    0.008626        0.006496       0.727381
-classification shortest         7    0.008277        0.006147       0.736533
-    regression   random         9    0.037695        0.039872       0.500000
-    regression    ridge         9    0.015452        0.017629       0.574444
-    regression shortest         9    0.012437        0.014615       0.627904
-
-
-Pair ordering and leave-one-dataset-out error
- view strategy  datasets  correct_order  absolute_error  within_classification  within_regression
- both   length        18       0.383578        0.217073               0.451389           0.303385
- both     mean        18       0.500000        0.207670               0.500000           0.500000
- both    ridge        18       0.593239        0.246377               0.688802           0.521701
-joint   length        18       0.488868        0.218161               0.585938           0.255642
-joint     mean        18       0.500000        0.219129               0.500000           0.500000
-joint    ridge        18       0.670037        0.218328               0.752604           0.557726
-
-
-Single-field omission compared with a random field and the best hindsight choice
         family strategy  datasets  score_lost  avoidable_loss  correct_order
 classification   random         7    0.015278        0.013149       0.500000
 classification    ridge         7    0.008626        0.006496       0.727381
@@ -87494,7 +87479,7 @@ classification shortest         7    0.008277        0.006147       0.736533
 
 Figure: b6_replay_joint
 {
-  "caption": "Joint questions. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Uncertainty applies to classification.",
+  "caption": "Joint questions. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Coverage prioritises rows unlocked per request, without a benefit forecast. Uncertainty applies to classification. Classification loss uses natural logs.",
   "axes": [
     {
       "title": "",
@@ -87562,6 +87547,23 @@ Figure: b6_replay_joint
           ]
         },
         {
+          "label": "Random",
+          "x": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "y": [
+            0.2795519796863043,
+            0.2795519796863042,
+            0.2795519796863059,
+            0.2795519796863053,
+            0.2795519796863046
+          ]
+        },
+        {
           "label": "Length",
           "x": [
             1,
@@ -87593,23 +87595,6 @@ Figure: b6_replay_joint
             0.27521118922662646,
             0.32323067604252786,
             0.3481894479306774
-          ]
-        },
-        {
-          "label": "Random",
-          "x": [
-            1,
-            2,
-            3,
-            4,
-            5
-          ],
-          "y": [
-            0.2795519796863043,
-            0.2795519796863042,
-            0.2795519796863059,
-            0.2795519796863053,
-            0.2795519796863046
           ]
         },
         {
@@ -87695,23 +87680,6 @@ Figure: b6_replay_joint
           ]
         },
         {
-          "label": "Length",
-          "x": [
-            1,
-            2,
-            3,
-            4,
-            5
-          ],
-          "y": [
-            0.21970478399658744,
-            0.2063898777428349,
-            0.2082918219416391,
-            0.19594517147083026,
-            0.0903382827141453
-          ]
-        },
-        {
           "label": "Random",
           "x": [
             1,
@@ -87726,6 +87694,23 @@ Figure: b6_replay_joint
             0.18413398757320873,
             0.18413398757320892,
             0.18413398757320854
+          ]
+        },
+        {
+          "label": "Length",
+          "x": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "y": [
+            0.21970478399658744,
+            0.2063898777428349,
+            0.2082918219416391,
+            0.19594517147083026,
+            0.0903382827141453
           ]
         },
         {
@@ -87832,6 +87817,27 @@ Figure: b6_replay_joint
           ]
         },
         {
+          "label": "Random",
+          "x": [
+            0,
+            5,
+            10,
+            25,
+            50,
+            75,
+            100
+          ],
+          "y": [
+            0.014462732860516895,
+            0.022220101512237907,
+            0.029737482693755868,
+            0.05080678325910446,
+            0.0808751098938618,
+            0.10445709513242207,
+            0.12167748595085619
+          ]
+        },
+        {
           "label": "Length",
           "x": [
             0,
@@ -87874,7 +87880,7 @@ Figure: b6_replay_joint
           ]
         },
         {
-          "label": "Random",
+          "label": "Coverage",
           "x": [
             0,
             5,
@@ -87885,17 +87891,17 @@ Figure: b6_replay_joint
             100
           ],
           "y": [
-            0.014462732860516895,
-            0.022220101512237907,
-            0.029737482693755868,
-            0.05080678325910446,
-            0.0808751098938618,
-            0.10445709513242207,
-            0.12167748595085619
+            0.014462732860516846,
+            0.0229215226460841,
+            0.029894755644664556,
+            0.0513445461590473,
+            0.0809666556276323,
+            0.10461590785928997,
+            0.12167748595085623
           ]
         },
         {
-          "label": "_child6",
+          "label": "_child7",
           "x": [
             0,
             1
@@ -87997,27 +88003,6 @@ Figure: b6_replay_joint
           ]
         },
         {
-          "label": "Length",
-          "x": [
-            0,
-            5,
-            10,
-            25,
-            50,
-            75,
-            100
-          ],
-          "y": [
-            0.05245081798423596,
-            0.06049207041374696,
-            0.06986752536922118,
-            0.08454685689401281,
-            0.12220397366358032,
-            0.16391226461929698,
-            0.20200139845612947
-          ]
-        },
-        {
           "label": "Random",
           "x": [
             0,
@@ -88039,7 +88024,49 @@ Figure: b6_replay_joint
           ]
         },
         {
-          "label": "_child5",
+          "label": "Length",
+          "x": [
+            0,
+            5,
+            10,
+            25,
+            50,
+            75,
+            100
+          ],
+          "y": [
+            0.05245081798423596,
+            0.06049207041374696,
+            0.06986752536922118,
+            0.08454685689401281,
+            0.12220397366358032,
+            0.16391226461929698,
+            0.20200139845612947
+          ]
+        },
+        {
+          "label": "Coverage",
+          "x": [
+            0,
+            5,
+            10,
+            25,
+            50,
+            75,
+            100
+          ],
+          "y": [
+            0.05245081798423596,
+            0.06099355457084153,
+            0.0703762007402809,
+            0.09654998508345031,
+            0.12395739938287956,
+            0.16283549522552762,
+            0.20200139845612947
+          ]
+        },
+        {
+          "label": "_child6",
           "x": [
             0,
             1
@@ -88061,7 +88088,7 @@ Figure: b6_replay_joint
 
 Figure: b6_replay_both
 {
-  "caption": "Joint and separate questions together. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Uncertainty applies to classification.",
+  "caption": "Joint and separate questions together. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Coverage prioritises rows unlocked per request, without a benefit forecast. Uncertainty applies to classification. Classification loss uses natural logs.",
   "axes": [
     {
       "title": "",
@@ -88129,6 +88156,23 @@ Figure: b6_replay_both
           ]
         },
         {
+          "label": "Random",
+          "x": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "y": [
+            0.29870284583237555,
+            0.29870284583237405,
+            0.29870284583237294,
+            0.298702845832374,
+            0.2987028458323717
+          ]
+        },
+        {
           "label": "Length",
           "x": [
             1,
@@ -88160,23 +88204,6 @@ Figure: b6_replay_both
             0.29180337405620743,
             0.34563786921659523,
             0.37500066625978196
-          ]
-        },
-        {
-          "label": "Random",
-          "x": [
-            1,
-            2,
-            3,
-            4,
-            5
-          ],
-          "y": [
-            0.29870284583237555,
-            0.29870284583237405,
-            0.29870284583237294,
-            0.298702845832374,
-            0.2987028458323717
           ]
         },
         {
@@ -88262,23 +88289,6 @@ Figure: b6_replay_both
           ]
         },
         {
-          "label": "Length",
-          "x": [
-            1,
-            2,
-            3,
-            4,
-            5
-          ],
-          "y": [
-            0.23960002184356435,
-            0.2740893972064288,
-            0.28172473550753657,
-            0.2621028891143118,
-            0.1441347205587122
-          ]
-        },
-        {
           "label": "Random",
           "x": [
             1,
@@ -88293,6 +88303,23 @@ Figure: b6_replay_both
             0.2403303528461114,
             0.24033035284611387,
             0.24033035284611298
+          ]
+        },
+        {
+          "label": "Length",
+          "x": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "y": [
+            0.23960002184356435,
+            0.2740893972064288,
+            0.28172473550753657,
+            0.2621028891143118,
+            0.1441347205587122
           ]
         },
         {
@@ -88399,6 +88426,27 @@ Figure: b6_replay_both
           ]
         },
         {
+          "label": "Random",
+          "x": [
+            0,
+            5,
+            10,
+            25,
+            50,
+            75,
+            100
+          ],
+          "y": [
+            0.015437031137869215,
+            0.0236069916032609,
+            0.03152627556559354,
+            0.053664997702008034,
+            0.08534074223613501,
+            0.1103152775094741,
+            0.12875781378205048
+          ]
+        },
+        {
           "label": "Length",
           "x": [
             0,
@@ -88441,7 +88489,7 @@ Figure: b6_replay_both
           ]
         },
         {
-          "label": "Random",
+          "label": "Coverage",
           "x": [
             0,
             5,
@@ -88452,17 +88500,17 @@ Figure: b6_replay_both
             100
           ],
           "y": [
-            0.015437031137869215,
-            0.0236069916032609,
-            0.03152627556559354,
-            0.053664997702008034,
-            0.08534074223613501,
-            0.1103152775094741,
-            0.12875781378205048
+            0.015437031137869166,
+            0.026999723166614854,
+            0.03585934775997432,
+            0.05914509318382612,
+            0.08946328140819042,
+            0.11159571717618798,
+            0.12875781378205045
           ]
         },
         {
-          "label": "_child6",
+          "label": "_child7",
           "x": [
             0,
             1
@@ -88565,27 +88613,6 @@ Figure: b6_replay_both
           ]
         },
         {
-          "label": "Length",
-          "x": [
-            0,
-            5,
-            10,
-            25,
-            50,
-            75,
-            100
-          ],
-          "y": [
-            0.055702970302922344,
-            0.06752388344879731,
-            0.07859427671629934,
-            0.10413252852999684,
-            0.15694241769406422,
-            0.21300775898450358,
-            0.25745113955180593
-          ]
-        },
-        {
           "label": "Random",
           "x": [
             0,
@@ -88607,7 +88634,49 @@ Figure: b6_replay_both
           ]
         },
         {
-          "label": "_child5",
+          "label": "Length",
+          "x": [
+            0,
+            5,
+            10,
+            25,
+            50,
+            75,
+            100
+          ],
+          "y": [
+            0.055702970302922344,
+            0.06752388344879731,
+            0.07859427671629934,
+            0.10413252852999684,
+            0.15694241769406422,
+            0.21300775898450358,
+            0.25745113955180593
+          ]
+        },
+        {
+          "label": "Coverage",
+          "x": [
+            0,
+            5,
+            10,
+            25,
+            50,
+            75,
+            100
+          ],
+          "y": [
+            0.055702970302922344,
+            0.071085704088518,
+            0.0842198557593801,
+            0.1215953483558546,
+            0.17952387452800422,
+            0.2291014181497762,
+            0.25745113955180593
+          ]
+        },
+        {
+          "label": "_child6",
           "x": [
             0,
             1
@@ -88627,26 +88696,46 @@ Figure: b6_replay_both
 }
 
 
+Joint calls at 25% · does learning add value beyond coverage?
+        family   strategy  cache_gain  new_gain  over_random  over_coverage  over_coverage_low  over_coverage_high  total_saving
+classification   coverage    0.014463  0.036882     0.000538       0.000000           0.000000            0.000000      0.145193
+classification     random    0.014463  0.036344     0.000000      -0.000538          -0.002137            0.001200      0.145193
+classification      ridge    0.014463  0.037323     0.000979       0.000442          -0.003997            0.004996      0.145193
+classification ridge_rank    0.014463  0.037000     0.000656       0.000118          -0.004186            0.004741      0.145193
+    regression   coverage    0.052451  0.044099     0.007153       0.000000           0.000000            0.000000      0.138990
+    regression     random    0.052451  0.036946     0.000000      -0.007153          -0.018599            0.000232      0.138990
+    regression      ridge    0.052451  0.027514    -0.009432      -0.016585          -0.041940            0.001946      0.138990
+    regression ridge_rank    0.052451  0.016066    -0.020881      -0.028034          -0.076076            0.001878      0.138990
+
+
 25% of new requests · mean gain and savings by task family
-        family  view    strategy  datasets     gain  gain_retained  over_random  over_random_low  over_random_high  new_saving  total_saving  loss_over_random
-classification  both     boosted         9 0.056820       0.441297     0.003155        -0.001220          0.008130    0.750140      0.141074          0.015666
-classification  both      length         9 0.054339       0.422022     0.000674        -0.006791          0.007425    0.750150      0.141076          0.009410
-classification  both      random         9 0.053665       0.416790     0.000000         0.000000          0.000000    0.750151      0.141075          0.000000
-classification  both       ridge         9 0.061025       0.473950     0.007360         0.001593          0.013056    0.750136      0.141073          0.024291
-classification  both uncertainty         9 0.061874       0.480545     0.008209         0.002553          0.013662    0.750143      0.141074          0.027428
-classification joint     boosted         9 0.049890       0.410020    -0.000917        -0.003805          0.001685    0.750106      0.145193          0.009727
-classification joint      length         9 0.048605       0.399459    -0.002202        -0.008589          0.003328    0.750106      0.145193          0.004333
-classification joint      random         9 0.050807       0.417553     0.000000         0.000000          0.000000    0.750106      0.145193          0.000000
-classification joint       ridge         9 0.051786       0.425602     0.000979        -0.003661          0.005420    0.750106      0.145193          0.014656
-classification joint uncertainty         9 0.052660       0.432781     0.001853        -0.004302          0.007410    0.750106      0.145193          0.017725
-    regression  both     boosted         9 0.083095       0.322761    -0.021301        -0.068241          0.006354    0.750261      0.130494         -0.027666
-    regression  both      length         9 0.104133       0.404475    -0.000264        -0.030044          0.021175    0.750231      0.130490         -0.006437
-    regression  both      random         9 0.104396       0.405499     0.000000         0.000000          0.000000    0.750290      0.130499          0.000000
-    regression  both       ridge         9 0.083923       0.325976    -0.020473        -0.046049         -0.003271    0.750274      0.130496         -0.018416
-    regression joint     boosted         9 0.075447       0.373500    -0.013950        -0.039854          0.002805    0.750211      0.138990         -0.019639
-    regression joint      length         9 0.084547       0.418546    -0.004850        -0.035129          0.015360    0.750211      0.138990         -0.010122
-    regression joint      random         9 0.089397       0.442557     0.000000         0.000000          0.000000    0.750211      0.138990          0.000000
-    regression joint       ridge         9 0.079965       0.395864    -0.009432        -0.024247          0.002588    0.750211      0.138990         -0.007246
+        family  view    strategy  datasets     gain  cache_gain  new_gain  over_random  over_coverage  over_coverage_low  over_coverage_high  gain_retained  new_gain_retained  new_saving  total_saving
+classification  both     boosted         9 0.056820    0.015437  0.041383     0.003155      -0.002325          -0.004983            0.000226       0.441297           0.365188    0.750140      0.141074
+classification  both    coverage         9 0.059145    0.015437  0.043708     0.005480       0.000000           0.000000            0.000000       0.459351           0.385702    0.750119      0.141070
+classification  both      length         9 0.054339    0.015437  0.038902     0.000674      -0.004807          -0.010863            0.000427       0.422022           0.343287    0.750150      0.141076
+classification  both      random         9 0.053665    0.015437  0.038228     0.000000      -0.005480          -0.010115           -0.001663       0.416790           0.337343    0.750151      0.141075
+classification  both       ridge         9 0.061025    0.015437  0.045588     0.007360       0.001880          -0.001941            0.006162       0.473950           0.402289    0.750136      0.141073
+classification  both  ridge_rank         9 0.060255    0.015437  0.044818     0.006590       0.001110          -0.002650            0.005187       0.467968           0.395493    0.750150      0.141075
+classification  both uncertainty         9 0.061874    0.015437  0.046437     0.008209       0.002729          -0.001295            0.007288       0.480545           0.409783    0.750143      0.141074
+classification joint     boosted         9 0.049890    0.014463  0.035427    -0.000917      -0.001454          -0.004086            0.001238       0.410020           0.330435    0.750106      0.145193
+classification joint    coverage         9 0.051345    0.014463  0.036882     0.000538       0.000000           0.000000            0.000000       0.421972           0.343999    0.750106      0.145193
+classification joint      length         9 0.048605    0.014463  0.034142    -0.002202      -0.002739          -0.010019            0.003536       0.399459           0.318449    0.750106      0.145193
+classification joint      random         9 0.050807    0.014463  0.036344     0.000000      -0.000538          -0.002137            0.001200       0.417553           0.338984    0.750106      0.145193
+classification joint       ridge         9 0.051786    0.014463  0.037323     0.000979       0.000442          -0.003997            0.004996       0.425602           0.348118    0.750106      0.145193
+classification joint  ridge_rank         9 0.051463    0.014463  0.037000     0.000656       0.000118          -0.004186            0.004741       0.422944           0.345102    0.750106      0.145193
+classification joint uncertainty         9 0.052660    0.014463  0.038197     0.001853       0.001315          -0.004108            0.006399       0.432781           0.356266    0.750106      0.145193
+    regression  both     boosted         9 0.083095    0.055703  0.027392    -0.021301      -0.038500          -0.097459           -0.002915       0.322761           0.135775    0.750261      0.130494
+    regression  both    coverage         9 0.121595    0.055703  0.065892     0.017199       0.000000           0.000000            0.000000       0.472305           0.326607    0.750235      0.130490
+    regression  both      length         9 0.104133    0.055703  0.048430    -0.000264      -0.017463          -0.060434            0.009732       0.404475           0.240050    0.750231      0.130490
+    regression  both      random         9 0.104396    0.055703  0.048693     0.000000      -0.017199          -0.032763           -0.004424       0.405499           0.241356    0.750290      0.130499
+    regression  both       ridge         9 0.083923    0.055703  0.028220    -0.020473      -0.037672          -0.077532           -0.009992       0.325976           0.139877    0.750274      0.130496
+    regression  both  ridge_rank         9 0.082882    0.055703  0.027179    -0.021514      -0.038713          -0.077372           -0.011753       0.321933           0.134718    0.750321      0.130504
+    regression joint     boosted         9 0.075447    0.052451  0.022997    -0.013950      -0.021102          -0.057771            0.002542       0.373500           0.153772    0.750211      0.138990
+    regression joint    coverage         9 0.096550    0.052451  0.044099     0.007153       0.000000           0.000000            0.000000       0.477967           0.294878    0.750211      0.138990
+    regression joint      length         9 0.084547    0.052451  0.032096    -0.004850      -0.012003          -0.052611            0.012737       0.418546           0.214617    0.750211      0.138990
+    regression joint      random         9 0.089397    0.052451  0.036946     0.000000      -0.007153          -0.018599            0.000232       0.442557           0.247048    0.750211      0.138990
+    regression joint       ridge         9 0.079965    0.052451  0.027514    -0.009432      -0.016585          -0.041940            0.001946       0.395864           0.183980    0.750211      0.138990
+    regression joint  ridge_rank         9 0.068516    0.052451  0.016066    -0.020881      -0.028034          -0.076076            0.001878       0.339188           0.107426    0.750211      0.138990
 
 
 Joint requests · ridge at 25% versus random and all calls · AUC or R² gain
@@ -88691,14 +88780,6 @@ classification joint MUL_TEXT_WOMEN_CLOTHING_REVIEW    -0.010061   -0.000188  0.
     regression joint     REG_TEXT_VIDEO_GAMES_SALES    -0.056922    0.135348 -0.026868        -0.059458       -0.055997
 
 
-Ridge at 25% · equal table weights, median across providers and linear exclusion
-        family  view  datasets  wins  over_random  cache_gain  new_gain  median_provider  without_linear  omit_min  omit_max
-classification  both         9     7     0.007360    0.015437  0.045588         0.007350        0.008289  0.006075  0.009128
-classification joint         9     5     0.000979    0.014463  0.037323         0.001148        0.001881 -0.000325  0.002359
-    regression  both         9     1    -0.020473    0.055703  0.028220        -0.015334       -0.017091 -0.023101 -0.008616
-    regression joint         9     3    -0.009432    0.052451  0.027514        -0.009490       -0.011380 -0.012408 -0.003496
-
-
 Paired 25% replay on every dataset for both views
         family  view                     dataset_id  over_random  cache_gain  new_gain  median_provider  without_linear
 classification  both      BIN_TEXT_FAKE_JOB_POSTING     0.016703    0.005905  0.041695         0.015910        0.019390
@@ -88739,146 +88820,190 @@ classification joint MUL_TEXT_WOMEN_CLOTHING_REVIEW    -0.010061   -0.000188  0.
     regression joint     REG_TEXT_VIDEO_GAMES_SALES    -0.056922    0.135348 -0.026868        -0.059458       -0.055997
 
 
-Primary comparison by downstream predictor, weighted equally across datasets
-        family    model_id  selected_gain  random_gain  over_random  full_gain
-classification    catboost       0.050963     0.048721     0.002242   0.119076
-classification causilo_1_5       0.053030     0.051233     0.001797   0.119644
-classification      linear       0.050155     0.051880    -0.001725   0.127837
-classification  tabpfn_3_5       0.052997     0.051393     0.001604   0.120153
-    regression    catboost       0.078297     0.087222    -0.008925   0.205720
-    regression causilo_1_5       0.101406     0.114390    -0.012984   0.254830
-    regression      linear       0.040937     0.044525    -0.003588   0.098155
-    regression  tabpfn_3_5       0.099221     0.111452    -0.012230   0.249301
-
-
 All budgets · equal dataset weights and paired dataset bootstrap intervals
-        family  view    strategy  budget  datasets     gain  gain_low  gain_high  over_random  over_random_low  over_random_high  loss_reduction  loss_reduction_low  loss_reduction_high  loss_over_random  loss_over_random_low  loss_over_random_high  total_saving  new_saving    score  baseline     full  gain_retained
-classification  both     boosted       0         9 0.015437  0.001016   0.040051     0.000000         0.000000          0.000000        0.037605            0.000438             0.092022          0.000000              0.000000               0.000000      0.188063    1.000000 0.775512  0.760075 0.888833       0.119892
-classification  both     boosted       5         9 0.026008  0.009415   0.053219     0.002401        -0.000769          0.005615        0.059195            0.009152             0.127973          0.008559              0.003639               0.014106      0.178690    0.950158 0.786083  0.760075 0.888833       0.201991
-classification  both     boosted      10         9 0.034721  0.016011   0.063466     0.003195        -0.000558          0.007412        0.075295            0.015393             0.155797          0.011562              0.004975               0.019784      0.169284    0.900150 0.794796  0.760075 0.888833       0.269662
-classification  both     boosted      25         9 0.056820  0.029388   0.089832     0.003155        -0.001220          0.008130        0.118705            0.031305             0.241401          0.015666              0.006531               0.025847      0.141074    0.750140 0.816895  0.760075 0.888833       0.441297
-classification  both     boosted      50         9 0.087179  0.047630   0.133151     0.001838        -0.002840          0.006068        0.184162            0.051699             0.384905          0.015653              0.005219               0.027780      0.094051    0.500106 0.847253  0.760075 0.888833       0.677074
-classification  both     boosted      75         9 0.112248  0.066152   0.169008     0.001933         0.000113          0.003667        0.244833            0.068716             0.518511          0.010690              0.002024               0.023894      0.047042    0.250144 0.872323  0.760075 0.888833       0.871775
-classification  both     boosted     100         9 0.128758  0.078398   0.190584     0.000000         0.000000          0.000000        0.299938            0.087560             0.635412          0.000000              0.000000               0.000000      0.000000    0.000000 0.888833  0.760075 0.888833       1.000000
-classification  both      length       0         9 0.015437  0.001016   0.040051     0.000000         0.000000          0.000000        0.037605            0.000438             0.092022          0.000000              0.000000               0.000000      0.188063    1.000000 0.775512  0.760075 0.888833       0.119892
-classification  both      length       5         9 0.025167  0.008639   0.052750     0.001560        -0.001880          0.005129        0.056919            0.006466             0.125834          0.006283              0.000931               0.012229      0.178690    0.950156 0.785241  0.760075 0.888833       0.195456
-classification  both      length      10         9 0.033795  0.014930   0.063268     0.002269        -0.003135          0.007712        0.072232            0.011179             0.153703          0.008498              0.000891               0.016567      0.169281    0.900127 0.793870  0.760075 0.888833       0.262471
-classification  both      length      25         9 0.054339  0.028340   0.086218     0.000674        -0.006791          0.007425        0.112448            0.024482             0.235187          0.009410              0.001152               0.018501      0.141076    0.750150 0.814413  0.760075 0.888833       0.422022
-classification  both      length      50         9 0.085355  0.049744   0.126868     0.000014        -0.006710          0.005302        0.176742            0.046384             0.369146          0.008233              0.001608               0.014958      0.094052    0.500112 0.845430  0.760075 0.888833       0.662912
-classification  both      length      75         9 0.109785  0.065299   0.163551    -0.000530        -0.003817          0.002423        0.238379            0.067054             0.503348          0.004235             -0.000109               0.009195      0.047041    0.250136 0.869860  0.760075 0.888833       0.852650
-classification  both      length     100         9 0.128758  0.078398   0.190584     0.000000         0.000000          0.000000        0.299938            0.087560             0.635412          0.000000              0.000000               0.000000      0.000000    0.000000 0.888833  0.760075 0.888833       1.000000
-classification  both      random       0         9 0.015437  0.001016   0.040051     0.000000         0.000000          0.000000        0.037605            0.000438             0.092022          0.000000              0.000000               0.000000      0.188063    1.000000 0.775512  0.760075 0.888833       0.119892
-classification  both      random       5         9 0.023607  0.007993   0.048392     0.000000         0.000000          0.000000        0.050636            0.005024             0.113772          0.000000              0.000000               0.000000      0.178695    0.950184 0.783682  0.760075 0.888833       0.183344
-classification  both      random      10         9 0.031526  0.013255   0.057518     0.000000         0.000000          0.000000        0.063734            0.009323             0.140476          0.000000              0.000000               0.000000      0.169286    0.900159 0.791601  0.760075 0.888833       0.244849
-classification  both      random      25         9 0.053665  0.028068   0.085240     0.000000         0.000000          0.000000        0.103039            0.022287             0.217732          0.000000              0.000000               0.000000      0.141075    0.750151 0.813740  0.760075 0.888833       0.416790
-classification  both      random      50         9 0.085341  0.048796   0.129610     0.000000         0.000000          0.000000        0.168509            0.043953             0.359081          0.000000              0.000000               0.000000      0.094051    0.500104 0.845415  0.760075 0.888833       0.662800
-classification  both      random      75         9 0.110315  0.064853   0.165943     0.000000         0.000000          0.000000        0.234143            0.065838             0.496355          0.000000              0.000000               0.000000      0.047042    0.250138 0.870390  0.760075 0.888833       0.856766
-classification  both      random     100         9 0.128758  0.078398   0.190584     0.000000         0.000000          0.000000        0.299938            0.087560             0.635412          0.000000              0.000000               0.000000      0.000000    0.000000 0.888833  0.760075 0.888833       1.000000
-classification  both       ridge       0         9 0.015437  0.001016   0.040051     0.000000         0.000000          0.000000        0.037605            0.000438             0.092022          0.000000              0.000000               0.000000      0.188063    1.000000 0.775512  0.760075 0.888833       0.119892
-classification  both       ridge       5         9 0.026327  0.009795   0.053659     0.002720        -0.001901          0.006674        0.060864            0.010403             0.129608          0.010228              0.004974               0.016162      0.178689    0.950154 0.786401  0.760075 0.888833       0.204466
-classification  both       ridge      10         9 0.036500  0.017709   0.065232     0.004974        -0.000252          0.009638        0.079375            0.017671             0.162985          0.015641              0.007340               0.024891      0.169285    0.900153 0.796575  0.760075 0.888833       0.283479
-classification  both       ridge      25         9 0.061025  0.034755   0.093317     0.007360         0.001593          0.013056        0.127330            0.035223             0.260828          0.024291              0.010878               0.040007      0.141073    0.750136 0.821099  0.760075 0.888833       0.473950
-classification  both       ridge      50         9 0.091361  0.054448   0.135139     0.006020         0.001324          0.011261        0.195229            0.054402             0.414751          0.026720              0.007053               0.056524      0.094051    0.500109 0.851436  0.760075 0.888833       0.709556
-classification  both       ridge      75         9 0.113920  0.069568   0.168839     0.003605         0.001468          0.006516        0.251819            0.071805             0.536960          0.017676              0.003644               0.041698      0.047042    0.250139 0.873995  0.760075 0.888833       0.884765
-classification  both       ridge     100         9 0.128758  0.078398   0.190584     0.000000         0.000000          0.000000        0.299938            0.087560             0.635412          0.000000              0.000000               0.000000      0.000000    0.000000 0.888833  0.760075 0.888833       1.000000
-classification  both uncertainty       0         9 0.015437  0.001016   0.040051     0.000000         0.000000          0.000000        0.037605            0.000438             0.092022          0.000000              0.000000               0.000000      0.188063    1.000000 0.775512  0.760075 0.888833       0.119892
-classification  both uncertainty       5         9 0.026189  0.009645   0.053466     0.002582        -0.002071          0.006667        0.062036            0.010995             0.130866          0.011400              0.005525               0.018175      0.178691    0.950166 0.786264  0.760075 0.888833       0.203399
-classification  both uncertainty      10         9 0.036056  0.017286   0.064809     0.004530        -0.000681          0.009373        0.080550            0.018317             0.166271          0.016816              0.008084               0.026966      0.169285    0.900153 0.796131  0.760075 0.888833       0.280029
-classification  both uncertainty      25         9 0.061874  0.035143   0.094789     0.008209         0.002553          0.013662        0.130467            0.037371             0.264785          0.027428              0.012569               0.045241      0.141074    0.750143 0.821949  0.760075 0.888833       0.480545
-classification  both uncertainty      50         9 0.092272  0.054643   0.137080     0.006932         0.002319          0.011854        0.199510            0.058010             0.417775          0.031001              0.010038               0.061999      0.094049    0.500091 0.852347  0.760075 0.888833       0.716635
-classification  both uncertainty      75         9 0.114739  0.070113   0.170329     0.004424         0.001411          0.007957        0.254605            0.072551             0.539161          0.020462              0.005375               0.044840      0.047043    0.250146 0.874814  0.760075 0.888833       0.891125
-classification  both uncertainty     100         9 0.128758  0.078398   0.190584     0.000000         0.000000          0.000000        0.299938            0.087560             0.635412          0.000000              0.000000               0.000000      0.000000    0.000000 0.888833  0.760075 0.888833       1.000000
-classification joint     boosted       0         9 0.014463  0.000708   0.037801     0.000000         0.000000          0.000000        0.036099            0.000254             0.088370          0.000000              0.000000               0.000000      0.193563    1.000000 0.774537  0.760075 0.881752       0.118861
-classification joint     boosted       5         9 0.022054  0.006388   0.047482    -0.000166        -0.002076          0.001875        0.052504            0.005660             0.117403          0.004110             -0.000020               0.009249      0.183919    0.950179 0.782129  0.760075 0.881752       0.181252
-classification joint     boosted      10         9 0.029100  0.011449   0.055242    -0.000638        -0.003253          0.001924        0.066441            0.010619             0.142124          0.005717             -0.000370               0.012703      0.174236    0.900150 0.789174  0.760075 0.881752       0.239153
-classification joint     boosted      25         9 0.049890  0.023772   0.081329    -0.000917        -0.003805          0.001685        0.107354            0.025072             0.229534          0.009727             -0.001160               0.022160      0.145193    0.750106 0.809965  0.760075 0.881752       0.410020
-classification joint     boosted      50         9 0.080830  0.042883   0.126158    -0.000046        -0.003015          0.002947        0.170608            0.047062             0.367496          0.011300             -0.001067               0.026475      0.096795    0.500069 0.840904  0.760075 0.881752       0.664294
-classification joint     boosted      75         9 0.105310  0.059574   0.162821     0.000852        -0.000736          0.002573        0.230882            0.063889             0.499407          0.009964             -0.000418               0.026011      0.048412    0.250112 0.865384  0.760075 0.881752       0.865481
-classification joint     boosted     100         9 0.121677  0.070708   0.185550     0.000000         0.000000          0.000000        0.282538            0.078656             0.609132          0.000000              0.000000               0.000000      0.000000    0.000000 0.881752  0.760075 0.881752       1.000000
-classification joint      length       0         9 0.014463  0.000708   0.037801     0.000000         0.000000          0.000000        0.036099            0.000254             0.088370          0.000000              0.000000               0.000000      0.193563    1.000000 0.774537  0.760075 0.881752       0.118861
-classification joint      length       5         9 0.022241  0.006470   0.047922     0.000020        -0.002666          0.002613        0.052189            0.004948             0.116574          0.003795             -0.000073               0.008466      0.183919    0.950179 0.782315  0.760075 0.881752       0.182783
-classification joint      length      10         9 0.029569  0.011530   0.056600    -0.000169        -0.004409          0.003680        0.065456            0.008876             0.144721          0.004732             -0.000365               0.010353      0.174236    0.900150 0.789643  0.760075 0.881752       0.243009
-classification joint      length      25         9 0.048605  0.022718   0.078519    -0.002202        -0.008589          0.003328        0.101961            0.019612             0.221539          0.004333             -0.001973               0.010841      0.145193    0.750106 0.808680  0.760075 0.881752       0.399459
-classification joint      length      50         9 0.078785  0.042411   0.119443    -0.002090        -0.008133          0.002932        0.163072            0.040154             0.352940          0.003764             -0.002436               0.010657      0.096795    0.500069 0.838859  0.760075 0.881752       0.647488
-classification joint      length      75         9 0.102784  0.057032   0.157156    -0.001673        -0.006057          0.001858        0.223703            0.059351             0.484399          0.002785             -0.001838               0.008578      0.048412    0.250112 0.862859  0.760075 0.881752       0.844727
-classification joint      length     100         9 0.121677  0.070708   0.185550     0.000000         0.000000          0.000000        0.282538            0.078656             0.609132          0.000000              0.000000               0.000000      0.000000    0.000000 0.881752  0.760075 0.881752       1.000000
-classification joint      random       0         9 0.014463  0.000708   0.037801     0.000000         0.000000          0.000000        0.036099            0.000254             0.088370          0.000000              0.000000               0.000000      0.193563    1.000000 0.774537  0.760075 0.881752       0.118861
-classification joint      random       5         9 0.022220  0.007054   0.045914     0.000000         0.000000          0.000000        0.048394            0.004420             0.108964          0.000000              0.000000               0.000000      0.183919    0.950179 0.782295  0.760075 0.881752       0.182615
-classification joint      random      10         9 0.029737  0.011801   0.054850     0.000000         0.000000          0.000000        0.060724            0.008358             0.134900          0.000000              0.000000               0.000000      0.174236    0.900150 0.789812  0.760075 0.881752       0.244396
-classification joint      random      25         9 0.050807  0.025100   0.081627     0.000000         0.000000          0.000000        0.097627            0.019875             0.210074          0.000000              0.000000               0.000000      0.145193    0.750106 0.810881  0.760075 0.881752       0.417553
-classification joint      random      50         9 0.080875  0.043917   0.124281     0.000000         0.000000          0.000000        0.159308            0.039505             0.344738          0.000000              0.000000               0.000000      0.096795    0.500069 0.840950  0.760075 0.881752       0.664668
-classification joint      random      75         9 0.104457  0.059038   0.160743     0.000000         0.000000          0.000000        0.220918            0.059106             0.477831          0.000000              0.000000               0.000000      0.048412    0.250112 0.864532  0.760075 0.881752       0.858475
-classification joint      random     100         9 0.121677  0.070708   0.185550     0.000000         0.000000          0.000000        0.282538            0.078656             0.609132          0.000000              0.000000               0.000000      0.000000    0.000000 0.881752  0.760075 0.881752       1.000000
-classification joint       ridge       0         9 0.014463  0.000708   0.037801     0.000000         0.000000          0.000000        0.036099            0.000254             0.088370          0.000000              0.000000               0.000000      0.193563    1.000000 0.774537  0.760075 0.881752       0.118861
-classification joint       ridge       5         9 0.021638  0.005901   0.047630    -0.000582        -0.004194          0.002586        0.053890            0.006853             0.118866          0.005496              0.000657               0.011244      0.183919    0.950179 0.781713  0.760075 0.881752       0.177832
-classification joint       ridge      10         9 0.030347  0.012918   0.056481     0.000610        -0.003292          0.004216        0.069683            0.013158             0.146212          0.008959              0.001581               0.017689      0.174236    0.900150 0.790422  0.760075 0.881752       0.249407
-classification joint       ridge      25         9 0.051786  0.026421   0.082495     0.000979        -0.003661          0.005420        0.112284            0.027599             0.241424          0.014656              0.000001               0.032911      0.145193    0.750106 0.811861  0.760075 0.881752       0.425602
-classification joint       ridge      50         9 0.082843  0.046684   0.126763     0.001968        -0.002702          0.006967        0.177329            0.047784             0.387529          0.018021             -0.004080               0.049740      0.096795    0.500069 0.842917  0.760075 0.881752       0.680838
-classification joint       ridge      75         9 0.105902  0.061042   0.161889     0.001445        -0.000637          0.003639        0.233564            0.063462             0.508506          0.012647             -0.003355               0.038101      0.048412    0.250112 0.865977  0.760075 0.881752       0.870353
-classification joint       ridge     100         9 0.121677  0.070708   0.185550     0.000000         0.000000          0.000000        0.282538            0.078656             0.609132          0.000000              0.000000               0.000000      0.000000    0.000000 0.881752  0.760075 0.881752       1.000000
-classification joint uncertainty       0         9 0.014463  0.000708   0.037801     0.000000         0.000000          0.000000        0.036099            0.000254             0.088370          0.000000              0.000000               0.000000      0.193563    1.000000 0.774537  0.760075 0.881752       0.118861
-classification joint uncertainty       5         9 0.021655  0.005707   0.047725    -0.000566        -0.004315          0.002847        0.055259            0.007516             0.121392          0.006866              0.000845               0.014103      0.183919    0.950179 0.781729  0.760075 0.881752       0.177967
-classification joint uncertainty      10         9 0.029746  0.011908   0.056177     0.000008        -0.004656          0.004514        0.070965            0.013299             0.150169          0.010241              0.000812               0.021151      0.174236    0.900150 0.789820  0.760075 0.881752       0.244462
-classification joint uncertainty      25         9 0.052660  0.027132   0.084557     0.001853        -0.004302          0.007410        0.115353            0.029874             0.245348          0.017725              0.002154               0.037046      0.145193    0.750106 0.812734  0.760075 0.881752       0.432781
-classification joint uncertainty      50         9 0.083906  0.047085   0.129167     0.003031        -0.001793          0.007946        0.182418            0.050365             0.393990          0.023111              0.003457               0.052935      0.096795    0.500069 0.843981  0.760075 0.881752       0.689580
-classification joint uncertainty      75         9 0.107157  0.062318   0.163067     0.002700         0.000374          0.005546        0.236762            0.065033             0.514424          0.015844              0.001281               0.040218      0.048412    0.250112 0.867232  0.760075 0.881752       0.880664
-classification joint uncertainty     100         9 0.121677  0.070708   0.185550     0.000000         0.000000          0.000000        0.282538            0.078656             0.609132          0.000000              0.000000               0.000000      0.000000    0.000000 0.881752  0.760075 0.881752       1.000000
-    regression  both     boosted       0         9 0.055703  0.005922   0.129204     0.000000         0.000000          0.000000        0.055825            0.005947             0.129664          0.000000              0.000000               0.000000      0.173932    1.000000 0.480313  0.424610 0.682061       0.216363
-    regression  both     boosted       5         9 0.068184  0.017466   0.138820     0.002668        -0.001806          0.008014        0.067832            0.017482             0.137589          0.002622             -0.001792               0.007900      0.165280    0.950263 0.492794  0.424610 0.682061       0.264843
-    regression  both     boosted      10         9 0.079985  0.028550   0.149335     0.005309        -0.002237          0.013646        0.080195            0.028440             0.150409          0.006620             -0.002187               0.017691      0.156588    0.900292 0.504595  0.424610 0.682061       0.310680
-    regression  both     boosted      25         9 0.083095  0.023715   0.158491    -0.021301        -0.068241          0.006354        0.074088            0.002132             0.157061         -0.027666             -0.087284               0.006320      0.130494    0.750261 0.507705  0.424610 0.682061       0.322761
-    regression  both     boosted      50         9 0.135621  0.067541   0.213647    -0.019752        -0.055768          0.003348        0.127766            0.050922             0.209923         -0.022438             -0.064074               0.003476      0.087015    0.500278 0.560231  0.424610 0.682061       0.526782
-    regression  both     boosted      75         9 0.195120  0.114666   0.277051    -0.011688        -0.033385          0.002373        0.186253            0.098984             0.274254         -0.012993             -0.037103               0.002451      0.043532    0.250278 0.619730  0.424610 0.682061       0.757892
-    regression  both     boosted     100         9 0.257451  0.154012   0.351175     0.000000         0.000000          0.000000        0.247722            0.143364             0.347188          0.000000              0.000000               0.000000      0.000000    0.000000 0.682061  0.424610 0.682061       1.000000
-    regression  both      length       0         9 0.055703  0.005922   0.129204     0.000000         0.000000          0.000000        0.055825            0.005947             0.129664          0.000000              0.000000               0.000000      0.173932    1.000000 0.480313  0.424610 0.682061       0.216363
-    regression  both      length       5         9 0.067524  0.017094   0.138476     0.002008        -0.000057          0.004485        0.067646            0.017107             0.138608          0.002436              0.000154               0.004899      0.165276    0.950239 0.492134  0.424610 0.682061       0.262278
-    regression  both      length      10         9 0.078594  0.028329   0.147745     0.003918         0.000058          0.008045        0.078776            0.028446             0.147902          0.005201              0.000619               0.009919      0.156583    0.900253 0.503204  0.424610 0.682061       0.305278
-    regression  both      length      25         9 0.104133  0.049604   0.173785    -0.000264        -0.030044          0.021175        0.095317            0.033249             0.170963         -0.006437             -0.048909               0.021273      0.130490    0.750231 0.528742  0.424610 0.682061       0.404475
-    regression  both      length      50         9 0.156942  0.087028   0.231017     0.001570        -0.021774          0.019118        0.147166            0.071846             0.227590         -0.003039             -0.036015               0.019205      0.087018    0.500289 0.581552  0.424610 0.682061       0.609601
-    regression  both      length      75         9 0.213008  0.123939   0.295847     0.006199        -0.003683          0.017979        0.201921            0.111953             0.290151          0.002674             -0.012069               0.016621      0.043545    0.250354 0.637618  0.424610 0.682061       0.827372
-    regression  both      length     100         9 0.257451  0.154012   0.351175     0.000000         0.000000          0.000000        0.247722            0.143364             0.347188          0.000000              0.000000               0.000000      0.000000    0.000000 0.682061  0.424610 0.682061       1.000000
-    regression  both      random       0         9 0.055703  0.005922   0.129204     0.000000         0.000000          0.000000        0.055825            0.005947             0.129664          0.000000              0.000000               0.000000      0.173932    1.000000 0.480313  0.424610 0.682061       0.216363
-    regression  both      random       5         9 0.065516  0.016369   0.135263     0.000000         0.000000          0.000000        0.065210            0.016361             0.134370          0.000000              0.000000               0.000000      0.165291    0.950322 0.490126  0.424610 0.682061       0.254480
-    regression  both      random      10         9 0.074676  0.026166   0.142882     0.000000         0.000000          0.000000        0.073575            0.026092             0.141640          0.000000              0.000000               0.000000      0.156593    0.900311 0.499286  0.424610 0.682061       0.290059
-    regression  both      random      25         9 0.104396  0.052568   0.170987     0.000000         0.000000          0.000000        0.101754            0.051316             0.168323          0.000000              0.000000               0.000000      0.130499    0.750290 0.529006  0.424610 0.682061       0.405499
-    regression  both      random      50         9 0.155373  0.090201   0.226553     0.000000         0.000000          0.000000        0.150205            0.085483             0.221849          0.000000              0.000000               0.000000      0.087012    0.500259 0.579983  0.424610 0.682061       0.603504
-    regression  both      random      75         9 0.206809  0.123723   0.286333     0.000000         0.000000          0.000000        0.199247            0.118206             0.279076          0.000000              0.000000               0.000000      0.043535    0.250296 0.631418  0.424610 0.682061       0.803293
-    regression  both      random     100         9 0.257451  0.154012   0.351175     0.000000         0.000000          0.000000        0.247722            0.143364             0.347188          0.000000              0.000000               0.000000      0.000000    0.000000 0.682061  0.424610 0.682061       1.000000
-    regression  both       ridge       0         9 0.055703  0.005922   0.129204     0.000000         0.000000          0.000000        0.055825            0.005947             0.129664          0.000000              0.000000               0.000000      0.173932    1.000000 0.480313  0.424610 0.682061       0.216363
-    regression  both       ridge       5         9 0.066328  0.015928   0.137314     0.000812        -0.001949          0.003144        0.066283            0.015756             0.137291          0.001073             -0.001944               0.004038      0.165290    0.950315 0.490938  0.424610 0.682061       0.257632
-    regression  both       ridge      10         9 0.074406  0.024729   0.142340    -0.000270        -0.005975          0.004218        0.074344            0.024634             0.142279          0.000769             -0.005633               0.007387      0.156603    0.900360 0.499016  0.424610 0.682061       0.289011
-    regression  both       ridge      25         9 0.083923  0.037267   0.151320    -0.020473        -0.046049         -0.003271        0.083338            0.036559             0.150913         -0.018416             -0.039776              -0.003241      0.130496    0.750274 0.508533  0.424610 0.682061       0.325976
-    regression  both       ridge      50         9 0.117474  0.044208   0.196358    -0.037899        -0.089790         -0.005994        0.107934            0.020376             0.195589         -0.042271             -0.102360              -0.006178      0.087012    0.500260 0.542084  0.424610 0.682061       0.456296
-    regression  both       ridge      75         9 0.188714  0.111246   0.265774    -0.018095        -0.031906         -0.007019        0.180017            0.102277             0.261200         -0.019230             -0.033902              -0.007079      0.043536    0.250302 0.613323  0.424610 0.682061       0.733007
-    regression  both       ridge     100         9 0.257451  0.154012   0.351175     0.000000         0.000000          0.000000        0.247722            0.143364             0.347188          0.000000              0.000000               0.000000      0.000000    0.000000 0.682061  0.424610 0.682061       1.000000
-    regression joint     boosted       0         9 0.052451  0.005304   0.122429     0.000000         0.000000          0.000000        0.052629            0.005331             0.123104          0.000000              0.000000               0.000000      0.185268    1.000000 0.477061  0.424610 0.626611       0.259656
-    regression joint     boosted       5         9 0.047414  0.010388   0.109776    -0.012541        -0.036488          0.000365        0.039777           -0.001439             0.105645         -0.019947             -0.058581               0.000343      0.176056    0.950273 0.472023  0.424610 0.626611       0.234719
-    regression joint     boosted      10         9 0.053443  0.015205   0.117158    -0.013874        -0.038738          0.000601        0.045785            0.003099             0.112658         -0.020629             -0.058924               0.000589      0.166797    0.900301 0.478052  0.424610 0.626611       0.264566
-    regression joint     boosted      25         9 0.075447  0.030760   0.144008    -0.013950        -0.039854          0.002805        0.067289            0.017547             0.139419         -0.019639             -0.056557               0.002663      0.138990    0.750211 0.500057  0.424610 0.626611       0.373500
-    regression joint     boosted      50         9 0.109934  0.054881   0.182040    -0.017210        -0.044878          0.001520        0.101674            0.042143             0.177326         -0.021063             -0.056426               0.001518      0.092662    0.500152 0.534543  0.424610 0.626611       0.544222
-    regression joint     boosted      75         9 0.155124  0.087541   0.231025    -0.008980        -0.021801          0.002121        0.148201            0.081305             0.223765         -0.009238             -0.022541               0.002210      0.046359    0.250224 0.579734  0.424610 0.626611       0.767936
-    regression joint     boosted     100         9 0.202001  0.119283   0.282151     0.000000         0.000000          0.000000        0.193074            0.112321             0.271999          0.000000              0.000000               0.000000      0.000000    0.000000 0.626611  0.424610 0.626611       1.000000
-    regression joint      length       0         9 0.052451  0.005304   0.122429     0.000000         0.000000          0.000000        0.052629            0.005331             0.123104          0.000000              0.000000               0.000000      0.185268    1.000000 0.477061  0.424610 0.626611       0.259656
-    regression joint      length       5         9 0.060492  0.012854   0.128512     0.000537        -0.001376          0.002687        0.060715            0.012857             0.129341          0.000992             -0.000575               0.002956      0.176056    0.950273 0.485102  0.424610 0.626611       0.299464
-    regression joint      length      10         9 0.069868  0.021593   0.137804     0.002551        -0.001067          0.006583        0.070012            0.021555             0.137918          0.003597              0.000754               0.007341      0.166797    0.900301 0.494477  0.424610 0.626611       0.345876
-    regression joint      length      25         9 0.084547  0.036612   0.154185    -0.004850        -0.035129          0.015360        0.076806            0.023088             0.150713         -0.010122             -0.051279               0.015555      0.138990    0.750211 0.509157  0.424610 0.626611       0.418546
-    regression joint      length      50         9 0.122204  0.062984   0.194226    -0.004939        -0.035868          0.016034        0.113927            0.049773             0.190974         -0.008810             -0.047306               0.015910      0.092662    0.500152 0.546814  0.424610 0.626611       0.604966
-    regression joint      length      75         9 0.163912  0.092738   0.240135    -0.000192        -0.012047          0.010993        0.153816            0.083478             0.231358         -0.003623             -0.022926               0.011120      0.046359    0.250224 0.588522  0.424610 0.626611       0.811441
-    regression joint      length     100         9 0.202001  0.119283   0.282151     0.000000         0.000000          0.000000        0.193074            0.112321             0.271999          0.000000              0.000000               0.000000      0.000000    0.000000 0.626611  0.424610 0.626611       1.000000
-    regression joint      random       0         9 0.052451  0.005304   0.122429     0.000000         0.000000          0.000000        0.052629            0.005331             0.123104          0.000000              0.000000               0.000000      0.185268    1.000000 0.477061  0.424610 0.626611       0.259656
-    regression joint      random       5         9 0.059955  0.012615   0.128452     0.000000         0.000000          0.000000        0.059724            0.012614             0.128235          0.000000              0.000000               0.000000      0.176056    0.950273 0.484565  0.424610 0.626611       0.296803
-    regression joint      random      10         9 0.067316  0.019772   0.134332     0.000000         0.000000          0.000000        0.066415            0.019715             0.132311          0.000000              0.000000               0.000000      0.166797    0.900301 0.491926  0.424610 0.626611       0.333246
-    regression joint      random      25         9 0.089397  0.038829   0.154559     0.000000         0.000000          0.000000        0.086928            0.038404             0.152615          0.000000              0.000000               0.000000      0.138990    0.750211 0.514007  0.424610 0.626611       0.442557
-    regression joint      random      50         9 0.127143  0.067829   0.196577     0.000000         0.000000          0.000000        0.122737            0.066157             0.191862          0.000000              0.000000               0.000000      0.092662    0.500152 0.551753  0.424610 0.626611       0.629418
-    regression joint      random      75         9 0.164104  0.094239   0.239315     0.000000         0.000000          0.000000        0.157438            0.089703             0.230839          0.000000              0.000000               0.000000      0.046359    0.250224 0.588714  0.424610 0.626611       0.812390
-    regression joint      random     100         9 0.202001  0.119283   0.282151     0.000000         0.000000          0.000000        0.193074            0.112321             0.271999          0.000000              0.000000               0.000000      0.000000    0.000000 0.626611  0.424610 0.626611       1.000000
-    regression joint       ridge       0         9 0.052451  0.005304   0.122429     0.000000         0.000000          0.000000        0.052629            0.005331             0.123104          0.000000              0.000000               0.000000      0.185268    1.000000 0.477061  0.424610 0.626611       0.259656
-    regression joint       ridge       5         9 0.056575  0.013599   0.120855    -0.003380        -0.013942          0.003840        0.056410            0.013527             0.120635         -0.003314             -0.013568               0.003737      0.176056    0.950273 0.481185  0.424610 0.626611       0.280073
-    regression joint       ridge      10         9 0.062850  0.020350   0.126653    -0.004467        -0.015662          0.003557        0.062655            0.020290             0.126490         -0.003759             -0.013400               0.003507      0.166797    0.900301 0.487459  0.424610 0.626611       0.311134
-    regression joint       ridge      25         9 0.079965  0.034102   0.145598    -0.009432        -0.024247          0.002588        0.079682            0.033882             0.145405         -0.007246             -0.018489               0.002600      0.138990    0.750211 0.504575  0.424610 0.626611       0.395864
-    regression joint       ridge      50         9 0.105805  0.049102   0.179365    -0.021338        -0.060084          0.004518        0.098307            0.034053             0.175995         -0.024430             -0.069031               0.004415      0.092662    0.500152 0.530415  0.424610 0.626611       0.523786
-    regression joint       ridge      75         9 0.158098  0.089750   0.232104    -0.006006        -0.018560          0.002856        0.149761            0.085071             0.222259         -0.007677             -0.020344               0.001663      0.046359    0.250224 0.582708  0.424610 0.626611       0.782658
-    regression joint       ridge     100         9 0.202001  0.119283   0.282151     0.000000         0.000000          0.000000        0.193074            0.112321             0.271999          0.000000              0.000000               0.000000      0.000000    0.000000 0.626611  0.424610 0.626611       1.000000
+        family  view    strategy  budget  datasets     gain  gain_low  gain_high  cache_gain  cache_gain_low  cache_gain_high      new_gain  new_gain_low  new_gain_high  over_coverage  over_coverage_low  over_coverage_high  over_random  over_random_low  over_random_high  loss_reduction  loss_reduction_low  loss_reduction_high  loss_over_random  loss_over_random_low  loss_over_random_high  total_saving  new_saving    score  baseline   cached     full  gain_retained  new_gain_retained
+classification  both     boosted       0         9 0.015437  0.001016   0.040051    0.015437        0.001016         0.040051  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.037605            0.000438             0.092022          0.000000              0.000000               0.000000      0.188063    1.000000 0.775512  0.760075 0.775512 0.888833       0.119892       0.000000e+00
+classification  both     boosted       5         9 0.026008  0.009415   0.053219    0.015437        0.001016         0.040051  1.057093e-02  6.907988e-03   1.447232e-02      -0.000992          -0.003215        4.442087e-04     0.002401    -7.685830e-04          0.005615        0.059195            0.009152             0.127973          0.008559              0.003639               0.014106      0.178690    0.950158 0.786083  0.760075 0.775512 0.888833       0.201991       9.328328e-02
+classification  both     boosted      10         9 0.034721  0.016011   0.063466    0.015437        0.001016         0.040051  1.928402e-02  1.234339e-02   2.753269e-02      -0.001138          -0.003278        5.132633e-04     0.003195    -5.578968e-04          0.007412        0.075295            0.015393             0.155797          0.011562              0.004975               0.019784      0.169284    0.900150 0.794796  0.760075 0.775512 0.888833       0.269662       1.701719e-01
+classification  both     boosted      25         9 0.056820  0.029388   0.089832    0.015437        0.001016         0.040051  4.138335e-02  2.493441e-02   6.357175e-02      -0.002325          -0.004983        2.264390e-04     0.003155    -1.219872e-03          0.008130        0.118705            0.031305             0.241401          0.015666              0.006531               0.025847      0.141074    0.750140 0.816895  0.760075 0.775512 0.888833       0.441297       3.651877e-01
+classification  both     boosted      50         9 0.087179  0.047630   0.133151    0.015437        0.001016         0.040051  7.174156e-02  4.264959e-02   1.140137e-01      -0.002285          -0.007438        1.500143e-03     0.001838    -2.839782e-03          0.006068        0.184162            0.051699             0.384905          0.015653              0.005219               0.027780      0.094051    0.500106 0.847253  0.760075 0.775512 0.888833       0.677074       6.330838e-01
+classification  both     boosted      75         9 0.112248  0.066152   0.169008    0.015437        0.001016         0.040051  9.681086e-02  5.933126e-02   1.514809e-01       0.000652          -0.001126        2.415330e-03     0.001933     1.127007e-04          0.003667        0.244833            0.068716             0.518511          0.010690              0.002024               0.023894      0.047042    0.250144 0.872323  0.760075 0.775512 0.888833       0.871775       8.543081e-01
+classification  both     boosted     100         9 0.128758  0.078398   0.190584    0.015437        0.001016         0.040051  1.133208e-01  7.188817e-02   1.748885e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.299938            0.087560             0.635412          0.000000              0.000000               0.000000      0.000000    0.000000 0.888833  0.760075 0.775512 0.888833       1.000000       1.000000e+00
+classification  both    coverage       0         9 0.015437  0.001016   0.040051    0.015437        0.001016         0.040051  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.037605            0.000438             0.092022          0.000000              0.000000               0.000000      0.188063    1.000000 0.775512  0.760075 0.775512 0.888833       0.119892       0.000000e+00
+classification  both    coverage       5         9 0.027000  0.009851   0.054190    0.015437        0.001016         0.040051  1.156269e-02  6.731602e-03   1.709277e-02       0.000000           0.000000        0.000000e+00     0.003393     1.070809e-03          0.006094        0.057610            0.007057             0.126481          0.006973              0.001935               0.013019      0.178689    0.950154 0.787074  0.760075 0.775512 0.888833       0.209694       1.020351e-01
+classification  both    coverage      10         9 0.035859  0.016000   0.064796    0.015437        0.001016         0.040051  2.042232e-02  1.220598e-02   3.042232e-02       0.000000           0.000000        0.000000e+00     0.004333     1.389735e-03          0.008103        0.072432            0.011771             0.154394          0.008698              0.002393               0.017152      0.169285    0.900149 0.795934  0.760075 0.775512 0.888833       0.278502       1.802169e-01
+classification  both    coverage      25         9 0.059145  0.031541   0.092254    0.015437        0.001016         0.040051  4.370806e-02  2.656904e-02   6.620314e-02       0.000000           0.000000        0.000000e+00     0.005480     1.663148e-03          0.010115        0.113658            0.025344             0.234553          0.010620              0.002823               0.021396      0.141070    0.750119 0.819220  0.760075 0.775512 0.888833       0.459351       3.857021e-01
+classification  both    coverage      50         9 0.089463  0.052093   0.135088    0.015437        0.001016         0.040051  7.402625e-02  4.574027e-02   1.141589e-01       0.000000           0.000000        0.000000e+00     0.004123     1.403602e-03          0.007153        0.178105            0.046610             0.371889          0.009596              0.002543               0.018991      0.094054    0.500126 0.849538  0.760075 0.775512 0.888833       0.694818       6.532451e-01
+classification  both    coverage      75         9 0.111596  0.066113   0.167323    0.015437        0.001016         0.040051  9.615869e-02  5.962443e-02   1.495155e-01       0.000000           0.000000        0.000000e+00     0.001280    -3.003403e-04          0.003015        0.238760            0.066853             0.501053          0.004617              0.000833               0.009829      0.047041    0.250138 0.871670  0.760075 0.775512 0.888833       0.866710       8.485530e-01
+classification  both    coverage     100         9 0.128758  0.078398   0.190584    0.015437        0.001016         0.040051  1.133208e-01  7.188817e-02   1.748885e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.299938            0.087560             0.635412          0.000000              0.000000               0.000000      0.000000    0.000000 0.888833  0.760075 0.775512 0.888833       1.000000       1.000000e+00
+classification  both      length       0         9 0.015437  0.001016   0.040051    0.015437        0.001016         0.040051  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.037605            0.000438             0.092022          0.000000              0.000000               0.000000      0.188063    1.000000 0.775512  0.760075 0.775512 0.888833       0.119892       0.000000e+00
+classification  both      length       5         9 0.025167  0.008639   0.052750    0.015437        0.001016         0.040051  9.729493e-03  5.761713e-03   1.368867e-02      -0.001833          -0.004605        3.756607e-04     0.001560    -1.879896e-03          0.005129        0.056919            0.006466             0.125834          0.006283              0.000931               0.012229      0.178690    0.950156 0.785241  0.760075 0.775512 0.888833       0.195456       8.585797e-02
+classification  both      length      10         9 0.033795  0.014930   0.063268    0.015437        0.001016         0.040051  1.835814e-02  1.098345e-02   2.568453e-02      -0.002064          -0.006106        1.264870e-03     0.002269    -3.134823e-03          0.007712        0.072232            0.011179             0.153703          0.008498              0.000891               0.016567      0.169281    0.900127 0.793870  0.760075 0.775512 0.888833       0.262471       1.620016e-01
+classification  both      length      25         9 0.054339  0.028340   0.086218    0.015437        0.001016         0.040051  3.890154e-02  2.389014e-02   5.683267e-02      -0.004807          -0.010863        4.271345e-04     0.000674    -6.790895e-03          0.007425        0.112448            0.024482             0.235187          0.009410              0.001152               0.018501      0.141076    0.750150 0.814413  0.760075 0.775512 0.888833       0.422022       3.432869e-01
+classification  both      length      50         9 0.085355  0.049744   0.126868    0.015437        0.001016         0.040051  6.991810e-02  4.447235e-02   1.054707e-01      -0.004108          -0.010302        1.015023e-03     0.000014    -6.709554e-03          0.005302        0.176742            0.046384             0.369146          0.008233              0.001608               0.014958      0.094052    0.500112 0.845430  0.760075 0.775512 0.888833       0.662912       6.169927e-01
+classification  both      length      75         9 0.109785  0.065299   0.163551    0.015437        0.001016         0.040051  9.434836e-02  5.880688e-02   1.452098e-01      -0.001810          -0.004998        9.340859e-04    -0.000530    -3.817423e-03          0.002423        0.238379            0.067054             0.503348          0.004235             -0.000109               0.009195      0.047041    0.250136 0.869860  0.760075 0.775512 0.888833       0.852650       8.325777e-01
+classification  both      length     100         9 0.128758  0.078398   0.190584    0.015437        0.001016         0.040051  1.133208e-01  7.188817e-02   1.748885e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.299938            0.087560             0.635412          0.000000              0.000000               0.000000      0.000000    0.000000 0.888833  0.760075 0.775512 0.888833       1.000000       1.000000e+00
+classification  both      random       0         9 0.015437  0.001016   0.040051    0.015437        0.001016         0.040051  4.849516e-17  8.827815e-18   9.606513e-17       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.037605            0.000438             0.092022          0.000000              0.000000               0.000000      0.188063    1.000000 0.775512  0.760075 0.775512 0.888833       0.119892       4.279458e-16
+classification  both      random       5         9 0.023607  0.007993   0.048392    0.015437        0.001016         0.040051  8.169960e-03  4.803778e-03   1.312994e-02      -0.003393          -0.006094       -1.070809e-03     0.000000     0.000000e+00          0.000000        0.050636            0.005024             0.113772          0.000000              0.000000               0.000000      0.178695    0.950184 0.783682  0.760075 0.775512 0.888833       0.183344       7.209587e-02
+classification  both      random      10         9 0.031526  0.013255   0.057518    0.015437        0.001016         0.040051  1.608924e-02  9.412990e-03   2.590881e-02      -0.004333          -0.008103       -1.389735e-03     0.000000     0.000000e+00          0.000000        0.063734            0.009323             0.140476          0.000000              0.000000               0.000000      0.169286    0.900159 0.791601  0.760075 0.775512 0.888833       0.244849       1.419796e-01
+classification  both      random      25         9 0.053665  0.028068   0.085240    0.015437        0.001016         0.040051  3.822797e-02  2.255252e-02   6.120717e-02      -0.005480          -0.010115       -1.663148e-03     0.000000     0.000000e+00          0.000000        0.103039            0.022287             0.217732          0.000000              0.000000               0.000000      0.141075    0.750151 0.813740  0.760075 0.775512 0.888833       0.416790       3.373429e-01
+classification  both      random      50         9 0.085341  0.048796   0.129610    0.015437        0.001016         0.040051  6.990371e-02  4.206404e-02   1.107178e-01      -0.004123          -0.007153       -1.403602e-03     0.000000     0.000000e+00          0.000000        0.168509            0.043953             0.359081          0.000000              0.000000               0.000000      0.094051    0.500104 0.845415  0.760075 0.775512 0.888833       0.662800       6.168658e-01
+classification  both      random      75         9 0.110315  0.064853   0.165943    0.015437        0.001016         0.040051  9.487825e-02  5.836770e-02   1.483640e-01      -0.001280          -0.003015        3.003403e-04     0.000000     0.000000e+00          0.000000        0.234143            0.065838             0.496355          0.000000              0.000000               0.000000      0.047042    0.250138 0.870390  0.760075 0.775512 0.888833       0.856766       8.372537e-01
+classification  both      random     100         9 0.128758  0.078398   0.190584    0.015437        0.001016         0.040051  1.133208e-01  7.188817e-02   1.748885e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.299938            0.087560             0.635412          0.000000              0.000000               0.000000      0.000000    0.000000 0.888833  0.760075 0.775512 0.888833       1.000000       1.000000e+00
+classification  both       ridge       0         9 0.015437  0.001016   0.040051    0.015437        0.001016         0.040051  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.037605            0.000438             0.092022          0.000000              0.000000               0.000000      0.188063    1.000000 0.775512  0.760075 0.775512 0.888833       0.119892       0.000000e+00
+classification  both       ridge       5         9 0.026327  0.009795   0.053659    0.015437        0.001016         0.040051  1.088959e-02  7.605976e-03   1.423038e-02      -0.000673          -0.004706        1.913887e-03     0.002720    -1.901066e-03          0.006674        0.060864            0.010403             0.129608          0.010228              0.004974               0.016162      0.178689    0.950154 0.786401  0.760075 0.775512 0.888833       0.204466       9.609523e-02
+classification  both       ridge      10         9 0.036500  0.017709   0.065232    0.015437        0.001016         0.040051  2.106317e-02  1.484361e-02   2.758016e-02       0.000641          -0.003691        4.474459e-03     0.004974    -2.516632e-04          0.009638        0.079375            0.017671             0.162985          0.015641              0.007340               0.024891      0.169285    0.900153 0.796575  0.760075 0.775512 0.888833       0.283479       1.858721e-01
+classification  both       ridge      25         9 0.061025  0.034755   0.093317    0.015437        0.001016         0.040051  4.558775e-02  2.991903e-02   6.599984e-02       0.001880          -0.001941        6.162320e-03     0.007360     1.592961e-03          0.013056        0.127330            0.035223             0.260828          0.024291              0.010878               0.040007      0.141073    0.750136 0.821099  0.760075 0.775512 0.888833       0.473950       4.022894e-01
+classification  both       ridge      50         9 0.091361  0.054448   0.135139    0.015437        0.001016         0.040051  7.592383e-02  4.795528e-02   1.158194e-01       0.001898          -0.002262        6.786822e-03     0.006020     1.323692e-03          0.011261        0.195229            0.054402             0.414751          0.026720              0.007053               0.056524      0.094051    0.500109 0.851436  0.760075 0.775512 0.888833       0.709556       6.699903e-01
+classification  both       ridge      75         9 0.113920  0.069568   0.168839    0.015437        0.001016         0.040051  9.848333e-02  6.242594e-02   1.510737e-01       0.002325          -0.000186        5.570615e-03     0.003605     1.467868e-03          0.006516        0.251819            0.071805             0.536960          0.017676              0.003644               0.041698      0.047042    0.250139 0.873995  0.760075 0.775512 0.888833       0.884765       8.690668e-01
+classification  both       ridge     100         9 0.128758  0.078398   0.190584    0.015437        0.001016         0.040051  1.133208e-01  7.188817e-02   1.748885e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.299938            0.087560             0.635412          0.000000              0.000000               0.000000      0.000000    0.000000 0.888833  0.760075 0.775512 0.888833       1.000000       1.000000e+00
+classification  both  ridge_rank       0         9 0.015437  0.001016   0.040051    0.015437        0.001016         0.040051  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.037605            0.000438             0.092022          0.000000              0.000000               0.000000      0.188063    1.000000 0.775512  0.760075 0.775512 0.888833       0.119892       0.000000e+00
+classification  both  ridge_rank       5         9 0.026735  0.010280   0.053804    0.015437        0.001016         0.040051  1.129804e-02  8.057385e-03   1.450408e-02      -0.000265          -0.004646        3.044139e-03     0.003128    -1.525470e-03          0.007077        0.060478            0.010498             0.128628          0.009842              0.004900               0.015180      0.178689    0.950154 0.786810  0.760075 0.775512 0.888833       0.207638       9.969965e-02
+classification  both  ridge_rank      10         9 0.036850  0.018196   0.065263    0.015437        0.001016         0.040051  2.141250e-02  1.527472e-02   2.790520e-02       0.000990          -0.003671        5.584697e-03     0.005323     1.771688e-06          0.010211        0.078959            0.017750             0.161892          0.015225              0.007386               0.023846      0.169283    0.900142 0.796924  0.760075 0.775512 0.888833       0.286193       1.889548e-01
+classification  both  ridge_rank      25         9 0.060255  0.034305   0.091746    0.015437        0.001016         0.040051  4.481757e-02  2.927670e-02   6.537158e-02       0.001110          -0.002650        5.186702e-03     0.006590     1.201440e-03          0.011645        0.126358            0.035099             0.259462          0.023319              0.010208               0.038865      0.141075    0.750150 0.820329  0.760075 0.775512 0.888833       0.467968       3.954929e-01
+classification  both  ridge_rank      50         9 0.090438  0.054080   0.134031    0.015437        0.001016         0.040051  7.500119e-02  4.756221e-02   1.144675e-01       0.000975          -0.002909        5.374914e-03     0.005097     1.133384e-03          0.009489        0.193542            0.055303             0.409887          0.025033              0.005482               0.054829      0.094052    0.500108 0.850513  0.760075 0.775512 0.888833       0.702390       6.618485e-01
+classification  both  ridge_rank      75         9 0.113873  0.069676   0.168655    0.015437        0.001016         0.040051  9.843618e-02  6.245312e-02   1.510743e-01       0.002277          -0.000424        5.587455e-03     0.003558     1.366016e-03          0.006500        0.251411            0.072325             0.536021          0.017267              0.002603               0.041499      0.047043    0.250146 0.873948  0.760075 0.775512 0.888833       0.884398       8.686508e-01
+classification  both  ridge_rank     100         9 0.128758  0.078398   0.190584    0.015437        0.001016         0.040051  1.133208e-01  7.188817e-02   1.748885e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.299938            0.087560             0.635412          0.000000              0.000000               0.000000      0.000000    0.000000 0.888833  0.760075 0.775512 0.888833       1.000000       1.000000e+00
+classification  both uncertainty       0         9 0.015437  0.001016   0.040051    0.015437        0.001016         0.040051  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.037605            0.000438             0.092022          0.000000              0.000000               0.000000      0.188063    1.000000 0.775512  0.760075 0.775512 0.888833       0.119892       0.000000e+00
+classification  both uncertainty       5         9 0.026189  0.009645   0.053466    0.015437        0.001016         0.040051  1.075213e-02  7.375503e-03   1.422666e-02      -0.000811          -0.004770        1.614248e-03     0.002582    -2.070675e-03          0.006667        0.062036            0.010995             0.130866          0.011400              0.005525               0.018175      0.178691    0.950166 0.786264  0.760075 0.775512 0.888833       0.203399       9.488223e-02
+classification  both uncertainty      10         9 0.036056  0.017286   0.064809    0.015437        0.001016         0.040051  2.061889e-02  1.437964e-02   2.706358e-02       0.000197          -0.004076        3.755933e-03     0.004530    -6.810013e-04          0.009373        0.080550            0.018317             0.166271          0.016816              0.008084               0.026966      0.169285    0.900153 0.796131  0.760075 0.775512 0.888833       0.280029       1.819516e-01
+classification  both uncertainty      25         9 0.061874  0.035143   0.094789    0.015437        0.001016         0.040051  4.643690e-02  3.045012e-02   6.758493e-02       0.002729          -0.001295        7.287597e-03     0.008209     2.552790e-03          0.013662        0.130467            0.037371             0.264785          0.027428              0.012569               0.045241      0.141074    0.750143 0.821949  0.760075 0.775512 0.888833       0.480545       4.097827e-01
+classification  both uncertainty      50         9 0.092272  0.054643   0.137080    0.015437        0.001016         0.040051  7.683533e-02  4.841850e-02   1.182264e-01       0.002809          -0.001172        7.224918e-03     0.006932     2.319093e-03          0.011854        0.199510            0.058010             0.417775          0.031001              0.010038               0.061999      0.094049    0.500091 0.852347  0.760075 0.775512 0.888833       0.716635       6.780339e-01
+classification  both uncertainty      75         9 0.114739  0.070113   0.170329    0.015437        0.001016         0.040051  9.930233e-02  6.272748e-02   1.525943e-01       0.003144           0.000591        6.585625e-03     0.004424     1.410947e-03          0.007957        0.254605            0.072551             0.539161          0.020462              0.005375               0.044840      0.047043    0.250146 0.874814  0.760075 0.775512 0.888833       0.891125       8.762940e-01
+classification  both uncertainty     100         9 0.128758  0.078398   0.190584    0.015437        0.001016         0.040051  1.133208e-01  7.188817e-02   1.748885e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.299938            0.087560             0.635412          0.000000              0.000000               0.000000      0.000000    0.000000 0.888833  0.760075 0.775512 0.888833       1.000000       1.000000e+00
+classification joint     boosted       0         9 0.014463  0.000708   0.037801    0.014463        0.000708         0.037801  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.036099            0.000254             0.088370          0.000000              0.000000               0.000000      0.193563    1.000000 0.774537  0.760075 0.774537 0.881752       0.118861       0.000000e+00
+classification joint     boosted       5         9 0.022054  0.006388   0.047482    0.014463        0.000708         0.037801  7.591504e-03  4.301304e-03   1.139255e-02      -0.000867          -0.002678        8.167558e-04    -0.000166    -2.076423e-03          0.001875        0.052504            0.005660             0.117403          0.004110             -0.000020               0.009249      0.183919    0.950179 0.782129  0.760075 0.774537 0.881752       0.181252       7.080652e-02
+classification joint     boosted      10         9 0.029100  0.011449   0.055242    0.014463        0.000708         0.037801  1.463681e-02  8.514549e-03   2.265924e-02      -0.000795          -0.003381        1.863935e-03    -0.000638    -3.252622e-03          0.001924        0.066441            0.010619             0.142124          0.005717             -0.000370               0.012703      0.174236    0.900150 0.789174  0.760075 0.774537 0.881752       0.239153       1.365186e-01
+classification joint     boosted      25         9 0.049890  0.023772   0.081329    0.014463        0.000708         0.037801  3.542750e-02  1.976862e-02   5.837141e-02      -0.001454          -0.004086        1.238131e-03    -0.000917    -3.805235e-03          0.001685        0.107354            0.025072             0.229534          0.009727             -0.001160               0.022160      0.145193    0.750106 0.809965  0.760075 0.774537 0.881752       0.410020       3.304349e-01
+classification joint     boosted      50         9 0.080830  0.042883   0.126158    0.014463        0.000708         0.037801  6.636688e-02  3.756266e-02   1.095666e-01      -0.000137          -0.003255        2.819449e-03    -0.000046    -3.014899e-03          0.002947        0.170608            0.047062             0.367496          0.011300             -0.001067               0.026475      0.096795    0.500069 0.840904  0.760075 0.774537 0.881752       0.664294       6.190088e-01
+classification joint     boosted      75         9 0.105310  0.059574   0.162821    0.014463        0.000708         0.037801  9.084678e-02  5.281342e-02   1.463241e-01       0.000694          -0.001228        2.828126e-03     0.000852    -7.362926e-04          0.002573        0.230882            0.063889             0.499407          0.009964             -0.000418               0.026011      0.048412    0.250112 0.865384  0.760075 0.774537 0.881752       0.865481       8.473347e-01
+classification joint     boosted     100         9 0.121677  0.070708   0.185550    0.014463        0.000708         0.037801  1.072148e-01  6.311561e-02   1.704991e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.282538            0.078656             0.609132          0.000000              0.000000               0.000000      0.000000    0.000000 0.881752  0.760075 0.774537 0.881752       1.000000       1.000000e+00
+classification joint    coverage       0         9 0.014463  0.000708   0.037801    0.014463        0.000708         0.037801  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.036099            0.000254             0.088370          0.000000              0.000000               0.000000      0.193563    1.000000 0.774537  0.760075 0.774537 0.881752       0.118861       0.000000e+00
+classification joint    coverage       5         9 0.022922  0.006873   0.048098    0.014463        0.000708         0.037801  8.458790e-03  4.528030e-03   1.367983e-02       0.000000           0.000000        0.000000e+00     0.000701    -6.360560e-04          0.002285        0.050654            0.003744             0.115652          0.002261             -0.001109               0.006948      0.183919    0.950179 0.782996  0.760075 0.774537 0.881752       0.188379       7.889576e-02
+classification joint    coverage      10         9 0.029895  0.011080   0.056485    0.014463        0.000708         0.037801  1.543202e-02  8.327479e-03   2.549333e-02       0.000000           0.000000        0.000000e+00     0.000157    -1.810941e-03          0.002017        0.062627            0.007458             0.140727          0.001903             -0.001309               0.006254      0.174236    0.900150 0.789969  0.760075 0.774537 0.881752       0.245688       1.439356e-01
+classification joint    coverage      25         9 0.051345  0.025095   0.083245    0.014463        0.000708         0.037801  3.688181e-02  2.066484e-02   6.052432e-02       0.000000           0.000000        0.000000e+00     0.000538    -1.199647e-03          0.002137        0.098729            0.019343             0.213279          0.001102             -0.001599               0.004594      0.145193    0.750106 0.811419  0.760075 0.774537 0.881752       0.421972       3.439994e-01
+classification joint    coverage      50         9 0.080967  0.043752   0.125166    0.014463        0.000708         0.037801  6.650392e-02  3.794683e-02   1.083374e-01       0.000000           0.000000        0.000000e+00     0.000092    -1.603487e-03          0.001663        0.159529            0.038695             0.347045          0.000221             -0.001280               0.002103      0.096795    0.500069 0.841041  0.760075 0.774537 0.881752       0.665420       6.202870e-01
+classification joint    coverage      75         9 0.104616  0.059750   0.160458    0.014463        0.000708         0.037801  9.015317e-02  5.211620e-02   1.448226e-01       0.000000           0.000000        0.000000e+00     0.000159    -4.313565e-04          0.000862        0.221568            0.059437             0.479226          0.000651             -0.000402               0.001984      0.048412    0.250112 0.864691  0.760075 0.774537 0.881752       0.859780       8.408654e-01
+classification joint    coverage     100         9 0.121677  0.070708   0.185550    0.014463        0.000708         0.037801  1.072148e-01  6.311561e-02   1.704991e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.282538            0.078656             0.609132          0.000000              0.000000               0.000000      0.000000    0.000000 0.881752  0.760075 0.774537 0.881752       1.000000       1.000000e+00
+classification joint      length       0         9 0.014463  0.000708   0.037801    0.014463        0.000708         0.037801  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.036099            0.000254             0.088370          0.000000              0.000000               0.000000      0.193563    1.000000 0.774537  0.760075 0.774537 0.881752       0.118861       0.000000e+00
+classification joint      length       5         9 0.022241  0.006470   0.047922    0.014463        0.000708         0.037801  7.777801e-03  4.453814e-03   1.118718e-02      -0.000681          -0.003486        1.889812e-03     0.000020    -2.666147e-03          0.002613        0.052189            0.004948             0.116574          0.003795             -0.000073               0.008466      0.183919    0.950179 0.782315  0.760075 0.774537 0.881752       0.182783       7.254413e-02
+classification joint      length      10         9 0.029569  0.011530   0.056600    0.014463        0.000708         0.037801  1.510593e-02  8.606660e-03   2.201823e-02      -0.000326          -0.004913        4.001863e-03    -0.000169    -4.409419e-03          0.003680        0.065456            0.008876             0.144721          0.004732             -0.000365               0.010353      0.174236    0.900150 0.789643  0.760075 0.774537 0.881752       0.243009       1.408942e-01
+classification joint      length      25         9 0.048605  0.022718   0.078519    0.014463        0.000708         0.037801  3.414243e-02  1.850258e-02   5.296610e-02      -0.002739          -0.010019        3.535839e-03    -0.002202    -8.589276e-03          0.003328        0.101961            0.019612             0.221539          0.004333             -0.001973               0.010841      0.145193    0.750106 0.808680  0.760075 0.774537 0.881752       0.399459       3.184490e-01
+classification joint      length      50         9 0.078785  0.042411   0.119443    0.014463        0.000708         0.037801  6.432203e-02  3.681796e-02   1.013844e-01      -0.002182          -0.009345        3.670649e-03    -0.002090    -8.133091e-03          0.002932        0.163072            0.040154             0.352940          0.003764             -0.002436               0.010657      0.096795    0.500069 0.838859  0.760075 0.774537 0.881752       0.647488       5.999364e-01
+classification joint      length      75         9 0.102784  0.057032   0.157156    0.014463        0.000708         0.037801  8.832153e-02  5.041768e-02   1.407938e-01      -0.001832          -0.006518        1.844676e-03    -0.001673    -6.056715e-03          0.001858        0.223703            0.059351             0.484399          0.002785             -0.001838               0.008578      0.048412    0.250112 0.862859  0.760075 0.774537 0.881752       0.844727       8.237815e-01
+classification joint      length     100         9 0.121677  0.070708   0.185550    0.014463        0.000708         0.037801  1.072148e-01  6.311561e-02   1.704991e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.282538            0.078656             0.609132          0.000000              0.000000               0.000000      0.000000    0.000000 0.881752  0.760075 0.774537 0.881752       1.000000       1.000000e+00
+classification joint      random       0         9 0.014463  0.000708   0.037801    0.014463        0.000708         0.037801  4.891920e-17  4.201886e-19   1.034300e-16       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.036099            0.000254             0.088370          0.000000              0.000000               0.000000      0.193563    1.000000 0.774537  0.760075 0.774537 0.881752       0.118861       4.562730e-16
+classification joint      random       5         9 0.022220  0.007054   0.045914    0.014463        0.000708         0.037801  7.757369e-03  4.261898e-03   1.282574e-02      -0.000701          -0.002285        6.360560e-04     0.000000     0.000000e+00          0.000000        0.048394            0.004420             0.108964          0.000000              0.000000               0.000000      0.183919    0.950179 0.782295  0.760075 0.774537 0.881752       0.182615       7.235356e-02
+classification joint      random      10         9 0.029737  0.011801   0.054850    0.014463        0.000708         0.037801  1.527475e-02  8.416714e-03   2.522187e-02      -0.000157          -0.002017        1.810941e-03     0.000000     0.000000e+00          0.000000        0.060724            0.008358             0.134900          0.000000              0.000000               0.000000      0.174236    0.900150 0.789812  0.760075 0.774537 0.881752       0.244396       1.424687e-01
+classification joint      random      25         9 0.050807  0.025100   0.081627    0.014463        0.000708         0.037801  3.634405e-02  2.020300e-02   5.979911e-02      -0.000538          -0.002137        1.199647e-03     0.000000     0.000000e+00          0.000000        0.097627            0.019875             0.210074          0.000000              0.000000               0.000000      0.145193    0.750106 0.810881  0.760075 0.774537 0.881752       0.417553       3.389837e-01
+classification joint      random      50         9 0.080875  0.043917   0.124281    0.014463        0.000708         0.037801  6.641238e-02  3.747557e-02   1.082662e-01      -0.000092          -0.001663        1.603487e-03     0.000000     0.000000e+00          0.000000        0.159308            0.039505             0.344738          0.000000              0.000000               0.000000      0.096795    0.500069 0.840950  0.760075 0.774537 0.881752       0.664668       6.194332e-01
+classification joint      random      75         9 0.104457  0.059038   0.160743    0.014463        0.000708         0.037801  8.999436e-02  5.182541e-02   1.449205e-01      -0.000159          -0.000862        4.313565e-04     0.000000     0.000000e+00          0.000000        0.220918            0.059106             0.477831          0.000000              0.000000               0.000000      0.048412    0.250112 0.864532  0.760075 0.774537 0.881752       0.858475       8.393841e-01
+classification joint      random     100         9 0.121677  0.070708   0.185550    0.014463        0.000708         0.037801  1.072148e-01  6.311561e-02   1.704991e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.282538            0.078656             0.609132          0.000000              0.000000               0.000000      0.000000    0.000000 0.881752  0.760075 0.774537 0.881752       1.000000       1.000000e+00
+classification joint       ridge       0         9 0.014463  0.000708   0.037801    0.014463        0.000708         0.037801  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.036099            0.000254             0.088370          0.000000              0.000000               0.000000      0.193563    1.000000 0.774537  0.760075 0.774537 0.881752       0.118861       0.000000e+00
+classification joint       ridge       5         9 0.021638  0.005901   0.047630    0.014463        0.000708         0.037801  7.175472e-03  4.394541e-03   9.899385e-03      -0.001283          -0.005016        1.908966e-03    -0.000582    -4.193645e-03          0.002586        0.053890            0.006853             0.118866          0.005496              0.000657               0.011244      0.183919    0.950179 0.781713  0.760075 0.774537 0.881752       0.177832       6.692616e-02
+classification joint       ridge      10         9 0.030347  0.012918   0.056481    0.014463        0.000708         0.037801  1.588447e-02  1.022757e-02   2.280347e-02       0.000452          -0.003493        4.359618e-03     0.000610    -3.291575e-03          0.004216        0.069683            0.013158             0.146212          0.008959              0.001581               0.017689      0.174236    0.900150 0.790422  0.760075 0.774537 0.881752       0.249407       1.481557e-01
+classification joint       ridge      25         9 0.051786  0.026421   0.082495    0.014463        0.000708         0.037801  3.732344e-02  2.226125e-02   5.914704e-02       0.000442          -0.003997        4.995860e-03     0.000979    -3.660904e-03          0.005420        0.112284            0.027599             0.241424          0.014656              0.000001               0.032911      0.145193    0.750106 0.811861  0.760075 0.774537 0.881752       0.425602       3.481185e-01
+classification joint       ridge      50         9 0.082843  0.046684   0.126763    0.014463        0.000708         0.037801  6.837990e-02  4.056172e-02   1.094015e-01       0.001876          -0.002420        6.168936e-03     0.001968    -2.701511e-03          0.006967        0.177329            0.047784             0.387529          0.018021             -0.004080               0.049740      0.096795    0.500069 0.842917  0.760075 0.774537 0.881752       0.680838       6.377844e-01
+classification joint       ridge      75         9 0.105902  0.061042   0.161889    0.014463        0.000708         0.037801  9.143960e-02  5.427507e-02   1.457238e-01       0.001286          -0.000615        3.152882e-03     0.001445    -6.374786e-04          0.003639        0.233564            0.063462             0.508506          0.012647             -0.003355               0.038101      0.048412    0.250112 0.865977  0.760075 0.774537 0.881752       0.870353       8.528640e-01
+classification joint       ridge     100         9 0.121677  0.070708   0.185550    0.014463        0.000708         0.037801  1.072148e-01  6.311561e-02   1.704991e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.282538            0.078656             0.609132          0.000000              0.000000               0.000000      0.000000    0.000000 0.881752  0.760075 0.774537 0.881752       1.000000       1.000000e+00
+classification joint  ridge_rank       0         9 0.014463  0.000708   0.037801    0.014463        0.000708         0.037801  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.036099            0.000254             0.088370          0.000000              0.000000               0.000000      0.193563    1.000000 0.774537  0.760075 0.774537 0.881752       0.118861       0.000000e+00
+classification joint  ridge_rank       5         9 0.021358  0.005870   0.046820    0.014463        0.000708         0.037801  6.895102e-03  4.261706e-03   9.476768e-03      -0.001564          -0.005197        1.629494e-03    -0.000862    -4.328027e-03          0.002075        0.053240            0.006874             0.117336          0.004846              0.000343               0.010022      0.183919    0.950179 0.781433  0.760075 0.774537 0.881752       0.175528       6.431113e-02
+classification joint  ridge_rank      10         9 0.029976  0.012926   0.055358    0.014463        0.000708         0.037801  1.551349e-02  9.903688e-03   2.245410e-02       0.000081          -0.003902        4.028649e-03     0.000239    -3.483585e-03          0.003699        0.068846            0.013221             0.144938          0.008122              0.000959               0.016645      0.174236    0.900150 0.790051  0.760075 0.774537 0.881752       0.246358       1.446955e-01
+classification joint  ridge_rank      25         9 0.051463  0.026427   0.081854    0.014463        0.000708         0.037801  3.699999e-02  2.204493e-02   5.882047e-02       0.000118          -0.004186        4.740869e-03     0.000656    -3.787775e-03          0.005169        0.111548            0.027624             0.240364          0.013921             -0.000575               0.031941      0.145193    0.750106 0.811537  0.760075 0.774537 0.881752       0.422944       3.451017e-01
+classification joint  ridge_rank      50         9 0.082649  0.046651   0.126216    0.014463        0.000708         0.037801  6.818612e-02  4.038437e-02   1.092068e-01       0.001682          -0.002623        6.025339e-03     0.001774    -2.866840e-03          0.006790        0.176838            0.047785             0.386800          0.017530             -0.004772               0.048907      0.096795    0.500069 0.842724  0.760075 0.774537 0.881752       0.679245       6.359770e-01
+classification joint  ridge_rank      75         9 0.105831  0.061040   0.161813    0.014463        0.000708         0.037801  9.136815e-02  5.414690e-02   1.455199e-01       0.001215          -0.000699        3.116066e-03     0.001374    -7.298086e-04          0.003606        0.233385            0.063462             0.508272          0.012467             -0.003629               0.037990      0.048412    0.250112 0.865906  0.760075 0.774537 0.881752       0.869766       8.521975e-01
+classification joint  ridge_rank     100         9 0.121677  0.070708   0.185550    0.014463        0.000708         0.037801  1.072148e-01  6.311561e-02   1.704991e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.282538            0.078656             0.609132          0.000000              0.000000               0.000000      0.000000    0.000000 0.881752  0.760075 0.774537 0.881752       1.000000       1.000000e+00
+classification joint uncertainty       0         9 0.014463  0.000708   0.037801    0.014463        0.000708         0.037801  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.036099            0.000254             0.088370          0.000000              0.000000               0.000000      0.193563    1.000000 0.774537  0.760075 0.774537 0.881752       0.118861       0.000000e+00
+classification joint uncertainty       5         9 0.021655  0.005707   0.047725    0.014463        0.000708         0.037801  7.191861e-03  4.510928e-03   1.006410e-02      -0.001267          -0.004972        1.960104e-03    -0.000566    -4.314777e-03          0.002847        0.055259            0.007516             0.121392          0.006866              0.000845               0.014103      0.183919    0.950179 0.781729  0.760075 0.774537 0.881752       0.177967       6.707902e-02
+classification joint uncertainty      10         9 0.029746  0.011908   0.056177    0.014463        0.000708         0.037801  1.528284e-02  9.432472e-03   2.248259e-02      -0.000149          -0.004683        4.374235e-03     0.000008    -4.655614e-03          0.004514        0.070965            0.013299             0.150169          0.010241              0.000812               0.021151      0.174236    0.900150 0.789820  0.760075 0.774537 0.881752       0.244462       1.425442e-01
+classification joint uncertainty      25         9 0.052660  0.027132   0.084557    0.014463        0.000708         0.037801  3.819694e-02  2.287761e-02   6.076047e-02       0.001315          -0.004108        6.398735e-03     0.001853    -4.302104e-03          0.007410        0.115353            0.029874             0.245348          0.017725              0.002154               0.037046      0.145193    0.750106 0.812734  0.760075 0.774537 0.881752       0.432781       3.562657e-01
+classification joint uncertainty      50         9 0.083906  0.047085   0.129167    0.014463        0.000708         0.037801  6.944369e-02  4.130259e-02   1.114649e-01       0.002940          -0.001189        7.008261e-03     0.003031    -1.792879e-03          0.007946        0.182418            0.050365             0.393990          0.023111              0.003457               0.052935      0.096795    0.500069 0.843981  0.760075 0.774537 0.881752       0.689580       6.477064e-01
+classification joint uncertainty      75         9 0.107157  0.062318   0.163067    0.014463        0.000708         0.037801  9.269428e-02  5.564183e-02   1.475343e-01       0.002541           0.000410        4.908417e-03     0.002700     3.738951e-04          0.005546        0.236762            0.065033             0.514424          0.015844              0.001281               0.040218      0.048412    0.250112 0.867232  0.760075 0.774537 0.881752       0.880664       8.645665e-01
+classification joint uncertainty     100         9 0.121677  0.070708   0.185550    0.014463        0.000708         0.037801  1.072148e-01  6.311561e-02   1.704991e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.282538            0.078656             0.609132          0.000000              0.000000               0.000000      0.000000    0.000000 0.881752  0.760075 0.774537 0.881752       1.000000       1.000000e+00
+    regression  both     boosted       0         9 0.055703  0.005922   0.129204    0.055703        0.005922         0.129204  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.055825            0.005947             0.129664          0.000000              0.000000               0.000000      0.173932    1.000000 0.480313  0.424610 0.480313 0.682061       0.216363       0.000000e+00
+    regression  both     boosted       5         9 0.068184  0.017466   0.138820    0.055703        0.005922         0.129204  1.248117e-02  5.949309e-03   1.981590e-02      -0.002902          -0.004767       -9.897998e-04     0.002668    -1.806369e-03          0.008014        0.067832            0.017482             0.137589          0.002622             -0.001792               0.007900      0.165280    0.950263 0.492794  0.424610 0.480313 0.682061       0.264843       6.186512e-02
+    regression  both     boosted      10         9 0.079985  0.028550   0.149335    0.055703        0.005922         0.129204  2.428202e-02  1.302148e-02   3.575069e-02      -0.004235          -0.009870        1.975651e-03     0.005309    -2.236846e-03          0.013646        0.080195            0.028440             0.150409          0.006620             -0.002187               0.017691      0.156588    0.900292 0.504595  0.424610 0.480313 0.682061       0.310680       1.203581e-01
+    regression  both     boosted      25         9 0.083095  0.023715   0.158491    0.055703        0.005922         0.129204  2.739229e-02 -3.559829e-02   7.375495e-02      -0.038500          -0.097459       -2.914562e-03    -0.021301    -6.824120e-02          0.006354        0.074088            0.002132             0.157061         -0.027666             -0.087284               0.006320      0.130494    0.750261 0.507705  0.424610 0.480313 0.682061       0.322761       1.357747e-01
+    regression  both     boosted      50         9 0.135621  0.067541   0.213647    0.055703        0.005922         0.129204  7.991778e-02  1.346195e-02   1.397007e-01      -0.043903          -0.111296       -2.920271e-03    -0.019752    -5.576791e-02          0.003348        0.127766            0.050922             0.209923         -0.022438             -0.064074               0.003476      0.087015    0.500278 0.560231  0.424610 0.480313 0.682061       0.526782       3.961264e-01
+    regression  both     boosted      75         9 0.195120  0.114666   0.277051    0.055703        0.005922         0.129204  1.394172e-01  6.151824e-02   2.157056e-01      -0.033981          -0.091260       -2.507772e-03    -0.011688    -3.338512e-02          0.002373        0.186253            0.098984             0.274254         -0.012993             -0.037103               0.002451      0.043532    0.250278 0.619730  0.424610 0.480313 0.682061       0.757892       6.910457e-01
+    regression  both     boosted     100         9 0.257451  0.154012   0.351175    0.055703        0.005922         0.129204  2.017482e-01  1.068981e-01   2.957477e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.247722            0.143364             0.347188          0.000000              0.000000               0.000000      0.000000    0.000000 0.682061  0.424610 0.480313 0.682061       1.000000       1.000000e+00
+    regression  both    coverage       0         9 0.055703  0.005922   0.129204    0.055703        0.005922         0.129204  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.055825            0.005947             0.129664          0.000000              0.000000               0.000000      0.173932    1.000000 0.480313  0.424610 0.480313 0.682061       0.216363       0.000000e+00
+    regression  both    coverage       5         9 0.071086  0.020555   0.140465    0.055703        0.005922         0.129204  1.538273e-02  8.214239e-03   2.312268e-02       0.000000           0.000000        0.000000e+00     0.005570     1.694434e-03          0.010847        0.071115            0.020508             0.140528          0.005905              0.001883               0.011259      0.165280    0.950262 0.495696  0.424610 0.480313 0.682061       0.276113       7.624720e-02
+    regression  both    coverage      10         9 0.084220  0.033239   0.152049    0.055703        0.005922         0.129204  2.851689e-02  1.500434e-02   4.349896e-02       0.000000           0.000000        0.000000e+00     0.009544     2.642339e-03          0.018395        0.084319            0.033287             0.152237          0.010744              0.002935               0.019862      0.156577    0.900217 0.508830  0.424610 0.480313 0.682061       0.327129       1.413489e-01
+    regression  both    coverage      25         9 0.121595  0.062108   0.189766    0.055703        0.005922         0.129204  6.589238e-02  3.704371e-02   9.366036e-02       0.000000           0.000000        0.000000e+00     0.017199     4.424097e-03          0.032763        0.119654            0.061452             0.187202          0.017900              0.004411               0.035124      0.130490    0.750235 0.546205  0.424610 0.480313 0.682061       0.472305       3.266071e-01
+    regression  both    coverage      50         9 0.179524  0.102220   0.257766    0.055703        0.005922         0.129204  1.238209e-01  6.903827e-02   1.730920e-01       0.000000           0.000000        0.000000e+00     0.024151     3.222185e-03          0.057836        0.179476            0.101923             0.257718          0.029271              0.003028               0.073548      0.087009    0.500242 0.604134  0.424610 0.480313 0.682061       0.697312       6.137399e-01
+    regression  both    coverage      75         9 0.229101  0.135257   0.314652    0.055703        0.005922         0.129204  1.733984e-01  9.814165e-02   2.424329e-01       0.000000           0.000000        0.000000e+00     0.022293     4.399379e-04          0.060248        0.228893            0.134769             0.314510          0.029646              0.000265               0.082569      0.043537    0.250311 0.653711  0.424610 0.480313 0.682061       0.889883       8.594797e-01
+    regression  both    coverage     100         9 0.257451  0.154012   0.351175    0.055703        0.005922         0.129204  2.017482e-01  1.068981e-01   2.957477e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.247722            0.143364             0.347188          0.000000              0.000000               0.000000      0.000000    0.000000 0.682061  0.424610 0.480313 0.682061       1.000000       1.000000e+00
+    regression  both      length       0         9 0.055703  0.005922   0.129204    0.055703        0.005922         0.129204  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.055825            0.005947             0.129664          0.000000              0.000000               0.000000      0.173932    1.000000 0.480313  0.424610 0.480313 0.682061       0.216363       0.000000e+00
+    regression  both      length       5         9 0.067524  0.017094   0.138476    0.055703        0.005922         0.129204  1.182091e-02  6.261697e-03   1.788224e-02      -0.003562          -0.008918        4.820846e-04     0.002008    -5.653751e-05          0.004485        0.067646            0.017107             0.138608          0.002436              0.000154               0.004899      0.165276    0.950239 0.492134  0.424610 0.480313 0.682061       0.262278       5.859242e-02
+    regression  both      length      10         9 0.078594  0.028329   0.147745    0.055703        0.005922         0.129204  2.289131e-02  1.154007e-02   3.569647e-02      -0.005626          -0.014067        6.303056e-04     0.003918     5.750818e-05          0.008045        0.078776            0.028446             0.147902          0.005201              0.000619               0.009919      0.156583    0.900253 0.503204  0.424610 0.480313 0.682061       0.305278       1.134648e-01
+    regression  both      length      25         9 0.104133  0.049604   0.173785    0.055703        0.005922         0.129204  4.842956e-02  6.046433e-04   9.085296e-02      -0.017463          -0.060434        9.731624e-03    -0.000264    -3.004373e-02          0.021175        0.095317            0.033249             0.170963         -0.006437             -0.048909               0.021273      0.130490    0.750231 0.528742  0.424610 0.480313 0.682061       0.404475       2.400496e-01
+    regression  both      length      50         9 0.156942  0.087028   0.231017    0.055703        0.005922         0.129204  1.012394e-01  3.988008e-02   1.626048e-01      -0.022581          -0.078139        1.139879e-02     0.001570    -2.177351e-02          0.019118        0.147166            0.071846             0.227590         -0.003039             -0.036015               0.019205      0.087018    0.500289 0.581552  0.424610 0.480313 0.682061       0.609601       5.018110e-01
+    regression  both      length      75         9 0.213008  0.123939   0.295847    0.055703        0.005922         0.129204  1.573048e-01  8.141569e-02   2.354658e-01      -0.016094          -0.060902        1.255028e-02     0.006199    -3.682548e-03          0.017979        0.201921            0.111953             0.290151          0.002674             -0.012069               0.016621      0.043545    0.250354 0.637618  0.424610 0.480313 0.682061       0.827372       7.797086e-01
+    regression  both      length     100         9 0.257451  0.154012   0.351175    0.055703        0.005922         0.129204  2.017482e-01  1.068981e-01   2.957477e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.247722            0.143364             0.347188          0.000000              0.000000               0.000000      0.000000    0.000000 0.682061  0.424610 0.480313 0.682061       1.000000       1.000000e+00
+    regression  both      random       0         9 0.055703  0.005922   0.129204    0.055703        0.005922         0.129204 -8.484725e-17 -1.676140e-16  -1.328991e-17       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.055825            0.005947             0.129664          0.000000              0.000000               0.000000      0.173932    1.000000 0.480313  0.424610 0.480313 0.682061       0.216363      -4.205602e-16
+    regression  both      random       5         9 0.065516  0.016369   0.135263    0.055703        0.005922         0.129204  9.813156e-03  5.146365e-03   1.457749e-02      -0.005570          -0.010847       -1.694434e-03     0.000000     0.000000e+00          0.000000        0.065210            0.016361             0.134370          0.000000              0.000000               0.000000      0.165291    0.950322 0.490126  0.424610 0.480313 0.682061       0.254480       4.864062e-02
+    regression  both      random      10         9 0.074676  0.026166   0.142882    0.055703        0.005922         0.129204  1.897301e-02  8.989890e-03   2.903378e-02      -0.009544          -0.018395       -2.642339e-03     0.000000     0.000000e+00          0.000000        0.073575            0.026092             0.141640          0.000000              0.000000               0.000000      0.156593    0.900311 0.499286  0.424610 0.480313 0.682061       0.290059       9.404302e-02
+    regression  both      random      25         9 0.104396  0.052568   0.170987    0.055703        0.005922         0.129204  4.869322e-02  2.461898e-02   7.308809e-02      -0.017199          -0.032763       -4.424097e-03     0.000000     0.000000e+00          0.000000        0.101754            0.051316             0.168323          0.000000              0.000000               0.000000      0.130499    0.750290 0.529006  0.424610 0.480313 0.682061       0.405499       2.413564e-01
+    regression  both      random      50         9 0.155373  0.090201   0.226553    0.055703        0.005922         0.129204  9.966980e-02  5.237293e-02   1.476707e-01      -0.024151          -0.057836       -3.222185e-03     0.000000     0.000000e+00          0.000000        0.150205            0.085483             0.221849          0.000000              0.000000               0.000000      0.087012    0.500259 0.579983  0.424610 0.480313 0.682061       0.603504       4.940308e-01
+    regression  both      random      75         9 0.206809  0.123723   0.286333    0.055703        0.005922         0.129204  1.511057e-01  7.993783e-02   2.219704e-01      -0.022293          -0.060248       -4.399379e-04     0.000000     0.000000e+00          0.000000        0.199247            0.118206             0.279076          0.000000              0.000000               0.000000      0.043535    0.250296 0.631418  0.424610 0.480313 0.682061       0.803293       7.489816e-01
+    regression  both      random     100         9 0.257451  0.154012   0.351175    0.055703        0.005922         0.129204  2.017482e-01  1.068981e-01   2.957477e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.247722            0.143364             0.347188          0.000000              0.000000               0.000000      0.000000    0.000000 0.682061  0.424610 0.480313 0.682061       1.000000       1.000000e+00
+    regression  both       ridge       0         9 0.055703  0.005922   0.129204    0.055703        0.005922         0.129204  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.055825            0.005947             0.129664          0.000000              0.000000               0.000000      0.173932    1.000000 0.480313  0.424610 0.480313 0.682061       0.216363       0.000000e+00
+    regression  both       ridge       5         9 0.066328  0.015928   0.137314    0.055703        0.005922         0.129204  1.062474e-02  5.954031e-03   1.563375e-02      -0.004758          -0.009025       -1.645472e-03     0.000812    -1.949021e-03          0.003144        0.066283            0.015756             0.137291          0.001073             -0.001944               0.004038      0.165290    0.950315 0.490938  0.424610 0.480313 0.682061       0.257632       5.266336e-02
+    regression  both       ridge      10         9 0.074406  0.024729   0.142340    0.055703        0.005922         0.129204  1.870316e-02  9.535785e-03   2.912412e-02      -0.009814          -0.017453       -3.580575e-03    -0.000270    -5.975085e-03          0.004218        0.074344            0.024634             0.142279          0.000769             -0.005633               0.007387      0.156603    0.900360 0.499016  0.424610 0.480313 0.682061       0.289011       9.270546e-02
+    regression  both       ridge      25         9 0.083923  0.037267   0.151320    0.055703        0.005922         0.129204  2.821997e-02 -1.247859e-02   6.195274e-02      -0.037672          -0.077532       -9.991844e-03    -0.020473    -4.604874e-02         -0.003271        0.083338            0.036559             0.150913         -0.018416             -0.039776              -0.003241      0.130496    0.750274 0.508533  0.424610 0.480313 0.682061       0.325976       1.398772e-01
+    regression  both       ridge      50         9 0.117474  0.044208   0.196358    0.055703        0.005922         0.129204  6.177089e-02 -1.815716e-02   1.282633e-01      -0.062050          -0.147371       -1.187541e-02    -0.037899    -8.979019e-02         -0.005994        0.107934            0.020376             0.195589         -0.042271             -0.102360              -0.006178      0.087012    0.500260 0.542084  0.424610 0.480313 0.682061       0.456296       3.061782e-01
+    regression  both       ridge      75         9 0.188714  0.111246   0.265774    0.055703        0.005922         0.129204  1.330106e-01  6.834817e-02   2.003276e-01      -0.040388          -0.085523       -9.610911e-03    -0.018095    -3.190612e-02         -0.007019        0.180017            0.102277             0.261200         -0.019230             -0.033902              -0.007079      0.043536    0.250302 0.613323  0.424610 0.480313 0.682061       0.733007       6.592901e-01
+    regression  both       ridge     100         9 0.257451  0.154012   0.351175    0.055703        0.005922         0.129204  2.017482e-01  1.068981e-01   2.957477e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.247722            0.143364             0.347188          0.000000              0.000000               0.000000      0.000000    0.000000 0.682061  0.424610 0.480313 0.682061       1.000000       1.000000e+00
+    regression  both  ridge_rank       0         9 0.055703  0.005922   0.129204    0.055703        0.005922         0.129204  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.055825            0.005947             0.129664          0.000000              0.000000               0.000000      0.173932    1.000000 0.480313  0.424610 0.480313 0.682061       0.216363       0.000000e+00
+    regression  both  ridge_rank       5         9 0.064536  0.014686   0.135914    0.055703        0.005922         0.129204  8.833153e-03  4.608074e-03   1.339298e-02      -0.006550          -0.010348       -3.116924e-03    -0.000980    -4.057855e-03          0.001829        0.064450            0.014605             0.135892         -0.000760             -0.003900               0.002204      0.165294    0.950337 0.489146  0.424610 0.480313 0.682061       0.250673       4.378307e-02
+    regression  both  ridge_rank      10         9 0.072752  0.023862   0.140520    0.055703        0.005922         0.129204  1.704876e-02  8.174174e-03   2.642433e-02      -0.011468          -0.018269       -5.141958e-03    -0.001924    -7.874415e-03          0.003707        0.072623            0.023829             0.140413         -0.000952             -0.007532               0.005692      0.156595    0.900321 0.497362  0.424610 0.480313 0.682061       0.282585       8.450516e-02
+    regression  both  ridge_rank      25         9 0.082882  0.037301   0.148659    0.055703        0.005922         0.129204  2.717915e-02 -1.114134e-02   5.890485e-02      -0.038713          -0.077372       -1.175279e-02    -0.021514    -4.705984e-02         -0.003300        0.074078            0.021050             0.145827         -0.027676             -0.064840              -0.003282      0.130504    0.750321 0.507492  0.424610 0.480313 0.682061       0.321933       1.347182e-01
+    regression  both  ridge_rank      50         9 0.116605  0.043011   0.194280    0.055703        0.005922         0.129204  6.090160e-02 -1.818871e-02   1.255222e-01      -0.062919          -0.148372       -1.144235e-02    -0.038768    -9.182346e-02         -0.005695        0.107096            0.020721             0.193522         -0.043108             -0.104484              -0.005785      0.087016    0.500282 0.541214  0.424610 0.480313 0.682061       0.452919       3.018694e-01
+    regression  both  ridge_rank      75         9 0.190447  0.113482   0.267217    0.055703        0.005922         0.129204  1.347441e-01  6.996049e-02   1.994328e-01      -0.038654          -0.081002       -9.031880e-03    -0.016362    -3.022880e-02         -0.005225        0.181496            0.105078             0.261861         -0.017751             -0.032344              -0.005664      0.043537    0.250309 0.615057  0.424610 0.480313 0.682061       0.739741       6.678829e-01
+    regression  both  ridge_rank     100         9 0.257451  0.154012   0.351175    0.055703        0.005922         0.129204  2.017482e-01  1.068981e-01   2.957477e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.247722            0.143364             0.347188          0.000000              0.000000               0.000000      0.000000    0.000000 0.682061  0.424610 0.480313 0.682061       1.000000       1.000000e+00
+    regression joint     boosted       0         9 0.052451  0.005304   0.122429    0.052451        0.005304         0.122429  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.052629            0.005331             0.123104          0.000000              0.000000               0.000000      0.185268    1.000000 0.477061  0.424610 0.477061 0.626611       0.259656       0.000000e+00
+    regression joint     boosted       5         9 0.047414  0.010388   0.109776    0.052451        0.005304         0.122429 -5.037235e-03 -2.973907e-02   9.283342e-03      -0.013580          -0.038655        2.715351e-04    -0.012541    -3.648788e-02          0.000365        0.039777           -0.001439             0.105645         -0.019947             -0.058581               0.000343      0.176056    0.950273 0.472023  0.424610 0.477061 0.626611       0.234719      -3.368248e-02
+    regression joint     boosted      10         9 0.053443  0.015205   0.117158    0.052451        0.005304         0.122429  9.918075e-04 -2.575450e-02   1.855437e-02      -0.016934          -0.044969        4.813569e-04    -0.013874    -3.873760e-02          0.000601        0.045785            0.003099             0.112658         -0.020629             -0.058924               0.000589      0.166797    0.900301 0.478052  0.424610 0.477061 0.626611       0.264566       6.631920e-03
+    regression joint     boosted      25         9 0.075447  0.030760   0.144008    0.052451        0.005304         0.122429  2.299668e-02 -8.477500e-03   4.911570e-02      -0.021102          -0.057771        2.541551e-03    -0.013950    -3.985357e-02          0.002805        0.067289            0.017547             0.139419         -0.019639             -0.056557               0.002663      0.138990    0.750211 0.500057  0.424610 0.477061 0.626611       0.373500       1.537719e-01
+    regression joint     boosted      50         9 0.109934  0.054881   0.182040    0.052451        0.005304         0.122429  5.748270e-02  1.545530e-02   9.818285e-02      -0.014024          -0.037110        2.767798e-03    -0.017210    -4.487819e-02          0.001520        0.101674            0.042143             0.177326         -0.021063             -0.056426               0.001518      0.092662    0.500152 0.534543  0.424610 0.477061 0.626611       0.544222       3.843696e-01
+    regression joint     boosted      75         9 0.155124  0.087541   0.231025    0.052451        0.005304         0.122429  1.026734e-01  5.466213e-02   1.531198e-01      -0.007711          -0.018917        2.834545e-03    -0.008980    -2.180142e-02          0.002121        0.148201            0.081305             0.223765         -0.009238             -0.022541               0.002210      0.046359    0.250224 0.579734  0.424610 0.477061 0.626611       0.767936       6.865462e-01
+    regression joint     boosted     100         9 0.202001  0.119283   0.282151    0.052451        0.005304         0.122429  1.495506e-01  8.381562e-02   2.128198e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.193074            0.112321             0.271999          0.000000              0.000000               0.000000      0.000000    0.000000 0.626611  0.424610 0.477061 0.626611       1.000000       1.000000e+00
+    regression joint    coverage       0         9 0.052451  0.005304   0.122429    0.052451        0.005304         0.122429  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.052629            0.005331             0.123104          0.000000              0.000000               0.000000      0.185268    1.000000 0.477061  0.424610 0.477061 0.626611       0.259656       0.000000e+00
+    regression joint    coverage       5         9 0.060994  0.012729   0.129688    0.052451        0.005304         0.122429  8.542737e-03  4.741441e-03   1.189169e-02       0.000000           0.000000        0.000000e+00     0.001039     4.361984e-07          0.002161        0.061237            0.012829             0.130238          0.001513              0.000042               0.003352      0.176056    0.950273 0.485603  0.424610 0.477061 0.626611       0.301946       5.712272e-02
+    regression joint    coverage      10         9 0.070376  0.020747   0.138145    0.052451        0.005304         0.122429  1.792538e-02  9.825957e-03   2.568788e-02       0.000000           0.000000        0.000000e+00     0.003060    -8.310255e-05          0.006902        0.070592            0.020737             0.139017          0.004178             -0.000046               0.009882      0.166797    0.900301 0.494986  0.424610 0.477061 0.626611       0.348395       1.198617e-01
+    regression joint    coverage      25         9 0.096550  0.041039   0.166681    0.052451        0.005304         0.122429  4.409917e-02  2.495830e-02   6.160625e-02       0.000000           0.000000        0.000000e+00     0.007153    -2.315220e-04          0.018599        0.095402            0.040952             0.164269          0.008474             -0.000177               0.022699      0.138990    0.750211 0.521160  0.424610 0.477061 0.626611       0.477967       2.948779e-01
+    regression joint    coverage      50         9 0.123957  0.067208   0.193162    0.052451        0.005304         0.122429  7.150658e-02  3.883933e-02   1.034598e-01       0.000000           0.000000        0.000000e+00    -0.003186    -8.659722e-03          0.000015        0.114252            0.059519             0.182361         -0.008485             -0.024442              -0.000104      0.092662    0.500152 0.548567  0.424610 0.477061 0.626611       0.613646       4.781431e-01
+    regression joint    coverage      75         9 0.162835  0.093887   0.236777    0.052451        0.005304         0.122429  1.103847e-01  6.078764e-02   1.592671e-01       0.000000           0.000000        0.000000e+00    -0.001268    -4.518978e-03          0.001214        0.153844            0.086721             0.226999         -0.003595             -0.011372               0.001001      0.046359    0.250224 0.587445  0.424610 0.477061 0.626611       0.806111       7.381093e-01
+    regression joint    coverage     100         9 0.202001  0.119283   0.282151    0.052451        0.005304         0.122429  1.495506e-01  8.381562e-02   2.128198e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.193074            0.112321             0.271999          0.000000              0.000000               0.000000      0.000000    0.000000 0.626611  0.424610 0.477061 0.626611       1.000000       1.000000e+00
+    regression joint      length       0         9 0.052451  0.005304   0.122429    0.052451        0.005304         0.122429  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.052629            0.005331             0.123104          0.000000              0.000000               0.000000      0.185268    1.000000 0.477061  0.424610 0.477061 0.626611       0.259656       0.000000e+00
+    regression joint      length       5         9 0.060492  0.012854   0.128512    0.052451        0.005304         0.122429  8.041252e-03  4.333247e-03   1.190332e-02      -0.000501          -0.003232        2.148849e-03     0.000537    -1.376371e-03          0.002687        0.060715            0.012857             0.129341          0.000992             -0.000575               0.002956      0.176056    0.950273 0.485102  0.424610 0.477061 0.626611       0.299464       5.376945e-02
+    regression joint      length      10         9 0.069868  0.021593   0.137804    0.052451        0.005304         0.122429  1.741671e-02  9.207807e-03   2.580946e-02      -0.000509          -0.006848        5.448843e-03     0.002551    -1.067278e-03          0.006583        0.070012            0.021555             0.137918          0.003597              0.000754               0.007341      0.166797    0.900301 0.494477  0.424610 0.477061 0.626611       0.345876       1.164603e-01
+    regression joint      length      25         9 0.084547  0.036612   0.154185    0.052451        0.005304         0.122429  3.209604e-02 -5.160503e-03   6.322506e-02      -0.012003          -0.052611        1.273675e-02    -0.004850    -3.512864e-02          0.015360        0.076806            0.023088             0.150713         -0.010122             -0.051279               0.015555      0.138990    0.750211 0.509157  0.424610 0.477061 0.626611       0.418546       2.146166e-01
+    regression joint      length      50         9 0.122204  0.062984   0.194226    0.052451        0.005304         0.122429  6.975316e-02  2.268870e-02   1.140676e-01      -0.001753          -0.027282        1.667255e-02    -0.004939    -3.586849e-02          0.016034        0.113927            0.049773             0.190974         -0.008810             -0.047306               0.015910      0.092662    0.500152 0.546814  0.424610 0.477061 0.626611       0.604966       4.664185e-01
+    regression joint      length      75         9 0.163912  0.092738   0.240135    0.052451        0.005304         0.122429  1.114614e-01  5.835237e-02   1.643575e-01       0.001077          -0.008636        1.059041e-02    -0.000192    -1.204653e-02          0.010993        0.153816            0.083478             0.231358         -0.003623             -0.022926               0.011120      0.046359    0.250224 0.588522  0.424610 0.477061 0.626611       0.811441       7.453094e-01
+    regression joint      length     100         9 0.202001  0.119283   0.282151    0.052451        0.005304         0.122429  1.495506e-01  8.381562e-02   2.128198e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.193074            0.112321             0.271999          0.000000              0.000000               0.000000      0.000000    0.000000 0.626611  0.424610 0.477061 0.626611       1.000000       1.000000e+00
+    regression joint      random       0         9 0.052451  0.005304   0.122429    0.052451        0.005304         0.122429 -8.887265e-17 -1.688560e-16  -1.783374e-17       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.052629            0.005331             0.123104          0.000000              0.000000               0.000000      0.185268    1.000000 0.477061  0.424610 0.477061 0.626611       0.259656      -5.942649e-16
+    regression joint      random       5         9 0.059955  0.012615   0.128452    0.052451        0.005304         0.122429  7.503895e-03  4.224593e-03   1.064967e-02      -0.001039          -0.002161       -4.361984e-07     0.000000     0.000000e+00          0.000000        0.059724            0.012614             0.128235          0.000000              0.000000               0.000000      0.176056    0.950273 0.484565  0.424610 0.477061 0.626611       0.296803       5.017630e-02
+    regression joint      random      10         9 0.067316  0.019772   0.134332    0.052451        0.005304         0.122429  1.486539e-02  8.304914e-03   2.119657e-02      -0.003060          -0.006902        8.310255e-05     0.000000     0.000000e+00          0.000000        0.066415            0.019715             0.132311          0.000000              0.000000               0.000000      0.166797    0.900301 0.491926  0.424610 0.477061 0.626611       0.333246       9.940039e-02
+    regression joint      random      25         9 0.089397  0.038829   0.154559    0.052451        0.005304         0.122429  3.694622e-02  2.045262e-02   5.300791e-02      -0.007153          -0.018599        2.315220e-04     0.000000     0.000000e+00          0.000000        0.086928            0.038404             0.152615          0.000000              0.000000               0.000000      0.138990    0.750211 0.514007  0.424610 0.477061 0.626611       0.442557       2.470483e-01
+    regression joint      random      50         9 0.127143  0.067829   0.196577    0.052451        0.005304         0.122429  7.469251e-02  4.185057e-02   1.060464e-01       0.003186          -0.000015        8.659722e-03     0.000000     0.000000e+00          0.000000        0.122737            0.066157             0.191862          0.000000              0.000000               0.000000      0.092662    0.500152 0.551753  0.424610 0.477061 0.626611       0.629418       4.994465e-01
+    regression joint      random      75         9 0.164104  0.094239   0.239315    0.052451        0.005304         0.122429  1.116530e-01  6.228590e-02   1.593541e-01       0.001268          -0.001214        4.518978e-03     0.000000     0.000000e+00          0.000000        0.157438            0.089703             0.230839          0.000000              0.000000               0.000000      0.046359    0.250224 0.588714  0.424610 0.477061 0.626611       0.812390       7.465904e-01
+    regression joint      random     100         9 0.202001  0.119283   0.282151    0.052451        0.005304         0.122429  1.495506e-01  8.381562e-02   2.128198e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.193074            0.112321             0.271999          0.000000              0.000000               0.000000      0.000000    0.000000 0.626611  0.424610 0.477061 0.626611       1.000000       1.000000e+00
+    regression joint       ridge       0         9 0.052451  0.005304   0.122429    0.052451        0.005304         0.122429  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.052629            0.005331             0.123104          0.000000              0.000000               0.000000      0.185268    1.000000 0.477061  0.424610 0.477061 0.626611       0.259656       0.000000e+00
+    regression joint       ridge       5         9 0.056575  0.013599   0.120855    0.052451        0.005304         0.122429  4.124261e-03 -6.607821e-03   1.186190e-02      -0.004418          -0.015924        3.395474e-03    -0.003380    -1.394219e-02          0.003840        0.056410            0.013527             0.120635         -0.003314             -0.013568               0.003737      0.176056    0.950273 0.481185  0.424610 0.477061 0.626611       0.280073       2.757770e-02
+    regression joint       ridge      10         9 0.062850  0.020350   0.126653    0.052451        0.005304         0.122429  1.039872e-02 -2.346988e-03   2.069208e-02      -0.007527          -0.021706        2.852774e-03    -0.004467    -1.566167e-02          0.003557        0.062655            0.020290             0.126490         -0.003759             -0.013400               0.003507      0.166797    0.900301 0.487459  0.424610 0.477061 0.626611       0.311134       6.953311e-02
+    regression joint       ridge      25         9 0.079965  0.034102   0.145598    0.052451        0.005304         0.122429  2.751427e-02  7.908163e-03   4.706822e-02      -0.016585          -0.041940        1.946290e-03    -0.009432    -2.424692e-02          0.002588        0.079682            0.033882             0.145405         -0.007246             -0.018489               0.002600      0.138990    0.750211 0.504575  0.424610 0.477061 0.626611       0.395864       1.839797e-01
+    regression joint       ridge      50         9 0.105805  0.049102   0.179365    0.052451        0.005304         0.122429  5.335466e-02  4.023267e-03   9.795397e-02      -0.018152          -0.051791        5.267624e-03    -0.021338    -6.008411e-02          0.004518        0.098307            0.034053             0.175995         -0.024430             -0.069031               0.004415      0.092662    0.500152 0.530415  0.424610 0.477061 0.626611       0.523786       3.567666e-01
+    regression joint       ridge      75         9 0.158098  0.089750   0.232104    0.052451        0.005304         0.122429  1.056471e-01  5.975528e-02   1.512258e-01      -0.004738          -0.019362        6.129859e-03    -0.006006    -1.855997e-02          0.002856        0.149761            0.085071             0.222259         -0.007677             -0.020344               0.001663      0.046359    0.250224 0.582708  0.424610 0.477061 0.626611       0.782658       7.064307e-01
+    regression joint       ridge     100         9 0.202001  0.119283   0.282151    0.052451        0.005304         0.122429  1.495506e-01  8.381562e-02   2.128198e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.193074            0.112321             0.271999          0.000000              0.000000               0.000000      0.000000    0.000000 0.626611  0.424610 0.477061 0.626611       1.000000       1.000000e+00
+    regression joint  ridge_rank       0         9 0.052451  0.005304   0.122429    0.052451        0.005304         0.122429  0.000000e+00  0.000000e+00   0.000000e+00       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.052629            0.005331             0.123104          0.000000              0.000000               0.000000      0.185268    1.000000 0.477061  0.424610 0.477061 0.626611       0.259656       0.000000e+00
+    regression joint  ridge_rank       5         9 0.056132  0.013562   0.120102    0.052451        0.005304         0.122429  3.681207e-03 -7.966302e-03   1.181945e-02      -0.004862          -0.017300        3.412327e-03    -0.003823    -1.524473e-02          0.003802        0.055952            0.013487             0.119954         -0.003772             -0.014938               0.003722      0.176056    0.950273 0.480742  0.424610 0.477061 0.626611       0.277879       2.461513e-02
+    regression joint  ridge_rank      10         9 0.062369  0.020230   0.125892    0.052451        0.005304         0.122429  9.917908e-03 -3.758128e-03   2.069621e-02      -0.008007          -0.023085        2.862431e-03    -0.004947    -1.712584e-02          0.003565        0.062137            0.020040             0.125964         -0.004278             -0.014958               0.003512      0.166797    0.900301 0.486979  0.424610 0.477061 0.626611       0.308754       6.631808e-02
+    regression joint  ridge_rank      25         9 0.068516  0.023450   0.136690    0.052451        0.005304         0.122429  1.606566e-02 -2.509372e-02   4.660189e-02      -0.028034          -0.076076        1.877909e-03    -0.020881    -5.818506e-02          0.002536        0.060553            0.005173             0.134986         -0.026375             -0.074585               0.002501      0.138990    0.750211 0.493126  0.424610 0.477061 0.626611       0.339188       1.074263e-01
+    regression joint  ridge_rank      50         9 0.105815  0.049200   0.179093    0.052451        0.005304         0.122429  5.336409e-02  4.255862e-03   9.787886e-02      -0.018142          -0.051661        5.070200e-03    -0.021328    -5.977736e-02          0.004305        0.098330            0.034477             0.175842         -0.024407             -0.068713               0.004237      0.092662    0.500152 0.530425  0.424610 0.477061 0.626611       0.523833       3.568297e-01
+    regression joint  ridge_rank      75         9 0.158108  0.089752   0.232156    0.052451        0.005304         0.122429  1.056568e-01  5.970153e-02   1.511687e-01      -0.004728          -0.019318        6.136648e-03    -0.005996    -1.863957e-02          0.002900        0.149739            0.085133             0.222115         -0.007699             -0.020373               0.001485      0.046359    0.250224 0.582717  0.424610 0.477061 0.626611       0.782706       7.064954e-01
+    regression joint  ridge_rank     100         9 0.202001  0.119283   0.282151    0.052451        0.005304         0.122429  1.495506e-01  8.381562e-02   2.128198e-01       0.000000           0.000000        0.000000e+00     0.000000     0.000000e+00          0.000000        0.193074            0.112321             0.271999          0.000000              0.000000               0.000000      0.000000    0.000000 0.626611  0.424610 0.477061 0.626611       1.000000       1.000000e+00
 
 
 Observed reduction in loss by predicted benefit group
@@ -88888,6 +89013,11 @@ Observed reduction in loss by predicted benefit group
      BIN_TEXT_FAKE_JOB_POSTING classification  both     boosted         3  0.026131
      BIN_TEXT_FAKE_JOB_POSTING classification  both     boosted         4  0.011417
      BIN_TEXT_FAKE_JOB_POSTING classification  both     boosted         5  0.011774
+     BIN_TEXT_FAKE_JOB_POSTING classification  both    coverage         1  0.020678
+     BIN_TEXT_FAKE_JOB_POSTING classification  both    coverage         2  0.020678
+     BIN_TEXT_FAKE_JOB_POSTING classification  both    coverage         3  0.020678
+     BIN_TEXT_FAKE_JOB_POSTING classification  both    coverage         4  0.020678
+     BIN_TEXT_FAKE_JOB_POSTING classification  both    coverage         5  0.020678
      BIN_TEXT_FAKE_JOB_POSTING classification  both      length         1  0.044001
      BIN_TEXT_FAKE_JOB_POSTING classification  both      length         2  0.023363
      BIN_TEXT_FAKE_JOB_POSTING classification  both      length         3  0.014804
@@ -88903,6 +89033,11 @@ Observed reduction in loss by predicted benefit group
      BIN_TEXT_FAKE_JOB_POSTING classification  both       ridge         3  0.033766
      BIN_TEXT_FAKE_JOB_POSTING classification  both       ridge         4  0.022545
      BIN_TEXT_FAKE_JOB_POSTING classification  both       ridge         5  0.034633
+     BIN_TEXT_FAKE_JOB_POSTING classification  both  ridge_rank         1  0.002260
+     BIN_TEXT_FAKE_JOB_POSTING classification  both  ridge_rank         2  0.010188
+     BIN_TEXT_FAKE_JOB_POSTING classification  both  ridge_rank         3  0.033766
+     BIN_TEXT_FAKE_JOB_POSTING classification  both  ridge_rank         4  0.022545
+     BIN_TEXT_FAKE_JOB_POSTING classification  both  ridge_rank         5  0.034633
      BIN_TEXT_FAKE_JOB_POSTING classification  both uncertainty         1 -0.000009
      BIN_TEXT_FAKE_JOB_POSTING classification  both uncertainty         2  0.009969
      BIN_TEXT_FAKE_JOB_POSTING classification  both uncertainty         3  0.018189
@@ -88913,6 +89048,11 @@ Observed reduction in loss by predicted benefit group
      BIN_TEXT_FAKE_JOB_POSTING classification joint     boosted         3  0.016557
      BIN_TEXT_FAKE_JOB_POSTING classification joint     boosted         4  0.016316
      BIN_TEXT_FAKE_JOB_POSTING classification joint     boosted         5  0.010215
+     BIN_TEXT_FAKE_JOB_POSTING classification joint    coverage         1  0.013381
+     BIN_TEXT_FAKE_JOB_POSTING classification joint    coverage         2  0.013381
+     BIN_TEXT_FAKE_JOB_POSTING classification joint    coverage         3  0.013381
+     BIN_TEXT_FAKE_JOB_POSTING classification joint    coverage         4  0.013381
+     BIN_TEXT_FAKE_JOB_POSTING classification joint    coverage         5  0.013381
      BIN_TEXT_FAKE_JOB_POSTING classification joint      length         1  0.037402
      BIN_TEXT_FAKE_JOB_POSTING classification joint      length         2  0.013859
      BIN_TEXT_FAKE_JOB_POSTING classification joint      length         3  0.005493
@@ -88928,6 +89068,11 @@ Observed reduction in loss by predicted benefit group
      BIN_TEXT_FAKE_JOB_POSTING classification joint       ridge         3  0.024400
      BIN_TEXT_FAKE_JOB_POSTING classification joint       ridge         4  0.023136
      BIN_TEXT_FAKE_JOB_POSTING classification joint       ridge         5  0.011567
+     BIN_TEXT_FAKE_JOB_POSTING classification joint  ridge_rank         1  0.002639
+     BIN_TEXT_FAKE_JOB_POSTING classification joint  ridge_rank         2  0.005164
+     BIN_TEXT_FAKE_JOB_POSTING classification joint  ridge_rank         3  0.024400
+     BIN_TEXT_FAKE_JOB_POSTING classification joint  ridge_rank         4  0.023136
+     BIN_TEXT_FAKE_JOB_POSTING classification joint  ridge_rank         5  0.011567
      BIN_TEXT_FAKE_JOB_POSTING classification joint uncertainty         1  0.000632
      BIN_TEXT_FAKE_JOB_POSTING classification joint uncertainty         2  0.005653
      BIN_TEXT_FAKE_JOB_POSTING classification joint uncertainty         3  0.011676
@@ -88938,6 +89083,11 @@ Observed reduction in loss by predicted benefit group
       BIN_TEXT_JIGSAW_TOXICITY classification  both     boosted         3  0.097399
       BIN_TEXT_JIGSAW_TOXICITY classification  both     boosted         4  0.104245
       BIN_TEXT_JIGSAW_TOXICITY classification  both     boosted         5  0.107295
+      BIN_TEXT_JIGSAW_TOXICITY classification  both    coverage         1  0.092468
+      BIN_TEXT_JIGSAW_TOXICITY classification  both    coverage         2  0.092468
+      BIN_TEXT_JIGSAW_TOXICITY classification  both    coverage         3  0.092468
+      BIN_TEXT_JIGSAW_TOXICITY classification  both    coverage         4  0.092468
+      BIN_TEXT_JIGSAW_TOXICITY classification  both    coverage         5  0.092468
       BIN_TEXT_JIGSAW_TOXICITY classification  both      length         1  0.109795
       BIN_TEXT_JIGSAW_TOXICITY classification  both      length         2  0.112613
       BIN_TEXT_JIGSAW_TOXICITY classification  both      length         3  0.097871
@@ -88953,6 +89103,11 @@ Observed reduction in loss by predicted benefit group
       BIN_TEXT_JIGSAW_TOXICITY classification  both       ridge         3  0.092782
       BIN_TEXT_JIGSAW_TOXICITY classification  both       ridge         4  0.099192
       BIN_TEXT_JIGSAW_TOXICITY classification  both       ridge         5  0.100536
+      BIN_TEXT_JIGSAW_TOXICITY classification  both  ridge_rank         1  0.084817
+      BIN_TEXT_JIGSAW_TOXICITY classification  both  ridge_rank         2  0.085014
+      BIN_TEXT_JIGSAW_TOXICITY classification  both  ridge_rank         3  0.092782
+      BIN_TEXT_JIGSAW_TOXICITY classification  both  ridge_rank         4  0.099192
+      BIN_TEXT_JIGSAW_TOXICITY classification  both  ridge_rank         5  0.100536
       BIN_TEXT_JIGSAW_TOXICITY classification  both uncertainty         1  0.077707
       BIN_TEXT_JIGSAW_TOXICITY classification  both uncertainty         2  0.077698
       BIN_TEXT_JIGSAW_TOXICITY classification  both uncertainty         3  0.091570
@@ -88963,6 +89118,11 @@ Observed reduction in loss by predicted benefit group
       BIN_TEXT_JIGSAW_TOXICITY classification joint     boosted         3  0.097436
       BIN_TEXT_JIGSAW_TOXICITY classification joint     boosted         4  0.106546
       BIN_TEXT_JIGSAW_TOXICITY classification joint     boosted         5  0.105538
+      BIN_TEXT_JIGSAW_TOXICITY classification joint    coverage         1  0.092468
+      BIN_TEXT_JIGSAW_TOXICITY classification joint    coverage         2  0.092468
+      BIN_TEXT_JIGSAW_TOXICITY classification joint    coverage         3  0.092468
+      BIN_TEXT_JIGSAW_TOXICITY classification joint    coverage         4  0.092468
+      BIN_TEXT_JIGSAW_TOXICITY classification joint    coverage         5  0.092468
       BIN_TEXT_JIGSAW_TOXICITY classification joint      length         1  0.109795
       BIN_TEXT_JIGSAW_TOXICITY classification joint      length         2  0.112613
       BIN_TEXT_JIGSAW_TOXICITY classification joint      length         3  0.097871
@@ -88978,6 +89138,11 @@ Observed reduction in loss by predicted benefit group
       BIN_TEXT_JIGSAW_TOXICITY classification joint       ridge         3  0.093549
       BIN_TEXT_JIGSAW_TOXICITY classification joint       ridge         4  0.098520
       BIN_TEXT_JIGSAW_TOXICITY classification joint       ridge         5  0.102456
+      BIN_TEXT_JIGSAW_TOXICITY classification joint  ridge_rank         1  0.084193
+      BIN_TEXT_JIGSAW_TOXICITY classification joint  ridge_rank         2  0.083624
+      BIN_TEXT_JIGSAW_TOXICITY classification joint  ridge_rank         3  0.093549
+      BIN_TEXT_JIGSAW_TOXICITY classification joint  ridge_rank         4  0.098520
+      BIN_TEXT_JIGSAW_TOXICITY classification joint  ridge_rank         5  0.102456
       BIN_TEXT_JIGSAW_TOXICITY classification joint uncertainty         1  0.077707
       BIN_TEXT_JIGSAW_TOXICITY classification joint uncertainty         2  0.077698
       BIN_TEXT_JIGSAW_TOXICITY classification joint uncertainty         3  0.091570
@@ -88988,6 +89153,11 @@ Observed reduction in loss by predicted benefit group
   BIN_TEXT_KICKSTARTER_FUNDING classification  both     boosted         3  0.051764
   BIN_TEXT_KICKSTARTER_FUNDING classification  both     boosted         4  0.042684
   BIN_TEXT_KICKSTARTER_FUNDING classification  both     boosted         5  0.030386
+  BIN_TEXT_KICKSTARTER_FUNDING classification  both    coverage         1  0.046551
+  BIN_TEXT_KICKSTARTER_FUNDING classification  both    coverage         2  0.046551
+  BIN_TEXT_KICKSTARTER_FUNDING classification  both    coverage         3  0.046551
+  BIN_TEXT_KICKSTARTER_FUNDING classification  both    coverage         4  0.046551
+  BIN_TEXT_KICKSTARTER_FUNDING classification  both    coverage         5  0.046551
   BIN_TEXT_KICKSTARTER_FUNDING classification  both      length         1  0.037862
   BIN_TEXT_KICKSTARTER_FUNDING classification  both      length         2  0.046370
   BIN_TEXT_KICKSTARTER_FUNDING classification  both      length         3  0.053740
@@ -89003,6 +89173,11 @@ Observed reduction in loss by predicted benefit group
   BIN_TEXT_KICKSTARTER_FUNDING classification  both       ridge         3  0.049900
   BIN_TEXT_KICKSTARTER_FUNDING classification  both       ridge         4  0.039915
   BIN_TEXT_KICKSTARTER_FUNDING classification  both       ridge         5  0.027188
+  BIN_TEXT_KICKSTARTER_FUNDING classification  both  ridge_rank         1  0.056436
+  BIN_TEXT_KICKSTARTER_FUNDING classification  both  ridge_rank         2  0.059316
+  BIN_TEXT_KICKSTARTER_FUNDING classification  both  ridge_rank         3  0.049900
+  BIN_TEXT_KICKSTARTER_FUNDING classification  both  ridge_rank         4  0.039915
+  BIN_TEXT_KICKSTARTER_FUNDING classification  both  ridge_rank         5  0.027188
   BIN_TEXT_KICKSTARTER_FUNDING classification  both uncertainty         1  0.056465
   BIN_TEXT_KICKSTARTER_FUNDING classification  both uncertainty         2  0.059349
   BIN_TEXT_KICKSTARTER_FUNDING classification  both uncertainty         3  0.049586
@@ -89013,6 +89188,11 @@ Observed reduction in loss by predicted benefit group
   BIN_TEXT_KICKSTARTER_FUNDING classification joint     boosted         3  0.048232
   BIN_TEXT_KICKSTARTER_FUNDING classification joint     boosted         4  0.033607
   BIN_TEXT_KICKSTARTER_FUNDING classification joint     boosted         5  0.029177
+  BIN_TEXT_KICKSTARTER_FUNDING classification joint    coverage         1  0.043121
+  BIN_TEXT_KICKSTARTER_FUNDING classification joint    coverage         2  0.043121
+  BIN_TEXT_KICKSTARTER_FUNDING classification joint    coverage         3  0.043121
+  BIN_TEXT_KICKSTARTER_FUNDING classification joint    coverage         4  0.043121
+  BIN_TEXT_KICKSTARTER_FUNDING classification joint    coverage         5  0.043121
   BIN_TEXT_KICKSTARTER_FUNDING classification joint      length         1  0.035069
   BIN_TEXT_KICKSTARTER_FUNDING classification joint      length         2  0.043242
   BIN_TEXT_KICKSTARTER_FUNDING classification joint      length         3  0.049032
@@ -89028,6 +89208,11 @@ Observed reduction in loss by predicted benefit group
   BIN_TEXT_KICKSTARTER_FUNDING classification joint       ridge         3  0.046081
   BIN_TEXT_KICKSTARTER_FUNDING classification joint       ridge         4  0.036785
   BIN_TEXT_KICKSTARTER_FUNDING classification joint       ridge         5  0.024885
+  BIN_TEXT_KICKSTARTER_FUNDING classification joint  ridge_rank         1  0.052632
+  BIN_TEXT_KICKSTARTER_FUNDING classification joint  ridge_rank         2  0.055222
+  BIN_TEXT_KICKSTARTER_FUNDING classification joint  ridge_rank         3  0.046081
+  BIN_TEXT_KICKSTARTER_FUNDING classification joint  ridge_rank         4  0.036785
+  BIN_TEXT_KICKSTARTER_FUNDING classification joint  ridge_rank         5  0.024885
   BIN_TEXT_KICKSTARTER_FUNDING classification joint uncertainty         1  0.052771
   BIN_TEXT_KICKSTARTER_FUNDING classification joint uncertainty         2  0.055345
   BIN_TEXT_KICKSTARTER_FUNDING classification joint uncertainty         3  0.045881
@@ -89038,6 +89223,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification  both     boosted         2  0.420
 MUL_TEXT_DATA_SCIENTIST_SALARY classification  both     boosted         3  0.422436
 MUL_TEXT_DATA_SCIENTIST_SALARY classification  both     boosted         4  0.456969
 MUL_TEXT_DATA_SCIENTIST_SALARY classification  both     boosted         5  0.571033
+MUL_TEXT_DATA_SCIENTIST_SALARY classification  both    coverage         1  0.465960
+MUL_TEXT_DATA_SCIENTIST_SALARY classification  both    coverage         2  0.465960
+MUL_TEXT_DATA_SCIENTIST_SALARY classification  both    coverage         3  0.465960
+MUL_TEXT_DATA_SCIENTIST_SALARY classification  both    coverage         4  0.465960
+MUL_TEXT_DATA_SCIENTIST_SALARY classification  both    coverage         5  0.465960
 MUL_TEXT_DATA_SCIENTIST_SALARY classification  both      length         1  0.503603
 MUL_TEXT_DATA_SCIENTIST_SALARY classification  both      length         2  0.476801
 MUL_TEXT_DATA_SCIENTIST_SALARY classification  both      length         3  0.401864
@@ -89053,6 +89243,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification  both       ridge         2  0.495
 MUL_TEXT_DATA_SCIENTIST_SALARY classification  both       ridge         3  0.384877
 MUL_TEXT_DATA_SCIENTIST_SALARY classification  both       ridge         4  0.400367
 MUL_TEXT_DATA_SCIENTIST_SALARY classification  both       ridge         5  0.488605
+MUL_TEXT_DATA_SCIENTIST_SALARY classification  both  ridge_rank         1  0.560756
+MUL_TEXT_DATA_SCIENTIST_SALARY classification  both  ridge_rank         2  0.495197
+MUL_TEXT_DATA_SCIENTIST_SALARY classification  both  ridge_rank         3  0.384877
+MUL_TEXT_DATA_SCIENTIST_SALARY classification  both  ridge_rank         4  0.400367
+MUL_TEXT_DATA_SCIENTIST_SALARY classification  both  ridge_rank         5  0.488605
 MUL_TEXT_DATA_SCIENTIST_SALARY classification  both uncertainty         1  0.527960
 MUL_TEXT_DATA_SCIENTIST_SALARY classification  both uncertainty         2  0.432805
 MUL_TEXT_DATA_SCIENTIST_SALARY classification  both uncertainty         3  0.457679
@@ -89063,6 +89258,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint     boosted         2  0.421
 MUL_TEXT_DATA_SCIENTIST_SALARY classification joint     boosted         3  0.365956
 MUL_TEXT_DATA_SCIENTIST_SALARY classification joint     boosted         4  0.360013
 MUL_TEXT_DATA_SCIENTIST_SALARY classification joint     boosted         5  0.414753
+MUL_TEXT_DATA_SCIENTIST_SALARY classification joint    coverage         1  0.401539
+MUL_TEXT_DATA_SCIENTIST_SALARY classification joint    coverage         2  0.401539
+MUL_TEXT_DATA_SCIENTIST_SALARY classification joint    coverage         3  0.401539
+MUL_TEXT_DATA_SCIENTIST_SALARY classification joint    coverage         4  0.401539
+MUL_TEXT_DATA_SCIENTIST_SALARY classification joint    coverage         5  0.401539
 MUL_TEXT_DATA_SCIENTIST_SALARY classification joint      length         1  0.425883
 MUL_TEXT_DATA_SCIENTIST_SALARY classification joint      length         2  0.423080
 MUL_TEXT_DATA_SCIENTIST_SALARY classification joint      length         3  0.341232
@@ -89078,6 +89278,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint       ridge         2  0.453
 MUL_TEXT_DATA_SCIENTIST_SALARY classification joint       ridge         3  0.363681
 MUL_TEXT_DATA_SCIENTIST_SALARY classification joint       ridge         4  0.318115
 MUL_TEXT_DATA_SCIENTIST_SALARY classification joint       ridge         5  0.364461
+MUL_TEXT_DATA_SCIENTIST_SALARY classification joint  ridge_rank         1  0.508228
+MUL_TEXT_DATA_SCIENTIST_SALARY classification joint  ridge_rank         2  0.453211
+MUL_TEXT_DATA_SCIENTIST_SALARY classification joint  ridge_rank         3  0.363681
+MUL_TEXT_DATA_SCIENTIST_SALARY classification joint  ridge_rank         4  0.318115
+MUL_TEXT_DATA_SCIENTIST_SALARY classification joint  ridge_rank         5  0.364461
 MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         1  0.451439
 MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         2  0.362577
 MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         3  0.398033
@@ -89088,6 +89293,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
  MUL_TEXT_MICHELIN_RESTAURANTS classification  both     boosted         3  0.086508
  MUL_TEXT_MICHELIN_RESTAURANTS classification  both     boosted         4  0.088855
  MUL_TEXT_MICHELIN_RESTAURANTS classification  both     boosted         5  0.149696
+ MUL_TEXT_MICHELIN_RESTAURANTS classification  both    coverage         1  0.090142
+ MUL_TEXT_MICHELIN_RESTAURANTS classification  both    coverage         2  0.090142
+ MUL_TEXT_MICHELIN_RESTAURANTS classification  both    coverage         3  0.090142
+ MUL_TEXT_MICHELIN_RESTAURANTS classification  both    coverage         4  0.090142
+ MUL_TEXT_MICHELIN_RESTAURANTS classification  both    coverage         5  0.090142
  MUL_TEXT_MICHELIN_RESTAURANTS classification  both      length         1  0.050276
  MUL_TEXT_MICHELIN_RESTAURANTS classification  both      length         2  0.063259
  MUL_TEXT_MICHELIN_RESTAURANTS classification  both      length         3  0.079653
@@ -89103,6 +89313,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
  MUL_TEXT_MICHELIN_RESTAURANTS classification  both       ridge         3  0.050434
  MUL_TEXT_MICHELIN_RESTAURANTS classification  both       ridge         4  0.067447
  MUL_TEXT_MICHELIN_RESTAURANTS classification  both       ridge         5  0.204626
+ MUL_TEXT_MICHELIN_RESTAURANTS classification  both  ridge_rank         1  0.064043
+ MUL_TEXT_MICHELIN_RESTAURANTS classification  both  ridge_rank         2  0.064159
+ MUL_TEXT_MICHELIN_RESTAURANTS classification  both  ridge_rank         3  0.050434
+ MUL_TEXT_MICHELIN_RESTAURANTS classification  both  ridge_rank         4  0.067447
+ MUL_TEXT_MICHELIN_RESTAURANTS classification  both  ridge_rank         5  0.204626
  MUL_TEXT_MICHELIN_RESTAURANTS classification  both uncertainty         1  0.065104
  MUL_TEXT_MICHELIN_RESTAURANTS classification  both uncertainty         2  0.054044
  MUL_TEXT_MICHELIN_RESTAURANTS classification  both uncertainty         3  0.056851
@@ -89113,6 +89328,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
  MUL_TEXT_MICHELIN_RESTAURANTS classification joint     boosted         3  0.065652
  MUL_TEXT_MICHELIN_RESTAURANTS classification joint     boosted         4  0.090518
  MUL_TEXT_MICHELIN_RESTAURANTS classification joint     boosted         5  0.077336
+ MUL_TEXT_MICHELIN_RESTAURANTS classification joint    coverage         1  0.071195
+ MUL_TEXT_MICHELIN_RESTAURANTS classification joint    coverage         2  0.071195
+ MUL_TEXT_MICHELIN_RESTAURANTS classification joint    coverage         3  0.071195
+ MUL_TEXT_MICHELIN_RESTAURANTS classification joint    coverage         4  0.071195
+ MUL_TEXT_MICHELIN_RESTAURANTS classification joint    coverage         5  0.071195
  MUL_TEXT_MICHELIN_RESTAURANTS classification joint      length         1  0.035478
  MUL_TEXT_MICHELIN_RESTAURANTS classification joint      length         2  0.046652
  MUL_TEXT_MICHELIN_RESTAURANTS classification joint      length         3  0.067108
@@ -89128,6 +89348,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
  MUL_TEXT_MICHELIN_RESTAURANTS classification joint       ridge         3  0.041372
  MUL_TEXT_MICHELIN_RESTAURANTS classification joint       ridge         4  0.052841
  MUL_TEXT_MICHELIN_RESTAURANTS classification joint       ridge         5  0.160264
+ MUL_TEXT_MICHELIN_RESTAURANTS classification joint  ridge_rank         1  0.049831
+ MUL_TEXT_MICHELIN_RESTAURANTS classification joint  ridge_rank         2  0.051668
+ MUL_TEXT_MICHELIN_RESTAURANTS classification joint  ridge_rank         3  0.041372
+ MUL_TEXT_MICHELIN_RESTAURANTS classification joint  ridge_rank         4  0.052841
+ MUL_TEXT_MICHELIN_RESTAURANTS classification joint  ridge_rank         5  0.160264
  MUL_TEXT_MICHELIN_RESTAURANTS classification joint uncertainty         1  0.051470
  MUL_TEXT_MICHELIN_RESTAURANTS classification joint uncertainty         2  0.043686
  MUL_TEXT_MICHELIN_RESTAURANTS classification joint uncertainty         3  0.047437
@@ -89138,6 +89363,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
     MUL_TEXT_PRODUCT_SENTIMENT classification  both     boosted         3  0.030669
     MUL_TEXT_PRODUCT_SENTIMENT classification  both     boosted         4  0.140763
     MUL_TEXT_PRODUCT_SENTIMENT classification  both     boosted         5  0.235565
+    MUL_TEXT_PRODUCT_SENTIMENT classification  both    coverage         1  0.105652
+    MUL_TEXT_PRODUCT_SENTIMENT classification  both    coverage         2  0.105652
+    MUL_TEXT_PRODUCT_SENTIMENT classification  both    coverage         3  0.105652
+    MUL_TEXT_PRODUCT_SENTIMENT classification  both    coverage         4  0.105652
+    MUL_TEXT_PRODUCT_SENTIMENT classification  both    coverage         5  0.105652
     MUL_TEXT_PRODUCT_SENTIMENT classification  both      length         1  0.111692
     MUL_TEXT_PRODUCT_SENTIMENT classification  both      length         2  0.100852
     MUL_TEXT_PRODUCT_SENTIMENT classification  both      length         3  0.104858
@@ -89153,6 +89383,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
     MUL_TEXT_PRODUCT_SENTIMENT classification  both       ridge         3  0.032588
     MUL_TEXT_PRODUCT_SENTIMENT classification  both       ridge         4  0.134216
     MUL_TEXT_PRODUCT_SENTIMENT classification  both       ridge         5  0.262660
+    MUL_TEXT_PRODUCT_SENTIMENT classification  both  ridge_rank         1  0.064665
+    MUL_TEXT_PRODUCT_SENTIMENT classification  both  ridge_rank         2  0.034130
+    MUL_TEXT_PRODUCT_SENTIMENT classification  both  ridge_rank         3  0.032588
+    MUL_TEXT_PRODUCT_SENTIMENT classification  both  ridge_rank         4  0.134216
+    MUL_TEXT_PRODUCT_SENTIMENT classification  both  ridge_rank         5  0.262660
     MUL_TEXT_PRODUCT_SENTIMENT classification  both uncertainty         1  0.072197
     MUL_TEXT_PRODUCT_SENTIMENT classification  both uncertainty         2  0.029269
     MUL_TEXT_PRODUCT_SENTIMENT classification  both uncertainty         3  0.029269
@@ -89163,6 +89398,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
     MUL_TEXT_PRODUCT_SENTIMENT classification joint     boosted         3  0.036746
     MUL_TEXT_PRODUCT_SENTIMENT classification joint     boosted         4  0.145593
     MUL_TEXT_PRODUCT_SENTIMENT classification joint     boosted         5  0.226952
+    MUL_TEXT_PRODUCT_SENTIMENT classification joint    coverage         1  0.105652
+    MUL_TEXT_PRODUCT_SENTIMENT classification joint    coverage         2  0.105652
+    MUL_TEXT_PRODUCT_SENTIMENT classification joint    coverage         3  0.105652
+    MUL_TEXT_PRODUCT_SENTIMENT classification joint    coverage         4  0.105652
+    MUL_TEXT_PRODUCT_SENTIMENT classification joint    coverage         5  0.105652
     MUL_TEXT_PRODUCT_SENTIMENT classification joint      length         1  0.111692
     MUL_TEXT_PRODUCT_SENTIMENT classification joint      length         2  0.100852
     MUL_TEXT_PRODUCT_SENTIMENT classification joint      length         3  0.104858
@@ -89178,6 +89418,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
     MUL_TEXT_PRODUCT_SENTIMENT classification joint       ridge         3  0.033900
     MUL_TEXT_PRODUCT_SENTIMENT classification joint       ridge         4  0.134061
     MUL_TEXT_PRODUCT_SENTIMENT classification joint       ridge         5  0.262107
+    MUL_TEXT_PRODUCT_SENTIMENT classification joint  ridge_rank         1  0.064618
+    MUL_TEXT_PRODUCT_SENTIMENT classification joint  ridge_rank         2  0.033573
+    MUL_TEXT_PRODUCT_SENTIMENT classification joint  ridge_rank         3  0.033900
+    MUL_TEXT_PRODUCT_SENTIMENT classification joint  ridge_rank         4  0.134061
+    MUL_TEXT_PRODUCT_SENTIMENT classification joint  ridge_rank         5  0.262107
     MUL_TEXT_PRODUCT_SENTIMENT classification joint uncertainty         1  0.072197
     MUL_TEXT_PRODUCT_SENTIMENT classification joint uncertainty         2  0.029269
     MUL_TEXT_PRODUCT_SENTIMENT classification joint uncertainty         3  0.029269
@@ -89188,6 +89433,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
          MUL_TEXT_US_ACCIDENTS classification  both     boosted         3  0.074357
          MUL_TEXT_US_ACCIDENTS classification  both     boosted         4  0.114291
          MUL_TEXT_US_ACCIDENTS classification  both     boosted         5  0.208297
+         MUL_TEXT_US_ACCIDENTS classification  both    coverage         1  0.120455
+         MUL_TEXT_US_ACCIDENTS classification  both    coverage         2  0.120455
+         MUL_TEXT_US_ACCIDENTS classification  both    coverage         3  0.120455
+         MUL_TEXT_US_ACCIDENTS classification  both    coverage         4  0.120455
+         MUL_TEXT_US_ACCIDENTS classification  both    coverage         5  0.120455
          MUL_TEXT_US_ACCIDENTS classification  both      length         1  0.110566
          MUL_TEXT_US_ACCIDENTS classification  both      length         2  0.145465
          MUL_TEXT_US_ACCIDENTS classification  both      length         3  0.143662
@@ -89203,6 +89453,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
          MUL_TEXT_US_ACCIDENTS classification  both       ridge         3  0.079322
          MUL_TEXT_US_ACCIDENTS classification  both       ridge         4  0.195748
          MUL_TEXT_US_ACCIDENTS classification  both       ridge         5  0.246605
+         MUL_TEXT_US_ACCIDENTS classification  both  ridge_rank         1  0.041742
+         MUL_TEXT_US_ACCIDENTS classification  both  ridge_rank         2  0.038860
+         MUL_TEXT_US_ACCIDENTS classification  both  ridge_rank         3  0.079322
+         MUL_TEXT_US_ACCIDENTS classification  both  ridge_rank         4  0.195748
+         MUL_TEXT_US_ACCIDENTS classification  both  ridge_rank         5  0.246605
          MUL_TEXT_US_ACCIDENTS classification  both uncertainty         1  0.017657
          MUL_TEXT_US_ACCIDENTS classification  both uncertainty         2  0.035202
          MUL_TEXT_US_ACCIDENTS classification  both uncertainty         3  0.083781
@@ -89213,6 +89468,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
          MUL_TEXT_US_ACCIDENTS classification joint     boosted         3  0.092521
          MUL_TEXT_US_ACCIDENTS classification joint     boosted         4  0.109083
          MUL_TEXT_US_ACCIDENTS classification joint     boosted         5  0.187782
+         MUL_TEXT_US_ACCIDENTS classification joint    coverage         1  0.092562
+         MUL_TEXT_US_ACCIDENTS classification joint    coverage         2  0.092562
+         MUL_TEXT_US_ACCIDENTS classification joint    coverage         3  0.092562
+         MUL_TEXT_US_ACCIDENTS classification joint    coverage         4  0.092562
+         MUL_TEXT_US_ACCIDENTS classification joint    coverage         5  0.092562
          MUL_TEXT_US_ACCIDENTS classification joint      length         1  0.095978
          MUL_TEXT_US_ACCIDENTS classification joint      length         2  0.120888
          MUL_TEXT_US_ACCIDENTS classification joint      length         3  0.107544
@@ -89228,6 +89488,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
          MUL_TEXT_US_ACCIDENTS classification joint       ridge         3  0.061856
          MUL_TEXT_US_ACCIDENTS classification joint       ridge         4  0.150066
          MUL_TEXT_US_ACCIDENTS classification joint       ridge         5  0.185836
+         MUL_TEXT_US_ACCIDENTS classification joint  ridge_rank         1  0.034396
+         MUL_TEXT_US_ACCIDENTS classification joint  ridge_rank         2  0.030655
+         MUL_TEXT_US_ACCIDENTS classification joint  ridge_rank         3  0.061856
+         MUL_TEXT_US_ACCIDENTS classification joint  ridge_rank         4  0.150066
+         MUL_TEXT_US_ACCIDENTS classification joint  ridge_rank         5  0.185836
          MUL_TEXT_US_ACCIDENTS classification joint uncertainty         1  0.014752
          MUL_TEXT_US_ACCIDENTS classification joint uncertainty         2  0.030389
          MUL_TEXT_US_ACCIDENTS classification joint uncertainty         3  0.067032
@@ -89238,6 +89503,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
           MUL_TEXT_WINE_REVIEW classification  both     boosted         3  1.581282
           MUL_TEXT_WINE_REVIEW classification  both     boosted         4  1.591797
           MUL_TEXT_WINE_REVIEW classification  both     boosted         5  1.488260
+          MUL_TEXT_WINE_REVIEW classification  both    coverage         1  1.472260
+          MUL_TEXT_WINE_REVIEW classification  both    coverage         2  1.472260
+          MUL_TEXT_WINE_REVIEW classification  both    coverage         3  1.472260
+          MUL_TEXT_WINE_REVIEW classification  both    coverage         4  1.472260
+          MUL_TEXT_WINE_REVIEW classification  both    coverage         5  1.472260
           MUL_TEXT_WINE_REVIEW classification  both      length         1  1.410638
           MUL_TEXT_WINE_REVIEW classification  both      length         2  1.494409
           MUL_TEXT_WINE_REVIEW classification  both      length         3  1.472958
@@ -89253,6 +89523,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
           MUL_TEXT_WINE_REVIEW classification  both       ridge         3  1.547245
           MUL_TEXT_WINE_REVIEW classification  both       ridge         4  1.799407
           MUL_TEXT_WINE_REVIEW classification  both       ridge         5  1.745165
+          MUL_TEXT_WINE_REVIEW classification  both  ridge_rank         1  0.936196
+          MUL_TEXT_WINE_REVIEW classification  both  ridge_rank         2  1.333285
+          MUL_TEXT_WINE_REVIEW classification  both  ridge_rank         3  1.547245
+          MUL_TEXT_WINE_REVIEW classification  both  ridge_rank         4  1.799407
+          MUL_TEXT_WINE_REVIEW classification  both  ridge_rank         5  1.745165
           MUL_TEXT_WINE_REVIEW classification  both uncertainty         1  0.929036
           MUL_TEXT_WINE_REVIEW classification  both uncertainty         2  1.326483
           MUL_TEXT_WINE_REVIEW classification  both uncertainty         3  1.540564
@@ -89263,6 +89538,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
           MUL_TEXT_WINE_REVIEW classification joint     boosted         3  1.459313
           MUL_TEXT_WINE_REVIEW classification joint     boosted         4  1.580142
           MUL_TEXT_WINE_REVIEW classification joint     boosted         5  1.582500
+          MUL_TEXT_WINE_REVIEW classification joint    coverage         1  1.427870
+          MUL_TEXT_WINE_REVIEW classification joint    coverage         2  1.427870
+          MUL_TEXT_WINE_REVIEW classification joint    coverage         3  1.427870
+          MUL_TEXT_WINE_REVIEW classification joint    coverage         4  1.427870
+          MUL_TEXT_WINE_REVIEW classification joint    coverage         5  1.427870
           MUL_TEXT_WINE_REVIEW classification joint      length         1  1.356063
           MUL_TEXT_WINE_REVIEW classification joint      length         2  1.447077
           MUL_TEXT_WINE_REVIEW classification joint      length         3  1.429366
@@ -89278,6 +89558,11 @@ MUL_TEXT_DATA_SCIENTIST_SALARY classification joint uncertainty         5  0.397
           MUL_TEXT_WINE_REVIEW classification joint       ridge         3  1.487596
           MUL_TEXT_WINE_REVIEW classification joint       ridge         4  1.750811
           MUL_TEXT_WINE_REVIEW classification joint       ridge         5  1.702031
+          MUL_TEXT_WINE_REVIEW classification joint  ridge_rank         1  0.899286
+          MUL_TEXT_WINE_REVIEW classification joint  ridge_rank         2  1.299628
+          MUL_TEXT_WINE_REVIEW classification joint  ridge_rank         3  1.487596
+          MUL_TEXT_WINE_REVIEW classification joint  ridge_rank         4  1.750811
+          MUL_TEXT_WINE_REVIEW classification joint  ridge_rank         5  1.702031
           MUL_TEXT_WINE_REVIEW classification joint uncertainty         1  0.896027
           MUL_TEXT_WINE_REVIEW classification joint uncertainty         2  1.290276
           MUL_TEXT_WINE_REVIEW classification joint uncertainty         3  1.492674
@@ -89288,6 +89573,11 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both     boosted         2  0.312
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both     boosted         3  0.298289
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both     boosted         4  0.260555
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both     boosted         5  0.204528
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both    coverage         1  0.274159
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both    coverage         2  0.274159
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both    coverage         3  0.274159
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both    coverage         4  0.274159
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both    coverage         5  0.274159
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both      length         1  0.206181
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both      length         2  0.254326
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both      length         3  0.280485
@@ -89303,6 +89593,11 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both       ridge         2  0.339
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both       ridge         3  0.267650
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both       ridge         4  0.221162
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both       ridge         5  0.218346
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both  ridge_rank         1  0.323861
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both  ridge_rank         2  0.339775
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both  ridge_rank         3  0.267650
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both  ridge_rank         4  0.221162
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both  ridge_rank         5  0.218346
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both uncertainty         1  0.270050
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both uncertainty         2  0.288667
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification  both uncertainty         3  0.298743
@@ -89313,6 +89608,11 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint     boosted         2  0.299
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint     boosted         3  0.287135
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint     boosted         4  0.264055
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint     boosted         5  0.198165
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint    coverage         1  0.268179
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint    coverage         2  0.268179
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint    coverage         3  0.268179
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint    coverage         4  0.268179
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint    coverage         5  0.268179
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint      length         1  0.201308
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint      length         2  0.250598
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint      length         3  0.275796
@@ -89328,6 +89628,11 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint       ridge         2  0.331
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint       ridge         3  0.266056
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint       ridge         4  0.217968
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint       ridge         5  0.206057
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint  ridge_rank         1  0.319360
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint  ridge_rank         2  0.331453
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint  ridge_rank         3  0.266056
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint  ridge_rank         4  0.217968
+MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint  ridge_rank         5  0.206057
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         1  0.264897
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         2  0.283373
 MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         3  0.293329
@@ -89338,6 +89643,11 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
         REG_TEXT_BABIES_PRICES     regression  both     boosted         3  0.247594
         REG_TEXT_BABIES_PRICES     regression  both     boosted         4  0.376308
         REG_TEXT_BABIES_PRICES     regression  both     boosted         5  0.214373
+        REG_TEXT_BABIES_PRICES     regression  both    coverage         1  0.354800
+        REG_TEXT_BABIES_PRICES     regression  both    coverage         2  0.354800
+        REG_TEXT_BABIES_PRICES     regression  both    coverage         3  0.354800
+        REG_TEXT_BABIES_PRICES     regression  both    coverage         4  0.354800
+        REG_TEXT_BABIES_PRICES     regression  both    coverage         5  0.354800
         REG_TEXT_BABIES_PRICES     regression  both      length         1  0.149296
         REG_TEXT_BABIES_PRICES     regression  both      length         2  0.267072
         REG_TEXT_BABIES_PRICES     regression  both      length         3  0.410931
@@ -89353,11 +89663,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
         REG_TEXT_BABIES_PRICES     regression  both       ridge         3  0.306839
         REG_TEXT_BABIES_PRICES     regression  both       ridge         4  0.266274
         REG_TEXT_BABIES_PRICES     regression  both       ridge         5  0.202080
+        REG_TEXT_BABIES_PRICES     regression  both  ridge_rank         1  0.630036
+        REG_TEXT_BABIES_PRICES     regression  both  ridge_rank         2  0.368771
+        REG_TEXT_BABIES_PRICES     regression  both  ridge_rank         3  0.306839
+        REG_TEXT_BABIES_PRICES     regression  both  ridge_rank         4  0.266274
+        REG_TEXT_BABIES_PRICES     regression  both  ridge_rank         5  0.202080
         REG_TEXT_BABIES_PRICES     regression joint     boosted         1  0.320886
         REG_TEXT_BABIES_PRICES     regression joint     boosted         2  0.390496
         REG_TEXT_BABIES_PRICES     regression joint     boosted         3  0.194205
         REG_TEXT_BABIES_PRICES     regression joint     boosted         4  0.244691
         REG_TEXT_BABIES_PRICES     regression joint     boosted         5  0.142143
+        REG_TEXT_BABIES_PRICES     regression joint    coverage         1  0.258484
+        REG_TEXT_BABIES_PRICES     regression joint    coverage         2  0.258484
+        REG_TEXT_BABIES_PRICES     regression joint    coverage         3  0.258484
+        REG_TEXT_BABIES_PRICES     regression joint    coverage         4  0.258484
+        REG_TEXT_BABIES_PRICES     regression joint    coverage         5  0.258484
         REG_TEXT_BABIES_PRICES     regression joint      length         1  0.088763
         REG_TEXT_BABIES_PRICES     regression joint      length         2  0.175528
         REG_TEXT_BABIES_PRICES     regression joint      length         3  0.299052
@@ -89373,11 +89693,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
         REG_TEXT_BABIES_PRICES     regression joint       ridge         3  0.223362
         REG_TEXT_BABIES_PRICES     regression joint       ridge         4  0.180447
         REG_TEXT_BABIES_PRICES     regression joint       ridge         5  0.125691
+        REG_TEXT_BABIES_PRICES     regression joint  ridge_rank         1  0.434633
+        REG_TEXT_BABIES_PRICES     regression joint  ridge_rank         2  0.328290
+        REG_TEXT_BABIES_PRICES     regression joint  ridge_rank         3  0.223362
+        REG_TEXT_BABIES_PRICES     regression joint  ridge_rank         4  0.180447
+        REG_TEXT_BABIES_PRICES     regression joint  ridge_rank         5  0.125691
            REG_TEXT_BOOK_PRICE     regression  both     boosted         1  0.444082
            REG_TEXT_BOOK_PRICE     regression  both     boosted         2  0.313269
            REG_TEXT_BOOK_PRICE     regression  both     boosted         3  0.233386
            REG_TEXT_BOOK_PRICE     regression  both     boosted         4  0.237441
            REG_TEXT_BOOK_PRICE     regression  both     boosted         5  0.330982
+           REG_TEXT_BOOK_PRICE     regression  both    coverage         1  0.311832
+           REG_TEXT_BOOK_PRICE     regression  both    coverage         2  0.311832
+           REG_TEXT_BOOK_PRICE     regression  both    coverage         3  0.311832
+           REG_TEXT_BOOK_PRICE     regression  both    coverage         4  0.311832
+           REG_TEXT_BOOK_PRICE     regression  both    coverage         5  0.311832
            REG_TEXT_BOOK_PRICE     regression  both      length         1  0.478342
            REG_TEXT_BOOK_PRICE     regression  both      length         2  0.258658
            REG_TEXT_BOOK_PRICE     regression  both      length         3  0.277667
@@ -89393,11 +89723,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
            REG_TEXT_BOOK_PRICE     regression  both       ridge         3  0.296650
            REG_TEXT_BOOK_PRICE     regression  both       ridge         4  0.310991
            REG_TEXT_BOOK_PRICE     regression  both       ridge         5  0.299135
+           REG_TEXT_BOOK_PRICE     regression  both  ridge_rank         1  0.414308
+           REG_TEXT_BOOK_PRICE     regression  both  ridge_rank         2  0.238076
+           REG_TEXT_BOOK_PRICE     regression  both  ridge_rank         3  0.296650
+           REG_TEXT_BOOK_PRICE     regression  both  ridge_rank         4  0.310991
+           REG_TEXT_BOOK_PRICE     regression  both  ridge_rank         5  0.299135
            REG_TEXT_BOOK_PRICE     regression joint     boosted         1  0.312113
            REG_TEXT_BOOK_PRICE     regression joint     boosted         2  0.196836
            REG_TEXT_BOOK_PRICE     regression joint     boosted         3  0.204095
            REG_TEXT_BOOK_PRICE     regression joint     boosted         4  0.183650
            REG_TEXT_BOOK_PRICE     regression joint     boosted         5  0.155617
+           REG_TEXT_BOOK_PRICE     regression joint    coverage         1  0.210462
+           REG_TEXT_BOOK_PRICE     regression joint    coverage         2  0.210462
+           REG_TEXT_BOOK_PRICE     regression joint    coverage         3  0.210462
+           REG_TEXT_BOOK_PRICE     regression joint    coverage         4  0.210462
+           REG_TEXT_BOOK_PRICE     regression joint    coverage         5  0.210462
            REG_TEXT_BOOK_PRICE     regression joint      length         1  0.330973
            REG_TEXT_BOOK_PRICE     regression joint      length         2  0.172256
            REG_TEXT_BOOK_PRICE     regression joint      length         3  0.171586
@@ -89413,11 +89753,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
            REG_TEXT_BOOK_PRICE     regression joint       ridge         3  0.211908
            REG_TEXT_BOOK_PRICE     regression joint       ridge         4  0.224704
            REG_TEXT_BOOK_PRICE     regression joint       ridge         5  0.214759
+           REG_TEXT_BOOK_PRICE     regression joint  ridge_rank         1  0.261250
+           REG_TEXT_BOOK_PRICE     regression joint  ridge_rank         2  0.139690
+           REG_TEXT_BOOK_PRICE     regression joint  ridge_rank         3  0.211908
+           REG_TEXT_BOOK_PRICE     regression joint  ridge_rank         4  0.224704
+           REG_TEXT_BOOK_PRICE     regression joint  ridge_rank         5  0.214759
      REG_TEXT_BOOK_READABILITY     regression  both     boosted         1  0.018872
      REG_TEXT_BOOK_READABILITY     regression  both     boosted         2  0.011784
      REG_TEXT_BOOK_READABILITY     regression  both     boosted         3  0.005134
      REG_TEXT_BOOK_READABILITY     regression  both     boosted         4  0.005196
      REG_TEXT_BOOK_READABILITY     regression  both     boosted         5  0.003283
+     REG_TEXT_BOOK_READABILITY     regression  both    coverage         1  0.008854
+     REG_TEXT_BOOK_READABILITY     regression  both    coverage         2  0.008854
+     REG_TEXT_BOOK_READABILITY     regression  both    coverage         3  0.008854
+     REG_TEXT_BOOK_READABILITY     regression  both    coverage         4  0.008854
+     REG_TEXT_BOOK_READABILITY     regression  both    coverage         5  0.008854
      REG_TEXT_BOOK_READABILITY     regression  both      length         1  0.020454
      REG_TEXT_BOOK_READABILITY     regression  both      length         2  0.009625
      REG_TEXT_BOOK_READABILITY     regression  both      length         3  0.006867
@@ -89433,11 +89783,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
      REG_TEXT_BOOK_READABILITY     regression  both       ridge         3  0.007237
      REG_TEXT_BOOK_READABILITY     regression  both       ridge         4 -0.000046
      REG_TEXT_BOOK_READABILITY     regression  both       ridge         5  0.005655
+     REG_TEXT_BOOK_READABILITY     regression  both  ridge_rank         1  0.022433
+     REG_TEXT_BOOK_READABILITY     regression  both  ridge_rank         2  0.008990
+     REG_TEXT_BOOK_READABILITY     regression  both  ridge_rank         3  0.007237
+     REG_TEXT_BOOK_READABILITY     regression  both  ridge_rank         4 -0.000046
+     REG_TEXT_BOOK_READABILITY     regression  both  ridge_rank         5  0.005655
      REG_TEXT_BOOK_READABILITY     regression joint     boosted         1  0.010980
      REG_TEXT_BOOK_READABILITY     regression joint     boosted         2  0.004329
      REG_TEXT_BOOK_READABILITY     regression joint     boosted         3  0.006711
      REG_TEXT_BOOK_READABILITY     regression joint     boosted         4  0.004047
      REG_TEXT_BOOK_READABILITY     regression joint     boosted         5  0.002544
+     REG_TEXT_BOOK_READABILITY     regression joint    coverage         1  0.005722
+     REG_TEXT_BOOK_READABILITY     regression joint    coverage         2  0.005722
+     REG_TEXT_BOOK_READABILITY     regression joint    coverage         3  0.005722
+     REG_TEXT_BOOK_READABILITY     regression joint    coverage         4  0.005722
+     REG_TEXT_BOOK_READABILITY     regression joint    coverage         5  0.005722
      REG_TEXT_BOOK_READABILITY     regression joint      length         1  0.014500
      REG_TEXT_BOOK_READABILITY     regression joint      length         2  0.003841
      REG_TEXT_BOOK_READABILITY     regression joint      length         3  0.003339
@@ -89453,11 +89813,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
      REG_TEXT_BOOK_READABILITY     regression joint       ridge         3  0.005105
      REG_TEXT_BOOK_READABILITY     regression joint       ridge         4  0.002552
      REG_TEXT_BOOK_READABILITY     regression joint       ridge         5  0.004118
+     REG_TEXT_BOOK_READABILITY     regression joint  ridge_rank         1  0.013077
+     REG_TEXT_BOOK_READABILITY     regression joint  ridge_rank         2  0.003759
+     REG_TEXT_BOOK_READABILITY     regression joint  ridge_rank         3  0.005105
+     REG_TEXT_BOOK_READABILITY     regression joint  ridge_rank         4  0.002552
+     REG_TEXT_BOOK_READABILITY     regression joint  ridge_rank         5  0.004118
   REG_TEXT_MERCARI_MARKETPLACE     regression  both     boosted         1  0.486375
   REG_TEXT_MERCARI_MARKETPLACE     regression  both     boosted         2  0.468297
   REG_TEXT_MERCARI_MARKETPLACE     regression  both     boosted         3  0.410383
   REG_TEXT_MERCARI_MARKETPLACE     regression  both     boosted         4  0.344757
   REG_TEXT_MERCARI_MARKETPLACE     regression  both     boosted         5  0.317650
+  REG_TEXT_MERCARI_MARKETPLACE     regression  both    coverage         1  0.405493
+  REG_TEXT_MERCARI_MARKETPLACE     regression  both    coverage         2  0.405493
+  REG_TEXT_MERCARI_MARKETPLACE     regression  both    coverage         3  0.405493
+  REG_TEXT_MERCARI_MARKETPLACE     regression  both    coverage         4  0.405493
+  REG_TEXT_MERCARI_MARKETPLACE     regression  both    coverage         5  0.405493
   REG_TEXT_MERCARI_MARKETPLACE     regression  both      length         1  0.322503
   REG_TEXT_MERCARI_MARKETPLACE     regression  both      length         2  0.340782
   REG_TEXT_MERCARI_MARKETPLACE     regression  both      length         3  0.378339
@@ -89473,11 +89843,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
   REG_TEXT_MERCARI_MARKETPLACE     regression  both       ridge         3  0.395435
   REG_TEXT_MERCARI_MARKETPLACE     regression  both       ridge         4  0.361221
   REG_TEXT_MERCARI_MARKETPLACE     regression  both       ridge         5  0.310945
+  REG_TEXT_MERCARI_MARKETPLACE     regression  both  ridge_rank         1  0.521791
+  REG_TEXT_MERCARI_MARKETPLACE     regression  both  ridge_rank         2  0.438070
+  REG_TEXT_MERCARI_MARKETPLACE     regression  both  ridge_rank         3  0.395435
+  REG_TEXT_MERCARI_MARKETPLACE     regression  both  ridge_rank         4  0.361221
+  REG_TEXT_MERCARI_MARKETPLACE     regression  both  ridge_rank         5  0.310945
   REG_TEXT_MERCARI_MARKETPLACE     regression joint     boosted         1  0.279651
   REG_TEXT_MERCARI_MARKETPLACE     regression joint     boosted         2  0.270141
   REG_TEXT_MERCARI_MARKETPLACE     regression joint     boosted         3  0.239897
   REG_TEXT_MERCARI_MARKETPLACE     regression joint     boosted         4  0.226921
   REG_TEXT_MERCARI_MARKETPLACE     regression joint     boosted         5  0.206521
+  REG_TEXT_MERCARI_MARKETPLACE     regression joint    coverage         1  0.244626
+  REG_TEXT_MERCARI_MARKETPLACE     regression joint    coverage         2  0.244626
+  REG_TEXT_MERCARI_MARKETPLACE     regression joint    coverage         3  0.244626
+  REG_TEXT_MERCARI_MARKETPLACE     regression joint    coverage         4  0.244626
+  REG_TEXT_MERCARI_MARKETPLACE     regression joint    coverage         5  0.244626
   REG_TEXT_MERCARI_MARKETPLACE     regression joint      length         1  0.187642
   REG_TEXT_MERCARI_MARKETPLACE     regression joint      length         2  0.196265
   REG_TEXT_MERCARI_MARKETPLACE     regression joint      length         3  0.219618
@@ -89493,11 +89873,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
   REG_TEXT_MERCARI_MARKETPLACE     regression joint       ridge         3  0.232349
   REG_TEXT_MERCARI_MARKETPLACE     regression joint       ridge         4  0.211702
   REG_TEXT_MERCARI_MARKETPLACE     regression joint       ridge         5  0.183558
+  REG_TEXT_MERCARI_MARKETPLACE     regression joint  ridge_rank         1  0.328815
+  REG_TEXT_MERCARI_MARKETPLACE     regression joint  ridge_rank         2  0.266707
+  REG_TEXT_MERCARI_MARKETPLACE     regression joint  ridge_rank         3  0.232349
+  REG_TEXT_MERCARI_MARKETPLACE     regression joint  ridge_rank         4  0.211702
+  REG_TEXT_MERCARI_MARKETPLACE     regression joint  ridge_rank         5  0.183558
   REG_TEXT_MONTGOMERY_SALARIES     regression  both     boosted         1  0.011108
   REG_TEXT_MONTGOMERY_SALARIES     regression  both     boosted         2  0.010313
   REG_TEXT_MONTGOMERY_SALARIES     regression  both     boosted         3  0.005993
   REG_TEXT_MONTGOMERY_SALARIES     regression  both     boosted         4  0.007897
   REG_TEXT_MONTGOMERY_SALARIES     regression  both     boosted         5  0.007647
+  REG_TEXT_MONTGOMERY_SALARIES     regression  both    coverage         1  0.008592
+  REG_TEXT_MONTGOMERY_SALARIES     regression  both    coverage         2  0.008592
+  REG_TEXT_MONTGOMERY_SALARIES     regression  both    coverage         3  0.008592
+  REG_TEXT_MONTGOMERY_SALARIES     regression  both    coverage         4  0.008592
+  REG_TEXT_MONTGOMERY_SALARIES     regression  both    coverage         5  0.008592
   REG_TEXT_MONTGOMERY_SALARIES     regression  both      length         1  0.003128
   REG_TEXT_MONTGOMERY_SALARIES     regression  both      length         2  0.009273
   REG_TEXT_MONTGOMERY_SALARIES     regression  both      length         3  0.013968
@@ -89513,11 +89903,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
   REG_TEXT_MONTGOMERY_SALARIES     regression  both       ridge         3  0.008605
   REG_TEXT_MONTGOMERY_SALARIES     regression  both       ridge         4  0.013976
   REG_TEXT_MONTGOMERY_SALARIES     regression  both       ridge         5  0.002637
+  REG_TEXT_MONTGOMERY_SALARIES     regression  both  ridge_rank         1  0.008376
+  REG_TEXT_MONTGOMERY_SALARIES     regression  both  ridge_rank         2  0.009364
+  REG_TEXT_MONTGOMERY_SALARIES     regression  both  ridge_rank         3  0.008605
+  REG_TEXT_MONTGOMERY_SALARIES     regression  both  ridge_rank         4  0.013976
+  REG_TEXT_MONTGOMERY_SALARIES     regression  both  ridge_rank         5  0.002637
   REG_TEXT_MONTGOMERY_SALARIES     regression joint     boosted         1  0.007654
   REG_TEXT_MONTGOMERY_SALARIES     regression joint     boosted         2  0.007147
   REG_TEXT_MONTGOMERY_SALARIES     regression joint     boosted         3  0.003357
   REG_TEXT_MONTGOMERY_SALARIES     regression joint     boosted         4  0.004189
   REG_TEXT_MONTGOMERY_SALARIES     regression joint     boosted         5  0.004543
+  REG_TEXT_MONTGOMERY_SALARIES     regression joint    coverage         1  0.005378
+  REG_TEXT_MONTGOMERY_SALARIES     regression joint    coverage         2  0.005378
+  REG_TEXT_MONTGOMERY_SALARIES     regression joint    coverage         3  0.005378
+  REG_TEXT_MONTGOMERY_SALARIES     regression joint    coverage         4  0.005378
+  REG_TEXT_MONTGOMERY_SALARIES     regression joint    coverage         5  0.005378
   REG_TEXT_MONTGOMERY_SALARIES     regression joint      length         1  0.001677
   REG_TEXT_MONTGOMERY_SALARIES     regression joint      length         2  0.006034
   REG_TEXT_MONTGOMERY_SALARIES     regression joint      length         3  0.009599
@@ -89533,11 +89933,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
   REG_TEXT_MONTGOMERY_SALARIES     regression joint       ridge         3  0.007744
   REG_TEXT_MONTGOMERY_SALARIES     regression joint       ridge         4  0.007266
   REG_TEXT_MONTGOMERY_SALARIES     regression joint       ridge         5  0.002614
+  REG_TEXT_MONTGOMERY_SALARIES     regression joint  ridge_rank         1  0.003720
+  REG_TEXT_MONTGOMERY_SALARIES     regression joint  ridge_rank         2  0.005546
+  REG_TEXT_MONTGOMERY_SALARIES     regression joint  ridge_rank         3  0.007744
+  REG_TEXT_MONTGOMERY_SALARIES     regression joint  ridge_rank         4  0.007266
+  REG_TEXT_MONTGOMERY_SALARIES     regression joint  ridge_rank         5  0.002614
       REG_TEXT_ROTTEN_TOMATOES     regression  both     boosted         1  0.357615
       REG_TEXT_ROTTEN_TOMATOES     regression  both     boosted         2  0.378029
       REG_TEXT_ROTTEN_TOMATOES     regression  both     boosted         3  0.390556
       REG_TEXT_ROTTEN_TOMATOES     regression  both     boosted         4  0.395425
       REG_TEXT_ROTTEN_TOMATOES     regression  both     boosted         5  0.404117
+      REG_TEXT_ROTTEN_TOMATOES     regression  both    coverage         1  0.385149
+      REG_TEXT_ROTTEN_TOMATOES     regression  both    coverage         2  0.385149
+      REG_TEXT_ROTTEN_TOMATOES     regression  both    coverage         3  0.385149
+      REG_TEXT_ROTTEN_TOMATOES     regression  both    coverage         4  0.385149
+      REG_TEXT_ROTTEN_TOMATOES     regression  both    coverage         5  0.385149
       REG_TEXT_ROTTEN_TOMATOES     regression  both      length         1  0.369136
       REG_TEXT_ROTTEN_TOMATOES     regression  both      length         2  0.409486
       REG_TEXT_ROTTEN_TOMATOES     regression  both      length         3  0.420483
@@ -89553,11 +89963,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
       REG_TEXT_ROTTEN_TOMATOES     regression  both       ridge         3  0.373095
       REG_TEXT_ROTTEN_TOMATOES     regression  both       ridge         4  0.399569
       REG_TEXT_ROTTEN_TOMATOES     regression  both       ridge         5  0.391104
+      REG_TEXT_ROTTEN_TOMATOES     regression  both  ridge_rank         1  0.371360
+      REG_TEXT_ROTTEN_TOMATOES     regression  both  ridge_rank         2  0.390615
+      REG_TEXT_ROTTEN_TOMATOES     regression  both  ridge_rank         3  0.373095
+      REG_TEXT_ROTTEN_TOMATOES     regression  both  ridge_rank         4  0.399569
+      REG_TEXT_ROTTEN_TOMATOES     regression  both  ridge_rank         5  0.391104
       REG_TEXT_ROTTEN_TOMATOES     regression joint     boosted         1  0.269486
       REG_TEXT_ROTTEN_TOMATOES     regression joint     boosted         2  0.317327
       REG_TEXT_ROTTEN_TOMATOES     regression joint     boosted         3  0.304072
       REG_TEXT_ROTTEN_TOMATOES     regression joint     boosted         4  0.309985
       REG_TEXT_ROTTEN_TOMATOES     regression joint     boosted         5  0.335065
+      REG_TEXT_ROTTEN_TOMATOES     regression joint    coverage         1  0.307187
+      REG_TEXT_ROTTEN_TOMATOES     regression joint    coverage         2  0.307187
+      REG_TEXT_ROTTEN_TOMATOES     regression joint    coverage         3  0.307187
+      REG_TEXT_ROTTEN_TOMATOES     regression joint    coverage         4  0.307187
+      REG_TEXT_ROTTEN_TOMATOES     regression joint    coverage         5  0.307187
       REG_TEXT_ROTTEN_TOMATOES     regression joint      length         1  0.286715
       REG_TEXT_ROTTEN_TOMATOES     regression joint      length         2  0.331609
       REG_TEXT_ROTTEN_TOMATOES     regression joint      length         3  0.331038
@@ -89573,11 +89993,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
       REG_TEXT_ROTTEN_TOMATOES     regression joint       ridge         3  0.299554
       REG_TEXT_ROTTEN_TOMATOES     regression joint       ridge         4  0.310870
       REG_TEXT_ROTTEN_TOMATOES     regression joint       ridge         5  0.321857
+      REG_TEXT_ROTTEN_TOMATOES     regression joint  ridge_rank         1  0.273785
+      REG_TEXT_ROTTEN_TOMATOES     regression joint  ridge_rank         2  0.329868
+      REG_TEXT_ROTTEN_TOMATOES     regression joint  ridge_rank         3  0.299554
+      REG_TEXT_ROTTEN_TOMATOES     regression joint  ridge_rank         4  0.310870
+      REG_TEXT_ROTTEN_TOMATOES     regression joint  ridge_rank         5  0.321857
      REG_TEXT_SCIMAGOJR_IMPACT     regression  both     boosted         1  0.127840
      REG_TEXT_SCIMAGOJR_IMPACT     regression  both     boosted         2  0.193148
      REG_TEXT_SCIMAGOJR_IMPACT     regression  both     boosted         3  0.182495
      REG_TEXT_SCIMAGOJR_IMPACT     regression  both     boosted         4  0.159111
      REG_TEXT_SCIMAGOJR_IMPACT     regression  both     boosted         5  0.141102
+     REG_TEXT_SCIMAGOJR_IMPACT     regression  both    coverage         1  0.160739
+     REG_TEXT_SCIMAGOJR_IMPACT     regression  both    coverage         2  0.160739
+     REG_TEXT_SCIMAGOJR_IMPACT     regression  both    coverage         3  0.160739
+     REG_TEXT_SCIMAGOJR_IMPACT     regression  both    coverage         4  0.160739
+     REG_TEXT_SCIMAGOJR_IMPACT     regression  both    coverage         5  0.160739
      REG_TEXT_SCIMAGOJR_IMPACT     regression  both      length         1  0.167302
      REG_TEXT_SCIMAGOJR_IMPACT     regression  both      length         2  0.155911
      REG_TEXT_SCIMAGOJR_IMPACT     regression  both      length         3  0.159050
@@ -89593,11 +90023,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
      REG_TEXT_SCIMAGOJR_IMPACT     regression  both       ridge         3  0.137472
      REG_TEXT_SCIMAGOJR_IMPACT     regression  both       ridge         4  0.147806
      REG_TEXT_SCIMAGOJR_IMPACT     regression  both       ridge         5  0.258521
+     REG_TEXT_SCIMAGOJR_IMPACT     regression  both  ridge_rank         1  0.129452
+     REG_TEXT_SCIMAGOJR_IMPACT     regression  both  ridge_rank         2  0.130446
+     REG_TEXT_SCIMAGOJR_IMPACT     regression  both  ridge_rank         3  0.137472
+     REG_TEXT_SCIMAGOJR_IMPACT     regression  both  ridge_rank         4  0.147806
+     REG_TEXT_SCIMAGOJR_IMPACT     regression  both  ridge_rank         5  0.258521
      REG_TEXT_SCIMAGOJR_IMPACT     regression joint     boosted         1  0.066175
      REG_TEXT_SCIMAGOJR_IMPACT     regression joint     boosted         2  0.108441
      REG_TEXT_SCIMAGOJR_IMPACT     regression joint     boosted         3  0.100595
      REG_TEXT_SCIMAGOJR_IMPACT     regression joint     boosted         4  0.084734
      REG_TEXT_SCIMAGOJR_IMPACT     regression joint     boosted         5  0.122683
+     REG_TEXT_SCIMAGOJR_IMPACT     regression joint    coverage         1  0.096526
+     REG_TEXT_SCIMAGOJR_IMPACT     regression joint    coverage         2  0.096526
+     REG_TEXT_SCIMAGOJR_IMPACT     regression joint    coverage         3  0.096526
+     REG_TEXT_SCIMAGOJR_IMPACT     regression joint    coverage         4  0.096526
+     REG_TEXT_SCIMAGOJR_IMPACT     regression joint    coverage         5  0.096526
      REG_TEXT_SCIMAGOJR_IMPACT     regression joint      length         1  0.101429
      REG_TEXT_SCIMAGOJR_IMPACT     regression joint      length         2  0.098192
      REG_TEXT_SCIMAGOJR_IMPACT     regression joint      length         3  0.091622
@@ -89613,11 +90053,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
      REG_TEXT_SCIMAGOJR_IMPACT     regression joint       ridge         3  0.077190
      REG_TEXT_SCIMAGOJR_IMPACT     regression joint       ridge         4  0.093537
      REG_TEXT_SCIMAGOJR_IMPACT     regression joint       ridge         5  0.169870
+     REG_TEXT_SCIMAGOJR_IMPACT     regression joint  ridge_rank         1  0.071809
+     REG_TEXT_SCIMAGOJR_IMPACT     regression joint  ridge_rank         2  0.070222
+     REG_TEXT_SCIMAGOJR_IMPACT     regression joint  ridge_rank         3  0.077190
+     REG_TEXT_SCIMAGOJR_IMPACT     regression joint  ridge_rank         4  0.093537
+     REG_TEXT_SCIMAGOJR_IMPACT     regression joint  ridge_rank         5  0.169870
    REG_TEXT_VANCOUVER_SALARIES     regression  both     boosted         1  0.405474
    REG_TEXT_VANCOUVER_SALARIES     regression  both     boosted         2  0.424646
    REG_TEXT_VANCOUVER_SALARIES     regression  both     boosted         3  0.415087
    REG_TEXT_VANCOUVER_SALARIES     regression  both     boosted         4  0.627840
    REG_TEXT_VANCOUVER_SALARIES     regression  both     boosted         5  0.729529
+   REG_TEXT_VANCOUVER_SALARIES     regression  both    coverage         1  0.520515
+   REG_TEXT_VANCOUVER_SALARIES     regression  both    coverage         2  0.520515
+   REG_TEXT_VANCOUVER_SALARIES     regression  both    coverage         3  0.520515
+   REG_TEXT_VANCOUVER_SALARIES     regression  both    coverage         4  0.520515
+   REG_TEXT_VANCOUVER_SALARIES     regression  both    coverage         5  0.520515
    REG_TEXT_VANCOUVER_SALARIES     regression  both      length         1  0.402154
    REG_TEXT_VANCOUVER_SALARIES     regression  both      length         2  0.450502
    REG_TEXT_VANCOUVER_SALARIES     regression  both      length         3  0.414759
@@ -89633,11 +90083,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
    REG_TEXT_VANCOUVER_SALARIES     regression  both       ridge         3  0.277478
    REG_TEXT_VANCOUVER_SALARIES     regression  both       ridge         4  0.902320
    REG_TEXT_VANCOUVER_SALARIES     regression  both       ridge         5  0.570727
+   REG_TEXT_VANCOUVER_SALARIES     regression  both  ridge_rank         1  0.533744
+   REG_TEXT_VANCOUVER_SALARIES     regression  both  ridge_rank         2  0.318307
+   REG_TEXT_VANCOUVER_SALARIES     regression  both  ridge_rank         3  0.277478
+   REG_TEXT_VANCOUVER_SALARIES     regression  both  ridge_rank         4  0.902320
+   REG_TEXT_VANCOUVER_SALARIES     regression  both  ridge_rank         5  0.570727
    REG_TEXT_VANCOUVER_SALARIES     regression joint     boosted         1  0.299706
    REG_TEXT_VANCOUVER_SALARIES     regression joint     boosted         2  0.361233
    REG_TEXT_VANCOUVER_SALARIES     regression joint     boosted         3  0.347156
    REG_TEXT_VANCOUVER_SALARIES     regression joint     boosted         4  0.503772
    REG_TEXT_VANCOUVER_SALARIES     regression joint     boosted         5  0.677583
+   REG_TEXT_VANCOUVER_SALARIES     regression joint    coverage         1  0.437890
+   REG_TEXT_VANCOUVER_SALARIES     regression joint    coverage         2  0.437890
+   REG_TEXT_VANCOUVER_SALARIES     regression joint    coverage         3  0.437890
+   REG_TEXT_VANCOUVER_SALARIES     regression joint    coverage         4  0.437890
+   REG_TEXT_VANCOUVER_SALARIES     regression joint    coverage         5  0.437890
    REG_TEXT_VANCOUVER_SALARIES     regression joint      length         1  0.326816
    REG_TEXT_VANCOUVER_SALARIES     regression joint      length         2  0.372737
    REG_TEXT_VANCOUVER_SALARIES     regression joint      length         3  0.347204
@@ -89653,11 +90113,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
    REG_TEXT_VANCOUVER_SALARIES     regression joint       ridge         3  0.222796
    REG_TEXT_VANCOUVER_SALARIES     regression joint       ridge         4  0.781398
    REG_TEXT_VANCOUVER_SALARIES     regression joint       ridge         5  0.484454
+   REG_TEXT_VANCOUVER_SALARIES     regression joint  ridge_rank         1  0.441993
+   REG_TEXT_VANCOUVER_SALARIES     regression joint  ridge_rank         2  0.258809
+   REG_TEXT_VANCOUVER_SALARIES     regression joint  ridge_rank         3  0.222796
+   REG_TEXT_VANCOUVER_SALARIES     regression joint  ridge_rank         4  0.781398
+   REG_TEXT_VANCOUVER_SALARIES     regression joint  ridge_rank         5  0.484454
     REG_TEXT_VIDEO_GAMES_SALES     regression  both     boosted         1  0.519138
     REG_TEXT_VIDEO_GAMES_SALES     regression  both     boosted         2  0.761408
     REG_TEXT_VIDEO_GAMES_SALES     regression  both     boosted         3  0.387730
     REG_TEXT_VIDEO_GAMES_SALES     regression  both     boosted         4  0.631758
     REG_TEXT_VIDEO_GAMES_SALES     regression  both     boosted         5 -2.265033
+    REG_TEXT_VIDEO_GAMES_SALES     regression  both    coverage         1  0.007000
+    REG_TEXT_VIDEO_GAMES_SALES     regression  both    coverage         2  0.007000
+    REG_TEXT_VIDEO_GAMES_SALES     regression  both    coverage         3  0.007000
+    REG_TEXT_VIDEO_GAMES_SALES     regression  both    coverage         4  0.007000
+    REG_TEXT_VIDEO_GAMES_SALES     regression  both    coverage         5  0.007000
     REG_TEXT_VIDEO_GAMES_SALES     regression  both      length         1  0.244086
     REG_TEXT_VIDEO_GAMES_SALES     regression  both      length         2  0.565496
     REG_TEXT_VIDEO_GAMES_SALES     regression  both      length         3  0.453459
@@ -89673,11 +90143,21 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
     REG_TEXT_VIDEO_GAMES_SALES     regression  both       ridge         3  1.245264
     REG_TEXT_VIDEO_GAMES_SALES     regression  both       ridge         4 -1.471852
     REG_TEXT_VIDEO_GAMES_SALES     regression  both       ridge         5 -0.970038
+    REG_TEXT_VIDEO_GAMES_SALES     regression  both  ridge_rank         1  0.163913
+    REG_TEXT_VIDEO_GAMES_SALES     regression  both  ridge_rank         2  1.067713
+    REG_TEXT_VIDEO_GAMES_SALES     regression  both  ridge_rank         3  1.245264
+    REG_TEXT_VIDEO_GAMES_SALES     regression  both  ridge_rank         4 -1.471852
+    REG_TEXT_VIDEO_GAMES_SALES     regression  both  ridge_rank         5 -0.970038
     REG_TEXT_VIDEO_GAMES_SALES     regression joint     boosted         1  0.370884
     REG_TEXT_VIDEO_GAMES_SALES     regression joint     boosted         2  1.004518
     REG_TEXT_VIDEO_GAMES_SALES     regression joint     boosted         3  0.269887
     REG_TEXT_VIDEO_GAMES_SALES     regression joint     boosted         4  0.133576
     REG_TEXT_VIDEO_GAMES_SALES     regression joint     boosted         5 -1.324214
+    REG_TEXT_VIDEO_GAMES_SALES     regression joint    coverage         1  0.090930
+    REG_TEXT_VIDEO_GAMES_SALES     regression joint    coverage         2  0.090930
+    REG_TEXT_VIDEO_GAMES_SALES     regression joint    coverage         3  0.090930
+    REG_TEXT_VIDEO_GAMES_SALES     regression joint    coverage         4  0.090930
+    REG_TEXT_VIDEO_GAMES_SALES     regression joint    coverage         5  0.090930
     REG_TEXT_VIDEO_GAMES_SALES     regression joint      length         1  0.638827
     REG_TEXT_VIDEO_GAMES_SALES     regression joint      length         2  0.501046
     REG_TEXT_VIDEO_GAMES_SALES     regression joint      length         3  0.401569
@@ -89693,6 +90173,11 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW classification joint uncertainty         5  0.184
     REG_TEXT_VIDEO_GAMES_SALES     regression joint       ridge         3  1.041693
     REG_TEXT_VIDEO_GAMES_SALES     regression joint       ridge         4 -1.313845
     REG_TEXT_VIDEO_GAMES_SALES     regression joint       ridge         5 -0.313224
+    REG_TEXT_VIDEO_GAMES_SALES     regression joint  ridge_rank         1  0.144579
+    REG_TEXT_VIDEO_GAMES_SALES     regression joint  ridge_rank         2  0.895448
+    REG_TEXT_VIDEO_GAMES_SALES     regression joint  ridge_rank         3  1.041693
+    REG_TEXT_VIDEO_GAMES_SALES     regression joint  ridge_rank         4 -1.313845
+    REG_TEXT_VIDEO_GAMES_SALES     regression joint  ridge_rank         5 -0.313224
 
 
 ========================================================================================
@@ -89977,7 +90462,7 @@ Framework application B6_when_text_helps
   "application": "B6_when_text_helps",
   "framework_status": "approved",
   "procedure": {
-    "comparison": "four_lodo_input_sets_vs_always_and_never",
+    "comparison": "three_lodo_input_sets_vs_always_and_never",
     "procedure": "wilcoxon_on_regret_plus_bayesian",
     "inference": "exploratory"
   },
@@ -90343,9 +90828,9 @@ B/B6: 8 figures -> .\output\figures\B\B6
   06  b6_transfer
       Forecasts for unseen datasets, made before requesting answers. (a, b) Percentage of dataset pairs ordered correctly by gain from decision features, where gain is the share of the baseline score gap closed. Both datasets in a pair are excluded from fitting. Equal true gains are excluded and tied forecasts count half. Squares and triangles restrict the comparison to pairs within classification or within regression. Ridge uses text length, missing and repeated text, the number of text fields and the task family. Length uses median text length only. Mean forecasts the same gain for both datasets, which gives 50% by definition. (c, d) Score with all separate answers minus the score after omitting one field's answers and refitting, for datasets with at least two text fields. Negative values mean that the score rose. Ridge selects the field using text descriptors and omission results from other datasets, Shortest selects the lowest median text length, and Random is the average over all fields. Results are averaged over tabular predictors and decision models within each dataset, then equally across datasets. Points are means, shown without intervals.
   07  b6_replay_joint
-      Joint questions. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Uncertainty applies to classification.
+      Joint questions. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Coverage prioritises rows unlocked per request, without a benefit forecast. Uncertainty applies to classification. Classification loss uses natural logs.
   08  b6_replay_both
-      Joint and separate questions together. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Uncertainty applies to classification.
+      Joint and separate questions together. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Coverage prioritises rows unlocked per request, without a benefit forecast. Uncertainty applies to classification. Classification loss uses natural logs.
 The dataset and field forecasts use verified transfer measurements. The request budgets use a verified replay of saved predictions.
 ```
 
@@ -165051,13 +165536,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "f2f825492bb136a3e8847179d1c3700587372375",
+  "git_head": "23f4c4f0abae1a637ffaa56ce23e5df03e579fcd",
   "git_dirty": true,
-  "tfm_library_pin": "23cc31323d7e419637358097d3a3ab8c2e00805f",
+  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
-    "33ed6fae7ed2d50b58dbcbadbd17675168081363 dm-library (remotes/origin/HEAD)",
-    " 23cc31323d7e419637358097d3a3ab8c2e00805f tfm-library (remotes/origin/HEAD)",
-    " 4da3760cbf6b4104bf667f507a4d76099590a18d vsc-library (remotes/origin/HEAD)"
+    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
+    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
+    " f80f1dcde260f2961559de9f20aaa9da6f535976 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -166160,7 +166645,7 @@ Planned learner comparisons per experiment
   B1_decision_features       decision_modes_vs_non_text_control_per_predictor                                    wilcoxon_holm_plus_bayesian        secondary                        decision_modes_vs_non_text_within_each_predictor headroom_normalised_gain     B1 approved
   B2_frozen_embeddings decision_vs_frozen_embeddings_and_decision_plus_frozen                                    wilcoxon_holm_plus_bayesian        secondary        frozen_representations_vs_decision_control_within_each_predictor headroom_normalised_gain     B2 approved
       B3_label_trained           decision_vs_tar_and_label_trained_classifier                                    wilcoxon_holm_plus_bayesian        secondary label_trained_representations_vs_decision_control_within_each_predictor headroom_normalised_gain     B3 approved
-    B6_when_text_helps               four_lodo_input_sets_vs_always_and_never                               wilcoxon_on_regret_plus_bayesian      exploratory                                                                    None                   regret     B6 approved
+    B6_when_text_helps              three_lodo_input_sets_vs_always_and_never                               wilcoxon_on_regret_plus_bayesian      exploratory                                                                    None                   regret     B6 approved
     B5_data_efficiency                              arms_vs_baseline_per_size                                       wilcoxon_holm_vs_control      exploratory                                                                    None headroom_normalised_gain     B5 approved
 B4_native_text_systems                                    native_text_systems                                            friedman_cd_diagram      descriptive                                                                    None          headline_metric     B4 approved
 
@@ -167222,18 +167707,18 @@ Figure: confirmatory_family
 
 
 Paper figure registry
-                                    id                                                                                   title                    notebook   kind placement                                                                   planned_figures                                                                     saved_figures                       status                                                                                                                    note
-                    fig1_headline_gain                            What decision models add - per-dataset gains and model ranks                        B/B1 figure undecided                                                 b1_gain_landscape, b1_model_ranks                                                 b1_gain_landscape, b1_model_ranks                      planned                   The per-dataset effect is the headline view. Ranks add context about heterogeneity across extractors.
-fig2_representation_ladder_and_compute Decision features against embedding, label-trained and native alternatives, and compute               B/B_synthesis figure undecided                                                  b_ladder_*, b_quality_vs_compute                                           b_ladder_headline, b_quality_vs_compute                      planned             Select the ladder that answers the comparison in the text. Extraction time has its own request denominator.
-   fig3_dataset_and_model_explanations                 When do decision features help - dataset moderators and decision models                        B/B6 figure undecided b6_headroom_and_properties, b6_model_diagnostics_vs_usefulness, b6_within_dataset b6_headroom_and_properties, b6_model_diagnostics_vs_usefulness, b6_within_dataset                      planned                              Exploratory associations use datasets or models as indicated. Their sampling units differ.
- fig4_fields_and_prediction_in_advance                           Which text columns help, and predicting usefulness in advance                        B/B6 figure undecided                                               b6_text_column_refits, b6_lodo_rule                                                             b6_text_column_refits                      planned         Refitting after removing one text column measures its contribution. The rule is evaluated on held-out datasets.
-                 fig_primary_contrasts                      Paired utility against no text, frozen E5-small and supervised TAR         general/4_synthesis figure undecided                                                               confirmatory_family                                                               confirmatory_family available_when_results_exist                      Three paired comparisons for each of four fixed predictors, with one correction over all 12 tests.
-                 fig_study_at_a_glance             Study overview of selected representation families versus the same baseline         general/4_synthesis figure undecided                                                                 study_at_a_glance                                                                 study_at_a_glance available_when_results_exist                                                                                                                        
-                    fig_model_profiles                                            How decision models answer the same requests               A/A_synthesis figure undecided                                          model_fingerprint, dataset_model_quality                                          dataset_model_quality, model_fingerprint available_when_results_exist                                                                                                                        
-                   fig_wording_meaning                        Stability under rewording and sensitivity to a change in meaning                        A/A2 figure undecided                                                               wording_and_meaning                                                               wording_and_meaning available_when_results_exist                                          Include the fraction of informative reversals alongside the conditional score.
-                          fig_geometry                           How closely answer probabilities preserve text neighbourhoods                        A/A3 figure undecided                                                         global_and_local_geometry                                                         global_and_local_geometry available_when_results_exist                                                                                                                        
-                 fig_direct_and_robust               Direct discrimination by task type and behaviour under controlled changes general/5_framework_results figure undecided                                            behaviour_profile, behaviour_profile_2                                            behaviour_profile, behaviour_profile_2 available_when_results_exist Equal-dataset means and between-dataset intervals. The paper can pair these with the direct task map in the supplement.
-                    fig_direct_quality                     Direct answers by dataset and reliability of the most likely answer                        A/A1 figure undecided                                    standalone_quality_map, standalone_reliability                                    standalone_quality_map, standalone_reliability available_when_results_exist                                  The matrix reports task-specific values and medians. Regression uses ordered evidence.
+                                    id                                                                                   title                    notebook   kind placement                                                                   planned_figures                                                                     saved_figures                       status                                                                                                                                                        note
+                    fig1_headline_gain                            What decision models add - per-dataset gains and model ranks                        B/B1 figure undecided                                                 b1_gain_landscape, b1_model_ranks                                                 b1_gain_landscape, b1_model_ranks                      planned                                                       The per-dataset effect is the headline view. Ranks add context about heterogeneity across extractors.
+fig2_representation_ladder_and_compute Decision features against embedding, label-trained and native alternatives, and compute               B/B_synthesis figure undecided                                                  b_ladder_*, b_quality_vs_compute                                           b_ladder_headline, b_quality_vs_compute                      planned                                                 Select the ladder that answers the comparison in the text. Extraction time has its own request denominator.
+   fig3_dataset_and_model_explanations                 When do decision features help - dataset moderators and decision models                        B/B6 figure undecided b6_headroom_and_properties, b6_model_diagnostics_vs_usefulness, b6_within_dataset b6_headroom_and_properties, b6_model_diagnostics_vs_usefulness, b6_within_dataset                      planned                                                                  Exploratory associations use datasets or models as indicated. Their sampling units differ.
+ fig4_fields_and_prediction_in_advance                             Which text columns matter, and where should we spend calls?                        B/B6 figure undecided                               b6_text_column_refits, b6_transfer, b6_replay_joint                               b6_replay_joint, b6_text_column_refits, b6_transfer                      planned Refits measure the loss from omitting a field. Held-out datasets test whether forecasts improve field choices and row selection at the same request budget.
+                 fig_primary_contrasts                      Paired utility against no text, frozen E5-small and supervised TAR         general/4_synthesis figure undecided                                                               confirmatory_family                                                               confirmatory_family available_when_results_exist                                                          Three paired comparisons for each of four fixed predictors, with one correction over all 12 tests.
+                 fig_study_at_a_glance             Study overview of selected representation families versus the same baseline         general/4_synthesis figure undecided                                                                 study_at_a_glance                                                                 study_at_a_glance available_when_results_exist                                                                                                                                                            
+                    fig_model_profiles                                            How decision models answer the same requests               A/A_synthesis figure undecided                                          model_fingerprint, dataset_model_quality                                          dataset_model_quality, model_fingerprint available_when_results_exist                                                                                                                                                            
+                   fig_wording_meaning                        Stability under rewording and sensitivity to a change in meaning                        A/A2 figure undecided                                                               wording_and_meaning                                                               wording_and_meaning available_when_results_exist                                                                              Include the fraction of informative reversals alongside the conditional score.
+                          fig_geometry                           How closely answer probabilities preserve text neighbourhoods                        A/A3 figure undecided                                                         global_and_local_geometry                                                         global_and_local_geometry available_when_results_exist                                                                                                                                                            
+                 fig_direct_and_robust               Direct discrimination by task type and behaviour under controlled changes general/5_framework_results figure undecided                                            behaviour_profile, behaviour_profile_2                                            behaviour_profile, behaviour_profile_2 available_when_results_exist                                     Equal-dataset means and between-dataset intervals. The paper can pair these with the direct task map in the supplement.
+                    fig_direct_quality                     Direct answers by dataset and reliability of the most likely answer                        A/A1 figure undecided                                    standalone_quality_map, standalone_reliability                                    standalone_quality_map, standalone_reliability available_when_results_exist                                                                      The matrix reports task-specific values and medians. Regression uses ordered evidence.
 
 general/4_synthesis: 3 figures -> .\output\figures\general\4_synthesis
   01  study_status

@@ -214,6 +214,39 @@ def test_publisher_manifest_and_precision():
                 "video_preprocessor_config.json", "vocab.json"} <= locked["sha256"].keys()
 
 
+def test_bison_explicit_block_and_sliding_masks():
+    import numpy as np
+
+    from extensions.decision_models.bison_1 import MODEL, _masks
+
+    assert MODEL.probability_decimals == 6
+
+    fields = _masks(np.arange(5), 3, 2)
+    assert np.array_equal(fields["full_attention"][0, 0],
+                          [[1, 1, 1, 0, 0]] * 3 + [[1] * 5] * 2)
+    assert np.array_equal(fields["sliding_attention"][0, 0],
+                          np.eye(5) + np.eye(5, k=-1))
+
+
+def test_rain_preserves_full_inputs_and_rejects_reduced_retry(monkeypatch):
+    from extensions.decision_models import metadecision_rain as rain
+
+    core = SimpleNamespace(apply_profile=lambda c: None, apply_budget_tier=lambda c: None)
+    monkeypatch.setattr(rain, "_service", lambda *args: core)
+    monkeypatch.setattr(rain, "read", lambda *args: {
+        "limits": {}, "model": {"vllm_options": {}}, "routing": {}, "usage": {},
+    })
+    cfg = rain._config(None)
+    assert cfg["limits"]["max_prompt_tokens"] == rain.MODEL.checkpoint_settings["context_tokens"]
+    assert cfg["limits"]["physical_max_prompt_tokens"] + 3 == cfg["model"]["vllm_options"]["max_model_len"]
+    assert cfg["routing"]["mode"] == "fast_only"
+    reply = {"usage": {"questions": {"a": {"fast_oom_retry": True}}}}
+    client = SimpleNamespace(close=SimpleNamespace(alive=True),
+                             service=SimpleNamespace(answer=lambda req: reply))
+    with pytest.raises(ValueError, match="full planned"):
+        rain._Session.__call__(client, {"questions": {"a": {}}})
+
+
 def test_bison_checks_vendored_revision(monkeypatch):
     from extensions.decision_models import bison_1
 

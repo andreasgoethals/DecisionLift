@@ -70,6 +70,48 @@ def test_export_consumes_only_bounded_batches_in_order(monkeypatch, workers):
     assert list(rows) == list(range(1, 13))
 
 
+def test_fold_snapshots_are_bounded_and_release_before_decode(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    from contextlib import contextmanager
+
+    from decisionlift.core.utils.serialization import digest
+    from decisionlift.evaluations.common import predictions as store
+
+    path = tmp_path / "example.sqlite3"
+    monkeypatch.setattr(store, "database", lambda *_: path)
+    recipes = [dict(dataset_id="d", task_type="regression", draw=i) for i in range(65)]
+    with store.connect(path) as db:
+        for i, recipe in enumerate(recipes):
+            payload = str(i).encode()
+            body = dict(metadata=dict(prediction_role="outer_test", fold_recipe_id=digest(recipe)),
+                        predictions=dict(sha256=hashlib.sha256(payload).hexdigest()))
+            db.execute("INSERT INTO records VALUES (?,?,?)", (str(i), json.dumps(body), payload))
+            db.execute("INSERT INTO folds VALUES (?,?,?)",
+                       (digest(recipe), json.dumps(recipe),
+                        json.dumps([dict(id=str(i), sha256=digest(body))])))
+    locks = []
+
+    @contextmanager
+    def guard(db):
+        assert db == path
+        locks.append("open")
+        try:
+            yield
+        finally:
+            locks.append("closed")
+
+    monkeypatch.setattr(store, "_gate", guard)
+    for i, (recipe, result) in enumerate(store.verified_folds(recipes, "B5")):
+        assert locks[-1] == "closed"
+        assert result[0][2] == str(i).encode() and recipe == recipes[i]
+    assert locks == ["open", "closed"] * 3
+    with store.connect(path) as db:
+        db.execute("UPDATE records SET predictions=? WHERE id='40'", (b"incorrect",))
+    with pytest.raises(ValueError, match="Corrupt prediction"):
+        list(store.verified_folds(recipes, "B5"))
+
+
 def test_late_conflicting_attempt_still_stops_the_export(monkeypatch, tmp_path):
     from decisionlift.evaluations.common import predictions
 

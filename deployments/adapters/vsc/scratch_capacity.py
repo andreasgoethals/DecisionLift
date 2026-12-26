@@ -248,6 +248,14 @@ def require_runtime_idle(runtime):
                     f"Scratch release deferred: DecisionLift job {job} may use {runtime}")
 
 
+def _store_layout(relative):
+    """Match the cache layouts accepted by the transfer and publication code."""
+    kind = relative.parts[:2]
+    depth = len(relative.parts)
+    return ((kind == ("data", "jev_cache") and depth == 3)
+            or (kind == ("data", "text_embeddings") and depth in (3, 4)))
+
+
 def retire_publication_snapshots(work):
     """Retire exact redundant snapshots only, under an idle exclusive workspace lease.
 
@@ -283,8 +291,7 @@ def retire_publication_snapshots(work):
             reject_links(copied)
             relative = copied.relative_to(folder)
             source = reject_links(work / relative)
-            known_store = (relative.parts[:2] in {("data", "jev_cache"), ("data", "text_embeddings")}
-                           and len(relative.parts) == 3 and copied.suffix == ".sqlite3")
+            known_store = _store_layout(relative) and copied.suffix == ".sqlite3"
             result = relative.parts[0] == "output" and "results" in relative.parts[1:-1]
             if not (known_store or result) or not source.is_file():
                 valid = False
@@ -449,9 +456,9 @@ def retire_published_mutable(work, *, preview=False, inputs=()):
             if parent.suffix != ".sqlite3" or not parent.is_file() or (
                     p.name.endswith(("-wal", "-journal")) and p.stat().st_size):
                 raise ValueError("Unreviewed SQLite sidecar prevents retirement: " + str(relative))
-        dataset = (len(relative.parts) == 3 and relative.parts[:2] in {
-            ("data", "jev_cache"), ("data", "text_embeddings")}
-            and (p.suffix == ".sqlite3" or p.name.endswith(("-wal", "-shm", "-journal"))))
+        dataset = _store_layout(relative) and (
+            p.suffix == ".sqlite3" or p.name.endswith(("-wal", "-shm", "-journal"))
+        )
         parts = relative.parts
         owner = structure.registry().owner_of(parts[1:-1]) if parts[0] == paths.OUTPUT_DIR_NAME else None
         result = owner is not None and parts[owner[1] + 1:-1][:1] == ("results",)

@@ -62,7 +62,7 @@ def record_table(items, *, hashes=None) -> pd.DataFrame:
                      "revision": record.component.revision, "dataset": record.dataset.name,
                      "dataset_revision": record.dataset.revision, "configurations": len(record.configurations),
                      "created": record.provenance.created,
-                     "sha256": hashes[path] if hashes is not None else artifacts.sha256_file(path)})
+                     "sha256": hashes[path] if hashes is not None else store.record_sha256(path)})
     return pd.DataFrame(rows, columns=["evaluation", "evaluation_version", "kind", "component", "revision", "dataset",
                                        "dataset_revision", "configurations", "created", "sha256"])
 

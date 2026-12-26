@@ -131,6 +131,8 @@ def provenance_problems(record) -> list[str]:
     problems = []
     if not re.fullmatch(r"[0-9a-f]{40}", str(provenance.commit)) or provenance.commit == "0" * 40:
         problems.append(f"provenance commit {provenance.commit!r} is not a 40-hex source revision")
+    if provenance.origin == "historical_conversion" and provenance.dirty is True:
+        problems.append("A known dirty source cannot be treated as missing historical provenance")
     if provenance.origin != "historical_conversion" and provenance.dirty is not False:
         problems.append("a native record needs provenance.dirty = false (a clean source checkout)")
     return problems
@@ -156,6 +158,8 @@ def verify_submission(record, suite, predictions: Path, *, labels=None) -> list[
         if not callable(export):
             return ["A new measured result needs an independent review"]
         return [] if any(other == record for other in export(suite)) else ["Score differs from the scientific export"]
+    if record.provenance.origin == "historical_conversion":
+        return ["New predictive results cannot use historical conversion provenance"]
     commit = record.provenance.commit
     if not re.fullmatch(r"[a-f0-9]{40}", commit) or commit == "0" * 40 or record.provenance.dirty is not False:
         return ["New predictive results require a clean, identified source checkout"]

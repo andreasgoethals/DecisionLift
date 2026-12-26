@@ -442,6 +442,21 @@ def test_hf_cache_exception_does_not_bypass_original_asset_checks(roots, relativ
     assert (work / "checkpoints/model.bin").exists()
 
 
+def test_nested_embedding_publication_snapshot(roots):
+    durable, work = roots
+    copied_assets(durable, work)
+    relative = Path("data/text_embeddings/e5_large_v2/fixture.sqlite3")
+    source = cache(work / relative)
+    identical = work / ".publish-same" / relative
+    stage.snapshot(source.path, identical)
+    assert cap._store_layout(relative)
+    assert not cap._store_layout(Path("data/jev_cache/unrelated/file.sqlite3"))
+    assert not cap._store_layout(Path("data/text_embeddings/unrelated/subdir/file.sqlite3"))
+    result = cap.retire_publication_snapshots(work)
+    assert len(result["retired"]) == 1
+    assert source.path.is_file() and not identical.exists()
+
+
 def test_only_identical_redundant_publication_snapshots_can_retire(roots):
     durable, work = roots
     copied_assets(durable, work)

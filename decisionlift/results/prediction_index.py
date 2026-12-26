@@ -196,7 +196,9 @@ def check_references(index, private):
 def get(cell, member):
     # Resolve relative depth without following links through a protected root.
     cell = cell.absolute()
-    if len(cell.parents) < 4 or cell.parents[2].name != "predictions" or cell.parents[3].name != "results":
+    # A disjoint validation target need not be named "results". Its two
+    # subtrees still have the same predictions/ and evaluation/ structure.
+    if len(cell.parents) < 4 or cell.parents[2].name != "predictions":
         return None
     index = location(cell)
     if not index.exists():
@@ -227,7 +229,7 @@ def members(root):
     root = supplied.absolute()
     candidates = set(root.rglob("@*" + _SUFFIX))
     for parent in root.parents:
-        if parent.name == "predictions" and parent.parent.name == "results":
+        if parent.name == "predictions":
             parts = root.relative_to(parent).parts
             if len(parts) >= 3:
                 candidates.add(location(parent.joinpath(*parts[:3])))

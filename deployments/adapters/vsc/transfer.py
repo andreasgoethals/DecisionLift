@@ -20,7 +20,7 @@ from uuid import uuid4
 from decisionlift.core.utils import paths, structure
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.files import staging_directory
-from decisionlift.core.utils.locking import file_lock
+from decisionlift.core.utils.locking import file_lock, transaction_lock
 from decisionlift.core.utils.serialization import file_sha256, write_json
 from decisionlift.features.stores.merge import merge_cache, snapshot, validate_cache
 from decisionlift.platform.vsc.maintenance import cv_lock_path
@@ -167,7 +167,9 @@ def export_bundle(*, include_token_counts=True) -> Path:
                     relative = source.relative_to(output_root)
                     logical = f"{paths.OUTPUT_DIR_NAME}/{relative.as_posix()}"
                     if source.suffix == ".sqlite3":
-                        copied = snapshot(source, Path(scratch) / str(tier) / relative)
+                        # Share the worker's GPFS fence for the entire snapshot.
+                        with transaction_lock(source):
+                            copied = snapshot(source, Path(scratch) / str(tier) / relative)
                         add(copied, logical, "output")
                         copied.unlink()
                     else:

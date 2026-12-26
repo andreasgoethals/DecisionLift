@@ -205,7 +205,13 @@ def test_sage_envelopes_use_same_model_and_usage(plugins):
     assert model._envelope(nested)["usage"] == nested["meta"]["usage"]
     assert "usage" not in nested
     versioned = {**nested, "meta": {**nested["meta"], "version": model.revision}}
-    assert Receipt(model, versioned).release_evidence["reported_version"] == model.revision
+    saved = Receipt(model, versioned)
+    assert saved["version"] == saved.release_evidence["reported_version"] == model.revision
+    older = dict(saved)
+    del older["version"]
+    assert response_features(request, older) == response_features(request, saved)
+    with pytest.raises(ValueError):
+        response_features(request, dict(saved, version="different"))
     conflict = Receipt(model, {**versioned, "version": "another"})
     assert conflict.release_evidence["reported_version"] is None and conflict["usage"] is None
     for extra in ({"model": "other"}, {"usage": {}}, {"meta": []}, {"meta": {"version": "different"}}):

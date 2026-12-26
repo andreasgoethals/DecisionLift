@@ -371,6 +371,7 @@ A_DOT_SIZE = 11  # One model (or dataset) dot in Group A strip plots.
 A2_DIAGNOSTIC_COLORS = ("#245D83", "#636E79", "#0B7266")
 BEHAVIOUR_COLORS = {"A1": "#245D83", "A2": "#81509A"}
 ROW_BAND = "#F2F5F7"
+COVERAGE_INK = "#9B4C18"
 B6_WITHIN_SIZE = (WIDTH_FULL, 3.65)
 B6_RULE_SIZE = (WIDTH_FULL, 4.12)
 A_TOLERANCE_COLOR = "#9C4A3C"  # A registered numerical tolerance (A0); never a data series.

@@ -11,6 +11,7 @@ import json
 import sqlite3
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
+from itertools import chain, groupby, islice
 from pathlib import Path
 
 import pandas as pd
@@ -225,25 +226,56 @@ def completed(recipe, phase):
 
 def verified_records(recipe, phase):
     """Return refs, metadata and original bytes for a single verified fold."""
-    path = database(recipe["dataset_id"], phase)
-    if not path.exists():
+    return next(verified_folds([recipe], phase))[1]
+
+
+def _snapshot_entries(db, recipe):
+    fold_id = digest(recipe)
+    row = db.execute("SELECT recipe, records FROM folds WHERE id=?", (fold_id,)).fetchone()
+    if row is None:
         return None
-    with _gate(path), readonly(path) as db:
-        db.execute("BEGIN")
-        if not _has_folds(db):
-            return None
-        fold_id = digest(recipe)
-        row = db.execute("SELECT recipe, records FROM folds WHERE id=?", (fold_id,)).fetchone()
-        if row is None:
-            return None
-        if json.loads(row[0]) != recipe:
-            raise ValueError("Fold recipe identity differs")
-        entries = []
-        for item in json.loads(row[1]):
-            stored = db.execute("SELECT body, predictions FROM records WHERE id=?", (item["id"],)).fetchone()
-            if stored is None:
-                raise ValueError("Missing evaluation record")
-            entries.append((item, stored[0], codec.encoded(db, stored[1])))
+    if json.loads(row[0]) != recipe:
+        raise ValueError("Fold recipe identity differs")
+    entries = []
+    for item in json.loads(row[1]):
+        stored = db.execute("SELECT body, predictions FROM records WHERE id=?", (item["id"],)).fetchone()
+        if stored is None:
+            raise ValueError("Missing evaluation record")
+        entries.append((item, stored[0], codec.encoded(db, stored[1])))
+    return fold_id, entries
+
+
+def verified_folds(recipes, phase):
+    """Read adjacent folds from the same store using short, bounded snapshots.
+
+    Copy compressed members while holding the lease. Verify each checksum after
+    closing it. No yielded result retains a transaction or prefix cache.
+    """
+    for dataset, group in groupby(recipes, key=lambda recipe: recipe["dataset_id"]):
+        path = database(dataset, phase)
+        if not path.exists():
+            for recipe in group:
+                yield recipe, None
+            continue
+        while first := next(group, None):
+            pending = []
+            size = 0
+            with _gate(path), readonly(path) as db:
+                db.execute("BEGIN")
+                db.verified_prefixes = {}
+                ready = _has_folds(db)
+                for recipe in chain((first,), islice(group, 31)):
+                    entry = _snapshot_entries(db, recipe) if ready else None
+                    pending.append((recipe, entry))
+                    if entry is not None:
+                        size += sum(len(blob) for _, _, (blob, _) in entry[1])
+                    if size >= 16 << 20:
+                        break
+            for recipe, entry in pending:
+                yield recipe, None if entry is None else _verify_entries(path, recipe, *entry)
+
+
+def _verify_entries(path, recipe, fold_id, entries):
     # Shared file locks serialize threads in this process. Decode and hash only
     # after releasing the lock, using bytes from the same SQLite snapshot.
     result, roles = [], []
@@ -274,8 +306,6 @@ def iter_unique_recipes(phase, *, dataset_id=None):
     only their digests, since each decoded recipe may contain a large feature
     inventory. Different attempts for one arm and fold still fail the export.
     """
-    from itertools import chain
-
     from decisionlift.evaluations.common.cohorts import arm_recipe_id
 
     legacy = (json.loads(p.read_text(encoding="utf-8"))["recipe"]

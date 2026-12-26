@@ -1,7 +1,7 @@
 """Bison 1 compatibility implementation using the repository's verified OneJev slot-LM code.
 
 The Bison checkpoint publishes a readout and a wire contract. This is a local compatibility
-port, pending a numerical comparison with the publisher. It never calls a hosted alias.
+port with explicit block masks. A local numerical check cannot certify the hosted alias. It never calls a hosted alias.
 """
 
 from functools import cached_property
@@ -44,6 +44,57 @@ def _configure_readout(folder):
         raise ValueError("Bison readout did not preserve the publisher's mask")
 
 
+def _masks(positions, prefix, window):
+    """Gemma full layers see their own block and all earlier blocks.
+
+    Each layer with a sliding window remains strictly causal. Build the two
+    masks directly, without depending on which HF helper a wrapper imports.
+    """
+    suffix = positions >= prefix
+    full = suffix[:, None] | ~suffix[None, :]
+    # Avoid an n x n integer distance matrix for long requests.
+    causal = positions[:, None] >= positions[None, :]
+    causal &= (positions[:, None] - window) < positions[None, :]
+    return {"full_attention": full[None, None], "sliding_attention": causal[None, None]}
+
+
+def _single_branch_engine(torch):
+    api = _api("engine")
+    layout = _api("readout").token_layout
+
+    class SingleBranch(api.DecisionEngine):
+        def _prefix_and_suffix_ids(self, state, rendered):
+            if len(rendered) != 1:
+                raise ValueError("Bison requires exactly one question")
+            # Find the actual suffix in the full rendering. The source text
+            # itself may contain the upstream template's boundary marker.
+            suffix = rendered[0].suffix
+            text = self._render_prompt(state, suffix)
+            ids, cut, _ = layout(self.tokenizer, text, text.rindex(suffix), [])
+            if not 0 < cut < len(ids):
+                raise ValueError("Bison requires nonempty state and question blocks")
+            return ids[:cut], [ids[cut:]]
+
+        def _run_sequential(self, state, rendered):
+            # One semantic question per DecisionLift request. There is no
+            # second branch that could benefit from retaining a KV cache.
+            if len(rendered) != 1 or self.readout.head is not None:
+                raise ValueError("Bison requires a single slot-LM question")
+            question = rendered[0]
+            prefix, (tail,) = self._prefix_and_suffix_ids(state, rendered)
+            ids = torch.tensor([prefix + tail], device=self.device)
+            window = self.model.config.get_text_config().sliding_window
+            masks = _masks(torch.arange(ids.size(1), device=self.device), len(prefix), window)
+            with torch.inference_mode():
+                out = self.model(input_ids=ids, attention_mask=masks, use_cache=False,
+                                 return_dict=True, logits_to_keep=1)
+                logits, mass = self._readout(out.logits[0, -1], question.n_slots)
+            return [api.BranchResult(question.qid, question.kind, question.labels,
+                                     question.descriptions, logits, mass, len(tail))]
+
+    return SingleBranch
+
+
 class Bison(Candidate):
     @cached_property
     def implementation(self):
@@ -67,8 +118,11 @@ class Bison(Candidate):
 
     def runtime(self, weights, folder, torch):
         _configure_readout(weights)
-        model = _api("engine").DecisionEngine(str(weights), device="cuda:0", max_branch_tokens=131072,
-                                              max_request_tokens=131072, fork_mode="sequential")
+        model = _single_branch_engine(torch)(str(weights), device="cuda:0", max_branch_tokens=32768,
+                                             max_request_tokens=32768, fork_mode="sequential")
+        model.template_kwargs = {"enable_thinking": False}
+        if model.model.config.get_text_config()._attn_implementation != "sdpa":
+            raise ValueError("Bison boolean masks require scaled dot-product attention")
         if model.info.extra["attention"] != "noncausal" or model.info.extra["readout"] != "slot_lm":
             raise ValueError("Unexpected Bison readout or mask")
         schema = _api("schema")
@@ -80,5 +134,5 @@ class Bison(Candidate):
         return run
 
 
-MODEL = Bison.pinned("bison_1", 131072, implementation="onejev-slot-lm-compatibility",
+MODEL = Bison.pinned("bison_1", 32768, probability_decimals=6, implementation="single-branch-block-mask-v3",
                      runtime_revision=REVISION)

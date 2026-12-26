@@ -162,6 +162,8 @@ def test_records_name_a_commit_and_native_records_a_clean_tree():
     assert provenance_problems(replace(native, provenance=replace(native.provenance, commit="unknown")))
     historical = replace(native, provenance=replace(native.provenance, dirty=None, origin="historical_conversion"))
     assert provenance_problems(historical) == []
+    dirty = replace(historical, provenance=replace(historical.provenance, dirty=True))
+    assert provenance_problems(dirty)
 
 
 def test_path_ownership_allows_only_own_record_additions_and_edits():

@@ -959,7 +959,7 @@ def _report(args) -> int:
             root = Path(directory)
             hub = fetch.report_source(suite, root, revision)
             if getattr(args, "public_space", False):
-                hub = public_links(suite)
+                hub = public_links(suite, verified=hub)
             print(build(summaries.load(suite.name, root), Path(args.site), hub=hub))
         return 0
     if args.notebooks:

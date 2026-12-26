@@ -45,6 +45,14 @@ def feature_source(dataset_id, provider):
     return paths.dataset_cache_path(dataset_id)
 
 
+def artifact_source(dataset_id, artifact_id):
+    """Locate an explicitly pinned artifact without changing unrelated providers."""
+    overlay = _overlay(dataset_id)
+    if overlay and feature_inventory(overlay).artifact_id.eq(artifact_id).any():
+        return overlay
+    return paths.dataset_cache_path(dataset_id)
+
+
 def notebook_inventory(dataset_id):
     canonical = paths.dataset_cache_path(dataset_id)
     portable = portable_path(dataset_id)

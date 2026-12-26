@@ -23,6 +23,19 @@ def record(commit="b" * 40, roc_auc=0.91, arm="per_column", **changes) -> s.Scor
     return dataclasses.replace(base, **changes)
 
 
+def test_record_table_uses_the_logical_record_hash(tmp_path):
+    from decisionlift.results import score_batches, summaries
+
+    before, after = tmp_path / "original", tmp_path / "migrated"
+    item = record()
+    path, _ = store.write_record(item, before)
+    assert score_batches.migrate(item.suite, before, after) == 1
+    (logical, saved), = store.iter_records(item.suite, after)
+    assert not logical.exists()
+    table = summaries.record_table([(logical, saved)])
+    assert table.sha256.tolist() == [store.record_sha256(path)]
+
+
 def test_same_commit_records_merge_and_identical_records_are_unchanged(tmp_path):
     assert store.write_record(record(), tmp_path)[1] == "written"
     assert store.write_record(record(), tmp_path)[1] == "unchanged"

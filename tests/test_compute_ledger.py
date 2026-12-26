@@ -37,6 +37,17 @@ def test_only_terminal_project_jobs_are_counted_with_allocated_resources():
     assert rows[3]["state"] == "CANCELLED"
 
 
+def test_extension_receipts_and_requeued_allocations():
+    from decisionlift.platform.vsc.compute_ledger import unique_jobs
+
+    gpu = SAMPLE.splitlines()[0].split("sbatch")[0]
+    cmd = "sbatch /qualification/check/run.sh /project /pack /check features table /q/bison_1/review.json HASH 10"
+    first, = parse_sacct(gpu + cmd)
+    assert (first["decision_model"], first["dataset_id"]) == ("bison_1", "table")
+    again = dict(first, start="2026-11-11T00:00:00")
+    assert unique_jobs([first, first, again]) == [first, again]
+
+
 def test_feature_job_without_dataset_selects_the_full_workload():
     line = SAMPLE.splitlines()[0].replace(" /gpfs1/scratch/x MUL_TEXT_WINE_REVIEW", "")
     row, = parse_sacct(line)
@@ -86,6 +97,7 @@ def test_long_campaign_uses_bounded_windows_and_counts_boundary_jobs_once(monkey
     since = date.today() - timedelta(days=61)
     assert compute_ledger.collect(str(since), clusters=("mindwell",)) == parse_sacct(SAMPLE)
     assert len(calls) == 3
+    assert all("--duplicates" in call for call in calls)
     assert f"--endtime={since + timedelta(days=28)}" in calls[0]
     assert f"--starttime={since + timedelta(days=28)}" in calls[1]
     assert "--endtime=now" in calls[2]

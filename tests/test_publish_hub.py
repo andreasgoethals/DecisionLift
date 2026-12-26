@@ -95,6 +95,18 @@ def test_public_space_gets_only_aggregate_data_and_public_links(monkeypatch):
     assert info["dataset"].private and info["dataset"].sha == dataset
 
 
+def test_public_links_keep_review_fields_without_resource_links():
+    from decisionlift import suites
+
+    suite = suites.load()
+    key = next(iter(suite.datasets))
+    review = dict(terms="Source terms", finding="pending", scope="study", checked="2026-12-26")
+    data = {"source_reviews": {key: dict(review, table="private")}, "downloads": {"private": "url"}}
+    links = publishing.public_links(suite, verified=data)
+    assert links["source_reviews"] == {key: review}
+    assert "private" not in repr(links)
+
+
 def test_verified_remote_hash_required():
     data = b"abc"
     git = hashlib.sha1(b"blob 3\0abc", usedforsecurity=False).hexdigest()

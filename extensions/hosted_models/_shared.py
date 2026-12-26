@@ -170,7 +170,10 @@ class Pinned(HostedDecisionModel):
             view = self._envelope(raw) if isinstance(raw, dict) else {}
         except (ValueError, TypeError):
             view = {}  # No trustworthy count. The ledger holds the reservation and stops.
-        return {"provider_response": raw, "model": view.get("model"), "usage": view.get("usage")}
+        projected = {"provider_response": raw, "model": view.get("model"), "usage": view.get("usage")}
+        if isinstance(view.get("version"), str):
+            projected["version"] = view["version"]
+        return projected
 
     def _decode(self, request, reply):
         settings = json.loads(request.settings_json)
@@ -180,7 +183,11 @@ class Pinned(HostedDecisionModel):
                 raise ValueError("Missing or failed decision")
             if "provider_response" in reply:
                 raw = reply["provider_response"]
-                if not isinstance(raw, dict) or "error" in raw or self.ledger_reply(raw) != reply:
+                expected = self.ledger_reply(raw)
+                if "version" not in reply and "provider_response" in expected:
+                    # Historical wrappers kept this field only inside the original response.
+                    expected.pop("version", None)
+                if not isinstance(raw, dict) or "error" in raw or expected != reply:
                     raise ValueError("Invalid saved provider response")
                 reply = raw
             reply = self._envelope(reply)

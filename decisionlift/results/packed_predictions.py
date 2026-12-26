@@ -88,12 +88,25 @@ def get_with_checksum(path: Path, *, resuming=False) -> tuple[bytes, str] | None
 
 def put(path: Path, data: bytes):
     """Insert under the caller's cell lock. A retry is compared before this point."""
-    cell = path.parents[2]
-    name = _member(path.relative_to(cell).as_posix())
-    if prediction_index.get(cell, name) is not None:
-        raise FileExistsError(f"Already sealed: {path}")
-    cell.mkdir(parents=True, exist_ok=True)
-    with _connect(cell / NAME, write=True) as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        conn.execute(TABLE)
-        conn.execute("INSERT INTO folds VALUES (?,?,?)", (name, hashlib.sha256(data).hexdigest(), data))
+    put_many([(path, data)])
+
+
+def put_many(entries):
+    """Commit a bounded set of verified bytes in one cell, atomically."""
+    rows = []
+    cell = None
+    for path, data in entries:
+        if cell is None:
+            cell = path.parents[2]
+        if path.parents[2] != cell:
+            raise ValueError("Prediction batch spans several cells")
+        name = _member(path.relative_to(cell).as_posix())
+        if prediction_index.get(cell, name) is not None:
+            raise FileExistsError(f"Already sealed: {path}")
+        rows.append((name, hashlib.sha256(data).hexdigest(), data))
+    if rows:
+        cell.mkdir(parents=True, exist_ok=True)
+        with _connect(cell / NAME, write=True) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(TABLE)
+            conn.executemany("INSERT INTO folds VALUES (?,?,?)", rows)

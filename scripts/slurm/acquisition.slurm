@@ -21,7 +21,7 @@ export DECISIONLIFT_RUNTIME_PROFILE=blackwell-cu130
 export DECISIONLIFT_CONDA_ENV=DecisionLift
 source "$DECISIONLIFT_EXECUTION_ROOT/scripts/slurm/_execution_checkout.sh"
 source scripts/activate_conda.sh
-stage="${1:?Use qualify, prepare, replay, tables or collect}"
+stage="${1:?Use qualify, prepare, replay, extend, tables or collect}"
 workspace="${2:?Select a private scratch workspace}"
 [[ -d "$workspace" && ! -L "$workspace" && -O "$workspace" ]]
 [[ "$(realpath -e -- "$workspace")" == "$(realpath -e -- "${VSC_SCRATCH_GPFS1:?}")/"* ]]
@@ -40,6 +40,7 @@ fi
 case "$stage" in
     prepare) args=(--index "${SLURM_ARRAY_TASK_ID:?}") ;;
     replay) args=(--index "${SLURM_ARRAY_TASK_ID:?}" --score-workers "${SLURM_CPUS_PER_TASK:-1}") ;;
+    extend) stage=replay; args=(--index "${SLURM_ARRAY_TASK_ID:?}" --score-workers "${SLURM_CPUS_PER_TASK:-1}" --extend) ;;
     tables|collect) args=() ;;
     *) echo "Unknown B6 stage" >&2; exit 2 ;;
 esac

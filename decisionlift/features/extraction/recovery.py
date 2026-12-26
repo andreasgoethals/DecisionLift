@@ -1,4 +1,4 @@
-"""Offline, reviewed reconciliation of stopped Jev requests; never call a provider.
+"""Offline reconciliation of stopped hosted requests. Never calls a provider.
 
 Inspect with ``python -m decisionlift.features.extraction.recovery DATASET_ID``. A review file binds one exact
 job-state hash and checksummed evidence. ``--review FILE`` previews; add ``--apply
@@ -9,6 +9,7 @@ responses are preserved, including the previous state and reviewer in permanent 
 import argparse
 import json
 import math
+import re
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
@@ -204,16 +205,33 @@ def resolve(path, review, *, apply=False, writers_stopped=False):
     }
 
 
+def ledger_path(dataset_id, hosted=None):
+    """Select a registered dataset store, with no arbitrary path override."""
+    if hosted is None:
+        return paths.dataset_cache_path(dataset_id)
+    provider, settings, group = hosted
+    if (not re.fullmatch("[a-z][a-z0-9_]*", provider)
+            or not re.fullmatch("[0-9a-f]{64}", settings) or group not in {"stores", "replays"}):
+        raise ValueError("Invalid provider, settings digest or ledger group")
+    base = paths.jev_cache_path("hosted").resolve()
+    path = base / provider / settings / group / (paths.output_component(dataset_id) + ".sqlite3")
+    if path.resolve(strict=True) != path or not path.is_file():
+        raise ValueError("Expected an existing hosted ledger without links")
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset_id")
+    parser.add_argument("--hosted", nargs=3, metavar=("PROVIDER", "SETTINGS_SHA256", "GROUP"),
+                        help="Use a local hosted campaign ledger (stores or replays)")
     parser.add_argument("--review", type=Path)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--writers-stopped", action="store_true")
     args = parser.parse_args()
     if args.apply and not args.review:
         parser.error("--apply requires --review")
-    path = paths.dataset_cache_path(args.dataset_id)
+    path = ledger_path(args.dataset_id, args.hosted)
     result = (
         resolve(path, args.review, apply=args.apply, writers_stopped=args.writers_stopped)
         if args.review

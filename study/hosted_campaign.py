@@ -42,7 +42,10 @@ def _expiry(value):
         return None
     if not isinstance(value, str):
         raise ValueError("Confirm the grant expiry date or explicit no_expiry status")
-    return date.fromisoformat(value)
+    result = date.fromisoformat(value)
+    if result.isoformat() != value:
+        raise ValueError("Use YYYY-MM-DD for grant expiry")
+    return result
 
 
 def read_plan(plan):
@@ -51,6 +54,11 @@ def read_plan(plan):
         raise ValueError("Missing or unexpected hosted campaign fields")
     if type(plan.get("provider_enforced_tokens", False)) is not bool:
         raise ValueError("Token pacing must be an explicit boolean")
+    if not isinstance(plan["pin"], dict):
+        raise ValueError("A hosted release pin must be a mapping")
+    checked = plan["price_checked_on"]
+    if not isinstance(checked, str) or date.fromisoformat(checked).isoformat() != checked:
+        raise ValueError("Use YYYY-MM-DD for price verification")
     name = plan["provider"]
     if not isinstance(name, str) or not re.fullmatch("[a-z][a-z0-9_]*", name):
         raise ValueError("Invalid provider name")
@@ -149,6 +157,7 @@ class Campaign:
 
     def report(self):
         rows = {"stores": {}, "replays": {}}
+        releases = {}
         review = self.root / "review.json"
         bound = review.is_file()
         if bound and json.loads(review.read_bytes()) != self.review:
@@ -159,7 +168,7 @@ class Campaign:
             if not bound and path.exists():
                 raise ValueError("Existing ledgers without a review require recovery")
             key = item["dataset_id"]
-            rows[group][key] = hosted_usage(path, key, self.limits)
+            rows[group][key] = hosted_usage(path, key, self.limits, releases=releases)
         # A restored, older database can look perfectly healthy by itself.
         # Neither the paid pilot nor later dispatches may disappear on resume.
         for filename in ("pilot.json", "usage.json"):
@@ -179,6 +188,8 @@ class Campaign:
             k: self.review["plan"][k] for k in ("price_source", "price_checked_on",
                                                "input_usd_per_million", "output_usd_per_million")
         }, datasets=rows["stores"], replays=rows["replays"],
+            observed_releases=[dict(model=m, version=v, replies=n)
+                               for (m, v), n in sorted(releases.items(), key=lambda entry: str(entry[0]))],
             totals=totals(v for group in rows.values() for v in group.values()))
 
     def _bind(self):
@@ -264,7 +275,7 @@ class Campaign:
             key = item["dataset_id"]
             cache = ResponseCache(self.store(item), key)
             views[key] = materialize_views(key, self.settings, cache, item["input_set_id"],
-                                           destination=cache.path)
+                                           destination=cache.path, record_manifest=False)
         write_json(self.root / "transfer.json", dict(**self.pin, datasets=views))
 
     def execute(self, action, *, approval=None, pilot_receipt=None, dataset_id=None, acceptance=None, http=None):

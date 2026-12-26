@@ -220,11 +220,11 @@ Forecasts for unseen datasets, made before requesting answers. (a, b) Percentage
 
 **07_b6_replay_joint** — `b6_replay_joint`
 
-Joint questions. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Uncertainty applies to classification.
+Joint questions. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Coverage prioritises rows unlocked per request, without a benefit forecast. Uncertainty applies to classification. Classification loss uses natural logs.
 
 **08_b6_replay_both** — `b6_replay_both`
 
-Joint and separate questions together. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Uncertainty applies to classification.
+Joint and separate questions together. Top panels group purchase-eligible rows by predicted benefit. The outcome is the reduction in held-out loss. Bottom panels show the gain over structured predictions for the whole test fold, averaged within datasets and then across them. A budget of zero still allows answers cached from training requests. The dotted line marks the primary budget of 25% of new requests. Random averages 100 orders. Coverage prioritises rows unlocked per request, without a benefit forecast. Uncertainty applies to classification. Classification loss uses natural logs.
 
 ## B/B_synthesis
 

@@ -113,7 +113,9 @@ class SlurmExecutor:
             if (value := (resources or {}).get(key)) is not None:
                 (paths.REPO_ROOT / Path(value)).parent.mkdir(parents=True, exist_ok=True)
         result = subprocess.run(self.command(command, resources=resources, dependencies=dependencies),
-                                cwd=paths.REPO_ROOT, capture_output=True, text=True, check=False)
+                                cwd=paths.REPO_ROOT, capture_output=True, text=True, check=False,
+                                env={k: v for k, v in os.environ.items()
+                                     if k not in {"SLURM_EXPORT_ENV", "SLURM_GET_USER_ENV"}})
         receipt = result.stdout.strip()
         if result.returncode != 0 or not re.fullmatch(r"\d+(;[A-Za-z0-9_-]+)?", receipt):
             raise RuntimeError("Ambiguous or failed sbatch receipt; inspect Slurm before any retry")

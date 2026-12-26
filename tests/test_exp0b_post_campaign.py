@@ -81,6 +81,25 @@ def decision_store(isolated_output, monkeypatch, request):
     return dataset
 
 
+def test_preflight_sees_the_staged_provider(decision_store, tmp_path, monkeypatch):
+    from decisionlift.features.stores.portable_features import artifact_source, feature_source
+
+    key = decision_store.metadata.dataset_id
+    source = paths.dataset_cache_path(key)
+    overlay = tmp_path / "overlay"
+    overlay.mkdir()
+    target = overlay / f"{key}.sqlite3"
+    source.rename(target)
+    monkeypatch.setenv("DECISIONLIFT_FEATURE_STORE", str(overlay))
+    cfg = {"candidate_extractors": ["jev"], "feature_selectors": {}}
+    (result,) = preflight.decision_feature_checks(cfg)
+    assert result["status"] == "passed", result
+    for artifact in result["artifact_ids"].values():
+        assert artifact_source(key, artifact) == target
+    assert feature_source(key, "glide") == source
+    assert not source.exists()
+
+
 def test_sparse_text_store_passes_and_missing_provider_store_fails_closed(decision_store):
     cfg = {"candidate_extractors": ["jev", "glide"], "feature_selectors": {}}
     results = {r["provider"]: r for r in preflight.decision_feature_checks(cfg)}

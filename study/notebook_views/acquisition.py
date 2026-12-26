@@ -30,7 +30,7 @@ def transfer_tables(data):
         ["dataset_id", "view", "strategy"], observed=True)[["pair_accuracy", "absolute_error"]].mean()
     ds = ds.reset_index().groupby(["view", "strategy"], as_index=False, observed=True).agg(
         datasets=("dataset_id", "size"), correct_order=("pair_accuracy", "mean"),
-        absolute_error=("absolute_error", "mean"))
+        absolute_error=("absolute_error", "mean"), median_error=("absolute_error", "median"))
     scores = data["dataset_evaluation"]
     # One vote per dataset even if some observed pairs were tied.
     within = scores.assign(family=scores.task_type.map(task_family)).groupby(
@@ -150,7 +150,7 @@ def display_budgets(data):
     """Identical masks have no policy effect at zero or full budget."""
     summary = data["budget_summary"].copy()
     ends = summary.budget.isin([0, 100])
-    for column in summary.filter(regex="^(loss_)?over_random(_low|_high)?$"):
+    for column in summary.filter(regex="^(loss_)?over_(random|coverage)(_low|_high)?$"):
         if not np.allclose(summary.loc[ends, column], 0, atol=1e-10):
             raise ValueError(f"Different budget endpoints in {column}")
         summary.loc[ends, column] = 0.0
@@ -159,10 +159,12 @@ def display_budgets(data):
 
 def budget_table(data):
     s = data["budget_summary"]
-    return s.loc[s.budget.eq(PRIMARY_BUDGET), [
-        "family", "view", "strategy", "datasets", "gain", "gain_retained", "over_random",
-        "over_random_low", "over_random_high", "new_saving", "total_saving", "loss_over_random",
-    ]].reset_index(drop=True)
+    columns = [
+        "family", "view", "strategy", "datasets", "gain", "cache_gain", "new_gain",
+        "over_random", "over_coverage", "over_coverage_low", "over_coverage_high",
+        "gain_retained", "new_gain_retained", "new_saving", "total_saving",
+    ]
+    return s.loc[s.budget.eq(PRIMARY_BUDGET), [c for c in columns if c in s]].reset_index(drop=True)
 
 
 def predictor_table(data):
@@ -251,7 +253,10 @@ def allocation(data, *, view):
         curve.set_xticks([0, 25, 50, 75, 100], ["0", "25", "50", "75", "100"])
         curve.set_xlabel("New request budget (%)", fontsize=_FONT)
         curve.set_ylabel(f"Gain in {unit}", fontsize=_FONT)
-        for k, method in enumerate(_NAMES):
+        # The rank sensitivity preserves the ridge ordering. Show it in the
+        # table, and keep the figure focused on the two matched controls.
+        methods = ["ridge", "boosted", "random", "length", "uncertainty"]
+        for k, method in enumerate(methods):
             series = part.loc[part.strategy.eq(method)].sort_values("budget")
             if series.empty:
                 continue
@@ -263,6 +268,11 @@ def allocation(data, *, view):
                       zorder=10-k, label=_NAMES[method])
             ax.plot(values.index, values, **kw)
             handles[method], = curve.plot(series.budget, series.gain, **kw)
+        coverage = part.loc[part.strategy.eq("coverage")].sort_values("budget")
+        if not coverage.empty:
+            handles["coverage"], = curve.plot(
+                coverage.budget, coverage.gain, color=style.COVERAGE_INK, marker="P", markersize=3,
+                lw=1.2, ls="-.", label="Coverage", zorder=9)
         for panel in [ax, curve]:
             layout.light_grid(panel, axis="y")
             panel.tick_params(labelsize=_FONT, length=0)
@@ -270,11 +280,13 @@ def allocation(data, *, view):
     fig.legend(handles=list(handles.values()), loc="lower center", ncol=3, frameon=False,
                fontsize=_FONT, handlelength=2, columnspacing=1.6)
     label = "Joint questions" if view == "joint" else "Joint and separate questions together"
+    control = ("Coverage prioritises rows unlocked per request, without a benefit forecast. "
+               if "coverage" in handles else "")
     yield fig, f"b6_replay_{view}", (
         f"{label}. Top panels group purchase-eligible rows by predicted benefit. The outcome "
         "is the reduction in held-out loss. Bottom panels show the gain over structured "
         "predictions for the whole test fold, averaged within datasets and then across them. "
         "A budget of zero still allows answers cached from training requests. The dotted line "
         "marks the primary budget of 25% of new requests. Random averages 100 orders. "
-        "Uncertainty applies to classification."
+        f"{control}Uncertainty applies to classification. Classification loss uses natural logs."
     )

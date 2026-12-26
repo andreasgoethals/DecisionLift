@@ -129,3 +129,5 @@ def test_new_predictive_submission_requires_traceable_evidence(tmp_path):
     assert verify_submission(submitted, suite, tmp_path) == ["New predictive results require a clean, identified source checkout"]
     clean = replace(submitted, provenance=replace(submitted.provenance, commit="1" * 40, dirty=False))
     assert verify_submission(clean, suite, tmp_path) == ["Every measured predictive configuration needs fold evidence"]
+    historical = replace(clean, provenance=replace(clean.provenance, origin="historical_conversion"))
+    assert "historical conversion" in verify_submission(historical, suite, tmp_path)[0]
