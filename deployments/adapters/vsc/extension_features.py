@@ -154,17 +154,21 @@ def pilot(client, directory, *, maximum=1000):
     """Exercise all datasets and reopen each pilot response store before acceptance."""
     if type(maximum) is not int or maximum < 1:
         raise ValueError("Invalid native pilot budget")
+    selection = {
+        dataset: pilot_numbers(paths.dataset_question_path(dataset), client.counts, dataset,
+                               input_set_id=item["input_set_id"])
+        for dataset, item in client.panel.items()
+    }
+    total = sum(map(len, selection.values()))
+    if not selection or not all(selection.values()) or total > maximum:
+        raise ValueError("Invalid native pilot budget")
     directory = paths.require_project_output(directory)
     directory.mkdir(parents=True, exist_ok=False)
     started = time.monotonic()
     rows = {}
-    total = 0
     with closing(sqlite3.connect(Path(client.counts).resolve().as_uri() + "?mode=ro", uri=True)) as db:
         for dataset, item in client.panel.items():
-            numbers = pilot_numbers(paths.dataset_question_path(dataset), client.counts, dataset)
-            total += len(numbers)
-            if not numbers or total > maximum:
-                raise ValueError("Invalid native pilot budget")
+            numbers = selection[dataset]
             store = directory / (dataset + ".sqlite3")
             cache = ResponseCache(store, dataset)
             seen = rows[dataset] = {}
@@ -275,7 +279,7 @@ def publish_views(root, review, audit, dataset):
     item = panel[dataset]
     folder = paths.require_project_output(Path(root)) / settings_hash
     path = folder / (dataset + ".sqlite3")
-    if (folder.resolve().parent != Path(root).resolve() or not path.is_file()
+    if (folder.resolve().parent != Path(root).resolve() or path.parent != folder or not path.is_file()
             or path.resolve() != path or path.with_suffix(".json").is_symlink()):
         raise ValueError("Unrecognised response location")
     with file_lock(path.with_suffix(".lock"), timeout=1):

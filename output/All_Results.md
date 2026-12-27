@@ -31,7 +31,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -20339,7 +20339,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -37424,7 +37424,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -45118,7 +45118,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -46531,7 +46531,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -52570,7 +52570,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -60349,7 +60349,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -67168,7 +67168,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -68708,7 +68708,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -80697,7 +80697,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -89423,7 +89423,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -93353,7 +93353,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -96650,7 +96650,7 @@ Execution provenance
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -105466,7 +105466,7 @@ Execution provenance
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -105583,7 +105583,7 @@ Extraction timing evidence
   "native_journals": 375,
   "native_journals_without_final_summary": 11,
   "native_journals_revising_final_summary": 0,
-  "additional_finalized_summaries": 3,
+  "additional_finalized_summaries": 0,
   "mixed_summary_cells_without_success_time": 0,
   "logical_comparison_sha256": "4aaf7ed24e22806c1a2d578763c21914a271fc25e09b01753b181cd7d3b3a1cb"
 }
@@ -106055,7 +106055,7 @@ qwen3_embedding_0_6b     REG_TEXT_VIDEO_GAMES_SALES     12071         75.8      
 
 Figure: extraction_compute
 {
-  "caption": "Recorded extraction cost for the decision models (blue, ordered by pooled cost) and frozen encoders (grey). (a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides total recorded inference time by the pooled input count. Open circles divide successful job time, including setup and publication, by the audited workload in thousands of inputs. (b) Total recorded inference GPU-hours, labelled with successful timed input executions as a percentage of the audited number of distinct inputs. (c) Feature views (per-column and joint, per dataset) with a complete published feature block (green, count at right) or with recorded requests but no complete block (amber). Encoder vectors have a separate store. 375 verified native run journals supply these measurements, including 11 without a final summary. 3 later or separate finalized runs are also included. Repeated successful executions count each time they consumed compute. The decision-model workload is 1,698,127 distinct requests per model. The encoder workload is 1,181,154 distinct texts per encoder. Hosted model charges are recorded separately in USD.",
+  "caption": "Recorded extraction cost for the decision models (blue, ordered by pooled cost) and frozen encoders (grey). (a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides total recorded inference time by the pooled input count. Open circles divide successful job time, including setup and publication, by the audited workload in thousands of inputs. (b) Total recorded inference GPU-hours, labelled with successful timed input executions as a percentage of the audited number of distinct inputs. (c) Feature views (per-column and joint, per dataset) with a complete published feature block (green, count at right) or with recorded requests but no complete block (amber). Encoder vectors have a separate store. 375 verified native run journals supply these measurements, including 11 without a final summary. Repeated successful executions count each time they consumed compute. The decision-model workload is 1,698,127 distinct requests per model. The encoder workload is 1,181,154 distinct texts per encoder. Hosted model charges are recorded separately in USD.",
   "axes": [
     {
       "title": "",
@@ -109188,7 +109188,7 @@ Locations
 
 general/2_feature_creation: 2 figures -> .\output\figures\general\2_feature_creation
   01  extraction_compute
-      Recorded extraction cost for the decision models (blue, ordered by pooled cost) and frozen encoders (grey). (a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides total recorded inference time by the pooled input count. Open circles divide successful job time, including setup and publication, by the audited workload in thousands of inputs. (b) Total recorded inference GPU-hours, labelled with successful timed input executions as a percentage of the audited number of distinct inputs. (c) Feature views (per-column and joint, per dataset) with a complete published feature block (green, count at right) or with recorded requests but no complete block (amber). Encoder vectors have a separate store. 375 verified native run journals supply these measurements, including 11 without a final summary. 3 later or separate finalized runs are also included. Repeated successful executions count each time they consumed compute. The decision-model workload is 1,698,127 distinct requests per model. The encoder workload is 1,181,154 distinct texts per encoder. Hosted model charges are recorded separately in USD.
+      Recorded extraction cost for the decision models (blue, ordered by pooled cost) and frozen encoders (grey). (a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides total recorded inference time by the pooled input count. Open circles divide successful job time, including setup and publication, by the audited workload in thousands of inputs. (b) Total recorded inference GPU-hours, labelled with successful timed input executions as a percentage of the audited number of distinct inputs. (c) Feature views (per-column and joint, per dataset) with a complete published feature block (green, count at right) or with recorded requests but no complete block (amber). Encoder vectors have a separate store. 375 verified native run journals supply these measurements, including 11 without a final summary. Repeated successful executions count each time they consumed compute. The decision-model workload is 1,698,127 distinct requests per model. The encoder workload is 1,181,154 distinct texts per encoder. Hosted model charges are recorded separately in USD.
   02  predictor_input_widths
       Planned number of predictor input columns for each B1 (decision features) and B2 (frozen embedding) arm, per dataset. Symbols are staggered vertically to show equal widths. Joint, per-column and combined decision inputs have the same width on single-text-column datasets. Every arm includes one missing-text flag per text column. Decision widths are the same for the 16 selected decision models (1 feature per request for binary, 9 for regression, K for multiclass) and embedding widths the same for all three encoders. Per-column PCA adds 32 coordinates per text column and joint PCA adds 64 in total. The label-trained classifier has the corresponding joint or per-column decision width and TAR the corresponding embedding width. All arms are planned for the four paper predictors; no predictor in the paper roster has a column limit below these widths.
 Only local stores, manifests and configuration were read; no inference, model training or live VSC changes were performed.
@@ -109221,7 +109221,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -154065,7 +154065,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "50aa30df8b3a5dd10499dd2f0adbc4d0dd11df67",
+  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [

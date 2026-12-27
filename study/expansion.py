@@ -19,7 +19,7 @@ CAPABILITY = {
 SECONDARY = {"intern_decision_08b": 12.71}
 # A different checkpoint (e.g. Lux 2.0) is not evidence for this one.
 UNSCORED = ("decision1_lux", "rev_midi", "rev_mini")
-STEPS = ("qualification", "features", "A1", "A2", "A3", "B0", "B1", "B2", "B3", "B5", "B6", "verification")
+STEPS = ("qualification", "features", "A0", "A1", "A2", "A3", "B0", "B1", "B2", "B3", "B5", "B6", "verification")
 PINS = Path(__file__).resolve().parents[1] / "extensions/decision_models/_pins.json"
 
 

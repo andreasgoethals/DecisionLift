@@ -49,6 +49,9 @@ if [[ "$DECISIONLIFT_RUNTIME_NAME" =~ ^[a-z][a-z0-9_-]*$ ]] &&
         unset -f conda __conda_activate __conda_exe __conda_reactivate __conda_hashr
         export PATH="$DECISIONLIFT_PACKED_ENV/bin:$PATH"
         export DECISIONLIFT_PYTHON="$DECISIONLIFT_PACKED_ENV/bin/python"
+        if declare -F decisionlift_image_envs >/dev/null; then
+            decisionlift_image_envs "${DECISIONLIFT_CONTROL_IMAGE:-}" "$DECISIONLIFT_PACKED_ENV" || return
+        fi
         if [[ "${SLURM_GPUS_ON_NODE:-0}" != 0 || "${SLURM_JOB_PARTITION:-}" == gpu* ]]; then
             export APPTAINER_NV=1 SINGULARITY_NV=1
         fi

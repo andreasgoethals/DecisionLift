@@ -13,6 +13,24 @@ from study import group_b_export as benchmark_export
 from study import group_b_views, learner_scores
 
 
+def test_export_plan_excludes_optional_or_infeasible_arms(monkeypatch):
+    plans = [dict(phase="B4", feature_set="original_features"),
+             dict(phase="B4", feature_set="original_features_plus_both"),
+             dict(phase="B5", feature_set="non_text", unsupported_reason="too few rows"),
+             dict(phase="B5", feature_set="non_text", width_status="unsupported_width")]
+    monkeypatch.setattr(benchmark_export, "comparison_plan", lambda cohort: plans)
+    assert benchmark_export._export_arms(None, ["B4", "B5"]).to_dict("records") == plans[:1]
+
+
+def test_constant_regression_target_is_not_a_zero_gain():
+    from decisionlift.results import artifacts, scoring
+
+    frame = artifacts.prediction_frame([1, 2], [1., 2.], task_type="regression")
+    labels = pd.Series([1., 1.], index=frame.row_id)
+    with pytest.raises(ValueError, match="nonconstant"):
+        scoring.score(frame, labels, {"task_type": "regression", "class_order": []})
+
+
 def folds(dataset="d", providers=("strands",), *, size=128, draws=1):
     rows = []
     for draw in range(draws):

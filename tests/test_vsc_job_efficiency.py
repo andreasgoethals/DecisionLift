@@ -27,6 +27,26 @@ from tests.shell_support import bash_executable
 SLURM = Path(__file__).resolve().parents[1] / "scripts/slurm"
 
 
+def test_sealed_images_use_only_their_own_conda_prefixes():
+    pinning = (SLURM / "_runtime_cache.sh").read_text().split("decisionlift_image_envs() {", 1)[1]
+    driver = "decisionlift_image_envs() {" + pinning + r"""
+readlink() {
+    case "$2" in
+      control/_bin/python) echo /LOCAL_TYKKY_c/miniforge/envs/env1/bin//python ;;
+      model/_bin/python) echo /LOCAL_TYKKY_m/miniforge/envs/env1/bin/python3.12 ;;
+      *) echo /data/shared/conda_envs/env1/bin/python ;;
+    esac
+}
+decisionlift_image_envs control model || exit 1
+[[ "$APPTAINERENV_CONDA_ENVS_PATH" == /LOCAL_TYKKY_c/miniforge/envs:/LOCAL_TYKKY_m/miniforge/envs ]] || exit 1
+decisionlift_image_envs "" model || exit 1
+[[ "$APPTAINERENV_CONDA_ENVS_PATH" == /LOCAL_TYKKY_m/miniforge/envs ]] || exit 1
+if decisionlift_image_envs control untrusted; then exit 1; fi
+if decisionlift_image_envs ""; then exit 1; fi
+"""
+    subprocess.run([bash_executable(), "-c", driver], check=True)
+
+
 def test_leuven_scripts_avoid_mixed_memory_and_core_requests():
     for script in SLURM.glob("*.slurm"):
         headers = [line for line in script.read_text().splitlines() if line.startswith("#SBATCH")]
@@ -138,12 +158,15 @@ def test_activation_one_image_start_cleanup_pinned_even_on_failure(tmp_path, arr
     (scripts / "slurm").mkdir(parents=True)
     (scripts / "activate_b200_storage.sh").write_text("")
     (scripts / "activate_runtime.sh").write_text("DECISIONLIFT_PYTHON=model_python\n")
+    helper = (SLURM / "_runtime_cache.sh").read_text().replace("/usr/bin/python3 -I", "host_python")
+    (scripts / "slurm/_runtime_cache.sh").write_text(helper)
     (scripts / "slurm/_limix_cache.sh").write_text("exit 19\n" if fail_setup else "decisionlift_host_model_env=()\n")
     activation = (SLURM / "_activate_env.sh").read_text().replace("/usr/bin/python3 -I", "host_python")
     (scripts / "slurm/_activate_env.sh").write_text(activation)
     driver = r'''
     model_python() {
         [[ "$1" == -m && "$2" == *.job_environment ]] || return 21
+        [[ "$APPTAINERENV_CUDA_CACHE_PATH" == "/tmp/owned cache/nv" ]] || return 24
         echo startup >> "$log"
         echo "/gpfs/space here/checkpoints"
         if [[ "$#" -gt 2 ]]; then
@@ -159,6 +182,11 @@ def test_activation_one_image_start_cleanup_pinned_even_on_failure(tmp_path, arr
     }
     log="$PWD/actions"
     source scripts/slurm/_activate_env.sh "$@"
+    for name in TORCHINDUCTOR_CACHE_DIR TORCH_EXTENSIONS_DIR CUDA_CACHE_PATH TRITON_CACHE_DIR PIP_CACHE_DIR HF_MODULES_CACHE HF_XET_CACHE; do
+        inside="APPTAINERENV_$name"
+        [[ "${!name}" == "$XDG_CACHE_HOME/"* && "${!name}" == "${!inside}" ]]
+    done
+    [[ "$APPTAINERENV_HF_HUB_CACHE" == "$HF_HOME/hub" ]]
     [[ "$HF_HOME" == "/gpfs/space here/checkpoints/huggingface" ]]
     [[ "$TORCH_HOME" == "/gpfs/space here/checkpoints/torch" ]]
     [[ "$TABPFN_MODEL_CACHE_DIR" == "/gpfs/space here/checkpoints/tabpfn" ]]
@@ -177,7 +205,7 @@ def test_activation_one_image_start_cleanup_pinned_even_on_failure(tmp_path, arr
                          env=dict(os.environ, SLURM_JOB_PARTITION="gpu_b200", SLURM_CPUS_PER_TASK="14"),
                          capture_output=True, text=True, timeout=15)
     assert job.returncode == (19 if fail_setup else 0), job.stderr
-    startup, created, cleaned = (root / "actions").read_text().splitlines()
+    created, startup, cleaned = (root / "actions").read_text().splitlines()
     assert startup == "startup"
     assert created.endswith("runtime_cache.py create ")
     assert cleaned == created.removesuffix("create ") + "cleanup /tmp/owned cache"

@@ -27,6 +27,9 @@ decisionlift_activate_control() {
             esac
         fi
     done
+    if declare -F decisionlift_image_envs >/dev/null; then
+        decisionlift_image_envs "$image" || return
+    fi
     export DECISIONLIFT_CONTROL_IMAGE="$image"
     # Tykky masks bin while executing. Retain an unmasked read-only host view for
     # identical integrity checks and copying the sealed tree to native scratch.

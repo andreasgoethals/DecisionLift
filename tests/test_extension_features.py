@@ -7,6 +7,16 @@ from decisionlift.core.utils.serialization import file_sha256, write_json
 from deployments.adapters.vsc import extension_features as ext
 
 
+def test_pilot_rejects_over_budget_panel_before_first_evaluation(tmp_path, monkeypatch):
+    client = SimpleNamespace(panel={k: {"input_set_id": k + "1"} for k in ("a", "b")}, counts=None)
+    called = []
+    monkeypatch.setattr(ext.paths, "dataset_question_path", lambda name: name)
+    monkeypatch.setattr(ext, "pilot_numbers", lambda *args, input_set_id: called.append(input_set_id) or {0})
+    with pytest.raises(ValueError, match="pilot budget"):
+        ext.pilot(client, tmp_path / "pilot", maximum=1)
+    assert called == ["a1", "b1"] and not (tmp_path / "pilot").exists()
+
+
 def test_native_extension_requires_a_verified_complete_panel(tmp_path):
     model = SimpleNamespace(implementation="1", name="candidate")
     counter = SimpleNamespace(identity={"counter_id": "counter"}, limit=256)

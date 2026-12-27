@@ -164,17 +164,18 @@ def entry(value, low, high, *, unit: str, units: int, undefined: int, resamples:
 def _a1_groups(entry_, inventory, options, providers, representation):
     """`(group, context, names, ps, present, hashes, task)` per text group, as A1 aligns them
     (`decision_comparison._compare_dataset` and `analyze_group`, read only)."""
-    from decisionlift.evaluations.common.decision_comparison import normalize_group, payload_hashes
+    from decisionlift.evaluations.common.decision_comparison import (
+        artifact_matches,
+        normalize_group,
+        payload_hashes,
+    )
     from decisionlift.features.stores.features import load_block
     from decisionlift.features.stores.portable_features import verified_payload_hashes
 
     dataset_id = entry_["id"]
     blocks, hash_maps = [], []
     for provider in providers:
-        matches = inventory[inventory.provider.eq(provider) & inventory.representation.eq(representation)]
-        pinned = options.get("artifacts", {}).get(dataset_id, {}).get(provider, {}).get(representation)
-        if pinned and not matches.empty:
-            matches = matches[matches.artifact_id.eq(pinned)]
+        matches = artifact_matches(inventory, dataset_id, provider, representation, options)
         if len(matches) != 1:
             raise ValueError(f"A1 intervals need one artifact for {dataset_id}/{provider}/{representation}")
         selected = matches.iloc[0]
@@ -460,7 +461,7 @@ def a1_dataset(entry_, cfg, published, receipt, *, resamples=RESAMPLES, seed=SEE
     dataset = load_dataset(entry_, allow_download=False)
     task = dataset.metadata.task_type
     bins = options["standalone_quality"]["calibration_bins"]
-    loader = zero_shot.inventory_loader(options["artifacts"])
+    loader = zero_shot.inventory_loader(options["artifacts"], selectors=options.get("feature_selectors"))
     blocks = {p: loader(dataset_id, p) for p in providers}
     quality, reliability = zero_shot.dataset_scores(dataset, blocks, bins=bins)
     units = _quality_units(dataset, blocks, task, bins)

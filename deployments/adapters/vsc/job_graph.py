@@ -164,7 +164,8 @@ def advance(steps, *, settings, state, submit, save, retry=None):
                 stage = next(
                     s for s in steps if s.get("workspace_stage") == step["workspace_release"]
                 )
-                if not stage.get("job_id") and stage.get("status") == "blocked":
+                if (not stage.get("job_id") and not stage.get("scheduler_retries")
+                        and stage.get("status") == "blocked"):
                     blockers = [stage["name"]]  # This attempt never staged anything to release.
             if step.get("workspace_stage"):
                 blockers = sorted(set(blockers) | failed_releases)

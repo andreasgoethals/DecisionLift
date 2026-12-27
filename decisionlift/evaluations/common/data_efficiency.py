@@ -354,7 +354,15 @@ def over_draws(per_draw, cfg=None):
     return out.drop(columns=["draw_min", "draw_max", "share_draws"])
 
 
-def dropped_sizes(per_draw, curves=None, cfg=None):
+def _curve_datasets(spec, cohort):
+    if spec["datasets"] != "all_selected":
+        return spec["datasets"]
+    from decisionlift.evaluations.common.components import analysis_entries
+
+    return [entry["id"] for entry in analysis_entries(load_yaml("B1"), cohort=cohort)]
+
+
+def dropped_sizes(per_draw, curves=None, cfg=None, *, cohort=None):
     """Every (dataset, predictor, arm, size) cell that `over_draws` or `cohort_gains` leaves out.
 
     ``incomplete_draws``: fewer than the planned draws (or non-consecutive draw IDs); the size is
@@ -377,11 +385,7 @@ def dropped_sizes(per_draw, curves=None, cfg=None):
     complete = counts.loc[full, keys]
     for name in ("main", "extended"):
         spec = curves[name]
-        expected = spec["datasets"]
-        if expected == "all_selected":
-            from decisionlift.evaluations.common.components import analysis_entries
-
-            expected = [e["id"] for e in analysis_entries(load_yaml("B1"))]
+        expected = _curve_datasets(spec, cohort)
         cells = complete[complete.training_size.isin(spec["sizes"]) & complete.dataset_id.isin(expected)]
         present = cells.groupby(["model_id", "representation", "training_size"]).dataset_id.transform("nunique")
         short = cells[present.lt(len(expected))]
@@ -400,7 +404,7 @@ def size_gains(headline, *, cfg=None):
 DRAW_VARIANCE = {"raw_gain": "draw_variance", "headroom_share": "headroom_share_draw_variance"}
 
 
-def cohort_gains(gains, curves):
+def cohort_gains(gains, curves, *, cohort=None):
     """`size_gains` rows tagged with their fixed curve cohort (column ``curve``).
 
     main: every dataset at the main sizes; extended: only the configured extended datasets, at
@@ -411,11 +415,7 @@ def cohort_gains(gains, curves):
     for name in ("main", "extended"):
         spec = curves[name]
         rows = gains[gains.training_size.isin(spec["sizes"])]
-        expected = spec["datasets"]
-        if expected == "all_selected":
-            from decisionlift.evaluations.common.components import analysis_entries
-
-            expected = [e["id"] for e in analysis_entries(load_yaml("B1"))]
+        expected = _curve_datasets(spec, cohort)
         rows = rows[rows.dataset_id.isin(expected)]
         cell = ["model_id", "representation", "training_size"]
         if rows.duplicated([*cell, "dataset_id"]).any():

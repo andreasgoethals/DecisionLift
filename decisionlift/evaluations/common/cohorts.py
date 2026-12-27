@@ -140,6 +140,23 @@ def cohort_recipes(recipes, scope, main, *, phase=None):
         yield recipe
 
 
+def study_arms(arms):
+    """Distinguish a requested study panel from optional executable recipes."""
+    from decisionlift.core.utils.config import load_yaml
+    from decisionlift.evaluations.common.features import NATIVE_FEATURE_SETS
+
+    native = tuple(load_yaml("B4")["candidate_combinations"])
+    if native not in (NATIVE_FEATURE_SETS[:1], NATIVE_FEATURE_SETS):
+        raise ValueError(f"Unknown B4 campaign selection: {native}")
+    return [a for a in arms if a["phase"] != "B4" or a["feature_set"] in native]
+
+
+def eligible_arms(arms):
+    """Use the same study selection and feasibility rules for coverage and export."""
+    return [arm for arm in study_arms(arms)
+            if not arm.get("unsupported_reason") and arm.get("width_status") != "unsupported_width"]
+
+
 def comparison_plan(cohort=None):
     """Arms needed to compare the selected cohort, including already fitted shared controls."""
     from decisionlift.evaluations.common.campaign import GROUP_B_PHASES, benchmark_plan

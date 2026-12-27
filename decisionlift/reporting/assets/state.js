@@ -17,7 +17,9 @@ const delta=(v,n=3)=>finite(v)?(v>0?"+":"")+fmt(v,n):"—";
 const ordinary=v=>finite(v)?fmt(v):"—";
 const count=(n,unit)=>integer(n)+" "+unit+(n===1?"":"s");
 const models=COMPONENTS.filter(c=>D.behaviour.some(r=>r.component===c&&(finite(r.value)||finite(r.observed_value)))||
-  D.leaderboard.some(r=>r.component===c&&(finite(r.utility)||finite(r.a3_similarity)))||D.cost.some(r=>r.component===c));
+  D.leaderboard.some(r=>r.component===c&&(finite(r.utility)||finite(r.observed_utility)||
+    finite(r.a3_similarity)||r.datasets>0))||
+  D.cost.some(r=>r.kind==="decision"&&r.component===c&&finite(r[D.cost_metric])));
 const baseOrder=[...models].sort((a,b)=>(scoreByModel.get(b)?.utility??-Infinity)-(scoreByModel.get(a)?.utility??-Infinity));
 const fields={
   utility:["Gap closed","Share of the gap from the baseline score to 1 that the new features close. Higher is better."],

@@ -143,6 +143,30 @@ def test_fully_cached_dataset_contributes_scores_without_inventing_rankings(tmp_
     assert data["budget_summary"].new_saving.eq(0).all()
 
 
+def test_allocation_includes_fully_cached_datasets_only_in_budget_panel():
+    import matplotlib.pyplot as plt
+
+    from study.notebook_views.acquisition import PERCENTAGES, allocation
+
+    families = ("classification", "regression")
+    summary = pd.DataFrame([dict(strategy="ridge", family=f, view="joint", budget=pct, datasets=2,
+                                 over_random=0., over_random_low=0., over_random_high=0.)
+                            for f in families for pct in PERCENTAGES])
+    curves = pd.DataFrame([dict(family=f, view="joint", dataset_id=i, full_requests=int(j and i))
+                           for j, f in enumerate(families) for i in range(2)])
+    bins = pd.DataFrame([dict(strategy="ridge", family="regression", view="joint", dataset_id=1,
+                              quintile=q, gain=0.) for q in range(1, 6)])
+    data = dict(budget_summary=summary, dataset_curves=curves, dataset_quintiles=bins)
+    try:
+        fig, *_ = next(allocation(data, view="joint"))
+        assert fig.axes[0].texts[0].get_text() == "All answers cached"
+        assert "1 of 2" in fig.axes[1].get_title(loc="left")
+        with pytest.raises(ValueError, match="Incomplete quintile"):
+            next(allocation(dict(data, dataset_quintiles=bins.assign(dataset_id=0)), view="joint"))
+    finally:
+        plt.close("all")
+
+
 def test_rank_control_removes_offsets_and_ignores_free_rows():
     from study.acquisition_policies import allocation_controls
 

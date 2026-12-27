@@ -158,9 +158,14 @@ class HostedClient:
             RejectedRetryable,
         )
 
+        try:
+            body = json.loads(raw)
+        except (ValueError, TypeError):
+            body = None
+        credit = AccountCreditError.structured_code(body, self.credit_codes)
+        if status in self.credit_statuses or credit is not None:
+            raise AccountCreditError(http_status=status, code=credit)
         code = error_code(raw)
-        if status in self.credit_statuses or code in self.credit_codes:
-            raise AccountCreditError(http_status=status, code=code)
         if status in self.retryable_statuses:
             raise RejectedRetryable("Rate or capacity rejection", retry_after_seconds=retry_after(headers))
         if self.error_class is HostedAPIError:

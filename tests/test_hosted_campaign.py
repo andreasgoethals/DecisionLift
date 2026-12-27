@@ -71,6 +71,63 @@ def runner(panel, **overrides):
         yield Campaign(cfg, model, limits, panel)
 
 
+@pytest.mark.parametrize("body", [
+    {"code": "INSUFFICIENT_QUOTA"},
+    {"error": {"code": "insufficient_credits"}},
+    {"error": {"type": "insufficient_balance", "code": "other"}},
+])
+def test_credit_stop_precedes_retry(local, body):
+    from decisionlift.features.extraction.extraction import AccountCreditError, RejectedRetryable
+
+    with runner(local) as c, closing(c.model.backend.open_client(
+        c.settings, allow_network=True, http=Provider(), dispatch_scope=digest(c.settings)
+    )) as client:
+        client.retryable_statuses = frozenset({429})
+        with pytest.raises(AccountCreditError) as err:
+            client.raise_for_status(429, {}, json.dumps(body).encode())
+        assert err.value.code in AccountCreditError.CODES
+        with pytest.raises(RejectedRetryable):
+            client.raise_for_status(429, {}, b'{"error":{"message":"insufficient_balance"}}')
+
+
+def test_malformed_price_source(local):
+    with pytest.raises(ValueError, match="price source"), runner(local, price_source=[]):
+        pytest.fail("accepted invalid tariff")
+
+
+def test_staged_inputs_cannot_spend_on_a_second_dataset(local):
+    api = Provider()
+    one = local[0]["dataset_id"]
+    other = dict(local[0], dataset_id="second")
+    with runner([*local, other], review_scope="dataset") as c:
+        with pytest.raises(ValueError, match="exactly one"):
+            c.execute("inspect")
+        view = c.execute("inspect", dataset_id=one)
+        second = c.execute("inspect", dataset_id="second")
+        assert view["campaign_approval"] == second["campaign_approval"]
+        assert view["approval"] != second["approval"]
+        assert view["pilot_requests"] == 1
+        kwargs = dict(approval=view["approval"], http=api)
+        with pytest.raises(ValueError, match="approval"):
+            c.execute("pilot", dataset_id="second", **kwargs)
+        with pytest.raises(ValueError, match="exactly one"):
+            c.execute("pilot", **kwargs)
+        assert not api.calls
+        proof = c.execute("pilot", dataset_id=one, **kwargs)["pilot_receipt"]
+        assert len(api.calls) == 1
+        with pytest.raises(ValueError, match="pilot"):
+            c.execute("extract", dataset_id="second", approval=second["approval"], http=api, pilot_receipt=proof)
+        for bad in (False, 0, "2", local[0]["unique_inputs"] + 1):
+            with pytest.raises(ValueError, match="prefix"):
+                c.execute("extract", dataset_id=one, first_n=bad, pilot_receipt=proof, **kwargs)
+        for n in (2, 2, 3):
+            usage = c.execute("extract", dataset_id=one, first_n=n, pilot_receipt=proof, **kwargs)
+            assert usage["completed"] == len(api.calls) == n
+            assert c.report()["datasets"]["second"]["attempts"] == 0
+        with pytest.raises(ValueError, match="full panel"):
+            c.execute("materialize", approval=view["campaign_approval"])
+
+
 def test_pilot_reuse_accounting_and_transfer(local, tmp_path, monkeypatch):
     api = Provider()
     with runner(local) as c:

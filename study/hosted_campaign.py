@@ -8,6 +8,7 @@ import json
 import re
 from contextlib import ExitStack, closing
 from datetime import UTC, date, datetime
+from itertools import islice
 from pathlib import Path
 
 from decisionlift.api import (
@@ -50,8 +51,10 @@ def _expiry(value):
 
 def read_plan(plan):
     """Only explicit publisher routes. Credentials and arbitrary endpoints have no place here."""
-    if not isinstance(plan, dict) or set(plan) - {"provider_enforced_tokens"} != _FIELDS:
+    if not isinstance(plan, dict) or set(plan) - {"provider_enforced_tokens", "review_scope"} != _FIELDS:
         raise ValueError("Missing or unexpected hosted campaign fields")
+    if plan.get("review_scope", "panel") not in ("dataset", "panel"):
+        raise ValueError("Invalid input review scope")
     if type(plan.get("provider_enforced_tokens", False)) is not bool:
         raise ValueError("Token pacing must be an explicit boolean")
     if not isinstance(plan["pin"], dict):
@@ -70,7 +73,7 @@ def read_plan(plan):
     if any(date.fromisoformat(d) > today for d in [model.checked_on, plan["price_checked_on"]]):
         raise ValueError("A verification date is in the future")
     _expiry(plan["expires_on"])
-    if not re.fullmatch(r"https://[^\s?#@]+", plan["price_source"]):
+    if not isinstance(plan["price_source"], str) or not re.fullmatch(r"https://[^\s?#@]+", plan["price_source"]):
         raise ValueError("Expected a published price source")
     if type(plan["output_usd_per_million"]) not in (int, float) or plan["output_usd_per_million"] != 0:
         raise ValueError("This runner supports only verified input-only tariffs")
@@ -137,15 +140,28 @@ class Campaign:
     def store(self, item, group="stores"):
         return self.root / group / (paths.output_component(item["dataset_id"]) + ".sqlite3")
 
-    def preview(self):
+    def _scope(self, dataset_id):
+        """Keep all ledgers under one grant, but authorize just the selected inputs."""
+        if self.review["plan"].get("review_scope") != "dataset":
+            if dataset_id is not None:
+                raise ValueError("This plan requires full-panel review")
+            return self.panel, digest(self.review)
+        selected = [item for item in self.panel if item["dataset_id"] == dataset_id]
+        if len(selected) != 1:
+            raise ValueError("Select exactly one dataset for review")
+        return selected, digest({"review": digest(self.review), "dataset_id": dataset_id})
+
+    def preview(self, dataset_id=None):
+        scope, approval = self._scope(dataset_id)
         kinds = set()
-        for item in self.panel:
+        for item in scope:
             for request in _requests(item, self.settings, first_only=True):
                 self.validate(request)
                 kinds.add(json.loads(request.payload_json)["question"]["kind"])
-        n = sum(bool(i["unique_inputs"]) for i in self.panel)
-        return dict(**self.pin, root=str(self.root), approval=digest(self.review),
-                    datasets=len(self.panel), distinct_inputs=sum(i["unique_inputs"] for i in self.panel),
+        n = sum(bool(i["unique_inputs"]) for i in scope)
+        return dict(**self.pin, root=str(self.root), approval=approval, dataset_id=dataset_id,
+                    campaign_approval=digest(self.review), datasets=len(scope),
+                    distinct_inputs=sum(i["unique_inputs"] for i in scope),
                     pilot_requests=n, question_types=sorted(kinds),
                     pilot_reservation_usd=n * self.limits.max_billed_input_tokens
                     * self.limits.input_price_per_million / 1e6)
@@ -171,8 +187,7 @@ class Campaign:
             rows[group][key] = hosted_usage(path, key, self.limits, releases=releases)
         # A restored, older database can look perfectly healthy by itself.
         # Neither the paid pilot nor later dispatches may disappear on resume.
-        for filename in ("pilot.json", "usage.json"):
-            receipt = self.root / filename
+        for receipt in (self.root / "pilot.json", self.root / "usage.json", *self.root.glob("pilots/*.json")):
             if not receipt.exists():
                 continue
             saved = json.loads(receipt.read_bytes())
@@ -198,7 +213,7 @@ class Campaign:
             if json.loads(path.read_bytes()) != self.review:
                 raise ValueError("Restore the original reviewed plan and prepared inputs")
         else:
-            if any((self.root / x).exists() for x in ("pilot.json", "usage.json", "transfer.json")):
+            if any((self.root / x).exists() for x in ("pilot.json", "pilots", "usage.json", "transfer.json")):
                 raise ValueError("Existing receipts without a review require recovery")
             for _, item, store in self._ledgers():
                 if store.exists() or store.is_symlink():
@@ -216,12 +231,12 @@ class Campaign:
             log=self.root / "dispatch.log", fast_admission=True,
         )
 
-    def _dispatch(self, client, item, *, pilot, available):
+    def _dispatch(self, client, item, *, pilot, available, first_n):
         dataset = item["dataset_id"]
         extractor = self._extractor(client, item, available)
         with closing(_requests(item, self.settings, first_only=pilot)) as stream:
-            counts = extractor.run(stream)
-        expected = min(1, item["unique_inputs"]) if pilot else item["unique_inputs"]
+            counts = extractor.run(stream if first_n is None else islice(stream, first_n))
+        expected = min(1, item["unique_inputs"]) if pilot else (first_n or item["unique_inputs"])
         if counts.keys() - _OK or sum(counts.values()) != expected:
             raise RuntimeError(f"Stopped on {dataset}. Check usage and reservations before retrying: {counts}")
 
@@ -231,7 +246,7 @@ class Campaign:
                 or self.gate.expired()):
             raise ValueError("Verify input permissions, grant expiry and provider hard stop before dispatch")
 
-    def _run(self, action, http, dataset_id, acceptance):
+    def _run(self, action, http, dataset_id, acceptance, first_n):
         replay = action in {"replay-pilot", "replay"}
         pilot = action in {"pilot", "replay-pilot"}
         report = self.report()
@@ -245,7 +260,7 @@ class Campaign:
             client.authorize()
             for item in self.panel:
                 dataset = item["dataset_id"]
-                if replay and dataset != dataset_id:
+                if dataset_id is not None and dataset != dataset_id:
                     continue
                 other = totals(v for k, v in rows.items() if k != dataset)
                 available = self.limits.dataset_budget_usd - fixed["spent_usd"] - other.get("spent_usd", 0)
@@ -260,7 +275,7 @@ class Campaign:
                     finally:
                         worker.timings.write_summary()
                     return
-                self._dispatch(client, item, pilot=pilot, available=available)
+                self._dispatch(client, item, pilot=pilot, available=available, first_n=first_n)
                 rows[dataset] = hosted_usage(self.store(item), dataset, self.limits)
                 if rows[dataset]["unresolved"]:
                     raise ValueError("Unresolved charge after extraction")
@@ -278,21 +293,31 @@ class Campaign:
                                            destination=cache.path, record_manifest=False)
         write_json(self.root / "transfer.json", dict(**self.pin, datasets=views))
 
-    def execute(self, action, *, approval=None, pilot_receipt=None, dataset_id=None, acceptance=None, http=None):
+    def execute(self, action, *, approval=None, pilot_receipt=None, dataset_id=None, acceptance=None,
+                http=None, first_n=None):
+        if first_n is not None and (action != "extract" or type(first_n) is not int or first_n <= 0):
+            raise ValueError("Only extraction supports a positive prefix length")
         if action == "inspect":
-            return self.preview()
+            return self.preview(dataset_id)
         if action not in {"usage", "pilot", "extract", "materialize", "replay-pilot", "replay"}:
             raise ValueError("Unknown action")
         if action == "usage":
             return self.report()
-        if paths.on_cluster() or approval != digest(self.review):
+        scoped = self.review["plan"].get("review_scope") == "dataset" and action != "materialize"
+        selected = dataset_id if scoped else None
+        if action == "materialize" and dataset_id is not None:
+            raise ValueError("Materialize the full panel only")
+        items, expected = self._scope(selected) if scoped else (self.panel, digest(self.review))
+        if first_n is not None and (not scoped or first_n > items[0]["unique_inputs"]):
+            raise ValueError("Use a prefix within one reviewed dataset")
+        if paths.on_cluster() or approval != expected:
             raise ValueError("Local execution requires the exact approval from inspect")
         if action in {"replay-pilot", "replay"}:
             if dataset_id not in {i["dataset_id"] for i in self.panel}:
                 raise ValueError("Select exactly one reviewed replay dataset")
             if action == "replay" and acceptance is None:
                 raise ValueError("A full replay requires the study acceptance")
-        elif dataset_id is not None or acceptance is not None:
+        elif (not scoped and dataset_id is not None) or acceptance is not None:
             raise ValueError("Dataset selection and study acceptance apply only to replays")
         if action != "materialize":
             self._verify_grant()
@@ -304,27 +329,33 @@ class Campaign:
             if action != "pilot" and not (self.root / "review.json").is_file():
                 raise ValueError("Start with a reviewed pilot")
             self._bind()
-            pilot_path = self.root / "pilot.json"
+            pilot_path = (self.root / "pilots" / (paths.output_component(selected) + ".json")
+                          if scoped else self.root / "pilot.json")
             if action == "materialize":
                 self._finish()
                 return {"transfer": str(self.root / "transfer.json")}
             receipt = json.loads(pilot_path.read_bytes()) if pilot_path.is_file() else {}
+            if receipt and (receipt.get("dataset_id") != selected
+                            or receipt.get("approval") != digest(self.review)):
+                raise ValueError("Review the matching dataset pilot")
             if action == "pilot" and receipt:
                 # The approved pilot is immutable even after the campaign grows.
                 self.report()
                 return dict(totals=receipt["totals"], pilot_receipt=digest(receipt))
             if action != "pilot" and (
-                receipt.get("approval") != approval or pilot_receipt != digest(receipt)
+                not receipt or pilot_receipt != digest(receipt)
                 or receipt["datasets"].keys() != {item["dataset_id"] for item in self.panel}
             ):
                 raise ValueError("Review and confirm this release's pilot before full dispatch")
-            self.preview()
+            self.preview(selected)
             try:
-                self._run(action, http, dataset_id, acceptance)
+                self._run(action, http, dataset_id, acceptance, first_n)
             finally:
                 report = self.report()
                 write_json(self.root / "usage.json", report)
             if action == "pilot":
+                if scoped:
+                    report["dataset_id"] = selected
                 write_json(pilot_path, report)
                 return dict(totals=report["totals"], pilot_receipt=digest(report))
             return report["totals"]
@@ -338,6 +369,7 @@ def main():
     parser.add_argument("--approval")
     parser.add_argument("--pilot-receipt")
     parser.add_argument("--dataset")
+    parser.add_argument("--first-n", type=int, help="Stop at this cumulative prefix, including cached replies")
     parser.add_argument("--acceptance", type=Path)
     args = parser.parse_args()
     plan = json.loads(args.plan.read_bytes())
@@ -345,7 +377,7 @@ def main():
     with hosted_release(model):
         campaign = Campaign(plan, model, limits, selected_inputs())
         result = campaign.execute(args.action, approval=args.approval, pilot_receipt=args.pilot_receipt,
-                                  dataset_id=args.dataset, acceptance=args.acceptance)
+                                  dataset_id=args.dataset, acceptance=args.acceptance, first_n=args.first_n)
         print(json.dumps(result, indent=2))
 
 

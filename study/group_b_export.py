@@ -42,6 +42,7 @@ from decisionlift.evaluations.common.cohorts import (  # noqa: F401  (re-exporte
     cohort_record,
     comparison_plan,
     decision_roster,
+    eligible_arms,
     pairing_identity,
     recipe_fields,
 )
@@ -229,10 +230,15 @@ def collect_folds(phases, *, metrics=None, cohort=None, providers=None, workers=
     return frame.reset_index(drop=True)
 
 
+def _export_arms(cohort, phases):
+    """Count eligible study arms only. Optional B4 pairs remain separate evidence."""
+    return pd.DataFrame(eligible_arms(a for a in comparison_plan(cohort) if a["phase"] in phases))
+
+
 def coverage(folds, phases, *, cohort=None, plan=None) -> pd.DataFrame:
     """Planned versus complete (five-fold) comparison arms per phase and predictor."""
 
-    planned = pd.DataFrame([a for a in comparison_plan(cohort) if a["phase"] in phases]) if plan is None else plan
+    planned = _export_arms(cohort, phases) if plan is None else plan
     providers = planned.provider.dropna().unique()
     planned = planned.groupby(["phase", "model"]).size().rename("planned_arms").reset_index()
     planned = planned.rename(columns={"model": "model_id"})
@@ -452,7 +458,7 @@ def native_decision_gains(folds):
     return gains
 
 
-def _gain_tables(study, gains, roster, plan, cfg, *, b5_cfg=None):
+def _gain_tables(study, gains, roster, plan, cfg, *, b5_cfg=None, cohort=None):
     """Derive the same summaries and curves from fresh or archived paired means."""
     settings = cfg["group_b"]
     boot = settings["bootstrap"]
@@ -467,7 +473,7 @@ def _gain_tables(study, gains, roster, plan, cfg, *, b5_cfg=None):
         sizes = data_efficiency.over_draws(gains, cfg=b5_cfg)
         # Two fixed cohorts (main: all datasets at the main sizes; extended: the configured
         # datasets at all sizes), so no curve changes its dataset membership along the x-axis.
-        curves = (data_efficiency.cohort_gains(sizes, b5_cfg["curves"])
+        curves = (data_efficiency.cohort_gains(sizes, b5_cfg["curves"], cohort=cohort)
                   if not sizes.empty else sizes)
         tables.update(summary=group_b.summarize(
             curves, keys=("curve", "model_id", "representation", "training_size"), **summary_options)
@@ -475,7 +481,7 @@ def _gain_tables(study, gains, roster, plan, cfg, *, b5_cfg=None):
             size_gains=sizes, pooled_raw=data_efficiency.pooled_curve_by_family(curves),
             pooled_share=data_efficiency.pooled_curve(curves, outcome="headroom_share"),
             slopes=data_efficiency.gain_slopes(sizes, cfg=b5_cfg),
-            dropped_sizes=data_efficiency.dropped_sizes(gains, cfg=b5_cfg))
+            dropped_sizes=data_efficiency.dropped_sizes(gains, cfg=b5_cfg, cohort=cohort))
         return tables
     # Resolve the planned dataset set per predictor and representation. Future
     # panels may intentionally omit a dataset for only some representations.
@@ -527,14 +533,14 @@ def build_tables(study, folds, *, cohort=None, publishing=False) -> dict[str, pd
     folds = folds[folds.provider.isna() | folds.provider.isin(roster)]
     head = group_b.headline(folds)
     phases = STUDIES[study]["phases"]
-    plan = pd.DataFrame([a for a in comparison_plan(cohort) if a["phase"] in phases])
+    plan = _export_arms(cohort, phases)
     if study == "B5" and publishing:
         _require_b5_panel(folds, plan)
     tables = {"coverage": coverage(folds, phases, cohort=cohort, plan=plan), "folds": folds}
     _, gains = _gains(head, extra_keys=("training_size", "draw") if study == "B5" else ())
     if study == "B6":  # refit arms enter only the column importance
         gains = gains[gains.family.ne("without_text")].reset_index(drop=True)
-    tables.update(_gain_tables(study, gains, roster, plan, cfg))
+    tables.update(_gain_tables(study, gains, roster, plan, cfg, cohort=cohort))
     if study == "B4":
         tables["native_decision_gains"] = native_decision_gains(folds)
     if study == "B1" or study in REPRESENTATION_STUDIES:
@@ -605,8 +611,8 @@ def _reanalyse(study, frames, receipt, cohort):
     cfg = load_yaml("B6")
     roster = decision_roster(cohort)
     phases = STUDIES[study]["phases"]
-    plan = None if study == "B5" else pd.DataFrame([a for a in comparison_plan(cohort) if a["phase"] in phases])
-    derived = _gain_tables(study, gains, roster, plan, cfg,
+    plan = None if study == "B5" else _export_arms(cohort, phases)
+    derived = _gain_tables(study, gains, roster, plan, cfg, cohort=cohort,
                            b5_cfg=b5_config(receipt) if study == "B5" else None)
     if study == "B6":
         prior = frames["dataset_model_associations"]
@@ -746,5 +752,17 @@ if __name__ == "__main__":
 def median_summary(frames) -> pd.DataFrame:
     """Per-arm summary plus the median-over-decision-models rows (notebooks)."""
     medians = frames.get("median_gains")
-    extra = group_b.summarize(medians) if medians is not None and not medians.empty else pd.DataFrame()
+    extra = frames.get("median_summary")
+    if extra is None and medians is not None and not medians.empty:
+        # A missing model removes its table from a complete-roster median. Keep
+        # that table in the denominator even when no gain survived there.
+        expected = {(model, view): set(rows.dataset_id)
+                    for (model, view), rows in medians.groupby(["model_id", "representation"], observed=True)}
+        gaps = frames.get("median_roster_gaps")
+        if gaps is not None:
+            for row in gaps.itertuples(index=False):
+                expected.setdefault((row.model_id, row.mode + "/median"), set()).add(row.dataset_id)
+        extra = group_b.summarize(medians, expected_datasets=expected)
+        if gaps is None:
+            extra["complete_panel"] = False  # No evidence for omitted datasets.
     return pd.concat([frames["summary"], extra], ignore_index=True)

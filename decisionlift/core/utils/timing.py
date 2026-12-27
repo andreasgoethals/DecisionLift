@@ -60,8 +60,10 @@ class TimingJournal:
         )
         with self._lock:
             self._pending.append(row)
-            # Amortize shared-filesystem commits. Summaries flush the final partial batch.
-            if len(self._pending) >= 64 or error_type is not None or stage == "model_loading":
+            # Keep each inference batch's replay membership before starting the
+            # next batch. Cache hits and unrelated telemetry can remain buffered.
+            if (len(self._pending) >= 64 or error_type is not None
+                    or stage in {"model_loading", "decision_inference"}):
                 self._flush()
 
     def _flush(self):

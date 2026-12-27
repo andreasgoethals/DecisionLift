@@ -32,8 +32,10 @@ def test_archive_comparison_requires_the_actual_selected_request_and_token_seque
         db.executescript("CREATE TABLE feature_artifacts(manifest_json); CREATE TABLE dataset_identity(dataset_id);"
                          "CREATE TABLE responses(request_key,kind,payload_json,settings_json,response_json);")
         db.execute("INSERT INTO dataset_identity VALUES (?)", (ds,))
-        db.execute("INSERT INTO feature_artifacts VALUES (?)", (canonical_json(dict(identity={
-            **settings, **pin, "representation": "per_column"})),))
+        for artifact, purpose in (("chosen", "study"), ("other", "study"), ("chosen", "validation_only")):
+            db.execute("INSERT INTO feature_artifacts VALUES (?)", (canonical_json(dict(
+                artifact_id=artifact, purpose=purpose, identity={**settings, **pin, "representation": "per_column"},
+            )),))
         db.execute("INSERT INTO responses VALUES (?,?,?,?,?)", (req.cache_key, "verified_response", req.payload_json,
                    req.settings_json, canonical_json(dict(usage=dict(input_tokens=2), probabilities=[0.25, 0.75]))))
     recipe = dict(provider=provider, counter=dict(counter_id=digest("old")),
@@ -49,6 +51,7 @@ def test_archive_comparison_requires_the_actual_selected_request_and_token_seque
     from decisionlift.evaluations.common import qualification
 
     monkeypatch.setattr(qualification, "decision_selector", lambda *args: pin)
+    monkeypatch.setattr(qualification, "decision_artifact_pins", lambda *args: {"per_column": "chosen"})
     monkeypatch.setattr(evidence.paths, "dataset_cache_path", lambda _: store)
     monkeypatch.setattr(evidence.paths, "token_audit_dir", lambda: tmp_path)
     monkeypatch.setattr(replay, "readout", lambda req, response, var: response["probabilities"])

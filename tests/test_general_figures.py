@@ -276,6 +276,9 @@ def test_partial_journal_recovery_supersedes_final_summary_and_counts_attempts(t
     extra = dict(old, run_id="run3", stages=[dict(old["stages"][0], failures=1)])
     (folder / "glide_run3.json").write_text(json.dumps(extra))
     (folder / "glide_run3_repeated.json").write_text(json.dumps(extra))
+    for stage in ("api_request", "cache_reuse"):
+        unrelated = dict(old, run_id=stage, stages=[dict(old["stages"][0], stage=stage)])
+        (folder / f"{stage}.json").write_text(json.dumps(unrelated))
     report_path = tmp_path / "coverage.json"
     journals, rows = {}, []
     for run, status, n in (("run1", "different", 10), ("run2", "missing", 3)):

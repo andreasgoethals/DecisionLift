@@ -71,12 +71,18 @@ function matrix(card){
     const n=k==="utility"?scoreByModel.get(r.id)?.datasets:gain(r.id,k)?.datasets;
     td.title=label(r.id)+" · "+pct(v)+" · "+count(n,"dataset");
   };
-  if(relative)table(card,["Decision model","Relative score / 100","Gap closed","GPU s / 1k"],rows,r=>[
+  if(relative)table(card,["Decision model","Relative score / 100","Gap closed",costName],rows,r=>[
     modelButton(r.id),finite(r.relative)?fmt(100*r.relative,1):"—",pct(r.utility),showVal(val(r.id,"cost"),"cost")]);
   else table(card,["Decision model","Overall",...preds.map(learner)],rows,r=>[modelButton(r.id),cell(r,"utility"),...preds.map(p=>cell(r,p))],"matrix");
-  const overallN=distinct(rows.map(r=>scoreByModel.get(r.id)?.datasets));
-  if(!relative)html("p","Stronger teal marks higher ranks within a column. Orange marks a loss. Linear uses logistic regression for classification. Eligible datasets · Overall "+overallN.join("–")+" · "+
-    preds.map(p=>learner(p)+" "+distinct(rows.map(r=>gain(r.id,p)?.datasets)).join("–")).join(" · ")+".",card,"fine");
+  const coverageRange=key=>{
+    const counts=rows.filter(r=>finite(r[key])).map(r=>key==="utility"?
+      scoreByModel.get(r.id)?.datasets:gain(r.id,key)?.datasets).filter(finite);
+    if(!counts.length)return "—";
+    const low=Math.min(...counts),high=Math.max(...counts);
+    return low===high?String(low):low+"–"+high;
+  };
+  if(!relative)html("p","Stronger teal marks higher ranks within a column. Orange marks a loss. Linear uses logistic regression for classification. Eligible datasets · Overall "+coverageRange("utility")+" · "+
+    preds.map(p=>learner(p)+" "+coverageRange(p)).join(" · ")+".",card,"fine");
   for(const p of preds){
     const losses=rows.filter(r=>finite(r[p])&&r[p]<0);
     if(!losses.length)continue;

@@ -256,6 +256,10 @@ def _publish_stores(durable, work, *, periodic=False, dataset_id=None,
                 evaluation = source.suffix == ".sqlite3" and "evaluation" in relative.parts
                 if dataset_id is not None and kind == "outputs" and evaluation and source.stem != dataset_id:
                     continue
+                # A timing journal is owned by a run, not by a dataset file
+                # name. Only an exclusive publication can know all writers stopped.
+                if dataset_id is not None and kind == "outputs" and "timings" in relative.parts:
+                    continue
                 if periodic and kind == "outputs" and not evaluation:
                     continue
                 destination = durable / relative
@@ -1008,9 +1012,10 @@ def stage(runtime, *, datasets=None):
             "status": "staging",
             "files": previous.get("files", {}),
             "warm_cache_progress": warm,
+            "warm_rowids": warm_rowids,
             "datasets": datasets,
+            **{k: previous[k] for k in ("staged_utc", "staged_rowids") if k in previous},
         }
-        write_json(work / MARKER, staging_marker)
         inputs = ["data/raw", "data/decision_inputs", "data/jev_cache"]
         shared_predictor_inputs = runtime not in containers.SELF_HOSTED and paths.native_gpfs_project(durable)
         if (runtime == "cloudflare" and datasets is None) or runtime not in containers.SELF_HOSTED:
@@ -1149,6 +1154,9 @@ def stage(runtime, *, datasets=None):
             check_capacity(work, candidates, source_container,
                            cache_provider=runtime if runtime in containers.SELF_HOSTED else None,
                            shared_assets=shared_assets)
+        # A refused request must not claim a scratch slot or overwrite a restart marker.
+        # The capacity and workspace leases cover the check and this first mutation.
+        write_json(work / MARKER, staging_marker)
         files = {}
         for relative, source in candidates.items():
             destination = work / relative

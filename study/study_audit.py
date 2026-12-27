@@ -129,6 +129,7 @@ def inference_timings(folder=None, *, journal_report=None) -> pd.DataFrame:
     report_path = Path(journal_report or folder.parent / "compute" / "timing_journal_coverage.json")
     journals, rows, observed = {}, [], set()
     manifest_runs = {}
+    native_summaries = set()
     statuses = {}
     if report_path.is_file():
         report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -173,6 +174,9 @@ def inference_timings(folder=None, *, journal_report=None) -> pd.DataFrame:
         for stage in body["stages"]:
             if stage["stage"] not in ("decision_inference", "embedding_batch") or not stage.get("dataset_id"):
                 continue
+            # Hosted requests and cache-only runs share this folder but do not
+            # supply any of the native GPU measurements shown in the figure.
+            native_summaries.add(run)
             failures = stage.get("failures", 0)
             unresolved += bool(failures)
             # Historical mixed summaries pool successes and failures. Only attempts are recoverable there.
@@ -184,7 +188,7 @@ def inference_timings(folder=None, *, journal_report=None) -> pd.DataFrame:
     frame.attrs["timing_coverage"] = {"native_journals": len(journals),
                                       "native_journals_without_final_summary": statuses.get("missing", 0),
                                       "native_journals_revising_final_summary": statuses.get("different", 0),
-                                      "additional_finalized_summaries": len(manifest_runs),
+                                      "additional_finalized_summaries": len(native_summaries),
                                       "mixed_summary_cells_without_success_time": unresolved,
                                       "logical_comparison_sha256": report.get("logical_comparison_sha256") if journals else None}
     return frame

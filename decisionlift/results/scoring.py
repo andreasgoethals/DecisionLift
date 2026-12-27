@@ -59,7 +59,10 @@ def score(frame: pd.DataFrame, labels: pd.Series, metadata: dict) -> float:
     y = labels.loc[frame.row_id].to_numpy()
     task = metadata["task_type"]
     if task == "regression":
-        return float(r2_score(y.astype(float), frame["prediction"].to_numpy(float)))
+        target = y.astype(float)
+        if len(target) < 2 or not np.isfinite(target).all() or np.ptp(target) == 0:
+            raise ValueError("R² requires at least two finite observations and a nonconstant test target")
+        return float(r2_score(target, frame["prediction"].to_numpy(float), force_finite=False))
     columns = [c for c in frame.columns if c.startswith("p_c")]
     probabilities = frame[columns].to_numpy(float)
     classes = list(metadata["class_order"])

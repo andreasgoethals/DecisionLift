@@ -296,6 +296,9 @@ def _scope(cohort="open_weight"):
     from decisionlift.evaluations.common.components import dataset_scope
 
     # Resolve the selected roster and its dataset panel together.
+    from decisionlift.evaluations.common.design import cohort_name
+
+    cohort = cohort_name(cohort)
     eligible = config()["eligible_tasks"]
     dataset_ids = sorted(n for n in dataset_scope(cohort) if dataset(n).meta.task_type in eligible)
     return cohort_record(cohort)["decision_roster"], dataset_ids

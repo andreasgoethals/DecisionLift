@@ -212,23 +212,22 @@ def run(*, execute=False, recover=False, reviewed_by=None, providers=None):
                     step.update(old)
                 elif old.get("job_id") or old.get("submission_diagnostics"):
                     step["previous_attempt"] = old
-            if providers is not None:
-                # A terminal release can publish partial work and retire its scratch
-                # workspace. Retrying a failed consumer must stage a new working set.
-                for stage in steps:
-                    runtime = stage.get("workspace_stage")
-                    if not runtime:
-                        continue
-                    release = next(s for s in steps if s.get("workspace_release") == runtime)
-                    consumers = [s for s in steps if stage["name"] in s.get("depends_on", [])]
-                    if release.get("status") == "completed" and any(
-                        s.get("status") != "completed" for s in consumers
-                    ):
-                        for step in (stage, release):
-                            previous_attempt = copy.deepcopy(step)
-                            template = next(s for s in templates if s["name"] == step["name"])
-                            step.clear()
-                            step.update(template, previous_attempt=previous_attempt)
+            # A terminal release can publish partial work and retire its scratch
+            # workspace. Retrying a failed consumer must stage a new working set.
+            for stage in steps:
+                runtime = stage.get("workspace_stage")
+                if not runtime:
+                    continue
+                release = next(s for s in steps if s.get("workspace_release") == runtime)
+                consumers = [s for s in steps if stage["name"] in s.get("depends_on", [])]
+                if release.get("status") == "completed" and any(
+                    s.get("status") != "completed" for s in consumers
+                ):
+                    for step in (stage, release):
+                        previous_attempt = copy.deepcopy(step)
+                        template = next(s for s in templates if s["name"] == step["name"])
+                        step.clear()
+                        step.update(template, previous_attempt=previous_attempt)
             report = dict(identity=identity, steps=steps, recovery={
                 "reviewed_by": reviewed_by.strip(), "previous_receipt": str(previous),
                 "created_utc": datetime.now(UTC).isoformat(),

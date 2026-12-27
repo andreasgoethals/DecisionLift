@@ -212,6 +212,7 @@ class ResponseCache:
             self._trace(db, request, "verified_response")
 
     def failure_count(self, request):
+        self._validate_dataset(request)
         with self._connect() as db:
             return db.execute(
                 "SELECT COUNT(*) FROM failures WHERE request_key=?", (request.cache_key,)

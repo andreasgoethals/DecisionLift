@@ -58,7 +58,11 @@ def notebook_inventory(dataset_id):
     portable = portable_path(dataset_id)
     tables = [feature_inventory(canonical).assign(feature_store=str(canonical), portable=False)]
     if overlay := _overlay(dataset_id):
-        tables.insert(0, feature_inventory(overlay).assign(feature_store=str(overlay), portable=True))
+        # Candidate inference stores have the raw responses. Imported feature
+        # archives carry only the verified semantic hashes.
+        with closing(sqlite3.connect(overlay.as_uri() + "?mode=ro", uri=True)) as db:
+            native = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='responses'").fetchone()
+        tables.insert(0, feature_inventory(overlay).assign(feature_store=str(overlay), portable=native is None))
     if portable.is_file():
         tables.append(feature_inventory(portable).assign(feature_store=str(portable), portable=True))
     return pd.concat(tables, ignore_index=True).drop_duplicates("artifact_id", keep="first")

@@ -15,7 +15,8 @@ def test_one_complete_release_before_the_next():
     assert next_step({}) == (*first, "qualification")
     steps = list(STEPS)
     entry = {"revision": pin, "completed": steps[:2]}
-    assert next_step({name: entry}) == (*first, "A1")
+    assert next_step({name: entry}) == (*first, "A0")
+    assert next_step({name: dict(entry, completed=steps[:3])}) == (*first, "A1")
     assert next_step({name: dict(entry, completed=steps)}) == (*second, "qualification")
     with pytest.raises(ValueError, match="order"):
         next_step({name: entry, second[0]: dict(entry, revision=second[1])})

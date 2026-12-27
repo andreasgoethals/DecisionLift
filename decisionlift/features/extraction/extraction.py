@@ -65,14 +65,19 @@ class AccountCreditError(RuntimeError):
         self.code = code if code in self.CODES else None
 
     @classmethod
-    def from_api_error(cls, error):
-        body = error.body
+    def structured_code(cls, body, extra_codes=frozenset()):
+        """Only explicit machine-readable credit errors override a retryable status."""
         nested = body.get("error") if isinstance(body, dict) else None
         candidates = [body.get("code")] if isinstance(body, dict) else []
         if isinstance(nested, dict):
             candidates += [nested.get("code"), nested.get("type")]
-        code = next((c.lower() for c in candidates
-                     if isinstance(c, str) and c.lower() in cls.CODES), None)
+        codes = cls.CODES | extra_codes
+        return next((c.lower() for c in candidates
+                     if isinstance(c, str) and c.lower() in codes), None)
+
+    @classmethod
+    def from_api_error(cls, error):
+        code = cls.structured_code(error.body)
         if error.status == 402 or code is not None:
             return cls(http_status=error.status, code=code)
         return None

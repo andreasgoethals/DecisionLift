@@ -249,16 +249,30 @@ def allocation(data, *, view):
             raise ValueError("Incomplete or duplicate budget grid")
         count = int(ridge.datasets.iloc[0])
         unit = "AUC" if not j else "R²"
-        ax.set_title(f"{'ab'[j]}   {family.title()}  ·  {count} datasets", loc="left", fontsize=8.5)
+        # Whole datasets can be answered from the training cache. They contribute
+        # to end-to-end performance but have no new requests to rank.
+        eligible = None
+        curves = data.get("dataset_curves")
+        if curves is not None:
+            cells = curves[curves.family.eq(family) & curves.view.eq(view)]
+            if cells.dataset_id.nunique() != count:
+                raise ValueError("Incomplete budget datasets")
+            eligible = set(cells.loc[cells.full_requests.gt(0), "dataset_id"])
+        ranked = count if eligible is None else len(eligible)
+        label = f"{ranked} datasets" if ranked == count else f"{ranked} of {count} datasets"
+        ax.set_title(f"{'ab'[j]}   {family.title()}  ·  {label}", loc="left", fontsize=8.5)
+        if not ranked:
+            ax.text(.5, .6, "All answers cached", ha="center", transform=ax.transAxes, fontsize=_FONT)
         ax.set_xticks(range(1, 6), ["Low", "2", "3", "4", "High"])
         ax.set_xlabel("Quintile by forecast or text length", fontsize=_FONT)
         ax.set_ylabel("Log loss reduction" if not j else "Scaled MSE reduction", fontsize=_FONT)
         for method, marker, line in (("ridge", "o", "-"), ("boosted", "s", "--"), ("length", "^", ":")):
             selected = bins[bins.strategy.eq(method)]
-            if selected.empty and method != "ridge":
+            if selected.empty and (method != "ridge" or not ranked):
                 continue
             values = selected.pivot(index="dataset_id", columns="quintile", values="gain")
-            if (tuple(values.columns) != (1, 2, 3, 4, 5) or len(values) != count
+            if (tuple(values.columns) != (1, 2, 3, 4, 5) or len(values) != ranked
+                    or (eligible is not None and set(values.index) != eligible)
                     or not np.isfinite(values.to_numpy()).all()):
                 raise ValueError("Incomplete quintile summary")
             ax.plot(values.columns, values.mean(), color=_INK[method], marker=marker, ls=line,
@@ -285,7 +299,10 @@ def allocation(data, *, view):
             layout.light_grid(panel, axis="y")
             panel.tick_params(labelsize=_FONT, length=0)
             panel.axhline(0, color=style.NON_TEXT_COLOR, lw=.8, zorder=0)
-    for panel, y in ((grid[0, 0], .495), (grid[1, 0], .005)):
+    for pair, y in ((grid[0], .495), (grid[1], .005)):
+        panel = max(pair, key=lambda ax: len(ax.get_legend_handles_labels()[0]))
+        if not panel.get_legend_handles_labels()[0]:
+            continue
         fig.legend(*panel.get_legend_handles_labels(), loc="lower center", bbox_to_anchor=(.5, y),
                    ncol=3, frameon=False, fontsize=_FONT, handlelength=2.3, columnspacing=1.8)
     label = "Joint questions" if view == "joint" else "Joint and separate questions together"

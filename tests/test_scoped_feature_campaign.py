@@ -134,10 +134,19 @@ def test_scoped_recovery_still_refuses_changed_grid(isolated_output, monkeypatch
         campaign.run(providers=["glide"], execute=True, recover=True, reviewed_by="test reviewer")
 
 
-def test_scoped_recovery_restages_a_released_workspace_before_retrying_gpu(isolated_output, monkeypatch):
+@pytest.mark.parametrize("providers", [["glide"], None])
+def test_recovery_restages_a_released_workspace_before_retrying_gpu(isolated_output, monkeypatch, providers):
     _, _, _, submissions = ready_scope(monkeypatch)
-    campaign.run(providers=["glide"], execute=True)
-    receipt = campaign.campaign_receipt(["glide"])
+    if providers is None:
+        # Exercise the historical receipt with a small physical grid.
+        grid = campaign.plan(["glide"])
+        monkeypatch.setattr(campaign, "SELF_HOSTED", ("glide",))
+        monkeypatch.setattr(campaign, "plan", lambda: copy.deepcopy(grid))
+        original = campaign.load_yaml
+        monkeypatch.setattr(campaign, "load_yaml",
+                            lambda key: {"models": []} if key == "feature_creation/embedding_models" else original(key))
+    campaign.run(providers=providers, execute=True)
+    receipt = campaign.campaign_receipt(providers)
     saved = json.loads(receipt.read_text())
     for index, step in enumerate(saved["steps"]):
         step.update(job_id=str(1001 + index), status="completed")
@@ -146,7 +155,7 @@ def test_scoped_recovery_restages_a_released_workspace_before_retrying_gpu(isola
     receipt.write_text(json.dumps(saved))
     monkeypatch.setattr(campaign, "scheduler_state", lambda job, **kw:
                         ("FAILED", "1:0") if job == failed["job_id"] else ("COMPLETED", "0:0"))
-    campaign.run(providers=["glide"], execute=True, recover=True, reviewed_by="test reviewer")
+    campaign.run(providers=providers, execute=True, recover=True, reviewed_by="test reviewer")
     result = json.loads(receipt.read_text())
     stage, release = result["steps"][0], result["steps"][-1]
     assert len(submissions) == 2

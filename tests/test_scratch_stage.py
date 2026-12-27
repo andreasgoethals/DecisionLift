@@ -48,6 +48,24 @@ def marker(durable, work):
     )
 
 
+def test_timing_journals_are_published_only_after_all_datasets_finish(roots):
+    durable, work = roots
+    marker(durable, work)
+    relative = Path("output/general/2_feature_creation/results/timings/run.sqlite3")
+    source = work / relative
+    source.parent.mkdir(parents=True)
+    with closing(sqlite3.connect(source)) as db:
+        db.execute("CREATE TABLE t(x)")
+        db.commit()
+        assert stage._publish(durable, work, dataset_id="second")["outputs"] == 0
+        assert not (durable / relative).exists()
+        db.execute("INSERT INTO t VALUES (1)")
+        db.commit()
+    assert stage._publish(durable, work)["outputs"] == 1
+    with closing(sqlite3.connect(durable / relative)) as db:
+        assert db.execute("SELECT x FROM t").fetchall() == [(1,)]
+
+
 def test_equivalent_sqlite_snapshots_are_not_version_conflicts(roots):
     import sqlite3
     from contextlib import closing
@@ -1211,6 +1229,13 @@ def test_scoped_stage_filters_completed_stores_before_capacity_check(roots, monk
     (image / '_JEVPFN_CONTAINER.json').write_text('{}')
     monkeypatch.setattr(containers, 'relocate', lambda *a: None)
     monkeypatch.setattr(checkpoints, 'verify_checkpoint', lambda *a: None)
+    def refuse(*args, **kwargs):
+        raise scratch_capacity.ScratchCapacityUnavailable("no free slots")
+
+    monkeypatch.setattr(scratch_capacity, 'check_capacity', refuse)
+    with pytest.raises(scratch_capacity.ScratchCapacityUnavailable):
+        stage.stage('intern', datasets=['fixture'])
+    assert not (work / stage.MARKER).exists()
     observed = []
     monkeypatch.setattr(scratch_capacity, 'check_capacity', lambda work, candidates, *a, **k:
                         observed.extend(p.as_posix() for p in candidates))

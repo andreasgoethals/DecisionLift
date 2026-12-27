@@ -394,10 +394,10 @@ def token_evidence(provider, counter):
     return report, database
 
 
-def pilot_numbers(source, counts, dataset_id):
+def pilot_numbers(source, counts, dataset_id, *, input_set_id=None):
     """First/middle/last source rows plus ten longest complete requests; no label access."""
     with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as db:
-        identity, recipe, _, _ = _read_set(db, None)
+        identity, recipe, _, _ = _read_set(db, input_set_id)
         positions = {0, recipe["row_count"] // 2, recipe["row_count"] - 1}
         numbers = {
             n
@@ -465,7 +465,7 @@ def run(provider, *, execute=False, full=False, continue_on_error=False, retry_f
         i["dataset_id"]: None
         if full
         else pilot_numbers(
-            paths.dataset_question_path(i["dataset_id"]), counts_path, i["dataset_id"]
+            paths.dataset_question_path(i["dataset_id"]), counts_path, i["dataset_id"], input_set_id=i["input_set_id"]
         )
         for i in inputs
     }

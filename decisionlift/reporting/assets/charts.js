@@ -59,7 +59,7 @@ function addMeasure(key, name, better, values, log) {
   D.behaviour.forEach(r => { (axes[r.axis] = axes[r.axis] || { name: r.label, better: r.better, values: {} }).values[r.component] = r.value; });
   for (const a in axes) addMeasure(a, axes[a].name, axes[a].better, axes[a].values);
   const metric = D.cost_metric;
-  const c = {}; D.cost.forEach(r => { c[r.component] = metric ? r[metric] : null; });
+  const c = {}; D.cost.filter(r => r.kind === "decision").forEach(r => { c[r.component] = metric ? r[metric] : null; });
   addMeasure("cost", metric === "gpu_seconds_per_1000_requests" ? "GPU-seconds per 1,000 requests" : (metric || "Cost").replaceAll("_", " "), "lower", c, true);
 })();
 const COMPONENTS = Object.keys(D.labels).sort((a, b) => label(a).localeCompare(label(b)));
@@ -83,16 +83,24 @@ function drawProfile() {
   }
   const measures = Object.values(MEASURES).filter(m => m.has);
   measures.forEach(m => {
+    const timed = m.key === "cost" && D.cost_metric === "gpu_seconds_per_1000_requests";
+    const hardwareOf = c => D.cost.find(r => r.kind === "decision" && r.component === c)?.hardware?.trim().toUpperCase();
+    const device = timed ? hardwareOf(model) : null;
     const row = html("div", undefined, body, "profile-axis");
     const caption = html("div", undefined, row);
-    html("strong", m.name, caption);
+    html("strong", device ? m.name + " · " + device : m.name, caption);
     html("p", (m.better === "higher" ? "Higher is better" : "Lower is better") + (m.log ? " · log scale" : ""),
          caption, "muted");
     const plot = html("div", undefined, row);
     const stat = html("div", undefined, plot, "profile-stat");
     const W = Math.max(260, Math.floor(plot.getBoundingClientRect().width)), left = 10, right = 10, y = 16;
     const svg = el("svg", { viewBox: "0 0 " + W + " 32", role: "img", "aria-label": m.name }, plot);
-    const vals = Object.entries(m.values).filter(([, value]) => Number.isFinite(value));
+    const vals = Object.entries(m.values).filter(([c, value]) => Number.isFinite(value) &&
+      (!timed || c === model || (device && hardwareOf(c) === device)));
+    if (!vals.length) {
+      html("span", "No comparable measurement", stat);
+      return;
+    }
     const measured = vals.map(([, value]) => value);
     const intervals = m.key === "utility" ? D.leaderboard.filter(r => Number.isFinite(r.utility)) :
       D.behaviour.filter(r => r.axis === m.key && Number.isFinite(r.value));
@@ -111,7 +119,7 @@ function drawProfile() {
     if (Number.isFinite(mine)) {
       el("circle", { cx: x(mine), cy: y, r: 7, fill: color(model), stroke: "var(--bg)", "stroke-width": 1.5 }, svg);
       const rank = 1 + measured.filter(v => m.better === "higher" ? v > mine : v < mine).length;
-      html("strong", valueText(mine) + " · rank " + rank + " of " + measured.length, stat);
+      html("strong", valueText(mine) + (measured.length > 1 ? " · rank " + rank + " of " + measured.length : " · no peer comparison"), stat);
       if (ci && ci.every(Number.isFinite))
         html("span", confidence(m.key) + " interval " + valueText(ci[0]) + " to " + valueText(ci[1]), stat, "muted");
       // A rank alone overstates certainty: count paired comparisons whose interval excludes zero.

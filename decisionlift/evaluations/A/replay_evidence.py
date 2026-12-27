@@ -67,14 +67,24 @@ def identified_changes(old, new):
 
 class Archive:
     def __init__(self, stack, dataset, bank, current):
-        from decisionlift.evaluations.common.qualification import decision_selector
+        from decisionlift.evaluations.common.qualification import (
+            decision_artifact_pins,
+            decision_selector,
+        )
+        from decisionlift.features.stores.portable_features import feature_source
 
         provider = current["provider"]
-        selector = decision_selector(load_yaml("B1"), provider, dataset)
-        self.db = stack.enter_context(_readonly(paths.dataset_cache_path(dataset)))
-        matches = [i for raw, in self.db.execute("SELECT manifest_json FROM feature_artifacts")
-                   if (i := json.loads(raw)["identity"]).get("representation") == "per_column"
-                   and all(i.get(k) == v for k, v in selector.items())]
+        config = load_yaml("B1")
+        selector = decision_selector(config, provider, dataset)
+        pinned = (decision_artifact_pins(config, dataset, provider) or {}).get("per_column")
+        self.db = stack.enter_context(_readonly(feature_source(dataset, provider)))
+        manifests = (json.loads(raw) for raw, in self.db.execute("SELECT manifest_json FROM feature_artifacts"))
+        matches = [
+            m["identity"] for m in manifests
+            if m.get("purpose") != "validation_only" and (not pinned or m.get("artifact_id") == pinned)
+            and m["identity"].get("representation") == "per_column"
+            and all(m["identity"].get(k) == v for k, v in selector.items())
+        ]
         if len(matches) != 1 or self.db.execute("SELECT dataset_id FROM dataset_identity").fetchall() != [(dataset,)]:
             raise ValueError("Expected one selected historical extraction in this dataset store")
         self.settings = {k: matches[0][k] for k in current}

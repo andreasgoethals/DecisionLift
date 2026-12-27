@@ -113,6 +113,12 @@ def test_packed_bundle_verification_allows_only_indexed_models(blocks, tmp_path)
     response_packs.publish(index, root, packed, "model")
     (bundle / index.name).write_bytes(index.read_bytes())
     assert bundle_problems(bundle, artifacts=False, responses=True) == []
+    from decisionlift.results.fetch import install
+
+    destination = tmp_path / "consumer"
+    count = install(bundle, "toy", destination)
+    assert count > 0 and install(bundle, "toy", destination) == count
+    assert (destination / "toy/artifacts/responses/model.zip").read_bytes() == (packed / "model.zip").read_bytes()
     (packed / "unreferenced.zip").touch()
     problems = bundle_problems(bundle, artifacts=False, responses=True)
     assert any("unreferenced.zip" in reason for reason in problems)

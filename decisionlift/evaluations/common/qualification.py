@@ -802,6 +802,10 @@ def release_file(reference, *, phase, cohort, model, providers=()):
     The full evidence, runtime and feature checks still run before a fit. The small
     check here also runs at array dispatch, before loading data or any model.
     """
+    from decisionlift.evaluations.common.design import cohort_name
+
+    if cohort:
+        cohort = cohort_name(cohort)
     path = Path(reference["path"])
     if not path.is_absolute() or not path.is_file() or file_sha256(path) != reference["sha256"]:
         raise ValueError("The reviewed B0 release is missing or changed")
@@ -833,6 +837,9 @@ def predictor_qualification(phase="B1", *, cohort="registered", provider=None):
     evidence review, which `benchmark_evidence` repeats before any fit. Without a configured
     or currently valid acceptance every candidate is pending, and the reason is reported.
     """
+    from decisionlift.evaluations.common.design import cohort_name
+
+    cohort = cohort_name(cohort)
     candidates = candidate_predictors(phase, cohort=cohort)
     acceptance = acceptance_for(load_yaml(PHASE_CONFIGS[phase]).get("gate_acceptance"), provider)
     if not acceptance and release_path(cohort).is_file():

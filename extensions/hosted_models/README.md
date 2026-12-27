@@ -29,7 +29,7 @@ Sage and Gemini keep the parsed original in `provider_response` alongside the bi
 | [Celeris](https://docs.celeris.ai/decisions) | `celeris_11` | `celeris-1.1-decision` | `CELERIS_API_KEY` |
 | [SubQ](https://docs.subq.ai/endpoints/decisions-api) | `subq_snap` | `subq-snap-1.3` | `SUBQ_API_KEY` |
 | [Sqwish](https://docs.sqwish.ai/quickstart) | `kettei_fat` | `kettei-fat` | `SQWISH_API_KEY` |
-| [Levanto](https://docs.levanto.ai/systemone) | `sage` | `levanto-sage-2` | `LEVANTO_API_KEY` |
+| [Levanto](https://docs.levanto.ai/systemone) | `sage` | `levanto-sage-2.1` | `LEVANTO_API_KEY` |
 | [Cadentic](https://decide.sh/docs) | `decide_11` | `decide-1.1` | `DECIDE_API_KEY` |
 | [Upstage](https://console.upstage.ai/api/systemone) | `solar_decide` | `solar-decide` | `UPSTAGE_API_KEY` |
 | [Sciforium](https://www.sciforium.ai/models/solon-1-0) | `solon` | `Sciforium/Solon-1.0` | `SCIFORIUM_API_KEY` |

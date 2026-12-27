@@ -291,6 +291,22 @@ def test_exact_review_accepts_future_benchmark_code_but_rejects_stale_delta(tmp_
         dispatch.validate_source_review(old, new, {name}, p, "reviewer")
 
 
+def test_retry_retains_release_after_another_workspace_fails():
+    steps = [
+        dict(name="bad_release", pool="transfer", workspace_release="bad", status="failed"),
+        dict(name="intern_scratch", pool="transfer", workspace_stage="intern", status="pending",
+             scheduler_retries=[{"job_id": "51"}]),
+        dict(name="intern_release", pool="transfer", workspace_release="intern",
+             terminal_dependencies=["intern_scratch"]),
+    ]
+    calls = []
+    settings = {"max_active_jobs": 2, "test_pool_limits": {"transfer": 1}}
+    advance(steps, settings=settings, state=lambda *a, **k: None,
+            submit=lambda step: calls.append(step["name"]), save=lambda: None)
+    assert steps[1]["status"] == "blocked"
+    assert calls == ["intern_release"]
+
+
 def test_timeout_retries_staging_before_consumers_and_preserves_attempts():
     steps = [
         dict(name="intern_scratch", cluster="mindwell", workspace_stage="intern",

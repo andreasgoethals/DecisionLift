@@ -1,6 +1,11 @@
 #!/bin/bash
 decisionlift_script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]//\\//}")" && pwd)"
 source "$decisionlift_script_dir/storage_environment.sh" || return 2 2>/dev/null || exit 2
+# Control-only jobs also need private caches before their first container starts.
+if [[ -n "${SLURM_JOB_ID:-}" && "${SLURM_CLUSTER_NAME:-}" =~ ^(wice|mindwell)$ ]] &&
+   ! declare -F decisionlift_route_caches >/dev/null; then
+    source "$decisionlift_script_dir/slurm/_runtime_cache.sh" || return 2
+fi
 # Source from a login/setup shell or a Slurm job. This never installs packages.
 # Keep interpreter selection identical before installation and during experiments.
 decisionlift_activate_conda() {

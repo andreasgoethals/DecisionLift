@@ -22,10 +22,12 @@ if [[ "${1:-}" == --benchmark-array ]]; then
 else
     decisionlift_set_threads "${SLURM_CPUS_PER_TASK:-1}"
 fi
+source scripts/slurm/_runtime_cache.sh
 source scripts/activate_b200_storage.sh
 source scripts/activate_runtime.sh
+decisionlift_route_caches
 # Validate the allocation, storage, freeze and optional array item before
-# creating caches. Use one image startup and parse literal lines, never eval.
+# selecting persistent weights. Parse literal lines from one image startup, never eval.
 decisionlift_env="$("${DECISIONLIFT_PYTHON:?}" -m decisionlift.platform.vsc.job_environment "${decisionlift_args[@]}")" || return
 mapfile -t decisionlift_paths <<< "$decisionlift_env"
 [[ "${decisionlift_paths[0]}" == /* && ${#decisionlift_paths[@]} == "$decisionlift_lines" ]] || {
@@ -38,35 +40,8 @@ if (( ${#decisionlift_args[@]} )); then
     # per-worker count before launching even a single-worker model process.
     decisionlift_set_threads "${decisionlift_paths[2]:?}"
 fi
-# Rebuildable compiler/plot caches use the allocation's native scratch, not a
-# cross-mounted generic VSC_SCRATCH or persistent PROJECT fallback.
-decisionlift_runtime_cache="$(pwd -P)/deployments/adapters/vsc/runtime_cache.py"
-readonly decisionlift_runtime_cache
-XDG_CACHE_HOME="$(/usr/bin/python3 -I "$decisionlift_runtime_cache" create)"
-export XDG_CACHE_HOME
-readonly decisionlift_cache_path="$XDG_CACHE_HOME"
-decisionlift_cleanup_runtime_cache() {
-    local result=$?
-    trap - EXIT
-    if ! /usr/bin/python3 -I "$decisionlift_runtime_cache" cleanup "$decisionlift_cache_path"; then
-        if [[ "$result" == 0 ]]; then result=1; fi
-    fi
-    exit "$result"
-}
-trap decisionlift_cleanup_runtime_cache EXIT
+decisionlift_route_caches "${decisionlift_paths[0]}"
 source scripts/slurm/_limix_cache.sh
-export MPLCONFIGDIR="$XDG_CACHE_HOME/matplotlib"
-# Every model's durable weights belong on project storage, including HF/Torch downloads.
-export TORCH_HOME="${decisionlift_paths[0]}/torch"
-export HF_HOME="${decisionlift_paths[0]}/huggingface"
-export HF_HUB_CACHE="$HF_HOME/hub"
-export HF_XET_CACHE="$HF_HOME/xet"
-export TABPFN_MODEL_CACHE_DIR="${decisionlift_paths[0]}/tabpfn"
-export TRITON_CACHE_DIR="$XDG_CACHE_HOME/triton"
-export CUDA_CACHE_PATH="$XDG_CACHE_HOME/nv"
-# Transformers' generated remote-code modules are disposable per-job imports,
-# not model weights. Keep concurrent writers outside shared PROJECT assets.
-export HF_MODULES_CACHE="$XDG_CACHE_HOME/hf_modules"
 export HF_HUB_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 export SLURM_EXPORT_ENV=ALL  # Propagate the prepared job environment to srun workers.

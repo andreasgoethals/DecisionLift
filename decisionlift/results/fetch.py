@@ -273,12 +273,14 @@ def install(bundle: Path, suite: str, root: Path, *, force: bool = False, member
         return _install_locked(bundle, suite, root, force, files)
 
 
-def _check_features(target, folders, *, new_index=False):
+def _check_features(target, folders, *, archives=(), new_index=False):
     """Verify installed blocks, including no-op retries, before committing summaries."""
     from decisionlift.results import response_packs, response_release
 
     blocks = target / "artifacts" / "responses"
-    packs = {p.stem for p in blocks.glob("*.zip")} if new_index else set()
+    packs = set(archives)
+    if new_index:
+        packs.update(p.stem for p in blocks.glob("*.zip"))
     unseen = set(folders)
     if new_index:
         # A records-only update can also strand a previous selective download.
@@ -309,7 +311,7 @@ def _install_locked(bundle, suite, root, force, members):
 
     target = relative_member(root, suite)
     moves, destinations, groups = [], set(), {}
-    folders = set()
+    folders, archives = set(), set()
     files = members
     for path in files:
         relative = path.relative_to(bundle)
@@ -329,7 +331,10 @@ def _install_locked(bundle, suite, root, force, members):
             from decisionlift.results import response_packs
 
             blocks = target / "artifacts" / "responses"
-            folders.add(Path(*name.parts[2:-1]).as_posix())
+            if len(name.parts) == 3 and name.suffix == ".zip":
+                archives.add(name.stem)
+            else:
+                folders.add(Path(*name.parts[2:-1]).as_posix())
             if response_packs.contains_identical(blocks, Path(*name.parts[2:]), path):
                 continue
         if destination.is_file():
@@ -343,7 +348,7 @@ def _install_locked(bundle, suite, root, force, members):
     tables = target / "summaries"
     payload = [(src, dst) for src, dst in moves if dst.parent != tables]
     if not moves and not groups:
-        _check_features(target, folders)
+        _check_features(target, folders, archives=archives)
         return len(files)
     from decisionlift.core.utils.files import ReplacementBlocked, atomic_replace
 
@@ -404,7 +409,7 @@ def _install_locked(bundle, suite, root, force, members):
                 shutil.copyfile(path, temporary)
                 atomic_replace(temporary, destination)
                 changed.append((destination, old))
-            _check_features(target, folders, new_index=any(
+            _check_features(target, folders, archives=archives, new_index=any(
                 dst == target / "response-index.json" for _, dst in payload
             ))
             if len(payload) != len(moves):
