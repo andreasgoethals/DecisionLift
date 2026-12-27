@@ -16,7 +16,11 @@ The new plug-in uses the standard `HostedDecisionModel` interface and joins the 
 
 Open a client only after readiness checks. Call `client.authorize()` explicitly after those checks. Use `MODEL.body_limit(max_request_bytes)` with a documented limit to test the exact wire body, including a named deployment. For Sqwish, supply a persisted `dispatch_scope` to `open_client`. Keep it for recovery of the same dispatch and change it for every intentional replay. An idempotency key cannot settle an ambiguous charge. Stop and reconcile it with the provider.
 
-Sage, Gemini and HeyGen keep the parsed original in `provider_response` alongside the billing fields. Contradictory counts leave the charge reserved and halt extraction. A missing model ID prevents verification. Keep strict probability checks unless a publisher documents rounding for that release. In that case provide both `probability_decimals` and `precision_evidence` to `pin`. Preserve the reference alongside the contribution. The v1 fixtures cover every wire format. Version the mapping before changing a request body.
+Sage, Gemini and HeyGen keep the parsed original in `provider_response` alongside the billing fields. Contradictory counts leave the charge reserved and halt extraction. A missing model ID prevents verification. The v1 fixtures cover every wire format. Version the mapping before changing a request body.
+
+Keep strict validation when the provider promises that probabilities sum to one. For example, [Celeris](https://docs.celeris.ai/decisions) reports two decimal places and guarantees a unit sum for choice and score questions. Preserve the reported probabilities, including ties. Reject a total of 0.99 or 1.01. Record the documented precision with the experiment.
+
+Only enable a rounding allowance when the release permits a discrepancy in the sum. Pass both `probability_decimals` and `precision_evidence` to `pin` and keep the original reply. These settings affect validation. Keep them fixed when resuming an existing campaign.
 
 Google [excludes HTTP errors from billing](https://aistudio.google.com/docs/billing#am-i-charged-for-failed-requests) and counts requests against quota. A Google 429 stops dispatch, records the attempt and releases the reservation. Check project quota before explicitly resuming. [Nace](https://console.nace.ai/docs/drex/reference/pricing) also documents 429 as unbilled. Other services retain their own billing and recovery rules.
 

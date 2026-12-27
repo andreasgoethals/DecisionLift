@@ -176,6 +176,23 @@ def test_request_and_response(name, kind, plugins):
         response_features(request, raw)
 
 
+def test_celeris_preserves_two_decimal_scores_and_requires_unit_mass(plugins):
+    model = plugins["celeris_11"]
+    request = bind(model, "score")
+    reply = sample(model, "score", request)
+    answer = reply["answers"][ID]
+    weights = [0.01, 0.01, 0.01, 0.02, 0.90, 0.03, 0.01, 0.01, 0.00]
+    answer.update(probabilities={str(i): w for i, w in enumerate(weights)}, score=3.97, confidence=0.89)
+    features = response_features(request, reply)
+    assert [features[f"p_{i}"] for i in range(9)] == weights
+    assert features["expected_direction"] == pytest.approx(-0.03)
+
+    # Dropping mass at level zero leaves the weighted sum unchanged.
+    answer["probabilities"]["0"] = 0.0
+    with pytest.raises(ValueError, match="sum to one"):
+        response_features(request, reply)
+
+
 @pytest.mark.parametrize("name", NAMES)
 def test_transport_with_a_fake_key(name, monkeypatch, plugins):
     model = plugins[name]
