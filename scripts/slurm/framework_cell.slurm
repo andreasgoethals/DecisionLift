@@ -14,4 +14,4 @@ export DECISIONLIFT_STAGING_ROOT="${DECISIONLIFT_DURABLE_ROOT:?}" DECISIONLIFT_C
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 source scripts/activate_conda.sh
 "${DECISIONLIFT_PYTHON:?}" -m decisionlift.platform.vsc.freeze
-exec "${DECISIONLIFT_PYTHON:?}" -m decisionlift "$@"
+"${DECISIONLIFT_PYTHON:?}" -m decisionlift "$@"

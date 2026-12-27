@@ -18,21 +18,33 @@ def identity():
     return dict(job_id=job, cluster=cluster, uid=getattr(os, "getuid", lambda: None)())
 
 
-def native_root():
+def _scratch_roots():
+    """Prefer node scratch. A bad symlink or inherited HOME must never become a cache."""
     current = identity()
     node = os.environ.get("VSC_SCRATCH_NODE")
     native = os.environ.get("VSC_SCRATCH_GPFS1" if current["cluster"] == "mindwell" else "VSC_SCRATCH_LUSTRE1")
-    value = node or native
-    if not value or not Path(value).is_absolute():
-        raise ValueError("The allocation has no explicit native scratch directory")
-    root = Path(value).resolve()
-    if node:
-        root.mkdir(parents=True, exist_ok=True)  # Some nodes supply an uncreated per-job prefix.
-    else:
-        root = root.resolve(strict=True)
-    if not root.is_dir():
-        raise ValueError("Native scratch is not a directory")
-    return root
+    protected = [Path(os.environ[key]).resolve() for key in
+                 ("HOME", "VSC_HOME", "VSC_DATA", "VSC_PROJECT_ROOT", "DECISIONLIFT_DURABLE_ROOT")
+                 if os.environ.get(key)]
+    for value in (node, native):
+        if not value or not Path(value).is_absolute():
+            continue
+        try:
+            root = Path(value).resolve()
+            if root.parent == root or any(root == path or path in root.parents for path in protected):
+                continue
+            if value == node:
+                root.mkdir(parents=True, exist_ok=True)  # Some nodes supply an uncreated per-job prefix.
+            if root.is_dir() and os.access(root, os.W_OK | os.X_OK):
+                yield root
+        except (OSError, RuntimeError):
+            continue
+
+
+def native_root():
+    for root in _scratch_roots():
+        return root
+    raise ValueError("The allocation has no explicit native scratch directory")
 
 
 def create():
@@ -46,7 +58,7 @@ def create():
 def cleanup(target):
     current = identity()
     target = Path(target).absolute()
-    if target.is_symlink() or target.parent != native_root() or not target.name.startswith("decisionlift-runtime-" + current["job_id"] + "-"):
+    if target.is_symlink() or target.parent not in _scratch_roots() or not target.name.startswith("decisionlift-runtime-" + current["job_id"] + "-"):
         raise ValueError("Runtime cleanup escaped this allocation's native scratch leaf")
     if not target.exists():
         return
@@ -56,6 +68,28 @@ def cleanup(target):
     if any(p.is_mount() for p in target.rglob("*") if p.is_dir() and not p.is_symlink()):
         raise ValueError("Runtime cache contains a mount; preserve it for review")
     shutil.rmtree(target)  # Only the verified temporary leaf; never follow links into other trees.
+
+
+def forward(env):
+    """Restore the verified per-job settings across a controller → host → model hop."""
+    leaf = Path(env["DECISIONLIFT_RUNTIME_CACHE"])
+    if not leaf.is_absolute() or not (leaf / MARKER).is_file():
+        raise ValueError("Missing private cache in the parent image")
+    private = (
+        "XDG_CACHE_HOME", "PIP_CACHE_DIR", "MPLCONFIGDIR", "CUDA_CACHE_PATH", "TRITON_HOME",
+        "TRITON_CACHE_DIR", "PYTORCH_KERNEL_CACHE_PATH", "TORCHINDUCTOR_CACHE_DIR",
+        "TORCH_EXTENSIONS_DIR", "HF_MODULES_CACHE", "HF_XET_CACHE", "HF_DATASETS_CACHE",
+    )
+    for key in private:
+        path = Path(env[key])
+        if not path.is_absolute() or not path.resolve().is_relative_to(leaf.resolve()):
+            raise ValueError(f"{key} escaped the private runtime cache")
+    for key in (*private, "DECISIONLIFT_RUNTIME_CACHE", "TORCH_HOME", "HF_HOME",
+                "HF_HUB_CACHE", "TABPFN_MODEL_CACHE_DIR"):
+        env["APPTAINERENV_" + key] = env[key]
+    if env.get("DECISIONLIFT_IMAGE_ENVS"):
+        env["APPTAINERENV_CONDA_ENVS_PATH"] = env["DECISIONLIFT_IMAGE_ENVS"]
+        env["APPTAINERENV_DECISIONLIFT_IMAGE_ENVS"] = env["DECISIONLIFT_IMAGE_ENVS"]
 
 
 def main():

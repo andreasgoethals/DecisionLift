@@ -1,6 +1,9 @@
 #!/bin/bash
 decisionlift_script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]//\\//}")" && pwd)"
 source "$decisionlift_script_dir/storage_environment.sh" || return 2 2>/dev/null || exit 2
+if [[ -n "${SLURM_JOB_ID:-}" ]] && ! declare -F decisionlift_route_caches >/dev/null; then
+    source "$decisionlift_script_dir/slurm/_runtime_cache.sh" || return 2
+fi
 # Invoked by activate_conda only after the CPU image is explicitly selected.
 decisionlift_activate_control() {
     local image="$1"

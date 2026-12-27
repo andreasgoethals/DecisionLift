@@ -17,6 +17,7 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 source scripts/activate_conda.sh
 if [[ "${1:-}" == --meaning-swap ]]; then
     shift
-    exec "${DECISIONLIFT_PYTHON:?}" -m decisionlift.evaluations.A.meaning_swap --export "$@"
+    "${DECISIONLIFT_PYTHON:?}" -m decisionlift.evaluations.A.meaning_swap --export "$@"
+else
+    "${DECISIONLIFT_PYTHON:?}" -m decisionlift.evaluations.A.robustness_export "$@"
 fi
-exec "${DECISIONLIFT_PYTHON:?}" -m decisionlift.evaluations.A.robustness_export "$@"

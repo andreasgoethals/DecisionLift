@@ -36,6 +36,12 @@ def child_environment():
             "SINGULARITY_BIND",
         }:
             result.pop(key)
+    if result.get("DECISIONLIFT_RUNTIME_CACHE"):
+        # Apptainer consumes APPTAINERENV_* at the first hop. A monitor starting
+        # a second sealed image through srun must supply the overrides again.
+        from decisionlift.platform.vsc.runtime_cache import forward
+
+        forward(result)
     return result
 
 

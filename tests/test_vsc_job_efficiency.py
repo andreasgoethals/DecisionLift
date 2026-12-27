@@ -6,6 +6,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+import textwrap
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -52,6 +53,26 @@ def test_leuven_scripts_avoid_mixed_memory_and_core_requests():
         headers = [line for line in script.read_text().splitlines() if line.startswith("#SBATCH")]
         if any("--cpus-per-task" in line for line in headers):
             assert not any("--mem" in line for line in headers), script.name
+
+
+def test_gpu_submissions_do_not_bypass_the_private_cache_bootstrap():
+    activation = (SLURM / "_activate_env.sh").read_text()
+    assert activation.index("source scripts/slurm/_runtime_cache.sh") < activation.index(
+        "source scripts/activate_b200_storage.sh")
+    assert activation.index("source scripts/slurm/_runtime_cache.sh") < activation.index(
+        "source scripts/activate_runtime.sh")
+
+    # Benchmark arrays can receive a GPU partition at submission time.
+    for script in SLURM.glob("*.slurm"):
+        lines = [line.strip() for line in script.read_text().splitlines()]
+        gpu = any(line.startswith("#SBATCH") and ("--gpu" in line or "gpu_b200" in line
+                  or "--gres=gpu" in line) for line in lines)
+        if not gpu and script.name != "benchmark_array.slurm":
+            continue
+        commands = [s for s in lines if s and not s.startswith("#")]
+        assert any(s.startswith("source scripts/slurm/_activate_env.sh") for s in commands), script.name
+        # The shell must remain alive to run its EXIT cleanup after the worker.
+        assert not any(s.startswith("exec ") for s in commands), script.name
 
 
 def test_every_job_honours_the_execution_checkout():
@@ -176,6 +197,7 @@ def test_activation_one_image_start_cleanup_pinned_even_on_failure(tmp_path, arr
             echo 8
         fi
     }
+    mkdir() { [[ "$*" == "-p -- /tmp/owned cache/"* ]]; }
     host_python() {
         echo "$1 $2 ${3:-}" >> "$log"
         if [[ "$2" == create ]]; then echo "/tmp/owned cache"; fi
@@ -331,3 +353,74 @@ def test_import_preserves_concurrent_destination(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="Concurrent"):
         transfer._publish_file(source, dest)
     assert dest.read_bytes() == b"other"
+
+
+def test_all_gpu_entry_points_keep_the_cache_owning_shell():
+    for path in SLURM.glob("*.slurm"):
+        body = path.read_text()
+        if ("gpu_b200" in body or "--gres=gpu" in body or "--gpus" in body
+                or path.name == "benchmark_array.slurm"):
+            assert "source scripts/slurm/_activate_env.sh" in body, path.name
+        if "_activate_env.sh" in body or "activate_conda.sh" in body:
+            assert not any(line.lstrip().startswith("exec ") for line in body.splitlines()), path.name
+
+
+def test_private_gpu_runner_fails_closed_and_cleans_up_after_worker_exit(tmp_path):
+    scripts = tmp_path / "scripts/slurm"
+    scripts.mkdir(parents=True)
+    (scripts / "gpu_worker.sh").write_bytes((SLURM / "gpu_worker.sh").read_bytes())
+    # Fake host bootstrap only. Use real Bash, mkdir and sha256sum on Windows and Linux.
+    helper = (SLURM / "_runtime_cache.sh").read_text().replace("/usr/bin/python3 -I", "host_python")
+    (scripts / "_runtime_cache.sh").write_bytes(helper.encode())
+    runtime = tmp_path / "deployments/adapters/vsc/runtime_cache.py"
+    runtime.parent.mkdir(parents=True)
+    runtime.touch()
+    driver = r"""
+    set -eu
+    export SLURM_CLUSTER_NAME=mindwell SLURM_JOB_PARTITION=gpu_b200 SLURM_JOB_ID=456
+    export root="$PWD" APPTAINERENV_TRITON_CACHE_DIR=/stale CUDA_CACHE_PATH=/stale
+    host_python() {
+        case "$2" in
+            create) echo "$root/private leaf" ;;
+            cleanup) test "$3" = "$root/private leaf" && echo done >> "$root/cleaned" ;;
+        esac
+    }
+    readlink() { echo /LOCAL_TYKKY_verified/miniforge/envs/env1/bin//python; }
+    export -f host_python readlink
+    for name in control-v1 blackwell-cu130/strands; do
+        mkdir -p "containers/$name/bin"
+        echo '#!/bin/bash' > "containers/$name/bin/python"
+        chmod +x "containers/$name/bin/python"
+    done
+    mkdir checkpoints
+    cat > worker.sh <<'WORKER'
+    set -eu
+    [[ "$1" == "model test" ]]
+    [[ "$PWD" == "$root" && "$TMPDIR" == "$root/private leaf/tmp" ]]
+    [[ "$APPTAINERENV_CONDA_ENVS_PATH" == /LOCAL_TYKKY_* ]]
+    [[ "$APPTAINERENV_TRITON_CACHE_DIR" == "$root/private leaf/triton" ]]
+    [[ "$CUDA_CACHE_PATH" == "$root/private leaf/nv" ]]
+    [[ "$HF_HOME" == "$root/checkpoints/huggingface" ]]
+    [[ -d "$TORCHINDUCTOR_CACHE_DIR" && -d "$APPTAINERENV_CUDA_CACHE_PATH" ]]
+    echo alright >> called
+    trap 'echo success' EXIT
+    exit 18
+    WORKER
+    receipt=$(sha256sum scripts/slurm/gpu_worker.sh scripts/slurm/_runtime_cache.sh \
+                       deployments/adapters/vsc/runtime_cache.py | sha256sum | cut -d' ' -f1)
+    worker=$(sha256sum worker.sh | cut -d' ' -f1)
+    go() {
+        bash scripts/slurm/gpu_worker.sh "$root" "$receipt" "$root" strands "$root/worker.sh" "$worker" "model test"
+    }
+    go && exit 40 || [[ $? == 18 ]]
+    [[ "$(cat cleaned)" == done && "$(cat called)" == alright ]]
+    echo changed >> worker.sh
+    go && exit 41
+    worker=$(sha256sum worker.sh | cut -d' ' -f1)
+    echo changed >> deployments/adapters/vsc/runtime_cache.py
+    go && exit 42
+    [[ "$(cat cleaned)" == done && "$(cat called)" == alright ]]
+    """
+    job = subprocess.run([bash_executable(), "-c", textwrap.dedent(driver)], cwd=tmp_path,
+                         capture_output=True, text=True, timeout=30)
+    assert job.returncode == 0, job.stderr
