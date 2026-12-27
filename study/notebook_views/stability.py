@@ -81,11 +81,10 @@ def meaning_figure(profile):
     names = profile.component.tolist()
     n_word = int(profile.wording_total.iloc[0])
     n_swap = int(profile.following_total.iloc[0])
-    fig, axes = plt.subplots(1, 3, sharey=True, figsize=style.SYNTH_FINGERPRINT_SIZE)
-    fig.suptitle("Does a stable answer follow a change in meaning?", x=.01, ha="left")
-    panels = [("wording", "Rewording", "Excess TV × 100"),
-              ("informative", "Distinguishable", "Requests (%)"),
-              ("following", "Follows reversal", "Conditional rate (%)")]
+    fig, axes = plt.subplots(1, 3, sharey=True, figsize=(style.PAPER_SPAN, max(1.7, .85 + .169 * len(names))))
+    panels = [("wording", "a   Same meaning", "Rewording · excess TV × 100"),
+              ("informative", "b   Testable reversals", "Informative requests (%)"),
+              ("following", "c   Follows new meaning", "Conditional score (%)")]
     for ax, (metric, title, xlabel), color in zip(axes, panels, style.A2_DIAGNOSTIC_COLORS, strict=True):
         ax.set_title(title, fontsize=8.5, loc="left", fontweight="semibold")
         for i, row in profile.reset_index(drop=True).iterrows():
@@ -110,7 +109,6 @@ def meaning_figure(profile):
         ax.tick_params(axis="both", labelsize=7, length=0)
         layout.light_grid(ax)
     _model_axis(axes[0], names)
-    fig.supxlabel("Filled dots show means with 95% intervals. Open dots use only the indicated datasets.", fontsize=8)
     caption = (
         f"Rewording changes are measured against unchanged replay for joint requests on {n_word} datasets. "
         f"The reversal test uses both request types on {n_swap} binary and regression datasets. "

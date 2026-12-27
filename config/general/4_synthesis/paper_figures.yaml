@@ -6,7 +6,7 @@
 # produce them yet. Read by study.paper_figures.
 schema: jevpfn.paper_figures.v1
 proposed: 19-11-2026
-revised: 26-12-2026
+revised: 27-12-2026
 figures:
 - id: fig1_headline_gain
   title: What decision models add - per-dataset gains and model ranks
@@ -15,32 +15,46 @@ figures:
   figures: [b1_gain_landscape, b1_model_ranks]
   note: The per-dataset effect is the headline view. Ranks add context about heterogeneity across extractors.
   placement: undecided
-  status: planned
+  status: available_when_results_exist
 - id: fig2_representation_ladder_and_compute
   title: Decision features against embedding, label-trained and native alternatives, and compute
   notebook: B/B_synthesis
   figures: [b_ladder_*, b_quality_vs_compute_fits]
   note: Compare gains and fitting time per 1,000 training rows. The model leaderboard reports extraction separately.
   placement: undecided
-  status: planned
+  status: available_when_results_exist
 - id: fig3_dataset_and_model_explanations
   title: When do decision features help - dataset moderators and decision models
   notebook: B/B6
   figures: [b6_headroom_and_properties, b6_model_diagnostics_vs_usefulness, b6_within_dataset]
   note: Exploratory associations use datasets or models as indicated. Their sampling units differ.
   placement: undecided
-  status: planned
+  status: available_when_results_exist
 - id: fig4_fields_and_prediction_in_advance
   title: Which text columns matter, and where should we spend calls?
   notebook: B/B6
-  figures: [b6_text_column_refits, b6_transfer, b6_replay_joint]
+  figures: [b6_text_column_refits, b6_row_cohorts, b6_transfer, b6_replay_joint, b6_budget_by_task]
   note: Refits measure the loss from omitting a field. Held-out datasets test whether forecasts improve field choices and row selection at the same request budget.
   placement: undecided
-  status: planned
+  status: available_when_results_exist
+- id: fig_matched_additions
+  title: How much do decision probabilities add at each starting point?
+  notebook: general/5_framework_results
+  figures: [matched_additions, answers_beyond_embeddings]
+  note: Keep raw AUC and R² separate and include the distribution of changes across tasks.
+  placement: undecided
+  status: available_when_results_exist
+- id: fig_extraction_cost
+  title: How does the gain compare with the cost of obtaining the features?
+  notebook: general/5_framework_results
+  figures: [leaderboard, extraction_frontier]
+  note: Compare extraction time on the same GPU. The frontier uses point estimates.
+  placement: undecided
+  status: available_when_results_exist
 - id: fig_label_budgets
   title: How the benefit changes with labelled training data
   notebook: B/B5
-  figures: [b5_main_curve, b5_label_requirements]
+  figures: [b5_paired_advantage, b5_main_curve, b5_label_requirements]
   note: Keep the common 18-dataset curve separate from the seven larger datasets. Show missed targets.
   placement: undecided
   status: available_when_results_exist
@@ -52,7 +66,7 @@ figures:
   placement: undecided
   status: available_when_results_exist
 - id: fig_primary_contrasts
-  title: Paired utility against no text, frozen E5-small and supervised TAR
+  title: Paired gains against structured inputs, frozen E5-small and fine-tuned E5-small
   notebook: general/4_synthesis
   figures: [confirmatory_family]
   placement: undecided
@@ -86,7 +100,7 @@ figures:
 - id: fig_direct_and_robust
   title: Direct discrimination by task type and behaviour under controlled changes
   notebook: general/5_framework_results
-  figures: [behaviour_profile, behaviour_profile_2]
+  figures: [behaviour_profile, behaviour_profile_2, behaviour_profile_3]
   note: Equal-dataset means and between-dataset intervals. The paper can pair these with the direct task map in the supplement.
   placement: undecided
   status: available_when_results_exist

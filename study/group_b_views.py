@@ -615,16 +615,24 @@ def curve_predictors(receipt):
 
 
 def size_curves(head: pd.DataFrame, *, roster, curves, representations, outcome="raw_gain",
-                by_family=True, predictors=None):
+                by_family=True, predictors=None, cfg=None):
     """B5 curves per task family: pooled gain over datasets per size (equal weights when draw
     variances are unavailable or zero, otherwise DerSimonian–Laird), for each
     predictor and for the mean over predictors (``model_id = "all"``: per dataset and draw the
     mean over the paper predictors, so its draw variance is that of the average). Each curve
     keeps one fixed dataset cohort (`data_efficiency.cohort_gains`). ``by_family=False`` pools
     every dataset of a curve (``task_family = "all"``); only the headroom share allows it."""
+    return curves_from_draws(size_draw_gains(head, roster=roster), curves=curves, representations=representations,
+                             outcome=outcome, by_family=by_family, predictors=predictors, cfg=cfg)
+
+
+def curves_from_draws(per_draw, *, curves, representations, outcome="raw_gain",
+                      by_family=True, predictors=None, cfg=None):
+    """Reuse the matched draws when rendering several views of the same B5 export."""
     from decisionlift.evaluations.common import data_efficiency
 
-    per_draw = size_draw_gains(head, roster=roster)
+    if per_draw.empty:
+        return pd.DataFrame()
     per_draw = per_draw[per_draw.representation.isin(representations)]
     if per_draw.empty:
         return pd.DataFrame()
@@ -638,7 +646,7 @@ def size_curves(head: pd.DataFrame, *, roster, curves, representations, outcome=
                 .groupby(["dataset_id", "task_type", "representation", "training_size", "draw"], as_index=False)
                 [["raw_gain", "headroom_share", "baseline", "complete_share"]].mean().assign(model_id="all"))
     averaged.loc[~averaged.complete_share.astype(bool), "headroom_share"] = np.nan
-    sizes = data_efficiency.over_draws(pd.concat([per_draw, averaged], ignore_index=True))
+    sizes = data_efficiency.over_draws(pd.concat([per_draw, averaged], ignore_index=True), cfg=cfg)
     cohorts = data_efficiency.cohort_gains(sizes, curves)
     if not by_family:
         if outcome == "raw_gain":
@@ -656,9 +664,16 @@ def size_slopes(head: pd.DataFrame, *, roster, representations, max_size=2048, o
                 predictors=None):
     """Per dataset x arm: median predictor slope of the gain per doubling of
     labelled rows over the main sizes (<= `max_size`), with the predictor range of slopes."""
+    return slopes_from_draws(size_draw_gains(head, roster=roster), representations=representations, max_size=max_size,
+                             outcome=outcome, cfg=cfg, predictors=predictors)
+
+
+def slopes_from_draws(per_draw, *, representations, max_size=2048, outcome="raw_gain", cfg=None, predictors=None):
+    """Fit slopes using the same matched score reductions as the B5 curves."""
     from decisionlift.evaluations.common import data_efficiency
 
-    per_draw = size_draw_gains(head, roster=roster)
+    if per_draw.empty:
+        return pd.DataFrame()
     per_draw = per_draw[per_draw.representation.isin(representations) & per_draw.training_size.le(max_size)]
     if per_draw.empty:
         return pd.DataFrame()

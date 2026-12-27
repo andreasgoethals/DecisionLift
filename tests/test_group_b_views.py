@@ -280,8 +280,8 @@ def test_b5_curves_pool_per_task_family_with_fixed_cohorts():
     extended = curves[curves.curve.eq("extended") & curves.model_id.eq("all")]
     assert extended.groupby("task_family").datasets.max().to_dict() == {"classification": 4, "regression": 3}
     assert (main.ci_low <= main.pooled).all() and (main.pooled <= main.ci_high).all()
-    _check(figures.size_curves(curves, name="a", what="Test"))
-    _check(figures.size_curves(curves, name="b", what="Test", curve="extended"))
+    _check(figures.size_curves(curves, name="a", what="Test"), width=style.PAPER_SPAN)
+    _check(figures.size_curves(curves, name="b", what="Test", curve="extended"), width=style.PAPER_SPAN)
     _check(figures.size_curves_by_predictor(curves, name="c", what="Test", family="regression"))
     slopes = views.size_slopes(head, roster=ROSTER, representations=figures.SIZE_ARMS)
     assert slopes.dataset_id.nunique() == 18
@@ -338,7 +338,7 @@ def test_glance_adds_the_normalized_scope_when_fold_tables_exist(exports):
     assert normalized.estimate.between(0, 1).all()
     fig, name, caption = study_at_a_glance(table)
     assert name == "study_at_a_glance" and len(fig.axes) == 2 and "ROC AUC" in caption
-    assert [a.get_xlabel() for a in fig.axes] == ["Change in AUC", "Change in R²"]
+    assert [a.get_title(loc="left").split("·")[-1].strip() for a in fig.axes] == ["Change in AUC", "Change in R²"]
     assert NO_TEXT not in [t.get_text() for t in fig.axes[0].get_yticklabels()]
     plt.close(fig)
 

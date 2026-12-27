@@ -6,7 +6,9 @@ returns a printable text summary; `--site` adds the static results page (`report
 A view whose data are not yet measured is named in the text and omitted from the figures,
 never drawn as an empty panel. There is no composite score.
 
+    matched_additions  mean raw gains over three starting representations
     leaderboard        paired gain intervals and measured extraction costs
+    extraction_frontier  efficient models on one measured GPU type
     behaviour_profile  direct discrimination, then robustness and calibration
     predictor_matrix   gain for each model and predictor
     within_task_links     behaviour and incremental gain within the same task
@@ -76,7 +78,7 @@ def leaderboard_figure(board: pd.DataFrame, names: dict, status: str, *, level=.
     additional = after_tuning is not None and not after_tuning.empty
     widths = [2.1] + ([1.22] if additional else []) + ([1.14] if show_cost else [])
     fig, grid = plt.subplots(1, len(widths), width_ratios=widths, sharey=True, squeeze=False,
-                             figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.0 + .22 * len(part))))
+                             figsize=(style.PAPER_SPAN, min(style.MAX_HEIGHT, .85 + .186 * len(part))))
     ax = grid[0, 0]
     y = np.arange(len(part))
     for panel in grid[0]:
@@ -97,8 +99,8 @@ def leaderboard_figure(board: pd.DataFrame, names: dict, status: str, *, level=.
     ax.locator_params(axis="x", nbins=4)
     for i, value in enumerate(part.utility):
         ax.text(.99, i, f"{value:.1%}", va="center", ha="right", fontsize=7, transform=ax.get_yaxis_transform())
-    caption = (f"Each dot shows the average share of the gap to a perfect score closed by adding decision features. "
-               f"Predictors are averaged within each eligible dataset. Datasets have equal weight. "
+    caption = (f"B1 dots show the share of the remaining gap closed by adding decision features. "
+               f"Predictors are averaged within datasets and datasets receive equal weight. "
                f"Lines give {level:.0%} dataset bootstrap intervals.")
     if additional:
         extra = grid[0, 1]
@@ -279,6 +281,17 @@ def matrix_figure(matrix: pd.DataFrame, names: dict, strong: list[str]):
 _PREDICTION_COLUMNS = {"dataset", "predictor", "metric", "evaluation", "status", "arm", "component", "variant", "value"}
 
 
+def verified_reference(sources: dict, models: pd.DataFrame) -> dict:
+    """Use a fixed study roster only if each measured component has its pinned revision."""
+    refs = (sources.get("answer_reporting") or {}).get("reference", {})
+    if not refs or not {"kind", "component", "revision"} <= set(models):
+        return {}
+    panel = models.loc[models.kind.eq("decision") & models.component.isin(refs)]
+    if len(panel) != len(refs) or panel.component.duplicated().any() or panel.revision.isna().any():
+        return {}
+    return refs if panel.set_index("component").revision.to_dict() == refs else {}
+
+
 def _matched_panels(scores: pd.DataFrame, sources: dict, models: pd.DataFrame):
     """Describe the benefit of adding both sets of answers to three fixed baselines.
 
@@ -286,13 +299,10 @@ def _matched_panels(scores: pd.DataFrame, sources: dict, models: pd.DataFrame):
     comparison. Release only complete predictor-by-dataset panels. Preserve raw
     task units and the exact matched arms in the public download.
     """
-    refs = (sources.get("answer_reporting") or {}).get("reference", {})
+    refs = verified_reference(sources, models)
     predictors = sources["headline"].get("strong_predictors", [])
     tasks = [d["id"] for d in sources["datasets"]]
     if not refs or not predictors or not tasks or scores.empty:
-        return
-    revisions = models[models.kind.eq("decision")].set_index("component").revision.to_dict()
-    if any(revisions.get(c) != rev for c, rev in refs.items()):
         return
     design = [
         ("B1", "non_text", None, None, "non_text_plus_both", None),
@@ -333,6 +343,8 @@ def complement_cells(scores: pd.DataFrame, sources: dict, models: pd.DataFrame) 
         panel["models"] = len(values.columns)
         panel["median_score"] = values.median(axis=1)
         panel["change"] = panel.median_score - panel.baseline
+        panel["mean_score"] = values.mean(axis=1)
+        panel["mean_change"] = panel.mean_score - panel.baseline
         rows.extend(panel.reset_index().to_dict("records"))
     return rows
 
@@ -411,35 +423,126 @@ def within_task_links(summaries: dict) -> pd.DataFrame:
     return pd.concat(records).reset_index().rename(columns={"measure": "axis"})[columns]
 
 
-def within_task_figure(links: pd.DataFrame):
+def within_task_figure(links: pd.DataFrame, changes: pd.DataFrame | None = None):
     import matplotlib.pyplot as plt
 
-    cols = ["B1", "B2", "B3"]
-    grouped = links.groupby(["axis", "dataset"])[cols].mean().groupby("axis")
-    means, counts = grouped.mean(), grouped.size()
-    axes = [k for k in _DIAGNOSTICS if k in means.index]
-    values = means.loc[axes].to_numpy()
-    fig, ax = plt.subplots(figsize=(style.WIDTH_FULL, 1.05 + .32 * len(axes)))
-    image = ax.imshow(values, cmap=style.EFFECT_CMAP, vmin=-1, vmax=1, aspect="auto")
-    ax.grid(False)
-    ax.set_yticks(range(len(axes)), [f"{_DIAGNOSTICS[k]}  ({counts[k]})" for k in axes])
-    ax.set_xticks(range(3), ["B1   Structured", "B2   + frozen E5", "B3   + fine-tuned E5"])
-    ax.xaxis.tick_top()
-    ax.tick_params(length=0, pad=5)
-    for (i, j), value in np.ndenumerate(values):
-        r, g, b = image.cmap(image.norm(value))[:3]
-        ink = style.BACKGROUND_COLOR if .299*r + .587*g + .114*b < .50 else style.TEXT_COLOR
-        ax.text(j, i, f"{value:+.2f}", ha="center", va="center", color=ink, fontsize=8)
-    ax.set_title("Does behaviour track which model adds more on the same task?", pad=12)
+    cols = list(_BASELINES)
+    by_task = links.groupby(["axis", "dataset"], as_index=False)[cols].mean()
+    axes = [k for k in _DIAGNOSTICS if k in set(by_task.axis)]
+    panels = {"All tasks": by_task}
+    if changes is not None and not changes.empty:
+        for family in style.TASK_FAMILIES:
+            tasks = changes.loc[changes.family == family, "dataset"]
+            selected = by_task[by_task.dataset.isin(tasks)]
+            if not selected.empty:
+                panels[family.title()] = selected
+    n = len(panels)
+    fig, grid = plt.subplots(1, n, figsize=(style.PAPER_SPAN if n > 1 else style.PAPER_COLUMN,
+                                          .57 + .225 * len(axes)), squeeze=False, layout="none")
+    fig.subplots_adjust(left=.245 if n > 1 else .50, bottom=.025, top=1 - .52 / fig.get_figheight(),
+                        right=.997, wspace=.08)
+    for j, (name, data) in enumerate(panels.items()):
+        ax = grid[0, j]
+        groups = data.groupby("axis")
+        means = groups[cols].mean().reindex(axes).to_numpy()
+        counts = groups.size().reindex(axes, fill_value=0)
+        ax.set_facecolor(style.FAINT_COLOR)
+        image = ax.imshow(means, cmap=style.EFFECT_CMAP, vmin=-1, vmax=1, aspect="auto")
+        ax.grid(False)
+        ax.spines[:].set_visible(False)
+        ax.set_yticks(range(len(axes)), [_DIAGNOSTICS[k] for k in axes] if j == 0 else [])
+        ax.set_xlim(-.52, 3.28)
+        ax.set_xticks([0, 1, 2, 2.91], [*cols, "n"])
+        ax.xaxis.tick_top()
+        ax.tick_params(length=0, pad=3, labelsize=7)
+        ax.set_title(name, pad=4, color=style.PAPER_INK, weight="bold", fontsize=8)
+        for i, count in enumerate(counts):
+            ax.text(2.91, i, str(count) if count else "–", color=style.PREDICTOR_INK,
+                    ha="center", va="center", fontsize=7)
+            for k, value in enumerate(means[i]):
+                if not np.isfinite(value):
+                    ax.text(k, i, "–", ha="center", va="center", color=style.PAPER_RULE, fontsize=7)
+                    continue
+                r, g, b = image.cmap(image.norm(value))[:3]
+                ink = style.BACKGROUND_COLOR if .299*r + .587*g + .114*b < .50 else style.TEXT_COLOR
+                ax.text(k, i, f"{value:+.2f}", ha="center", va="center", color=ink, fontsize=7)
     return fig, "within_task_links", (
-        "Each column names the inputs already available before adding the answers. B1 includes "
-        "structured values and text-presence indicators. B2 and B3 add the indicated embedding to B1. "
-        "Within each dataset and predictor, we correlate model ranks on each diagnostic and on the "
-        "added AUC or R². Cells show the mean Spearman correlation, averaging predictors first and "
-        "then datasets. Parentheses count datasets with complete model measurements and defined ranks. "
-        "Green indicates a positive association. A negative value for error or sensitivity means that "
-        "lower values tend to accompany larger gains. These descriptive comparisons do not validate "
-        "a selection rule.")
+        "Spearman correlation across decision models between each diagnostic and the gain in AUC or R² "
+        "over structured inputs (B1), the same inputs with frozen E5 (B2) or with fine-tuned E5 (B3). "
+        "We average within-task correlations over predictors, then over datasets. The count n includes "
+        "only datasets with complete diagnostics and defined correlations. Dashes mark missing or "
+        "inapplicable cells. Green denotes a positive correlation. Error and sensitivity retain their "
+        "original signs.")
+
+
+_BASELINES = {"B1": "Structured", "B2": "+ Frozen E5", "B3": "+ Tuned E5"}
+
+
+def matched_changes(summaries: dict) -> pd.DataFrame:
+    """One row per dataset and starting point, with both reductions over the same roster."""
+    scores = summaries.get("per_dataset")
+    if scores is None or not _PREDICTION_COLUMNS.issubset(scores):
+        return pd.DataFrame()
+    ok = scores[scores.status.eq("ok") & scores.metric.isin(("roc_auc", "roc_auc_ovr_macro", "r2"))]
+    cells = pd.DataFrame(complement_cells(ok, summaries["_sources"], summaries["models"]))
+    if cells.empty or set(cells.evaluation) != set(_BASELINES):
+        return pd.DataFrame()
+    if not cells.groupby("dataset").metric.nunique().eq(1).all():
+        return pd.DataFrame()
+    quantities = ["baseline", "median_score", "change", "mean_score", "mean_change"]
+    by_dataset = cells.groupby(["evaluation", "dataset", "metric"])[quantities].mean().reset_index()
+    return by_dataset.assign(family=np.where(by_dataset.metric.eq("r2"), "regression", "classification"))
+
+
+def gain_overview(changes: pd.DataFrame) -> pd.DataFrame:
+    """Use raw units within each task family. Datasets have equal weight."""
+    if changes.empty:
+        return pd.DataFrame()
+    return changes.groupby(["family", "evaluation"], as_index=False).agg(
+        datasets=("dataset", "nunique"), before=("baseline", "mean"),
+        after=("median_score", "mean"), delta=("change", "mean"),
+        delta_using_mean=("mean_change", "mean"))
+
+
+def gain_overview_figure(changes: pd.DataFrame):
+    """Three matched additions, with dataset dispersion at single-column width."""
+    import matplotlib.pyplot as plt
+    from matplotlib.ticker import MaxNLocator
+
+    families = [f for f in style.TASK_FAMILIES if f in set(changes.family)]
+    fig = plt.figure(figsize=(style.PAPER_COLUMN, 1.24 * len(families)), layout="none")
+    for pos, family in enumerate(families):
+        block = changes[changes.family == family]
+        unit = "AUC" if family == "classification" else "R²"
+        y = 1 - (pos + 1) / len(families)
+        ax = fig.add_axes([.337, y + .217 / len(families), .462, .545 / len(families)])
+        fig.text(.017, y + .86 / len(families), f"{family.title()}   ·   Δ{unit}",
+                 fontsize=8, weight="bold", color=style.PAPER_INK)
+        fig.text(.99, y + .86 / len(families), "Mean", ha="right", fontsize=7, color=style.PAPER_INK)
+        ax.grid(False)
+        ax.spines[:].set_visible(False)
+        ax.axvline(0, lw=.8, color=style.PAPER_RULE)
+        for i, (phase, label) in enumerate(_BASELINES.items()):
+            # A deterministic vertical offset separates overlapping dataset marks.
+            vals = block[block.evaluation == phase].sort_values("dataset").change.to_numpy()
+            offsets = .061 * (np.arange(len(vals)) % 7 - 3) if len(vals) > 1 else np.zeros(1)
+            ax.scatter(vals, i + offsets, color=style.PAPER_DOT, alpha=.72, lw=0, s=12, zorder=2)
+            ax.scatter(vals.mean(), i, color=style.PAPER_ACCENT, marker="D", s=28,
+                       edgecolor=style.BACKGROUND_COLOR, lw=.65, zorder=3)
+            for x, word, align in [(-.695, f"{phase}  {label}", "left"), (1.42, f"{vals.mean():+.4f}", "right")]:
+                ax.text(x, i, word, fontsize=7, va="center", ha=align, color=style.PAPER_INK,
+                        transform=ax.get_yaxis_transform())
+        ax.set_ylim(len(_BASELINES) - .52, -.48)
+        ax.set_yticks([])
+        ax.margins(x=.08)
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=3, steps=[1, 2, 2.5, 5, 10]))
+        ax.tick_params(axis="x", length=2, pad=2, labelsize=7)
+    return fig, "matched_additions", (
+        "Change after adding joint and per-field decision probabilities to the same tabular predictor. "
+        "B1 uses structured inputs and text availability. B2 and B3 also include frozen or fine-tuned "
+        "E5-small, respectively. Dots show datasets. We take the median change across the fixed model "
+        "roster for each predictor, then average predictors. Diamonds and labels give the mean across "
+        "datasets. Zero marks no change. AUC and R² use separate scales.")
 
 
 def matched_text_gains(summaries: dict) -> pd.DataFrame:
@@ -519,6 +622,52 @@ def pareto(points: pd.DataFrame, x: str, y: str) -> pd.Series:
         dominated = ((points[x] <= row[x]) & (points[y] >= row[y]) & ((points[x] < row[x]) | (points[y] > row[y]))).any()
         keep.append(not dominated)
     return pd.Series(keep, index=points.index)
+
+
+def efficiency_figure(board: pd.DataFrame, names: dict, metric: str):
+    """Only compare measured, like-for-like GPU time and complete B1 scores."""
+    import matplotlib.pyplot as plt
+    from matplotlib.ticker import PercentFormatter
+
+    if metric != "gpu_seconds_per_1000_requests" or not {metric, "hardware", "utility"} <= set(board):
+        return None
+    part = board.dropna(subset=[metric, "utility"]).copy()
+    part[metric] = pd.to_numeric(part[metric], errors="coerce")
+    part = part.loc[np.isfinite(part[metric]) & part[metric].gt(0) & np.isfinite(part.utility)]
+    systems = part.hardware.fillna("").str.strip().str.upper().unique()
+    if len(part) < 2 or len(systems) != 1 or not systems[0]:
+        return None
+    best = part[pareto(part, metric, "utility")].sort_values([metric, "component"])
+    # The frontier is a sequence of observed points. The steps show the best
+    # observed score at that budget, without interpolating between models.
+    fig, (ax, table) = plt.subplots(1, 2, layout="none", width_ratios=(1.34, 1),
+                                    figsize=(style.PAPER_SPAN, max(2.16, .66 + .206 * len(best))))
+    fig.subplots_adjust(left=.085, bottom=.435 / fig.get_figheight(), top=.94, right=.985, wspace=.105)
+    ink, colour = style.PAPER_INK, style.PAPER_ACCENT
+    ax.step(best[metric], best.utility, where="post", color=colour, lw=1.15, zorder=1)
+    ax.scatter(part[metric], part.utility, lw=.5, edgecolors=style.BACKGROUND_COLOR, color=style.PAPER_DOT, s=22)
+    ax.scatter(best[metric], best.utility, lw=.65, edgecolors=style.BACKGROUND_COLOR, color=colour,
+               marker="D", s=32, zorder=3)
+    ax.set_ylabel("B1 gap closed", fontsize=8)
+    ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.set_xlabel(f"Allocated {systems[0]} seconds per 1,000 requests", fontsize=8)
+    ax.tick_params(labelsize=7)
+    ax.margins(x=.065, y=.09)
+    table.set_axis_off()
+    for x, name, align in [(0, "Efficient models", "left"), (.75, "Seconds", "right"), (1, "B1", "right")]:
+        table.text(x, 1, name, ha=align, va="top", fontsize=7.5, color=ink, weight="bold", transform=table.transAxes)
+    for i, (_, row) in enumerate(best.iterrows()):
+        y = 1 - (i + 1.28) / (len(best) + .8)
+        table.scatter(.016, y, marker="D", s=13, lw=0, color=colour, transform=table.transAxes)
+        for x, value, align in [(.062, fill(_label(row.component, names), width=20, max_lines=1,
+                                           placeholder="…"), "left"),
+                                (.75, f"{row[metric]:.1f}", "right"), (1, f"{row.utility:.1%}", "right")]:
+            table.text(x, y, value, ha=align, va="center", color=ink, fontsize=7.5, transform=table.transAxes)
+    return fig, "extraction_frontier", (
+        f"Share of the gap to a perfect score closed over structured inputs (B1) versus allocated {systems[0]} "
+        "time per 1,000 distinct requests. A row can generate several requests. A diamond marks a model "
+        "for which no other model is both at least as accurate and at least as fast with a strict advantage "
+        "in one measure. Steps connect point estimates in order of time. Timings exclude predictor training.")
 
 
 def matched_associations(summaries: dict) -> pd.DataFrame:
@@ -607,8 +756,15 @@ def figures(summaries: dict, section=None):
     metric = cost_metric(summaries)
     inline_cost = have["utility"] and have["cost"] and metric in board and board[metric].notna().any()
     if section in (None, "gain") and have["utility"]:
+        changes = matched_changes(summaries)
+        if not changes.empty:
+            yield gain_overview_figure(changes)
         yield leaderboard_figure(board, names, status, level=levels.get("utility", .95),
                                  metric=metric if inline_cost else None, after_tuning=gain_after_tuning(summaries))
+        if inline_cost:
+            frontier = efficiency_figure(board, names, metric)
+            if frontier is not None:
+                yield frontier
     if section in (None, "gain") and have["matrix"]:
         yield matrix_figure(summaries["predictor_matrix"], names, summaries["_sources"]["headline"]["strong_predictors"])
     if section in (None, "gain"):
@@ -619,7 +775,7 @@ def figures(summaries: dict, section=None):
         associations = matched_associations(summaries)
         links = within_task_links(summaries)
         if not links.empty:
-            yield within_task_figure(links)
+            yield within_task_figure(links, matched_changes(summaries))
         elif not associations.empty:
             # Partial releases can support averages before full within-task panels exist.
             yield association_figure(associations)

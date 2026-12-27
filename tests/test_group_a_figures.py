@@ -54,10 +54,11 @@ def a1_values():
 
 def _check(figures, names):
     assert [n for _, n, _ in figures] == names
-    for fig, _, caption in figures:
+    for fig, name, caption in figures:
         fig.canvas.draw()
         width, height = fig.get_size_inches()
-        assert width == style.WIDTH_FULL and height <= style.MAX_HEIGHT + 1e-9
+        expected = style.PAPER_SPAN if name == "wording_and_meaning" else style.WIDTH_FULL
+        assert width == expected and height <= style.MAX_HEIGHT + 1e-9
         assert caption and "significant" not in caption.lower()
         plt.close(fig)
 

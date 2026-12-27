@@ -20,6 +20,14 @@ import matplotlib as mpl
 # legible on paper. So the point sizes in `_RC` are the point sizes ON THE PRINTED PAGE.
 # ---------------------------------------------------------------------------
 
+# Keep the explanatory plates at their original A4 size. The short results
+# figures have final widths for one column and two columns of the paper.
+PAPER_COLUMN = 3.25
+PAPER_SPAN = 6.75
+PAPER_INK = "#142D48"
+PAPER_ACCENT = "#007468"
+PAPER_RULE = "#8498AB"
+PAPER_DOT = "#6486A5"
 WIDTH_FULL = 6.30  # 160 mm — the full A4 text width
 WIDTH_HALF = 3.05  # two side by side, with a ~5 mm gutter
 WIDTH_THIRD = 1.95  # three side by side. Label sparingly at this width.

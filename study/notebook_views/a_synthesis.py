@@ -31,6 +31,8 @@ HEADS = {
     "wording_excess": "Wording\nchange ↓",
     "field_order_excess": "Field order\nchange ↓",
     "option_order_excess": "Option order\nchange ↓",
+    "informative": "Reversal\ntestable",
+    "following": "Follows\nmeaning",
     "encoder_spearman": "Distance\nρ",
 }
 COMPARISONS = {
@@ -51,22 +53,31 @@ def model_order(measures: pd.DataFrame) -> list[str]:
     return list(measures.sort_values("quality_percentile", ascending=False, kind="stable").provider)
 
 
-def model_fingerprint(measures: pd.DataFrame):
+def model_fingerprint(measures: pd.DataFrame, *, reversal: pd.DataFrame | None = None):
     """Values in native units, lightly shaded by within-column rank where direction is defined."""
     if measures.empty or measures.quality_percentile.isna().all():
         return
     order = model_order(measures)
     table = measures.set_index("provider").reindex(order)
-    keys = [k for k in HEADS if k in table and table[k].notna().any()]
+    # Reversal has its own denominator. It cannot change the row order or
+    # stand in for the independent rank-based analyses below.
+    has_reversal = reversal is not None and not reversal.empty
+    if has_reversal:
+        tests = reversal.set_index("component", verify_integrity=True)
+        if set(order) != set(tests.index):
+            raise ValueError("Answer and reversal profiles have different model rosters")
+        table = table.join(tests[["informative", "following", "following_n", "following_total"]])
+    keys = [k for k in HEADS if k in table and (table[k].notna().any() or k == "following")]
     if not keys:
         return
     cmap = plt.get_cmap(style.SYNTH_STANDING_CMAP)
-    fig, ax = plt.subplots(figsize=style.SYNTH_FINGERPRINT_SIZE)
+    fig, ax = plt.subplots(figsize=(style.PAPER_SPAN, .89 + .167 * len(order)))
     groups = []
     for j, key in enumerate(keys):
         # Ties get the same shade. Keep descriptive quantities and missing values separate.
         values = table[key]
-        direction = synth.MEASURE_DIRECTION[key]
+        is_reversal = key in ("informative", "following")
+        direction = 0 if is_reversal else synth.MEASURE_DIRECTION[key]
         rank = values.rank(ascending=direction > 0, method="average")
         n = values.count()
         for i, provider in enumerate(order):
@@ -77,8 +88,15 @@ def model_fingerprint(measures: pd.DataFrame):
             ax.add_patch(Rectangle((j - .5, i - .5), 1, 1, facecolor=shade,
                                    edgecolor=style.BACKGROUND_COLOR, linewidth=.75))
             text = f"{value:.3f}" if np.isfinite(value) else "—"
-            ax.text(j, i, text, ha="center", va="center", fontsize=8)
-        phase = synth.MEASURE_BLOCK[key][:2]
+            ink = style.PAPER_INK
+            if is_reversal:
+                if key == "following" and table.at[provider, "following_n"] < table.at[provider, "following_total"]:
+                    text = f'{int(table.at[provider, "following_n"])}/{int(table.at[provider, "following_total"])}'
+                    ink = style.COVERAGE_INK
+                elif np.isfinite(value):
+                    text = f"{value:.1%}"
+            ax.text(j, i, text, ha="center", va="center", fontsize=7.5, color=ink)
+        phase = "A2" if is_reversal else synth.MEASURE_BLOCK[key][:2]
         if not groups or groups[-1][0] != phase:
             groups.append((phase, j))
     ax.set_xlim(-.5, len(keys) - .5)
@@ -88,7 +106,7 @@ def model_fingerprint(measures: pd.DataFrame):
     ax.xaxis.tick_top()
     ax.tick_params(length=0, pad=3)
     ax.spines[:].set_visible(False)
-    labels = {"A1": "A1   ·   Outcomes", "A2": "A2   ·   Presentation", "A3": "A3"}
+    labels = {"A1": "A1   ·   Outcomes", "A2": "A2   ·   Presentation and meaning" if has_reversal else "A2   ·   Presentation", "A3": "A3"}
     for i, (phase, start) in enumerate(groups):
         end = groups[i + 1][1] if i + 1 < len(groups) else len(keys)
         if start:
@@ -102,10 +120,12 @@ def model_fingerprint(measures: pd.DataFrame):
         Patch(facecolor=cmap(.22), label="Worse position in column"),
         Patch(facecolor=style.ROW_BAND, label="Descriptive only"),
     ], loc="outside lower center", ncol=3, fontsize=7.5)
+    note = (" Reversal columns give the mean testable share and the conditional meaning score across "
+            "eligible datasets. Counts replace partial scores and report coverage." if has_reversal else "")
     yield fig, "model_fingerprint", (
         "Rows follow the mean within-dataset percentile for A1 discrimination. A1 columns report median "
         "classification AUC, regression rank correlation and classification calibration error. A2 shows "
-        "mean total variation above unchanged repeats for joint requests. A3 compares the ranking of text "
+        f"mean total variation above unchanged repeats for joint requests.{note} A3 compares the ranking of text "
         "distances from individual fields with those from frozen encoders. Arrows mark the preferred direction. "
         "Shading compares positions within a column. Values retain their original units."
     )

@@ -941,6 +941,43 @@ def budget_outcomes(summary, *, name):
         "Counts exclude incomplete series, listed separately in the accompanying table.")
 
 
+def matched_advantage(data):
+    """Show the paired, equal-dataset-weight difference at each common label budget."""
+    if data.empty:
+        return
+    families = [f for f in style.TASK_FAMILIES if f in set(data.task_family)]
+    fig, grid = plt.subplots(1, len(families), squeeze=False, figsize=(style.PAPER_SPAN, 2.22))
+    for j, family in enumerate(families):
+        ax = grid[0, j]
+        part = data[data.task_family.eq(family)]
+        x = sorted(part.training_size.unique())
+        ax.axhline(0, color=style.PAPER_RULE, lw=.9)
+        for arm in SIZE_ARMS[1:]:
+            scores = part[part.control.eq(arm)].pivot(index="dataset_id", columns="training_size", values="advantage")
+            if list(scores.columns) != x or len(scores) != part.dataset_id.nunique() or not np.isfinite(scores).all(axis=None):
+                raise ValueError("The paired label grid must cover the same datasets at each size")
+            # Whiskers describe heterogeneity, not repeated sampling of rows.
+            where = np.log2(x) + (-.065 if arm == SIZE_ARMS[1] else .065)
+            q1, q3 = scores.quantile(.25), scores.quantile(.75)
+            ax.vlines(where, q1, q3, color=color_of(arm), alpha=.55, lw=1.6)
+            ax.plot(where, scores.mean(), ls=line_of(arm), color=color_of(arm), marker=marker_of(arm),
+                    markersize=4, lw=1.3, markeredgecolor=style.BACKGROUND_COLOR, markeredgewidth=.4)
+        _family_title(ax, family, part.dataset_id.nunique(), letter=LETTERS[j])
+        _size_ticks(ax, x)
+        ax.tick_params(length=0, labelsize=7)
+        ax.set_xlabel("Labelled training rows", fontsize=7.5)
+        ax.set_ylabel("Answers − alternative", fontsize=7.5)
+        layout.light_grid(ax, axis="y")
+    _size_legend(fig, SIZE_ARMS[1:])
+    yield fig, "b5_paired_advantage", (
+        "Score with decision probabilities minus the score with each alternative on the same training "
+        "draws and test folds. Positive values favour the answers. Within each predictor and draw, we "
+        "take the median five-fold score across decision models. We average the paired differences over "
+        "draws, predictors and datasets, in that order. Lines show equal-weight means and vertical bars "
+        "span the middle half of dataset differences. The series are offset horizontally. A k denotes "
+        "1,024 rows.")
+
+
 def describe_size_curves(curves):
     """Put the first and final matched budgets beside the plot, keeping AUC and R² apart."""
     if curves.empty:
@@ -985,7 +1022,7 @@ def size_curves(curves, *, name, what, curve="main", representations=SIZE_ARMS, 
     if data.empty:
         return
     families = [f for f in style.TASK_FAMILIES if f in set(data.task_family)]
-    fig, axes = plt.subplots(1, len(families), figsize=(style.WIDTH_FULL, 2.9), layout="constrained",
+    fig, axes = plt.subplots(1, len(families), figsize=(style.PAPER_SPAN, 2.54), layout="constrained",
                              squeeze=False)
     arms = [r for r in representations if r in set(data.representation)]
     for k, (ax, family) in enumerate(zip(axes[0], families)):

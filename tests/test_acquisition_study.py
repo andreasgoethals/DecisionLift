@@ -309,3 +309,21 @@ def test_replay_panels_show_paired_changes_and_exclude_other_views():
             next(allocation(data, view="joint"))
     finally:
         plt.close("all")
+
+
+def test_budget_comparison_preserves_uncertainty_and_total_cost_denominator():
+    from study.notebook_views.acquisition import budget_table, policy_comparison
+
+    raw = pd.DataFrame([
+        dict(family="regression", datasets=9, budget=b, strategy="ridge", view="joint",
+             total_saving=.143, over_random=-.02, over_random_low=-.029, over_random_high=.001,
+             over_coverage=.005, over_coverage_low=.002, over_coverage_high=.008) for b in (25, 50)])
+    selected = budget_table({"budget_summary": raw})
+    results = policy_comparison(selected)
+    assert results.reference.tolist() == ["random", "coverage"]
+    assert results["low"].tolist() == [-.029, .002]
+    assert results["high"].tolist() == [.001, .008]
+    assert results.total_saved.tolist() == ["14.3%"] * 2
+    assert results.metric.eq("R²").all()
+    with pytest.raises(ValueError, match="Several joint"):
+        policy_comparison(pd.concat([selected, selected]))

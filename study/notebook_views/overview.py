@@ -26,40 +26,38 @@ def study_at_a_glance(table):
     arms = [key for key in SHORT_ARMS if key in set(part.arm)]
     arms.extend(key for key in part.arm.unique() if key not in SHORT_ARMS)
     scopes = [s for s in ("classification", "regression") if s in set(part.scope)]
-    fig, axes = plt.subplots(1, len(scopes), figsize=style.figsize(style.WIDTH_FULL, .52),
+    fig, axes = plt.subplots(1, len(scopes), figsize=(style.PAPER_SPAN, 1.99),
                              sharey=True, squeeze=False)
     for ax, task in zip(axes[0], scopes):
         rows = part[part.scope.eq(task)].set_index("arm").reindex(arms)
-        ax.axvline(0, color=style.MEDIAN_COLOR, lw=.9, ls=":")
+        ax.axvline(0, color=style.PAPER_RULE, lw=.8)
         for i, row in enumerate(rows.itertuples()):
             if not np.isfinite(row.estimate):
                 continue
             if arms[i].startswith(("Frozen", "TAR")) and i + 1 < len(arms) and arms[i + 1].startswith("Decision +"):
                 ax.axhspan(i - .48, i + 1.48, color=style.FAINT_COLOR, zorder=-2, lw=0)
             main = arms[i].startswith("Decision")
-            ink = style.MODE_COLORS["both"] if main else style.MEDIAN_COLOR
+            ink = style.PAPER_ACCENT if main else style.PAPER_INK
             if np.isfinite(row.low) and np.isfinite(row.high):
-                ax.hlines(i, row.low, row.high, color=ink, lw=1.35)
-            ax.scatter(row.estimate, i, marker="D" if main else "o", color=ink, s=22, zorder=3)
+                ax.hlines(i, row.low, row.high, color=ink, lw=1.05)
+            ax.scatter(row.estimate, i, marker="D" if main else "o", color=ink, s=18, edgecolors="white", lw=.4, zorder=3)
             ax.text(.99, i, f"{row.estimate:+.3f}", va="center", ha="right", fontsize=7,
                     transform=ax.get_yaxis_transform(), color=ink)
         label, metric = ("Classification", "Change in AUC") if task == "classification" else ("Regression", "Change in R²")
         low, high = ax.get_xlim()
         ax.set_xlim(low, high + .4 * (high - low))
-        ax.set_title(label, loc="left")
+        ax.set_title(f"{label}   ·   {metric}", loc="left", fontsize=8, weight="bold", color=style.PAPER_INK)
         ax.locator_params(axis="x", nbins=4)
-        ax.set_xlabel(metric)
+        ax.tick_params(axis="both", length=0, labelsize=7)
         layout.light_grid(ax)
     axes[0, 0].set_yticks(range(len(arms)), [SHORT_ARMS.get(k, k) for k in arms])
     axes[0, 0].set_ylim(len(arms) - .5, -.5)
-    fig.suptitle("What does each text input add to the structured baseline?", fontsize=10)
     return fig, "study_at_a_glance", (
-        "Each predictor keeps its structured columns. Diamonds include answers from separate and joint "
-        "requests. Circles show text alternatives. The shaded pairs compare E5-small with and without answers. "
-        "Decision rows use the median across models within each predictor and task. We average raw "
-        "score changes across predictors, then across datasets within each task family. Lines show "
-        "95% dataset bootstrap intervals. Classification uses ROC AUC or multiclass macro AUC. "
-        "The two panels have different scales."
+        "Change over the structured baseline, including indicators of text availability. Diamonds include "
+        "joint and per-field decision probabilities. Circles use other text features alone. Shading pairs "
+        "the same E5-small representation with and without answers. We take the median across decision "
+        "models for each dataset and predictor, then average the changes over predictors and datasets. "
+        "Lines show 95% dataset bootstrap intervals for individual points. ROC AUC (macro one-vs-rest for multiclass) and R² use separate scales."
     )
 
 
@@ -74,7 +72,7 @@ def confirmatory_forest(results):
     data = results.reset_index(drop=True)
     y = np.arange(len(data))
     fig, (ax, p_axis, bar) = plt.subplots(
-        1, 3, figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.2 + 0.3 * len(data))),
+        1, 3, figsize=(style.PAPER_SPAN, min(style.MAX_HEIGHT, 1.1 + .21 * len(data))),
         sharey=True, layout="constrained", gridspec_kw={"width_ratios": [2.2, 0.55, 1]})
     p_axis.set_axis_off()
     p_axis.set_title("Holm p", fontsize=7)
@@ -89,7 +87,7 @@ def confirmatory_forest(results):
                        linewidths=0.8, zorder=3)
         label = "<0.001" if row.p_holm < .001 else f"{row.p_holm:.3f}"
         p_axis.text(0.5, i, label, transform=p_axis.get_yaxis_transform(),
-                    fontsize=6.5, va="center", ha="center", color=color)
+                    fontsize=7, va="center", ha="center", color=color)
     ax.axvline(0, color=style.NON_TEXT_COLOR, linewidth=0.8)
     labels = []
     for contrast in data.contrast:
@@ -105,7 +103,7 @@ def confirmatory_forest(results):
             for axis in (ax, bar):
                 axis.axhline(i - 0.5, color=style.GRID_COLOR, linewidth=0.8)
     headroom = "score_type" in data and data.score_type.eq("headroom_normalised_gain").all()
-    ax.set_xlabel("Difference in headroom-normalised gain" if headroom else "Paired effect", fontsize=7)
+    ax.set_xlabel("Difference in share of gap closed" if headroom else "Paired effect", fontsize=7)
     layout.light_grid(ax)
     # The two ends of EFFECT_CMAP (BrBG): brown = second arm better, teal = first arm better.
     colors = ("#A6611A", style.MISSING_COLOR, "#018571")
@@ -116,7 +114,7 @@ def confirmatory_forest(results):
     bar.set_xlim(0, 1)
     bar.set_xlabel("Posterior probability", fontsize=7)
     bar.tick_params(axis="y", length=0)
-    fig.legend(handles=[Patch(color=colors[0], label="second arm better"), Patch(color=colors[1], label="ROPE"),
+    fig.legend(handles=[Patch(color=colors[0], label="second arm better"), Patch(color=colors[1], label="practically equivalent"),
                         Patch(color=colors[2], label="first arm better")],
                loc="outside lower center", ncols=3, fontsize=7, frameon=False)
     ropes = data["rope"].dropna().unique() if "rope" in data else []

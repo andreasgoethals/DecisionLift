@@ -60,3 +60,20 @@ def test_withdrawn_and_incomplete_curves_are_counted(monkeypatch):
     assert len(b) == 8 and b.complete.sum() == 4
     s = lb.budget_summary(b)
     assert s.same_budget.sum() == 4 and s.incomplete.sum() == 4
+
+
+def test_matched_advantage_uses_direct_pairs_equal_predictor_weights_and_all_draws():
+    cfg = {"curves": {"main": {"sizes": [32, 64]}}, "draws": [{"max_size": 64, "draws": 2}]}
+    rows = pd.DataFrame([
+        dict(dataset_id="x", task_type="regression", model_id=m, representation=r, training_size=n,
+             draw=i, baseline=.65, raw_gain=(i + 1) * (1 if m == "linear" else 3) * .02 if r == lb.ANSWERS else .01,
+             headroom_share=.1)
+        for m in ("linear", "tree")
+        for r in [lb.ANSWERS, *lb.CONTROLS] for n in (32, 64) for i in range(2)
+    ])
+    result = lb.matched_advantage(rows, predictors=("linear", "tree"), cfg=cfg)
+    assert len(result) == 4 and result.task_family.eq("regression").all()
+    assert result.advantage.tolist() == pytest.approx([.05] * 4)
+    assert lb.matched_advantage(rows.iloc[1:], predictors=("linear", "tree"), cfg=cfg).empty
+    assert lb.matched_advantage(rows, predictors=("linear", "tree", "unseen"), cfg=cfg).empty
+    assert lb.matched_advantage(rows, predictors=("tree",), cfg=cfg).advantage.tolist() == pytest.approx([.08] * 4)

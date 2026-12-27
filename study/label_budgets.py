@@ -67,7 +67,11 @@ def budget_comparisons(head, *, roster, cfg):
     Average matched-fold scores within each draw and take the complete-roster
     median for answers before averaging over the complete planned draws.
     """
-    per = size_draw_gains(head, roster=roster)
+    return requirements_from_draws(size_draw_gains(head, roster=roster), head=head, cfg=cfg)
+
+
+def _mean_scores(per, cfg):
+    """Compute each score only after all planned draws are present."""
     if per.empty:
         return pd.DataFrame()
     grid = cfg["curves"]["main"]["sizes"]
@@ -76,6 +80,15 @@ def budget_comparisons(head, *, roster, cfg):
         return pd.DataFrame()
     means = over_draws(per, cfg)
     means["score"] = means.baseline + means.raw_gain
+    return means
+
+
+def requirements_from_draws(per, *, head, cfg):
+    """Preserve missing comparisons for the complete original predictor list."""
+    means = _mean_scores(per, cfg)
+    if means.empty:
+        return pd.DataFrame()
+    grid = cfg["curves"]["main"]["sizes"]
     out = []
     groups = means.groupby(["dataset_id", "task_type", "model_id"], observed=True)
     for dataset, task, model in head[["dataset_id", "task_type"]].drop_duplicates().merge(
@@ -89,6 +102,32 @@ def budget_comparisons(head, *, roster, cfg):
             out.append(dict(dataset_id=dataset, task_type=task, model_id=model, control=name,
                             complete=complete, **stats))
     return pd.DataFrame(out)
+
+
+def matched_advantage(per, *, predictors, cfg):
+    """Direct differences at common sizes. Never subtract independently weighted curves."""
+    from study.group_b_views import with_family
+
+    means = _mean_scores(per, cfg)
+    if means.empty:
+        return pd.DataFrame()
+    grid = cfg["curves"]["main"]["sizes"]
+    tasks = per[["dataset_id", "task_type"]].drop_duplicates()
+    if tasks.dataset_id.duplicated().any() or not predictors or len(set(predictors)) != len(predictors):
+        raise ValueError("B5 requires one task type per dataset and distinct predictors")
+    keys = ["dataset_id", "task_type", "model_id", "training_size"]
+    want = (tasks.merge(pd.DataFrame({"model_id": list(predictors)}), how="cross")
+            .merge(pd.DataFrame({"training_size": grid}), how="cross"))
+    scores = means.pivot(index=keys, columns="representation", values="score").reindex(
+        index=pd.MultiIndex.from_frame(want), columns=[ANSWERS, *CONTROLS])
+    if not np.isfinite(scores.to_numpy()).all():
+        # A partial export may still support the individual attainment table.
+        return pd.DataFrame()
+    gaps = scores[ANSWERS].to_numpy()[:, None] - scores[list(CONTROLS)].to_numpy()
+    pairs = pd.DataFrame(gaps, index=scores.index, columns=list(CONTROLS))
+    by_task = pairs.groupby(level=["dataset_id", "task_type", "training_size"]).mean().reset_index()
+    return with_family(by_task.melt(id_vars=["dataset_id", "task_type", "training_size"],
+                                    var_name="control", value_name="advantage"))
 
 
 def budget_summary(data):

@@ -31,7 +31,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -20339,7 +20339,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -25532,7 +25532,7 @@ Figure: wording_and_meaning
   "axes": [
     {
       "title": "",
-      "x_label": "Excess TV × 100",
+      "x_label": "Rewording · excess TV × 100",
       "y_label": "",
       "x_scale": "linear",
       "y_scale": "linear",
@@ -25980,7 +25980,7 @@ Figure: wording_and_meaning
     },
     {
       "title": "",
-      "x_label": "Requests (%)",
+      "x_label": "Informative requests (%)",
       "y_label": "",
       "x_scale": "linear",
       "y_scale": "linear",
@@ -26411,7 +26411,7 @@ Figure: wording_and_meaning
     },
     {
       "title": "",
-      "x_label": "Conditional rate (%)",
+      "x_label": "Conditional score (%)",
       "y_label": "",
       "x_scale": "linear",
       "y_scale": "linear",
@@ -37424,7 +37424,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -41710,7 +41710,7 @@ Decision-model cohort and members
 
 Figure: model_fingerprint
 {
-  "caption": "Rows follow the mean within-dataset percentile for A1 discrimination. A1 columns report median classification AUC, regression rank correlation and classification calibration error. A2 shows mean total variation above unchanged repeats for joint requests. A3 compares the ranking of text distances from individual fields with those from frozen encoders. Arrows mark the preferred direction. Shading compares positions within a column. Values retain their original units.",
+  "caption": "Rows follow the mean within-dataset percentile for A1 discrimination. A1 columns report median classification AUC, regression rank correlation and classification calibration error. A2 shows mean total variation above unchanged repeats for joint requests. Reversal columns give the mean testable share and the conditional meaning score across eligible datasets. Counts replace partial scores and report coverage. A3 compares the ranking of text distances from individual fields with those from frozen encoders. Arrows mark the preferred direction. Shading compares positions within a column. Values retain their original units.",
   "axes": [
     {
       "title": "",
@@ -41720,7 +41720,7 @@ Figure: model_fingerprint
       "y_scale": "linear",
       "x_limits": [
         -0.5,
-        6.5
+        8.5
       ],
       "y_limits": [
         15.5,
@@ -41733,6 +41733,8 @@ Figure: model_fingerprint
         "Wording\nchange ↓",
         "Field order\nchange ↓",
         "Option order\nchange ↓",
+        "Reversal\ntestable",
+        "Follows\nmeaning",
         "Distance\nρ"
       ],
       "y_tick_labels": [
@@ -42427,114 +42429,338 @@ Figure: model_fingerprint
           ]
         },
         {
-          "text": "0.145",
+          "text": "82.2%",
           "position": [
             6,
             0
           ]
         },
         {
-          "text": "0.139",
+          "text": "78.0%",
           "position": [
             6,
             1
           ]
         },
         {
-          "text": "0.135",
+          "text": "76.3%",
           "position": [
             6,
             2
           ]
         },
         {
-          "text": "0.132",
+          "text": "62.8%",
           "position": [
             6,
             3
           ]
         },
         {
-          "text": "0.126",
+          "text": "72.5%",
           "position": [
             6,
             4
           ]
         },
         {
-          "text": "0.137",
+          "text": "76.5%",
           "position": [
             6,
             5
           ]
         },
         {
-          "text": "0.134",
+          "text": "69.6%",
           "position": [
             6,
             6
           ]
         },
         {
-          "text": "0.138",
+          "text": "72.0%",
           "position": [
             6,
             7
           ]
         },
         {
-          "text": "0.136",
+          "text": "54.0%",
           "position": [
             6,
             8
           ]
         },
         {
-          "text": "0.126",
+          "text": "73.3%",
           "position": [
             6,
             9
           ]
         },
         {
-          "text": "0.125",
+          "text": "39.1%",
           "position": [
             6,
             10
           ]
         },
         {
-          "text": "0.118",
+          "text": "30.2%",
           "position": [
             6,
             11
           ]
         },
         {
-          "text": "0.123",
+          "text": "38.7%",
           "position": [
             6,
             12
           ]
         },
         {
-          "text": "0.097",
+          "text": "54.6%",
           "position": [
             6,
             13
           ]
         },
         {
-          "text": "0.170",
+          "text": "24.8%",
           "position": [
             6,
             14
           ]
         },
         {
-          "text": "0.115",
+          "text": "25.5%",
           "position": [
             6,
+            15
+          ]
+        },
+        {
+          "text": "93.6%",
+          "position": [
+            7,
+            0
+          ]
+        },
+        {
+          "text": "98.9%",
+          "position": [
+            7,
+            1
+          ]
+        },
+        {
+          "text": "99.7%",
+          "position": [
+            7,
+            2
+          ]
+        },
+        {
+          "text": "93.1%",
+          "position": [
+            7,
+            3
+          ]
+        },
+        {
+          "text": "97.9%",
+          "position": [
+            7,
+            4
+          ]
+        },
+        {
+          "text": "98.0%",
+          "position": [
+            7,
+            5
+          ]
+        },
+        {
+          "text": "90.5%",
+          "position": [
+            7,
+            6
+          ]
+        },
+        {
+          "text": "92.2%",
+          "position": [
+            7,
+            7
+          ]
+        },
+        {
+          "text": "91.6%",
+          "position": [
+            7,
+            8
+          ]
+        },
+        {
+          "text": "85.3%",
+          "position": [
+            7,
+            9
+          ]
+        },
+        {
+          "text": "88.0%",
+          "position": [
+            7,
+            10
+          ]
+        },
+        {
+          "text": "9/12",
+          "position": [
+            7,
+            11
+          ]
+        },
+        {
+          "text": "10/12",
+          "position": [
+            7,
+            12
+          ]
+        },
+        {
+          "text": "35.2%",
+          "position": [
+            7,
+            13
+          ]
+        },
+        {
+          "text": "8/12",
+          "position": [
+            7,
+            14
+          ]
+        },
+        {
+          "text": "10/12",
+          "position": [
+            7,
+            15
+          ]
+        },
+        {
+          "text": "0.145",
+          "position": [
+            8,
+            0
+          ]
+        },
+        {
+          "text": "0.139",
+          "position": [
+            8,
+            1
+          ]
+        },
+        {
+          "text": "0.135",
+          "position": [
+            8,
+            2
+          ]
+        },
+        {
+          "text": "0.132",
+          "position": [
+            8,
+            3
+          ]
+        },
+        {
+          "text": "0.126",
+          "position": [
+            8,
+            4
+          ]
+        },
+        {
+          "text": "0.137",
+          "position": [
+            8,
+            5
+          ]
+        },
+        {
+          "text": "0.134",
+          "position": [
+            8,
+            6
+          ]
+        },
+        {
+          "text": "0.138",
+          "position": [
+            8,
+            7
+          ]
+        },
+        {
+          "text": "0.136",
+          "position": [
+            8,
+            8
+          ]
+        },
+        {
+          "text": "0.126",
+          "position": [
+            8,
+            9
+          ]
+        },
+        {
+          "text": "0.125",
+          "position": [
+            8,
+            10
+          ]
+        },
+        {
+          "text": "0.118",
+          "position": [
+            8,
+            11
+          ]
+        },
+        {
+          "text": "0.123",
+          "position": [
+            8,
+            12
+          ]
+        },
+        {
+          "text": "0.097",
+          "position": [
+            8,
+            13
+          ]
+        },
+        {
+          "text": "0.170",
+          "position": [
+            8,
+            14
+          ]
+        },
+        {
+          "text": "0.115",
+          "position": [
+            8,
             15
           ]
         },
@@ -42546,7 +42772,7 @@ Figure: model_fingerprint
           ]
         },
         {
-          "text": "A2   ·   Presentation",
+          "text": "A2   ·   Presentation and meaning",
           "position": [
             0,
             25
@@ -42562,7 +42788,7 @@ Figure: model_fingerprint
       ],
       "lines": [
         {
-          "label": "_child225",
+          "label": "_child289",
           "x": [
             2.5,
             2.5
@@ -42573,10 +42799,10 @@ Figure: model_fingerprint
           ]
         },
         {
-          "label": "_child227",
+          "label": "_child291",
           "x": [
-            5.5,
-            5.5
+            7.5,
+            7.5
           ],
           "y": [
             0,
@@ -43253,6 +43479,198 @@ Figure: model_fingerprint
         },
         {
           "x": 5.5,
+          "y": 14.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": -0.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": 0.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": 1.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": 2.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": 3.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": 4.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": 5.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": 6.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": 7.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": 8.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": 9.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": 10.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": 11.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": 12.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": 13.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 6.5,
+          "y": 14.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
+          "y": -0.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
+          "y": 0.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
+          "y": 1.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
+          "y": 2.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
+          "y": 3.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
+          "y": 4.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
+          "y": 5.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
+          "y": 6.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
+          "y": 7.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
+          "y": 8.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
+          "y": 9.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
+          "y": 10.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
+          "y": 11.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
+          "y": 12.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
+          "y": 13.5,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "x": 7.5,
           "y": 14.5,
           "width": 1,
           "height": 1
@@ -45081,7 +45499,7 @@ Perplexity 27B bidirectional_encoder  linear_readout              26.085        
 
 A/A_synthesis: 4 figures -> .\output\figures\A\A_synthesis
   01  model_fingerprint
-      Rows follow the mean within-dataset percentile for A1 discrimination. A1 columns report median classification AUC, regression rank correlation and classification calibration error. A2 shows mean total variation above unchanged repeats for joint requests. A3 compares the ranking of text distances from individual fields with those from frozen encoders. Arrows mark the preferred direction. Shading compares positions within a column. Values retain their original units.
+      Rows follow the mean within-dataset percentile for A1 discrimination. A1 columns report median classification AUC, regression rank correlation and classification calibration error. A2 shows mean total variation above unchanged repeats for joint requests. Reversal columns give the mean testable share and the conditional meaning score across eligible datasets. Counts replace partial scores and report coverage. A3 compares the ranking of text distances from individual fields with those from frozen encoders. Arrows mark the preferred direction. Shading compares positions within a column. Values retain their original units.
   02  measure_correlations
       Each dot gives the Spearman correlation of a model property with mean within-dataset quality percentile. The analysis uses up to 16 models. Parentheses give smaller sample sizes. Lines span the middle 95% of bootstrap estimates over models. The two measures used to construct the quality percentile appear only in the accompanying correlation table.
   03  decision_model_map
@@ -45118,7 +45536,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -46531,7 +46949,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -52570,7 +52988,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -60349,7 +60767,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -67168,7 +67586,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -68708,7 +69126,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -68882,8 +69300,756 @@ phase    model_id  planned_arms  complete_arms
 
 
 ========================================================================================
-2. Summary: gain against labelled rows
+2. Paired differences and gains over structured inputs
 ========================================================================================
+
+
+Figure: b5_paired_advantage
+{
+  "caption": "Score with decision probabilities minus the score with each alternative on the same training draws and test folds. Positive values favour the answers. Within each predictor and draw, we take the median five-fold score across decision models. We average the paired differences over draws, predictors and datasets, in that order. Lines show equal-weight means and vertical bars span the middle half of dataset differences. The series are offset horizontally. A k denotes 1,024 rows.",
+  "axes": [
+    {
+      "title": "",
+      "x_label": "Labelled training rows",
+      "y_label": "Answers − alternative",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        4.6285,
+        11.3715
+      ],
+      "y_limits": [
+        -0.010941096499079971,
+        0.18389164295001673
+      ],
+      "x_tick_labels": [
+        "32",
+        "64",
+        "128",
+        "256",
+        "512",
+        "1k",
+        "2k"
+      ],
+      "y_tick_labels": [
+        "−0.05",
+        "0.00",
+        "0.05",
+        "0.10",
+        "0.15",
+        "0.20"
+      ],
+      "annotations": [],
+      "lines": [
+        {
+          "label": "_child0",
+          "x": [
+            0,
+            1
+          ],
+          "y": [
+            0,
+            0
+          ]
+        },
+        {
+          "label": "_child2",
+          "x": [
+            4.935,
+            5.935,
+            6.935,
+            7.935,
+            8.935,
+            9.935,
+            10.935
+          ],
+          "y": [
+            0.11166377045602166,
+            0.09117505615617391,
+            0.0660594385145303,
+            0.048946992077139234,
+            0.0315352554773812,
+            0.016463146040649395,
+            0.006088746985613563
+          ]
+        },
+        {
+          "label": "_child4",
+          "x": [
+            5.065,
+            6.065,
+            7.065,
+            8.065,
+            9.065,
+            10.065,
+            11.065
+          ],
+          "y": [
+            0.14606509342890445,
+            0.12841133203304453,
+            0.0943243583664761,
+            0.05823304208263131,
+            0.028221871593578425,
+            0.01274287623938928,
+            0.004229438928434689
+          ]
+        }
+      ],
+      "patches": [],
+      "collections": [
+        {
+          "segments": [
+            [
+              [
+                4.935,
+                0.07312030438472694
+              ],
+              [
+                4.935,
+                0.13528069746545374
+              ]
+            ],
+            [
+              [
+                5.935,
+                0.04952081282096779
+              ],
+              [
+                5.935,
+                0.10836279776739646
+              ]
+            ],
+            [
+              [
+                6.935,
+                0.03508112573737529
+              ],
+              [
+                6.935,
+                0.07914670530154796
+              ]
+            ],
+            [
+              [
+                7.935,
+                0.034790976327886275
+              ],
+              [
+                7.935,
+                0.05926296037474815
+              ]
+            ],
+            [
+              [
+                8.935,
+                0.02497140385555921
+              ],
+              [
+                8.935,
+                0.04173417098570603
+              ]
+            ],
+            [
+              [
+                9.935,
+                0.012073594784631408
+              ],
+              [
+                9.935,
+                0.027672506359003646
+              ]
+            ],
+            [
+              [
+                10.935,
+                0.0010915379155710392
+              ],
+              [
+                10.935,
+                0.01747419431235439
+              ]
+            ]
+          ]
+        },
+        {
+          "segments": [
+            [
+              [
+                5.065,
+                0.09737569326012357
+              ],
+              [
+                5.065,
+                0.17503560933869414
+              ]
+            ],
+            [
+              [
+                6.065,
+                0.08252183913718511
+              ],
+              [
+                6.065,
+                0.1094452653282526
+              ]
+            ],
+            [
+              [
+                7.065,
+                0.044978987038472334
+              ],
+              [
+                7.065,
+                0.10462314618290741
+              ]
+            ],
+            [
+              [
+                8.065,
+                0.025399353994595947
+              ],
+              [
+                8.065,
+                0.07109067109227496
+              ]
+            ],
+            [
+              [
+                9.065,
+                0.012299491815695646
+              ],
+              [
+                9.065,
+                0.04673812957299894
+              ]
+            ],
+            [
+              [
+                10.065,
+                0.0029401832966795827
+              ],
+              [
+                10.065,
+                0.02791275157566528
+              ]
+            ],
+            [
+              [
+                11.065,
+                -0.002085062887757394
+              ],
+              [
+                11.065,
+                0.016894559055872505
+              ]
+            ]
+          ]
+        }
+      ],
+      "images": [],
+      "tables": []
+    },
+    {
+      "title": "",
+      "x_label": "Labelled training rows",
+      "y_label": "Answers − alternative",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        4.6285,
+        11.3715
+      ],
+      "y_limits": [
+        -0.030363063219815835,
+        0.5674020743954516
+      ],
+      "x_tick_labels": [
+        "32",
+        "64",
+        "128",
+        "256",
+        "512",
+        "1k",
+        "2k"
+      ],
+      "y_tick_labels": [
+        "−0.1",
+        "0.0",
+        "0.1",
+        "0.2",
+        "0.3",
+        "0.4",
+        "0.5",
+        "0.6"
+      ],
+      "annotations": [],
+      "lines": [
+        {
+          "label": "_child0",
+          "x": [
+            0,
+            1
+          ],
+          "y": [
+            0,
+            0
+          ]
+        },
+        {
+          "label": "_child2",
+          "x": [
+            4.935,
+            5.935,
+            6.935,
+            7.935,
+            8.935,
+            9.935,
+            10.935
+          ],
+          "y": [
+            0.09110866731199954,
+            0.1135570920556046,
+            0.15361929635764576,
+            0.1653503332439167,
+            0.130117530772264,
+            0.06689928668595385,
+            0.04992946306704169
+          ]
+        },
+        {
+          "label": "_child4",
+          "x": [
+            5.065,
+            6.065,
+            7.065,
+            8.065,
+            9.065,
+            10.065,
+            11.065
+          ],
+          "y": [
+            0.3989786603054267,
+            0.30803105293686095,
+            0.3150243155471197,
+            0.13879998636504662,
+            0.09904564135111597,
+            0.0748362757159457,
+            0.0631062882880419
+          ]
+        }
+      ],
+      "patches": [],
+      "collections": [
+        {
+          "segments": [
+            [
+              [
+                4.935,
+                0.024071118589381366
+              ],
+              [
+                4.935,
+                0.14287348494174398
+              ]
+            ],
+            [
+              [
+                5.935,
+                0.05251127501227479
+              ],
+              [
+                5.935,
+                0.20582353741578074
+              ]
+            ],
+            [
+              [
+                6.935,
+                0.10385427287765459
+              ],
+              [
+                6.935,
+                0.2273455899438732
+              ]
+            ],
+            [
+              [
+                7.935,
+                0.0541471631380559
+              ],
+              [
+                7.935,
+                0.23864862626149838
+              ]
+            ],
+            [
+              [
+                8.935,
+                0.010807668232239914
+              ],
+              [
+                8.935,
+                0.16057854607177258
+              ]
+            ],
+            [
+              [
+                9.935,
+                -0.0013079122873438653
+              ],
+              [
+                9.935,
+                0.13640508944540994
+              ]
+            ],
+            [
+              [
+                10.935,
+                -0.002278410525884178
+              ],
+              [
+                10.935,
+                0.10824782153310517
+              ]
+            ]
+          ]
+        },
+        {
+          "segments": [
+            [
+              [
+                5.065,
+                0.20088928222924468
+              ],
+              [
+                5.065,
+                0.5402309317765759
+              ]
+            ],
+            [
+              [
+                6.065,
+                0.254698906705906
+              ],
+              [
+                6.065,
+                0.4354452835357393
+              ]
+            ],
+            [
+              [
+                7.065,
+                0.13088930049545722
+              ],
+              [
+                7.065,
+                0.31677964573916695
+              ]
+            ],
+            [
+              [
+                8.065,
+                0.013421927761503555
+              ],
+              [
+                8.065,
+                0.23050492715529008
+              ]
+            ],
+            [
+              [
+                9.065,
+                0.0010434182312352158
+              ],
+              [
+                9.065,
+                0.17638799799659138
+              ]
+            ],
+            [
+              [
+                10.065,
+                -0.002003884526492944
+              ],
+              [
+                10.065,
+                0.1443633129867927
+              ]
+            ],
+            [
+              [
+                11.065,
+                -0.0031919206009400347
+              ],
+              [
+                11.065,
+                0.12347137102724672
+              ]
+            ]
+          ]
+        }
+      ],
+      "images": [],
+      "tables": []
+    }
+  ]
+}
+
+
+Score with answers minus the matched control by dataset and training size
+                    dataset_id                 task_type  training_size                         control  advantage    task_family
+     BIN_TEXT_FAKE_JOB_POSTING     binary_classification             32 frozen/e5_small_v2/per_column32   0.006944 classification
+     BIN_TEXT_FAKE_JOB_POSTING     binary_classification             64 frozen/e5_small_v2/per_column32  -0.006850 classification
+     BIN_TEXT_FAKE_JOB_POSTING     binary_classification            128 frozen/e5_small_v2/per_column32  -0.022647 classification
+     BIN_TEXT_FAKE_JOB_POSTING     binary_classification            256 frozen/e5_small_v2/per_column32  -0.055054 classification
+     BIN_TEXT_FAKE_JOB_POSTING     binary_classification            512 frozen/e5_small_v2/per_column32  -0.084186 classification
+     BIN_TEXT_FAKE_JOB_POSTING     binary_classification           1024 frozen/e5_small_v2/per_column32  -0.100831 classification
+     BIN_TEXT_FAKE_JOB_POSTING     binary_classification           2048 frozen/e5_small_v2/per_column32  -0.117947 classification
+      BIN_TEXT_JIGSAW_TOXICITY     binary_classification             32 frozen/e5_small_v2/per_column32   0.261371 classification
+      BIN_TEXT_JIGSAW_TOXICITY     binary_classification             64 frozen/e5_small_v2/per_column32   0.262626 classification
+      BIN_TEXT_JIGSAW_TOXICITY     binary_classification            128 frozen/e5_small_v2/per_column32   0.230541 classification
+      BIN_TEXT_JIGSAW_TOXICITY     binary_classification            256 frozen/e5_small_v2/per_column32   0.184449 classification
+      BIN_TEXT_JIGSAW_TOXICITY     binary_classification            512 frozen/e5_small_v2/per_column32   0.147555 classification
+      BIN_TEXT_JIGSAW_TOXICITY     binary_classification           1024 frozen/e5_small_v2/per_column32   0.113254 classification
+      BIN_TEXT_JIGSAW_TOXICITY     binary_classification           2048 frozen/e5_small_v2/per_column32   0.099300 classification
+  BIN_TEXT_KICKSTARTER_FUNDING     binary_classification             32 frozen/e5_small_v2/per_column32   0.074348 classification
+  BIN_TEXT_KICKSTARTER_FUNDING     binary_classification             64 frozen/e5_small_v2/per_column32   0.086707 classification
+  BIN_TEXT_KICKSTARTER_FUNDING     binary_classification            128 frozen/e5_small_v2/per_column32   0.083576 classification
+  BIN_TEXT_KICKSTARTER_FUNDING     binary_classification            256 frozen/e5_small_v2/per_column32   0.066580 classification
+  BIN_TEXT_KICKSTARTER_FUNDING     binary_classification            512 frozen/e5_small_v2/per_column32   0.045725 classification
+  BIN_TEXT_KICKSTARTER_FUNDING     binary_classification           1024 frozen/e5_small_v2/per_column32   0.027673 classification
+  BIN_TEXT_KICKSTARTER_FUNDING     binary_classification           2048 frozen/e5_small_v2/per_column32   0.013234 classification
+MUL_TEXT_DATA_SCIENTIST_SALARY multiclass_classification             32 frozen/e5_small_v2/per_column32   0.135281 classification
+MUL_TEXT_DATA_SCIENTIST_SALARY multiclass_classification             64 frozen/e5_small_v2/per_column32   0.093708 classification
+MUL_TEXT_DATA_SCIENTIST_SALARY multiclass_classification            128 frozen/e5_small_v2/per_column32   0.043695 classification
+MUL_TEXT_DATA_SCIENTIST_SALARY multiclass_classification            256 frozen/e5_small_v2/per_column32   0.035582 classification
+MUL_TEXT_DATA_SCIENTIST_SALARY multiclass_classification            512 frozen/e5_small_v2/per_column32   0.024971 classification
+MUL_TEXT_DATA_SCIENTIST_SALARY multiclass_classification           1024 frozen/e5_small_v2/per_column32   0.012074 classification
+MUL_TEXT_DATA_SCIENTIST_SALARY multiclass_classification           2048 frozen/e5_small_v2/per_column32   0.001092 classification
+ MUL_TEXT_MICHELIN_RESTAURANTS multiclass_classification             32 frozen/e5_small_v2/per_column32   0.172694 classification
+ MUL_TEXT_MICHELIN_RESTAURANTS multiclass_classification             64 frozen/e5_small_v2/per_column32   0.108363 classification
+ MUL_TEXT_MICHELIN_RESTAURANTS multiclass_classification            128 frozen/e5_small_v2/per_column32   0.063025 classification
+ MUL_TEXT_MICHELIN_RESTAURANTS multiclass_classification            256 frozen/e5_small_v2/per_column32   0.052806 classification
+ MUL_TEXT_MICHELIN_RESTAURANTS multiclass_classification            512 frozen/e5_small_v2/per_column32   0.041734 classification
+ MUL_TEXT_MICHELIN_RESTAURANTS multiclass_classification           1024 frozen/e5_small_v2/per_column32   0.026374 classification
+ MUL_TEXT_MICHELIN_RESTAURANTS multiclass_classification           2048 frozen/e5_small_v2/per_column32   0.017229 classification
+    MUL_TEXT_PRODUCT_SENTIMENT multiclass_classification             32 frozen/e5_small_v2/per_column32   0.073120 classification
+    MUL_TEXT_PRODUCT_SENTIMENT multiclass_classification             64 frozen/e5_small_v2/per_column32   0.062430 classification
+    MUL_TEXT_PRODUCT_SENTIMENT multiclass_classification            128 frozen/e5_small_v2/per_column32   0.052606 classification
+    MUL_TEXT_PRODUCT_SENTIMENT multiclass_classification            256 frozen/e5_small_v2/per_column32   0.038242 classification
+    MUL_TEXT_PRODUCT_SENTIMENT multiclass_classification            512 frozen/e5_small_v2/per_column32   0.026906 classification
+    MUL_TEXT_PRODUCT_SENTIMENT multiclass_classification           1024 frozen/e5_small_v2/per_column32   0.016757 classification
+    MUL_TEXT_PRODUCT_SENTIMENT multiclass_classification           2048 frozen/e5_small_v2/per_column32   0.012774 classification
+         MUL_TEXT_US_ACCIDENTS multiclass_classification             32 frozen/e5_small_v2/per_column32   0.112703 classification
+         MUL_TEXT_US_ACCIDENTS multiclass_classification             64 frozen/e5_small_v2/per_column32   0.049521 classification
+         MUL_TEXT_US_ACCIDENTS multiclass_classification            128 frozen/e5_small_v2/per_column32   0.029512 classification
+         MUL_TEXT_US_ACCIDENTS multiclass_classification            256 frozen/e5_small_v2/per_column32   0.023864 classification
+         MUL_TEXT_US_ACCIDENTS multiclass_classification            512 frozen/e5_small_v2/per_column32   0.011140 classification
+         MUL_TEXT_US_ACCIDENTS multiclass_classification           1024 frozen/e5_small_v2/per_column32   0.001259 classification
+         MUL_TEXT_US_ACCIDENTS multiclass_classification           2048 frozen/e5_small_v2/per_column32  -0.008831 classification
+          MUL_TEXT_WINE_REVIEW multiclass_classification             32 frozen/e5_small_v2/per_column32   0.123296 classification
+          MUL_TEXT_WINE_REVIEW multiclass_classification             64 frozen/e5_small_v2/per_column32   0.125417 classification
+          MUL_TEXT_WINE_REVIEW multiclass_classification            128 frozen/e5_small_v2/per_column32   0.079147 classification
+          MUL_TEXT_WINE_REVIEW multiclass_classification            256 frozen/e5_small_v2/per_column32   0.059263 classification
+          MUL_TEXT_WINE_REVIEW multiclass_classification            512 frozen/e5_small_v2/per_column32   0.040937 classification
+          MUL_TEXT_WINE_REVIEW multiclass_classification           1024 frozen/e5_small_v2/per_column32   0.028239 classification
+          MUL_TEXT_WINE_REVIEW multiclass_classification           2048 frozen/e5_small_v2/per_column32   0.020474 classification
+MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification             32 frozen/e5_small_v2/per_column32   0.045217 classification
+MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification             64 frozen/e5_small_v2/per_column32   0.038654 classification
+MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification            128 frozen/e5_small_v2/per_column32   0.035081 classification
+MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification            256 frozen/e5_small_v2/per_column32   0.034791 classification
+MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification            512 frozen/e5_small_v2/per_column32   0.029035 classification
+MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification           1024 frozen/e5_small_v2/per_column32   0.023370 classification
+MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification           2048 frozen/e5_small_v2/per_column32   0.017474 classification
+        REG_TEXT_BABIES_PRICES                regression             32 frozen/e5_small_v2/per_column32  -0.028079     regression
+        REG_TEXT_BABIES_PRICES                regression             64 frozen/e5_small_v2/per_column32   0.003049     regression
+        REG_TEXT_BABIES_PRICES                regression            128 frozen/e5_small_v2/per_column32   0.103854     regression
+        REG_TEXT_BABIES_PRICES                regression            256 frozen/e5_small_v2/per_column32   0.028836     regression
+        REG_TEXT_BABIES_PRICES                regression            512 frozen/e5_small_v2/per_column32  -0.033277     regression
+        REG_TEXT_BABIES_PRICES                regression           1024 frozen/e5_small_v2/per_column32  -0.044361     regression
+        REG_TEXT_BABIES_PRICES                regression           2048 frozen/e5_small_v2/per_column32  -0.055225     regression
+           REG_TEXT_BOOK_PRICE                regression             32 frozen/e5_small_v2/per_column32   0.024071     regression
+           REG_TEXT_BOOK_PRICE                regression             64 frozen/e5_small_v2/per_column32   0.062750     regression
+           REG_TEXT_BOOK_PRICE                regression            128 frozen/e5_small_v2/per_column32   0.227346     regression
+           REG_TEXT_BOOK_PRICE                regression            256 frozen/e5_small_v2/per_column32   0.196545     regression
+           REG_TEXT_BOOK_PRICE                regression            512 frozen/e5_small_v2/per_column32   0.089225     regression
+           REG_TEXT_BOOK_PRICE                regression           1024 frozen/e5_small_v2/per_column32   0.046282     regression
+           REG_TEXT_BOOK_PRICE                regression           2048 frozen/e5_small_v2/per_column32   0.023949     regression
+     REG_TEXT_BOOK_READABILITY                regression             32 frozen/e5_small_v2/per_column32  -0.041012     regression
+     REG_TEXT_BOOK_READABILITY                regression             64 frozen/e5_small_v2/per_column32  -0.038536     regression
+     REG_TEXT_BOOK_READABILITY                regression            128 frozen/e5_small_v2/per_column32   0.014222     regression
+     REG_TEXT_BOOK_READABILITY                regression            256 frozen/e5_small_v2/per_column32   0.054147     regression
+     REG_TEXT_BOOK_READABILITY                regression            512 frozen/e5_small_v2/per_column32   0.010808     regression
+     REG_TEXT_BOOK_READABILITY                regression           1024 frozen/e5_small_v2/per_column32  -0.004150     regression
+     REG_TEXT_BOOK_READABILITY                regression           2048 frozen/e5_small_v2/per_column32  -0.007887     regression
+  REG_TEXT_MERCARI_MARKETPLACE                regression             32 frozen/e5_small_v2/per_column32   0.030895     regression
+  REG_TEXT_MERCARI_MARKETPLACE                regression             64 frozen/e5_small_v2/per_column32   0.089930     regression
+  REG_TEXT_MERCARI_MARKETPLACE                regression            128 frozen/e5_small_v2/per_column32   0.308282     regression
+  REG_TEXT_MERCARI_MARKETPLACE                regression            256 frozen/e5_small_v2/per_column32   0.371694     regression
+  REG_TEXT_MERCARI_MARKETPLACE                regression            512 frozen/e5_small_v2/per_column32   0.189525     regression
+  REG_TEXT_MERCARI_MARKETPLACE                regression           1024 frozen/e5_small_v2/per_column32   0.136405     regression
+  REG_TEXT_MERCARI_MARKETPLACE                regression           2048 frozen/e5_small_v2/per_column32   0.108248     regression
+  REG_TEXT_MONTGOMERY_SALARIES                regression             32 frozen/e5_small_v2/per_column32   0.099237     regression
+  REG_TEXT_MONTGOMERY_SALARIES                regression             64 frozen/e5_small_v2/per_column32   0.052511     regression
+  REG_TEXT_MONTGOMERY_SALARIES                regression            128 frozen/e5_small_v2/per_column32   0.020572     regression
+  REG_TEXT_MONTGOMERY_SALARIES                regression            256 frozen/e5_small_v2/per_column32   0.005788     regression
+  REG_TEXT_MONTGOMERY_SALARIES                regression            512 frozen/e5_small_v2/per_column32   0.001397     regression
+  REG_TEXT_MONTGOMERY_SALARIES                regression           1024 frozen/e5_small_v2/per_column32  -0.001308     regression
+  REG_TEXT_MONTGOMERY_SALARIES                regression           2048 frozen/e5_small_v2/per_column32  -0.002278     regression
+      REG_TEXT_ROTTEN_TOMATOES                regression             32 frozen/e5_small_v2/per_column32   0.254094     regression
+      REG_TEXT_ROTTEN_TOMATOES                regression             64 frozen/e5_small_v2/per_column32   0.205824     regression
+      REG_TEXT_ROTTEN_TOMATOES                regression            128 frozen/e5_small_v2/per_column32   0.218817     regression
+      REG_TEXT_ROTTEN_TOMATOES                regression            256 frozen/e5_small_v2/per_column32   0.310623     regression
+      REG_TEXT_ROTTEN_TOMATOES                regression            512 frozen/e5_small_v2/per_column32   0.543896     regression
+      REG_TEXT_ROTTEN_TOMATOES                regression           1024 frozen/e5_small_v2/per_column32   0.192225     regression
+      REG_TEXT_ROTTEN_TOMATOES                regression           2048 frozen/e5_small_v2/per_column32   0.134974     regression
+     REG_TEXT_SCIMAGOJR_IMPACT                regression             32 frozen/e5_small_v2/per_column32   0.142873     regression
+     REG_TEXT_SCIMAGOJR_IMPACT                regression             64 frozen/e5_small_v2/per_column32   0.120620     regression
+     REG_TEXT_SCIMAGOJR_IMPACT                regression            128 frozen/e5_small_v2/per_column32   0.114113     regression
+     REG_TEXT_SCIMAGOJR_IMPACT                regression            256 frozen/e5_small_v2/per_column32   0.238649     regression
+     REG_TEXT_SCIMAGOJR_IMPACT                regression            512 frozen/e5_small_v2/per_column32   0.159100     regression
+     REG_TEXT_SCIMAGOJR_IMPACT                regression           1024 frozen/e5_small_v2/per_column32   0.090211     regression
+     REG_TEXT_SCIMAGOJR_IMPACT                regression           2048 frozen/e5_small_v2/per_column32   0.065867     regression
+   REG_TEXT_VANCOUVER_SALARIES                regression             32 frozen/e5_small_v2/per_column32   0.209522     regression
+   REG_TEXT_VANCOUVER_SALARIES                regression             64 frozen/e5_small_v2/per_column32   0.237984     regression
+   REG_TEXT_VANCOUVER_SALARIES                regression            128 frozen/e5_small_v2/per_column32   0.129069     regression
+   REG_TEXT_VANCOUVER_SALARIES                regression            256 frozen/e5_small_v2/per_column32   0.077000     regression
+   REG_TEXT_VANCOUVER_SALARIES                regression            512 frozen/e5_small_v2/per_column32   0.049806     regression
+   REG_TEXT_VANCOUVER_SALARIES                regression           1024 frozen/e5_small_v2/per_column32   0.033983     regression
+   REG_TEXT_VANCOUVER_SALARIES                regression           2048 frozen/e5_small_v2/per_column32   0.019637     regression
+    REG_TEXT_VIDEO_GAMES_SALES                regression             32 frozen/e5_small_v2/per_column32   0.128376     regression
+    REG_TEXT_VIDEO_GAMES_SALES                regression             64 frozen/e5_small_v2/per_column32   0.287882     regression
+    REG_TEXT_VIDEO_GAMES_SALES                regression            128 frozen/e5_small_v2/per_column32   0.246299     regression
+    REG_TEXT_VIDEO_GAMES_SALES                regression            256 frozen/e5_small_v2/per_column32   0.204872     regression
+    REG_TEXT_VIDEO_GAMES_SALES                regression            512 frozen/e5_small_v2/per_column32   0.160579     regression
+    REG_TEXT_VIDEO_GAMES_SALES                regression           1024 frozen/e5_small_v2/per_column32   0.152807     regression
+    REG_TEXT_VIDEO_GAMES_SALES                regression           2048 frozen/e5_small_v2/per_column32   0.162082     regression
+     BIN_TEXT_FAKE_JOB_POSTING     binary_classification             32    probe/e5_small_v2/per_column   0.066059 classification
+     BIN_TEXT_FAKE_JOB_POSTING     binary_classification             64    probe/e5_small_v2/per_column   0.092109 classification
+     BIN_TEXT_FAKE_JOB_POSTING     binary_classification            128    probe/e5_small_v2/per_column   0.091588 classification
+     BIN_TEXT_FAKE_JOB_POSTING     binary_classification            256    probe/e5_small_v2/per_column   0.003820 classification
+     BIN_TEXT_FAKE_JOB_POSTING     binary_classification            512    probe/e5_small_v2/per_column  -0.066732 classification
+     BIN_TEXT_FAKE_JOB_POSTING     binary_classification           1024    probe/e5_small_v2/per_column  -0.094028 classification
+     BIN_TEXT_FAKE_JOB_POSTING     binary_classification           2048    probe/e5_small_v2/per_column  -0.098610 classification
+      BIN_TEXT_JIGSAW_TOXICITY     binary_classification             32    probe/e5_small_v2/per_column   0.354997 classification
+      BIN_TEXT_JIGSAW_TOXICITY     binary_classification             64    probe/e5_small_v2/per_column   0.400248 classification
+      BIN_TEXT_JIGSAW_TOXICITY     binary_classification            128    probe/e5_small_v2/per_column   0.319576 classification
+      BIN_TEXT_JIGSAW_TOXICITY     binary_classification            256    probe/e5_small_v2/per_column   0.216306 classification
+      BIN_TEXT_JIGSAW_TOXICITY     binary_classification            512    probe/e5_small_v2/per_column   0.129039 classification
+      BIN_TEXT_JIGSAW_TOXICITY     binary_classification           1024    probe/e5_small_v2/per_column   0.096331 classification
+      BIN_TEXT_JIGSAW_TOXICITY     binary_classification           2048    probe/e5_small_v2/per_column   0.075441 classification
+  BIN_TEXT_KICKSTARTER_FUNDING     binary_classification             32    probe/e5_small_v2/per_column   0.099247 classification
+  BIN_TEXT_KICKSTARTER_FUNDING     binary_classification             64    probe/e5_small_v2/per_column   0.109445 classification
+  BIN_TEXT_KICKSTARTER_FUNDING     binary_classification            128    probe/e5_small_v2/per_column   0.104623 classification
+  BIN_TEXT_KICKSTARTER_FUNDING     binary_classification            256    probe/e5_small_v2/per_column   0.071091 classification
+  BIN_TEXT_KICKSTARTER_FUNDING     binary_classification            512    probe/e5_small_v2/per_column   0.046738 classification
+  BIN_TEXT_KICKSTARTER_FUNDING     binary_classification           1024    probe/e5_small_v2/per_column   0.030950 classification
+  BIN_TEXT_KICKSTARTER_FUNDING     binary_classification           2048    probe/e5_small_v2/per_column   0.020059 classification
+MUL_TEXT_DATA_SCIENTIST_SALARY multiclass_classification             32    probe/e5_small_v2/per_column   0.137512 classification
+MUL_TEXT_DATA_SCIENTIST_SALARY multiclass_classification             64    probe/e5_small_v2/per_column   0.082522 classification
+MUL_TEXT_DATA_SCIENTIST_SALARY multiclass_classification            128    probe/e5_small_v2/per_column   0.044979 classification
+MUL_TEXT_DATA_SCIENTIST_SALARY multiclass_classification            256    probe/e5_small_v2/per_column   0.025399 classification
+MUL_TEXT_DATA_SCIENTIST_SALARY multiclass_classification            512    probe/e5_small_v2/per_column   0.012299 classification
+MUL_TEXT_DATA_SCIENTIST_SALARY multiclass_classification           1024    probe/e5_small_v2/per_column   0.002940 classification
+MUL_TEXT_DATA_SCIENTIST_SALARY multiclass_classification           2048    probe/e5_small_v2/per_column  -0.002085 classification
+ MUL_TEXT_MICHELIN_RESTAURANTS multiclass_classification             32    probe/e5_small_v2/per_column   0.175036 classification
+ MUL_TEXT_MICHELIN_RESTAURANTS multiclass_classification             64    probe/e5_small_v2/per_column   0.105596 classification
+ MUL_TEXT_MICHELIN_RESTAURANTS multiclass_classification            128    probe/e5_small_v2/per_column   0.047244 classification
+ MUL_TEXT_MICHELIN_RESTAURANTS multiclass_classification            256    probe/e5_small_v2/per_column   0.032806 classification
+ MUL_TEXT_MICHELIN_RESTAURANTS multiclass_classification            512    probe/e5_small_v2/per_column   0.019601 classification
+ MUL_TEXT_MICHELIN_RESTAURANTS multiclass_classification           1024    probe/e5_small_v2/per_column   0.010756 classification
+ MUL_TEXT_MICHELIN_RESTAURANTS multiclass_classification           2048    probe/e5_small_v2/per_column   0.006582 classification
+    MUL_TEXT_PRODUCT_SENTIMENT multiclass_classification             32    probe/e5_small_v2/per_column   0.097376 classification
+    MUL_TEXT_PRODUCT_SENTIMENT multiclass_classification             64    probe/e5_small_v2/per_column   0.088294 classification
+    MUL_TEXT_PRODUCT_SENTIMENT multiclass_classification            128    probe/e5_small_v2/per_column   0.069404 classification
+    MUL_TEXT_PRODUCT_SENTIMENT multiclass_classification            256    probe/e5_small_v2/per_column   0.046708 classification
+    MUL_TEXT_PRODUCT_SENTIMENT multiclass_classification            512    probe/e5_small_v2/per_column   0.034926 classification
+    MUL_TEXT_PRODUCT_SENTIMENT multiclass_classification           1024    probe/e5_small_v2/per_column   0.027913 classification
+    MUL_TEXT_PRODUCT_SENTIMENT multiclass_classification           2048    probe/e5_small_v2/per_column   0.016895 classification
+         MUL_TEXT_US_ACCIDENTS multiclass_classification             32    probe/e5_small_v2/per_column   0.099313 classification
+         MUL_TEXT_US_ACCIDENTS multiclass_classification             64    probe/e5_small_v2/per_column   0.048908 classification
+         MUL_TEXT_US_ACCIDENTS multiclass_classification            128    probe/e5_small_v2/per_column   0.014094 classification
+         MUL_TEXT_US_ACCIDENTS multiclass_classification            256    probe/e5_small_v2/per_column   0.014639 classification
+         MUL_TEXT_US_ACCIDENTS multiclass_classification            512    probe/e5_small_v2/per_column   0.002352 classification
+         MUL_TEXT_US_ACCIDENTS multiclass_classification           1024    probe/e5_small_v2/per_column  -0.007885 classification
+         MUL_TEXT_US_ACCIDENTS multiclass_classification           2048    probe/e5_small_v2/per_column  -0.010914 classification
+          MUL_TEXT_WINE_REVIEW multiclass_classification             32    probe/e5_small_v2/per_column   0.209571 classification
+          MUL_TEXT_WINE_REVIEW multiclass_classification             64    probe/e5_small_v2/per_column   0.174060 classification
+          MUL_TEXT_WINE_REVIEW multiclass_classification            128    probe/e5_small_v2/per_column   0.113288 classification
+          MUL_TEXT_WINE_REVIEW multiclass_classification            256    probe/e5_small_v2/per_column   0.078433 classification
+          MUL_TEXT_WINE_REVIEW multiclass_classification            512    probe/e5_small_v2/per_column   0.047309 classification
+          MUL_TEXT_WINE_REVIEW multiclass_classification           1024    probe/e5_small_v2/per_column   0.024454 classification
+          MUL_TEXT_WINE_REVIEW multiclass_classification           2048    probe/e5_small_v2/per_column   0.014398 classification
+MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification             32    probe/e5_small_v2/per_column   0.075475 classification
+MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification             64    probe/e5_small_v2/per_column   0.054520 classification
+MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification            128    probe/e5_small_v2/per_column   0.044124 classification
+MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification            256    probe/e5_small_v2/per_column   0.034896 classification
+MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification            512    probe/e5_small_v2/per_column   0.028464 classification
+MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification           1024    probe/e5_small_v2/per_column   0.023255 classification
+MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification           2048    probe/e5_small_v2/per_column   0.016299 classification
+        REG_TEXT_BABIES_PRICES                regression             32    probe/e5_small_v2/per_column   0.461192     regression
+        REG_TEXT_BABIES_PRICES                regression             64    probe/e5_small_v2/per_column   0.327533     regression
+        REG_TEXT_BABIES_PRICES                regression            128    probe/e5_small_v2/per_column   0.130889     regression
+        REG_TEXT_BABIES_PRICES                regression            256    probe/e5_small_v2/per_column   0.013422     regression
+        REG_TEXT_BABIES_PRICES                regression            512    probe/e5_small_v2/per_column  -0.021652     regression
+        REG_TEXT_BABIES_PRICES                regression           1024    probe/e5_small_v2/per_column  -0.041461     regression
+        REG_TEXT_BABIES_PRICES                regression           2048    probe/e5_small_v2/per_column  -0.059114     regression
+           REG_TEXT_BOOK_PRICE                regression             32    probe/e5_small_v2/per_column   0.566699     regression
+           REG_TEXT_BOOK_PRICE                regression             64    probe/e5_small_v2/per_column   0.435445     regression
+           REG_TEXT_BOOK_PRICE                regression            128    probe/e5_small_v2/per_column   0.194996     regression
+           REG_TEXT_BOOK_PRICE                regression            256    probe/e5_small_v2/per_column   0.159282     regression
+           REG_TEXT_BOOK_PRICE                regression            512    probe/e5_small_v2/per_column   0.117847     regression
+           REG_TEXT_BOOK_PRICE                regression           1024    probe/e5_small_v2/per_column   0.076484     regression
+           REG_TEXT_BOOK_PRICE                regression           2048    probe/e5_small_v2/per_column   0.059311     regression
+     REG_TEXT_BOOK_READABILITY                regression             32    probe/e5_small_v2/per_column   0.024247     regression
+     REG_TEXT_BOOK_READABILITY                regression             64    probe/e5_small_v2/per_column   0.052629     regression
+     REG_TEXT_BOOK_READABILITY                regression            128    probe/e5_small_v2/per_column   0.015152     regression
+     REG_TEXT_BOOK_READABILITY                regression            256    probe/e5_small_v2/per_column   0.001660     regression
+     REG_TEXT_BOOK_READABILITY                regression            512    probe/e5_small_v2/per_column  -0.006898     regression
+     REG_TEXT_BOOK_READABILITY                regression           1024    probe/e5_small_v2/per_column  -0.012033     regression
+     REG_TEXT_BOOK_READABILITY                regression           2048    probe/e5_small_v2/per_column  -0.011816     regression
+  REG_TEXT_MERCARI_MARKETPLACE                regression             32    probe/e5_small_v2/per_column   0.368509     regression
+  REG_TEXT_MERCARI_MARKETPLACE                regression             64    probe/e5_small_v2/per_column   0.514567     regression
+  REG_TEXT_MERCARI_MARKETPLACE                regression            128    probe/e5_small_v2/per_column   0.316780     regression
+  REG_TEXT_MERCARI_MARKETPLACE                regression            256    probe/e5_small_v2/per_column   0.230505     regression
+  REG_TEXT_MERCARI_MARKETPLACE                regression            512    probe/e5_small_v2/per_column   0.176388     regression
+  REG_TEXT_MERCARI_MARKETPLACE                regression           1024    probe/e5_small_v2/per_column   0.144363     regression
+  REG_TEXT_MERCARI_MARKETPLACE                regression           2048    probe/e5_small_v2/per_column   0.123471     regression
+  REG_TEXT_MONTGOMERY_SALARIES                regression             32    probe/e5_small_v2/per_column   0.131816     regression
+  REG_TEXT_MONTGOMERY_SALARIES                regression             64    probe/e5_small_v2/per_column   0.030217     regression
+  REG_TEXT_MONTGOMERY_SALARIES                regression            128    probe/e5_small_v2/per_column   0.010047     regression
+  REG_TEXT_MONTGOMERY_SALARIES                regression            256    probe/e5_small_v2/per_column   0.004336     regression
+  REG_TEXT_MONTGOMERY_SALARIES                regression            512    probe/e5_small_v2/per_column   0.001043     regression
+  REG_TEXT_MONTGOMERY_SALARIES                regression           1024    probe/e5_small_v2/per_column  -0.002004     regression
+  REG_TEXT_MONTGOMERY_SALARIES                regression           2048    probe/e5_small_v2/per_column  -0.003192     regression
+      REG_TEXT_ROTTEN_TOMATOES                regression             32    probe/e5_small_v2/per_column   0.393927     regression
+      REG_TEXT_ROTTEN_TOMATOES                regression             64    probe/e5_small_v2/per_column   0.533490     regression
+      REG_TEXT_ROTTEN_TOMATOES                regression            128    probe/e5_small_v2/per_column   1.030412     regression
+      REG_TEXT_ROTTEN_TOMATOES                regression            256    probe/e5_small_v2/per_column   0.359669     regression
+      REG_TEXT_ROTTEN_TOMATOES                regression            512    probe/e5_small_v2/per_column   0.217444     regression
+      REG_TEXT_ROTTEN_TOMATOES                regression           1024    probe/e5_small_v2/per_column   0.171218     regression
+      REG_TEXT_ROTTEN_TOMATOES                regression           2048    probe/e5_small_v2/per_column   0.145026     regression
+     REG_TEXT_SCIMAGOJR_IMPACT                regression             32    probe/e5_small_v2/per_column   0.200889     regression
+     REG_TEXT_SCIMAGOJR_IMPACT                regression             64    probe/e5_small_v2/per_column   0.290617     regression
+     REG_TEXT_SCIMAGOJR_IMPACT                regression            128    probe/e5_small_v2/per_column   0.256256     regression
+     REG_TEXT_SCIMAGOJR_IMPACT                regression            256    probe/e5_small_v2/per_column   0.123338     regression
+     REG_TEXT_SCIMAGOJR_IMPACT                regression            512    probe/e5_small_v2/per_column   0.092069     regression
+     REG_TEXT_SCIMAGOJR_IMPACT                regression           1024    probe/e5_small_v2/per_column   0.080736     regression
+     REG_TEXT_SCIMAGOJR_IMPACT                regression           2048    probe/e5_small_v2/per_column   0.065935     regression
+   REG_TEXT_VANCOUVER_SALARIES                regression             32    probe/e5_small_v2/per_column   0.903298     regression
+   REG_TEXT_VANCOUVER_SALARIES                regression             64    probe/e5_small_v2/per_column   0.254699     regression
+   REG_TEXT_VANCOUVER_SALARIES                regression            128    probe/e5_small_v2/per_column   0.139180     regression
+   REG_TEXT_VANCOUVER_SALARIES                regression            256    probe/e5_small_v2/per_column   0.102110     regression
+   REG_TEXT_VANCOUVER_SALARIES                regression            512    probe/e5_small_v2/per_column   0.128589     regression
+   REG_TEXT_VANCOUVER_SALARIES                regression           1024    probe/e5_small_v2/per_column   0.060345     regression
+   REG_TEXT_VANCOUVER_SALARIES                regression           2048    probe/e5_small_v2/per_column   0.054265     regression
+    REG_TEXT_VIDEO_GAMES_SALES                regression             32    probe/e5_small_v2/per_column   0.540231     regression
+    REG_TEXT_VIDEO_GAMES_SALES                regression             64    probe/e5_small_v2/per_column   0.333082     regression
+    REG_TEXT_VIDEO_GAMES_SALES                regression            128    probe/e5_small_v2/per_column   0.741507     regression
+    REG_TEXT_VIDEO_GAMES_SALES                regression            256    probe/e5_small_v2/per_column   0.254879     regression
+    REG_TEXT_VIDEO_GAMES_SALES                regression            512    probe/e5_small_v2/per_column   0.186579     regression
+    REG_TEXT_VIDEO_GAMES_SALES                regression           1024    probe/e5_small_v2/per_column   0.195879     regression
+    REG_TEXT_VIDEO_GAMES_SALES                regression           2048    probe/e5_small_v2/per_column   0.194070     regression
 
 
 Figure: b5_main_curve
@@ -70983,16 +72149,12 @@ Figure: b5_extended_curve
         "16k"
       ],
       "y_tick_labels": [
-        "−0.10",
-        "−0.05",
-        "0.00",
-        "0.05",
-        "0.10",
-        "0.15",
-        "0.20",
-        "0.25",
-        "0.30",
-        "0.35"
+        "−0.1",
+        "0.0",
+        "0.1",
+        "0.2",
+        "0.3",
+        "0.4"
       ],
       "annotations": [],
       "lines": [
@@ -80654,18 +81816,20 @@ Comparison rank statistics
   "alpha": 0.05
 }
 
-B/B5: 6 figures -> .\output\figures\B\B5
-  01  b5_main_curve
+B/B5: 7 figures -> .\output\figures\B\B5
+  01  b5_paired_advantage
+      Score with decision probabilities minus the score with each alternative on the same training draws and test folds. Positive values favour the answers. Within each predictor and draw, we take the median five-fold score across decision models. We average the paired differences over draws, predictors and datasets, in that order. Lines show equal-weight means and vertical bars span the middle half of dataset differences. The series are offset horizontally. A k denotes 1,024 rows.
+  02  b5_main_curve
       Amount of labelled data (all datasets from 32 to 2,048 rows). Each point compares text with the structured baseline fitted on the same labelled rows for the mean over the common predictor panel (per dataset and draw). Positions are slightly offset within each label budget for readability. Each step doubles the labelled sample. A k denotes 1,024 rows. At each size, we average the five-fold gain over draws. We use DerSimonian–Laird random effects when every dataset has positive draw variance, dividing each variance by its number of draws. With a single draw or an undefined or zero variance, datasets receive equal weight and the interval uses the spread across datasets. Vertical lines give 95% intervals. The answer line uses the median across the complete decision-model cohort within each dataset, predictor and draw. Classification (ROC-AUC/macro AUC) and regression (R²) are separate panels.
-  02  b5_per_predictor_classification
+  03  b5_per_predictor_classification
       Amount of labelled data, classification datasets (ΔAUC). Each panel shows the pooled mean gain over the structured baseline as the labelled training set doubles. A k denotes 1,024 rows. At each size, we average the five-fold gain over draws. We use DerSimonian–Laird random effects when every dataset has positive draw variance, dividing each variance by its number of draws. With a single draw or an undefined or zero variance, datasets receive equal weight and the interval uses the spread across datasets. The decision line is the per-dataset median over the complete decision-model cohort.
-  03  b5_per_predictor_regression
+  04  b5_per_predictor_regression
       Amount of labelled data, regression datasets (ΔR²). Each panel shows the pooled mean gain over the structured baseline as the labelled training set doubles. A k denotes 1,024 rows. At each size, we average the five-fold gain over draws. We use DerSimonian–Laird random effects when every dataset has positive draw variance, dividing each variance by its number of draws. With a single draw or an undefined or zero variance, datasets receive equal weight and the interval uses the spread across datasets. The decision line is the per-dataset median over the complete decision-model cohort.
-  04  b5_extended_curve
+  05  b5_extended_curve
       Amount of labelled data (seven datasets with at least 16,384 training rows in every fold). Each point compares text with the structured baseline fitted on the same labelled rows for the mean over the common predictor panel (per dataset and draw). Positions are slightly offset within each label budget for readability. Each step doubles the labelled sample. A k denotes 1,024 rows. At each size, we average the five-fold gain over draws. We use DerSimonian–Laird random effects when every dataset has positive draw variance, dividing each variance by its number of draws. With a single draw or an undefined or zero variance, datasets receive equal weight and the interval uses the spread across datasets. Vertical lines give 95% intervals. The answer line uses the median across the complete decision-model cohort within each dataset, predictor and draw. Classification (ROC-AUC/macro AUC) and regression (R²) are separate panels.
-  05  b5_slopes_per_doubling
+  06  b5_slopes_per_doubling
       Amount of labelled data. Within each dataset we take the least-squares slope of the gain over the structured baseline against log₂ training size (all main budgets, draws averaged). Dots mark the median predictor slope. The complete predictor ranges are retained in the report. Negative slopes mean the gain shrinks as labelled rows double. Separate panels and axes for classification and regression.
-  06  b5_label_requirements
+  07  b5_label_requirements
       Counts of datasets with complete paired curves. Panel A compares the first budgets at which each method reaches and retains the control’s final score within 0.001. Missed means the answers did not reach it at the last budget. Panel B compares both inputs at equal budgets. A catch-up requires an earlier answer lead and no later reversal. The two controls use E5-small. Counts exclude incomplete series, listed separately in the accompanying table.
 This report reads saved evidence and fits no predictive models.
 ```
@@ -80697,7 +81861,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -86710,7 +87874,7 @@ Figure: b6_replay_joint
         5.2
       ],
       "y_limits": [
-        -0.016775912950594198,
+        -0.016775912950594243,
         0.3522941719624784
       ],
       "x_tick_labels": [
@@ -86809,7 +87973,7 @@ Figure: b6_replay_joint
         5.2
       ],
       "y_limits": [
-        -0.0147803822748747,
+        -0.014780382274874816,
         0.3103880277723687
       ],
       "x_tick_labels": [
@@ -87260,46 +88424,42 @@ Figure: b6_replay_joint
 }
 
 
-Joint calls at 25% · does learning add value beyond coverage?
-        family   strategy  cache_gain  new_gain  over_random  over_coverage  over_coverage_low  over_coverage_high  total_saving
-classification   coverage    0.014463  0.036882     0.000538       0.000000           0.000000            0.000000      0.145193
-classification     random    0.014463  0.036344     0.000000      -0.000538          -0.002137            0.001200      0.145193
-classification      ridge    0.014463  0.037323     0.000979       0.000442          -0.003997            0.004996      0.145193
-classification ridge_rank    0.014463  0.037000     0.000656       0.000118          -0.004186            0.004741      0.145193
-    regression   coverage    0.052451  0.044099     0.007153       0.000000           0.000000            0.000000      0.138990
-    regression     random    0.052451  0.036946     0.000000      -0.007153          -0.018599            0.000232      0.138990
-    regression      ridge    0.052451  0.027514    -0.009432      -0.016585          -0.041940            0.001946      0.138990
-    regression ridge_rank    0.052451  0.016066    -0.020881      -0.028034          -0.076076            0.001878      0.138990
+Joint calls at 25% · ridge minus each alternative with 95% dataset intervals
+metric  datasets reference  difference      low    high total_saved
+   AUC         9    random     0.00098 -0.00366 0.00542       14.5%
+   AUC         9  coverage     0.00044 -0.00400 0.00500       14.5%
+    R²         9    random    -0.00943 -0.02425 0.00259       13.9%
+    R²         9  coverage    -0.01658 -0.04194 0.00195       13.9%
 
 
-25% of new requests · mean gain and savings by task family
-        family  view    strategy  datasets     gain  cache_gain  new_gain  over_random  over_coverage  over_coverage_low  over_coverage_high  gain_retained  new_gain_retained  new_saving  total_saving
-classification  both     boosted         9 0.056820    0.015437  0.041383     0.003155      -0.002325          -0.004983            0.000226       0.441297           0.365188    0.750140      0.141074
-classification  both    coverage         9 0.059145    0.015437  0.043708     0.005480       0.000000           0.000000            0.000000       0.459351           0.385702    0.750119      0.141070
-classification  both      length         9 0.054339    0.015437  0.038902     0.000674      -0.004807          -0.010863            0.000427       0.422022           0.343287    0.750150      0.141076
-classification  both      random         9 0.053665    0.015437  0.038228     0.000000      -0.005480          -0.010115           -0.001663       0.416790           0.337343    0.750151      0.141075
-classification  both       ridge         9 0.061025    0.015437  0.045588     0.007360       0.001880          -0.001941            0.006162       0.473950           0.402289    0.750136      0.141073
-classification  both  ridge_rank         9 0.060255    0.015437  0.044818     0.006590       0.001110          -0.002650            0.005187       0.467968           0.395493    0.750150      0.141075
-classification  both uncertainty         9 0.061874    0.015437  0.046437     0.008209       0.002729          -0.001295            0.007288       0.480545           0.409783    0.750143      0.141074
-classification joint     boosted         9 0.049890    0.014463  0.035427    -0.000917      -0.001454          -0.004086            0.001238       0.410020           0.330435    0.750106      0.145193
-classification joint    coverage         9 0.051345    0.014463  0.036882     0.000538       0.000000           0.000000            0.000000       0.421972           0.343999    0.750106      0.145193
-classification joint      length         9 0.048605    0.014463  0.034142    -0.002202      -0.002739          -0.010019            0.003536       0.399459           0.318449    0.750106      0.145193
-classification joint      random         9 0.050807    0.014463  0.036344     0.000000      -0.000538          -0.002137            0.001200       0.417553           0.338984    0.750106      0.145193
-classification joint       ridge         9 0.051786    0.014463  0.037323     0.000979       0.000442          -0.003997            0.004996       0.425602           0.348118    0.750106      0.145193
-classification joint  ridge_rank         9 0.051463    0.014463  0.037000     0.000656       0.000118          -0.004186            0.004741       0.422944           0.345102    0.750106      0.145193
-classification joint uncertainty         9 0.052660    0.014463  0.038197     0.001853       0.001315          -0.004108            0.006399       0.432781           0.356266    0.750106      0.145193
-    regression  both     boosted         9 0.083095    0.055703  0.027392    -0.021301      -0.038500          -0.097459           -0.002915       0.322761           0.135775    0.750261      0.130494
-    regression  both    coverage         9 0.121595    0.055703  0.065892     0.017199       0.000000           0.000000            0.000000       0.472305           0.326607    0.750235      0.130490
-    regression  both      length         9 0.104133    0.055703  0.048430    -0.000264      -0.017463          -0.060434            0.009732       0.404475           0.240050    0.750231      0.130490
-    regression  both      random         9 0.104396    0.055703  0.048693     0.000000      -0.017199          -0.032763           -0.004424       0.405499           0.241356    0.750290      0.130499
-    regression  both       ridge         9 0.083923    0.055703  0.028220    -0.020473      -0.037672          -0.077532           -0.009992       0.325976           0.139877    0.750274      0.130496
-    regression  both  ridge_rank         9 0.082882    0.055703  0.027179    -0.021514      -0.038713          -0.077372           -0.011753       0.321933           0.134718    0.750321      0.130504
-    regression joint     boosted         9 0.075447    0.052451  0.022997    -0.013950      -0.021102          -0.057771            0.002542       0.373500           0.153772    0.750211      0.138990
-    regression joint    coverage         9 0.096550    0.052451  0.044099     0.007153       0.000000           0.000000            0.000000       0.477967           0.294878    0.750211      0.138990
-    regression joint      length         9 0.084547    0.052451  0.032096    -0.004850      -0.012003          -0.052611            0.012737       0.418546           0.214617    0.750211      0.138990
-    regression joint      random         9 0.089397    0.052451  0.036946     0.000000      -0.007153          -0.018599            0.000232       0.442557           0.247048    0.750211      0.138990
-    regression joint       ridge         9 0.079965    0.052451  0.027514    -0.009432      -0.016585          -0.041940            0.001946       0.395864           0.183980    0.750211      0.138990
-    regression joint  ridge_rank         9 0.068516    0.052451  0.016066    -0.020881      -0.028034          -0.076076            0.001878       0.339188           0.107426    0.750211      0.138990
+25% of new requests · mean gains and savings by task family, view and strategy
+        family  view    strategy  datasets     gain  cache_gain  new_gain  over_random  over_random_low  over_random_high  over_coverage  over_coverage_low  over_coverage_high  gain_retained  new_gain_retained  new_saving  total_saving
+classification  both     boosted         9 0.056820    0.015437  0.041383     0.003155        -0.001220          0.008130      -0.002325          -0.004983            0.000226       0.441297           0.365188    0.750140      0.141074
+classification  both    coverage         9 0.059145    0.015437  0.043708     0.005480         0.001663          0.010115       0.000000           0.000000            0.000000       0.459351           0.385702    0.750119      0.141070
+classification  both      length         9 0.054339    0.015437  0.038902     0.000674        -0.006791          0.007425      -0.004807          -0.010863            0.000427       0.422022           0.343287    0.750150      0.141076
+classification  both      random         9 0.053665    0.015437  0.038228     0.000000         0.000000          0.000000      -0.005480          -0.010115           -0.001663       0.416790           0.337343    0.750151      0.141075
+classification  both       ridge         9 0.061025    0.015437  0.045588     0.007360         0.001593          0.013056       0.001880          -0.001941            0.006162       0.473950           0.402289    0.750136      0.141073
+classification  both  ridge_rank         9 0.060255    0.015437  0.044818     0.006590         0.001201          0.011645       0.001110          -0.002650            0.005187       0.467968           0.395493    0.750150      0.141075
+classification  both uncertainty         9 0.061874    0.015437  0.046437     0.008209         0.002553          0.013662       0.002729          -0.001295            0.007288       0.480545           0.409783    0.750143      0.141074
+classification joint     boosted         9 0.049890    0.014463  0.035427    -0.000917        -0.003805          0.001685      -0.001454          -0.004086            0.001238       0.410020           0.330435    0.750106      0.145193
+classification joint    coverage         9 0.051345    0.014463  0.036882     0.000538        -0.001200          0.002137       0.000000           0.000000            0.000000       0.421972           0.343999    0.750106      0.145193
+classification joint      length         9 0.048605    0.014463  0.034142    -0.002202        -0.008589          0.003328      -0.002739          -0.010019            0.003536       0.399459           0.318449    0.750106      0.145193
+classification joint      random         9 0.050807    0.014463  0.036344     0.000000         0.000000          0.000000      -0.000538          -0.002137            0.001200       0.417553           0.338984    0.750106      0.145193
+classification joint       ridge         9 0.051786    0.014463  0.037323     0.000979        -0.003661          0.005420       0.000442          -0.003997            0.004996       0.425602           0.348118    0.750106      0.145193
+classification joint  ridge_rank         9 0.051463    0.014463  0.037000     0.000656        -0.003788          0.005169       0.000118          -0.004186            0.004741       0.422944           0.345102    0.750106      0.145193
+classification joint uncertainty         9 0.052660    0.014463  0.038197     0.001853        -0.004302          0.007410       0.001315          -0.004108            0.006399       0.432781           0.356266    0.750106      0.145193
+    regression  both     boosted         9 0.083095    0.055703  0.027392    -0.021301        -0.068241          0.006354      -0.038500          -0.097459           -0.002915       0.322761           0.135775    0.750261      0.130494
+    regression  both    coverage         9 0.121595    0.055703  0.065892     0.017199         0.004424          0.032763       0.000000           0.000000            0.000000       0.472305           0.326607    0.750235      0.130490
+    regression  both      length         9 0.104133    0.055703  0.048430    -0.000264        -0.030044          0.021175      -0.017463          -0.060434            0.009732       0.404475           0.240050    0.750231      0.130490
+    regression  both      random         9 0.104396    0.055703  0.048693     0.000000         0.000000          0.000000      -0.017199          -0.032763           -0.004424       0.405499           0.241356    0.750290      0.130499
+    regression  both       ridge         9 0.083923    0.055703  0.028220    -0.020473        -0.046049         -0.003271      -0.037672          -0.077532           -0.009992       0.325976           0.139877    0.750274      0.130496
+    regression  both  ridge_rank         9 0.082882    0.055703  0.027179    -0.021514        -0.047060         -0.003300      -0.038713          -0.077372           -0.011753       0.321933           0.134718    0.750321      0.130504
+    regression joint     boosted         9 0.075447    0.052451  0.022997    -0.013950        -0.039854          0.002805      -0.021102          -0.057771            0.002542       0.373500           0.153772    0.750211      0.138990
+    regression joint    coverage         9 0.096550    0.052451  0.044099     0.007153        -0.000232          0.018599       0.000000           0.000000            0.000000       0.477967           0.294878    0.750211      0.138990
+    regression joint      length         9 0.084547    0.052451  0.032096    -0.004850        -0.035129          0.015360      -0.012003          -0.052611            0.012737       0.418546           0.214617    0.750211      0.138990
+    regression joint      random         9 0.089397    0.052451  0.036946     0.000000         0.000000          0.000000      -0.007153          -0.018599            0.000232       0.442557           0.247048    0.750211      0.138990
+    regression joint       ridge         9 0.079965    0.052451  0.027514    -0.009432        -0.024247          0.002588      -0.016585          -0.041940            0.001946       0.395864           0.183980    0.750211      0.138990
+    regression joint  ridge_rank         9 0.068516    0.052451  0.016066    -0.020881        -0.058185          0.002536      -0.028034          -0.076076            0.001878       0.339188           0.107426    0.750211      0.138990
 
 
 Joint requests · ridge at 25% versus random and all calls · AUC or R² gain
@@ -87322,26 +88482,464 @@ classification joint         9     5     0.000979    0.014463  0.037323         
     regression joint         9     3    -0.009432    0.052451  0.027514        -0.009490       -0.011380 -0.012408 -0.003496
 
 
-Joint calls · paired differences on each table
-        family  view                     dataset_id  over_random  cache_gain  new_gain  median_provider  without_linear
-classification joint      BIN_TEXT_FAKE_JOB_POSTING     0.003467    0.002657  0.022270         0.003864        0.004297
-classification joint       BIN_TEXT_JIGSAW_TOXICITY    -0.006541    0.002625  0.116117        -0.006281       -0.000584
-classification joint   BIN_TEXT_KICKSTARTER_FUNDING    -0.006003    0.000000  0.013113        -0.006958       -0.006291
-classification joint MUL_TEXT_DATA_SCIENTIST_SALARY     0.003939    0.102316  0.036624         0.004047        0.004567
-classification joint  MUL_TEXT_MICHELIN_RESTAURANTS     0.009922    0.000000  0.019742         0.011062        0.009720
-classification joint     MUL_TEXT_PRODUCT_SENTIMENT    -0.000043    0.000247  0.033309         0.000242       -0.001508
-classification joint          MUL_TEXT_US_ACCIDENTS     0.002722    0.001411  0.013564         0.002908        0.003896
-classification joint           MUL_TEXT_WINE_REVIEW     0.011413    0.021096  0.048670         0.011683        0.011343
-classification joint MUL_TEXT_WOMEN_CLOTHING_REVIEW    -0.010061   -0.000188  0.032502        -0.010239       -0.008511
-    regression joint         REG_TEXT_BABIES_PRICES    -0.032058    0.008866  0.030110        -0.033121       -0.039547
-    regression joint            REG_TEXT_BOOK_PRICE    -0.001921    0.047734  0.044618        -0.000624       -0.003835
-    regression joint      REG_TEXT_BOOK_READABILITY    -0.000380    0.000000  0.001047        -0.000391       -0.000356
-    regression joint   REG_TEXT_MERCARI_MARKETPLACE    -0.014368   -0.000013  0.046919        -0.015920       -0.015295
-    regression joint   REG_TEXT_MONTGOMERY_SALARIES    -0.000618    0.000000  0.000718        -0.000539       -0.000599
-    regression joint       REG_TEXT_ROTTEN_TOMATOES     0.000760    0.000000  0.077771         0.001213       -0.000414
-    regression joint      REG_TEXT_SCIMAGOJR_IMPACT     0.014377    0.000000  0.038808         0.016723        0.007851
-    regression joint    REG_TEXT_VANCOUVER_SALARIES     0.006243    0.280122  0.034505         0.006704        0.005772
-    regression joint     REG_TEXT_VIDEO_GAMES_SALES    -0.056922    0.135348 -0.026868        -0.059458       -0.055997
+Figure: b6_budget_by_task
+{
+  "caption": "Ridge selection minus random order at 25% of new joint requests, on the same test rows with training answers cached. Random averages 100 orders. We average paired differences across folds first. Each predictor then contributes either the mean (dot) or median (tick) across decision models. Predictors receive equal weight. Zero indicates the same score.",
+  "axes": [
+    {
+      "title": "",
+      "x_label": "Ridge − random",
+      "y_label": "",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        -0.011334859167854521,
+        0.012778971557871402
+      ],
+      "y_limits": [
+        8.5,
+        -0.5
+      ],
+      "x_tick_labels": [
+        "−0.02",
+        "−0.01",
+        "0.00",
+        "0.01",
+        "0.02"
+      ],
+      "y_tick_labels": [
+        "Wine Review",
+        "Michelin Guide",
+        "Data Scientist Salary",
+        "Fake Job Postings",
+        "US Accidents",
+        "Product Sentiment",
+        "Kickstarter",
+        "Jigsaw Toxicity",
+        "Women's Clothing"
+      ],
+      "annotations": [],
+      "lines": [
+        {
+          "label": "_child0",
+          "x": [
+            0,
+            0
+          ],
+          "y": [
+            0,
+            1
+          ]
+        }
+      ],
+      "patches": [],
+      "collections": [
+        {
+          "segments": [
+            [
+              [
+                0.011413071555791797,
+                0.0
+              ],
+              [
+                0.011682888343065679,
+                0.0
+              ]
+            ],
+            [
+              [
+                0.009922443727793264,
+                1.0
+              ],
+              [
+                0.011061952878055274,
+                1.0
+              ]
+            ],
+            [
+              [
+                0.003938798297264959,
+                2.0
+              ],
+              [
+                0.004046667203913579,
+                2.0
+              ]
+            ],
+            [
+              [
+                0.003466647277676029,
+                3.0
+              ],
+              [
+                0.003864076166664365,
+                3.0
+              ]
+            ],
+            [
+              [
+                0.002722083819779058,
+                4.0
+              ],
+              [
+                0.0029083377690687136,
+                4.0
+              ]
+            ],
+            [
+              [
+                -4.3460968757332045e-05,
+                5.0
+              ],
+              [
+                0.0002424809109871194,
+                5.0
+              ]
+            ],
+            [
+              [
+                -0.0060034279318168186,
+                6.0
+              ],
+              [
+                -0.006957861462863799,
+                6.0
+              ]
+            ],
+            [
+              [
+                -0.006540857376128723,
+                7.0
+              ],
+              [
+                -0.006281174710781926,
+                7.0
+              ]
+            ],
+            [
+              [
+                -0.010060825460586969,
+                8.0
+              ],
+              [
+                -0.010238775953048798,
+                8.0
+              ]
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.011413071555791797,
+              0.0
+            ],
+            [
+              0.009922443727793264,
+              1.0
+            ],
+            [
+              0.003938798297264959,
+              2.0
+            ],
+            [
+              0.003466647277676029,
+              3.0
+            ],
+            [
+              0.002722083819779058,
+              4.0
+            ],
+            [
+              -4.3460968757332045e-05,
+              5.0
+            ],
+            [
+              -0.0060034279318168186,
+              6.0
+            ],
+            [
+              -0.006540857376128723,
+              7.0
+            ],
+            [
+              -0.010060825460586969,
+              8.0
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.011682888343065679,
+              0.0
+            ],
+            [
+              0.011061952878055274,
+              1.0
+            ],
+            [
+              0.004046667203913579,
+              2.0
+            ],
+            [
+              0.003864076166664365,
+              3.0
+            ],
+            [
+              0.0029083377690687136,
+              4.0
+            ],
+            [
+              0.0002424809109871194,
+              5.0
+            ],
+            [
+              -0.006957861462863799,
+              6.0
+            ],
+            [
+              -0.006281174710781926,
+              7.0
+            ],
+            [
+              -0.010238775953048798,
+              8.0
+            ]
+          ]
+        }
+      ],
+      "images": [],
+      "tables": []
+    },
+    {
+      "title": "",
+      "x_label": "Ridge − random",
+      "y_label": "",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        -0.063267369600304,
+        0.02053176660949007
+      ],
+      "y_limits": [
+        8.5,
+        -0.5
+      ],
+      "x_tick_labels": [
+        "−0.075",
+        "−0.050",
+        "−0.025",
+        "0.000",
+        "0.025"
+      ],
+      "y_tick_labels": [
+        "SciMagojr Impact",
+        "Vancouver Salaries",
+        "Rotten Tomatoes",
+        "Book Readability",
+        "Montgomery Salaries",
+        "Book Price",
+        "Mercari Marketplace",
+        "Baby Products",
+        "Video Games Sales"
+      ],
+      "annotations": [],
+      "lines": [
+        {
+          "label": "_child0",
+          "x": [
+            0,
+            0
+          ],
+          "y": [
+            0,
+            1
+          ]
+        }
+      ],
+      "patches": [],
+      "collections": [
+        {
+          "segments": [
+            [
+              [
+                0.014376528571305587,
+                0.0
+              ],
+              [
+                0.01672271496359034,
+                0.0
+              ]
+            ],
+            [
+              [
+                0.00624270554889582,
+                1.0
+              ],
+              [
+                0.0067044805623927535,
+                1.0
+              ]
+            ],
+            [
+              [
+                0.0007598234780807817,
+                2.0
+              ],
+              [
+                0.001213312511529136,
+                2.0
+              ]
+            ],
+            [
+              [
+                -0.0003804600068831435,
+                3.0
+              ],
+              [
+                -0.00039091281456438696,
+                3.0
+              ]
+            ],
+            [
+              [
+                -0.0006180781679952206,
+                4.0
+              ],
+              [
+                -0.0005385606145577288,
+                4.0
+              ]
+            ],
+            [
+              [
+                -0.0019210172491549798,
+                5.0
+              ],
+              [
+                -0.0006243474403068281,
+                5.0
+              ]
+            ],
+            [
+              [
+                -0.014367692272011831,
+                6.0
+              ],
+              [
+                -0.015919588165408432,
+                6.0
+              ]
+            ],
+            [
+              [
+                -0.03205769970921898,
+                7.0
+              ],
+              [
+                -0.03312057236570316,
+                7.0
+              ]
+            ],
+            [
+              [
+                -0.05692162051015391,
+                8.0
+              ],
+              [
+                -0.059458317954404274,
+                8.0
+              ]
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.014376528571305587,
+              0.0
+            ],
+            [
+              0.00624270554889582,
+              1.0
+            ],
+            [
+              0.0007598234780807817,
+              2.0
+            ],
+            [
+              -0.0003804600068831435,
+              3.0
+            ],
+            [
+              -0.0006180781679952206,
+              4.0
+            ],
+            [
+              -0.0019210172491549798,
+              5.0
+            ],
+            [
+              -0.014367692272011831,
+              6.0
+            ],
+            [
+              -0.03205769970921898,
+              7.0
+            ],
+            [
+              -0.05692162051015391,
+              8.0
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.01672271496359034,
+              0.0
+            ],
+            [
+              0.0067044805623927535,
+              1.0
+            ],
+            [
+              0.001213312511529136,
+              2.0
+            ],
+            [
+              -0.00039091281456438696,
+              3.0
+            ],
+            [
+              -0.0005385606145577288,
+              4.0
+            ],
+            [
+              -0.0006243474403068281,
+              5.0
+            ],
+            [
+              -0.015919588165408432,
+              6.0
+            ],
+            [
+              -0.03312057236570316,
+              7.0
+            ],
+            [
+              -0.059458317954404274,
+              8.0
+            ]
+          ]
+        }
+      ],
+      "images": [],
+      "tables": []
+    }
+  ]
+}
 
 
 Paired 25% replay on every dataset for both views
@@ -89378,7 +90976,7 @@ Comparison rank statistics
   "alpha": 0.05
 }
 
-B/B6: 7 figures -> .\output\figures\B\B6
+B/B6: 8 figures -> .\output\figures\B\B6
   01  b6_headroom_and_properties
       When decision features help: datasets. Pale bars show one minus the structured baseline score. Dark bars show the change after adding both views, taking the median across decision models within each predictor. The two bars summarise their respective quantities by the median across predictors. AUC uses macro one-vs-rest averaging for multiclass outcomes. All raw gains are retained.
   02  b6_within_dataset
@@ -89393,6 +90991,8 @@ B/B6: 7 figures -> .\output\figures\B\B6
       Forecasts for unseen datasets, made before requesting answers. (a, b) Percentage of dataset pairs ordered correctly by gain from decision features, where gain is the share of the baseline score gap closed. Both datasets in a pair are excluded from fitting. Equal true gains are excluded and tied forecasts count half. Squares and triangles restrict the comparison to pairs within classification or within regression. Ridge uses text length, missing and repeated text, the number of text fields and the task family. Length uses median text length only. Mean forecasts the same gain for both datasets, which gives 50% by definition. (c, d) Score with all separate answers minus the score after omitting one field's answers and refitting, for datasets with at least two text fields. Negative values mean that the score rose. Ridge selects the field using text descriptors and omission results from other datasets, Shortest selects the lowest median text length, and Random is the average over all fields. Results are averaged over tabular predictors and decision models within each dataset, then equally across datasets. Points are means, shown without intervals.
   07  b6_replay_joint
       Joint questions. Top panels group rows needing a new answer by forecast benefit or text length. Loss reduction compares the structured and augmented predictors on the same rows. Within each dataset, quintile means are weighted by eligible row counts. Classification uses natural log loss. Regression scales squared error by training target variance. Bottom panels subtract each control’s score from the ridge policy’s score on the entire test fold. Positive values favour ridge. Each fold starts with its training cache and counts distinct new requests. Random averages 100 orders. Coverage prioritises the number of rows unlocked per request. Each dataset contributes equally within its task family. At the 25% cap, offset bars give descriptive 95% percentile intervals from 2,000 paired dataset resamples. The selectors share training datasets.
+  08  b6_budget_by_task
+      Ridge selection minus random order at 25% of new joint requests, on the same test rows with training answers cached. Random averages 100 orders. We average paired differences across folds first. Each predictor then contributes either the mean (dot) or median (tick) across decision models. Predictors receive equal weight. Zero indicates the same score.
 The dataset and field forecasts use verified transfer measurements. The request budgets use a verified replay of saved predictions.
 ```
 
@@ -89423,7 +91023,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -92599,10 +94199,42 @@ Verified row replay
 0b6947e4d3d5b1d4e3b3cfa224d8fd47da279667898259f5f37c7a751f648b85
 
 
-Ridge selection · joint requests at 25% · paired 95% dataset intervals against coverage
-        family  datasets  over_random  over_coverage  over_coverage_low  over_coverage_high  total_saving
-classification         9      0.00098        0.00044           -0.00400             0.00500       0.14519
-    regression         9     -0.00943       -0.01658           -0.04194             0.00195       0.13899
+Joint requests at 25% · ridge minus each alternative with 95% dataset intervals
+metric  datasets reference  difference      low    high total_saved
+   AUC         9    random     0.00098 -0.00366 0.00542       14.5%
+   AUC         9  coverage     0.00044 -0.00400 0.00500       14.5%
+    R²         9    random    -0.00943 -0.02425 0.00259       13.9%
+    R²         9  coverage    -0.01658 -0.04194 0.00195       13.9%
+
+
+All strategies at 25% of new requests, including training cost
+        family  view    strategy  datasets     gain  cache_gain  new_gain  over_random  over_random_low  over_random_high  over_coverage  over_coverage_low  over_coverage_high  gain_retained  new_gain_retained  new_saving  total_saving
+classification  both     boosted         9 0.056820    0.015437  0.041383     0.003155        -0.001220          0.008130      -0.002325          -0.004983            0.000226       0.441297           0.365188    0.750140      0.141074
+classification  both    coverage         9 0.059145    0.015437  0.043708     0.005480         0.001663          0.010115       0.000000           0.000000            0.000000       0.459351           0.385702    0.750119      0.141070
+classification  both      length         9 0.054339    0.015437  0.038902     0.000674        -0.006791          0.007425      -0.004807          -0.010863            0.000427       0.422022           0.343287    0.750150      0.141076
+classification  both      random         9 0.053665    0.015437  0.038228     0.000000         0.000000          0.000000      -0.005480          -0.010115           -0.001663       0.416790           0.337343    0.750151      0.141075
+classification  both       ridge         9 0.061025    0.015437  0.045588     0.007360         0.001593          0.013056       0.001880          -0.001941            0.006162       0.473950           0.402289    0.750136      0.141073
+classification  both  ridge_rank         9 0.060255    0.015437  0.044818     0.006590         0.001201          0.011645       0.001110          -0.002650            0.005187       0.467968           0.395493    0.750150      0.141075
+classification  both uncertainty         9 0.061874    0.015437  0.046437     0.008209         0.002553          0.013662       0.002729          -0.001295            0.007288       0.480545           0.409783    0.750143      0.141074
+classification joint     boosted         9 0.049890    0.014463  0.035427    -0.000917        -0.003805          0.001685      -0.001454          -0.004086            0.001238       0.410020           0.330435    0.750106      0.145193
+classification joint    coverage         9 0.051345    0.014463  0.036882     0.000538        -0.001200          0.002137       0.000000           0.000000            0.000000       0.421972           0.343999    0.750106      0.145193
+classification joint      length         9 0.048605    0.014463  0.034142    -0.002202        -0.008589          0.003328      -0.002739          -0.010019            0.003536       0.399459           0.318449    0.750106      0.145193
+classification joint      random         9 0.050807    0.014463  0.036344     0.000000         0.000000          0.000000      -0.000538          -0.002137            0.001200       0.417553           0.338984    0.750106      0.145193
+classification joint       ridge         9 0.051786    0.014463  0.037323     0.000979        -0.003661          0.005420       0.000442          -0.003997            0.004996       0.425602           0.348118    0.750106      0.145193
+classification joint  ridge_rank         9 0.051463    0.014463  0.037000     0.000656        -0.003788          0.005169       0.000118          -0.004186            0.004741       0.422944           0.345102    0.750106      0.145193
+classification joint uncertainty         9 0.052660    0.014463  0.038197     0.001853        -0.004302          0.007410       0.001315          -0.004108            0.006399       0.432781           0.356266    0.750106      0.145193
+    regression  both     boosted         9 0.083095    0.055703  0.027392    -0.021301        -0.068241          0.006354      -0.038500          -0.097459           -0.002915       0.322761           0.135775    0.750261      0.130494
+    regression  both    coverage         9 0.121595    0.055703  0.065892     0.017199         0.004424          0.032763       0.000000           0.000000            0.000000       0.472305           0.326607    0.750235      0.130490
+    regression  both      length         9 0.104133    0.055703  0.048430    -0.000264        -0.030044          0.021175      -0.017463          -0.060434            0.009732       0.404475           0.240050    0.750231      0.130490
+    regression  both      random         9 0.104396    0.055703  0.048693     0.000000         0.000000          0.000000      -0.017199          -0.032763           -0.004424       0.405499           0.241356    0.750290      0.130499
+    regression  both       ridge         9 0.083923    0.055703  0.028220    -0.020473        -0.046049         -0.003271      -0.037672          -0.077532           -0.009992       0.325976           0.139877    0.750274      0.130496
+    regression  both  ridge_rank         9 0.082882    0.055703  0.027179    -0.021514        -0.047060         -0.003300      -0.038713          -0.077372           -0.011753       0.321933           0.134718    0.750321      0.130504
+    regression joint     boosted         9 0.075447    0.052451  0.022997    -0.013950        -0.039854          0.002805      -0.021102          -0.057771            0.002542       0.373500           0.153772    0.750211      0.138990
+    regression joint    coverage         9 0.096550    0.052451  0.044099     0.007153        -0.000232          0.018599       0.000000           0.000000            0.000000       0.477967           0.294878    0.750211      0.138990
+    regression joint      length         9 0.084547    0.052451  0.032096    -0.004850        -0.035129          0.015360      -0.012003          -0.052611            0.012737       0.418546           0.214617    0.750211      0.138990
+    regression joint      random         9 0.089397    0.052451  0.036946     0.000000         0.000000          0.000000      -0.007153          -0.018599            0.000232       0.442557           0.247048    0.750211      0.138990
+    regression joint       ridge         9 0.079965    0.052451  0.027514    -0.009432        -0.024247          0.002588      -0.016585          -0.041940            0.001946       0.395864           0.183980    0.750211      0.138990
+    regression joint  ridge_rank         9 0.068516    0.052451  0.016066    -0.020881        -0.058185          0.002536      -0.028034          -0.076076            0.001878       0.339188           0.107426    0.750211      0.138990
 
 
 ========================================================================================
@@ -93353,7 +94985,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -96650,7 +98282,7 @@ Execution provenance
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -105466,7 +107098,7 @@ Execution provenance
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -109221,7 +110853,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -154065,7 +155697,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "97f619d30c3c6de823876af42b0b21499bf36909",
+  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
   "git_dirty": true,
   "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
   "submodule_status": [
@@ -154100,30 +155732,7 @@ A1/response_bias     A/A1   verified_export 2026-12-05T01:12:13.767929+00:00    
 
 
 ========================================================================================
-2. Study status
-========================================================================================
-
-
-Study status and supporting evidence by stage
-        group stage                                             role                   notebook   status                                                                                                                                                  evidence
-  Preparation     0          Runtime qualification before extraction                  general/0 verified                                                                                            16/16 open-weight models, 3/3 encoders accepted; Jev in review
-  Preparation    FC            Decision and encoder feature creation general/2_feature_creation verified                                                                                                         16/16 open-weight models complete; Jev 2/36 views
-RQ1 · Group A    A0       Replay, geometry and answer-meaning pilots                       A/A0 verified                                                                                                               Replay 48/48, geometry 18/18, meaning 32/32
-RQ1 · Group A    A1                Outputs, confidence and agreement                       A/A1 verified                                                                                                     verified export · 2026-12-01. response bias: verified
-RQ1 · Group A    A2                  Presentation and answer meaning                       A/A2 verified                                                                                     288/288 model–dataset runs in verified export. meaning swap: verified
-RQ1 · Group A    A3                 Geometry against frozen encoders                       A/A3 verified                                                                                                                              verified export · 2026-11-30
-RQ2 · Group B    B0 Gate: predictor contracts and full-fold profiles                       B/B0  partial Current 1/7 contracts, 14/193 profiles · pending qualification: linear, catboost, causilo_1_5, tabpfn_3_5, tabstar, contexttab, ag_mm · 6 prior contracts
-RQ2 · Group B    B1            Decision features in fixed predictors                       B/B1 verified                                                                                                                              verified export · 2026-12-18
-RQ2 · Group B    B2                        Against frozen embeddings                       B/B2 verified                                                                                                                              verified export · 2026-12-18
-RQ2 · Group B    B3        Against label-trained TAR and classifiers                       B/B3 verified                                                                                                                              verified export · 2026-12-18
-RQ2 · Group B    B4         Native systems and optional paired gains                       B/B4 verified                                                                                                                                            54/54 controls
-RQ2 · Group B    B5                 Amount of labelled training data                       B/B5 verified                                                                                                               B5 version 3 · verified export · 2026-12-22
-RQ2 · Group B    B6                When answers help (base analysis)                       B/B6 verified                                                                                                                              verified export · 2026-12-22
-RQ2 · Group B    12        Confirmatory family: 12 primary contrasts        general/4_synthesis verified                                                                                                               compared (Holm over all declared contrasts)
-
-
-========================================================================================
-3. Study at a glance
+2. Study at a glance
 ========================================================================================
 
 
@@ -154181,11 +155790,11 @@ Decision + fine-tuned E5, median model     regression    median  0.432134      N
 
 Figure: study_at_a_glance
 {
-  "caption": "Each predictor keeps its structured columns. Diamonds include answers from separate and joint requests. Circles show text alternatives. The shaded pairs compare E5-small with and without answers. Decision rows use the median across models within each predictor and task. We average raw score changes across predictors, then across datasets within each task family. Lines show 95% dataset bootstrap intervals. Classification uses ROC AUC or multiclass macro AUC. The two panels have different scales.",
+  "caption": "Change over the structured baseline, including indicators of text availability. Diamonds include joint and per-field decision probabilities. Circles use other text features alone. Shading pairs the same E5-small representation with and without answers. We take the median across decision models for each dataset and predictor, then average the changes over predictors and datasets. Lines show 95% dataset bootstrap intervals for individual points. ROC AUC (macro one-vs-rest for multiclass) and R² use separate scales.",
   "axes": [
     {
       "title": "",
-      "x_label": "Change in AUC",
+      "x_label": "",
       "y_label": "",
       "x_scale": "linear",
       "y_scale": "linear",
@@ -154423,7 +156032,7 @@ Figure: study_at_a_glance
     },
     {
       "title": "",
-      "x_label": "Change in R²",
+      "x_label": "",
       "y_label": "",
       "x_scale": "linear",
       "y_scale": "linear",
@@ -154657,6 +156266,29 @@ Figure: study_at_a_glance
 
 
 ========================================================================================
+3. Study status
+========================================================================================
+
+
+Study status and supporting evidence by stage
+        group stage                                             role                   notebook   status                                                                                                                                                  evidence
+  Preparation     0          Runtime qualification before extraction                  general/0 verified                                                                                            16/16 open-weight models, 3/3 encoders accepted; Jev in review
+  Preparation    FC            Decision and encoder feature creation general/2_feature_creation verified                                                                                                         16/16 open-weight models complete; Jev 2/36 views
+RQ1 · Group A    A0       Replay, geometry and answer-meaning pilots                       A/A0 verified                                                                                                               Replay 48/48, geometry 18/18, meaning 32/32
+RQ1 · Group A    A1                Outputs, confidence and agreement                       A/A1 verified                                                                                                     verified export · 2026-12-01. response bias: verified
+RQ1 · Group A    A2                  Presentation and answer meaning                       A/A2 verified                                                                                     288/288 model–dataset runs in verified export. meaning swap: verified
+RQ1 · Group A    A3                 Geometry against frozen encoders                       A/A3 verified                                                                                                                              verified export · 2026-11-30
+RQ2 · Group B    B0 Gate: predictor contracts and full-fold profiles                       B/B0  partial Current 1/7 contracts, 14/193 profiles · pending qualification: linear, catboost, causilo_1_5, tabpfn_3_5, tabstar, contexttab, ag_mm · 6 prior contracts
+RQ2 · Group B    B1            Decision features in fixed predictors                       B/B1 verified                                                                                                                              verified export · 2026-12-18
+RQ2 · Group B    B2                        Against frozen embeddings                       B/B2 verified                                                                                                                              verified export · 2026-12-18
+RQ2 · Group B    B3        Against label-trained TAR and classifiers                       B/B3 verified                                                                                                                              verified export · 2026-12-18
+RQ2 · Group B    B4         Native systems and optional paired gains                       B/B4 verified                                                                                                                                            54/54 controls
+RQ2 · Group B    B5                 Amount of labelled training data                       B/B5 verified                                                                                                               B5 version 3 · verified export · 2026-12-22
+RQ2 · Group B    B6                When answers help (base analysis)                       B/B6 verified                                                                                                                              verified export · 2026-12-22
+RQ2 · Group B    12        Confirmatory family: 12 primary contrasts        general/4_synthesis verified                                                                                                               compared (Holm over all declared contrasts)
+
+
+========================================================================================
 4. Statistical framework
 ========================================================================================
 
@@ -154738,7 +156370,7 @@ Figure: confirmatory_family
   "axes": [
     {
       "title": "",
-      "x_label": "Difference in headroom-normalised gain",
+      "x_label": "Difference in share of gap closed",
       "y_label": "",
       "x_scale": "linear",
       "y_scale": "linear",
@@ -155731,24 +157363,26 @@ Figure: confirmatory_family
 
 
 Paper figure registry
-                                    id                                                                                   title                    notebook   kind placement                                                                   planned_figures                                                                     saved_figures                       status                                                                                                                                                        note
-                    fig1_headline_gain                            What decision models add - per-dataset gains and model ranks                        B/B1 figure undecided                                                 b1_gain_landscape, b1_model_ranks                                                 b1_gain_landscape, b1_model_ranks                      planned                                                       The per-dataset effect is the headline view. Ranks add context about heterogeneity across extractors.
-fig2_representation_ladder_and_compute Decision features against embedding, label-trained and native alternatives, and compute               B/B_synthesis figure undecided                                             b_ladder_*, b_quality_vs_compute_fits                                      b_ladder_headline, b_quality_vs_compute_fits                      planned                                                Compare gains and fitting time per 1,000 training rows. The model leaderboard reports extraction separately.
-   fig3_dataset_and_model_explanations                 When do decision features help - dataset moderators and decision models                        B/B6 figure undecided b6_headroom_and_properties, b6_model_diagnostics_vs_usefulness, b6_within_dataset b6_headroom_and_properties, b6_model_diagnostics_vs_usefulness, b6_within_dataset                      planned                                                                  Exploratory associations use datasets or models as indicated. Their sampling units differ.
- fig4_fields_and_prediction_in_advance                             Which text columns matter, and where should we spend calls?                        B/B6 figure undecided                               b6_text_column_refits, b6_transfer, b6_replay_joint                               b6_replay_joint, b6_text_column_refits, b6_transfer                      planned Refits measure the loss from omitting a field. Held-out datasets test whether forecasts improve field choices and row selection at the same request budget.
-                     fig_label_budgets                                     How the benefit changes with labelled training data                        B/B5 figure undecided                                              b5_main_curve, b5_label_requirements                                              b5_label_requirements, b5_main_curve available_when_results_exist                                                              Keep the common 18-dataset curve separate from the seven larger datasets. Show missed targets.
-                fig_behaviour_and_gain                           Which behaviours correspond to larger gains on the same task? general/5_framework_results figure undecided                                                                 within_task_links                                                                 within_task_links available_when_results_exist                                          Hold the task and predictor fixed before averaging rank correlations. Retain the diagnostic-specific sample sizes.
-                 fig_primary_contrasts                      Paired utility against no text, frozen E5-small and supervised TAR         general/4_synthesis figure undecided                                                               confirmatory_family                                                               confirmatory_family available_when_results_exist                                                          Three paired comparisons for each of four fixed predictors, with one correction over all 12 tests.
-                 fig_study_at_a_glance             Study overview of selected representation families versus the same baseline         general/4_synthesis figure undecided                                                                 study_at_a_glance                                                                 study_at_a_glance available_when_results_exist                                                                                                                                                            
-                    fig_model_profiles                                            How decision models answer the same requests               A/A_synthesis figure undecided                                          model_fingerprint, dataset_model_quality                                          dataset_model_quality, model_fingerprint available_when_results_exist                                                                                                                                                            
-                   fig_wording_meaning                        Stability under rewording and sensitivity to a change in meaning                        A/A2 figure undecided                                                               wording_and_meaning                                                               wording_and_meaning available_when_results_exist                                                                              Include the fraction of informative reversals alongside the conditional score.
-                          fig_geometry                           How closely answer probabilities preserve text neighbourhoods                        A/A3 figure undecided                                                         global_and_local_geometry                                                         global_and_local_geometry available_when_results_exist                                                                                                                                                            
-                 fig_direct_and_robust               Direct discrimination by task type and behaviour under controlled changes general/5_framework_results figure undecided                                            behaviour_profile, behaviour_profile_2                                            behaviour_profile, behaviour_profile_2 available_when_results_exist                                     Equal-dataset means and between-dataset intervals. The paper can pair these with the direct task map in the supplement.
-                    fig_direct_quality                     Direct answers by dataset and reliability of the most likely answer                        A/A1 figure undecided                                    standalone_quality_map, standalone_reliability                                    standalone_quality_map, standalone_reliability available_when_results_exist                                                                      The matrix reports task-specific values and medians. Regression uses ordered evidence.
+                                    id                                                                                   title                    notebook   kind placement                                                                        planned_figures                                                                          saved_figures                       status                                                                                                                                                        note
+                    fig1_headline_gain                            What decision models add - per-dataset gains and model ranks                        B/B1 figure undecided                                                      b1_gain_landscape, b1_model_ranks                                                      b1_gain_landscape, b1_model_ranks available_when_results_exist                                                       The per-dataset effect is the headline view. Ranks add context about heterogeneity across extractors.
+fig2_representation_ladder_and_compute Decision features against embedding, label-trained and native alternatives, and compute               B/B_synthesis figure undecided                                                  b_ladder_*, b_quality_vs_compute_fits                                           b_ladder_headline, b_quality_vs_compute_fits available_when_results_exist                                                Compare gains and fitting time per 1,000 training rows. The model leaderboard reports extraction separately.
+   fig3_dataset_and_model_explanations                 When do decision features help - dataset moderators and decision models                        B/B6 figure undecided      b6_headroom_and_properties, b6_model_diagnostics_vs_usefulness, b6_within_dataset      b6_headroom_and_properties, b6_model_diagnostics_vs_usefulness, b6_within_dataset available_when_results_exist                                                                  Exploratory associations use datasets or models as indicated. Their sampling units differ.
+ fig4_fields_and_prediction_in_advance                             Which text columns matter, and where should we spend calls?                        B/B6 figure undecided b6_text_column_refits, b6_row_cohorts, b6_transfer, b6_replay_joint, b6_budget_by_task b6_budget_by_task, b6_replay_joint, b6_row_cohorts, b6_text_column_refits, b6_transfer available_when_results_exist Refits measure the loss from omitting a field. Held-out datasets test whether forecasts improve field choices and row selection at the same request budget.
+                 fig_matched_additions                          How much do decision probabilities add at each starting point? general/5_framework_results figure undecided                                           matched_additions, answers_beyond_embeddings                                           answers_beyond_embeddings, matched_additions available_when_results_exist                                                                          Keep raw AUC and R² separate and include the distribution of changes across tasks.
+                   fig_extraction_cost                      How does the gain compare with the cost of obtaining the features? general/5_framework_results figure undecided                                                       leaderboard, extraction_frontier                                                       extraction_frontier, leaderboard available_when_results_exist                                                                                 Compare extraction time on the same GPU. The frontier uses point estimates.
+                     fig_label_budgets                                     How the benefit changes with labelled training data                        B/B5 figure undecided                              b5_paired_advantage, b5_main_curve, b5_label_requirements                              b5_label_requirements, b5_main_curve, b5_paired_advantage available_when_results_exist                                                              Keep the common 18-dataset curve separate from the seven larger datasets. Show missed targets.
+                fig_behaviour_and_gain                           Which behaviours correspond to larger gains on the same task? general/5_framework_results figure undecided                                                                      within_task_links                                                                      within_task_links available_when_results_exist                                          Hold the task and predictor fixed before averaging rank correlations. Retain the diagnostic-specific sample sizes.
+                 fig_primary_contrasts         Paired gains against structured inputs, frozen E5-small and fine-tuned E5-small         general/4_synthesis figure undecided                                                                    confirmatory_family                                                                    confirmatory_family available_when_results_exist                                                          Three paired comparisons for each of four fixed predictors, with one correction over all 12 tests.
+                 fig_study_at_a_glance             Study overview of selected representation families versus the same baseline         general/4_synthesis figure undecided                                                                      study_at_a_glance                                                                      study_at_a_glance available_when_results_exist                                                                                                                                                            
+                    fig_model_profiles                                            How decision models answer the same requests               A/A_synthesis figure undecided                                               model_fingerprint, dataset_model_quality                                               dataset_model_quality, model_fingerprint available_when_results_exist                                                                                                                                                            
+                   fig_wording_meaning                        Stability under rewording and sensitivity to a change in meaning                        A/A2 figure undecided                                                                    wording_and_meaning                                                                    wording_and_meaning available_when_results_exist                                                                              Include the fraction of informative reversals alongside the conditional score.
+                          fig_geometry                           How closely answer probabilities preserve text neighbourhoods                        A/A3 figure undecided                                                              global_and_local_geometry                                                              global_and_local_geometry available_when_results_exist                                                                                                                                                            
+                 fig_direct_and_robust               Direct discrimination by task type and behaviour under controlled changes general/5_framework_results figure undecided                            behaviour_profile, behaviour_profile_2, behaviour_profile_3                            behaviour_profile, behaviour_profile_2, behaviour_profile_3 available_when_results_exist                                     Equal-dataset means and between-dataset intervals. The paper can pair these with the direct task map in the supplement.
+                    fig_direct_quality                     Direct answers by dataset and reliability of the most likely answer                        A/A1 figure undecided                                         standalone_quality_map, standalone_reliability                                         standalone_quality_map, standalone_reliability available_when_results_exist                                                                      The matrix reports task-specific values and medians. Regression uses ordered evidence.
 
 general/4_synthesis: 2 figures -> .\output\figures\general\4_synthesis
   01  study_at_a_glance
-      Each predictor keeps its structured columns. Diamonds include answers from separate and joint requests. Circles show text alternatives. The shaded pairs compare E5-small with and without answers. Decision rows use the median across models within each predictor and task. We average raw score changes across predictors, then across datasets within each task family. Lines show 95% dataset bootstrap intervals. Classification uses ROC AUC or multiclass macro AUC. The two panels have different scales.
+      Change over the structured baseline, including indicators of text availability. Diamonds include joint and per-field decision probabilities. Circles use other text features alone. Shading pairs the same E5-small representation with and without answers. We take the median across decision models for each dataset and predictor, then average the changes over predictors and datasets. Lines show 95% dataset bootstrap intervals for individual points. ROC AUC (macro one-vs-rest for multiclass) and R² use separate scales.
   02  confirmatory_family
       All 12 planned comparisons across 18 datasets. The reanalysis retains every positive baseline gap. Filled markers give the median paired dataset difference. Hollow circles give the paired mean where supplied. Positive values favour the first arm. Lines are 95% dataset-bootstrap percentile intervals. Red diamonds mark two-sided Wilcoxon tests with Holm-adjusted p < 0.05 across the full family. The bars give Bayesian signed-rank posterior probabilities below, within and above the region of practical equivalence (±0.01).
 The statistical reanalysis uses verified exports and configuration. It requires no model fitting or cluster access.
@@ -155766,7 +157400,7 @@ general/5_framework_results
 ========================================================================================
 
 
-Score records by evaluation
+Score records and components by evaluation
 evaluation  records  components
          0       20          20
         A1      304          16
@@ -155781,7 +157415,3242 @@ evaluation  records  components
 
 
 ========================================================================================
-2. Behaviour
+2. Prediction gains and extraction time
+========================================================================================
+
+
+Before and after adding answers · last column uses the mean across models
+        family evaluation  datasets  before  after  delta  delta_using_mean
+classification         B1         9  0.7601 0.8923 0.1322            0.1288
+classification         B2         9  0.9008 0.9182 0.0174            0.0160
+classification         B3         9  0.9170 0.9229 0.0059            0.0055
+    regression         B1         9  0.4246 0.7248 0.3002            0.2575
+    regression         B2         9  0.6978 0.7520 0.0542            0.0325
+    regression         B3         9  0.7204 0.7607 0.0403            0.0248
+
+
+One matched change per dataset and starting representation
+evaluation                        dataset            metric  baseline  median_score   change  mean_score  mean_change         family
+        B1      BIN_TEXT_FAKE_JOB_POSTING           roc_auc  0.718934      0.805889 0.086955    0.806713     0.087779 classification
+        B1       BIN_TEXT_JIGSAW_TOXICITY           roc_auc  0.586991      0.941135 0.354144    0.929503     0.342512 classification
+        B1   BIN_TEXT_KICKSTARTER_FUNDING           roc_auc  0.659397      0.739383 0.079985    0.731850     0.072452 classification
+        B1 MUL_TEXT_DATA_SCIENTIST_SALARY roc_auc_ovr_macro  0.603421      0.827146 0.223725    0.825238     0.221818 classification
+        B1  MUL_TEXT_MICHELIN_RESTAURANTS roc_auc_ovr_macro  0.875528      0.919411 0.043883    0.916451     0.040923 classification
+        B1     MUL_TEXT_PRODUCT_SENTIMENT roc_auc_ovr_macro  0.820527      0.921001 0.100474    0.918482     0.097955 classification
+        B1          MUL_TEXT_US_ACCIDENTS roc_auc_ovr_macro  0.920559      0.965191 0.044633    0.964718     0.044160 classification
+        B1           MUL_TEXT_WINE_REVIEW roc_auc_ovr_macro  0.863049      0.989984 0.126934    0.988716     0.125667 classification
+        B1 MUL_TEXT_WOMEN_CLOTHING_REVIEW roc_auc_ovr_macro  0.792266      0.921192 0.128925    0.917821     0.125555 classification
+        B1         REG_TEXT_BABIES_PRICES                r2  0.377496      0.741466 0.363969    0.732930     0.355434     regression
+        B1            REG_TEXT_BOOK_PRICE                r2  0.213052      0.568776 0.355723    0.540110     0.327058     regression
+        B1      REG_TEXT_BOOK_READABILITY                r2  0.806561      0.814620 0.008059    0.815293     0.008733     regression
+        B1   REG_TEXT_MERCARI_MARKETPLACE                r2  0.133075      0.560531 0.427456    0.538494     0.405418     regression
+        B1   REG_TEXT_MONTGOMERY_SALARIES                r2  0.960079      0.968978 0.008899    0.968706     0.008627     regression
+        B1       REG_TEXT_ROTTEN_TOMATOES                r2  0.229797      0.647360 0.417564    0.614828     0.385031     regression
+        B1      REG_TEXT_SCIMAGOJR_IMPACT                r2  0.721068      0.901102 0.180034    0.883199     0.162131     regression
+        B1    REG_TEXT_VANCOUVER_SALARIES                r2  0.340703      0.777162 0.436459    0.768987     0.428284     regression
+        B1     REG_TEXT_VIDEO_GAMES_SALES                r2  0.039657      0.543491 0.503833    0.276002     0.236345     regression
+        B2      BIN_TEXT_FAKE_JOB_POSTING           roc_auc  0.928753      0.935389 0.006636    0.934630     0.005877 classification
+        B2       BIN_TEXT_JIGSAW_TOXICITY           roc_auc  0.877052      0.948343 0.071291    0.941982     0.064930 classification
+        B2   BIN_TEXT_KICKSTARTER_FUNDING           roc_auc  0.761731      0.787558 0.025826    0.786326     0.024595 classification
+        B2 MUL_TEXT_DATA_SCIENTIST_SALARY roc_auc_ovr_macro  0.837043      0.839055 0.002012    0.838675     0.001632 classification
+        B2  MUL_TEXT_MICHELIN_RESTAURANTS roc_auc_ovr_macro  0.917202      0.928834 0.011632    0.927702     0.010500 classification
+        B2     MUL_TEXT_PRODUCT_SENTIMENT roc_auc_ovr_macro  0.914231      0.929815 0.015584    0.929357     0.015126 classification
+        B2          MUL_TEXT_US_ACCIDENTS roc_auc_ovr_macro  0.979268      0.980830 0.001562    0.980840     0.001572 classification
+        B2           MUL_TEXT_WINE_REVIEW roc_auc_ovr_macro  0.982551      0.990952 0.008401    0.990513     0.007962 classification
+        B2 MUL_TEXT_WOMEN_CLOTHING_REVIEW roc_auc_ovr_macro  0.909580      0.923420 0.013840    0.921554     0.011974 classification
+        B2         REG_TEXT_BABIES_PRICES                r2  0.793833      0.813699 0.019867    0.812033     0.018200     regression
+        B2            REG_TEXT_BOOK_PRICE                r2  0.561246      0.609170 0.047924    0.599819     0.038573     regression
+        B2      REG_TEXT_BOOK_READABILITY                r2  0.825326      0.826981 0.001654    0.827483     0.002157     regression
+        B2   REG_TEXT_MERCARI_MARKETPLACE                r2  0.517455      0.602737 0.085282    0.591973     0.074518     regression
+        B2   REG_TEXT_MONTGOMERY_SALARIES                r2  0.972605      0.974386 0.001781    0.974623     0.002018     regression
+        B2       REG_TEXT_ROTTEN_TOMATOES                r2  0.551958      0.661912 0.109954    0.642156     0.090198     regression
+        B2      REG_TEXT_SCIMAGOJR_IMPACT                r2  0.851452      0.908201 0.056749    0.896735     0.045284     regression
+        B2    REG_TEXT_VANCOUVER_SALARIES                r2  0.774490      0.803465 0.028975    0.800078     0.025588     regression
+        B2     REG_TEXT_VIDEO_GAMES_SALES                r2  0.432108      0.567447 0.135339    0.428130    -0.003978     regression
+        B3      BIN_TEXT_FAKE_JOB_POSTING           roc_auc  0.939951      0.942204 0.002253    0.942436     0.002485 classification
+        B3       BIN_TEXT_JIGSAW_TOXICITY           roc_auc  0.961374      0.967852 0.006478    0.967594     0.006220 classification
+        B3   BIN_TEXT_KICKSTARTER_FUNDING           roc_auc  0.780919      0.797110 0.016191    0.795967     0.015048 classification
+        B3 MUL_TEXT_DATA_SCIENTIST_SALARY roc_auc_ovr_macro  0.839250      0.839915 0.000665    0.839988     0.000738 classification
+        B3  MUL_TEXT_MICHELIN_RESTAURANTS roc_auc_ovr_macro  0.924192      0.930687 0.006494    0.929993     0.005801 classification
+        B3     MUL_TEXT_PRODUCT_SENTIMENT roc_auc_ovr_macro  0.914814      0.926034 0.011220    0.925400     0.010586 classification
+        B3          MUL_TEXT_US_ACCIDENTS roc_auc_ovr_macro  0.988060      0.988132 0.000072    0.988131     0.000071 classification
+        B3           MUL_TEXT_WINE_REVIEW roc_auc_ovr_macro  0.991010      0.992040 0.001030    0.991932     0.000922 classification
+        B3 MUL_TEXT_WOMEN_CLOTHING_REVIEW roc_auc_ovr_macro  0.913428      0.922489 0.009061    0.921324     0.007896 classification
+        B3         REG_TEXT_BABIES_PRICES                r2  0.830090      0.840408 0.010318    0.839902     0.009812     regression
+        B3            REG_TEXT_BOOK_PRICE                r2  0.558556      0.604955 0.046399    0.585215     0.026659     regression
+        B3      REG_TEXT_BOOK_READABILITY                r2  0.833625      0.834171 0.000547    0.834504     0.000880     regression
+        B3   REG_TEXT_MERCARI_MARKETPLACE                r2  0.580169      0.623246 0.043078    0.618835     0.038666     regression
+        B3   REG_TEXT_MONTGOMERY_SALARIES                r2  0.975296      0.976171 0.000876    0.976296     0.001000     regression
+        B3       REG_TEXT_ROTTEN_TOMATOES                r2  0.563631      0.661931 0.098300    0.644961     0.081329     regression
+        B3      REG_TEXT_SCIMAGOJR_IMPACT                r2  0.864593      0.910663 0.046070    0.900574     0.035981     regression
+        B3    REG_TEXT_VANCOUVER_SALARIES                r2  0.817569      0.824726 0.007157    0.824704     0.007135     regression
+        B3     REG_TEXT_VIDEO_GAMES_SALES                r2  0.460095      0.569834 0.109739    0.482270     0.022175     regression
+
+
+Figure: matched_additions
+{
+  "caption": "Change after adding joint and per-field decision probabilities to the same tabular predictor. B1 uses structured inputs and text availability. B2 and B3 also include frozen or fine-tuned E5-small, respectively. Dots show datasets. We take the median change across the fixed model roster for each predictor, then average predictors. Diamonds and labels give the mean across datasets. Zero marks no change. AUC and R² use separate scales.",
+  "axes": [
+    {
+      "title": "",
+      "x_label": "",
+      "y_label": "",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        -0.02833148900900141,
+        0.382475101621519
+      ],
+      "y_limits": [
+        2.48,
+        -0.48
+      ],
+      "x_tick_labels": [
+        "−0.2",
+        "0.0",
+        "0.2",
+        "0.4"
+      ],
+      "y_tick_labels": [],
+      "annotations": [
+        {
+          "text": "B1  Structured",
+          "position": [
+            -0.695,
+            0
+          ]
+        },
+        {
+          "text": "+0.1322",
+          "position": [
+            1.42,
+            0
+          ]
+        },
+        {
+          "text": "B2  + Frozen E5",
+          "position": [
+            -0.695,
+            1
+          ]
+        },
+        {
+          "text": "+0.0174",
+          "position": [
+            1.42,
+            1
+          ]
+        },
+        {
+          "text": "B3  + Tuned E5",
+          "position": [
+            -0.695,
+            2
+          ]
+        },
+        {
+          "text": "+0.0059",
+          "position": [
+            1.42,
+            2
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "label": "_child0",
+          "x": [
+            0,
+            0
+          ],
+          "y": [
+            0,
+            1
+          ]
+        }
+      ],
+      "patches": [],
+      "collections": [
+        {
+          "offsets": [
+            [
+              0.08695486547971074,
+              -0.183
+            ],
+            [
+              0.3541436126125176,
+              -0.122
+            ],
+            [
+              0.0799854712961772,
+              -0.061
+            ],
+            [
+              0.22372494773931945,
+              0.0
+            ],
+            [
+              0.043882799284057694,
+              0.061
+            ],
+            [
+              0.10047383554710637,
+              0.122
+            ],
+            [
+              0.0446326511492077,
+              0.183
+            ],
+            [
+              0.12693449615982735,
+              -0.183
+            ],
+            [
+              0.1289253969555009,
+              -0.122
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.13218423069149166,
+              0.0
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.006635557070924336,
+              0.817
+            ],
+            [
+              0.07129137057694168,
+              0.878
+            ],
+            [
+              0.02582649556048547,
+              0.9390000000000001
+            ],
+            [
+              0.002012001172462835,
+              1.0
+            ],
+            [
+              0.011631627656397664,
+              1.061
+            ],
+            [
+              0.015583909390615769,
+              1.1219999999999999
+            ],
+            [
+              0.0015618464475226912,
+              1.183
+            ],
+            [
+              0.00840090997395987,
+              0.817
+            ],
+            [
+              0.013840147713249429,
+              0.878
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.017420429506951083,
+              1.0
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.0022532090869352706,
+              1.817
+            ],
+            [
+              0.006477933876831848,
+              1.8780000000000001
+            ],
+            [
+              0.016191188642368876,
+              1.939
+            ],
+            [
+              0.0006646391353903325,
+              2.0
+            ],
+            [
+              0.006494332945026243,
+              2.061
+            ],
+            [
+              0.011219694835641225,
+              2.122
+            ],
+            [
+              7.166243919187743e-05,
+              2.183
+            ],
+            [
+              0.001030407600006944,
+              1.817
+            ],
+            [
+              0.009061224498876919,
+              1.8780000000000001
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.005940477006696615,
+              2.0
+            ]
+          ]
+        }
+      ],
+      "images": [],
+      "tables": []
+    },
+    {
+      "title": "",
+      "x_label": "",
+      "y_label": "",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        -0.04030666677421374,
+        0.5441400014518856
+      ],
+      "y_limits": [
+        2.48,
+        -0.48
+      ],
+      "x_tick_labels": [
+        "−0.2",
+        "0.0",
+        "0.2",
+        "0.4",
+        "0.6"
+      ],
+      "y_tick_labels": [],
+      "annotations": [
+        {
+          "text": "B1  Structured",
+          "position": [
+            -0.695,
+            0
+          ]
+        },
+        {
+          "text": "+0.3002",
+          "position": [
+            1.42,
+            0
+          ]
+        },
+        {
+          "text": "B2  + Frozen E5",
+          "position": [
+            -0.695,
+            1
+          ]
+        },
+        {
+          "text": "+0.0542",
+          "position": [
+            1.42,
+            1
+          ]
+        },
+        {
+          "text": "B3  + Tuned E5",
+          "position": [
+            -0.695,
+            2
+          ]
+        },
+        {
+          "text": "+0.0403",
+          "position": [
+            1.42,
+            2
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "label": "_child0",
+          "x": [
+            0,
+            0
+          ],
+          "y": [
+            0,
+            1
+          ]
+        }
+      ],
+      "patches": [],
+      "collections": [
+        {
+          "offsets": [
+            [
+              0.3639691623607742,
+              -0.183
+            ],
+            [
+              0.3557233478594487,
+              -0.122
+            ],
+            [
+              0.008059198965463199,
+              -0.061
+            ],
+            [
+              0.42745620165506387,
+              0.0
+            ],
+            [
+              0.008898946532648166,
+              0.061
+            ],
+            [
+              0.4175636464087042,
+              0.122
+            ],
+            [
+              0.18003390511206271,
+              0.183
+            ],
+            [
+              0.43645856924279886,
+              -0.183
+            ],
+            [
+              0.5038333346776718,
+              -0.122
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.30022181253495955,
+              0.0
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.0198666625885279,
+              0.817
+            ],
+            [
+              0.04792399766750993,
+              0.878
+            ],
+            [
+              0.0016544546994427256,
+              0.9390000000000001
+            ],
+            [
+              0.08528233283202148,
+              1.0
+            ],
+            [
+              0.0017807723300315992,
+              1.061
+            ],
+            [
+              0.1099536834857429,
+              1.1219999999999999
+            ],
+            [
+              0.05674942182646056,
+              1.183
+            ],
+            [
+              0.02897532338230488,
+              0.817
+            ],
+            [
+              0.13533931043451342,
+              0.878
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.05416955102739504,
+              1.0
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.010318298117507757,
+              1.817
+            ],
+            [
+              0.04639899145936095,
+              1.8780000000000001
+            ],
+            [
+              0.0005467837780305795,
+              1.939
+            ],
+            [
+              0.04307755979975289,
+              2.0
+            ],
+            [
+              0.0008756337200178932,
+              2.061
+            ],
+            [
+              0.09829964072218653,
+              2.122
+            ],
+            [
+              0.04607014053829897,
+              2.183
+            ],
+            [
+              0.007157286524183903,
+              1.817
+            ],
+            [
+              0.10973854580149728,
+              1.8780000000000001
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.04027587560675964,
+              2.0
+            ]
+          ]
+        }
+      ],
+      "images": [],
+      "tables": []
+    }
+  ]
+}
+
+
+Figure: leaderboard
+{
+  "caption": "B1 dots show the share of the remaining gap closed by adding decision features. Predictors are averaged within datasets and datasets receive equal weight. Lines give 95% dataset bootstrap intervals. B3 reports the additional raw gain over the same predictor with fine-tuned E5-small. The two columns average AUC and R² changes separately over all tasks in each family, including near-perfect baselines. Red values indicate a loss. A dash marks an unavailable comparison. Bars show measured extraction cost on B200, excluding predictor training.",
+  "axes": [
+    {
+      "title": "",
+      "x_label": "Share of gap closed",
+      "y_label": "",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        -0.30940006519272345,
+        0.9888833696497339
+      ],
+      "y_limits": [
+        -0.5,
+        15.5
+      ],
+      "x_tick_labels": [
+        "−50%",
+        "0%",
+        "50%",
+        "100%"
+      ],
+      "y_tick_labels": [
+        "Intern 4B",
+        "Liquid d1-2B",
+        "Strands 2B",
+        "Liquid d1-3B",
+        "H2O 4B",
+        "Nimble 9B",
+        "Clef-flash",
+        "SII 27B",
+        "Kev 27B",
+        "D3-turbo",
+        "Perplexity 27B",
+        "Drex Max 27B",
+        "Mammoth 27B",
+        "GLiDE 27B",
+        "Sieve 31B v3",
+        "KnowLine 31B"
+      ],
+      "annotations": [
+        {
+          "text": "21.7%",
+          "position": [
+            0.99,
+            0
+          ]
+        },
+        {
+          "text": "40.4%",
+          "position": [
+            0.99,
+            1
+          ]
+        },
+        {
+          "text": "41.6%",
+          "position": [
+            0.99,
+            2
+          ]
+        },
+        {
+          "text": "42.8%",
+          "position": [
+            0.99,
+            3
+          ]
+        },
+        {
+          "text": "44.6%",
+          "position": [
+            0.99,
+            4
+          ]
+        },
+        {
+          "text": "47.3%",
+          "position": [
+            0.99,
+            5
+          ]
+        },
+        {
+          "text": "49.0%",
+          "position": [
+            0.99,
+            6
+          ]
+        },
+        {
+          "text": "50.1%",
+          "position": [
+            0.99,
+            7
+          ]
+        },
+        {
+          "text": "52.5%",
+          "position": [
+            0.99,
+            8
+          ]
+        },
+        {
+          "text": "54.0%",
+          "position": [
+            0.99,
+            9
+          ]
+        },
+        {
+          "text": "54.0%",
+          "position": [
+            0.99,
+            10
+          ]
+        },
+        {
+          "text": "54.1%",
+          "position": [
+            0.99,
+            11
+          ]
+        },
+        {
+          "text": "54.9%",
+          "position": [
+            0.99,
+            12
+          ]
+        },
+        {
+          "text": "55.1%",
+          "position": [
+            0.99,
+            13
+          ]
+        },
+        {
+          "text": "55.9%",
+          "position": [
+            0.99,
+            14
+          ]
+        },
+        {
+          "text": "56.3%",
+          "position": [
+            0.99,
+            15
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "label": "_child10",
+          "x": [
+            0,
+            0
+          ],
+          "y": [
+            0,
+            1
+          ]
+        }
+      ],
+      "patches": [
+        {
+          "x": 0,
+          "y": -0.48,
+          "width": 1,
+          "height": 0.96
+        },
+        {
+          "x": 0,
+          "y": 1.52,
+          "width": 1,
+          "height": 0.96
+        },
+        {
+          "x": 0,
+          "y": 3.52,
+          "width": 1,
+          "height": 0.9600000000000004
+        },
+        {
+          "x": 0,
+          "y": 5.52,
+          "width": 1,
+          "height": 0.9600000000000009
+        },
+        {
+          "x": 0,
+          "y": 7.52,
+          "width": 1,
+          "height": 0.9600000000000009
+        },
+        {
+          "x": 0,
+          "y": 9.52,
+          "width": 1,
+          "height": 0.9600000000000009
+        },
+        {
+          "x": 0,
+          "y": 11.52,
+          "width": 1,
+          "height": 0.9600000000000009
+        },
+        {
+          "x": 0,
+          "y": 13.52,
+          "width": 1,
+          "height": 0.9600000000000009
+        }
+      ],
+      "collections": [
+        {
+          "segments": [
+            [
+              [
+                -0.26365364395091734,
+                0.0
+              ],
+              [
+                0.5153161535103917,
+                0.0
+              ]
+            ],
+            [
+              [
+                0.29855887533618064,
+                1.0
+              ],
+              [
+                0.5163355747283894,
+                1.0
+              ]
+            ],
+            [
+              [
+                0.315542147051675,
+                2.0
+              ],
+              [
+                0.5204395510586559,
+                2.0
+              ]
+            ],
+            [
+              [
+                0.3218634945118901,
+                3.0
+              ],
+              [
+                0.5401008070486366,
+                3.0
+              ]
+            ],
+            [
+              [
+                0.34108582166655005,
+                4.0
+              ],
+              [
+                0.5583701818426458,
+                4.0
+              ]
+            ],
+            [
+              [
+                0.3762178890381144,
+                5.0
+              ],
+              [
+                0.5690404451980319,
+                5.0
+              ]
+            ],
+            [
+              [
+                0.38768059978339064,
+                6.0
+              ],
+              [
+                0.5963739877741594,
+                6.0
+              ]
+            ],
+            [
+              [
+                0.40282262636598015,
+                7.0
+              ],
+              [
+                0.5961381905377326,
+                7.0
+              ]
+            ],
+            [
+              [
+                0.4310852506296212,
+                8.0
+              ],
+              [
+                0.6159793298676531,
+                8.0
+              ]
+            ],
+            [
+              [
+                0.44025179202408304,
+                9.0
+              ],
+              [
+                0.6374119418811978,
+                9.0
+              ]
+            ],
+            [
+              [
+                0.44215018512751136,
+                10.0
+              ],
+              [
+                0.6363475581442868,
+                10.0
+              ]
+            ],
+            [
+              [
+                0.4450567240308506,
+                11.0
+              ],
+              [
+                0.6362366307082278,
+                11.0
+              ]
+            ],
+            [
+              [
+                0.4496780868373968,
+                12.0
+              ],
+              [
+                0.6479686918362059,
+                12.0
+              ]
+            ],
+            [
+              [
+                0.45542117768878115,
+                13.0
+              ],
+              [
+                0.6463639410931263,
+                13.0
+              ]
+            ],
+            [
+              [
+                0.4651734125883231,
+                14.0
+              ],
+              [
+                0.6490245560474355,
+                14.0
+              ]
+            ],
+            [
+              [
+                0.4700088416029273,
+                15.0
+              ],
+              [
+                0.6512747808852049,
+                15.0
+              ]
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.21655876025528745,
+              0.0
+            ],
+            [
+              0.4043415597723862,
+              1.0
+            ],
+            [
+              0.41570858360783486,
+              2.0
+            ],
+            [
+              0.42794872680289986,
+              3.0
+            ],
+            [
+              0.4464781394627141,
+              4.0
+            ],
+            [
+              0.4731823811320065,
+              5.0
+            ],
+            [
+              0.49037757506085583,
+              6.0
+            ],
+            [
+              0.5013536443743015,
+              7.0
+            ],
+            [
+              0.5252532010359713,
+              8.0
+            ],
+            [
+              0.5402880241032464,
+              9.0
+            ],
+            [
+              0.5403311194230144,
+              10.0
+            ],
+            [
+              0.5408774114259953,
+              11.0
+            ],
+            [
+              0.5494903052428728,
+              12.0
+            ],
+            [
+              0.5512599763451611,
+              13.0
+            ],
+            [
+              0.55911210976466,
+              14.0
+            ],
+            [
+              0.5628917547501977,
+              15.0
+            ]
+          ]
+        }
+      ],
+      "images": [],
+      "tables": []
+    },
+    {
+      "title": "",
+      "x_label": "",
+      "y_label": "",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        0.0,
+        2.0
+      ],
+      "y_limits": [
+        -0.5,
+        15.5
+      ],
+      "x_tick_labels": [
+        "ΔAUC",
+        "ΔR²"
+      ],
+      "y_tick_labels": [],
+      "annotations": [
+        {
+          "text": "+0.0022",
+          "position": [
+            0.5,
+            0
+          ]
+        },
+        {
+          "text": "+0.0018",
+          "position": [
+            0.5,
+            1
+          ]
+        },
+        {
+          "text": "+0.0012",
+          "position": [
+            0.5,
+            2
+          ]
+        },
+        {
+          "text": "+0.0023",
+          "position": [
+            0.5,
+            3
+          ]
+        },
+        {
+          "text": "+0.0029",
+          "position": [
+            0.5,
+            4
+          ]
+        },
+        {
+          "text": "+0.0036",
+          "position": [
+            0.5,
+            5
+          ]
+        },
+        {
+          "text": "+0.0040",
+          "position": [
+            0.5,
+            6
+          ]
+        },
+        {
+          "text": "+0.0053",
+          "position": [
+            0.5,
+            7
+          ]
+        },
+        {
+          "text": "+0.0067",
+          "position": [
+            0.5,
+            8
+          ]
+        },
+        {
+          "text": "+0.0072",
+          "position": [
+            0.5,
+            9
+          ]
+        },
+        {
+          "text": "+0.0075",
+          "position": [
+            0.5,
+            10
+          ]
+        },
+        {
+          "text": "+0.0075",
+          "position": [
+            0.5,
+            11
+          ]
+        },
+        {
+          "text": "+0.0078",
+          "position": [
+            0.5,
+            12
+          ]
+        },
+        {
+          "text": "+0.0082",
+          "position": [
+            0.5,
+            13
+          ]
+        },
+        {
+          "text": "+0.0100",
+          "position": [
+            0.5,
+            14
+          ]
+        },
+        {
+          "text": "+0.0104",
+          "position": [
+            0.5,
+            15
+          ]
+        },
+        {
+          "text": "-0.1192",
+          "position": [
+            1.5,
+            0
+          ]
+        },
+        {
+          "text": "+0.0008",
+          "position": [
+            1.5,
+            1
+          ]
+        },
+        {
+          "text": "+0.0036",
+          "position": [
+            1.5,
+            2
+          ]
+        },
+        {
+          "text": "+0.0070",
+          "position": [
+            1.5,
+            3
+          ]
+        },
+        {
+          "text": "-0.0072",
+          "position": [
+            1.5,
+            4
+          ]
+        },
+        {
+          "text": "+0.0302",
+          "position": [
+            1.5,
+            5
+          ]
+        },
+        {
+          "text": "+0.0289",
+          "position": [
+            1.5,
+            6
+          ]
+        },
+        {
+          "text": "+0.0377",
+          "position": [
+            1.5,
+            7
+          ]
+        },
+        {
+          "text": "+0.0448",
+          "position": [
+            1.5,
+            8
+          ]
+        },
+        {
+          "text": "+0.0499",
+          "position": [
+            1.5,
+            9
+          ]
+        },
+        {
+          "text": "+0.0513",
+          "position": [
+            1.5,
+            10
+          ]
+        },
+        {
+          "text": "+0.0510",
+          "position": [
+            1.5,
+            11
+          ]
+        },
+        {
+          "text": "+0.0543",
+          "position": [
+            1.5,
+            12
+          ]
+        },
+        {
+          "text": "+0.0540",
+          "position": [
+            1.5,
+            13
+          ]
+        },
+        {
+          "text": "+0.0537",
+          "position": [
+            1.5,
+            14
+          ]
+        },
+        {
+          "text": "+0.0570",
+          "position": [
+            1.5,
+            15
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "label": "_child8",
+          "x": [
+            1,
+            1
+          ],
+          "y": [
+            0,
+            1
+          ]
+        }
+      ],
+      "patches": [
+        {
+          "x": 0,
+          "y": -0.48,
+          "width": 1,
+          "height": 0.96
+        },
+        {
+          "x": 0,
+          "y": 1.52,
+          "width": 1,
+          "height": 0.96
+        },
+        {
+          "x": 0,
+          "y": 3.52,
+          "width": 1,
+          "height": 0.9600000000000004
+        },
+        {
+          "x": 0,
+          "y": 5.52,
+          "width": 1,
+          "height": 0.9600000000000009
+        },
+        {
+          "x": 0,
+          "y": 7.52,
+          "width": 1,
+          "height": 0.9600000000000009
+        },
+        {
+          "x": 0,
+          "y": 9.52,
+          "width": 1,
+          "height": 0.9600000000000009
+        },
+        {
+          "x": 0,
+          "y": 11.52,
+          "width": 1,
+          "height": 0.9600000000000009
+        },
+        {
+          "x": 0,
+          "y": 13.52,
+          "width": 1,
+          "height": 0.9600000000000009
+        }
+      ],
+      "collections": [],
+      "images": [],
+      "tables": []
+    },
+    {
+      "title": "",
+      "x_label": "GPU s / 1,000 requests",
+      "y_label": "",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        0.0,
+        212.78346672539803
+      ],
+      "y_limits": [
+        -0.5,
+        15.5
+      ],
+      "x_tick_labels": [
+        "0",
+        "100",
+        "200",
+        "300"
+      ],
+      "y_tick_labels": [],
+      "annotations": [
+        {
+          "text": "69.2",
+          "position": [
+            75.00981964246492,
+            0
+          ]
+        },
+        {
+          "text": "51.2",
+          "position": [
+            56.95404407326424,
+            1
+          ]
+        },
+        {
+          "text": "47.3",
+          "position": [
+            53.09390875947442,
+            2
+          ]
+        },
+        {
+          "text": "25.1",
+          "position": [
+            30.891800201045033,
+            3
+          ]
+        },
+        {
+          "text": "64.5",
+          "position": [
+            70.32995765334395,
+            4
+          ]
+        },
+        {
+          "text": "94.1",
+          "position": [
+            99.93728384272791,
+            5
+          ]
+        },
+        {
+          "text": "53.6",
+          "position": [
+            59.42146847673938,
+            6
+          ]
+        },
+        {
+          "text": "120.9",
+          "position": [
+            126.6661445227595,
+            7
+          ]
+        },
+        {
+          "text": "108.7",
+          "position": [
+            114.45975477688066,
+            8
+          ]
+        },
+        {
+          "text": "103.4",
+          "position": [
+            109.21456404615202,
+            9
+          ]
+        },
+        {
+          "text": "68.0",
+          "position": [
+            73.79907392085515,
+            10
+          ]
+        },
+        {
+          "text": "61.8",
+          "position": [
+            67.54276918039699,
+            11
+          ]
+        },
+        {
+          "text": "144.8",
+          "position": [
+            150.5406839417782,
+            12
+          ]
+        },
+        {
+          "text": "96.7",
+          "position": [
+            102.50069635545516,
+            13
+          ]
+        },
+        {
+          "text": "110.3",
+          "position": [
+            116.12511902819989,
+            14
+          ]
+        },
+        {
+          "text": "123.0",
+          "position": [
+            128.74784983690856,
+            15
+          ]
+        }
+      ],
+      "lines": [],
+      "patches": [
+        {
+          "x": 0,
+          "y": -0.48,
+          "width": 1,
+          "height": 0.96
+        },
+        {
+          "x": 0,
+          "y": 1.52,
+          "width": 1,
+          "height": 0.96
+        },
+        {
+          "x": 0,
+          "y": 3.52,
+          "width": 1,
+          "height": 0.9600000000000004
+        },
+        {
+          "x": 0,
+          "y": 5.52,
+          "width": 1,
+          "height": 0.9600000000000009
+        },
+        {
+          "x": 0,
+          "y": 7.52,
+          "width": 1,
+          "height": 0.9600000000000009
+        },
+        {
+          "x": 0,
+          "y": 9.52,
+          "width": 1,
+          "height": 0.9600000000000009
+        },
+        {
+          "x": 0,
+          "y": 11.52,
+          "width": 1,
+          "height": 0.9600000000000009
+        },
+        {
+          "x": 0,
+          "y": 13.52,
+          "width": 1,
+          "height": 0.9600000000000009
+        },
+        {
+          "x": 0,
+          "y": -0.21,
+          "width": 69.21979333701191,
+          "height": 0.42
+        },
+        {
+          "x": 0,
+          "y": 0.79,
+          "width": 51.16401776781124,
+          "height": 0.42
+        },
+        {
+          "x": 0,
+          "y": 1.79,
+          "width": 47.303882454021405,
+          "height": 0.42
+        },
+        {
+          "x": 0,
+          "y": 2.79,
+          "width": 25.101773895592025,
+          "height": 0.42
+        },
+        {
+          "x": 0,
+          "y": 3.79,
+          "width": 64.53993134789094,
+          "height": 0.42
+        },
+        {
+          "x": 0,
+          "y": 4.79,
+          "width": 94.1472575372749,
+          "height": 0.42
+        },
+        {
+          "x": 0,
+          "y": 5.79,
+          "width": 53.63144217128637,
+          "height": 0.42
+        },
+        {
+          "x": 0,
+          "y": 6.79,
+          "width": 120.87611821730648,
+          "height": 0.42
+        },
+        {
+          "x": 0,
+          "y": 7.79,
+          "width": 108.66972847142765,
+          "height": 0.42
+        },
+        {
+          "x": 0,
+          "y": 8.79,
+          "width": 103.42453774069901,
+          "height": 0.42
+        },
+        {
+          "x": 0,
+          "y": 9.79,
+          "width": 68.00904761540214,
+          "height": 0.42
+        },
+        {
+          "x": 0,
+          "y": 10.79,
+          "width": 61.75274287494398,
+          "height": 0.42
+        },
+        {
+          "x": 0,
+          "y": 11.79,
+          "width": 144.7506576363252,
+          "height": 0.42
+        },
+        {
+          "x": 0,
+          "y": 12.79,
+          "width": 96.71067005000215,
+          "height": 0.42
+        },
+        {
+          "x": 0,
+          "y": 13.79,
+          "width": 110.33509272274688,
+          "height": 0.42
+        },
+        {
+          "x": 0,
+          "y": 14.79,
+          "width": 122.95782353145555,
+          "height": 0.42
+        }
+      ],
+      "collections": [],
+      "images": [],
+      "tables": []
+    }
+  ]
+}
+
+
+Figure: extraction_frontier
+{
+  "caption": "Share of the gap to a perfect score closed over structured inputs (B1) versus allocated B200 time per 1,000 distinct requests. A row can generate several requests. A diamond marks a model for which no other model is both at least as accurate and at least as fast with a strict advantage in one measure. Steps connect point estimates in order of time. Timings exclude predictor training.",
+  "axes": [
+    {
+      "title": "",
+      "x_label": "Allocated B200 seconds per 1,000 requests",
+      "y_label": "B1 gap closed",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        17.324596452444368,
+        152.52783507947285
+      ],
+      "y_limits": [
+        0.18538879075074552,
+        0.5940617242547396
+      ],
+      "x_tick_labels": [
+        "0",
+        "20",
+        "40",
+        "60",
+        "80",
+        "100",
+        "120",
+        "140",
+        "160"
+      ],
+      "y_tick_labels": [
+        "10%",
+        "20%",
+        "30%",
+        "40%",
+        "50%",
+        "60%"
+      ],
+      "annotations": [],
+      "lines": [
+        {
+          "label": "_child0",
+          "x": [
+            25.101773895592025,
+            53.63144217128637,
+            61.75274287494398,
+            96.71067005000215,
+            110.33509272274688,
+            122.95782353145555
+          ],
+          "y": [
+            0.42794872680289986,
+            0.49037757506085583,
+            0.5408774114259953,
+            0.5512599763451611,
+            0.55911210976466,
+            0.5628917547501977
+          ]
+        }
+      ],
+      "patches": [],
+      "collections": [
+        {
+          "offsets": [
+            [
+              122.95782353145555,
+              0.5628917547501977
+            ],
+            [
+              110.33509272274688,
+              0.55911210976466
+            ],
+            [
+              96.71067005000215,
+              0.5512599763451611
+            ],
+            [
+              144.7506576363252,
+              0.5494903052428728
+            ],
+            [
+              61.75274287494398,
+              0.5408774114259953
+            ],
+            [
+              68.00904761540214,
+              0.5403311194230144
+            ],
+            [
+              103.42453774069901,
+              0.5402880241032464
+            ],
+            [
+              108.66972847142765,
+              0.5252532010359713
+            ],
+            [
+              120.87611821730648,
+              0.5013536443743015
+            ],
+            [
+              53.63144217128637,
+              0.49037757506085583
+            ],
+            [
+              94.1472575372749,
+              0.4731823811320065
+            ],
+            [
+              64.53993134789094,
+              0.4464781394627141
+            ],
+            [
+              25.101773895592025,
+              0.42794872680289986
+            ],
+            [
+              47.303882454021405,
+              0.41570858360783486
+            ],
+            [
+              51.16401776781124,
+              0.4043415597723862
+            ],
+            [
+              69.21979333701191,
+              0.21655876025528745
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              25.101773895592025,
+              0.42794872680289986
+            ],
+            [
+              53.63144217128637,
+              0.49037757506085583
+            ],
+            [
+              61.75274287494398,
+              0.5408774114259953
+            ],
+            [
+              96.71067005000215,
+              0.5512599763451611
+            ],
+            [
+              110.33509272274688,
+              0.55911210976466
+            ],
+            [
+              122.95782353145555,
+              0.5628917547501977
+            ]
+          ]
+        }
+      ],
+      "images": [],
+      "tables": []
+    },
+    {
+      "title": "",
+      "x_label": "",
+      "y_label": "",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        -0.05500000000000001,
+        0.05500000000000001
+      ],
+      "y_limits": [
+        -0.05500000000000001,
+        0.05500000000000001
+      ],
+      "x_tick_labels": [
+        "−0.06",
+        "−0.04",
+        "−0.02",
+        "0.00",
+        "0.02",
+        "0.04",
+        "0.06"
+      ],
+      "y_tick_labels": [
+        "−0.06",
+        "−0.04",
+        "−0.02",
+        "0.00",
+        "0.02",
+        "0.04",
+        "0.06"
+      ],
+      "annotations": [
+        {
+          "text": "Efficient models",
+          "position": [
+            0,
+            1
+          ]
+        },
+        {
+          "text": "Seconds",
+          "position": [
+            0.75,
+            1
+          ]
+        },
+        {
+          "text": "B1",
+          "position": [
+            1,
+            1
+          ]
+        },
+        {
+          "text": "Liquid d1-3B",
+          "position": [
+            0.062,
+            0.8117647058823529
+          ]
+        },
+        {
+          "text": "25.1",
+          "position": [
+            0.75,
+            0.8117647058823529
+          ]
+        },
+        {
+          "text": "42.8%",
+          "position": [
+            1,
+            0.8117647058823529
+          ]
+        },
+        {
+          "text": "Clef-flash",
+          "position": [
+            0.062,
+            0.6647058823529411
+          ]
+        },
+        {
+          "text": "53.6",
+          "position": [
+            0.75,
+            0.6647058823529411
+          ]
+        },
+        {
+          "text": "49.0%",
+          "position": [
+            1,
+            0.6647058823529411
+          ]
+        },
+        {
+          "text": "Drex Max 27B",
+          "position": [
+            0.062,
+            0.5176470588235293
+          ]
+        },
+        {
+          "text": "61.8",
+          "position": [
+            0.75,
+            0.5176470588235293
+          ]
+        },
+        {
+          "text": "54.1%",
+          "position": [
+            1,
+            0.5176470588235293
+          ]
+        },
+        {
+          "text": "GLiDE 27B",
+          "position": [
+            0.062,
+            0.37058823529411755
+          ]
+        },
+        {
+          "text": "96.7",
+          "position": [
+            0.75,
+            0.37058823529411755
+          ]
+        },
+        {
+          "text": "55.1%",
+          "position": [
+            1,
+            0.37058823529411755
+          ]
+        },
+        {
+          "text": "Sieve 31B v3",
+          "position": [
+            0.062,
+            0.22352941176470587
+          ]
+        },
+        {
+          "text": "110.3",
+          "position": [
+            0.75,
+            0.22352941176470587
+          ]
+        },
+        {
+          "text": "55.9%",
+          "position": [
+            1,
+            0.22352941176470587
+          ]
+        },
+        {
+          "text": "KnowLine 31B",
+          "position": [
+            0.062,
+            0.07647058823529407
+          ]
+        },
+        {
+          "text": "123.0",
+          "position": [
+            0.75,
+            0.07647058823529407
+          ]
+        },
+        {
+          "text": "56.3%",
+          "position": [
+            1,
+            0.07647058823529407
+          ]
+        }
+      ],
+      "lines": [],
+      "patches": [],
+      "collections": [
+        {
+          "offsets": [
+            [
+              0.016,
+              0.8117647058823529
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.016,
+              0.6647058823529411
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.016,
+              0.5176470588235293
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.016,
+              0.37058823529411755
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.016,
+              0.22352941176470587
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.016,
+              0.07647058823529407
+            ]
+          ]
+        }
+      ],
+      "images": [],
+      "tables": []
+    }
+  ]
+}
+
+
+Figure: predictor_matrix
+{
+  "caption": "Each cell averages the gain from adding decision features to the indicated predictor over its own eligible datasets. Green denotes a gain and brown a loss. Each column can include a different set of tasks, so a row average need not equal the leaderboard score.",
+  "axes": [
+    {
+      "title": "",
+      "x_label": "",
+      "y_label": "",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        -0.5,
+        3.5
+      ],
+      "y_limits": [
+        15.5,
+        -0.5
+      ],
+      "x_tick_labels": [
+        "Linear/logistic\n18 tasks",
+        "CatBoost\n18 tasks",
+        "Causilo 1.5\n18 tasks",
+        "TabPFN-3.5\n18 tasks"
+      ],
+      "y_tick_labels": [
+        "KnowLine 31B",
+        "Sieve 31B v3",
+        "GLiDE 27B",
+        "Mammoth 27B",
+        "Drex Max 27B",
+        "Perplexity 27B",
+        "D3-turbo",
+        "Kev 27B",
+        "SII 27B",
+        "Clef-flash",
+        "Nimble 9B",
+        "H2O 4B",
+        "Liquid d1-3B",
+        "Strands 2B",
+        "Liquid d1-2B",
+        "Intern 4B"
+      ],
+      "annotations": [
+        {
+          "text": "49.7%",
+          "position": [
+            0,
+            0
+          ]
+        },
+        {
+          "text": "55.5%",
+          "position": [
+            1,
+            0
+          ]
+        },
+        {
+          "text": "61.1%",
+          "position": [
+            2,
+            0
+          ]
+        },
+        {
+          "text": "58.8%",
+          "position": [
+            3,
+            0
+          ]
+        },
+        {
+          "text": "48.1%",
+          "position": [
+            0,
+            1
+          ]
+        },
+        {
+          "text": "55.3%",
+          "position": [
+            1,
+            1
+          ]
+        },
+        {
+          "text": "61.2%",
+          "position": [
+            2,
+            1
+          ]
+        },
+        {
+          "text": "59.1%",
+          "position": [
+            3,
+            1
+          ]
+        },
+        {
+          "text": "47.1%",
+          "position": [
+            0,
+            2
+          ]
+        },
+        {
+          "text": "54.7%",
+          "position": [
+            1,
+            2
+          ]
+        },
+        {
+          "text": "60.6%",
+          "position": [
+            2,
+            2
+          ]
+        },
+        {
+          "text": "58.1%",
+          "position": [
+            3,
+            2
+          ]
+        },
+        {
+          "text": "45.8%",
+          "position": [
+            0,
+            3
+          ]
+        },
+        {
+          "text": "54.4%",
+          "position": [
+            1,
+            3
+          ]
+        },
+        {
+          "text": "60.9%",
+          "position": [
+            2,
+            3
+          ]
+        },
+        {
+          "text": "58.7%",
+          "position": [
+            3,
+            3
+          ]
+        },
+        {
+          "text": "45.6%",
+          "position": [
+            0,
+            4
+          ]
+        },
+        {
+          "text": "53.2%",
+          "position": [
+            1,
+            4
+          ]
+        },
+        {
+          "text": "59.7%",
+          "position": [
+            2,
+            4
+          ]
+        },
+        {
+          "text": "57.8%",
+          "position": [
+            3,
+            4
+          ]
+        },
+        {
+          "text": "45.9%",
+          "position": [
+            0,
+            5
+          ]
+        },
+        {
+          "text": "53.3%",
+          "position": [
+            1,
+            5
+          ]
+        },
+        {
+          "text": "59.5%",
+          "position": [
+            2,
+            5
+          ]
+        },
+        {
+          "text": "57.4%",
+          "position": [
+            3,
+            5
+          ]
+        },
+        {
+          "text": "44.9%",
+          "position": [
+            0,
+            6
+          ]
+        },
+        {
+          "text": "53.3%",
+          "position": [
+            1,
+            6
+          ]
+        },
+        {
+          "text": "60.0%",
+          "position": [
+            2,
+            6
+          ]
+        },
+        {
+          "text": "57.9%",
+          "position": [
+            3,
+            6
+          ]
+        },
+        {
+          "text": "43.9%",
+          "position": [
+            0,
+            7
+          ]
+        },
+        {
+          "text": "51.5%",
+          "position": [
+            1,
+            7
+          ]
+        },
+        {
+          "text": "58.7%",
+          "position": [
+            2,
+            7
+          ]
+        },
+        {
+          "text": "56.0%",
+          "position": [
+            3,
+            7
+          ]
+        },
+        {
+          "text": "39.9%",
+          "position": [
+            0,
+            8
+          ]
+        },
+        {
+          "text": "50.2%",
+          "position": [
+            1,
+            8
+          ]
+        },
+        {
+          "text": "56.5%",
+          "position": [
+            2,
+            8
+          ]
+        },
+        {
+          "text": "54.0%",
+          "position": [
+            3,
+            8
+          ]
+        },
+        {
+          "text": "39.7%",
+          "position": [
+            0,
+            9
+          ]
+        },
+        {
+          "text": "48.1%",
+          "position": [
+            1,
+            9
+          ]
+        },
+        {
+          "text": "55.4%",
+          "position": [
+            2,
+            9
+          ]
+        },
+        {
+          "text": "53.0%",
+          "position": [
+            3,
+            9
+          ]
+        },
+        {
+          "text": "36.9%",
+          "position": [
+            0,
+            10
+          ]
+        },
+        {
+          "text": "47.1%",
+          "position": [
+            1,
+            10
+          ]
+        },
+        {
+          "text": "54.0%",
+          "position": [
+            2,
+            10
+          ]
+        },
+        {
+          "text": "51.3%",
+          "position": [
+            3,
+            10
+          ]
+        },
+        {
+          "text": "31.1%",
+          "position": [
+            0,
+            11
+          ]
+        },
+        {
+          "text": "44.5%",
+          "position": [
+            1,
+            11
+          ]
+        },
+        {
+          "text": "52.8%",
+          "position": [
+            2,
+            11
+          ]
+        },
+        {
+          "text": "50.2%",
+          "position": [
+            3,
+            11
+          ]
+        },
+        {
+          "text": "30.2%",
+          "position": [
+            0,
+            12
+          ]
+        },
+        {
+          "text": "42.3%",
+          "position": [
+            1,
+            12
+          ]
+        },
+        {
+          "text": "51.0%",
+          "position": [
+            2,
+            12
+          ]
+        },
+        {
+          "text": "47.7%",
+          "position": [
+            3,
+            12
+          ]
+        },
+        {
+          "text": "28.3%",
+          "position": [
+            0,
+            13
+          ]
+        },
+        {
+          "text": "40.5%",
+          "position": [
+            1,
+            13
+          ]
+        },
+        {
+          "text": "50.4%",
+          "position": [
+            2,
+            13
+          ]
+        },
+        {
+          "text": "47.1%",
+          "position": [
+            3,
+            13
+          ]
+        },
+        {
+          "text": "27.1%",
+          "position": [
+            0,
+            14
+          ]
+        },
+        {
+          "text": "39.0%",
+          "position": [
+            1,
+            14
+          ]
+        },
+        {
+          "text": "49.2%",
+          "position": [
+            2,
+            14
+          ]
+        },
+        {
+          "text": "46.5%",
+          "position": [
+            3,
+            14
+          ]
+        },
+        {
+          "text": "-57.2%",
+          "position": [
+            0,
+            15
+          ]
+        },
+        {
+          "text": "43.9%",
+          "position": [
+            1,
+            15
+          ]
+        },
+        {
+          "text": "51.3%",
+          "position": [
+            2,
+            15
+          ]
+        },
+        {
+          "text": "48.6%",
+          "position": [
+            3,
+            15
+          ]
+        }
+      ],
+      "lines": [],
+      "patches": [],
+      "collections": [],
+      "images": [
+        [
+          [
+            0.49683720013937854,
+            0.5551757599868146,
+            0.6110900942714776,
+            0.5884639646031199
+          ],
+          [
+            0.48115883359245654,
+            0.5525359709902573,
+            0.6119707088926726,
+            0.5907829255832535
+          ],
+          [
+            0.47116660288353196,
+            0.5468050974199207,
+            0.6058478842246854,
+            0.5812203208525064
+          ],
+          [
+            0.45765792399683275,
+            0.5442337145028454,
+            0.6087521149054198,
+            0.5873174675663934
+          ],
+          [
+            0.45610937117274186,
+            0.5320971131680798,
+            0.5972593217444567,
+            0.5780438396187028
+          ],
+          [
+            0.458965917157862,
+            0.5333096166795163,
+            0.5946439344506803,
+            0.5744050094039992
+          ],
+          [
+            0.44854075271581945,
+            0.533432859625735,
+            0.5998988717581724,
+            0.5792796123132588
+          ],
+          [
+            0.4388101882206945,
+            0.5151259272743216,
+            0.5869812049534401,
+            0.5600954836954289
+          ],
+          [
+            0.3991337334034166,
+            0.5015959293573071,
+            0.5645250816303798,
+            0.5401598331061022
+          ],
+          [
+            0.39713883278406586,
+            0.4808702090558511,
+            0.5535572984390158,
+            0.5299439599644907
+          ],
+          [
+            0.3690742357018169,
+            0.47122526528308395,
+            0.5395531876894737,
+            0.512876835853651
+          ],
+          [
+            0.31089441459947925,
+            0.44549009468011863,
+            0.527893575656588,
+            0.5016344729146702
+          ],
+          [
+            0.3022822687789837,
+            0.4225405679986638,
+            0.5097219893930804,
+            0.4772500810408713
+          ],
+          [
+            0.2830429416938472,
+            0.4053522251050003,
+            0.5035443570178136,
+            0.4708948106146786
+          ],
+          [
+            0.2707317161707627,
+            0.39007795054139877,
+            0.49186291197806514,
+            0.4646936603993183
+          ],
+          [
+            -0.5720089691242674,
+            0.43931861182739584,
+            0.5128176198881916,
+            0.48610777842982966
+          ]
+        ]
+      ],
+      "tables": []
+    }
+  ]
+}
+
+
+Figure: answers_beyond_embeddings
+{
+  "caption": "How much do decision probabilities add when the predictor already has text? Each point compares the same predictor with and without the answers. We take the median change across the fixed model roster, then the mean across predictors for each dataset. Both versions use E5-small with 32 components per field. Points left of zero indicate harm. The two task families have separate scales.",
+  "axes": [
+    {
+      "title": "",
+      "x_label": "",
+      "y_label": "",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        -0.004277482234616501,
+        0.07556885281155819
+      ],
+      "y_limits": [
+        -0.8615999999999998,
+        8.8616
+      ],
+      "x_tick_labels": [
+        "−0.015",
+        "0.000",
+        "0.015",
+        "0.030",
+        "0.045",
+        "0.060",
+        "0.075",
+        "0.090"
+      ],
+      "y_tick_labels": [
+        "US Accidents",
+        "Data Scientist Salary",
+        "Wine Review",
+        "Fake Job Postings",
+        "Jigsaw Toxicity",
+        "Michelin Guide",
+        "Women's Clothing",
+        "Product Sentiment",
+        "Kickstarter"
+      ],
+      "annotations": [],
+      "lines": [
+        {
+          "label": "_child0",
+          "x": [
+            0,
+            0
+          ],
+          "y": [
+            0,
+            1
+          ]
+        },
+        {
+          "label": "_child1",
+          "x": [
+            0.0015618464475226912,
+            7.166243919187743e-05
+          ],
+          "y": [
+            -0.12,
+            0.12
+          ]
+        },
+        {
+          "label": "_child2",
+          "x": [
+            0.002012001172462835,
+            0.0006646391353903325
+          ],
+          "y": [
+            0.88,
+            1.12
+          ]
+        },
+        {
+          "label": "_child3",
+          "x": [
+            0.00840090997395987,
+            0.001030407600006944
+          ],
+          "y": [
+            1.88,
+            2.12
+          ]
+        },
+        {
+          "label": "_child4",
+          "x": [
+            0.006635557070924336,
+            0.0022532090869352706
+          ],
+          "y": [
+            2.88,
+            3.12
+          ]
+        },
+        {
+          "label": "_child5",
+          "x": [
+            0.07129137057694168,
+            0.006477933876831848
+          ],
+          "y": [
+            3.88,
+            4.12
+          ]
+        },
+        {
+          "label": "_child6",
+          "x": [
+            0.011631627656397664,
+            0.006494332945026243
+          ],
+          "y": [
+            4.88,
+            5.12
+          ]
+        },
+        {
+          "label": "_child7",
+          "x": [
+            0.013840147713249429,
+            0.009061224498876919
+          ],
+          "y": [
+            5.88,
+            6.12
+          ]
+        },
+        {
+          "label": "_child8",
+          "x": [
+            0.015583909390615769,
+            0.011219694835641225
+          ],
+          "y": [
+            6.88,
+            7.12
+          ]
+        },
+        {
+          "label": "_child9",
+          "x": [
+            0.02582649556048547,
+            0.016191188642368876
+          ],
+          "y": [
+            7.88,
+            8.12
+          ]
+        }
+      ],
+      "patches": [],
+      "collections": [
+        {
+          "offsets": [
+            [
+              0.0015618464475226912,
+              -0.12
+            ],
+            [
+              0.002012001172462835,
+              0.88
+            ],
+            [
+              0.00840090997395987,
+              1.88
+            ],
+            [
+              0.006635557070924336,
+              2.88
+            ],
+            [
+              0.07129137057694168,
+              3.88
+            ],
+            [
+              0.011631627656397664,
+              4.88
+            ],
+            [
+              0.013840147713249429,
+              5.88
+            ],
+            [
+              0.015583909390615769,
+              6.88
+            ],
+            [
+              0.02582649556048547,
+              7.88
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              7.166243919187743e-05,
+              0.12
+            ],
+            [
+              0.0006646391353903325,
+              1.12
+            ],
+            [
+              0.001030407600006944,
+              2.12
+            ],
+            [
+              0.0022532090869352706,
+              3.12
+            ],
+            [
+              0.006477933876831848,
+              4.12
+            ],
+            [
+              0.006494332945026243,
+              5.12
+            ],
+            [
+              0.009061224498876919,
+              6.12
+            ],
+            [
+              0.011219694835641225,
+              7.12
+            ],
+            [
+              0.016191188642368876,
+              8.12
+            ]
+          ]
+        }
+      ],
+      "images": [],
+      "tables": []
+    },
+    {
+      "title": "",
+      "x_label": "",
+      "y_label": "",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        -0.008120358626070804,
+        0.14345966906058422
+      ],
+      "y_limits": [
+        -0.8615999999999998,
+        8.8616
+      ],
+      "x_tick_labels": [
+        "−0.025",
+        "0.000",
+        "0.025",
+        "0.050",
+        "0.075",
+        "0.100",
+        "0.125",
+        "0.150"
+      ],
+      "y_tick_labels": [
+        "Book Readability",
+        "Montgomery Salaries",
+        "Vancouver Salaries",
+        "Baby Products",
+        "Mercari Marketplace",
+        "SciMagojr Impact",
+        "Book Price",
+        "Rotten Tomatoes",
+        "Video Games Sales"
+      ],
+      "annotations": [],
+      "lines": [
+        {
+          "label": "_child0",
+          "x": [
+            0,
+            0
+          ],
+          "y": [
+            0,
+            1
+          ]
+        },
+        {
+          "label": "_child1",
+          "x": [
+            0.0016544546994427256,
+            0.0005467837780305795
+          ],
+          "y": [
+            -0.12,
+            0.12
+          ]
+        },
+        {
+          "label": "_child2",
+          "x": [
+            0.0017807723300315992,
+            0.0008756337200178932
+          ],
+          "y": [
+            0.88,
+            1.12
+          ]
+        },
+        {
+          "label": "_child3",
+          "x": [
+            0.02897532338230488,
+            0.007157286524183903
+          ],
+          "y": [
+            1.88,
+            2.12
+          ]
+        },
+        {
+          "label": "_child4",
+          "x": [
+            0.0198666625885279,
+            0.010318298117507757
+          ],
+          "y": [
+            2.88,
+            3.12
+          ]
+        },
+        {
+          "label": "_child5",
+          "x": [
+            0.08528233283202148,
+            0.04307755979975289
+          ],
+          "y": [
+            3.88,
+            4.12
+          ]
+        },
+        {
+          "label": "_child6",
+          "x": [
+            0.05674942182646056,
+            0.04607014053829897
+          ],
+          "y": [
+            4.88,
+            5.12
+          ]
+        },
+        {
+          "label": "_child7",
+          "x": [
+            0.04792399766750993,
+            0.04639899145936095
+          ],
+          "y": [
+            5.88,
+            6.12
+          ]
+        },
+        {
+          "label": "_child8",
+          "x": [
+            0.1099536834857429,
+            0.09829964072218653
+          ],
+          "y": [
+            6.88,
+            7.12
+          ]
+        },
+        {
+          "label": "_child9",
+          "x": [
+            0.13533931043451342,
+            0.10973854580149728
+          ],
+          "y": [
+            7.88,
+            8.12
+          ]
+        }
+      ],
+      "patches": [],
+      "collections": [
+        {
+          "offsets": [
+            [
+              0.0016544546994427256,
+              -0.12
+            ],
+            [
+              0.0017807723300315992,
+              0.88
+            ],
+            [
+              0.02897532338230488,
+              1.88
+            ],
+            [
+              0.0198666625885279,
+              2.88
+            ],
+            [
+              0.08528233283202148,
+              3.88
+            ],
+            [
+              0.05674942182646056,
+              4.88
+            ],
+            [
+              0.04792399766750993,
+              5.88
+            ],
+            [
+              0.1099536834857429,
+              6.88
+            ],
+            [
+              0.13533931043451342,
+              7.88
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.0005467837780305795,
+              0.12
+            ],
+            [
+              0.0008756337200178932,
+              1.12
+            ],
+            [
+              0.007157286524183903,
+              2.12
+            ],
+            [
+              0.010318298117507757,
+              3.12
+            ],
+            [
+              0.04307755979975289,
+              4.12
+            ],
+            [
+              0.04607014053829897,
+              5.12
+            ],
+            [
+              0.04639899145936095,
+              6.12
+            ],
+            [
+              0.09829964072218653,
+              7.12
+            ],
+            [
+              0.10973854580149728,
+              8.12
+            ]
+          ]
+        }
+      ],
+      "images": [],
+      "tables": []
+    }
+  ]
+}
+
+DecisionLift results: suite decisionlift-v1 (version 1), 2722 score records.
+Headline aggregate confirmed with predictors linear, catboost, causilo_1_5, tabpfn_3_5 (fixed).
+Primary utility (95% dataset-bootstrap interval):
+  KnowLine 31B           +0.5629 [+0.4700, +0.6513] over 18 datasets
+  Sieve 31B v3           +0.5591 [+0.4652, +0.6490] over 18 datasets
+  GLiDE 27B              +0.5513 [+0.4554, +0.6464] over 18 datasets
+  Mammoth 27B            +0.5495 [+0.4497, +0.6480] over 18 datasets
+  Drex Max 27B           +0.5409 [+0.4451, +0.6362] over 18 datasets
+  Perplexity 27B         +0.5403 [+0.4422, +0.6363] over 18 datasets
+  D3-turbo               +0.5403 [+0.4403, +0.6374] over 18 datasets
+  Kev 27B                +0.5253 [+0.4311, +0.6160] over 18 datasets
+  SII 27B                +0.5014 [+0.4028, +0.5961] over 18 datasets
+  Clef-flash             +0.4904 [+0.3877, +0.5964] over 18 datasets
+  Nimble 9B              +0.4732 [+0.3762, +0.5690] over 18 datasets
+  H2O 4B                 +0.4465 [+0.3411, +0.5584] over 18 datasets
+  Liquid d1-3B           +0.4279 [+0.3219, +0.5401] over 18 datasets
+  Strands 2B             +0.4157 [+0.3155, +0.5204] over 18 datasets
+  Liquid d1-2B           +0.4043 [+0.2986, +0.5163] over 18 datasets
+  Intern 4B              +0.2166 [-0.2637, +0.5153] over 18 datasets
+Behaviour binary_auc (Binary ROC AUC (A1), higher is better): 16 models, best KnowLine 31B 0.8121, median 0.7647.
+Behaviour multiclass_auc (Multiclass macro OvR AUC (A1), higher is better): 16 models, best KnowLine 31B 0.8019, median 0.7790.
+Behaviour regression_rho (Regression rank correlation (A1), higher is better): 16 models, best KnowLine 31B 0.6866, median 0.5702.
+Behaviour validity (Meaning-following rate (single and joint requests), higher is better): 12 models, best GLiDE 27B 0.9965, median 0.9266.
+Behaviour stability (Wording excess change over replay (A2), lower is better): 16 models, best Strands 2B 0.0188, median 0.0334.
+Behaviour field_order (Field order excess change over replay (A2), lower is better): 16 models, best Mammoth 27B 0.0401, median 0.0613.
+Behaviour option_order (Option order excess change over replay (A2), lower is better): 16 models, best GLiDE 27B 0.0398, median 0.0772.
+Behaviour calibration (Expected calibration error (A1), lower is better): 16 models, best GLiDE 27B 0.1249, median 0.1486.
+Cost (gpu_seconds_per_1000_requests): 16 models, median 81.7, range 25.1-144.8 on b200.
+Robustness: predictor matrix available; mean Kendall tau 0.9166666666666666.
+Gate 0: {'accepted': 16, 'no_record': 8, 'self_reported': 3, 'not_accepted': 1}.
+
+
+Model scores, fixed-roster sensitivity and uncertainty
+  component  utility  binary_auc  multiclass_auc  regression_rho  calibration  validity  stability  field_order  option_order  a3_similarity  gpu_seconds_per_1000_requests  a1_relative  a2_relative  a1_a2_relative    ci_low  ci_high  datasets                 strong_predictors_used  eligible_datasets  observed_utility coverage_status  beats_best_structured_rate  gain_over_frozen_embeddings  tar_gain_share qualification score_review hardware  relative_score    status  relative_binary_auc  relative_multiclass_auc  relative_regression_rho  relative_calibration  relative_validity  relative_stability  relative_field_order  relative_option_order
+   knowline 0.562892    0.812097        0.801936        0.686587     0.133887  0.935562   0.046727     0.066335      0.069553       0.144763                     122.957824    90.419290    71.634344       81.026817  0.470009 0.651275      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.562892        complete                         1.0                    -0.010961        1.044182      verified     verified     b200        0.916231 confirmed            90.906764                98.356085                98.945330             73.468982          92.585455           54.588554             57.900866              81.462499
+      sieve 0.559112    0.808946        0.788914        0.658209     0.137844  0.988928   0.041045     0.060153      0.049865       0.138695                     110.335093    87.234045    78.730540       82.982293  0.465173 0.649025      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.559112        complete                         1.0                    -0.002296        1.035198      verified     verified     b200        0.896190 confirmed            92.852355                90.479235                94.375856             71.228735          98.882877           60.644245             63.491938              91.903101
+      glide 0.551260    0.810228        0.786759        0.625781     0.124936  0.996512   0.027793     0.058869      0.039840       0.135460                      96.710670    86.441831    85.658400       86.050116  0.455421 0.646364      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.551260        complete                         1.0                    -0.021003        1.026699      verified     verified     b200        0.854695 confirmed            94.463857                87.531558                88.681619             75.090291          99.707226           78.504876             67.264915              97.156584
+    mammoth 0.549490    0.803410        0.788823        0.583839     0.141254  0.931176   0.032433     0.040111      0.042722       0.131752                     144.750658    82.945477    86.766909       84.856193  0.449678 0.647969      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.549490        complete                         1.0                    -0.005987        1.023656      verified     verified     b200        0.827180 confirmed            91.643249                88.508788                80.652492             70.977379          91.661122           77.011400             82.591460              95.803653
+   drex_max 0.540877    0.796618        0.789872        0.580754     0.129070  0.904569   0.035152     0.055481      0.072921       0.133974                      61.752743    82.473395    76.180391       79.326893  0.445057 0.636237      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.540877        complete                         1.0                    -0.047058        1.011796      verified     verified     b200        0.791252 confirmed            88.763148                88.919711                79.251230             72.959492          87.516547           69.629569             66.653117              80.922329
+ perplexity 0.540331    0.791744        0.780785        0.602114     0.187632  0.979556   0.034335     0.057171      0.061862       0.136589                      68.009048    81.026453    78.898611       79.962532  0.442150 0.636348      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.540331        complete                         1.0                    -0.064001        1.009786      verified     verified     b200        0.797123 confirmed            86.462810                82.957223                83.312158             71.373620          97.163390           66.506046             66.673601              85.251406
+  decision3 0.540288    0.800401        0.792164        0.580021     0.127057  0.979033   0.028527     0.074593      0.057373       0.125938                     103.424538    83.409733    78.790937       81.100335  0.440252 0.637412      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.540288        complete                         1.0                    -0.023182        1.008569      verified     verified     b200        0.794422 confirmed            88.418118                90.954930                79.594915             74.670970          97.552179           78.790967             50.859194              87.961407
+        kev 0.525253    0.764856        0.788424        0.592193     0.141166  0.921937   0.026563     0.051714      0.098248       0.137721                     108.669728    75.914403    76.614037       76.264220  0.431085 0.615979      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.525253        complete                         1.0                    -0.085354        0.975454      verified     verified     b200        0.734926 confirmed            64.882536                88.414512                80.594873             69.765692          91.303389           76.904575             70.720129              67.528055
+        sii 0.501354    0.729174        0.777285        0.542021     0.197098  0.852976   0.054382     0.091112      0.090892       0.125904                     120.876118    59.946599    57.323443       58.635021  0.402823 0.596138      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.501354        complete                         1.0                    -0.154794        0.922155      verified     verified     b200        0.640032 confirmed            47.888360                78.585601                71.628633             41.683802          81.557293           40.422700             35.401204              71.912573
+ cloudflare 0.490378    0.764467        0.763845        0.560364     0.169922  0.916213   0.032471     0.062406      0.059805       0.136398                      53.631442    69.121334    77.249977       73.185655  0.387681 0.596374      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.490378        complete                         1.0                    -0.158501        0.902637      verified     verified     b200        0.526626 confirmed            74.296253                68.773261                74.857701             58.558121          86.901624           74.391112             59.845014              87.862158
+     nimble 0.473182    0.722395        0.770165        0.460553     0.162461  0.879617   0.032243     0.069005      0.214136       0.124528                      94.147258    56.289473    52.013888       54.151680  0.376218 0.569040      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.473182        complete                         1.0                    -0.223984        0.869674      verified     verified     b200        0.476675 confirmed            38.522987                74.754222                56.008993             55.871689          84.123074           65.833440             50.672375               7.426662
+        h2o 0.446478    0.719697        0.740526        0.389332     0.200446       NaN   0.038472     0.049378      0.112190       0.117536                      64.539931    47.625251          NaN             NaN  0.341086 0.558370      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.446478        complete                         1.0                    -0.277932        0.793915      verified     verified     b200        0.394715 confirmed            50.355359                52.062136                47.943756             40.139753                NaN           57.262836             68.696146              59.996421
+     liquid 0.427949    0.685333        0.703349        0.232214     0.131012  0.351977   0.045157     0.094877      0.081406       0.096681                      25.101774    37.818804    44.873073       41.345938  0.321863 0.540101      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.427949        complete                         1.0                    -0.331080        0.753706      verified     verified     b200        0.243959 confirmed            37.426816                23.355337                17.903339             72.589724          18.810855           51.820111             33.355986              75.505339
+    strands 0.415709    0.646293        0.708936        0.273947     0.181622       NaN   0.018768     0.044896      0.119800       0.169869                      47.303882    30.117514          NaN             NaN  0.315542 0.520440      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.415709        complete                         1.0                    -0.336935        0.729880      verified     verified     b200        0.207072 confirmed            13.097279                26.750353                26.850124             53.772300                NaN           79.958448             74.327307              53.374467
+liquid_lfm3 0.404342    0.677090        0.677302        0.211852     0.156019       NaN   0.030621     0.068478      0.099791       0.114776                      51.164018    30.764091          NaN             NaN  0.298559 0.516336      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.404342        complete                         1.0                    -0.372695        0.699033      verified     verified     b200        0.115235 confirmed            29.752949                 7.298994                15.300906             70.703517                NaN           61.219549             62.936816              64.602736
+     intern 0.216559    0.665716        0.747503        0.379903     0.179755       NaN   0.038511     0.063608      0.185385       0.123437                      69.219793    42.408492          NaN             NaN -0.263654 0.515316      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.216559        complete                         1.0                    -0.550402       -0.156905      verified     verified     b200        0.314069 confirmed            16.160995                52.651829                45.767683             55.053460                NaN           51.656688             55.480132              23.869458
+
+
+B3 gains by decision model beyond fine-tuned E5-small
+  component  classification  regression
+ cloudflare        0.003987    0.028856
+  decision3        0.007161    0.049864
+   drex_max        0.007514    0.051021
+      glide        0.008211    0.053971
+        h2o        0.002915   -0.007195
+     intern        0.002160   -0.119242
+        kev        0.006670    0.044751
+   knowline        0.010401    0.056970
+     liquid        0.002275    0.006970
+liquid_lfm3        0.001800    0.000782
+    mammoth        0.007805    0.054271
+     nimble        0.003625    0.030211
+ perplexity        0.007511    0.051338
+      sieve        0.009978    0.053731
+        sii        0.005254    0.037694
+    strands        0.001209    0.003586
+
+
+Predictor-specific gains and coverage
+  component   predictor      gain  datasets
+ cloudflare    catboost  0.480870        18
+ cloudflare causilo_1_5  0.553557        18
+ cloudflare      linear  0.397139        18
+ cloudflare  tabpfn_3_5  0.529944        18
+  decision3    catboost  0.533433        18
+  decision3 causilo_1_5  0.599899        18
+  decision3      linear  0.448541        18
+  decision3  tabpfn_3_5  0.579280        18
+   drex_max    catboost  0.532097        18
+   drex_max causilo_1_5  0.597259        18
+   drex_max      linear  0.456109        18
+   drex_max  tabpfn_3_5  0.578044        18
+      glide    catboost  0.546805        18
+      glide causilo_1_5  0.605848        18
+      glide      linear  0.471167        18
+      glide  tabpfn_3_5  0.581220        18
+        h2o    catboost  0.445490        18
+        h2o causilo_1_5  0.527894        18
+        h2o      linear  0.310894        18
+        h2o  tabpfn_3_5  0.501634        18
+     intern    catboost  0.439319        18
+     intern causilo_1_5  0.512818        18
+     intern      linear -0.572009        18
+     intern  tabpfn_3_5  0.486108        18
+        kev    catboost  0.515126        18
+        kev causilo_1_5  0.586981        18
+        kev      linear  0.438810        18
+        kev  tabpfn_3_5  0.560095        18
+   knowline    catboost  0.555176        18
+   knowline causilo_1_5  0.611090        18
+   knowline      linear  0.496837        18
+   knowline  tabpfn_3_5  0.588464        18
+     liquid    catboost  0.422541        18
+     liquid causilo_1_5  0.509722        18
+     liquid      linear  0.302282        18
+     liquid  tabpfn_3_5  0.477250        18
+liquid_lfm3    catboost  0.390078        18
+liquid_lfm3 causilo_1_5  0.491863        18
+liquid_lfm3      linear  0.270732        18
+liquid_lfm3  tabpfn_3_5  0.464694        18
+    mammoth    catboost  0.544234        18
+    mammoth causilo_1_5  0.608752        18
+    mammoth      linear  0.457658        18
+    mammoth  tabpfn_3_5  0.587317        18
+     nimble    catboost  0.471225        18
+     nimble causilo_1_5  0.539553        18
+     nimble      linear  0.369074        18
+     nimble  tabpfn_3_5  0.512877        18
+ perplexity    catboost  0.533310        18
+ perplexity causilo_1_5  0.594644        18
+ perplexity      linear  0.458966        18
+ perplexity  tabpfn_3_5  0.574405        18
+      sieve    catboost  0.552536        18
+      sieve causilo_1_5  0.611971        18
+      sieve      linear  0.481159        18
+      sieve  tabpfn_3_5  0.590783        18
+        sii    catboost  0.501596        18
+        sii causilo_1_5  0.564525        18
+        sii      linear  0.399134        18
+        sii  tabpfn_3_5  0.540160        18
+    strands    catboost  0.405352        18
+    strands causilo_1_5  0.503544        18
+    strands      linear  0.283043        18
+    strands  tabpfn_3_5  0.470895        18
+
+
+Extra gain from answers over generic E5 (B2) and fine-tuned E5 (B3)
+                       dataset            metric       B2       B3
+     BIN_TEXT_FAKE_JOB_POSTING           roc_auc 0.006636 0.002253
+      BIN_TEXT_JIGSAW_TOXICITY           roc_auc 0.071291 0.006478
+  BIN_TEXT_KICKSTARTER_FUNDING           roc_auc 0.025826 0.016191
+MUL_TEXT_DATA_SCIENTIST_SALARY roc_auc_ovr_macro 0.002012 0.000665
+ MUL_TEXT_MICHELIN_RESTAURANTS roc_auc_ovr_macro 0.011632 0.006494
+    MUL_TEXT_PRODUCT_SENTIMENT roc_auc_ovr_macro 0.015584 0.011220
+         MUL_TEXT_US_ACCIDENTS roc_auc_ovr_macro 0.001562 0.000072
+          MUL_TEXT_WINE_REVIEW roc_auc_ovr_macro 0.008401 0.001030
+MUL_TEXT_WOMEN_CLOTHING_REVIEW roc_auc_ovr_macro 0.013840 0.009061
+        REG_TEXT_BABIES_PRICES                r2 0.019867 0.010318
+           REG_TEXT_BOOK_PRICE                r2 0.047924 0.046399
+     REG_TEXT_BOOK_READABILITY                r2 0.001654 0.000547
+  REG_TEXT_MERCARI_MARKETPLACE                r2 0.085282 0.043078
+  REG_TEXT_MONTGOMERY_SALARIES                r2 0.001781 0.000876
+      REG_TEXT_ROTTEN_TOMATOES                r2 0.109954 0.098300
+     REG_TEXT_SCIMAGOJR_IMPACT                r2 0.056749 0.046070
+   REG_TEXT_VANCOUVER_SALARIES                r2 0.028975 0.007157
+    REG_TEXT_VIDEO_GAMES_SALES                r2 0.135339 0.109739
+
+
+========================================================================================
+3. Behaviour
 ========================================================================================
 
 
@@ -158518,2326 +163387,13 @@ liquid_lfm3    calibration                    Expected calibration error (A1)  l
 
 
 ========================================================================================
-3. Prediction gains and extraction time
-========================================================================================
-
-
-Figure: leaderboard
-{
-  "caption": "Each dot shows the average share of the gap to a perfect score closed by adding decision features. Predictors are averaged within each eligible dataset. Datasets have equal weight. Lines give 95% dataset bootstrap intervals. B3 reports the additional raw gain over the same predictor with fine-tuned E5-small. The two columns average AUC and R² changes separately over all tasks in each family, including near-perfect baselines. Red values indicate a loss. A dash marks an unavailable comparison. Bars show measured extraction cost on B200, excluding predictor training.",
-  "axes": [
-    {
-      "title": "",
-      "x_label": "Share of gap closed",
-      "y_label": "",
-      "x_scale": "linear",
-      "y_scale": "linear",
-      "x_limits": [
-        -0.30940006519272345,
-        0.9888833696497339
-      ],
-      "y_limits": [
-        -0.5,
-        15.5
-      ],
-      "x_tick_labels": [
-        "−50%",
-        "0%",
-        "50%",
-        "100%"
-      ],
-      "y_tick_labels": [
-        "Intern 4B",
-        "Liquid d1-2B",
-        "Strands 2B",
-        "Liquid d1-3B",
-        "H2O 4B",
-        "Nimble 9B",
-        "Clef-flash",
-        "SII 27B",
-        "Kev 27B",
-        "D3-turbo",
-        "Perplexity 27B",
-        "Drex Max 27B",
-        "Mammoth 27B",
-        "GLiDE 27B",
-        "Sieve 31B v3",
-        "KnowLine 31B"
-      ],
-      "annotations": [
-        {
-          "text": "21.7%",
-          "position": [
-            0.99,
-            0
-          ]
-        },
-        {
-          "text": "40.4%",
-          "position": [
-            0.99,
-            1
-          ]
-        },
-        {
-          "text": "41.6%",
-          "position": [
-            0.99,
-            2
-          ]
-        },
-        {
-          "text": "42.8%",
-          "position": [
-            0.99,
-            3
-          ]
-        },
-        {
-          "text": "44.6%",
-          "position": [
-            0.99,
-            4
-          ]
-        },
-        {
-          "text": "47.3%",
-          "position": [
-            0.99,
-            5
-          ]
-        },
-        {
-          "text": "49.0%",
-          "position": [
-            0.99,
-            6
-          ]
-        },
-        {
-          "text": "50.1%",
-          "position": [
-            0.99,
-            7
-          ]
-        },
-        {
-          "text": "52.5%",
-          "position": [
-            0.99,
-            8
-          ]
-        },
-        {
-          "text": "54.0%",
-          "position": [
-            0.99,
-            9
-          ]
-        },
-        {
-          "text": "54.0%",
-          "position": [
-            0.99,
-            10
-          ]
-        },
-        {
-          "text": "54.1%",
-          "position": [
-            0.99,
-            11
-          ]
-        },
-        {
-          "text": "54.9%",
-          "position": [
-            0.99,
-            12
-          ]
-        },
-        {
-          "text": "55.1%",
-          "position": [
-            0.99,
-            13
-          ]
-        },
-        {
-          "text": "55.9%",
-          "position": [
-            0.99,
-            14
-          ]
-        },
-        {
-          "text": "56.3%",
-          "position": [
-            0.99,
-            15
-          ]
-        }
-      ],
-      "lines": [
-        {
-          "label": "_child10",
-          "x": [
-            0,
-            0
-          ],
-          "y": [
-            0,
-            1
-          ]
-        }
-      ],
-      "patches": [
-        {
-          "x": 0,
-          "y": -0.48,
-          "width": 1,
-          "height": 0.96
-        },
-        {
-          "x": 0,
-          "y": 1.52,
-          "width": 1,
-          "height": 0.96
-        },
-        {
-          "x": 0,
-          "y": 3.52,
-          "width": 1,
-          "height": 0.9600000000000004
-        },
-        {
-          "x": 0,
-          "y": 5.52,
-          "width": 1,
-          "height": 0.9600000000000009
-        },
-        {
-          "x": 0,
-          "y": 7.52,
-          "width": 1,
-          "height": 0.9600000000000009
-        },
-        {
-          "x": 0,
-          "y": 9.52,
-          "width": 1,
-          "height": 0.9600000000000009
-        },
-        {
-          "x": 0,
-          "y": 11.52,
-          "width": 1,
-          "height": 0.9600000000000009
-        },
-        {
-          "x": 0,
-          "y": 13.52,
-          "width": 1,
-          "height": 0.9600000000000009
-        }
-      ],
-      "collections": [
-        {
-          "segments": [
-            [
-              [
-                -0.26365364395091734,
-                0.0
-              ],
-              [
-                0.5153161535103917,
-                0.0
-              ]
-            ],
-            [
-              [
-                0.29855887533618064,
-                1.0
-              ],
-              [
-                0.5163355747283894,
-                1.0
-              ]
-            ],
-            [
-              [
-                0.315542147051675,
-                2.0
-              ],
-              [
-                0.5204395510586559,
-                2.0
-              ]
-            ],
-            [
-              [
-                0.3218634945118901,
-                3.0
-              ],
-              [
-                0.5401008070486366,
-                3.0
-              ]
-            ],
-            [
-              [
-                0.34108582166655005,
-                4.0
-              ],
-              [
-                0.5583701818426458,
-                4.0
-              ]
-            ],
-            [
-              [
-                0.3762178890381144,
-                5.0
-              ],
-              [
-                0.5690404451980319,
-                5.0
-              ]
-            ],
-            [
-              [
-                0.38768059978339064,
-                6.0
-              ],
-              [
-                0.5963739877741594,
-                6.0
-              ]
-            ],
-            [
-              [
-                0.40282262636598015,
-                7.0
-              ],
-              [
-                0.5961381905377326,
-                7.0
-              ]
-            ],
-            [
-              [
-                0.4310852506296212,
-                8.0
-              ],
-              [
-                0.6159793298676531,
-                8.0
-              ]
-            ],
-            [
-              [
-                0.44025179202408304,
-                9.0
-              ],
-              [
-                0.6374119418811978,
-                9.0
-              ]
-            ],
-            [
-              [
-                0.44215018512751136,
-                10.0
-              ],
-              [
-                0.6363475581442868,
-                10.0
-              ]
-            ],
-            [
-              [
-                0.4450567240308506,
-                11.0
-              ],
-              [
-                0.6362366307082278,
-                11.0
-              ]
-            ],
-            [
-              [
-                0.4496780868373968,
-                12.0
-              ],
-              [
-                0.6479686918362059,
-                12.0
-              ]
-            ],
-            [
-              [
-                0.45542117768878115,
-                13.0
-              ],
-              [
-                0.6463639410931263,
-                13.0
-              ]
-            ],
-            [
-              [
-                0.4651734125883231,
-                14.0
-              ],
-              [
-                0.6490245560474355,
-                14.0
-              ]
-            ],
-            [
-              [
-                0.4700088416029273,
-                15.0
-              ],
-              [
-                0.6512747808852049,
-                15.0
-              ]
-            ]
-          ]
-        },
-        {
-          "offsets": [
-            [
-              0.21655876025528745,
-              0.0
-            ],
-            [
-              0.4043415597723862,
-              1.0
-            ],
-            [
-              0.41570858360783486,
-              2.0
-            ],
-            [
-              0.42794872680289986,
-              3.0
-            ],
-            [
-              0.4464781394627141,
-              4.0
-            ],
-            [
-              0.4731823811320065,
-              5.0
-            ],
-            [
-              0.49037757506085583,
-              6.0
-            ],
-            [
-              0.5013536443743015,
-              7.0
-            ],
-            [
-              0.5252532010359713,
-              8.0
-            ],
-            [
-              0.5402880241032464,
-              9.0
-            ],
-            [
-              0.5403311194230144,
-              10.0
-            ],
-            [
-              0.5408774114259953,
-              11.0
-            ],
-            [
-              0.5494903052428728,
-              12.0
-            ],
-            [
-              0.5512599763451611,
-              13.0
-            ],
-            [
-              0.55911210976466,
-              14.0
-            ],
-            [
-              0.5628917547501977,
-              15.0
-            ]
-          ]
-        }
-      ],
-      "images": [],
-      "tables": []
-    },
-    {
-      "title": "",
-      "x_label": "",
-      "y_label": "",
-      "x_scale": "linear",
-      "y_scale": "linear",
-      "x_limits": [
-        0.0,
-        2.0
-      ],
-      "y_limits": [
-        -0.5,
-        15.5
-      ],
-      "x_tick_labels": [
-        "ΔAUC",
-        "ΔR²"
-      ],
-      "y_tick_labels": [],
-      "annotations": [
-        {
-          "text": "+0.0022",
-          "position": [
-            0.5,
-            0
-          ]
-        },
-        {
-          "text": "+0.0018",
-          "position": [
-            0.5,
-            1
-          ]
-        },
-        {
-          "text": "+0.0012",
-          "position": [
-            0.5,
-            2
-          ]
-        },
-        {
-          "text": "+0.0023",
-          "position": [
-            0.5,
-            3
-          ]
-        },
-        {
-          "text": "+0.0029",
-          "position": [
-            0.5,
-            4
-          ]
-        },
-        {
-          "text": "+0.0036",
-          "position": [
-            0.5,
-            5
-          ]
-        },
-        {
-          "text": "+0.0040",
-          "position": [
-            0.5,
-            6
-          ]
-        },
-        {
-          "text": "+0.0053",
-          "position": [
-            0.5,
-            7
-          ]
-        },
-        {
-          "text": "+0.0067",
-          "position": [
-            0.5,
-            8
-          ]
-        },
-        {
-          "text": "+0.0072",
-          "position": [
-            0.5,
-            9
-          ]
-        },
-        {
-          "text": "+0.0075",
-          "position": [
-            0.5,
-            10
-          ]
-        },
-        {
-          "text": "+0.0075",
-          "position": [
-            0.5,
-            11
-          ]
-        },
-        {
-          "text": "+0.0078",
-          "position": [
-            0.5,
-            12
-          ]
-        },
-        {
-          "text": "+0.0082",
-          "position": [
-            0.5,
-            13
-          ]
-        },
-        {
-          "text": "+0.0100",
-          "position": [
-            0.5,
-            14
-          ]
-        },
-        {
-          "text": "+0.0104",
-          "position": [
-            0.5,
-            15
-          ]
-        },
-        {
-          "text": "-0.1192",
-          "position": [
-            1.5,
-            0
-          ]
-        },
-        {
-          "text": "+0.0008",
-          "position": [
-            1.5,
-            1
-          ]
-        },
-        {
-          "text": "+0.0036",
-          "position": [
-            1.5,
-            2
-          ]
-        },
-        {
-          "text": "+0.0070",
-          "position": [
-            1.5,
-            3
-          ]
-        },
-        {
-          "text": "-0.0072",
-          "position": [
-            1.5,
-            4
-          ]
-        },
-        {
-          "text": "+0.0302",
-          "position": [
-            1.5,
-            5
-          ]
-        },
-        {
-          "text": "+0.0289",
-          "position": [
-            1.5,
-            6
-          ]
-        },
-        {
-          "text": "+0.0377",
-          "position": [
-            1.5,
-            7
-          ]
-        },
-        {
-          "text": "+0.0448",
-          "position": [
-            1.5,
-            8
-          ]
-        },
-        {
-          "text": "+0.0499",
-          "position": [
-            1.5,
-            9
-          ]
-        },
-        {
-          "text": "+0.0513",
-          "position": [
-            1.5,
-            10
-          ]
-        },
-        {
-          "text": "+0.0510",
-          "position": [
-            1.5,
-            11
-          ]
-        },
-        {
-          "text": "+0.0543",
-          "position": [
-            1.5,
-            12
-          ]
-        },
-        {
-          "text": "+0.0540",
-          "position": [
-            1.5,
-            13
-          ]
-        },
-        {
-          "text": "+0.0537",
-          "position": [
-            1.5,
-            14
-          ]
-        },
-        {
-          "text": "+0.0570",
-          "position": [
-            1.5,
-            15
-          ]
-        }
-      ],
-      "lines": [
-        {
-          "label": "_child8",
-          "x": [
-            1,
-            1
-          ],
-          "y": [
-            0,
-            1
-          ]
-        }
-      ],
-      "patches": [
-        {
-          "x": 0,
-          "y": -0.48,
-          "width": 1,
-          "height": 0.96
-        },
-        {
-          "x": 0,
-          "y": 1.52,
-          "width": 1,
-          "height": 0.96
-        },
-        {
-          "x": 0,
-          "y": 3.52,
-          "width": 1,
-          "height": 0.9600000000000004
-        },
-        {
-          "x": 0,
-          "y": 5.52,
-          "width": 1,
-          "height": 0.9600000000000009
-        },
-        {
-          "x": 0,
-          "y": 7.52,
-          "width": 1,
-          "height": 0.9600000000000009
-        },
-        {
-          "x": 0,
-          "y": 9.52,
-          "width": 1,
-          "height": 0.9600000000000009
-        },
-        {
-          "x": 0,
-          "y": 11.52,
-          "width": 1,
-          "height": 0.9600000000000009
-        },
-        {
-          "x": 0,
-          "y": 13.52,
-          "width": 1,
-          "height": 0.9600000000000009
-        }
-      ],
-      "collections": [],
-      "images": [],
-      "tables": []
-    },
-    {
-      "title": "",
-      "x_label": "GPU s / 1,000 requests",
-      "y_label": "",
-      "x_scale": "linear",
-      "y_scale": "linear",
-      "x_limits": [
-        0.0,
-        212.78346672539803
-      ],
-      "y_limits": [
-        -0.5,
-        15.5
-      ],
-      "x_tick_labels": [
-        "0",
-        "100",
-        "200",
-        "300"
-      ],
-      "y_tick_labels": [],
-      "annotations": [
-        {
-          "text": "69.2",
-          "position": [
-            75.00981964246492,
-            0
-          ]
-        },
-        {
-          "text": "51.2",
-          "position": [
-            56.95404407326424,
-            1
-          ]
-        },
-        {
-          "text": "47.3",
-          "position": [
-            53.09390875947442,
-            2
-          ]
-        },
-        {
-          "text": "25.1",
-          "position": [
-            30.891800201045033,
-            3
-          ]
-        },
-        {
-          "text": "64.5",
-          "position": [
-            70.32995765334395,
-            4
-          ]
-        },
-        {
-          "text": "94.1",
-          "position": [
-            99.93728384272791,
-            5
-          ]
-        },
-        {
-          "text": "53.6",
-          "position": [
-            59.42146847673938,
-            6
-          ]
-        },
-        {
-          "text": "120.9",
-          "position": [
-            126.6661445227595,
-            7
-          ]
-        },
-        {
-          "text": "108.7",
-          "position": [
-            114.45975477688066,
-            8
-          ]
-        },
-        {
-          "text": "103.4",
-          "position": [
-            109.21456404615202,
-            9
-          ]
-        },
-        {
-          "text": "68.0",
-          "position": [
-            73.79907392085515,
-            10
-          ]
-        },
-        {
-          "text": "61.8",
-          "position": [
-            67.54276918039699,
-            11
-          ]
-        },
-        {
-          "text": "144.8",
-          "position": [
-            150.5406839417782,
-            12
-          ]
-        },
-        {
-          "text": "96.7",
-          "position": [
-            102.50069635545516,
-            13
-          ]
-        },
-        {
-          "text": "110.3",
-          "position": [
-            116.12511902819989,
-            14
-          ]
-        },
-        {
-          "text": "123.0",
-          "position": [
-            128.74784983690856,
-            15
-          ]
-        }
-      ],
-      "lines": [],
-      "patches": [
-        {
-          "x": 0,
-          "y": -0.48,
-          "width": 1,
-          "height": 0.96
-        },
-        {
-          "x": 0,
-          "y": 1.52,
-          "width": 1,
-          "height": 0.96
-        },
-        {
-          "x": 0,
-          "y": 3.52,
-          "width": 1,
-          "height": 0.9600000000000004
-        },
-        {
-          "x": 0,
-          "y": 5.52,
-          "width": 1,
-          "height": 0.9600000000000009
-        },
-        {
-          "x": 0,
-          "y": 7.52,
-          "width": 1,
-          "height": 0.9600000000000009
-        },
-        {
-          "x": 0,
-          "y": 9.52,
-          "width": 1,
-          "height": 0.9600000000000009
-        },
-        {
-          "x": 0,
-          "y": 11.52,
-          "width": 1,
-          "height": 0.9600000000000009
-        },
-        {
-          "x": 0,
-          "y": 13.52,
-          "width": 1,
-          "height": 0.9600000000000009
-        },
-        {
-          "x": 0,
-          "y": -0.21,
-          "width": 69.21979333701191,
-          "height": 0.42
-        },
-        {
-          "x": 0,
-          "y": 0.79,
-          "width": 51.16401776781124,
-          "height": 0.42
-        },
-        {
-          "x": 0,
-          "y": 1.79,
-          "width": 47.303882454021405,
-          "height": 0.42
-        },
-        {
-          "x": 0,
-          "y": 2.79,
-          "width": 25.101773895592025,
-          "height": 0.42
-        },
-        {
-          "x": 0,
-          "y": 3.79,
-          "width": 64.53993134789094,
-          "height": 0.42
-        },
-        {
-          "x": 0,
-          "y": 4.79,
-          "width": 94.1472575372749,
-          "height": 0.42
-        },
-        {
-          "x": 0,
-          "y": 5.79,
-          "width": 53.63144217128637,
-          "height": 0.42
-        },
-        {
-          "x": 0,
-          "y": 6.79,
-          "width": 120.87611821730648,
-          "height": 0.42
-        },
-        {
-          "x": 0,
-          "y": 7.79,
-          "width": 108.66972847142765,
-          "height": 0.42
-        },
-        {
-          "x": 0,
-          "y": 8.79,
-          "width": 103.42453774069901,
-          "height": 0.42
-        },
-        {
-          "x": 0,
-          "y": 9.79,
-          "width": 68.00904761540214,
-          "height": 0.42
-        },
-        {
-          "x": 0,
-          "y": 10.79,
-          "width": 61.75274287494398,
-          "height": 0.42
-        },
-        {
-          "x": 0,
-          "y": 11.79,
-          "width": 144.7506576363252,
-          "height": 0.42
-        },
-        {
-          "x": 0,
-          "y": 12.79,
-          "width": 96.71067005000215,
-          "height": 0.42
-        },
-        {
-          "x": 0,
-          "y": 13.79,
-          "width": 110.33509272274688,
-          "height": 0.42
-        },
-        {
-          "x": 0,
-          "y": 14.79,
-          "width": 122.95782353145555,
-          "height": 0.42
-        }
-      ],
-      "collections": [],
-      "images": [],
-      "tables": []
-    }
-  ]
-}
-
-
-Figure: predictor_matrix
-{
-  "caption": "Each cell averages the gain from adding decision features to the indicated predictor over its own eligible datasets. Green denotes a gain and brown a loss. Each column can include a different set of tasks, so a row average need not equal the leaderboard score.",
-  "axes": [
-    {
-      "title": "",
-      "x_label": "",
-      "y_label": "",
-      "x_scale": "linear",
-      "y_scale": "linear",
-      "x_limits": [
-        -0.5,
-        3.5
-      ],
-      "y_limits": [
-        15.5,
-        -0.5
-      ],
-      "x_tick_labels": [
-        "Linear/logistic\n18 tasks",
-        "CatBoost\n18 tasks",
-        "Causilo 1.5\n18 tasks",
-        "TabPFN-3.5\n18 tasks"
-      ],
-      "y_tick_labels": [
-        "KnowLine 31B",
-        "Sieve 31B v3",
-        "GLiDE 27B",
-        "Mammoth 27B",
-        "Drex Max 27B",
-        "Perplexity 27B",
-        "D3-turbo",
-        "Kev 27B",
-        "SII 27B",
-        "Clef-flash",
-        "Nimble 9B",
-        "H2O 4B",
-        "Liquid d1-3B",
-        "Strands 2B",
-        "Liquid d1-2B",
-        "Intern 4B"
-      ],
-      "annotations": [
-        {
-          "text": "49.7%",
-          "position": [
-            0,
-            0
-          ]
-        },
-        {
-          "text": "55.5%",
-          "position": [
-            1,
-            0
-          ]
-        },
-        {
-          "text": "61.1%",
-          "position": [
-            2,
-            0
-          ]
-        },
-        {
-          "text": "58.8%",
-          "position": [
-            3,
-            0
-          ]
-        },
-        {
-          "text": "48.1%",
-          "position": [
-            0,
-            1
-          ]
-        },
-        {
-          "text": "55.3%",
-          "position": [
-            1,
-            1
-          ]
-        },
-        {
-          "text": "61.2%",
-          "position": [
-            2,
-            1
-          ]
-        },
-        {
-          "text": "59.1%",
-          "position": [
-            3,
-            1
-          ]
-        },
-        {
-          "text": "47.1%",
-          "position": [
-            0,
-            2
-          ]
-        },
-        {
-          "text": "54.7%",
-          "position": [
-            1,
-            2
-          ]
-        },
-        {
-          "text": "60.6%",
-          "position": [
-            2,
-            2
-          ]
-        },
-        {
-          "text": "58.1%",
-          "position": [
-            3,
-            2
-          ]
-        },
-        {
-          "text": "45.8%",
-          "position": [
-            0,
-            3
-          ]
-        },
-        {
-          "text": "54.4%",
-          "position": [
-            1,
-            3
-          ]
-        },
-        {
-          "text": "60.9%",
-          "position": [
-            2,
-            3
-          ]
-        },
-        {
-          "text": "58.7%",
-          "position": [
-            3,
-            3
-          ]
-        },
-        {
-          "text": "45.6%",
-          "position": [
-            0,
-            4
-          ]
-        },
-        {
-          "text": "53.2%",
-          "position": [
-            1,
-            4
-          ]
-        },
-        {
-          "text": "59.7%",
-          "position": [
-            2,
-            4
-          ]
-        },
-        {
-          "text": "57.8%",
-          "position": [
-            3,
-            4
-          ]
-        },
-        {
-          "text": "45.9%",
-          "position": [
-            0,
-            5
-          ]
-        },
-        {
-          "text": "53.3%",
-          "position": [
-            1,
-            5
-          ]
-        },
-        {
-          "text": "59.5%",
-          "position": [
-            2,
-            5
-          ]
-        },
-        {
-          "text": "57.4%",
-          "position": [
-            3,
-            5
-          ]
-        },
-        {
-          "text": "44.9%",
-          "position": [
-            0,
-            6
-          ]
-        },
-        {
-          "text": "53.3%",
-          "position": [
-            1,
-            6
-          ]
-        },
-        {
-          "text": "60.0%",
-          "position": [
-            2,
-            6
-          ]
-        },
-        {
-          "text": "57.9%",
-          "position": [
-            3,
-            6
-          ]
-        },
-        {
-          "text": "43.9%",
-          "position": [
-            0,
-            7
-          ]
-        },
-        {
-          "text": "51.5%",
-          "position": [
-            1,
-            7
-          ]
-        },
-        {
-          "text": "58.7%",
-          "position": [
-            2,
-            7
-          ]
-        },
-        {
-          "text": "56.0%",
-          "position": [
-            3,
-            7
-          ]
-        },
-        {
-          "text": "39.9%",
-          "position": [
-            0,
-            8
-          ]
-        },
-        {
-          "text": "50.2%",
-          "position": [
-            1,
-            8
-          ]
-        },
-        {
-          "text": "56.5%",
-          "position": [
-            2,
-            8
-          ]
-        },
-        {
-          "text": "54.0%",
-          "position": [
-            3,
-            8
-          ]
-        },
-        {
-          "text": "39.7%",
-          "position": [
-            0,
-            9
-          ]
-        },
-        {
-          "text": "48.1%",
-          "position": [
-            1,
-            9
-          ]
-        },
-        {
-          "text": "55.4%",
-          "position": [
-            2,
-            9
-          ]
-        },
-        {
-          "text": "53.0%",
-          "position": [
-            3,
-            9
-          ]
-        },
-        {
-          "text": "36.9%",
-          "position": [
-            0,
-            10
-          ]
-        },
-        {
-          "text": "47.1%",
-          "position": [
-            1,
-            10
-          ]
-        },
-        {
-          "text": "54.0%",
-          "position": [
-            2,
-            10
-          ]
-        },
-        {
-          "text": "51.3%",
-          "position": [
-            3,
-            10
-          ]
-        },
-        {
-          "text": "31.1%",
-          "position": [
-            0,
-            11
-          ]
-        },
-        {
-          "text": "44.5%",
-          "position": [
-            1,
-            11
-          ]
-        },
-        {
-          "text": "52.8%",
-          "position": [
-            2,
-            11
-          ]
-        },
-        {
-          "text": "50.2%",
-          "position": [
-            3,
-            11
-          ]
-        },
-        {
-          "text": "30.2%",
-          "position": [
-            0,
-            12
-          ]
-        },
-        {
-          "text": "42.3%",
-          "position": [
-            1,
-            12
-          ]
-        },
-        {
-          "text": "51.0%",
-          "position": [
-            2,
-            12
-          ]
-        },
-        {
-          "text": "47.7%",
-          "position": [
-            3,
-            12
-          ]
-        },
-        {
-          "text": "28.3%",
-          "position": [
-            0,
-            13
-          ]
-        },
-        {
-          "text": "40.5%",
-          "position": [
-            1,
-            13
-          ]
-        },
-        {
-          "text": "50.4%",
-          "position": [
-            2,
-            13
-          ]
-        },
-        {
-          "text": "47.1%",
-          "position": [
-            3,
-            13
-          ]
-        },
-        {
-          "text": "27.1%",
-          "position": [
-            0,
-            14
-          ]
-        },
-        {
-          "text": "39.0%",
-          "position": [
-            1,
-            14
-          ]
-        },
-        {
-          "text": "49.2%",
-          "position": [
-            2,
-            14
-          ]
-        },
-        {
-          "text": "46.5%",
-          "position": [
-            3,
-            14
-          ]
-        },
-        {
-          "text": "-57.2%",
-          "position": [
-            0,
-            15
-          ]
-        },
-        {
-          "text": "43.9%",
-          "position": [
-            1,
-            15
-          ]
-        },
-        {
-          "text": "51.3%",
-          "position": [
-            2,
-            15
-          ]
-        },
-        {
-          "text": "48.6%",
-          "position": [
-            3,
-            15
-          ]
-        }
-      ],
-      "lines": [],
-      "patches": [],
-      "collections": [],
-      "images": [
-        [
-          [
-            0.49683720013937854,
-            0.5551757599868146,
-            0.6110900942714776,
-            0.5884639646031199
-          ],
-          [
-            0.48115883359245654,
-            0.5525359709902573,
-            0.6119707088926726,
-            0.5907829255832535
-          ],
-          [
-            0.47116660288353196,
-            0.5468050974199207,
-            0.6058478842246854,
-            0.5812203208525064
-          ],
-          [
-            0.45765792399683275,
-            0.5442337145028454,
-            0.6087521149054198,
-            0.5873174675663934
-          ],
-          [
-            0.45610937117274186,
-            0.5320971131680798,
-            0.5972593217444567,
-            0.5780438396187028
-          ],
-          [
-            0.458965917157862,
-            0.5333096166795163,
-            0.5946439344506803,
-            0.5744050094039992
-          ],
-          [
-            0.44854075271581945,
-            0.533432859625735,
-            0.5998988717581724,
-            0.5792796123132588
-          ],
-          [
-            0.4388101882206945,
-            0.5151259272743216,
-            0.5869812049534401,
-            0.5600954836954289
-          ],
-          [
-            0.3991337334034166,
-            0.5015959293573071,
-            0.5645250816303798,
-            0.5401598331061022
-          ],
-          [
-            0.39713883278406586,
-            0.4808702090558511,
-            0.5535572984390158,
-            0.5299439599644907
-          ],
-          [
-            0.3690742357018169,
-            0.47122526528308395,
-            0.5395531876894737,
-            0.512876835853651
-          ],
-          [
-            0.31089441459947925,
-            0.44549009468011863,
-            0.527893575656588,
-            0.5016344729146702
-          ],
-          [
-            0.3022822687789837,
-            0.4225405679986638,
-            0.5097219893930804,
-            0.4772500810408713
-          ],
-          [
-            0.2830429416938472,
-            0.4053522251050003,
-            0.5035443570178136,
-            0.4708948106146786
-          ],
-          [
-            0.2707317161707627,
-            0.39007795054139877,
-            0.49186291197806514,
-            0.4646936603993183
-          ],
-          [
-            -0.5720089691242674,
-            0.43931861182739584,
-            0.5128176198881916,
-            0.48610777842982966
-          ]
-        ]
-      ],
-      "tables": []
-    }
-  ]
-}
-
-
-Figure: answers_beyond_embeddings
-{
-  "caption": "How much do decision probabilities add when the predictor already has text? Each point compares the same predictor with and without the answers. We take the median change across the fixed model roster, then the mean across predictors for each dataset. Both versions use E5-small with 32 components per field. Points left of zero indicate harm. The two task families have separate scales.",
-  "axes": [
-    {
-      "title": "",
-      "x_label": "",
-      "y_label": "",
-      "x_scale": "linear",
-      "y_scale": "linear",
-      "x_limits": [
-        -0.004277482234616501,
-        0.07556885281155819
-      ],
-      "y_limits": [
-        -0.8615999999999998,
-        8.8616
-      ],
-      "x_tick_labels": [
-        "−0.015",
-        "0.000",
-        "0.015",
-        "0.030",
-        "0.045",
-        "0.060",
-        "0.075",
-        "0.090"
-      ],
-      "y_tick_labels": [
-        "US Accidents",
-        "Data Scientist Salary",
-        "Wine Review",
-        "Fake Job Postings",
-        "Jigsaw Toxicity",
-        "Michelin Guide",
-        "Women's Clothing",
-        "Product Sentiment",
-        "Kickstarter"
-      ],
-      "annotations": [],
-      "lines": [
-        {
-          "label": "_child0",
-          "x": [
-            0,
-            0
-          ],
-          "y": [
-            0,
-            1
-          ]
-        },
-        {
-          "label": "_child1",
-          "x": [
-            0.0015618464475226912,
-            7.166243919187743e-05
-          ],
-          "y": [
-            -0.12,
-            0.12
-          ]
-        },
-        {
-          "label": "_child2",
-          "x": [
-            0.002012001172462835,
-            0.0006646391353903325
-          ],
-          "y": [
-            0.88,
-            1.12
-          ]
-        },
-        {
-          "label": "_child3",
-          "x": [
-            0.00840090997395987,
-            0.001030407600006944
-          ],
-          "y": [
-            1.88,
-            2.12
-          ]
-        },
-        {
-          "label": "_child4",
-          "x": [
-            0.006635557070924336,
-            0.0022532090869352706
-          ],
-          "y": [
-            2.88,
-            3.12
-          ]
-        },
-        {
-          "label": "_child5",
-          "x": [
-            0.07129137057694168,
-            0.006477933876831848
-          ],
-          "y": [
-            3.88,
-            4.12
-          ]
-        },
-        {
-          "label": "_child6",
-          "x": [
-            0.011631627656397664,
-            0.006494332945026243
-          ],
-          "y": [
-            4.88,
-            5.12
-          ]
-        },
-        {
-          "label": "_child7",
-          "x": [
-            0.013840147713249429,
-            0.009061224498876919
-          ],
-          "y": [
-            5.88,
-            6.12
-          ]
-        },
-        {
-          "label": "_child8",
-          "x": [
-            0.015583909390615769,
-            0.011219694835641225
-          ],
-          "y": [
-            6.88,
-            7.12
-          ]
-        },
-        {
-          "label": "_child9",
-          "x": [
-            0.02582649556048547,
-            0.016191188642368876
-          ],
-          "y": [
-            7.88,
-            8.12
-          ]
-        }
-      ],
-      "patches": [],
-      "collections": [
-        {
-          "offsets": [
-            [
-              0.0015618464475226912,
-              -0.12
-            ],
-            [
-              0.002012001172462835,
-              0.88
-            ],
-            [
-              0.00840090997395987,
-              1.88
-            ],
-            [
-              0.006635557070924336,
-              2.88
-            ],
-            [
-              0.07129137057694168,
-              3.88
-            ],
-            [
-              0.011631627656397664,
-              4.88
-            ],
-            [
-              0.013840147713249429,
-              5.88
-            ],
-            [
-              0.015583909390615769,
-              6.88
-            ],
-            [
-              0.02582649556048547,
-              7.88
-            ]
-          ]
-        },
-        {
-          "offsets": [
-            [
-              7.166243919187743e-05,
-              0.12
-            ],
-            [
-              0.0006646391353903325,
-              1.12
-            ],
-            [
-              0.001030407600006944,
-              2.12
-            ],
-            [
-              0.0022532090869352706,
-              3.12
-            ],
-            [
-              0.006477933876831848,
-              4.12
-            ],
-            [
-              0.006494332945026243,
-              5.12
-            ],
-            [
-              0.009061224498876919,
-              6.12
-            ],
-            [
-              0.011219694835641225,
-              7.12
-            ],
-            [
-              0.016191188642368876,
-              8.12
-            ]
-          ]
-        }
-      ],
-      "images": [],
-      "tables": []
-    },
-    {
-      "title": "",
-      "x_label": "",
-      "y_label": "",
-      "x_scale": "linear",
-      "y_scale": "linear",
-      "x_limits": [
-        -0.008120358626070804,
-        0.14345966906058422
-      ],
-      "y_limits": [
-        -0.8615999999999998,
-        8.8616
-      ],
-      "x_tick_labels": [
-        "−0.025",
-        "0.000",
-        "0.025",
-        "0.050",
-        "0.075",
-        "0.100",
-        "0.125",
-        "0.150"
-      ],
-      "y_tick_labels": [
-        "Book Readability",
-        "Montgomery Salaries",
-        "Vancouver Salaries",
-        "Baby Products",
-        "Mercari Marketplace",
-        "SciMagojr Impact",
-        "Book Price",
-        "Rotten Tomatoes",
-        "Video Games Sales"
-      ],
-      "annotations": [],
-      "lines": [
-        {
-          "label": "_child0",
-          "x": [
-            0,
-            0
-          ],
-          "y": [
-            0,
-            1
-          ]
-        },
-        {
-          "label": "_child1",
-          "x": [
-            0.0016544546994427256,
-            0.0005467837780305795
-          ],
-          "y": [
-            -0.12,
-            0.12
-          ]
-        },
-        {
-          "label": "_child2",
-          "x": [
-            0.0017807723300315992,
-            0.0008756337200178932
-          ],
-          "y": [
-            0.88,
-            1.12
-          ]
-        },
-        {
-          "label": "_child3",
-          "x": [
-            0.02897532338230488,
-            0.007157286524183903
-          ],
-          "y": [
-            1.88,
-            2.12
-          ]
-        },
-        {
-          "label": "_child4",
-          "x": [
-            0.0198666625885279,
-            0.010318298117507757
-          ],
-          "y": [
-            2.88,
-            3.12
-          ]
-        },
-        {
-          "label": "_child5",
-          "x": [
-            0.08528233283202148,
-            0.04307755979975289
-          ],
-          "y": [
-            3.88,
-            4.12
-          ]
-        },
-        {
-          "label": "_child6",
-          "x": [
-            0.05674942182646056,
-            0.04607014053829897
-          ],
-          "y": [
-            4.88,
-            5.12
-          ]
-        },
-        {
-          "label": "_child7",
-          "x": [
-            0.04792399766750993,
-            0.04639899145936095
-          ],
-          "y": [
-            5.88,
-            6.12
-          ]
-        },
-        {
-          "label": "_child8",
-          "x": [
-            0.1099536834857429,
-            0.09829964072218653
-          ],
-          "y": [
-            6.88,
-            7.12
-          ]
-        },
-        {
-          "label": "_child9",
-          "x": [
-            0.13533931043451342,
-            0.10973854580149728
-          ],
-          "y": [
-            7.88,
-            8.12
-          ]
-        }
-      ],
-      "patches": [],
-      "collections": [
-        {
-          "offsets": [
-            [
-              0.0016544546994427256,
-              -0.12
-            ],
-            [
-              0.0017807723300315992,
-              0.88
-            ],
-            [
-              0.02897532338230488,
-              1.88
-            ],
-            [
-              0.0198666625885279,
-              2.88
-            ],
-            [
-              0.08528233283202148,
-              3.88
-            ],
-            [
-              0.05674942182646056,
-              4.88
-            ],
-            [
-              0.04792399766750993,
-              5.88
-            ],
-            [
-              0.1099536834857429,
-              6.88
-            ],
-            [
-              0.13533931043451342,
-              7.88
-            ]
-          ]
-        },
-        {
-          "offsets": [
-            [
-              0.0005467837780305795,
-              0.12
-            ],
-            [
-              0.0008756337200178932,
-              1.12
-            ],
-            [
-              0.007157286524183903,
-              2.12
-            ],
-            [
-              0.010318298117507757,
-              3.12
-            ],
-            [
-              0.04307755979975289,
-              4.12
-            ],
-            [
-              0.04607014053829897,
-              5.12
-            ],
-            [
-              0.04639899145936095,
-              6.12
-            ],
-            [
-              0.09829964072218653,
-              7.12
-            ],
-            [
-              0.10973854580149728,
-              8.12
-            ]
-          ]
-        }
-      ],
-      "images": [],
-      "tables": []
-    }
-  ]
-}
-
-DecisionLift results: suite decisionlift-v1 (version 1), 2722 score records.
-Headline aggregate confirmed with predictors linear, catboost, causilo_1_5, tabpfn_3_5 (fixed).
-Primary utility (95% dataset-bootstrap interval):
-  KnowLine 31B           +0.5629 [+0.4700, +0.6513] over 18 datasets
-  Sieve 31B v3           +0.5591 [+0.4652, +0.6490] over 18 datasets
-  GLiDE 27B              +0.5513 [+0.4554, +0.6464] over 18 datasets
-  Mammoth 27B            +0.5495 [+0.4497, +0.6480] over 18 datasets
-  Drex Max 27B           +0.5409 [+0.4451, +0.6362] over 18 datasets
-  Perplexity 27B         +0.5403 [+0.4422, +0.6363] over 18 datasets
-  D3-turbo               +0.5403 [+0.4403, +0.6374] over 18 datasets
-  Kev 27B                +0.5253 [+0.4311, +0.6160] over 18 datasets
-  SII 27B                +0.5014 [+0.4028, +0.5961] over 18 datasets
-  Clef-flash             +0.4904 [+0.3877, +0.5964] over 18 datasets
-  Nimble 9B              +0.4732 [+0.3762, +0.5690] over 18 datasets
-  H2O 4B                 +0.4465 [+0.3411, +0.5584] over 18 datasets
-  Liquid d1-3B           +0.4279 [+0.3219, +0.5401] over 18 datasets
-  Strands 2B             +0.4157 [+0.3155, +0.5204] over 18 datasets
-  Liquid d1-2B           +0.4043 [+0.2986, +0.5163] over 18 datasets
-  Intern 4B              +0.2166 [-0.2637, +0.5153] over 18 datasets
-Behaviour binary_auc (Binary ROC AUC (A1), higher is better): 16 models, best KnowLine 31B 0.8121, median 0.7647.
-Behaviour multiclass_auc (Multiclass macro OvR AUC (A1), higher is better): 16 models, best KnowLine 31B 0.8019, median 0.7790.
-Behaviour regression_rho (Regression rank correlation (A1), higher is better): 16 models, best KnowLine 31B 0.6866, median 0.5702.
-Behaviour validity (Meaning-following rate (single and joint requests), higher is better): 12 models, best GLiDE 27B 0.9965, median 0.9266.
-Behaviour stability (Wording excess change over replay (A2), lower is better): 16 models, best Strands 2B 0.0188, median 0.0334.
-Behaviour field_order (Field order excess change over replay (A2), lower is better): 16 models, best Mammoth 27B 0.0401, median 0.0613.
-Behaviour option_order (Option order excess change over replay (A2), lower is better): 16 models, best GLiDE 27B 0.0398, median 0.0772.
-Behaviour calibration (Expected calibration error (A1), lower is better): 16 models, best GLiDE 27B 0.1249, median 0.1486.
-Cost (gpu_seconds_per_1000_requests): 16 models, median 81.7, range 25.1-144.8 on b200.
-Robustness: predictor matrix available; mean Kendall tau 0.9166666666666666.
-Gate 0: {'accepted': 16, 'no_record': 8, 'self_reported': 3, 'not_accepted': 1}.
-
-
-Model scores, fixed-roster sensitivity and uncertainty
-  component  utility  binary_auc  multiclass_auc  regression_rho  calibration  validity  stability  field_order  option_order  a3_similarity  gpu_seconds_per_1000_requests  a1_relative  a2_relative  a1_a2_relative    ci_low  ci_high  datasets                 strong_predictors_used  eligible_datasets  observed_utility coverage_status  beats_best_structured_rate  gain_over_frozen_embeddings  tar_gain_share qualification score_review hardware  relative_score    status  relative_binary_auc  relative_multiclass_auc  relative_regression_rho  relative_calibration  relative_validity  relative_stability  relative_field_order  relative_option_order
-   knowline 0.562892    0.812097        0.801936        0.686587     0.133887  0.935562   0.046727     0.066335      0.069553       0.144763                     122.957824    90.419290    71.634344       81.026817  0.470009 0.651275      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.562892        complete                         1.0                    -0.010961        1.044182      verified     verified     b200        0.916231 confirmed            90.906764                98.356085                98.945330             73.468982          92.585455           54.588554             57.900866              81.462499
-      sieve 0.559112    0.808946        0.788914        0.658209     0.137844  0.988928   0.041045     0.060153      0.049865       0.138695                     110.335093    87.234045    78.730540       82.982293  0.465173 0.649025      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.559112        complete                         1.0                    -0.002296        1.035198      verified     verified     b200        0.896190 confirmed            92.852355                90.479235                94.375856             71.228735          98.882877           60.644245             63.491938              91.903101
-      glide 0.551260    0.810228        0.786759        0.625781     0.124936  0.996512   0.027793     0.058869      0.039840       0.135460                      96.710670    86.441831    85.658400       86.050116  0.455421 0.646364      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.551260        complete                         1.0                    -0.021003        1.026699      verified     verified     b200        0.854695 confirmed            94.463857                87.531558                88.681619             75.090291          99.707226           78.504876             67.264915              97.156584
-    mammoth 0.549490    0.803410        0.788823        0.583839     0.141254  0.931176   0.032433     0.040111      0.042722       0.131752                     144.750658    82.945477    86.766909       84.856193  0.449678 0.647969      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.549490        complete                         1.0                    -0.005987        1.023656      verified     verified     b200        0.827180 confirmed            91.643249                88.508788                80.652492             70.977379          91.661122           77.011400             82.591460              95.803653
-   drex_max 0.540877    0.796618        0.789872        0.580754     0.129070  0.904569   0.035152     0.055481      0.072921       0.133974                      61.752743    82.473395    76.180391       79.326893  0.445057 0.636237      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.540877        complete                         1.0                    -0.047058        1.011796      verified     verified     b200        0.791252 confirmed            88.763148                88.919711                79.251230             72.959492          87.516547           69.629569             66.653117              80.922329
- perplexity 0.540331    0.791744        0.780785        0.602114     0.187632  0.979556   0.034335     0.057171      0.061862       0.136589                      68.009048    81.026453    78.898611       79.962532  0.442150 0.636348      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.540331        complete                         1.0                    -0.064001        1.009786      verified     verified     b200        0.797123 confirmed            86.462810                82.957223                83.312158             71.373620          97.163390           66.506046             66.673601              85.251406
-  decision3 0.540288    0.800401        0.792164        0.580021     0.127057  0.979033   0.028527     0.074593      0.057373       0.125938                     103.424538    83.409733    78.790937       81.100335  0.440252 0.637412      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.540288        complete                         1.0                    -0.023182        1.008569      verified     verified     b200        0.794422 confirmed            88.418118                90.954930                79.594915             74.670970          97.552179           78.790967             50.859194              87.961407
-        kev 0.525253    0.764856        0.788424        0.592193     0.141166  0.921937   0.026563     0.051714      0.098248       0.137721                     108.669728    75.914403    76.614037       76.264220  0.431085 0.615979      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.525253        complete                         1.0                    -0.085354        0.975454      verified     verified     b200        0.734926 confirmed            64.882536                88.414512                80.594873             69.765692          91.303389           76.904575             70.720129              67.528055
-        sii 0.501354    0.729174        0.777285        0.542021     0.197098  0.852976   0.054382     0.091112      0.090892       0.125904                     120.876118    59.946599    57.323443       58.635021  0.402823 0.596138      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.501354        complete                         1.0                    -0.154794        0.922155      verified     verified     b200        0.640032 confirmed            47.888360                78.585601                71.628633             41.683802          81.557293           40.422700             35.401204              71.912573
- cloudflare 0.490378    0.764467        0.763845        0.560364     0.169922  0.916213   0.032471     0.062406      0.059805       0.136398                      53.631442    69.121334    77.249977       73.185655  0.387681 0.596374      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.490378        complete                         1.0                    -0.158501        0.902637      verified     verified     b200        0.526626 confirmed            74.296253                68.773261                74.857701             58.558121          86.901624           74.391112             59.845014              87.862158
-     nimble 0.473182    0.722395        0.770165        0.460553     0.162461  0.879617   0.032243     0.069005      0.214136       0.124528                      94.147258    56.289473    52.013888       54.151680  0.376218 0.569040      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.473182        complete                         1.0                    -0.223984        0.869674      verified     verified     b200        0.476675 confirmed            38.522987                74.754222                56.008993             55.871689          84.123074           65.833440             50.672375               7.426662
-        h2o 0.446478    0.719697        0.740526        0.389332     0.200446       NaN   0.038472     0.049378      0.112190       0.117536                      64.539931    47.625251          NaN             NaN  0.341086 0.558370      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.446478        complete                         1.0                    -0.277932        0.793915      verified     verified     b200        0.394715 confirmed            50.355359                52.062136                47.943756             40.139753                NaN           57.262836             68.696146              59.996421
-     liquid 0.427949    0.685333        0.703349        0.232214     0.131012  0.351977   0.045157     0.094877      0.081406       0.096681                      25.101774    37.818804    44.873073       41.345938  0.321863 0.540101      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.427949        complete                         1.0                    -0.331080        0.753706      verified     verified     b200        0.243959 confirmed            37.426816                23.355337                17.903339             72.589724          18.810855           51.820111             33.355986              75.505339
-    strands 0.415709    0.646293        0.708936        0.273947     0.181622       NaN   0.018768     0.044896      0.119800       0.169869                      47.303882    30.117514          NaN             NaN  0.315542 0.520440      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.415709        complete                         1.0                    -0.336935        0.729880      verified     verified     b200        0.207072 confirmed            13.097279                26.750353                26.850124             53.772300                NaN           79.958448             74.327307              53.374467
-liquid_lfm3 0.404342    0.677090        0.677302        0.211852     0.156019       NaN   0.030621     0.068478      0.099791       0.114776                      51.164018    30.764091          NaN             NaN  0.298559 0.516336      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.404342        complete                         1.0                    -0.372695        0.699033      verified     verified     b200        0.115235 confirmed            29.752949                 7.298994                15.300906             70.703517                NaN           61.219549             62.936816              64.602736
-     intern 0.216559    0.665716        0.747503        0.379903     0.179755       NaN   0.038511     0.063608      0.185385       0.123437                      69.219793    42.408492          NaN             NaN -0.263654 0.515316      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.216559        complete                         1.0                    -0.550402       -0.156905      verified     verified     b200        0.314069 confirmed            16.160995                52.651829                45.767683             55.053460                NaN           51.656688             55.480132              23.869458
-
-
-B3 gains by decision model beyond fine-tuned E5-small
-  component  classification  regression
- cloudflare        0.003987    0.028856
-  decision3        0.007161    0.049864
-   drex_max        0.007514    0.051021
-      glide        0.008211    0.053971
-        h2o        0.002915   -0.007195
-     intern        0.002160   -0.119242
-        kev        0.006670    0.044751
-   knowline        0.010401    0.056970
-     liquid        0.002275    0.006970
-liquid_lfm3        0.001800    0.000782
-    mammoth        0.007805    0.054271
-     nimble        0.003625    0.030211
- perplexity        0.007511    0.051338
-      sieve        0.009978    0.053731
-        sii        0.005254    0.037694
-    strands        0.001209    0.003586
-
-
-Predictor-specific gains and coverage
-  component   predictor      gain  datasets
- cloudflare    catboost  0.480870        18
- cloudflare causilo_1_5  0.553557        18
- cloudflare      linear  0.397139        18
- cloudflare  tabpfn_3_5  0.529944        18
-  decision3    catboost  0.533433        18
-  decision3 causilo_1_5  0.599899        18
-  decision3      linear  0.448541        18
-  decision3  tabpfn_3_5  0.579280        18
-   drex_max    catboost  0.532097        18
-   drex_max causilo_1_5  0.597259        18
-   drex_max      linear  0.456109        18
-   drex_max  tabpfn_3_5  0.578044        18
-      glide    catboost  0.546805        18
-      glide causilo_1_5  0.605848        18
-      glide      linear  0.471167        18
-      glide  tabpfn_3_5  0.581220        18
-        h2o    catboost  0.445490        18
-        h2o causilo_1_5  0.527894        18
-        h2o      linear  0.310894        18
-        h2o  tabpfn_3_5  0.501634        18
-     intern    catboost  0.439319        18
-     intern causilo_1_5  0.512818        18
-     intern      linear -0.572009        18
-     intern  tabpfn_3_5  0.486108        18
-        kev    catboost  0.515126        18
-        kev causilo_1_5  0.586981        18
-        kev      linear  0.438810        18
-        kev  tabpfn_3_5  0.560095        18
-   knowline    catboost  0.555176        18
-   knowline causilo_1_5  0.611090        18
-   knowline      linear  0.496837        18
-   knowline  tabpfn_3_5  0.588464        18
-     liquid    catboost  0.422541        18
-     liquid causilo_1_5  0.509722        18
-     liquid      linear  0.302282        18
-     liquid  tabpfn_3_5  0.477250        18
-liquid_lfm3    catboost  0.390078        18
-liquid_lfm3 causilo_1_5  0.491863        18
-liquid_lfm3      linear  0.270732        18
-liquid_lfm3  tabpfn_3_5  0.464694        18
-    mammoth    catboost  0.544234        18
-    mammoth causilo_1_5  0.608752        18
-    mammoth      linear  0.457658        18
-    mammoth  tabpfn_3_5  0.587317        18
-     nimble    catboost  0.471225        18
-     nimble causilo_1_5  0.539553        18
-     nimble      linear  0.369074        18
-     nimble  tabpfn_3_5  0.512877        18
- perplexity    catboost  0.533310        18
- perplexity causilo_1_5  0.594644        18
- perplexity      linear  0.458966        18
- perplexity  tabpfn_3_5  0.574405        18
-      sieve    catboost  0.552536        18
-      sieve causilo_1_5  0.611971        18
-      sieve      linear  0.481159        18
-      sieve  tabpfn_3_5  0.590783        18
-        sii    catboost  0.501596        18
-        sii causilo_1_5  0.564525        18
-        sii      linear  0.399134        18
-        sii  tabpfn_3_5  0.540160        18
-    strands    catboost  0.405352        18
-    strands causilo_1_5  0.503544        18
-    strands      linear  0.283043        18
-    strands  tabpfn_3_5  0.470895        18
-
-
-Extra gain from answers over generic E5 (B2) and fine-tuned E5 (B3)
-                       dataset            metric       B2       B3
-     BIN_TEXT_FAKE_JOB_POSTING           roc_auc 0.006636 0.002253
-      BIN_TEXT_JIGSAW_TOXICITY           roc_auc 0.071291 0.006478
-  BIN_TEXT_KICKSTARTER_FUNDING           roc_auc 0.025826 0.016191
-MUL_TEXT_DATA_SCIENTIST_SALARY roc_auc_ovr_macro 0.002012 0.000665
- MUL_TEXT_MICHELIN_RESTAURANTS roc_auc_ovr_macro 0.011632 0.006494
-    MUL_TEXT_PRODUCT_SENTIMENT roc_auc_ovr_macro 0.015584 0.011220
-         MUL_TEXT_US_ACCIDENTS roc_auc_ovr_macro 0.001562 0.000072
-          MUL_TEXT_WINE_REVIEW roc_auc_ovr_macro 0.008401 0.001030
-MUL_TEXT_WOMEN_CLOTHING_REVIEW roc_auc_ovr_macro 0.013840 0.009061
-        REG_TEXT_BABIES_PRICES                r2 0.019867 0.010318
-           REG_TEXT_BOOK_PRICE                r2 0.047924 0.046399
-     REG_TEXT_BOOK_READABILITY                r2 0.001654 0.000547
-  REG_TEXT_MERCARI_MARKETPLACE                r2 0.085282 0.043078
-  REG_TEXT_MONTGOMERY_SALARIES                r2 0.001781 0.000876
-      REG_TEXT_ROTTEN_TOMATOES                r2 0.109954 0.098300
-     REG_TEXT_SCIMAGOJR_IMPACT                r2 0.056749 0.046070
-   REG_TEXT_VANCOUVER_SALARIES                r2 0.028975 0.007157
-    REG_TEXT_VIDEO_GAMES_SALES                r2 0.135339 0.109739
-
-
-========================================================================================
 4. Behaviour and gains across and within tasks
 ========================================================================================
 
 
-Across model averages · Spearman correlations and matched counts
-          axis  datasets  models    rho
-    binary_auc         3      16  0.971
-multiclass_auc         6      16  0.909
-regression_rho         9      16  0.959
-      validity        12      12  0.762
-     stability        18      16  0.132
-   field_order        16      16 -0.174
-  option_order         6      16 -0.726
-   calibration         9      16 -0.541
-
-
 Figure: within_task_links
 {
-  "caption": "Each column names the inputs already available before adding the answers. B1 includes structured values and text-presence indicators. B2 and B3 add the indicated embedding to B1. Within each dataset and predictor, we correlate model ranks on each diagnostic and on the added AUC or R². Cells show the mean Spearman correlation, averaging predictors first and then datasets. Parentheses count datasets with complete model measurements and defined ranks. Green indicates a positive association. A negative value for error or sensitivity means that lower values tend to accompany larger gains. These descriptive comparisons do not validate a selection rule.",
+  "caption": "Spearman correlation across decision models between each diagnostic and the gain in AUC or R² over structured inputs (B1), the same inputs with frozen E5 (B2) or with fine-tuned E5 (B3). We average within-task correlations over predictors, then over datasets. The count n includes only datasets with complete diagnostics and defined correlations. Dashes mark missing or inapplicable cells. Green denotes a positive correlation. Error and sensitivity retain their original signs.",
   "axes": [
     {
       "title": "",
@@ -160846,29 +163402,37 @@ Figure: within_task_links
       "x_scale": "linear",
       "y_scale": "linear",
       "x_limits": [
-        -0.5,
-        2.5
+        -0.52,
+        3.28
       ],
       "y_limits": [
         7.5,
         -0.5
       ],
       "x_tick_labels": [
-        "B1   Structured",
-        "B2   + frozen E5",
-        "B3   + fine-tuned E5"
+        "B1",
+        "B2",
+        "B3",
+        "n"
       ],
       "y_tick_labels": [
-        "Binary AUC  (3)",
-        "Multiclass AUC  (6)",
-        "Outcome ordering  (9)",
-        "Calibration error  (9)",
-        "Meaning followed  (7)",
-        "Wording change  (18)",
-        "Field order change  (16)",
-        "Option order change  (6)"
+        "Binary AUC",
+        "Multiclass AUC",
+        "Outcome ordering",
+        "Calibration error",
+        "Meaning followed",
+        "Wording change",
+        "Field order change",
+        "Option order change"
       ],
       "annotations": [
+        {
+          "text": "3",
+          "position": [
+            2.91,
+            0
+          ]
+        },
         {
           "text": "+0.96",
           "position": [
@@ -160888,6 +163452,13 @@ Figure: within_task_links
           "position": [
             2,
             0
+          ]
+        },
+        {
+          "text": "6",
+          "position": [
+            2.91,
+            1
           ]
         },
         {
@@ -160912,6 +163483,13 @@ Figure: within_task_links
           ]
         },
         {
+          "text": "9",
+          "position": [
+            2.91,
+            2
+          ]
+        },
+        {
           "text": "+0.71",
           "position": [
             0,
@@ -160930,6 +163508,13 @@ Figure: within_task_links
           "position": [
             2,
             2
+          ]
+        },
+        {
+          "text": "9",
+          "position": [
+            2.91,
+            3
           ]
         },
         {
@@ -160954,6 +163539,13 @@ Figure: within_task_links
           ]
         },
         {
+          "text": "7",
+          "position": [
+            2.91,
+            4
+          ]
+        },
+        {
           "text": "+0.54",
           "position": [
             0,
@@ -160972,6 +163564,13 @@ Figure: within_task_links
           "position": [
             2,
             4
+          ]
+        },
+        {
+          "text": "18",
+          "position": [
+            2.91,
+            5
           ]
         },
         {
@@ -160996,6 +163595,13 @@ Figure: within_task_links
           ]
         },
         {
+          "text": "16",
+          "position": [
+            2.91,
+            6
+          ]
+        },
+        {
           "text": "-0.10",
           "position": [
             0,
@@ -161014,6 +163620,13 @@ Figure: within_task_links
           "position": [
             2,
             6
+          ]
+        },
+        {
+          "text": "6",
+          "position": [
+            2.91,
+            7
           ]
         },
         {
@@ -161086,9 +163699,631 @@ Figure: within_task_links
         ]
       ],
       "tables": []
+    },
+    {
+      "title": "",
+      "x_label": "",
+      "y_label": "",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        -0.52,
+        3.28
+      ],
+      "y_limits": [
+        7.5,
+        -0.5
+      ],
+      "x_tick_labels": [
+        "B1",
+        "B2",
+        "B3",
+        "n"
+      ],
+      "y_tick_labels": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "annotations": [
+        {
+          "text": "3",
+          "position": [
+            2.91,
+            0
+          ]
+        },
+        {
+          "text": "+0.96",
+          "position": [
+            0,
+            0
+          ]
+        },
+        {
+          "text": "+0.95",
+          "position": [
+            1,
+            0
+          ]
+        },
+        {
+          "text": "+0.89",
+          "position": [
+            2,
+            0
+          ]
+        },
+        {
+          "text": "6",
+          "position": [
+            2.91,
+            1
+          ]
+        },
+        {
+          "text": "+0.76",
+          "position": [
+            0,
+            1
+          ]
+        },
+        {
+          "text": "+0.74",
+          "position": [
+            1,
+            1
+          ]
+        },
+        {
+          "text": "+0.72",
+          "position": [
+            2,
+            1
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            2.91,
+            2
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            0,
+            2
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            1,
+            2
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            2,
+            2
+          ]
+        },
+        {
+          "text": "9",
+          "position": [
+            2.91,
+            3
+          ]
+        },
+        {
+          "text": "-0.22",
+          "position": [
+            0,
+            3
+          ]
+        },
+        {
+          "text": "-0.24",
+          "position": [
+            1,
+            3
+          ]
+        },
+        {
+          "text": "-0.21",
+          "position": [
+            2,
+            3
+          ]
+        },
+        {
+          "text": "3",
+          "position": [
+            2.91,
+            4
+          ]
+        },
+        {
+          "text": "+0.64",
+          "position": [
+            0,
+            4
+          ]
+        },
+        {
+          "text": "+0.65",
+          "position": [
+            1,
+            4
+          ]
+        },
+        {
+          "text": "+0.63",
+          "position": [
+            2,
+            4
+          ]
+        },
+        {
+          "text": "9",
+          "position": [
+            2.91,
+            5
+          ]
+        },
+        {
+          "text": "-0.47",
+          "position": [
+            0,
+            5
+          ]
+        },
+        {
+          "text": "-0.49",
+          "position": [
+            1,
+            5
+          ]
+        },
+        {
+          "text": "-0.51",
+          "position": [
+            2,
+            5
+          ]
+        },
+        {
+          "text": "7",
+          "position": [
+            2.91,
+            6
+          ]
+        },
+        {
+          "text": "-0.46",
+          "position": [
+            0,
+            6
+          ]
+        },
+        {
+          "text": "-0.50",
+          "position": [
+            1,
+            6
+          ]
+        },
+        {
+          "text": "-0.44",
+          "position": [
+            2,
+            6
+          ]
+        },
+        {
+          "text": "6",
+          "position": [
+            2.91,
+            7
+          ]
+        },
+        {
+          "text": "-0.50",
+          "position": [
+            0,
+            7
+          ]
+        },
+        {
+          "text": "-0.51",
+          "position": [
+            1,
+            7
+          ]
+        },
+        {
+          "text": "-0.48",
+          "position": [
+            2,
+            7
+          ]
+        }
+      ],
+      "lines": [],
+      "patches": [],
+      "collections": [],
+      "images": [
+        [
+          [
+            0.9571078431372552,
+            0.9487745098039216,
+            0.8921568627450981
+          ],
+          [
+            0.7607843137254903,
+            0.739950980392157,
+            0.7193627450980394
+          ],
+          [
+            NaN,
+            NaN,
+            NaN
+          ],
+          [
+            -0.21797385620915036,
+            -0.24428104575163406,
+            -0.21135620915032685
+          ],
+          [
+            0.6368345913555434,
+            0.6512094501254547,
+            0.6291380117244277
+          ],
+          [
+            -0.47148692810457526,
+            -0.4856209150326798,
+            -0.5065359477124184
+          ],
+          [
+            -0.46376050420168075,
+            -0.5010504201680673,
+            -0.4362394957983194
+          ],
+          [
+            -0.49571078431372556,
+            -0.5102941176470589,
+            -0.4819852941176472
+          ]
+        ]
+      ],
+      "tables": []
+    },
+    {
+      "title": "",
+      "x_label": "",
+      "y_label": "",
+      "x_scale": "linear",
+      "y_scale": "linear",
+      "x_limits": [
+        -0.52,
+        3.28
+      ],
+      "y_limits": [
+        7.5,
+        -0.5
+      ],
+      "x_tick_labels": [
+        "B1",
+        "B2",
+        "B3",
+        "n"
+      ],
+      "y_tick_labels": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "annotations": [
+        {
+          "text": "–",
+          "position": [
+            2.91,
+            0
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            0,
+            0
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            1,
+            0
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            2,
+            0
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            2.91,
+            1
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            0,
+            1
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            1,
+            1
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            2,
+            1
+          ]
+        },
+        {
+          "text": "9",
+          "position": [
+            2.91,
+            2
+          ]
+        },
+        {
+          "text": "+0.71",
+          "position": [
+            0,
+            2
+          ]
+        },
+        {
+          "text": "+0.70",
+          "position": [
+            1,
+            2
+          ]
+        },
+        {
+          "text": "+0.62",
+          "position": [
+            2,
+            2
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            2.91,
+            3
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            0,
+            3
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            1,
+            3
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            2,
+            3
+          ]
+        },
+        {
+          "text": "4",
+          "position": [
+            2.91,
+            4
+          ]
+        },
+        {
+          "text": "+0.47",
+          "position": [
+            0,
+            4
+          ]
+        },
+        {
+          "text": "+0.48",
+          "position": [
+            1,
+            4
+          ]
+        },
+        {
+          "text": "+0.43",
+          "position": [
+            2,
+            4
+          ]
+        },
+        {
+          "text": "9",
+          "position": [
+            2.91,
+            5
+          ]
+        },
+        {
+          "text": "+0.26",
+          "position": [
+            0,
+            5
+          ]
+        },
+        {
+          "text": "+0.27",
+          "position": [
+            1,
+            5
+          ]
+        },
+        {
+          "text": "+0.23",
+          "position": [
+            2,
+            5
+          ]
+        },
+        {
+          "text": "9",
+          "position": [
+            2.91,
+            6
+          ]
+        },
+        {
+          "text": "+0.18",
+          "position": [
+            0,
+            6
+          ]
+        },
+        {
+          "text": "+0.21",
+          "position": [
+            1,
+            6
+          ]
+        },
+        {
+          "text": "+0.18",
+          "position": [
+            2,
+            6
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            2.91,
+            7
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            0,
+            7
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            1,
+            7
+          ]
+        },
+        {
+          "text": "–",
+          "position": [
+            2,
+            7
+          ]
+        }
+      ],
+      "lines": [],
+      "patches": [],
+      "collections": [],
+      "images": [
+        [
+          [
+            NaN,
+            NaN,
+            NaN
+          ],
+          [
+            NaN,
+            NaN,
+            NaN
+          ],
+          [
+            0.7088235294117649,
+            0.6992647058823531,
+            0.6216503267973857
+          ],
+          [
+            NaN,
+            NaN,
+            NaN
+          ],
+          [
+            0.4693045360641859,
+            0.47875044351962337,
+            0.4252941418797798
+          ],
+          [
+            0.25555555555555565,
+            0.27132352941176474,
+            0.23267973856209156
+          ],
+          [
+            0.18071895424836604,
+            0.20539215686274515,
+            0.1777777777777778
+          ],
+          [
+            NaN,
+            NaN,
+            NaN
+          ]
+        ]
+      ],
+      "tables": []
     }
   ]
 }
+
+
+Across model averages · Spearman correlations and matched counts
+          axis  datasets  models    rho
+    binary_auc         3      16  0.971
+multiclass_auc         6      16  0.909
+regression_rho         9      16  0.959
+      validity        12      12  0.762
+     stability        18      16  0.132
+   field_order        16      16 -0.174
+  option_order         6      16 -0.726
+   calibration         9      16 -0.541
 
 
 Within-task correlations for each predictor and baseline
@@ -161408,19 +164643,23 @@ Verified feature block
   "artifact_id": "235038024894b2da34311b1d7d3424567779571557ad776d87b835250af5459d"
 }
 
-general/5_framework_results: 7 figures -> .\output\figures\general\5_framework_results
-  01  behaviour_profile
-      Each coloured point is the mean over the complete set of eligible datasets for that model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Binary ROC AUC (A1), Multiclass macro OvR AUC (A1), Regression rank correlation (A1).
-  02  behaviour_profile_2
-      Each coloured point is the mean over the complete set of eligible datasets for that model and measure. Lines show 95% bootstrap intervals from resampling datasets. Counts show incomplete coverage. These cells have no mean. Panels from left to right report Expected calibration error (A1), Meaning-following rate (single and joint requests).
-  03  behaviour_profile_3
-      Each coloured point is the mean over the complete set of eligible datasets for that model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Wording excess change over replay (A2), Field order excess change over replay (A2), Option order excess change over replay (A2).
-  04  leaderboard
-      Each dot shows the average share of the gap to a perfect score closed by adding decision features. Predictors are averaged within each eligible dataset. Datasets have equal weight. Lines give 95% dataset bootstrap intervals. B3 reports the additional raw gain over the same predictor with fine-tuned E5-small. The two columns average AUC and R² changes separately over all tasks in each family, including near-perfect baselines. Red values indicate a loss. A dash marks an unavailable comparison. Bars show measured extraction cost on B200, excluding predictor training.
-  05  predictor_matrix
+general/5_framework_results: 9 figures -> .\output\figures\general\5_framework_results
+  01  matched_additions
+      Change after adding joint and per-field decision probabilities to the same tabular predictor. B1 uses structured inputs and text availability. B2 and B3 also include frozen or fine-tuned E5-small, respectively. Dots show datasets. We take the median change across the fixed model roster for each predictor, then average predictors. Diamonds and labels give the mean across datasets. Zero marks no change. AUC and R² use separate scales.
+  02  leaderboard
+      B1 dots show the share of the remaining gap closed by adding decision features. Predictors are averaged within datasets and datasets receive equal weight. Lines give 95% dataset bootstrap intervals. B3 reports the additional raw gain over the same predictor with fine-tuned E5-small. The two columns average AUC and R² changes separately over all tasks in each family, including near-perfect baselines. Red values indicate a loss. A dash marks an unavailable comparison. Bars show measured extraction cost on B200, excluding predictor training.
+  03  extraction_frontier
+      Share of the gap to a perfect score closed over structured inputs (B1) versus allocated B200 time per 1,000 distinct requests. A row can generate several requests. A diamond marks a model for which no other model is both at least as accurate and at least as fast with a strict advantage in one measure. Steps connect point estimates in order of time. Timings exclude predictor training.
+  04  predictor_matrix
       Each cell averages the gain from adding decision features to the indicated predictor over its own eligible datasets. Green denotes a gain and brown a loss. Each column can include a different set of tasks, so a row average need not equal the leaderboard score.
-  06  answers_beyond_embeddings
+  05  answers_beyond_embeddings
       How much do decision probabilities add when the predictor already has text? Each point compares the same predictor with and without the answers. We take the median change across the fixed model roster, then the mean across predictors for each dataset. Both versions use E5-small with 32 components per field. Points left of zero indicate harm. The two task families have separate scales.
-  07  within_task_links
-      Each column names the inputs already available before adding the answers. B1 includes structured values and text-presence indicators. B2 and B3 add the indicated embedding to B1. Within each dataset and predictor, we correlate model ranks on each diagnostic and on the added AUC or R². Cells show the mean Spearman correlation, averaging predictors first and then datasets. Parentheses count datasets with complete model measurements and defined ranks. Green indicates a positive association. A negative value for error or sensitivity means that lower values tend to accompany larger gains. These descriptive comparisons do not validate a selection rule.
+  06  behaviour_profile
+      Each coloured point is the mean over the complete set of eligible datasets for that model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Binary ROC AUC (A1), Multiclass macro OvR AUC (A1), Regression rank correlation (A1).
+  07  behaviour_profile_2
+      Each coloured point is the mean over the complete set of eligible datasets for that model and measure. Lines show 95% bootstrap intervals from resampling datasets. Counts show incomplete coverage. These cells have no mean. Panels from left to right report Expected calibration error (A1), Meaning-following rate (single and joint requests).
+  08  behaviour_profile_3
+      Each coloured point is the mean over the complete set of eligible datasets for that model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Wording excess change over replay (A2), Field order excess change over replay (A2), Option order excess change over replay (A2).
+  09  within_task_links
+      Spearman correlation across decision models between each diagnostic and the gain in AUC or R² over structured inputs (B1), the same inputs with frozen E5 (B2) or with fine-tuned E5 (B3). We average within-task correlations over predictors, then over datasets. The count n includes only datasets with complete diagnostics and defined correlations. Dashes mark missing or inapplicable cells. Green denotes a positive correlation. Error and sensitivity retain their original signs.
 ```

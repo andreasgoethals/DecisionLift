@@ -162,10 +162,28 @@ def budget_table(data):
     s = data["budget_summary"]
     columns = [
         "family", "view", "strategy", "datasets", "gain", "cache_gain", "new_gain",
-        "over_random", "over_coverage", "over_coverage_low", "over_coverage_high",
+        "over_random", "over_random_low", "over_random_high", "over_coverage", "over_coverage_low", "over_coverage_high",
         "gain_retained", "new_gain_retained", "new_saving", "total_saving",
     ]
     return s.loc[s.budget.eq(PRIMARY_BUDGET), [c for c in columns if c in s]].reset_index(drop=True)
+
+
+def policy_comparison(budgets):
+    """Put the primary random comparison before the secondary coverage control."""
+    selected = budgets[budgets.view.eq("joint") & budgets.strategy.eq("ridge")]
+    if selected.duplicated("family").any():
+        raise ValueError("Several joint ridge estimates at the primary budget")
+    rows = []
+    for _, row in selected.iterrows():
+        for key in ("random", "coverage"):
+            column = "over_" + key
+            if column not in selected:
+                continue
+            rows.append(dict(metric="R²" if row.family == "regression" else "AUC",
+                             datasets=int(row.datasets), reference=key, difference=row[column],
+                             low=row.get(column + "_low", np.nan), high=row.get(column + "_high", np.nan),
+                             total_saved=f"{row.total_saving:.1%}"))
+    return pd.DataFrame(rows)
 
 
 def predictor_table(data):
@@ -230,6 +248,46 @@ def allocation_checks(data):
     return pd.DataFrame(rows), by_table.reset_index()
 
 
+def budget_by_task(per_table):
+    """Compare the full average with sensitivity to model choice, at a fixed budget."""
+    from study.notebook_views.group_b import ordered_datasets
+
+    data = per_table[per_table.view.eq("joint")]
+    if data.empty:
+        return
+    if data.dataset_id.duplicated().any() or not np.isfinite(data.over_random).all():
+        raise ValueError("Expected one finite policy difference per dataset")
+    _, _, names = ordered_datasets(set(data.dataset_id))
+    families = [f for f in style.TASK_FAMILIES if f in set(data.family)]
+    fig, grid = plt.subplots(1, len(families), squeeze=False, figsize=(style.PAPER_SPAN, 2.63))
+    for j, family in enumerate(families):
+        ax = grid[0, j]
+        part = data[data.family.eq(family)].sort_values(["over_random", "dataset_id"], ascending=[False, True])
+        y = np.arange(len(part))
+        ax.set_yticks(y, [names.get(d, d) for d in part.dataset_id])
+        ax.set_ylim(len(y) - .5, -.5)
+        ax.axvline(0, color=style.PAPER_RULE, lw=.9)
+        ax.hlines(y, part.over_random, part.median_provider, color=style.PAPER_RULE, lw=.9)
+        ax.scatter(part.over_random, y, color=style.PAPER_ACCENT, s=22, lw=.5,
+                   edgecolors=style.BACKGROUND_COLOR, zorder=3)
+        ax.scatter(part.median_provider, y, marker="|", color=style.PAPER_INK, s=69, lw=1.1, zorder=4)
+        ax.set_title(f"{family.title()}   ·   {'ΔR²' if family == 'regression' else 'ΔAUC'}",
+                     fontsize=8, loc="left", weight="bold", color=style.PAPER_INK)
+        ax.set_xlabel("Ridge − random", fontsize=7.5)
+        ax.tick_params(length=0, labelsize=7)
+        ax.locator_params(axis="x", nbins=4)
+        layout.light_grid(ax, axis="x")
+    fig.legend(handles=[
+        Line2D([], [], marker="o", ms=5, lw=0, color=style.PAPER_ACCENT, label="Mean across models"),
+        Line2D([], [], marker="|", ms=7, lw=0, color=style.PAPER_INK, label="Median across models")],
+        loc="outside lower center", ncols=2, fontsize=7.5, frameon=False, handlelength=1, handletextpad=.3)
+    yield fig, "b6_budget_by_task", (
+        f"Ridge selection minus random order at {PRIMARY_BUDGET}% of new joint requests, on the same "
+        f"test rows with training answers cached. Random averages {DRAWS} orders. We average paired "
+        "differences across folds first. Each predictor then contributes either the mean (dot) or median "
+        "(tick) across decision models. Predictors receive equal weight. Zero indicates the same score.")
+
+
 def allocation(data, *, view):
     """Distinguish ordering individual rows from allocating shared requests."""
     if view not in {"joint", "both"}:
@@ -238,7 +296,7 @@ def allocation(data, *, view):
     controls = [("over_random", "Ridge − random", _INK["ridge"], "o", "-")]
     if "over_coverage" in summary:
         controls.append(("over_coverage", "Ridge − coverage", style.COVERAGE_INK, "D", "--"))
-    fig, grid = plt.subplots(2, 2, figsize=(style.WIDTH_FULL, 4.45), layout="none")
+    fig, grid = plt.subplots(2, 2, figsize=(style.PAPER_SPAN, 4.12), layout="none")
     fig.subplots_adjust(left=.115, right=.985, bottom=.155, top=.93, hspace=.79, wspace=.37)
     for j, family in enumerate(("classification", "regression")):
         ax, curve = grid[:, j]
@@ -277,7 +335,7 @@ def allocation(data, *, view):
                 raise ValueError("Incomplete quintile summary")
             ax.plot(values.columns, values.mean(), color=_INK[method], marker=marker, ls=line,
                     lw=1.35, markersize=3.5, label=_NAMES[method])
-        curve.set_title(f"{'cd'[j]}   Does prioritising rows improve {unit}?", loc="left", fontsize=8.5)
+        curve.set_title(f"{'cd'[j]}   {unit} at the same request budget", loc="left", fontsize=8.5)
         curve.set_xticks([0, 10, 25, 50, 75, 100])
         curve.set_xlabel("Cap on new requests (%)", fontsize=_FONT)
         curve.set_ylabel(f"Difference in {unit}", fontsize=_FONT)

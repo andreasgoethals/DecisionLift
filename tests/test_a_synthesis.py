@@ -98,10 +98,11 @@ def test_synthesis_figures_render(inputs, measures):
                 *model_map.decision_model_map(measures), *figures.dataset_model_quality(matrix, profile)]
     assert [name for _, name, _ in produced] == ["model_fingerprint", "measure_correlations",
                                                  "decision_model_map", "dataset_model_quality"]
-    for fig, _, caption in produced:
+    for fig, name, caption in produced:
         fig.canvas.draw()
         width, height = fig.get_size_inches()
-        assert width == style.WIDTH_FULL and height <= style.MAX_HEIGHT + 1e-9
+        expected = style.PAPER_SPAN if name == "model_fingerprint" else style.WIDTH_FULL
+        assert width == expected and height <= style.MAX_HEIGHT + 1e-9
         assert caption and "significant" not in caption.lower()
         plt.close(fig)
 
@@ -118,3 +119,19 @@ def test_partial_results_remain_visible_but_unranked(inputs):
     assert np.isnan(row.classification_auc)
     if len(observed) > 1:
         assert np.isfinite(row.observed_classification_auc)
+
+
+def test_fingerprint_keeps_reversal_coverage_separate_from_a1_order(measures):
+    panel = pd.DataFrame(dict(component=measures.provider, informative=.375, following=.8,
+                              following_n=12, following_total=12))
+    panel.iloc[0, panel.columns.get_loc("following_n")] = 9
+    fig, _, caption = next(figures.model_fingerprint(measures, reversal=panel))
+    try:
+        labels = [t.get_text() for t in fig.axes[0].texts]
+        assert labels.count("9/12") == 1
+        assert labels.count("80.0%") == len(panel) - 1
+        assert "partial scores" in caption
+    finally:
+        plt.close(fig)
+    with pytest.raises(ValueError, match="different model rosters"):
+        next(figures.model_fingerprint(measures, reversal=panel.iloc[1:]))

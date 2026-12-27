@@ -386,11 +386,10 @@ def write_captions(notebooks: tuple[str, ...]) -> Path:
         "the order that notebook drew them. Caption text is passed to",
         "`FigureSaver.save(..., caption=...)` in the notebook — edits here are overwritten.",
         "",
-        "These are the paper's captions: paste one straight under its figure. Pure description",
-        "— what is plotted, on what axes, from how much data. No interpretation.",
+        "Captions describe the data, axes and summaries. Place each caption below its figure.",
         "",
-        "Figures are vector PDFs at final A4 widths, with dense views split across panels.",
-        "Keep their declared size in a manuscript so labels retain their intended print size.",
+        "Use the PDFs at their saved widths. Short results figures use one column (3.25 inches)",
+        "or two columns (6.75 inches). Diagnostic panels use the study’s A4 layout.",
         "",
     ]
     for name in sorted(notebooks):
