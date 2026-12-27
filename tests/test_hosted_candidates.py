@@ -20,7 +20,7 @@ from decisionlift.features.questions.requests import IntendedRequest
 
 FOLDER = Path(__file__).resolve().parents[1] / "extensions" / "hosted_models"
 NAMES = sorted(path.stem for path in FOLDER.glob("*.py") if not path.name.startswith("_"))
-DATE = "2026-12-22"
+DATE = "2026-12-27"
 PROMPTS = {
     "noul": {"kind": "binary_probability"},
     "choice": {"kind": "choice", "allowed_answers": ["é", 2, "c"]},
@@ -70,7 +70,13 @@ def plugins(tmp_path_factory):
 
 
 def test_unqualified_providers_are_preview_only(monkeypatch):
-    assert set(NAMES) == {"jev_116", "luna", "gemini_decision_2", "mercury_decide", "celeris_11", "subq_snap", "kettei_fat", "sage", "decide_11", "solar_decide", "solon", "bailian", "microsoft_11"}
+    assert set(NAMES) == {
+        "bailian", "celeris_11", "decide_11", "drex_max_25", "gemini_decision_2",
+        "heygen_decision_1", "jev_116", "kettei_chub", "kettei_fat", "luna", "mercury_decide",
+        "microsoft_11", "morph_reflex", "pplx_decider_13", "pplx_decider_13_free",
+        "sage", "scaledown_classify_1",
+        "solar_decide", "solon", "subq_snap",
+    }
     monkeypatch.setenv(registry.INCLUDE_ENV, str(FOLDER))
     registry.refresh()
     try:
@@ -86,6 +92,15 @@ def test_unqualified_providers_are_preview_only(monkeypatch):
                 route(name).pin(route(name).model, DATE)
     finally:
         registry.refresh()
+
+
+def test_solon_uses_the_serverless_deployment_not_the_checkpoint_label():
+    model = pinned("solon")
+    request = bind(model, "choice")
+    body = model._body(request)
+    assert body["model"] == "/deployments/serverless/Sciforium/Solon-1.0"
+    assert model.spec.preview(request)["body"] == body
+    assert model.reported_model == "Sciforium/Solon-1.0"
 
 
 def sample(model, kind, request):
@@ -119,6 +134,12 @@ def sample(model, kind, request):
         else:
             ans = dict(kind="ordinal", probabilities=p, top="6", p_top=1.0, expected_level=6)
         return dict(reply, decisions={ID: ans})
+    if protocol == "heygen":
+        return {"data": {**reply, "answers": {ID: ans}}}
+    if model.name == "pplx_decider_13_free":
+        reply["provider"] = "Perplexity"
+        reply["usage"].update(cost=0, is_byok=False)
+        ans.pop("legend", None)
     if protocol == "gemini":
         reply["usage"] = {"total_input_tokens": 23, "total_output_tokens": 0}
     return dict(reply, answers={ID: ans})
@@ -172,8 +193,13 @@ def test_transport_with_a_fake_key(name, monkeypatch, plugins):
             expected = "Bearer fixture-secret" if model.spec.auth == "Authorization" else "fixture-secret"
             assert headers[model.spec.auth] == expected
             assert ("Authorization" in headers) == (model.spec.auth == "Authorization")
-            if name == "kettei_fat":
+            if model.spec.protocol == "sqwish":
                 assert headers["Idempotency-Key"]
+                assert wire["fallback"] == "none"
+            if name == "drex_max_25":
+                assert headers["X-Nace-Legend"] == "object"
+            else:
+                assert "X-Nace-Legend" not in headers
             payload = sample(model, "choice", request)
             if name == "sage":
                 payload = {"answers": payload.pop("answers"), "meta": payload}
@@ -325,8 +351,13 @@ def test_paid_replies_are_saved_before_validation(name, extra, expected, plugins
     ("jev_116", "5f608d466d6634b52d9fa5206973f63c9b04b68290435b05ba5b286008b43d7a"),
     ("luna", "9ae526ea5cf5a4c0b944abc0f3e3e8847f85e81b17ccc7eb3c6bcbaeefeded42"),
     ("gemini_decision_2", "6c9e6e454b191819cc58572263728280223c72fcea03a34b4df588252abb9fde"),
-    ("kettei_fat", "1cf91e2e7d9f86f9be02de0c15addb03f0be768d380e4aac8b4aa0a521796d63"),
     ("microsoft_11", "2301174070f5e96c966ce634cfa1eaeb67a247830cdb131ec5e312a99c9ee5c5"),
+    ("drex_max_25", "31344dcd9a9e27840fddb134d06570f59c3050dd7e272e1decf9c1b26dce4482"),
+    ("scaledown_classify_1", "fc65b36f829f735f632b4f77edee70eb30922474d2f579c43013286012a02d49"),
+    ("pplx_decider_13", "a6f2c6ad4d64277a3acc1c5b4a1ba71737e4f99294986ef0705e250031681125"),
+    ("pplx_decider_13_free", "9e9740a46f96603cc386a31229441bc8180b2ea57abfd33a7a25f91b4def67a8"),
+    ("morph_reflex", "44adaa4aede00105ca2a01eafa594b38d99377bc0810ec0f44cee0bb5868f7e7"),
+    ("heygen_decision_1", "568b98fb691841b409f3bdbeeb8f297bf9e5aa5372091eda30b73eb6c1f7b5bd"),
 ])
 def test_wire_v1_golden_requests(name, expected):
     from decisionlift.core.utils.serialization import digest
@@ -335,6 +366,25 @@ def test_wire_v1_golden_requests(name, expected):
     bodies = [model.spec.body(bind(model, kind), model.deployment) for kind in PROMPTS]
     assert "-v1-" in model.api_mapping_version
     assert digest(bodies) == expected
+
+
+@pytest.mark.parametrize(("name", "expected"), [
+    ("kettei_fat", "4407d736d083cdaa713e79b3e58190a95016206b462227c46129f982d2ad9293"),
+    ("kettei_chub", "0fbbe87479276c04541fc1f0d47dfc20314848570d652e290a693e867e885ac5"),
+])
+def test_sqwish_never_substitutes_another_model(plugins, name, expected):
+    from decisionlift.core.utils.serialization import digest
+
+    model = plugins[name]
+    bodies = [model.spec.body(bind(model, kind)) for kind in PROMPTS]
+    assert all(b["fallback"] == "none" and b["model"] == model.model for b in bodies)
+    assert "-v2-no-fallback-" in model.api_mapping_version
+    assert digest(bodies) == expected
+    request = bind(model, "choice")
+    reply = sample(model, "choice", request)
+    reply["fallback"] = {"from": model.model, "to": "kettei-core", "reason": "capacity"}
+    with pytest.raises(ValueError, match="fallback"):
+        response_features(request, reply)
 
 
 @pytest.mark.parametrize("name", ["luna", "kettei_fat"])
@@ -351,3 +401,92 @@ def test_failed_native_answer_cannot_become_a_successful_feature(plugins, name):
         answer["p_top"] = 0.1
         with pytest.raises(ValueError, match="probability"):
             response_features(request, reply)
+
+
+def test_request_only_decoder_rejects_identity_changes():
+    spec = route("gemini_decision_2")
+    with pytest.raises(ValueError, match="Request-only"):
+        spec.pin("2", DATE, request_only=True, reported_model="alias")
+    model = spec.pin("2", DATE, request_only=True)
+    req = bind(model, "choice")
+    answer = sample(model, "choice", req)
+    del answer["model"]
+    decoded = model.backend.decode_response(req, answer)
+    assert decoded["reported_model"] is None and not decoded["release_observed"]
+    for field in ("version", "model", "modelVersion", "model_id", "model_version"):
+        with pytest.raises(ValueError, match="Unexpected identity"):
+            model.backend.decode_response(req, {**answer, field: "another"})
+
+
+@pytest.mark.parametrize("name", ["scaledown_classify_1", "pplx_decider_13"])
+def test_text_only_state_roundtrips_all_fields(name, plugins):
+    model = plugins[name]
+    request = bind(model, "choice")
+    row = {"text": {"field": "Résumé €", "brand": "A, B"}, "another": ["a", "b"]}
+    payload = {**json.loads(request.payload_json), "state": row}
+    multi = IntendedRequest(canonical_json(payload), request.settings_json, "{}")
+    value = model.spec.body(multi)["state"]
+    if name == "scaledown_classify_1":
+        assert set(value) == {"text"}
+        value = value["text"]
+    assert json.loads(value) == row
+
+
+def test_nested_release_and_billing_cannot_be_substituted(plugins):
+    model = plugins["heygen_decision_1"]
+    request = bind(model, "noul")
+    raw = sample(model, "noul", request)
+    saved = model.ledger_reply(raw)
+    assert saved["provider_response"] == raw and saved["usage"]["input_tokens"] == 23
+    for invalid in (
+        {"data": {**raw["data"], "model": "heygen-decision-1-turbo"}},
+        {"data": {**raw["data"], "error": "failed"}},
+        {**raw, "usage": {"input_tokens": 0}},
+        {**saved, "usage": {"input_tokens": 0}},
+        {"data": []},
+    ):
+        with pytest.raises(ValueError):
+            model.decode_response(request, invalid)
+    assert model.ledger_reply({**raw, "model": "other"})["usage"] is None
+
+
+def test_nace_requires_echo_and_preserves_output_token_usage():
+    spec = route("drex_max_25")
+    strict = spec.pin("v2.5", "2026-12-27")
+    with pytest.raises(ValueError, match="Request-only"):
+        spec.pin("v2.5", "2026-12-27", request_only=True)
+    req = bind(strict, "choice")
+    raw = sample(strict, "choice", req)
+    raw["usage"]["output_tokens"] = 45
+    decoded = strict.decode_response(req, raw)
+    assert decoded["reported_model"] == spec.model and decoded["usage"]["output_tokens"] == 45
+    del raw["model"]
+    with pytest.raises(ValueError):
+        strict.decode_response(req, raw)
+
+
+def test_decider_free_route_requires_explicit_free_and_private_routing(plugins):
+    model = plugins["pplx_decider_13_free"]
+    req = bind(model, "score")
+    body = model.spec.body(req)
+    assert body["model"] == "perplexity/pplx-decider-v1.3:free"
+    assert body["provider"] == {
+        "only": ["perplexity"], "allow_fallbacks": False,
+        "max_price": {"prompt": 0, "completion": 0, "request": 0},
+        "data_collection": "deny", "zdr": True,
+    }
+    with pytest.raises(ValueError):
+        model.spec.body(req, "perplexity/pplx-decider-v1.3")
+    raw = sample(model, "score", req)
+    assert response_features(req, raw)["p_6"] == 1
+    assert "legend" not in raw["answers"][ID]
+    for v in (None, 0.001, "0", False):
+        with pytest.raises(ValueError):
+            response_features(req, {**raw, "usage": {**raw["usage"], "cost": v}})
+    with pytest.raises(ValueError):
+        response_features(req, {**raw, "usage": {**raw["usage"], "is_byok": True}})
+    with pytest.raises(ValueError):
+        response_features(req, {**raw, "provider": "Other"})
+    for override in ({"legend": {"0": "inconsistent"}}, {"probabilities": {}}):
+        with pytest.raises(ValueError):
+            response_features(req, {**raw, "answers": {ID: {**raw["answers"][ID], **override}}})

@@ -51,9 +51,10 @@ def ledger_balances(path):
     if not path.exists():
         return 0.0, 0.0
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
-        from decisionlift.features.extraction.spending import ledger_jobs
+        from decisionlift.features.extraction.spending import group_charges, ledger_jobs
 
-        spent = reserved = 0.0
+        spent = sum(cost for _, cost, _ in group_charges(db, include_archived=True))
+        reserved = 0.0
         for job in ledger_jobs(db):
             spent += job.spent
             reserved += job.reserved

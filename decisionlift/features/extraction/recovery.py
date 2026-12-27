@@ -1,7 +1,7 @@
 """Offline reconciliation of stopped hosted requests. Never calls a provider.
 
 Inspect with ``python -m decisionlift.features.extraction.recovery DATASET_ID``. A review file binds one exact
-job-state hash and checksummed evidence. ``--review FILE`` previews; add ``--apply
+job-state hash or a single metered group to checksummed evidence. ``--review FILE`` previews; add ``--apply
 --writers-stopped`` to record the resolution atomically. Cumulative charges and raw
 responses are preserved, including the previous state and reviewer in permanent history.
 """
@@ -80,6 +80,21 @@ def _resolved_state(before, approval):
         ):
             raise ValueError("Only verified unbilled rejections can renew attempts")
         after.update(attempts=0, owner_session=None, error_type=None)
+    elif action == "reconcile_group":
+        # Charges attach to the reviewed group. Row-level usage remains unknown.
+        jobs, policy = approval["jobs"], approval["policy"]
+        count, tokens = approval.get("billed_requests"), approval.get("input_tokens")
+        provider = json.loads(before["request_json"])["settings"]["provider"]
+        if (before["status"] not in {"sending", "ambiguous"} or before["raw_response_json"]
+                or before["attempts"] != 1 or before["reserved_usd"] <= 0
+                or approval.get("retry_if_response_missing") is not True
+                or jobs.get(before["request_key"]) != digest(before)
+                or provider != approval.get("provider") or before["policy_sha256"] != digest(policy)):
+            raise ValueError("Only matching, unanswered single attempts may share a reviewed total")
+        if (type(count) is not int or not 1 <= count <= len(jobs)
+                or type(tokens) is not int or not count <= tokens <= count * policy["token_bound"]):
+            raise ValueError("Provider totals exceed the reviewed group bounds")
+        after.update(reserved_usd=0, status="pending", attempts=0, owner_session=None, error_type=None)
     elif action == "reconcile_billing":
         if before["status"] not in {"sending", "ambiguous", "ambiguous_usage"}:
             raise ValueError("Only unresolved dispatch/usage states need billing reconciliation")
@@ -123,7 +138,7 @@ def _resolved_state(before, approval):
 
 
 def resolve(path, review, *, apply=False, writers_stopped=False):
-    """Compare-and-swap one reviewed job state; repeat approval is idempotent."""
+    """Compare-and-swap the reviewed job states; repeat approval is idempotent."""
     path = Path(path).resolve(strict=True)
     if apply and not writers_stopped:
         raise ValueError("Stop writers and supply --writers-stopped before applying recovery")
@@ -137,62 +152,98 @@ def resolve(path, review, *, apply=False, writers_stopped=False):
             dataset = db.execute("SELECT dataset_id FROM dataset_identity").fetchall()
             if dataset != [(approval.get("dataset_id"),)]:
                 raise ValueError("Recovery approval belongs to a different dataset")
-            if db.execute(
-                "SELECT 1 FROM sqlite_master WHERE name='extraction_recoveries'"
-            ).fetchone():
-                prior = db.execute(
-                    "SELECT record_json,record_sha256 FROM extraction_recoveries WHERE recovery_id=?",
-                    (recovery_id,),
-                ).fetchone()
-                if prior:
-                    if digest(json.loads(prior[0])) != prior[1]:
-                        raise ValueError("Recovery history checksum mismatch")
-                    return {"status": "already_applied", "recovery_id": recovery_id}
-            key = approval.get("request_key")
-            before = _job(db, key)
-            request = IntendedRequest.from_json(before["request_json"])
-            if (
-                request.cache_key != key
-                or json.loads(request.provenance_json)["dataset_id"] != dataset[0][0]
-            ):
-                raise ValueError("Recovery job request identity differs")
-            if digest(before) != approval.get("expected_job_sha256"):
-                raise ValueError("Job state changed; inspect and review again")
-            after = _resolved_state(before, approval)
-            if apply:
-                record = {
-                    "before": before,
-                    "after": after,
-                    "approval": approval,
-                    "approval_sha256": recovery_id,
-                    "created_utc": datetime.now(UTC).isoformat(),
-                }
-                db.execute(RECOVERY_SQL)
-                db.execute(
-                    "INSERT INTO extraction_recoveries VALUES (?,?,?,?,?)",
-                    (
-                        recovery_id,
-                        key,
-                        canonical_json(record),
-                        digest(record),
-                        record["created_utc"],
-                    ),
-                )
-                columns = (
-                    "status",
-                    "attempts",
-                    "reserved_usd",
-                    "spent_usd",
-                    "input_tokens",
-                    "error_type",
-                    "owner_session",
-                )
-                db.execute(
-                    "UPDATE extraction_jobs SET "
-                    + ",".join(f"{c}=?" for c in columns)
-                    + " WHERE request_key=?",
-                    (*(after[c] for c in columns), key),
-                )
+            if approval.get("action") == "reconcile_group":
+                return _resolve_group(db, approval, recovery_id, apply)
+            return _resolve_one(db, approval, recovery_id, apply)
+
+
+def _resolve_group(db, approval, recovery_id, apply):
+    """Settle one provider total for several lost replies, atomically, without guessing which was billed."""
+    jobs = approval.get("jobs")
+    if not isinstance(jobs, dict) or len(jobs) < 2:
+        raise ValueError("A group needs at least two reviewed job hashes")
+    if {"request_key", "expected_job_sha256", "charged_usd", "group_id"} & approval.keys():
+        raise ValueError("An aggregate review cannot assign an individual charge")
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='imported_extraction_records'").fetchone():
+        raise ValueError("Use the original ledger for an aggregate review")
+    policy, = db.execute("SELECT settings_json FROM extraction_policy WHERE id=1").fetchone()
+    if approval.get("policy") != json.loads(policy):
+        raise ValueError("Group review does not match the admission policy")
+    entries = []
+    for key, sha in sorted(jobs.items()):
+        member = dict(approval, group_id=recovery_id, request_key=key, expected_job_sha256=sha)
+        entries.append(_resolve_one(db, member, digest([recovery_id, key]), apply))
+    statuses = {row["status"] for row in entries}
+    if len(statuses) != 1:
+        raise ValueError("Incomplete group recovery")
+    if apply and statuses == {"applied"}:
+        from .spending import committed_for_admission
+
+        # Also validate every group member before committing the transaction.
+        total = committed_for_admission(db)
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='admission_balance'").fetchone():
+            db.execute("UPDATE admission_balance SET amount=? WHERE id=1", (total,))
+    return dict(status=statuses.pop(), recovery_id=recovery_id, jobs=len(entries),
+                input_tokens=approval["input_tokens"], inference_performed=False)
+
+
+def _resolve_one(db, approval, recovery_id, apply):
+    if db.execute(
+        "SELECT 1 FROM sqlite_master WHERE name='extraction_recoveries'"
+    ).fetchone():
+        prior = db.execute(
+            "SELECT record_json,record_sha256 FROM extraction_recoveries WHERE recovery_id=?",
+            (recovery_id,),
+        ).fetchone()
+        if prior:
+            if digest(json.loads(prior[0])) != prior[1]:
+                raise ValueError("Recovery history checksum mismatch")
+            return {"status": "already_applied", "recovery_id": recovery_id}
+    key = approval.get("request_key")
+    before = _job(db, key)
+    request = IntendedRequest.from_json(before["request_json"])
+    if (
+        request.cache_key != key
+        or json.loads(request.provenance_json)["dataset_id"] != approval["dataset_id"]
+    ):
+        raise ValueError("Recovery job request identity differs")
+    if digest(before) != approval.get("expected_job_sha256"):
+        raise ValueError("Job state changed; inspect and review again")
+    after = _resolved_state(before, approval)
+    if apply:
+        record = {
+            "before": before,
+            "after": after,
+            "approval": approval,
+            "approval_sha256": recovery_id,
+            "created_utc": datetime.now(UTC).isoformat(),
+        }
+        db.execute(RECOVERY_SQL)
+        db.execute(
+            "INSERT INTO extraction_recoveries VALUES (?,?,?,?,?)",
+            (
+                recovery_id,
+                key,
+                canonical_json(record),
+                digest(record),
+                record["created_utc"],
+            ),
+        )
+        columns = (
+            "status",
+            "attempts",
+            "reserved_usd",
+            "spent_usd",
+            "input_tokens",
+            "error_type",
+            "owner_session",
+        )
+        db.execute(
+            "UPDATE extraction_jobs SET "
+            + ",".join(f"{c}=?" for c in columns)
+            + " WHERE request_key=?",
+            (*(after[c] for c in columns), key),
+        )
     return {
         "status": "applied" if apply else "preview",
         "recovery_id": recovery_id,
@@ -205,15 +256,17 @@ def resolve(path, review, *, apply=False, writers_stopped=False):
     }
 
 
-def ledger_path(dataset_id, hosted=None):
+def ledger_path(dataset_id, hosted=None, *, request_only=False):
     """Select a registered dataset store, with no arbitrary path override."""
     if hosted is None:
+        if request_only:
+            raise ValueError("Request-only ledgers require --hosted")
         return paths.dataset_cache_path(dataset_id)
     provider, settings, group = hosted
     if (not re.fullmatch("[a-z][a-z0-9_]*", provider)
             or not re.fullmatch("[0-9a-f]{64}", settings) or group not in {"stores", "replays"}):
         raise ValueError("Invalid provider, settings digest or ledger group")
-    base = paths.jev_cache_path("hosted").resolve()
+    base = paths.jev_cache_path("hosted_unverified" if request_only else "hosted").resolve()
     path = base / provider / settings / group / (paths.output_component(dataset_id) + ".sqlite3")
     if path.resolve(strict=True) != path or not path.is_file():
         raise ValueError("Expected an existing hosted ledger without links")
@@ -225,13 +278,15 @@ def main():
     parser.add_argument("dataset_id")
     parser.add_argument("--hosted", nargs=3, metavar=("PROVIDER", "SETTINGS_SHA256", "GROUP"),
                         help="Use a local hosted campaign ledger (stores or replays)")
+    parser.add_argument("--request-only", action="store_true",
+                        help="Inspect or reconcile an explicitly isolated request-only hosted ledger")
     parser.add_argument("--review", type=Path)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--writers-stopped", action="store_true")
     args = parser.parse_args()
     if args.apply and not args.review:
         parser.error("--apply requires --review")
-    path = ledger_path(args.dataset_id, args.hosted)
+    path = ledger_path(args.dataset_id, args.hosted, request_only=args.request_only)
     result = (
         resolve(path, args.review, apply=args.apply, writers_stopped=args.writers_stopped)
         if args.review

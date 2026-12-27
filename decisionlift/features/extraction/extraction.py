@@ -37,9 +37,12 @@ from decisionlift.features.questions.provider import (
 class RejectedRetryable(RuntimeError):
     """A verified, unbilled rejection (e.g. HTTP 429); safe to retry within the attempt budget."""
 
-    def __init__(self, message="Rate-limit rejection", retry_after_seconds=None):
+    def __init__(self, message="Rate-limit rejection", retry_after_seconds=None, *, pause_status=None):
         super().__init__(message)
         self.retry_after_seconds = retry_after_seconds
+        # A documented unbilled response can still consume a daily allowance.
+        # Such a rejection requires a new invocation, never an in-loop retry.
+        self.pause_status = pause_status
 
 
 class ReleaseNotDispatched(RuntimeError):
@@ -436,6 +439,18 @@ class DatasetExtractor:
             self._update(request, "billing_bound_exceeded", error="BillingBoundViolation")
             raise RuntimeError("Verified billing-token bound was exceeded; stop extraction")
 
+    @staticmethod
+    def _catalog_checker(settings):
+        # A backend may require per-reply release evidence (hosted Liquid's model-list check).
+        from decisionlift.core.registry import discover
+
+        backend = discover("hosted").get(settings.get("provider"))
+        catalog_matches = getattr(backend, "release_check", None)
+        checked = getattr(backend, "release_checked_mappings", None)
+        if callable(catalog_matches) and (checked is None or settings.get("api_mapping_version") in checked):
+            return catalog_matches
+        return None
+
     def evaluate(self, request, *, dispatch_stop=None):
         def stop_reason():
             if self.account_stopped.is_set():
@@ -443,14 +458,8 @@ class DatasetExtractor:
             return dispatch_stop.reason() if dispatch_stop is not None else None
 
         settings = json.loads(request.settings_json)
-        # A backend may require per-reply release evidence (hosted Liquid's model-list check).
-        from decisionlift.core.registry import discover
-
-        backend = discover("hosted").get(settings.get("provider"))
-        catalog_matches = getattr(backend, "release_check", None)
-        checked = getattr(backend, "release_checked_mappings", None)
-        needs_catalog = callable(catalog_matches) and (
-            checked is None or settings.get("api_mapping_version") in checked)
+        catalog_matches = self._catalog_checker(settings)
+        needs_catalog = catalog_matches is not None
         cached = self.cache.get(request, kind="verified_response")
         if cached is not None:
             if needs_catalog:
@@ -552,12 +561,18 @@ class DatasetExtractor:
                     )
                 return status
             except RejectedRetryable as exc:
+                if exc.pause_status is not None:
+                    self.account_stopped.set()
                 self._update(request, "pending", rejected=True, error="RejectedRetryable")
                 self.timings.record(
                     "api_request", dataset_id=self.cache.dataset_id,
                     item_keys=[request.cache_key], seconds=time.perf_counter() - started,
                     error_type=type(exc).__name__,
                 )
+                if exc.pause_status is not None:
+                    append_event(self.log, "quota_stop", request_key=request.cache_key,
+                                 http_status=exc.pause_status)
+                    return "quota_stop"
                 delay = min(
                     self.limits.backoff_max_seconds,
                     self.limits.backoff_initial_seconds * 2**attempt,
@@ -617,6 +632,7 @@ class DatasetExtractor:
         return "attempt_limit"
 
     _STOP_STATUSES = frozenset({
+        "quota_stop",
         "budget_stop",
         "account_stopped",
         "ambiguous",
@@ -640,11 +656,74 @@ class DatasetExtractor:
             stop.set(status)
         return status
 
+    def _reuse_completed_prefix(self, iterator):
+        """Check already published answers in bounded batches on a locked campaign ledger.
+
+        Stop at the first gap. The regular path still handles all recoveries, catalog
+        checks, reservations and retries. No database or paid client is shared between
+        running workers and this read phase.
+        """
+        from itertools import chain
+
+        with self.cache._connect() as db:
+            remaining = db.execute(
+                "SELECT COUNT(*) FROM extraction_jobs WHERE status='completed'"
+            ).fetchone()[0]
+        reused = 0
+        while remaining:
+            batch = []
+            size = 0
+            for request in iterator:
+                batch.append(request)
+                size += len(request.payload_json)
+                if len(batch) >= min(128, remaining) or size >= 1_000_000:
+                    break
+            if not batch:
+                break
+            marks = ",".join("?" for _ in batch)
+            with self.cache._connect() as db:
+                records = dict(db.execute(
+                    "SELECT request_key,raw_response_json FROM extraction_jobs "
+                    "WHERE status='completed' AND reserved_usd=0 AND raw_response_json IS NOT NULL "
+                    f"AND request_key IN ({marks})", [r.cache_key for r in batch],
+                ))
+            prefix = []
+            for request in batch:
+                if request.cache_key not in records or self._catalog_checker(json.loads(request.settings_json)) is not None:
+                    break
+                prefix.append(request)
+            keys = []
+            if prefix:
+                replies = self.cache.get_many(prefix, record_origins=True)
+                for request in prefix:
+                    key = request.cache_key
+                    if key not in replies:
+                        break  # Replay the stored raw response through the normal recovery path.
+                    answer = replies[key]
+                    if canonical_json(answer) != records[key]:
+                        raise ValueError("Verified response differs from the original hosted reply")
+                    response_features(request, answer)
+                    self._observe_model("cache_hit", answer)
+                    keys.append(key)
+                if keys:
+                    append_event(self.log, "cache_reuse", request_keys=keys)
+                    self.timings.record("cache_reuse", dataset_id=self.cache.dataset_id,
+                                        item_keys=keys, items=len(keys))
+                    reused += len(keys)
+                    remaining -= len(keys)
+            if len(keys) < len(batch):
+                return reused, chain(batch[len(keys):], iterator)
+        return reused, iterator
+
     def run(self, requests):
         """Bound queued futures by worker count; accept a streaming request iterator."""
         iterator = iter(requests)
         stop = _DispatchStop()
         counts = {}
+        if self._commitment is running_commitment:
+            reused, iterator = self._reuse_completed_prefix(iterator)
+            if reused:
+                counts["cache_hit"] = reused
         with ThreadPoolExecutor(max_workers=self.limits.workers) as pool:
             pending = set()
             exhausted = False

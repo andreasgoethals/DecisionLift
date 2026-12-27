@@ -97,6 +97,30 @@ def verified_recoveries(db, *, include_archived=False):
             yield record
 
 
+def group_charges(db, *, include_archived=False):
+    """Yield each verified group total once. Never infer usage for a particular unanswered request."""
+    groups = {}
+    seen = {}
+    for record in verified_recoveries(db, include_archived=include_archived):
+        approval = record["approval"]
+        if approval["action"] != "reconcile_group":
+            continue
+        key, identifier = approval["request_key"], approval["group_id"]
+        common = {k: v for k, v in approval.items() if k not in {"request_key", "expected_job_sha256"}}
+        if (digest([identifier, key]) != record["approval_sha256"]
+                or seen.setdefault(approval["expected_job_sha256"], identifier) != identifier):
+            raise ValueError("Conflicting group charge for one request")
+        saved, members = groups.setdefault(identifier, (common, set()))
+        if saved != common:
+            raise ValueError("Conflicting group evidence")
+        members.add(key)
+    for group, members in groups.values():
+        if members != set(group["jobs"]):
+            raise ValueError("Incomplete group recovery")
+        tokens = group["input_tokens"]
+        yield tokens, tokens * group["policy"]["price"] / 1e6, group["billed_requests"]
+
+
 def _recoveries(db, *, include_archived):
     out = defaultdict(dict)
     for record in verified_recoveries(db, include_archived=include_archived):
@@ -209,9 +233,13 @@ def running_commitment(db):
 
 def committed_for_admission(db):
     """Read the cumulative dataset balance inside the transaction that grants the reservation."""
-    if _has_billing_archives(db):
-        return sum(row.spent + row.reserved for row in ledger_jobs(db))
-    return db.execute("SELECT COALESCE(SUM(spent_usd + reserved_usd), 0) FROM extraction_jobs").fetchone()[0]
+    archived = _has_billing_archives(db)
+    shared = sum(cost for _, cost, _ in group_charges(db, include_archived=archived))
+    if archived:
+        return shared + sum(row.spent + row.reserved for row in ledger_jobs(db))
+    return shared + db.execute(
+        "SELECT COALESCE(SUM(spent_usd + reserved_usd), 0) FROM extraction_jobs"
+    ).fetchone()[0]
 
 
 def require_authoritative_jobs(db):

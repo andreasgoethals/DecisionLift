@@ -119,6 +119,7 @@ class HostedClient:
     credentials: CredentialSpec | None = None
     endpoint: str | None = None
     retryable_statuses: frozenset = frozenset()
+    unbilled_pause_statuses: frozenset = frozenset()
     credit_statuses: frozenset = frozenset({402})
     credit_codes: frozenset = frozenset()
     error_class = HostedAPIError
@@ -166,6 +167,8 @@ class HostedClient:
         if status in self.credit_statuses or credit is not None:
             raise AccountCreditError(http_status=status, code=credit)
         code = error_code(raw)
+        if status in self.unbilled_pause_statuses:
+            raise RejectedRetryable("Unbilled quota rejection", pause_status=status)
         if status in self.retryable_statuses:
             raise RejectedRetryable("Rate or capacity rejection", retry_after_seconds=retry_after(headers))
         if self.error_class is HostedAPIError:

@@ -16,6 +16,9 @@ _KINDS = {
 }
 
 
+_NAMED = frozenset({"systemone", "gemini", "text_state", "scaledown", "heygen"})
+
+
 def question(payload):
     require_nonempty_text(payload)
     return semantic_question(payload["question"])
@@ -25,10 +28,15 @@ def body(protocol, model, payload):
     """Keep JSON states intact where supported, otherwise serialize the same state once."""
     q = question(payload)
     state = payload["state"]
-    if protocol in ("systemone", "gemini"):
+    if protocol in _NAMED:
         field = "input" if protocol == "gemini" else "state"
-        return {"model": model, field: canonical_json(state) if field == "input" else state,
-                "questions": {QUESTION_ID: q}}
+        if protocol in ("gemini", "text_state"):
+            state = canonical_json(state)
+        elif protocol == "scaledown":
+            # Other state fields are ignored by this endpoint. Send all columns
+            # as a single string without losing names, order or field boundaries.
+            state = {"text": canonical_json(state)}
+        return {"model": model, field: state, "questions": {QUESTION_ID: q}}
     native = _KINDS[protocol][q["type"]]
     prompt = q["instructions"]
     content = canonical_json(state)
@@ -39,8 +47,8 @@ def body(protocol, model, payload):
         elif native == "single":
             item["outcomes"] = q["criteria"]
         else:
-            item.update(outcomes=list(_legend(q)), rubric=q["criteria"])
-        return {"model": model, "context": content, "decisions": [item]}
+            item.update(outcomes=list(legend(q)), rubric=q["criteria"])
+        return {"model": model, "fallback": "none", "context": content, "decisions": [item]}
     item = {"name": QUESTION_ID, "type": native, "instructions": prompt}
     if native == "choice":
         item["choices"] = [{"value": k, "description": d} for k, d in q["criteria"].items()]
@@ -49,7 +57,7 @@ def body(protocol, model, payload):
     return {"model": model, "input": content, "questions": [item]}
 
 
-def _legend(q):
+def legend(q):
     return {str(i): d for i, d in enumerate(q["criteria"])}
 
 
@@ -78,6 +86,8 @@ def _probabilities(items, *, score):
 
 
 def _sqwish(reply, q, provider):
+    if reply.get("fallback") is not None:
+        raise ValueError("Sqwish reported a model fallback")
     answer = _single(reply["decisions"])
     if "error" in answer:
         raise ValueError("Provider returned an error for this decision")
@@ -96,7 +106,7 @@ def _sqwish(reply, q, provider):
         values, _ = probability_distribution([probs["yes"], probs["no"]], provider)
         return {"type": kind, "noul": values[0]}
     extra = ({"choice": answer["top"]} if kind == "choice"
-             else {"score": answer["expected_level"], "legend": _legend(q)})
+             else {"score": answer["expected_level"], "legend": legend(q)})
     return {"type": kind, "probabilities": probs, "confidence": answer["p_top"], **extra}
 
 
@@ -104,7 +114,7 @@ def decode(protocol, payload, reply, provider):
     """Leave probability, score and vocabulary checks to the shared feature decoder."""
     q = question(payload)
     kind = q["type"]
-    if protocol in ("systemone", "gemini"):
+    if protocol in _NAMED:
         return _single(reply["answers"])
     if protocol == "sqwish":
         return _sqwish(reply, q, provider)
@@ -122,7 +132,7 @@ def decode(protocol, payload, reply, provider):
     score = kind == "score"
     probs = _probabilities(answer["probabilities"], score=score)
     if score:
-        return {"type": kind, "probabilities": probs, "legend": _legend(q),
+        return {"type": kind, "probabilities": probs, "legend": legend(q),
                 "score": answer["score"], "confidence": answer["confidence"]}
     return {"type": kind, "probabilities": probs, "choice": answer["choice"],
             "confidence": answer["confidence"]}

@@ -51,12 +51,14 @@ def _expiry(value):
 
 def read_plan(plan):
     """Only explicit publisher routes. Credentials and arbitrary endpoints have no place here."""
-    if not isinstance(plan, dict) or set(plan) - {"provider_enforced_tokens", "review_scope"} != _FIELDS:
+    if not isinstance(plan, dict) or set(plan) - {"provider_enforced_tokens", "review_scope", "free_tier"} != _FIELDS:
         raise ValueError("Missing or unexpected hosted campaign fields")
     if plan.get("review_scope", "panel") not in ("dataset", "panel"):
         raise ValueError("Invalid input review scope")
     if type(plan.get("provider_enforced_tokens", False)) is not bool:
         raise ValueError("Token pacing must be an explicit boolean")
+    if type(plan.get("free_tier", False)) is not bool:
+        raise ValueError("Free tier must be explicitly confirmed")
     if not isinstance(plan["pin"], dict):
         raise ValueError("A hosted release pin must be a mapping")
     checked = plan["price_checked_on"]
@@ -124,14 +126,21 @@ class Campaign:
                              template_version=TEMPLATE_VERSION, api_mapping_version=model.api_mapping_version,
                              request_configuration={})
         self.pin = {key: self.settings[key] for key in ("provider", "model", "version")}
+        if model.request_only:
+            self.pin.update(identity="request_only", transferable=False)
+        self.account_basis = {}
+        if plan.get("free_tier"):
+            # Keep positive list-price reservations, even on an account with no billing.
+            self.account_basis.update(cost_basis="list_price_equivalent", account_input_usd_per_million=0)
         self.review = dict(plan=plan, settings=self.settings, inputs=[
             {k: item[k] for k in ("dataset_id", "input_set_id", "input_file_sha256", "unique_inputs")}
             for item in panel
         ])
         if not panel or len({i["dataset_id"] for i in panel}) != len(panel):
             raise ValueError("Expected a nonempty panel of distinct datasets")
+        namespace = "hosted_unverified" if model.request_only else "hosted"
         self.root = paths.require_project_output(
-            paths.jev_cache_path("hosted") / model.name / digest(self.settings)
+            paths.jev_cache_path(namespace) / model.name / digest(self.settings)
         )
         self.validate = model.body_limit(plan["max_request_bytes"])
         self.gate = GrantGate(limits, plan["expires_on"],
@@ -159,7 +168,7 @@ class Campaign:
                 self.validate(request)
                 kinds.add(json.loads(request.payload_json)["question"]["kind"])
         n = sum(bool(i["unique_inputs"]) for i in scope)
-        return dict(**self.pin, root=str(self.root), approval=approval, dataset_id=dataset_id,
+        return dict(**self.pin, **self.account_basis, root=str(self.root), approval=approval, dataset_id=dataset_id,
                     campaign_approval=digest(self.review), datasets=len(scope),
                     distinct_inputs=sum(i["unique_inputs"] for i in scope),
                     pilot_requests=n, question_types=sorted(kinds),
@@ -199,7 +208,7 @@ class Campaign:
                     if (any(current[k] < prior[k] for k in ("attempts", "completed", "input_tokens"))
                             or current["spent_usd"] + 1e-10 < prior["spent_usd"]):
                         raise ValueError("Restore campaign ledgers matching the latest usage receipt")
-        return dict(**self.pin, approval=digest(self.review), price={
+        return dict(**self.pin, **self.account_basis, approval=digest(self.review), price={
             k: self.review["plan"][k] for k in ("price_source", "price_checked_on",
                                                "input_usd_per_million", "output_usd_per_million")
         }, datasets=rows["stores"], replays=rows["replays"],
@@ -280,18 +289,23 @@ class Campaign:
                 if rows[dataset]["unresolved"]:
                     raise ValueError("Unresolved charge after extraction")
 
-    def _finish(self):
-        rows = self.report()["datasets"]
-        if any(rows[i["dataset_id"]]["completed"] != i["unique_inputs"]
-               or rows[i["dataset_id"]]["unresolved"] for i in self.panel):
-            raise ValueError("Complete the full panel before building a transfer")
+    def _views(self, items, *, for_transfer=False):
+        """Persist only complete answer sets in their existing, private ledgers."""
+        report = self.report()
+        rows = report["datasets"]
+        if report["totals"]["unresolved"] or report["totals"]["held_usd"]:
+            raise ValueError("Resolve outstanding charges before building features")
+        if any(rows[i["dataset_id"]]["completed"] != i["unique_inputs"] for i in items):
+            if for_transfer:
+                raise ValueError("Complete the full panel before building a transfer")
+            raise ValueError("Complete the reviewed dataset before building its features")
         views = {}
-        for item in self.panel:
+        for item in items:
             key = item["dataset_id"]
             cache = ResponseCache(self.store(item), key)
             views[key] = materialize_views(key, self.settings, cache, item["input_set_id"],
                                            destination=cache.path, record_manifest=False)
-        write_json(self.root / "transfer.json", dict(**self.pin, datasets=views))
+        return views
 
     def execute(self, action, *, approval=None, pilot_receipt=None, dataset_id=None, acceptance=None,
                 http=None, first_n=None):
@@ -299,11 +313,15 @@ class Campaign:
             raise ValueError("Only extraction supports a positive prefix length")
         if action == "inspect":
             return self.preview(dataset_id)
-        if action not in {"usage", "pilot", "extract", "materialize", "replay-pilot", "replay"}:
+        if action not in {"usage", "pilot", "extract", "materialize", "materialize-dataset", "replay-pilot", "replay"}:
             raise ValueError("Unknown action")
         if action == "usage":
             return self.report()
+        if self.model.request_only and action not in {"pilot", "extract"}:
+            raise ValueError("Request-only observations cannot enter feature views, a study replay or a transfer")
         scoped = self.review["plan"].get("review_scope") == "dataset" and action != "materialize"
+        if action == "materialize-dataset" and not scoped:
+            raise ValueError("Single-dataset views require a dataset-scoped review")
         selected = dataset_id if scoped else None
         if action == "materialize" and dataset_id is not None:
             raise ValueError("Materialize the full panel only")
@@ -319,7 +337,7 @@ class Campaign:
                 raise ValueError("A full replay requires the study acceptance")
         elif (not scoped and dataset_id is not None) or acceptance is not None:
             raise ValueError("Dataset selection and study acceptance apply only to replays")
-        if action != "materialize":
+        if action not in {"materialize", "materialize-dataset"}:
             self._verify_grant()
         with file_lock(self.root.parent / "campaign.lock", timeout=1), ExitStack() as locks:
             # Recovery uses the dataset lock. Hold all of them while calculating
@@ -332,7 +350,8 @@ class Campaign:
             pilot_path = (self.root / "pilots" / (paths.output_component(selected) + ".json")
                           if scoped else self.root / "pilot.json")
             if action == "materialize":
-                self._finish()
+                views = self._views(self.panel, for_transfer=True)
+                write_json(self.root / "transfer.json", dict(**self.pin, datasets=views))
                 return {"transfer": str(self.root / "transfer.json")}
             receipt = json.loads(pilot_path.read_bytes()) if pilot_path.is_file() else {}
             if receipt and (receipt.get("dataset_id") != selected
@@ -348,6 +367,9 @@ class Campaign:
             ):
                 raise ValueError("Review and confirm this release's pilot before full dispatch")
             self.preview(selected)
+            if action == "materialize-dataset":
+                # A private dataset check never creates a study transfer receipt.
+                return {"dataset_id": selected, "views": self._views(items)[selected]}
             try:
                 self._run(action, http, dataset_id, acceptance, first_n)
             finally:
@@ -364,8 +386,10 @@ class Campaign:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path)
-    parser.add_argument("action", choices=["inspect", "pilot", "extract", "usage", "materialize", "replay-pilot", "replay"],
-                        default="inspect", nargs="?")
+    parser.add_argument(
+        "action", choices=["inspect", "pilot", "extract", "usage", "materialize-dataset", "materialize",
+                           "replay-pilot", "replay"], default="inspect", nargs="?",
+    )
     parser.add_argument("--approval")
     parser.add_argument("--pilot-receipt")
     parser.add_argument("--dataset")

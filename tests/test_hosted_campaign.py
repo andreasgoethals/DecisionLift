@@ -90,6 +90,80 @@ def test_credit_stop_precedes_retry(local, body):
             client.raise_for_status(429, {}, b'{"error":{"message":"insufficient_balance"}}')
 
 
+def test_google_quota_stops_without_an_automatic_retry_or_charge(local, monkeypatch):
+    class Quota(Provider):
+        def request(self, method, url, headers, body):
+            self.calls.append(body)
+            return 429, {}, b'{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}'
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fixture-key")
+    pin = dict(release="2", checked_on="2026-01-01", request_only=True)
+    api = Quota()
+    with runner(local, provider="gemini_decision_2", pin=pin, free_tier=True, workers=1) as c:
+        summary = c.execute("inspect")
+        with pytest.raises(RuntimeError, match="quota_stop"):
+            c.execute("pilot", approval=summary["approval"], http=api)
+        assert len(api.calls) == 1
+        totals = c.report()["totals"]
+        assert totals["attempts"] == 1 and totals["completed"] == 0
+        assert totals["held_usd"] == totals["spent_usd"] == totals["unresolved"] == 0
+        assert not (c.root / "pilot.json").exists()
+        events = [json.loads(row) for row in (c.root / "dispatch.log").read_text().splitlines()]
+        assert [e["http_status"] for e in events if e["event"] == "quota_stop"] == [429]
+    # The same status from another service is still ambiguous.
+    other = Quota()
+    with runner(local, workers=1) as c:
+        with pytest.raises(RuntimeError, match="ambiguous"):
+            c.execute("pilot", approval=c.execute("inspect")["approval"], http=other)
+        totals = c.report()["totals"]
+        assert totals["held_usd"] > 0 and totals["unresolved"] == 1
+        assert len(other.calls) == 1
+
+
+def test_request_only_pilot_preserves_missing_identity_and_isolates_cost(local, monkeypatch):
+    class Anonymous(Provider):
+        def request(self, method, url, headers, body):
+            status, headers, data = super().request(method, url, headers, body)
+            reply = json.loads(data)
+            del reply["model"]
+            reply["usage"] = {"total_input_tokens": 50, "total_output_tokens": 0}
+            return status, headers, json.dumps(reply).encode()
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fixture-key")
+    api = Anonymous()
+    pin = dict(release="2", checked_on="2026-01-01")
+    with runner(local, provider="gemini_decision_2", pin=pin) as strict:
+        strict_key = strict.settings["api_mapping_version"]
+    with runner(local, provider="gemini_decision_2", pin=dict(pin, request_only=True), free_tier=True) as c:
+        summary = c.execute("inspect")
+        assert "hosted_unverified" in c.root.parts
+        assert summary["identity"] == "request_only" and not summary["transferable"]
+        assert c.settings["api_mapping_version"] != strict_key
+        proof = c.execute("pilot", approval=summary["approval"], http=api)["pilot_receipt"]
+        result = c.execute("usage")
+        assert result["observed_releases"] == [{"model": None, "version": None, "replies": 1}]
+        assert result["account_input_usd_per_million"] == 0
+        assert result["cost_basis"] == "list_price_equivalent"
+        from decisionlift.features.extraction.recovery import ledger_path
+
+        path = c.store(local[0])
+        scope = [c.model.name, c.root.name, "stores"]
+        assert ledger_path(path.stem, scope, request_only=True) == path.resolve()
+        with pytest.raises(FileNotFoundError):
+            ledger_path(path.stem, scope)
+        with pytest.raises(ValueError, match="require --hosted"):
+            ledger_path(path.stem, request_only=True)
+        assert result["totals"]["input_tokens"] == 50 and result["totals"]["spent_usd"] > 0
+        for action in ("replay-pilot", "replay", "materialize", "materialize-dataset"):
+            with pytest.raises(ValueError, match="Request-only"):
+                c.execute(action, approval=summary["approval"], pilot_receipt=proof, http=api)
+        assert not (c.root / "transfer.json").exists() and len(api.calls) == 1
+    with pytest.raises(ValueError, match="Request-only"), runner(local, pin=dict(pin, request_only=True)):
+        pytest.fail("accepted missing identity on an unrelated route")
+    with pytest.raises(ValueError, match="Free tier"), runner(local, free_tier="true"):
+        pytest.fail("accepted an ambiguous tariff")
+
+
 def test_malformed_price_source(local):
     with pytest.raises(ValueError, match="price source"), runner(local, price_source=[]):
         pytest.fail("accepted invalid tariff")
@@ -128,12 +202,42 @@ def test_staged_inputs_cannot_spend_on_a_second_dataset(local):
             c.execute("materialize", approval=view["campaign_approval"])
 
 
+def test_complete_dataset_views_are_local_reusable_and_cannot_release_a_partial_panel(local, monkeypatch):
+    api = Provider()
+    one = local[0]["dataset_id"]
+    other = dict(local[0], dataset_id="second")
+    with runner([*local, other], review_scope="dataset") as c:
+        info = c.execute("inspect", dataset_id=one)
+        args = dict(approval=info["approval"], dataset_id=one, http=api)
+        proof = c.execute("pilot", **args)["pilot_receipt"]
+        with pytest.raises(ValueError, match="pilot"):
+            c.execute("materialize-dataset", **args)
+        args["pilot_receipt"] = proof
+        with pytest.raises(ValueError, match="Complete the reviewed dataset"):
+            c.execute("materialize-dataset", **args)
+        c.execute("extract", **args)
+        before = c.report()
+        monkeypatch.setattr(c, "_verify_grant", Mock(side_effect=AssertionError("offline only")))
+        first = c.execute("materialize-dataset", **args)
+        assert set(first["views"]) == {"per_column", "joint"} and first["dataset_id"] == one
+        assert first == c.execute("materialize-dataset", **args)
+        assert before == c.report() and len(api.calls) == local[0]["unique_inputs"]
+        with closing(sqlite3.connect(c.store(local[0]))) as db:
+            ids = {i for i, in db.execute("SELECT artifact_id FROM feature_artifacts")}
+            assert len(ids) == 2 and ids == set(first["views"].values())
+        assert not (c.root / "transfer.json").exists()
+        with pytest.raises(ValueError, match="full panel"):
+            c.execute("materialize", approval=info["campaign_approval"])
+
+
 def test_pilot_reuse_accounting_and_transfer(local, tmp_path, monkeypatch):
     api = Provider()
     with runner(local) as c:
         summary = c.execute("inspect")
         approval = summary["approval"]
         assert not c.root.exists() and not api.calls
+        with pytest.raises(ValueError, match="dataset-scoped"):
+            c.execute("materialize-dataset", approval=approval, dataset_id=local[0]["dataset_id"])
         with pytest.raises(ValueError, match="pilot"):
             c.execute("extract", approval=approval, http=api)
         receipt = c.execute("pilot", approval=approval, http=api)["pilot_receipt"]
@@ -240,6 +344,7 @@ def test_reviewed_charge_retains_attempts_and_recovers_without_rebilling(local, 
         assert totals["attempts"] == 1 and totals["unresolved"] == 0
         assert totals["input_tokens"] == (tokens or 0)
         assert totals["unmetered_usd"] == (0 if tokens else 50e-6)
+        assert totals["unmetered_reconciliations"] == int(tokens is None)
         assert totals["spent_usd"] == 50e-6
         assert c.execute("pilot", approval=approval, http=api)["totals"]["completed"] == 1
         assert len(api.calls) == 1
@@ -394,3 +499,102 @@ def test_rain_close_is_idempotent():
     state.cleanup.assert_called_once()
     with pytest.raises(RuntimeError, match="closed"):
         session({})
+
+
+def test_lost_replies_share_one_metered_total_without_row_attribution(local, tmp_path):
+    from threading import Barrier
+
+    from decisionlift.features.extraction.prefix_pilot import ledger_balances
+    from decisionlift.features.extraction.spending import (
+        committed_for_admission,
+        policy_settings,
+        running_commitment,
+    )
+
+    class Disconnect(Provider):
+        ready = Barrier(2)
+
+        def request(self, method, url, headers, body):
+            self.ready.wait(timeout=10)
+            raise TimeoutError
+
+    with runner(local, review_scope="dataset") as c:
+        dataset = local[0]["dataset_id"]
+        approval = c.preview(dataset_id=dataset)["approval"]
+        calls = dict(dataset_id=dataset, approval=approval)
+        pilot = c.execute("pilot", http=Provider(), **calls)["pilot_receipt"]
+        extract = dict(**calls, first_n=3, pilot_receipt=pilot)
+        with pytest.raises(RuntimeError, match="Stopped"):
+            c.execute("extract", http=Disconnect(), **extract)
+        ledger = c.store(local[0])
+        jobs = {j["request_key"]: j["expected_job_sha256"] for j in inspect(ledger)}
+        assert len(jobs) == 2
+        evidence = write_json(tmp_path / "report.json", dict(requests=2, input_tokens=95))
+        review = dict(stage="jev_request_recovery", accepted=True, reviewed_by="test reviewer",
+                      evidence=[dict(path=str(evidence), sha256=file_sha256(evidence))],
+                      dataset_id=dataset, provider=c.model.name, policy=policy_settings(c.limits),
+                      action="reconcile_group", retry_if_response_missing=True,
+                      jobs=jobs, billed_requests=1, input_tokens=45)
+
+        def apply(**changes):
+            path = write_json(tmp_path / "review.json", review | changes)
+            return resolve(ledger, path, apply=True, writers_stopped=True)
+
+        with pytest.raises(ValueError, match="group bounds"):
+            apply(input_tokens=101)
+        with pytest.raises(ValueError, match="matching"):
+            apply(provider="different")
+        with pytest.raises(ValueError, match="admission policy"):
+            apply(policy=review["policy"] | {"price": 0.1})
+        with pytest.raises(ValueError, match="Job state"):
+            apply(jobs=jobs | {max(jobs): "0" * 64})
+        assert c.report()["totals"]["unresolved"] == 2  # No partial release.
+        assert apply()["status"] == "applied"
+        assert apply()["status"] == "already_applied"
+        assert ledger_balances(ledger) == pytest.approx((95e-6, 0))
+        with closing(sqlite3.connect(ledger)) as db:
+            assert committed_for_admission(db) == pytest.approx(95e-6)
+            assert running_commitment(db) == pytest.approx(95e-6)
+            assert db.execute("SELECT COUNT(*) FROM extraction_jobs WHERE status='pending' "
+                              "AND spent_usd=0 AND input_tokens IS NULL").fetchone() == (2,)
+        fresh = Provider()
+        c.execute("extract", http=fresh, **extract)
+        totals = c.report()["totals"]
+        assert len(fresh.calls) == 2
+        assert totals["attempts"] == 5 and totals["completed"] == 3
+        assert totals["group_input_tokens"] == 45 and totals["group_billed_requests"] == 1
+        assert totals["input_tokens"] == 195 and totals["spent_usd"] == pytest.approx(195e-6)
+        assert ledger_balances(ledger) == pytest.approx((195e-6, 0))
+        with closing(sqlite3.connect(ledger)) as db, db:
+            db.execute("DELETE FROM extraction_recoveries WHERE request_key=?", (min(jobs),))
+        with pytest.raises(ValueError, match="Incomplete group"):
+            c.report()
+
+
+def test_resuming_a_completed_prefix_checks_cached_replies_together(local, monkeypatch):
+    from decisionlift.features.extraction.extraction import DatasetExtractor
+
+    api = Provider()
+    with runner(local, review_scope="dataset") as c:
+        name = local[0]["dataset_id"]
+        kwargs = dict(http=api, dataset_id=name, approval=c.preview(dataset_id=name)["approval"])
+        proof = c.execute("pilot", **kwargs)["pilot_receipt"]
+        original = DatasetExtractor.evaluate
+        singles = []
+
+        def observed(self, request, **opts):
+            singles.append(request.cache_key)
+            return original(self, request, **opts)
+
+        monkeypatch.setattr(DatasetExtractor, "evaluate", observed)
+        for limit in (3, 3, 4):
+            c.execute("extract", **kwargs, first_n=limit, pilot_receipt=proof)
+            assert len(singles) == limit - 1
+            assert len(api.calls) == limit
+        assert c.report()["totals"]["attempts"] == 4
+        # A stale cache object cannot silently pass as the matching raw reply.
+        with closing(sqlite3.connect(c.store(local[0]))) as db, db:
+            db.execute("UPDATE extraction_jobs SET raw_response_json='{}' WHERE request_key=?", (singles[0],))
+        with pytest.raises(ValueError, match="original hosted reply"):
+            c.execute("extract", **kwargs, first_n=4, pilot_receipt=proof)
+        assert len(api.calls) == 4

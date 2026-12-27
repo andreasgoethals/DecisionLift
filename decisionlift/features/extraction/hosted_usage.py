@@ -5,13 +5,15 @@ import math
 import sqlite3
 from contextlib import closing
 
-from .spending import policy_settings, verified_recoveries
+from .spending import group_charges, policy_settings, verified_recoveries
 
 
 def read_usage(path, dataset_id, limits, *, releases=None):
     """Report one local campaign ledger. No requests, cache writes or disclosure of raw answers."""
     result = dict(completed=0, attempts=0, input_tokens=0, output_tokens=0,
-                  missing_output_counts=0, unmetered_usd=0.0, spent_usd=0.0, held_usd=0.0, unresolved=0)
+                  missing_output_counts=0, group_input_tokens=0, group_billed_requests=0,
+                  unmetered_reconciliations=0, unmetered_usd=0.0,
+                  spent_usd=0.0, held_usd=0.0, unresolved=0)
     if not path.exists():
         return result
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
@@ -32,11 +34,18 @@ def read_usage(path, dataset_id, limits, *, releases=None):
                 continue
             charge = approval["charged_usd"]
             if approval.get("input_tokens") is None:
+                # A verified zero charge still says nothing about tokens delivered.
+                result["unmetered_reconciliations"] += 1
                 result["unmetered_usd"] += charge
             else:
                 cost = approval["input_tokens"] * limits.input_price_per_million / 1e6
                 if not math.isclose(cost, charge, abs_tol=1e-10):
                     raise ValueError("Reviewed token cost disagrees with the campaign price")
+        for tokens, charge, count in group_charges(db):
+            result["input_tokens"] += tokens
+            result["group_input_tokens"] += tokens
+            result["group_billed_requests"] += count
+            result["spent_usd"] += charge
         if releases is not None:
             # Keep an absent observed version distinct from the version requested.
             # Older ledgers without this column still support cost reconciliation.

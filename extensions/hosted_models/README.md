@@ -12,13 +12,15 @@ python -m pytest -q tests/test_hosted_candidates.py
 
 A module exports a route named `SPEC` and a preview-only backend. Call `SPEC.preview(request)` with a label-free `IntendedRequest` to see the JSON body. Registering the preview directory alone never installs a measured model. To contribute a release, first verify its identity with the provider. A local plug-in can then export `MODEL = SPEC.pin(release, checked_on)`, where `checked_on` is the ISO date of that check. The release must be distinct from the service alias. For a service that echoes a versioned identifier, set `reported_model` to the exact expected reply identity. Keep the provider's dated confirmation with the experiment. A matching alias alone cannot establish that the weights stayed fixed.
 
-The new plug-in uses the standard `HostedDecisionModel` interface and joins the same guarded extraction path. The provider, canonical request, request mapping, release, endpoint and deployment identify a paid request. The check date and expected reply ID describe verification. They do not change the paid request identity. The runner requires the original review on resume. Reconcile any changes with the retained responses before authorising another run. A new release always needs a new revision. A response that echoes only a service name remains distinguishable from one that reports the exact version. Only the publisher's documented host is used. Put credentials in the existing secret store or environment. Never include a key in a plug-in, request settings, notebook or report.
+The new plug-in uses the standard `HostedDecisionModel` interface and joins the same guarded extraction path. The provider, canonical request, request mapping, release, endpoint and deployment identify a paid request. The check date and expected reply ID describe verification. They do not change the paid request identity. The runner requires the original review on resume. Reconcile any changes with the retained responses before authorising another run. A new release always needs a new revision. A response that echoes only a service name remains distinguishable from one that reports the exact version. Each route fixes its service host. A gateway and a direct provider always have separate credentials and request identities. Put credentials in the existing secret store or environment. Never include a key in a plug-in, request settings, notebook or report.
 
 Open a client only after readiness checks. Call `client.authorize()` explicitly after those checks. Use `MODEL.body_limit(max_request_bytes)` with a documented limit to test the exact wire body, including a named deployment. For Sqwish, supply a persisted `dispatch_scope` to `open_client`. Keep it for recovery of the same dispatch and change it for every intentional replay. An idempotency key cannot settle an ambiguous charge. Stop and reconcile it with the provider.
 
-Sage and Gemini keep the parsed original in `provider_response` alongside the billing fields. Contradictory counts leave the charge reserved and halt extraction. A missing model ID prevents verification. Keep strict probability checks unless a publisher documents rounding for that release. In that case provide both `probability_decimals` and `precision_evidence` to `pin`. Preserve the reference alongside the contribution. The v1 fixtures cover every wire format. Version the mapping before changing a request body.
+Sage, Gemini and HeyGen keep the parsed original in `provider_response` alongside the billing fields. Contradictory counts leave the charge reserved and halt extraction. A missing model ID prevents verification. Keep strict probability checks unless a publisher documents rounding for that release. In that case provide both `probability_decimals` and `precision_evidence` to `pin`. Preserve the reference alongside the contribution. The v1 fixtures cover every wire format. Version the mapping before changing a request body.
 
-## Contracts reviewed on 22 December 2026
+Google [excludes HTTP errors from billing](https://aistudio.google.com/docs/billing#am-i-charged-for-failed-requests) and counts requests against quota. A Google 429 stops dispatch, records the attempt and releases the reservation. Check project quota before explicitly resuming. [Nace](https://console.nace.ai/docs/drex/reference/pricing) also documents 429 as unbilled. Other services retain their own billing and recovery rules.
+
+## Provider contracts
 
 | Service and reference | Module | Service ID to verify | Environment key |
 |---|---|---|---|
@@ -29,17 +31,30 @@ Sage and Gemini keep the parsed original in `provider_response` alongside the bi
 | [Celeris](https://docs.celeris.ai/decisions) | `celeris_11` | `celeris-1.1-decision` | `CELERIS_API_KEY` |
 | [SubQ](https://docs.subq.ai/endpoints/decisions-api) | `subq_snap` | `subq-snap-1.3` | `SUBQ_API_KEY` |
 | [Sqwish](https://docs.sqwish.ai/quickstart) | `kettei_fat` | `kettei-fat` | `SQWISH_API_KEY` |
+| [Sqwish](https://docs.sqwish.ai/guides/models-and-fallback) | `kettei_chub` | `kettei-chub` | `SQWISH_API_KEY` |
 | [Levanto](https://docs.levanto.ai/systemone) | `sage` | `levanto-sage-2.1` | `LEVANTO_API_KEY` |
 | [Cadentic](https://decide.sh/docs) | `decide_11` | `decide-1.1` | `DECIDE_API_KEY` |
 | [Upstage](https://console.upstage.ai/api/systemone) | `solar_decide` | `solar-decide` | `UPSTAGE_API_KEY` |
 | [Sciforium](https://www.sciforium.ai/models/solon-1-0) | `solon` | `Sciforium/Solon-1.0` | `SCIFORIUM_API_KEY` |
 | [Alibaba](https://docs.modelstudio.console.alibabacloud.com/en/model-studio/decision-model-api) | `bailian` | `decision-model` | `DASHSCOPE_API_KEY` |
 | [Microsoft](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision) | `microsoft_11` | `microsoft-decision-1.1` | `AZURE_API_KEY` |
+| [Nace](https://console.nace.ai/docs/drex/guides/reading-answers) | `drex_max_25` | `drex-max-v2.5` | `NACE_API_KEY` |
+| [ScaleDown](https://docs.scaledown.ai/api-reference/decisions) | `scaledown_classify_1` | `classify-1` | `SCALEDOWN_API_KEY` |
+| [Perplexity](https://docs.perplexity.ai/docs/decisions/decisions) | `pplx_decider_13` | `pplx-decider-v1.3` | `PERPLEXITY_API_KEY` |
+| [OpenRouter, free Perplexity](https://openrouter.ai/perplexity/pplx-decider-v1.3:free) | `pplx_decider_13_free` | `perplexity/pplx-decider-v1.3:free` | `OPENROUTER_API_KEY` |
+| [Morph](https://docs.morphllm.com/models/reflex) | `morph_reflex` | `reflex` | `MORPH_API_KEY` |
+| [HeyGen](https://developers.heygen.com/docs/models/heygen-decision) | `heygen_decision_1` | `heygen-decision-1` | `HEYGEN_API_KEY` |
 
 Liquid's existing [d1.2-ultra adapter](../../decisionlift/models/decision/liquid_ultra.py) uses a separate catalogue check. Jev 1.16 likewise stays separate from the benchmark's Jev 1.14 route.
 
 - For Alibaba, supply the Frankfurt workspace label as `resource`. Microsoft requires a resource label and `deployment`. The latter selects the deployment while the reply identifies its underlying model.
-- Confirm Sciforium's deployment identifier before dispatch. The listed identity is the publisher's checkpoint name. Verify that Google reports model identity for the selected release. A reply with no model identifier stays unverified. For Levanto, both the documented top-level fields and a nested `meta` envelope preserve the reported model and token counts. Conflicting fields fail validation. A credit rejection stops dispatch.
+- Sciforium expects `/deployments/serverless/Sciforium/Solon-1.0` and reports `Sciforium/Solon-1.0`. Keep the deployment path in the cache identity and confirm publication rights before releasing named scores.
+- Google can return answers without an identifier. A strict pin rejects such a reply. For local checks only, use `request_only: true` on Google. The separate `hosted_unverified/` store records the requested name and leaves the reported identity empty. A newly returned identity stops collection. No replay, transfers or rankings use these observations.
+- Nace must echo the requested release name. Request an object legend with `X-Nace-Legend`. Verify every scale label and retain reported output tokens even when only inputs are charged. Use `free_tier: true` only on a confirmed zero-rate account. The ledger still caps usage at the published positive reference price and labels USD totals as list-price equivalents. The account rate is recorded separately.
+- ScaleDown reads only `state.text` for text. Serialize the entire row there so no field disappears. Direct Perplexity requests use the same serialization in `state`. Morph reports cached inputs separately. Check the original usage record for any discount before reporting actual charges.
+- The [OpenRouter route](https://openrouter.ai/docs/guides/features/decisions-schema) accepts only Perplexity with a zero reported cost, no fallback, no bring-your-own key and zero data retention requested. Check that the free route is active and set `free_tier: true` with the direct list price as reference. Its ordinal indices follow the submitted criteria. Missing probabilities or conflicting labels invalidate the feature.
+- HeyGen requires an explicit model to avoid a different default. Validate its nested `data` response. Levanto can send model and usage at the top level or in `meta`. Conflicting fields fail validation. A credit rejection stops dispatch.
+- Both Sqwish routes turn off [automatic model substitution](https://docs.sqwish.ai/guides/models-and-fallback). A response that reports a fallback is ineligible. Pin the releases separately. When both use the same OneHot balance, split the available credit across the two plans before dispatch. Each cap applies to one campaign.
 - The protocols differ. OpenAI returns a list with named answers. Sqwish reports a top probability and a separate expected ordinal level. Missing, ambiguous and mismatched answers must stay out of verified features. Providers without a verified price have no cost estimate.
 
 ## Before admitting a release

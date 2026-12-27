@@ -29,7 +29,7 @@ def _unqualified(*args, **kwargs):
 
 @dataclass(frozen=True)
 class Route:
-    """One provider contract. Only the publisher's documented host can receive a key."""
+    """One provider contract. Only a route's documented host can receive its own key."""
 
     name: str
     provider: str
@@ -40,12 +40,19 @@ class Route:
     auth: str = "Authorization"
     uses_deployment: bool = False
     disable_storage: bool = False
+    deployment_path: str | None = None
+    supports_request_only: bool = False
+    indexed_legend: bool = False
+    unbilled_pause_statuses: frozenset[int] = frozenset()
 
     def body(self, request, model=None):
-        body = _wire.body(self.protocol, model or self.model, json.loads(request.payload_json))
+        body = _wire.body(self.protocol, model or self.deployment_path or self.model, json.loads(request.payload_json))
         if self.disable_storage:
             body["store"] = False
         return body
+
+    def decode(self, payload, reply):
+        return _wire.decode(self.protocol, payload, reply, self.name)
 
     def preview(self, request):
         return {"transport": "hosted_api", "model": self.model, "endpoint": self.endpoint,
@@ -57,11 +64,15 @@ class Route:
                              decode_response=_unqualified, request_body=self.body)
 
     def pin(self, release, checked_on, *, resource=None, deployment=None, reported_model=None,
-            probability_decimals=None, precision_evidence=None):
+            probability_decimals=None, precision_evidence=None, request_only=False):
         """Create a model for a reviewed release. No discovery, credentials or inference here."""
         if (not isinstance(release, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/@+-]*", release)
                 or release.lower() in {"main", "latest", "default", "stable", "current", self.model.lower()}):
             raise ValueError("Specify a distinct provider release identifier")
+        if type(request_only) is not bool or request_only and (
+            not self.supports_request_only or reported_model is not None
+        ):
+            raise ValueError("Request-only identity requires a documented route without a reported model")
         if reported_model is not None and (not isinstance(reported_model, str) or not reported_model.strip()):
             raise ValueError("Invalid reported model")
         if probability_decimals is not None:
@@ -84,19 +95,21 @@ class Route:
                 raise ValueError("Supply the Foundry deployment name")
         elif deployment is not None:
             raise ValueError("This route does not use a deployment name")
-        return Pinned(self, release, checked_on, endpoint, deployment or self.model, reported_model or self.model,
-                      probability_decimals, precision_evidence)
+        target = deployment or self.deployment_path or self.model
+        return Pinned(self, release, checked_on, endpoint, target, reported_model or self.model,
+                      probability_decimals, precision_evidence, request_only)
 
 
 class Pinned(HostedDecisionModel):
     """The release is externally documented. Reply identifiers are checked separately."""
 
     def __init__(self, spec, release, checked_on, endpoint, deployment, reported_model,
-                 probability_decimals, precision_evidence):
+                 probability_decimals, precision_evidence, request_only):
         self.spec, self.name, self.provider = spec, spec.name, spec.provider
         self.model, self.revision = spec.model, release
         self.endpoint, self.deployment, self.reported_model = endpoint, deployment, reported_model
         self.checked_on = checked_on
+        self.request_only = request_only
         self.probability_decimals = probability_decimals
         self.precision_evidence = precision_evidence
         self.pricing, self.rate_limits = Pricing(), RateLimits()
@@ -105,6 +118,11 @@ class Pinned(HostedDecisionModel):
         # unchanged request can improve without making the provider bill us twice.
         binding = digest([endpoint, deployment])
         mapping = "v2-no-store" if spec.disable_storage else "v1"
+        if spec.protocol == "sqwish":
+            mapping = "v2-no-fallback"
+        if request_only:
+            # Never satisfy a strict request with a local, unconfirmed observation.
+            mapping += "-request-only"
         self.backend = HostedBackend(
             self.name, self._client, _offline, credentials=self.credentials, preview=self._preview,
             decode_response=self._decode, request_body=self._body,
@@ -124,7 +142,8 @@ class Pinned(HostedDecisionModel):
     def _preview(self, request):
         return {"transport": "hosted_api", "model": self.model, "version": self.revision,
                 "release_checked_on": self.checked_on, "live_verified": False,
-                "reported_model": self.reported_model, "probability_decimals": self.probability_decimals,
+                "reported_model": None if self.request_only else self.reported_model,
+                "probability_decimals": self.probability_decimals,
                 "body": self.spec.body(request, self.deployment)}
 
     def _body(self, request):
@@ -132,6 +151,11 @@ class Pinned(HostedDecisionModel):
         return self.spec.body(request, self.deployment)
 
     def _envelope(self, reply):
+        if self.spec.protocol == "heygen":
+            if (not isinstance(reply, dict) or set(reply) != {"data"}
+                    or not isinstance(reply["data"], dict) or "error" in reply["data"]):
+                raise ValueError("Invalid HeyGen decision envelope")
+            return reply["data"]
         if self.spec.protocol == "gemini" and isinstance(reply, dict):
             usage = reply.get("usage")
             if isinstance(usage, dict):
@@ -164,7 +188,7 @@ class Pinned(HostedDecisionModel):
         """Keep the original provider payload even when its billing fields conflict."""
         # The ledger expects a mapping with top-level model and usage. Save the
         # exact parsed response alongside these two projections when necessary.
-        if isinstance(raw, dict) and self.name != "sage" and self.spec.protocol != "gemini":
+        if isinstance(raw, dict) and self.name != "sage" and self.spec.protocol not in {"gemini", "heygen"}:
             return raw
         try:
             view = self._envelope(raw) if isinstance(raw, dict) else {}
@@ -191,10 +215,15 @@ class Pinned(HostedDecisionModel):
                     raise ValueError("Invalid saved provider response")
                 reply = raw
             reply = self._envelope(reply)
-            if (reply.get("model") != self.reported_model
-                    or reply.get("version", self.revision) != self.revision):
+            if self.request_only:
+                # The reviewed schema has no identity field. Recheck a changed schema
+                # before accepting either an unexpected ID or a newly versioned reply.
+                if any(k in reply for k in ("model", "version", "modelVersion", "model_id", "model_version")):
+                    raise ValueError("Unexpected identity in a request-only response")
+            elif (reply.get("model") != self.reported_model
+                  or reply.get("version", self.revision) != self.revision):
                 raise ValueError("Missing or mismatched provider model or release")
-            answer = _wire.decode(self.spec.protocol, json.loads(request.payload_json), reply, self.name)
+            answer = self.spec.decode(json.loads(request.payload_json), reply)
             if not isinstance(answer, dict) or "error" in answer:
                 raise ValueError("Invalid answer")
         except (KeyError, TypeError, AttributeError) as exc:
@@ -202,7 +231,7 @@ class Pinned(HostedDecisionModel):
         return dict(provider=self.name, model=self.model, version=self.revision, settings_sha256=digest(settings),
                     answers={QUESTION_ID: answer}, usage=reply.get("usage"),
                     release_observed="version" in reply, checked_on=self.checked_on,
-                    reported_model=reply["model"], precision_evidence=self.precision_evidence)
+                    reported_model=reply.get("model"), precision_evidence=self.precision_evidence)
 
     def _client(self, settings, *, allow_network=False, http=None, dispatch_scope=None):
         self._check(settings)
@@ -235,6 +264,7 @@ class Client(HostedClient):
         self.model = model
         self.provider_label, self.endpoint = model.provider, model.endpoint
         self.credentials = model.credentials
+        self.unbilled_pause_statuses = model.spec.unbilled_pause_statuses
         if model.spec.protocol == "sqwish" and (not isinstance(dispatch_scope, str) or not dispatch_scope.strip()):
             raise ValueError("A persisted dispatch scope is required for Sqwish, distinct per replay")
         self.dispatch_scope = dispatch_scope
@@ -242,6 +272,9 @@ class Client(HostedClient):
 
     def headers(self):
         headers = super().headers()
+        if self.model.spec.indexed_legend:
+            # Nace's default is a list. Request index keys for exact scale validation.
+            headers["X-Nace-Legend"] = "object"
         if self.model.spec.auth != "Authorization":
             headers[self.model.spec.auth] = headers.pop("Authorization").removeprefix("Bearer ")
         if self.model.spec.protocol == "sqwish":
