@@ -119,7 +119,7 @@ def test_merge_fails_closed_and_rolls_back_all_inserts(inputs, counter, damage):
     if damage == "missing":
         shards.receipt_path(path).unlink()
     else:
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             if damage in {"hash", "identity"}:
                 db.execute("UPDATE identity SET recipe_json='{}'")
             elif damage == "coverage":
@@ -133,18 +133,18 @@ def test_merge_fails_closed_and_rolls_back_all_inserts(inputs, counter, damage):
     with pytest.raises((ValueError, FileNotFoundError)):
         shards.merge("liquid", inputs, counter=counter)
     destination = next(paths.token_audit_dir().glob("liquid_*.sqlite3"))
-    with sqlite3.connect(destination) as db:
+    with closing(sqlite3.connect(destination)) as db, db:
         assert db.execute("SELECT COUNT(*) FROM counts").fetchone() == (0,)
 
 
 def test_conflicting_existing_count_is_never_overwritten(inputs, counter):
     parts(inputs, counter)
     result = audit.audit_provider("liquid", inputs, counter=counter)
-    with sqlite3.connect(result["counts_database"]) as db:
+    with closing(sqlite3.connect(result["counts_database"])) as db, db:
         db.execute("UPDATE counts SET input_tokens=999 WHERE input_no=2")
     with pytest.raises(ValueError, match="Conflicting"):
         shards.merge("liquid", inputs, counter=counter)
-    with sqlite3.connect(result["counts_database"]) as db:
+    with closing(sqlite3.connect(result["counts_database"])) as db, db:
         assert db.execute("SELECT input_tokens FROM counts WHERE input_no=2").fetchone() == (999,)
 
 
@@ -188,7 +188,7 @@ os._exit(0)
     assert Path(destination + "-journal").exists()
     report = shards.prepare("liquid", inputs, counter=counter)
     assert report["reusable_committed_inputs"] == 3
-    with sqlite3.connect(destination) as db:
+    with closing(sqlite3.connect(destination)) as db, db:
         assert db.execute("SELECT SUM(input_tokens) FROM counts").fetchone() == (15,)
         assert (
             db.execute("SELECT name FROM sqlite_master WHERE name='crash_pages'").fetchone() is None
@@ -231,7 +231,7 @@ def test_prepared_tokens_survive_partition_reuse_and_merge(inputs, prepared_coun
     for i in range(3):
         audit.audit_provider("h2o", inputs, counter=c, shard=(i, 3))
     result = shards.merge("h2o", inputs, counter=c, shards=3)
-    with sqlite3.connect(result["counts_database"]) as db:
+    with closing(sqlite3.connect(result["counts_database"])) as db, db:
         assert db.execute("SELECT COUNT(*) FROM prepared_tokens").fetchone() == (3,)
         assert db.execute(
             "SELECT name FROM sqlite_master WHERE name='prepared_payload_keys'"
@@ -249,7 +249,7 @@ def test_damaged_prepared_source_rolls_back_every_partition(inputs, prepared_cou
         for i in range(3)
     ]
     damaged = Path(reports[-1]["database"])
-    with sqlite3.connect(damaged) as db:
+    with closing(sqlite3.connect(damaged)) as db, db:
         if damage == "missing":
             db.execute("DELETE FROM prepared_tokens")
         elif damage == "checksum":
@@ -266,7 +266,7 @@ def test_damaged_prepared_source_rolls_back_every_partition(inputs, prepared_cou
     with pytest.raises(ValueError, match="prepared|Prepared"):
         shards.merge("h2o", inputs, counter=prepared_counter, shards=3)
     destination = next(paths.token_audit_dir().glob("h2o_*.sqlite3"))
-    with sqlite3.connect(destination) as db:
+    with closing(sqlite3.connect(destination)) as db, db:
         assert db.execute("SELECT COUNT(*) FROM counts").fetchone() == (0,)
         assert db.execute("SELECT COUNT(*) FROM prepared_tokens").fetchone() == (0,)
 
@@ -279,7 +279,7 @@ def test_existing_prepared_content_is_checked_and_preserved(inputs, prepared_cou
     ]
     result = shards.merge("h2o", inputs, counter=prepared_counter, shards=3)
     destination = Path(result["counts_database"])
-    with sqlite3.connect(destination) as db:
+    with closing(sqlite3.connect(destination)) as db, db:
         if damage == "conflict":
             db.execute("UPDATE prepared_tokens SET prepared_sha256='different'")
         else:
@@ -310,7 +310,7 @@ def test_finished_partition_resume_does_not_recopy_old_blob_cache(
 
 def test_finished_partition_cannot_be_reused_after_its_database_changes(inputs, counter):
     report = audit.audit_provider("liquid", inputs, counter=counter, shard=(0, 1))
-    with sqlite3.connect(report["database"]) as db:
+    with closing(sqlite3.connect(report["database"])) as db, db:
         db.execute("UPDATE counts SET input_tokens=999 WHERE input_no=0")
     with pytest.raises(ValueError, match="Completed token partition changed"):
         audit.audit_provider("liquid", inputs, counter=counter, shard=(0, 1))
@@ -321,7 +321,10 @@ def test_blob_merge_uses_bounded_batches_and_sublinear_database_queries():
 
     from decisionlift.core.utils.serialization import digest
 
-    with sqlite3.connect(":memory:") as source, sqlite3.connect(":memory:") as target:
+    with (
+        closing(sqlite3.connect(":memory:")) as source, source,
+        closing(sqlite3.connect(":memory:")) as target, target,
+    ):
         for db in (source, target):
             db.execute(
                 "CREATE TABLE prepared_tokens (payload_sha256 TEXT PRIMARY KEY, prepared_sha256 TEXT, content BLOB) WITHOUT ROWID"
@@ -385,7 +388,7 @@ def test_prepare_legacy_blob_cache_checks_compact_tables_and_keys(
 @pytest.mark.parametrize("damage", ["missing_table", "missing_key", "gap", "unknown_dataset"])
 def test_prepare_still_refuses_invalid_existing_coverage(inputs, prepared_counter, damage):
     result = audit.audit_provider("decision3", inputs, counter=prepared_counter)
-    with sqlite3.connect(result["counts_database"]) as db:
+    with closing(sqlite3.connect(result["counts_database"])) as db, db:
         if damage == "missing_table":
             db.execute("DROP TABLE prepared_tokens")
         elif damage == "missing_key":
@@ -402,7 +405,7 @@ def test_prepare_is_not_acceptance_and_merge_still_rejects_corrupt_blob(inputs, 
     for i in range(3):
         audit.audit_provider("decision3", inputs, counter=prepared_counter, shard=(i, 3))
     result = shards.merge("decision3", inputs, counter=prepared_counter, shards=3)
-    with sqlite3.connect(result["counts_database"]) as db:
+    with closing(sqlite3.connect(result["counts_database"])) as db, db:
         db.execute("UPDATE prepared_tokens SET prepared_sha256='corrupted'")
     report = shards.prepare("decision3", inputs, counter=prepared_counter)
     assert (
