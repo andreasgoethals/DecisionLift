@@ -9,7 +9,7 @@ const scoreByModel=new Map(D.leaderboard.map(r=>[r.component,r]));
 const axisRow=(model,key)=>D.behaviour.find(r=>r.component===model&&r.axis===key);
 const hardware=distinct(D.cost.filter(r=>r.kind==="decision"&&Number.isFinite(r[D.cost_metric])).map(r=>r.hardware?.toUpperCase()));
 const gpuTime=D.cost_metric==="gpu_seconds_per_1000_requests";
-const costName=gpuTime?"GPU seconds per 1,000 requests":(D.cost_metric||"Cost").replaceAll("_"," ");
+const costName=gpuTime?"Allocated GPU seconds per 1,000 distinct requests":(D.cost_metric||"Cost").replaceAll("_"," ");
 const preds=D.headline.strong_predictors?.length?D.headline.strong_predictors:distinct(D.paired_gains.map(r=>r.predictor));
 const conf=key=>fmt(100*(D.confidence_levels?.[key==="utility"?"utility":"behaviour"]??.95),0)+"%";
 const pct=(v,n=1)=>finite(v)?fmt(100*v,n)+"%":"—";
@@ -23,7 +23,7 @@ const models=COMPONENTS.filter(c=>D.behaviour.some(r=>r.component===c&&(finite(r
 const baseOrder=[...models].sort((a,b)=>(scoreByModel.get(b)?.utility??-Infinity)-(scoreByModel.get(a)?.utility??-Infinity));
 const fields={
   utility:["Gap closed","Share of the gap from the baseline score to 1 that the new features close. Higher is better."],
-  cost:[gpuTime?"Extraction time":"Extraction cost",costName+". Lower is better. Predictor training is separate."],
+  cost:[gpuTime?"Extraction time":"Extraction cost",costName+". Whole extraction jobs include model loading and I/O. Predictor training is separate."],
   binary_auc:["Binary AUC","How often does the model give a positive case a higher score than a negative one? Chance is 0.5."],
   multiclass_auc:["Multiclass AUC","How well does each answer distinguish its class from all others? We average ROC AUC equally across classes."],
   regression_rho:["Outcome order","Do the answers put larger outcomes above smaller ones? Spearman correlation ranges from −1 to 1."],

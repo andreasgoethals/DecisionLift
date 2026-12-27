@@ -7,6 +7,7 @@ a third-party script, contacts a model or runs a submitted prediction.
 from __future__ import annotations
 
 import base64
+import gzip
 import hashlib
 import json
 import math
@@ -70,7 +71,7 @@ def _budget_plan(sources: dict) -> dict:
     return suite.budget_plan(1)
 
 
-def _label_budget(metrics: pd.DataFrame, plan: dict) -> pd.DataFrame:
+def _label_budget(metrics: pd.DataFrame, plan: dict, *, reference=()) -> pd.DataFrame:
     """Pair B5 scores with the same draw before averaging over the complete draw set."""
     from decisionlift.core.b5 import VARIANT
     from decisionlift.results.scoring import HEADLINE_METRICS
@@ -124,6 +125,16 @@ def _label_budget(metrics: pd.DataFrame, plan: dict) -> pd.DataFrame:
     # Mean baselines must be bit-identical across arms for the same draws.
     pairs = pairs.sort_values("draw", kind="stable")
     pairs["gain"] = pairs.value - pairs.baseline
+    if reference:
+        # Median and averaging do not commute. Match the study's estimator:
+        # first reduce the fixed model panel on a single draw, then average
+        # complete draws. Keep this derived series out of model selectors.
+        decision = pairs[pairs.arm.eq("non_text_plus_both") & pairs.component.isin(reference)]
+        pooled = decision.groupby([*match, "draw"], as_index=False, observed=True).agg(
+            baseline=("baseline", "first"), gain=("gain", "median"), models=("component", "nunique"))
+        pooled = pooled[pooled.models.eq(len(reference))].assign(arm="median_per_draw", component="reference")
+        if not pooled.empty:
+            pairs = pd.concat([pairs, pooled], ignore_index=True).sort_values("draw", kind="stable")
     summary = pairs.groupby(keys, as_index=False, observed=True).agg(
         draws=("draw", "size"), last=("draw", "max"), baseline=("baseline", "mean"), gain=("gain", "mean"))
     complete = summary.draws.eq(summary.training_size.map(needed)) & summary["last"].eq(summary.draws - 1)
@@ -273,6 +284,22 @@ def write_site_manifest(out: Path) -> Path:
     return target
 
 
+def _inline_summary(snapshot: dict) -> str:
+    """Keep provenance, source terms and small reports readable in the HTML itself."""
+    def encode(data):
+        return json.dumps(data, sort_keys=True, allow_nan=False, separators=(",", ":")).replace("<", "\\u003c")
+
+    tables = {k: v for k, v in snapshot.items() if isinstance(v, list) and k not in {"datasets", "models"}}
+    payload = encode(tables)
+    if len(payload) < 1_000_000:
+        return encode(snapshot)
+    # The snapshot digest and downloadable files always use the original records.
+    package = {k: v for k, v in snapshot.items() if k not in tables}
+    compressed = gzip.compress(payload.encode("ascii"), compresslevel=6, mtime=0)
+    package["tables_gzip"] = base64.b64encode(compressed).decode("ascii")
+    return encode(package)
+
+
 def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict | None = None) -> Path:
     """Write `<out>/index.html`, `<out>/data/*.csv`, the card and `MANIFEST.json`; returns the index."""
     out = Path(out)
@@ -284,15 +311,15 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
     card = out / "README.md"
     card.write_text(
         front_matter(summaries, hub) + "# DecisionLift\n\n"
-        "A question tells a decision model what to look for in text without training on task labels. "
-        "Group A examines what the answers capture and when to trust them. "
-        "Group B measures what the answers add to a tabular predictor, even alongside generic or "
-        "fine-tuned text embeddings.\n\n"
-        "Start with **Findings** for patterns across the models and datasets. Open Group A for the "
-        "individual behaviour tests, or Group B to compare text representations, predictors, "
-        "training sizes and the contribution of each text field. **Leaderboard** separates the primary "
-        "ranking from gains beyond fine-tuned embeddings. Use **Head to head** for a pair of models and the "
-        "**Efficiency frontier** to compare gains with extraction cost.\n\n"
+        "How can a tabular predictor use text? DecisionLift compares features from a fixed target "
+        "question with generic and fine-tuned embeddings. The decision model assigns probabilities "
+        "to the answer options using the row’s text. The tabular predictor uses those probabilities "
+        "alongside its other inputs.\n\n"
+        "Start with **Findings** for the paired gains. **Prediction gains** explores the effects of "
+        "different inputs, predictors, training sizes and fields. **Answer diagnostics** checks "
+        "what the probabilities capture and how they respond to changes in the question. "
+        "**Models & cost** brings the leaderboard, efficiency frontier and head-to-head comparisons "
+        "together. **Datasets & reuse** lists tasks, downloads and contribution routes.\n\n"
         + _code_links(hub) +
         "Source datasets and model weights retain their publishers' licences.\n", encoding="utf-8", newline="\n")
     if labels is None:
@@ -317,6 +344,7 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
     from decisionlift.reporting.benchmark import (
         gain_after_tuning,
         matched_associations,
+        verified_reference,
         within_task_links,
     )
 
@@ -339,7 +367,8 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
         context = metrics[metrics.evaluation.isin(("B1", "B2", "B3", "B4", "B6")) & metrics.status.eq("ok")
                           & metrics.metric.isin(("roc_auc", "roc_auc_ovr_macro", "r2"))]
         budget_plan = _budget_plan(summaries["_sources"]) if metrics.evaluation.eq("B5").any() else {}
-        budget = _label_budget(metrics, budget_plan)
+        reference = verified_reference(summaries["_sources"], summaries["models"])
+        budget = _label_budget(metrics, budget_plan, reference=reference)
         if not budget.empty:
             snapshot["label_budget"] = _records(budget)
             snapshot["columns"]["label_budget"] = list(budget.columns)
@@ -377,7 +406,7 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
 
     # Two releases may have identical records but different reporting panels or approvals.
     snapshot["snapshot"] = revision or digest(snapshot)
-    data = json.dumps(snapshot, sort_keys=True, allow_nan=False, separators=(",", ":")).replace("<", "\\u003c")
+    data = _inline_summary(snapshot)
     index = out / "index.html"
     from decisionlift.core.utils.files import atomic_text
 
@@ -399,6 +428,7 @@ def _page() -> str:
     code = assets("charts.js", "board.js", "explorer.js", "state.js", "insights.js", "comparisons.js",
                   "atlas.js", "answers.js", "home.js", "overview.js", "representations.js",
                   "field-effects.js", "findings.js", "gains-map.js", "budget.js", "frontier.js", "navigation.js")
+    code = assets("snapshot.js").replace("__RENDER__", code)
     script_hash = base64.b64encode(hashlib.sha256(("\n" + code + "\n").encode()).digest()).decode()
     styles = assets("charts.css", "board.css", "explorer.css", "insights.css", "atlas.css", "answers.css", "home.css",
                     "overview.css", "frontier.css", "study.css", "gains-map.css", "budget.css")

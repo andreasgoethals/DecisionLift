@@ -43,7 +43,7 @@
     <div id="sections"></div>
   </nav>
   <div id="mismatch" class="note" hidden></div>
-  <div id="work" tabindex="-1"><div id="content"></div></div>
+  <div id="work" tabindex="-1"><div id="content"><p role="status">Loading results…</p><noscript>Enable JavaScript to explore the results.</noscript></div></div>
 </main>
 <footer><span id="release"></span><button id="share">Copy view link</button><button id="guide">Reading guide</button><a id="footer-repo" hidden>GitHub ↗</a><a id="contribute" hidden>Contribute ↗</a></footer>
 <dialog id="profile" aria-labelledby="profile-title">
@@ -100,9 +100,9 @@
   <h3>What does it add?</h3>
   <p>Group B compares the same tabular predictor on the same held-out rows. Both versions use structured inputs and text availability. One also gets the decision probabilities. The study uses five folds and combines answers from all fields together and from each field separately.</p>
   <h3>Why compare two kinds of embeddings?</h3>
-  <p>A generic encoder summarises the text without the task. Fine-tuning uses training labels to adapt that encoder. A decision model learns what to look for from the question alone. Adding its answers to each embedding tests what the question still contributes.</p>
+  <p>A generic encoder summarises the text without the task. Fine-tuning uses training labels to adapt that encoder. A question specifies the target without using study labels. Its answers may make information easier for the predictor to use, even when the embedding already contains it.</p>
   <h3>Which comparison should I use?</h3>
-  <p>Findings summarises the measured behaviour and the gains from adding answers. Prediction gains lets you change the predictor, dataset and text inputs. Head to head compares two decision models. Use the Leaderboard for the overall ranking and Efficiency frontier for extraction budgets.</p>
+  <p><b>Findings</b> shows the change in prediction quality as you add decision features. In <b>Prediction gains</b>, vary the inputs, predictor, training size or text fields. Use <b>Answer diagnostics</b> to see what the answers capture. <b>Models &amp; cost</b> contains the leaderboard, efficiency frontier and head-to-head comparisons. <b>Datasets &amp; reuse</b> lists the tasks and links to the result tables and contribution guide.</p>
   <h3>How should I read the numbers?</h3>
   <p>Raw changes use AUC for classification and R² for regression. The B1 leaderboard uses the fraction of the remaining gap closed when decision features are added to the structured baseline. A change from 0.80 to 0.85 closes 25% of the gap to 1. We average this fraction across the designated predictors, then weight each eligible dataset equally. __GAP_RULE__ Small gaps can magnify a tiny change, so read the raw scores alongside the percentage. A perfect baseline leaves no gap to divide by and contributes only to raw scores.</p>
   <p>Dataset bootstrap intervals describe variability across tasks. Paired comparisons use the same tasks on both sides. They are descriptive and unadjusted for multiple comparisons.</p>

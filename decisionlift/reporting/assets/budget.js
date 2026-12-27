@@ -1,6 +1,6 @@
 // Pairing by training draw is done in the summary builder. Hold the entire dataset and predictor
 // panel fixed across sizes. The three lines are alternative additions to the same structured inputs.
-function budgetSeries(rows,tasks,predictors,roster,sizes,model,encoder,stat){
+function budgetSeries(rows,tasks,predictors,roster,sizes,model,encoder,stat,useDrawMedian=false){
   if(!tasks.length||!sizes.length||!predictors.length||(!model&&!roster.length))return [];
   const key=(id,predictor,size)=>JSON.stringify([id,predictor,size]);
   const cells=new Map();
@@ -21,14 +21,18 @@ function budgetSeries(rows,tasks,predictors,roster,sizes,model,encoder,stat){
       const decisions=(model?[model]:roster).map(m=>cell.get("non_text_plus_both/"+m));
       const frozen=cell.get("non_text_plus_frozen_e5/"+encoder);
       const probe=cell.get("non_text_plus_supervised_probe/e5_small_v2");
+      const mid=!model&&useDrawMedian?cell.get("median_per_draw/reference"):null;
       const bundle=[...decisions,frozen,probe];
+      if(!model&&useDrawMedian)bundle.push(mid);
       if(!bundle.every(r=>finite(r?.gain)&&finite(r.baseline)&&r.draws>0))return [];
       draws??=probe.draws;
       if(!bundle.every(r=>r.draws===draws&&r.metric===probe.metric&&r.baseline===probe.baseline))return [];
-      panel.push({dataset,predictor,answers:median(decisions.map(r=>r.gain)),frozen:frozen.gain,probe:probe.gain});
+      panel.push({dataset,predictor,answers:mid?mid.gain:median(decisions.map(r=>r.gain)),frozen:frozen.gain,probe:probe.gain});
     }
     const keys=["answers","frozen","probe"];
     const summary=Object.fromEntries(keys.map(k=>[k,combine(panel.map(r=>r[k]))]));
+    summary.vs_probe=combine(panel.map(r=>r.answers-r.probe));
+    summary.vs_frozen=combine(panel.map(r=>r.answers-r.frozen));
     const low=panel.flatMap(r=>keys.map(method=>({method,dataset:r.dataset,predictor:r.predictor,value:r[method]})))
       .reduce((a,b)=>a.value<b.value?a:b);
     points.push({size,draws,pairs:panel.length,...summary,low});
@@ -104,15 +108,33 @@ function budgetPlot(box,points,legend,unit,stat){
     el("line",{x1:x(i),x2:x(i),y1:top,y2:bottom,class:"probe-line"},g);
     el("rect",{x:x(i)-step/2,y:top,width:step,height:bottom+25,fill:"transparent"},g);
     // Scrolling a focused chart under a stationary pointer must preserve the keyboard choice.
-    g.onfocus=g.onclick=()=>show(i);
+    g.setAttribute("data-control","training-"+unit+"-"+p.size);
+    g.onfocus=()=>show(i);
+    g.onclick=()=>setState({training:String(p.size)});
     g.onpointermove=e=>{if(e.pointerType==='mouse'&&(e.movementX||e.movementY))show(i);};
-    g.onkeydown=e=>{if(["Enter"," "].includes(e.key)){e.preventDefault();show(i);}};
+    g.onkeydown=e=>{if(["Enter"," "].includes(e.key)){e.preventDefault();g.onclick();}};
   }
-  show(0);
+  show(Math.max(0,points.findIndex(p=>String(p.size)===state.training)));
   if(points.length>1){
     const first=points[0],last=points.at(-1);
-    html("p","Difference in "+stat+" "+unit+" gain (decisions minus probe) · "+budgetValue(first.answers-first.probe)+" at "+
-      integer(first.size)+" rows and "+budgetValue(last.answers-last.probe)+" at "+integer(last.size)+" rows.",box,"budget-gap");
+    const gaps=node(box,"budget-differences");
+    html("b","Paired "+stat+" difference · "+unit,gaps);
+    for(const text of [integer(first.size)+" rows",integer(last.size)+" rows"])html("b",text,gaps);
+    for(const [key,name] of [["vs_frozen","Answers − frozen"],["vs_probe","Answers − probe"]]){
+      html("span",name,gaps);
+      for(const row of [first,last])html("strong",budgetValue(row[key]),gaps,row[key]<0?"loss":"gain");
+    }
+  }
+  if(points.length>=3){
+    const peak=points.reduce((best,p)=>p.vs_frozen>best.vs_frozen?p:best);
+    if(peak.vs_frozen>0){
+      const first=points[0],last=points.at(-1),encoder=legend.find(([k])=>k==="frozen")[1];
+      const trend=peak===first&&last.vs_frozen>=0&&points.every((p,i)=>!i||p.vs_frozen<points[i-1].vs_frozen);
+      const note=trend?"The difference from "+encoder+" shrinks at every larger training size.":
+        "The largest observed gain over "+encoder+" is "+budgetValue(peak.vs_frozen)+" "+unit+
+        " at "+integer(peak.size)+" rows.";
+      if(peak.vs_frozen-last.vs_frozen>.001||peak.vs_frozen-first.vs_frozen>.001)html("p",note,box,"fine");
+    }
   }
   if(worst.low.value< -1){
     const r=worst.low;
@@ -139,14 +161,14 @@ function budgetPanel(box,short=false){
   const predictor=short?"":loadLabel("budgetpredictor",predictors,"");
   const dataset=short?"":loadLabel("budgetdata",curve.ids,"");
   const encoder=short?"e5_small_v2":loadLabel("budgetencoder",encoders,encoders.includes("e5_small_v2")?"e5_small_v2":encoders[0]);
-  const stat=loadLabel("stat",["median","mean"]);
+  const stat=loadLabel("stat",["mean","median"]);
   const title=heading(box,"B5   /   Labelled training rows","Do decision features help more when labels are scarce?",
     "Start with the same structured inputs at each training size. Add one of three text representations and measure the change on fixed test rows. The supervised probe learns from the available labels using frozen E5-small embeddings.");
   if(D.budget_version===1)html("p",withdrawn?
     "B5 starts at 128 labels. We withdrew the original linear regression fits because of numerical instability. The common panel uses CatBoost, Causilo and TabPFN. Select Linear/logistic to inspect classification alone.":
     "Original B5 · Starts at 128 labels. Check individual predictors before interpreting the mean.",box,"fine");
   if(D.budget_version===2)html("p","Revised B5 · Ten draws at 32 and 64 labels per split. All linear regression comparisons use the same regularisation.",box,"fine");
-  if(D.budget_version===3)html("p","B5 sensitivity · Ten draws at 32 and 64 labels per split. For linear regression, each ridge fit limits inputs to the range observed in its training sample.",box,"fine");
+  if(D.budget_version===3)html("p","Ten draws per split at 32 and 64 labels. In this experiment, ridge regression bounds each input by its range in the training sample.",box,"fine");
   const filter=node(box,"controls budget-filter");
   if(!short){
     if(choices.length>1)choose(filter,"budget-curve","Dataset group",choices,curve.key,curve=>setState({curve,budgetdata:""}));
@@ -155,7 +177,7 @@ function budgetPanel(box,short=false){
     choose(filter,"budget-model","Decision features",[["","Median of "+count(roster.length,"model")],...entries(options,label)],model,budgetmodel=>setState({budgetmodel}));
     choose(filter,"budget-encoder","Frozen embeddings",entries(encoders,embeddingName),encoder,budgetencoder=>setState({budgetencoder}));
   }
-  segment(filter,"Summary across dataset–predictor pairs",[["median","Median"],["mean","Mean"]],stat,stat=>setState({stat}));
+  segment(filter,"Summary across dataset–predictor pairs",[["mean","Mean across pairs"],["median","Median across pairs"]],stat,stat=>setState({stat}));
   html("span","Across dataset–predictor pairs · choose a point to read the values",filter,"muted");
   const legend=[["answers",model?label(model):"Decision features"],["frozen","Frozen "+embeddingName(encoder)],["probe","Supervised probe"]];
   const panel=node(box,"budget-panels");
@@ -164,7 +186,7 @@ function budgetPanel(box,short=false){
     const tasks=curve.ids.filter(id=>(!dataset||dataset===id)&&meta.has(id)&&(meta.get(id).task==="regression")===reg);
     if(!tasks.length)continue;
     const selected=predictor?[predictor]:common;
-    const points=budgetSeries(data,tasks,selected,roster,curve.sizes,model,encoder,stat);
+    const points=budgetSeries(data,tasks,selected,roster,curve.sizes,model,encoder,stat,referenceRoster.length>0);
     const unit=reg?"R²":"AUC",pane=node(panel,"budget-pane");
     const cap=node(pane,"gain-cap");
     html("b",reg?"Regression · Δ R²":"Classification · Δ AUC",cap);
@@ -175,13 +197,14 @@ function budgetPanel(box,short=false){
     }
     plots.push({pane,points,unit});
     for(const {low,...r} of points)exports.push({...r,curve:curve.key,dataset:dataset||"all",datasets:tasks.length,
-      predictor:predictor||selected.join("+"),decision_model:model||"model median",encoder,metric:unit,statistic:stat});
+      predictor:predictor||selected.join("+"),decision_model:model||(referenceRoster.length?"median within draw":"median after averaging draws"),encoder,metric:unit,statistic:stat});
   }
   // Finalise the grid before measuring either SVG, including the single-dataset layout.
   for(const {pane,points,unit} of plots)budgetPlot(pane,points,legend,unit,stat);
   exportRows(title,exports,"training-size");
-  html("p","The horizontal axis doubles the number of labelled rows per training fold. We pair each draw before averaging the changes."+
-    (model?"":" Each pair uses the median gain of "+count(roster.length,"decision model")+".")+
-    " Each panel keeps the same datasets at every size. The probe trains a prediction head on frozen features, leaving the encoder fixed.",box,"fine");
-  if(short)button(box,"Select a model, predictor or training range →",()=>goTo("gains",{mode:"budget",stat}),"link");
+  html("p","The horizontal axis doubles the number of labelled rows per training fold. We pair each draw before averaging the changes. Select a training size to compare both panels at that size."+
+    (model?"":referenceRoster.length?" On each draw we take the median gain across "+count(roster.length,"decision model")+" before averaging draws.":
+      " The decision curve takes a median across models after averaging draws.")+
+    " Each panel keeps the same datasets at every size. Paired differences subtract the alternative within each dataset and predictor first. The study also shows curves with random-effects pooling.",box,"fine");
+  if(short)button(box,"Select a model, predictor or training range →",()=>goTo("gains",{mode:"budget",stat,training:state.training}),"link");
 }

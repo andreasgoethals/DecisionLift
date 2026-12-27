@@ -3,16 +3,23 @@ function rankAgreementPanel(){
   const data=D.within_task_links||[];
   if(!data.length)return;
   const card=node(root,"card association-card");
-  const head=heading(card,"Linking A and B   /   Exploratory","Can answer behaviour identify useful features?",
-    "Within each dataset and predictor, we rank "+data[0].models+" models by each behaviour and by the gain from their features. The closer the correlation is to +1, the more those rankings agree.");
+  const head=heading(card,"Linking A and B   /   Exploratory","Which answer patterns track larger gains?",
+    "Within each dataset and predictor, we rank "+data[0].models+" models by each behaviour and by the gain from their features. Higher ranks on raw error or sensitivity mean more error or movement.");
   const filter=node(card,"controls");
   const choices=distinct(data.map(r=>r.predictor));
   const predictor=loadLabel("linkpred",choices,"all");
   choose(filter,"link-predictor","Predictor",[["all","All predictors"],...entries(choices,learner)],predictor,linkpred=>setState({linkpred}));
-  const tasks=distinct(data.map(r=>r.dataset));
+  const families=[["all","All tasks"],["classification","Classification"],["regression","Regression"]];
+  const kind=loadLabel("linkfamily",families.map(([id])=>id));
+  const eligible=data.filter(r=>kind==="all"||((kind==="regression")===(meta.get(r.dataset)?.task==="regression")));
+  if(data.every(r=>meta.get(r.dataset)?.task)){
+    segment(filter,"Correlation tasks",families,kind,linkfamily=>setState({linkfamily,linkdata:""}));
+  }
+  const tasks=distinct(eligible.map(r=>r.dataset));
   const dataset=loadLabel("linkdata",tasks,"all");
   choose(filter,"link-dataset","Dataset",[["all","All datasets"],...entries(tasks,dataName)],dataset,linkdata=>setState({linkdata}));
-  const subset=data.filter(p=>(predictor==="all"||p.predictor===predictor)&&(dataset==="all"||p.dataset===dataset));
+  const subset=eligible.filter(p=>(predictor==="all"||p.predictor===predictor)&&(dataset==="all"||p.dataset===dataset));
+  if(!subset.length){html("p","No complete rankings for this selection.",card,"note");return;}
   exportRows(head,subset,"within-task-correlations");
   const rows=node(card,"association-grid");
   const grid=node(rows,"link-table");
@@ -48,37 +55,72 @@ function rankAgreementPanel(){
     html("h3","Which signals need labels?",read);
     html("p","With fine-tuned embeddings, the correlations for separating or ordering outcomes range from "+delta(Math.min(...matched),2)+" to "+delta(Math.max(...matched),2)+". Those checks need labels. Rewording sensitivity can be measured without labels, but its correlation here is only "+delta(shift,2)+".",read);
   }else html("h3","How to read the ranks",read);
+  if(dataset==="all"&&kind==="all"){
+    const byFamily=[false,true].map(isReg=>{
+      const part=sensitivity.filter(r=>meta.get(r.dataset)?.task&&(meta.get(r.dataset).task==="regression")===isReg);
+      return mean(distinct(part.map(r=>r.dataset)).map(d=>mean(part.filter(r=>r.dataset===d).map(r=>r.B3))));
+    });
+    if(byFamily.every(finite)&&byFamily[0]*byFamily[1]<0){
+      html("p","For rewording and B3, the average hides opposite signs. Classification gives "+delta(byFamily[0],2)+
+        " and regression "+delta(byFamily[1],2)+". Use the task filter to compare.",read,"family-note");
+    }
+  }
   html("p","Positive values pair higher measurements with larger gains. For AUC, higher means better discrimination.",read,"positive-link");
   html("p","Negative values pair lower measurements with larger gains. This can favour lower calibration error or sensitivity.",read,"negative-link");
-  html("p","Near zero means little agreement. Choose a row to inspect the measure in Group A.",read);
+  html("p","Near zero means little average agreement. Choose a row to inspect the measure in Group A.",read);
   html("small","Each cell is mean Spearman ρ. We average over predictors first, then over datasets with complete scores for that measure. Dataset counts vary by row. These associations do not validate a rule for choosing models in advance.",card);
 }
 
 // The diagram is decorative. All quantity and colour encodings live in the charts below.
+// A schematic of the request and predictor, independent of the measured scores.
+function mechanism(box){
+  const graph=el("svg",{viewBox:"0 0 442 153",class:"mechanism",role:"img",
+    "aria-label":"The decision model reads row text and a fixed question. Answer probabilities join structured features at the tabular predictor, which makes the prediction."},box);
+  function shape(x,y,w,h,cls,r=6){
+    return el("rect",{x,y,width:w,height:h,rx:r,class:cls},graph);
+  }
+  function textAt(x,y,text,cls="flow-label"){
+    el("text",{x,y,"text-anchor":"middle",class:cls},graph,text);
+  }
+  function arrow(d,tip,second=false){
+    el("path",{d,fill:"none",class:"flow-line"+(second?" base":"")},graph);
+    el("path",{d:tip,class:"flow-tip"+(second?" base":"")},graph);
+    el("path",{d,fill:"none",class:"flow-dot"+(second?" base":"")},graph);
+  }
+  for(const [x,y,w] of [[4,6,118],[4,43,118],[4,108,118]])shape(x,y,w,30,"flow-box",8);
+  textAt(63,26,"Row text");textAt(63,63,"Fixed question");
+  textAt(63,128,"Table inputs");
+  arrow("M122 21 H129 Q137 21 137 30 V44 H153","M151 40 l7 4 -7 4z");
+  arrow("M122 58 H129 Q137 58 137 50 V44 H153","M151 40 l7 4 -7 4z");
+  shape(159,5,121,94,"flow-model",11);
+  textAt(219,25,"Decision model","flow-title");
+  for(const [i,w] of [29,48,12].entries()){
+    shape(175,36+13*i,89,7,"flow-track",3);
+    shape(175,36+13*i,w,7,"flow-bar",3);
+  }
+  textAt(219,88,"Probabilities","flow-label");
+  arrow("M280 52 H315","M313 48 l7 4 -7 4z");
+  arrow("M122 123 H287 Q300 123 300 110 V86 Q300 79 307 79 H315","M313 75 l7 4 -7 4z",true);
+  shape(321,32,115,65,"flow-predictor",12);
+  textAt(378,60,"Tabular","flow-title");textAt(378,77,"predictor","flow-title");
+  arrow("M378 97 V117","M374 114 l4 7 4 -7z");
+  textAt(378,137,"Prediction","flow-title");
+}
 function banner(tag,title,message){
   const outer=node(root,"mast "+page);
   const copy=node(outer,"mast-copy");
   html("div",tag,copy,"kicker");
   html("h1",title,copy);
   html("p",message,copy);
-  const figure=el("svg",{viewBox:"0 0 360 128",preserveAspectRatio:"xMaxYMid slice",class:"filaments","aria-hidden":"true"},outer);
-  for(let i=0;i<20;i++){
-    const u=i/19;
-    const d="M -5 "+(106-56*u)+" C 120 "+(38+168*u)+" 122 "+(151-163*u)+" 236 "+(83-u*18)+" S 336 4 390 -16";
-    el("path",{d,fill:"none",stroke:"currentColor","stroke-width":i%5===0?1:.7,opacity:.18+.45*u},figure);
-    if(i%3===0){
-      const dot=el("path",{d,fill:"none",class:"pulse",stroke:"currentColor","stroke-width":2.5,
-        "stroke-dasharray":"1 670","stroke-linecap":"round"},figure);
-      dot.style.animationDelay=-i*.73+"s";
-    }
-  }
+  if(page==="findings")mechanism(outer);
   return outer;
 }
 function scopeLinks(box){
-  const scope=node(box,"scope");
-  for(const [n,word,dest] of [[models.length,"Decision models","behaviour"],[catalogue.length,"Datasets","datasets"],[preds.length,"Predictors","gains"]]){
+  const scope=node(box.querySelector(".mast-copy"),"scope");
+  for(const [n,word,dest,opts] of [[models.length,"Decision models","ranking",{}],[catalogue.length,"Datasets","datasets",{}],
+                                  [preds.length,"Predictors","gains",{mode:"matrix"}]]){
     if(!n)continue;
-    const b=button(scope,undefined,()=>goTo(dest));
+    const b=button(scope,undefined,()=>goTo(dest,opts));
     html("strong",n,b);html("span",word,b);html("i","↗",b).setAttribute("aria-hidden","true");
   }
 }

@@ -1,8 +1,8 @@
 // The same matched B1–B3 cells as Findings, without collapsing different tasks or predictors.
 function gainMap(box){
-  const cells=D.complements||[];
+  const cells=selectedComplements(D.complements||[],state.aggregate);
   const presets=[
-    ["B1","Structured inputs"],["B2","With generic E5-small"],["B3","With fine-tuned E5-small"]
+    ["B1","Structured inputs"],["B2","With frozen E5-small"],["B3","With fine-tuned E5-small"]
   ].filter(([key])=>cells.some(r=>r.evaluation===key));
   if(!presets.length)return;
   const key=loadLabel("outcome",presets.map(([k])=>k),presets.at(-1)[0]);
@@ -13,12 +13,13 @@ function gainMap(box){
   const rows=pool.filter(r=>(predictor==="all"||predictor===r.predictor)&&
     (subset==="all"||(subset==="regression")===(r.metric==="r2")));
   const title=heading(box,"B1–B3   /   Matched comparisons","Where do the answers still improve the score?",
-    "All baselines include structured columns and text availability. Select the text information the predictor already has. Each cell shows the change after adding decision features, taking the median across "+cells[0].models+" models.");
+    "All baselines include structured columns and text availability. Select the text information the predictor already has. Each cell shows the change after adding decision features, taking the "+cells[0].aggregate+" across "+cells[0].models+" models.");
   const filter=node(box,"controls map-tools");
   choose(filter,"gain-baseline","Baseline",presets.map(([k,t])=>[k,k+" · "+t]),key,outcome=>setState({outcome}));
   choose(filter,"gain-learner","Predictor",[["all","All predictors"],...entries(options,learner)],predictor,predictor=>setState({predictor}));
   choose(filter,"gain-sort","Order datasets by",[["gain","Largest mean gain"],["loss","Smallest mean gain"],["name","Dataset name"]],
     loadLabel("sort",["gain","loss","name"]),sort=>setState({sort}));
+  modelReducer(filter,D.complements,cells[0].aggregate);
   segment(filter,"Task family",[["all","All tasks"],["classification","Classification"],["regression","Regression"]],subset,subset=>setState({subset}));
   if(!rows.length){html("p","No comparisons for these tasks.",box,"note");return;}
   exportRows(title,rows,"gain-map");
@@ -48,7 +49,7 @@ function gainMap(box){
       for(const p of ps){
         const point=item.points.find(r=>r.predictor===p);
         if(!point){html("span","—",row);continue;}
-        const {baseline,change,median_score:score}=point;
+        const {baseline,change,augmented:score}=point;
         const cell=button(row,undefined,()=>setState({data:item.id,mode:key==="B1"?"paired":"context",predictor:p,sort:""}),"gain-cell");
         html("small",learner(p),cell);
         html("b",delta(change,4),cell);

@@ -1,19 +1,33 @@
 function gains(){
   intro("Group B · Prediction gains","When does a tabular predictor benefit from the answers?",
     "Keep the predictor and held-out rows fixed. Add decision probabilities to structured inputs and text availability, first alone and then alongside generic or fine-tuned text embeddings.");
+  // Group by research question. The URL still selects one concrete comparison.
   const views=[
-    ["map","Gains by dataset",D.complements?.length],
-    ["averages","Compare inputs",D.context_scores?.length],
-    ["matrix","Model ranks",ranked.length],
-    ["paired","Model gains · B1",sensitivity.length],
-    ["context","Text methods",D.context_scores?.length],
+    ["map","By dataset",D.complements?.length],
+    ["averages","Compare input types",D.context_scores?.length],
+    ["matrix","Across predictors",ranked.length],
+    ["paired","One predictor",sensitivity.length],
+    ["context","One dataset · incl. native text",D.context_scores?.length],
     ["budget","Training size · B5",D.label_budget?.length],
     ["columns","Text fields · B6",fieldEffects.length]
   ];
   const available=views.filter(([, ,show])=>show);
   if(!available.length){html("p","No paired scores in this snapshot.",root,"note");return;}
   const mode=loadLabel("mode",available.map(x=>x[0]));
-  segment(root,"Prediction comparison",available,mode,mode=>setState({mode,sort:"",units:""}));
+  const topics=[
+    ["Added value",["map","averages","context"]],
+    ["Model choice",["matrix","paired"]],
+    ["Training size",["budget"]],
+    ["Text fields",["columns"]]
+  ].map(([label,ids])=>[label,ids.map(id=>available.find(v=>v[0]===id)).filter(Boolean)])
+    .filter(([,items])=>items.length);
+  const current=topics.find(([,items])=>items.some(v=>v[0]===mode))[1];
+  const switchView=mode=>setState({mode,sort:"",units:""});
+  segment(root,"Prediction question",topics.map(([title,items])=>[items[0][0],title]),current[0][0],switchView);
+  if(current.length>1){
+    const choices=node(root,"details-nav");
+    segment(choices,"Comparison detail",current,mode,switchView);
+  }
   const card=node(root,"card");
   if(mode==="map"){gainMap(card);return;}
   if(mode==="budget"){budgetPanel(card);return;}

@@ -26,7 +26,6 @@
 .budget-read>div:before{content:"";width:8px;height:8px;flex-shrink:0;background:var(--series)}
 .budget-read .series-answers:before{border-radius:50%}
 .budget-read .series-probe:before{transform:rotate(45deg)}
-.budget-gap{font-size:12px;color:var(--ink);margin:7px 7px 3px;padding-top:9px;border-top:1px solid var(--rule)}
 .budget-filter label:first-child{flex-basis:195px}
 .budget-summary p,.budget-filter~p,#content[data-page=gains] .heading p{max-width:109ch}
 .budget-warning{background:color-mix(in srgb,var(--rust) 9%,var(--paper));border-radius:9px;display:grid;gap:4px;
@@ -36,4 +35,14 @@
  .budget-pane{padding:8px}
  .budget-read{font-size:12px}
  .budget-plot text{font-size:11px}
+}
+.budget-differences{display:grid;grid-template-columns:1fr auto auto;align-items:end;gap:6px 16px;
+  margin-top:12px;padding:12px 0 3px;border-top:1px solid var(--rule);font-size:13px;font-variant-numeric:tabular-nums}
+.budget-differences b{color:var(--muted);font-size:12px;font-weight:600}
+.budget-differences > :not(:nth-child(3n+1)){text-align:right}
+.budget-differences .gain{color:var(--accent)}
+.budget-differences .loss{color:var(--loss)}
+@media(max-width:500px){
+ .budget-differences{font-size:12px;gap:6px 7px}
+ .budget-differences b{font-size:11px}
 }

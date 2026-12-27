@@ -43,4 +43,9 @@ button.rankrow:hover:not(:disabled){background:var(--faint)}
   .pairing{gap:6px}.pairline{font-size:13px;gap:4px;grid-template-columns:1.25fr 1fr .8fr}
   .pairDetails{padding:9px}
 }
-@media(max-width:389px){.rankrow{grid-template-columns:18px minmax(56px,1fr) 48px 54px}.rankrow>:nth-child(4){display:none}}
+.mobile-ci{display:none}
+@media(max-width:550px){
+ .rankrow{grid-template-columns:18px minmax(56px,1fr) 54px 60px}
+ .rankrow>:nth-child(4){display:none}
+ .rankrow .mobile-ci{display:block;grid-column:2/-1;color:var(--muted);font-size:11.5px;text-align:left;font-weight:450}
+}

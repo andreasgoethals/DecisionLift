@@ -178,7 +178,7 @@ function inputComparison(box,compact,focus,peer){
   if(!compact)choose(controls,"recipe-model","Decision model",entries(names,label),id,focus=>setState({focus}));
   const embs=distinct(data.filter(r=>r.arm==="non_text_plus_frozen_e5"&&r.variant==="per_column/32").map(r=>r.component));
   const method=loadLabel("method",embs,embs.includes("e5_small_v2")?"e5_small_v2":embs[0]);
-  if(compact&&embs.length)choose(controls,"short-embedding","Frozen encoder",entries(embs,embeddingName),method,method=>setState({method}));
+  if(compact&&embs.length)choose(controls,"short-embedding","Frozen encoder alone",entries(embs,embeddingName),method,method=>setState({method}));
   segment(controls,"Average by task",families,family,family=>setState({family}));
   const rows=inputRows(data,selected,p,id,method,!compact);
   const other=compact&&peer&&peer!==id&&names.includes(peer)?peer:null;

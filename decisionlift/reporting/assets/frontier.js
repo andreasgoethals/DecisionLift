@@ -32,7 +32,7 @@ function marketNote(box){
     if(note.children.length)note.append(" · ");
     linkOut(html("a",name+" ↗",note),url,site);
   }
-  note.append(". We divide multi-GPU prices by device count. Bundled CPU and memory vary. GPU seconds × hourly rate ÷ 3,600 estimates extraction only. It excludes training, idle capacity, storage and discounts. Hosted APIs need separate billing records.");
+  note.append(". We divide multi-GPU prices by device count. Bundled CPU and memory vary. Allocated GPU seconds × hourly rate ÷ 3,600 estimates the rental price of whole extraction jobs. It excludes training, idle capacity, storage and discounts. Hosted APIs need separate billing records.");
 }
 function costScores(measure,usd=false,price=0){
   const rows=[];
@@ -48,7 +48,7 @@ function costScores(measure,usd=false,price=0){
 }
 function frontier(){
   banner("Efficiency frontier    /    Extraction cost","What fits your compute budget?",
-    "Compare "+costName+" with the information the answers provide. The steps show the best observed score you can afford at each budget.");
+    "The steps trace the highest observed score at each budget. Time covers the entire feature extraction job, including model loading and I/O. Select a point to inspect it.");
   if(hardware.length!==1||!hardware[0]){
     html("p","The frontier needs measurements on a common hardware platform.",root,"note");return;
   }
@@ -60,7 +60,7 @@ function frontier(){
   const price=rate>=.01&&rate<=999&&Math.abs(rate*100-Math.round(rate*100))<1e-8?rate:8.5;
   const axis=loadLabel("scale",["linear","log"]),names=loadLabel("marks",["frontier","all","focus"]);
   const plotMode=loadLabel("view",["all","detail"]);
-  const unit=usd?"Estimated USD":gpuTime?hardware[0]+" seconds":costName;
+  const unit=usd?"Illustrative rental in USD":gpuTime?"Allocated "+hardware[0]+" seconds":costName;
   const priceOf=x=>usd?"$"+fmt(x,x<.01?5:3):gpuTime?fmt(x,1)+" s":fmt(x,4);
   const description=k=>k==="utility"?"B1 · Gap closed":extraScores[k]?"B3 · "+titleOf(k)+" over fine-tuned E5":
     "A"+(k==="validity"?"2":"1")+" · "+titleOf(k);
@@ -96,8 +96,15 @@ function frontier(){
   const facts=node(bar,"front-facts");
   html("strong",showVal(selected.y,measure)+"  ·  "+priceOf(selected.x),facts);
   const alternative=best.filter(p=>p.x<=selected.x).at(-1);
-  html("span",best.includes(selected)?"On the frontier. No equally good model costs less and none scores higher for the same cost.":
+  html("span",best.includes(selected)?"On the frontier for the observed scores. Sampling uncertainty can change the order.":
     label(alternative.id)+" reaches "+showVal(alternative.y,measure)+" for "+priceOf(alternative.x)+" at the same or lower cost.",facts);
+  if(measure==="utility"){
+    const other=best.at(-1)===selected?best.at(-2):best.at(-1);
+    const diff=other&&pairedGap(selected.id,other.id,measure);
+    if(diff)html("small","B1 vs "+label(other.id)+" · "+delta(100*diff[0],2)+" pp · paired "+conf(measure)+
+      " interval ["+delta(100*diff[1],2)+", "+delta(100*diff[2],2)+"] pp."+
+      (diff[1]<=0&&diff[2]>=0?" The interval includes zero.":""),facts);
+  }
   button(bar,"Model profile →",()=>openProfile(selected.id),"link");
   exportRows(bar,rows.map(r=>({component:r.id,model:label(r.id),[measure]:r.y,frontier:best.includes(r),hardware:hardware[0],[D.cost_metric]:r.raw,
     ...(usd?{usd_per_b200_hour:price,estimated_usd_per_1000:r.x}:{})})),"frontier-"+measure);
@@ -143,7 +150,10 @@ function plotFrontier(box,{rows,best,measure,axis,names,selected,zoom,plotMode,p
   const tip=node(box,"tooltip");tip.hidden=true;
   const show=p=>{
     tip.hidden=false;
-    tip.textContent=label(p.id)+" · "+priceOf(p.x)+" · "+showVal(p.y,measure);
+    const interval=measure==="utility"?scoreByModel.get(p.id):axisRow(p.id,measure);
+    const ci=[interval?.ci_low,interval?.ci_high];
+    tip.textContent=label(p.id)+" · "+priceOf(p.x)+" · "+showVal(p.y,measure)+
+      (ci.every(finite)?" · "+conf(measure)+" interval "+ci.map(v=>showVal(v,measure)).join(" to "):"");
     tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,x(p.x)-tip.offsetWidth/2))+"px";
     tip.style.top=(y(p.y)>80?y(p.y)-tip.offsetHeight-13:y(p.y)+14)+"px";
   };

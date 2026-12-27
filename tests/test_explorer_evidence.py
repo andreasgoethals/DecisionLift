@@ -97,6 +97,13 @@ def test_within_task_links_keep_raw_direction_and_require_the_fixed_model_roster
               "site_per_dataset": pd.DataFrame({"component": list(refs), "value": range(len(refs))})
                                  .assign(dataset="task", measure="stability"),
               "per_dataset": pd.DataFrame(rows)}
+    changes = benchmark.matched_changes(tables)
+    assert changes.shape[0] == 3 and changes.family.eq("classification").all()
+    assert benchmark.gain_overview(changes).set_index("evaluation").loc["B3", "delta"] == pytest.approx(-.0005)
+    mixed = tables["per_dataset"].copy()
+    mixed.loc[mixed.evaluation.eq("B3"), "metric"] = "r2"
+    assert benchmark.matched_changes(dict(tables, per_dataset=mixed)).empty
+    assert benchmark.matched_changes(dict(tables, per_dataset=mixed[mixed.evaluation != "B3"])).empty
     actual, = benchmark.within_task_links(tables).to_dict("records")
     assert [actual[k] for k in ("B1", "B2", "B3")] == pytest.approx([-1., -1., 1.])
     tables["site_per_dataset"] = tables["site_per_dataset"].iloc[:-1]
@@ -126,3 +133,49 @@ def test_training_budget_uses_complete_draw_pairs_and_excludes_other_variants():
     assert site._label_budget(pd.concat([frame, frame.iloc[[2]]], ignore_index=True), design).empty
     frame.loc[2, "predictor"] = "other"
     assert site._label_budget(frame, design).empty
+
+
+def test_frontier_requires_one_measured_hardware_and_uses_the_same_utility_as_the_board():
+    from matplotlib import pyplot as plt
+
+    metric = "gpu_seconds_per_1000_requests"
+    board = pd.DataFrame({"component": list("abc"), "utility": [.3, .4, .35],
+                          metric: [1., 3., 4.], "hardware": "b200"})
+    assert benchmark.efficiency_figure(board.assign(hardware=["b200", "a100", "b200"]), {}, metric) is None
+    assert benchmark.efficiency_figure(board, {}, "usd") is None
+    fig, name, caption = benchmark.efficiency_figure(board, {}, metric)
+    try:
+        labels = [t.get_text() for t in fig.axes[-1].texts]
+        assert name == "extraction_frontier" and "B200" in caption
+        assert {"a", "b"} <= set(labels) and "c" not in labels
+    finally:
+        plt.close(fig)
+
+
+def test_training_budget_takes_the_median_within_draw_before_averaging():
+    # A different model leads each draw. Reversing the reductions would give .25 instead of .10.
+    rows = []
+    for draw, values in enumerate(([.1, .6, 0.], [.1, 0., .5])):
+        common = dict(evaluation="B5", dataset="test", predictor="catboost", task_type="regression",
+                      metric="r2", variant=f"n32_draw{draw}", status="ok")
+        rows.append(dict(common, kind="predictor", arm="non_text", component="catboost", value=.3))
+        for component, gain in zip("abc", values):
+            rows.append(dict(common, kind="decision", arm="non_text_plus_both", component=component, value=.3 + gain))
+
+    def typical(data):
+        scores = site._label_budget(pd.DataFrame(data), {"version": 3, "draws": {32: 2}}, reference=list("abc"))
+        return scores.loc[scores.arm.eq("median_per_draw"), "gain"].tolist()
+
+    assert typical(rows) == pytest.approx([.1])
+    assert typical(rows[:-1]) == []
+    assert typical([*rows, rows[-1]]) == []
+
+
+def test_study_chart_roster_needs_one_matching_revision_per_decision_model():
+    refs = {"a": "r1", "b": "r2"}
+    sources = {"answer_reporting": {"reference": refs}}
+    panel = pd.DataFrame(dict(kind="decision", component=["a", "b", "new"], revision=["r1", "r2", "r3"]))
+    assert benchmark.verified_reference(sources, panel) == refs
+    assert not benchmark.verified_reference(sources, panel.drop(1))
+    assert not benchmark.verified_reference(sources, panel.assign(revision=["r1", "another", "r3"]))
+    assert not benchmark.verified_reference(sources, pd.concat([panel, panel.iloc[[0]]]))

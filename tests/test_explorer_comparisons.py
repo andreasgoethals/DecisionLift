@@ -171,6 +171,12 @@ const data=[128,256].flatMap(training_size=>["x","y","z"].flatMap(dataset=>{
 }));
 const series=(rs,stat="median")=>budgetSeries(rs,["x","y","z"],["p"],["a","b"],[128,256],"","e",stat);
 assert.equal(series(data)[0].answers,.25);
+const paired=rows=>budgetSeries(rows,["x","y","z"],["p"],["a","b"],[128,256],"","e","mean",true);
+assert.deepEqual(paired(data),[]);
+const medians=data.filter(d=>d.component==="a").map(d=>({...d,arm:"median_per_draw",component:"reference",gain:.375}));
+assert.equal(paired([...data,...medians])[0].answers,.375);
+assert.deepEqual(paired([...data,...medians.slice(1)]),[]);
+assert(Math.abs(paired([...data,...medians])[0].vs_probe-(.375-.2)) < Number.EPSILON);
 assert.equal(series(data)[0].frozen,.05);
 assert.equal(series(data)[0].low.value,-1e26);
 assert(series(data,"mean")[0].frozen< -1e25);
@@ -178,4 +184,27 @@ assert.deepEqual(series(data.slice(1)),[]);
 assert.deepEqual(series(data.concat(data[1])),[]);
 data[0].draws=4;
 assert.deepEqual(series(data),[]);
+""")
+
+
+def test_landing_view_switches_the_score_and_export_together_and_limits_the_claim(run_js):
+    run_js("""
+const cells=["B1","B2","B3"].map((evaluation,i)=>({
+  dataset:"r",predictor:"p",metric:"r2",evaluation,baseline:.25,models:3,
+  median_score:.75-.125*i,change:.5-.125*i,mean_score:-2,mean_change:-2.25
+}));
+const typical=selectedComplements(cells,"median");
+const average=selectedComplements(cells,"mean");
+assert.equal(familySummary(typical).change,.375);
+assert.equal(familySummary(average).augmented,-2);
+assert.equal(familySummary(average).change,-2.25);
+assert.equal(average[0].aggregate,"mean");
+assert.equal("median_score" in average[0],false);
+assert.equal("mean_score" in typical[0],false);
+assert.equal(cells[0].change,.5);
+assert.match(gainHeadline(typical),/remain positive/);
+assert.doesNotMatch(gainHeadline(average),/remain positive/);
+assert.doesNotMatch(gainHeadline(typical.slice(0,2)),/remain positive/);
+assert.doesNotMatch(gainHeadline([...typical,{...typical[0],metric:"roc_auc",dataset:"c"}]),/remain positive/);
+assert.equal(selectedComplements([{...cells[0],mean_score:null}],"mean")[0].aggregate,"median");
 """)

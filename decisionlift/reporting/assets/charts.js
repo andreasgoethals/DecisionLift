@@ -1,5 +1,3 @@
-"use strict";
-const D = JSON.parse(document.getElementById("data").textContent);
 const NS = "http://www.w3.org/2000/svg";
 const fullLabel = c => D.labels[c] || c;
 const label = c => {

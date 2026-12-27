@@ -13,7 +13,7 @@ function ranking(){
     try{history.replaceState(null,"",address());}catch{}
   }
   const lead=scoreByModel.get(baseOrder[0]);
-  banner("Leaderboard",tuned?"Which models add information beyond fine-tuned text?":"Which models supply the most useful features?",
+  banner("Leaderboard",tuned?"Which features improve on fine-tuned text?":"Which models supply the most useful features?",
     tuned?tuned[1]+" This secondary comparison includes all tasks in the selected family, with equal weight per dataset and predictor.":
     "The primary rank measures the share of the gap to a perfect score that decision features close beyond structured inputs and text availability. Moving from 0.80 to 0.85 closes 25% of that gap.");
   if(!models.length){html("p","This release contains no measured decision models.",root,"note");return;}
@@ -31,11 +31,11 @@ function ranking(){
   const need=tuned?count(catalogue.filter(d=>(d.task==="regression")===(tuned[2]==="regression")).length,"dataset"):
     hasGain?count(lead?.eligible_datasets??lead?.datasets??0,"dataset"):"";
   html("span",n?count(n,"dataset")+" for "+titleOf(xKey).toLowerCase()+(hasGain?" · "+need+" for "+(tuned?titleOf(yKey):"lift"):""):
-    (xKey==="cost"?hardware.map(h=>h.toUpperCase()).join(", ")+" · extraction only":"Compare model averages"),selectRow,"muted");
+    (xKey==="cost"?hardware.map(h=>h.toUpperCase()).join(", ")+" · whole extraction jobs":"Compare model averages"),selectRow,"muted");
   if(!hasGain)html("p",helpOf(yKey),head);
   const pick=id=>setState({focus:id,peer:id===peer?active:peer});
   if(matched.length<full.length)html("p",count(full.length-matched.length,"model")+
-    " lack complete measurements for "+titleOf(xKey).toLowerCase()+". Only complete pairs can be selected. The leaderboard keeps all ranked models.",story,"fine");
+    " lack complete measurements for "+titleOf(xKey).toLowerCase()+". Only complete pairs appear in the plot. A row with a missing value opens its model profile.",story,"fine");
   scatter(story,full,xKey,yKey,active,peer,pick);
   inspect(story,active,peer,xKey,yKey);
   const board=node(grid,"card ranks");
@@ -63,18 +63,26 @@ function ranking(){
   hdr("y",hasGain&&!tuned?"Lift":titleOf(yKey));html("span",tuned?"Change":"Interval",labels);hdr("x",xKey==="cost"?"GPU s/1k":titleOf(xKey));
   for(const r of sorted){
     const b=button(board,undefined,()=>pick(r.id),"rankrow"+(r.id===peer?" second":""));
-    b.disabled=!finite(r.x);b.setAttribute("aria-pressed",r.id===active);b.dataset.control="pick-"+r.id;
+    if(!finite(r.x))b.onclick=()=>openProfile(r.id);
+    else b.setAttribute("aria-pressed",r.id===active);
+    b.dataset.control="pick-"+r.id;
     html("span",rank.get(r.id),b);html("span",label(r.id),b);
     html("strong",showVal(r.y,yKey),b);
     const ci=interval(r.id);strip(b,r.y,tuned?Math.min(lo,0):lo,tuned?Math.max(hi,0):hi,ci,r.y<0?"var(--loss)":"var(--accent)");
     html("span",showVal(r.x,xKey),b);
-    b.title=fullLabel(r.id)+(ci.every(finite)?" · "+conf(yKey)+" interval "+ci.map(v=>showVal(v,yKey)).join(" to "):"");
+    b.title=fullLabel(r.id)+(ci.every(finite)?" · "+conf(yKey)+" interval "+ci.map(v=>showVal(v,yKey)).join(" to "):"")+
+      (finite(r.x)?"":" · incomplete "+titleOf(xKey)+" · view profile");
+    if(ci.every(finite))html("span",conf(yKey)+" interval "+ci.map(v=>showVal(v,yKey)).join(" to "),b,"mobile-ci");
   }
-  html("small",tuned?"Positive values mean the predictor improved. These ranks compare point estimates, without a significance test.":
+  html("small",tuned?"Positive values mean the predictor improved. B3 ranks use point estimates. Intervals are unavailable in this summary.":
     "Choose a row with both measurements. Ranks use unrounded scores. The vertical tick marks zero when it falls within the interval scale.",board);
+  if(hasGain&&!tuned){
+    if(D.minimum_gap===0)html("p","B1 retains every positive gap after a revision to the rule. A small gap can amplify a small raw gain.",board,"fine");
+    tailMessage(board,D.paired_gains);
+  }
   const links=node(board,"links");
   button(links,"Inspect "+label(active)+" →",()=>openProfile(active),"link");
-  exportRows(links,sorted.map(r=>({model:label(r.id),rank:rank.get(r.id),[yKey]:r.y,ci_low:interval(r.id)[0],ci_high:interval(r.id)[1],[xKey]:r.x})),"findings");
+  exportRows(links,sorted.map(r=>({model:label(r.id),rank:rank.get(r.id),[yKey]:r.y,ci_low:interval(r.id)[0],ci_high:interval(r.id)[1],[xKey]:r.x})),"leaderboard-"+yKey);
   button(links,"Compare two models →",()=>goTo("compare",{focus:active,peer,family:tuned?.[2]}),"link");
 }
 function comparePage(){

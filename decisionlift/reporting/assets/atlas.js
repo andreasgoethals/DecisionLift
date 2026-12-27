@@ -34,7 +34,11 @@ function testsExplorer(box,phase,k,selected){
   refresh();
 }
 function datasets(){
-  intro("Datasets","Where does the text come from?","MulTaBench selected tasks where text adds predictive signal and target-aware processing helps. The benchmark examines these conditions deliberately. It cannot say how often text helps in all tables.");
+  const top=banner("Datasets & reuse","What makes these tables informative?",
+    "MulTaBench selected datasets where text improves prediction and a target-aware representation outperforms a generic one. These tasks let us compare ways to use text. They cannot tell us how often text helps in other tables.");
+  const links=node(top.querySelector(".mast-copy"),"atlas-links");
+  button(links,"Download result tables ↓",()=>byId("downloads").click(),"link");
+  if(!byId("propose").hidden)button(links,"Add a model or predictor →",()=>byId("propose").click(),"link");
   const card=node(root,"card"),f=node(card,"controls");
   const tasks=distinct(catalogue.map(d=>d.task)),task=loadLabel("task",tasks,"");
   query(f,"search-data","Name, target or text field",state.q,v=>setState({q:v,data:""}));
@@ -74,7 +78,7 @@ function datasets(){
   if(D.paired_gains.some(x=>x.dataset===focus.id))
     button(right,"See prediction gains →",()=>goTo("gains",{data:focus.id,mode:"paired"}),"solid");
   const axis=D.site_per_dataset.find(x=>x.dataset===focus.id&&groups.A1.keys.includes(x.measure));
-  if(axis)button(right,"See model behaviour →",()=>goTo("behaviour",{data:focus.id,measure:axis.measure}),"link");
+  if(axis)button(right,"See answer diagnostics →",()=>goTo("behaviour",{data:focus.id,measure:axis.measure}),"link");
   html("h3","Source and terms",right);
   html("p",focus.terms||focus.licence||"Check the original terms before reuse.",right);
   if(focus.scope)html("p",focus.scope,right);

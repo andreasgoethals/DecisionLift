@@ -1,9 +1,9 @@
 const groups={
-  A1:{name:"Answer quality",keys:["binary_auc","multiclass_auc","regression_rho","calibration"],question:"What can the model infer from text alone?",
-    intro:"We withhold the other columns and compare answers with known outcomes. This diagnoses the information a model picks up and how it expresses uncertainty."},
-  A2:{name:"Robustness",keys:["validity","stability","field_order","option_order"],question:"What changes an answer?",
+  A1:{name:"Signal & confidence",keys:["binary_auc","multiclass_auc","regression_rho","calibration"],question:"What can the model infer from text alone?",
+    intro:"We withhold the other columns and compare answers with known outcomes. These checks describe the features. The tabular predictor still makes the final prediction."},
+  A2:{name:"Sensitivity",keys:["validity","stability","field_order","option_order"],question:"What changes an answer?",
     intro:"A model should react when the meanings of the options change and stay consistent when only the presentation changes. These are separate tests."},
-  A3:{name:"Text & answer similarity",keys:["a3_similarity"],question:"How do models group texts?",
+  A3:{name:"Text vs answer distances",keys:["a3_similarity"],question:"Do similar texts get similar answers?",
     intro:"Two descriptions can use similar words yet point to different outcomes. We ask whether a model groups texts in the same way as a general text encoder."}
 };
 const geometry=(D.answer_reporting?.geometry||[]).flatMap(name=>{
@@ -49,7 +49,7 @@ function answers(){
   const idList=distinct(a3?geometry.flatMap(p=>p.cells.map(c=>c[1])):
     D.site_per_dataset.filter(r=>r.measure===k).map(r=>r.dataset));
   const selected=loadLabel("data",idList,"");
-  intro("Group A · Model behaviour",g.question,g.intro);
+  intro("Group A · Answer diagnostics",g.question,g.intro);
   segment(root,"Behaviour test",tabs.map(t=>[t,t+" · "+groups[t].name]),phase,
     phase=>setState({phase,measure:"",data:"",units:"",sort:"",lens:"",detail:"",asc:false}));
   if(phase==="A2"){

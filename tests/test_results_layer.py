@@ -289,6 +289,27 @@ def test_fetch_verifies_and_installs_a_published_bundle(tmp_path):
 
 # ------------------------------------------------------------------ site
 
+def test_inline_summary_round_trip_and_html_boundary():
+    import base64
+    import gzip
+
+    from decisionlift.reporting import site
+
+    edge = "</script> & Δ"
+    plain = site._inline_summary({"label": edge})
+    assert "<" not in plain and json.loads(plain)["label"] == edge
+    records = {"datasets": [{"terms": edge}], "rows": [[i, i / 7, edge, None] for i in range(32_000)]}
+    payload = site._inline_summary(records)
+    assert payload == site._inline_summary(records)
+    assert "<" not in payload and len(payload) < len(json.dumps(records)) / 2
+    metadata = json.loads(payload)
+    assert metadata["datasets"] == records["datasets"]
+    blob = base64.b64decode(metadata.pop("tables_gzip"), validate=True)
+    assert {**metadata, **json.loads(gzip.decompress(blob))} == records
+    with pytest.raises(ValueError):
+        site._inline_summary({"rows": [float("nan")]})
+
+
 def test_site_script_parses_and_files_are_checksummed(tmp_path):
     from decisionlift import suites
     from decisionlift.reporting import site
