@@ -598,3 +598,41 @@ def test_resuming_a_completed_prefix_checks_cached_replies_together(local, monke
         with pytest.raises(ValueError, match="original hosted reply"):
             c.execute("extract", **kwargs, first_n=4, pilot_receipt=proof)
         assert len(api.calls) == 4
+
+
+def test_prefix_restarts_reuse_one_journal_and_keep_exact_dispatch_counts(local):
+    import hashlib
+
+    from study.hosted_campaign import _requests
+
+    api = Provider()
+    with runner(local, review_scope="dataset") as c:
+        name = local[0]["dataset_id"]
+        kwargs = dict(http=api, dataset_id=name, approval=c.preview(name)["approval"])
+        proof = c.execute("pilot", **kwargs)["pilot_receipt"]
+        for limit in (3, 3, 4):
+            c.execute("extract", **kwargs, first_n=limit, pilot_receipt=proof)
+        assert len(api.calls) == 4
+        events = [json.loads(row) for row in (c.root / "dispatch.log").read_text().splitlines()]
+        hits = [e for e in events if e["event"] == "cache_reuse"]
+        assert [e["items"] for e in hits] == [1, 3, 3]
+        keys = [r.cache_key for r in _requests(local[0], c.settings, first_only=False)]
+        for row in hits:
+            assert "request_keys" not in row and row["dataset_id"] == name
+            assert row["prefix_keys_sha256"] == hashlib.sha256("".join(keys[:row["items"]]).encode()).hexdigest()
+        runs = [e["timing"] for e in events if e["event"] == "dispatch_finished"]
+        assert len(runs) == 4 and len({run["run_id"] for run in runs}) == 1
+        assert runs[0]["after_measurement_id"] == 0
+        assert [sum(t["items"] for t in run["stages"] if t["stage"] == "api_request")
+                for run in runs] == [1, 2, 0, 1]
+        folder = paths.manifests_dir("feature_creation") / "timings"
+        summary, = folder.glob("subq_snap_*.json")
+        total = json.loads(summary.read_bytes())
+        assert {k["stage"]: k["items"] for k in total["stages"] if k["stage"] != "rate_limit_wait"} == {
+            "api_request": 4, "cache_reuse": 7,
+        }
+        with closing(sqlite3.connect(runs[0]["database"])) as db:
+            cached = db.execute("SELECT item_keys_json FROM measurements WHERE stage='cache_reuse'")
+            assert [r[0] for r in cached] == ["[]"] * 3
+            measured = db.execute("SELECT item_keys_json FROM measurements WHERE stage='api_request'")
+            assert {k for r in measured for k in json.loads(r[0])} == set(keys[:4])

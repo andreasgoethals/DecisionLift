@@ -233,10 +233,14 @@ class Campaign:
     def _extractor(self, client, item, available, *, replay=False):
         cache = ResponseCache(self.store(item, "replays" if replay else "stores"), item["dataset_id"])
         phase = "A2" if replay else "feature_creation"
+        # execute() serializes the whole campaign. Appending a dataset's next
+        # prefix to its journal keeps evidence separate across releases and phases.
+        scope = {"hosted_review": digest(self.review), "dataset_id": item["dataset_id"], "phase": phase}
         return DatasetExtractor(
             cache, client, self.limits, gate=self.gate, validate_context=self.validate,
             campaign_available_usd=available, phase=phase,
-            timings=timing_journal(self.model.name, phase=phase),
+            timings=timing_journal(self.model.name, phase=phase, run_id=digest(scope)[:32],
+                                   context=scope, resume=True),
             log=self.root / "dispatch.log", fast_admission=True,
         )
 

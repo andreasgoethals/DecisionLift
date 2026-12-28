@@ -9,6 +9,7 @@ A lost/ambiguous response is NOT automatically retried: billing may already have
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import time
@@ -669,6 +670,9 @@ class DatasetExtractor:
             remaining = db.execute(
                 "SELECT COUNT(*) FROM extraction_jobs WHERE status='completed'"
             ).fetchone()[0]
+        # Repeatedly writing every key at each restart can dwarf the actual jobs.
+        # The approved input order plus this digest identifies the verified prefix.
+        sequence = hashlib.sha256()
         reused = 0
         while remaining:
             batch = []
@@ -705,14 +709,16 @@ class DatasetExtractor:
                     response_features(request, answer)
                     self._observe_model("cache_hit", answer)
                     keys.append(key)
-                if keys:
-                    append_event(self.log, "cache_reuse", request_keys=keys)
-                    self.timings.record("cache_reuse", dataset_id=self.cache.dataset_id,
-                                        item_keys=keys, items=len(keys))
-                    reused += len(keys)
-                    remaining -= len(keys)
+                sequence.update("".join(keys).encode("ascii"))
+                reused += len(keys)
+                remaining -= len(keys)
             if len(keys) < len(batch):
-                return reused, chain(batch[len(keys):], iterator)
+                iterator = chain(batch[len(keys):], iterator)
+                break
+        if reused:
+            append_event(self.log, "cache_reuse", dataset_id=self.cache.dataset_id,
+                         items=reused, prefix_keys_sha256=sequence.hexdigest())
+            self.timings.record("cache_reuse", dataset_id=self.cache.dataset_id, items=reused)
         return reused, iterator
 
     def run(self, requests):

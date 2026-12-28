@@ -7,6 +7,7 @@ These client/batch durations include input preparation, not just GPU kernel exec
 
 from __future__ import annotations
 
+import json
 import math
 import sqlite3
 import time
@@ -20,7 +21,9 @@ from decisionlift.core.utils.serialization import canonical_json, write_json
 
 
 class TimingJournal:
-    def __init__(self, name, *, phase="feature_creation", run_id=None, context=None):
+    def __init__(self, name, *, phase="feature_creation", run_id=None, context=None, resume=False):
+        if resume and not run_id:
+            raise ValueError("A resumed journal requires a fixed run ID")
         self.phase = paths.phase_name(phase)
         self.run_id = paths.output_component(run_id or uuid4().hex)
         self.name = paths.output_component(name)
@@ -32,6 +35,37 @@ class TimingJournal:
             paths.large_outputs_dir() / paths.result_relative(self.phase) / "timings"
             / f"{self.name}_{self.run_id}.sqlite3"
         )
+        self._after = self._resume_offset() if resume else None
+
+    @property
+    def _manifest(self):
+        return paths.manifests_dir(self.phase) / "timings" / f"{self.name}_{self.run_id}.json"
+
+    def _metadata(self):
+        return dict(schema="jevpfn.timing.v1", name=self.name, run_id=self.run_id,
+                    phase=self.phase, context=self.context)
+
+    def _resume_offset(self):
+        """One locked writer can extend an existing journal across dispatches."""
+        if self.path.is_symlink() or self._manifest.is_symlink():
+            raise ValueError("Expected unlinked timing evidence")
+        if not self.path.exists():
+            if self._manifest.exists():
+                raise ValueError("Restore the missing timing journal before resuming")
+            return 0
+        with closing(sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            meta = db.execute("SELECT value FROM metadata WHERE key='run'").fetchone()
+            if not meta or json.loads(meta[0]) != self._metadata():
+                raise ValueError("Timing journal identity differs from this run")
+            n, offset = db.execute("SELECT COUNT(*), COALESCE(MAX(id),0) FROM measurements").fetchone()
+            if n != offset:
+                raise ValueError("Restore the complete timing journal before resuming")
+        if self._manifest.exists():
+            old = json.loads(self._manifest.read_bytes())
+            if (any(old[k] != v for k, v in self._metadata().items() if k != "phase")
+                    or sum(stage["observations"] for stage in old["stages"]) > offset):
+                raise ValueError("Restore the timing journal matching its summary")
+        return offset
 
     def record(
         self,
@@ -73,20 +107,8 @@ class TimingJournal:
         with closing(sqlite3.connect(self.path, timeout=120)) as db, db:
             # Default DELETE journalling and FULL synchronization work on shared storage.
             db.execute("CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT)")
-            db.execute(
-                "INSERT OR IGNORE INTO metadata VALUES ('run', ?)",
-                (
-                    canonical_json(
-                        {
-                            "schema": "jevpfn.timing.v1",
-                            "name": self.name,
-                            "run_id": self.run_id,
-                            "phase": self.phase,
-                            "context": self.context,
-                        }
-                    ),
-                ),
-            )
+            db.execute("INSERT OR IGNORE INTO metadata VALUES ('run', ?)",
+                       (canonical_json(self._metadata()),))
             db.execute("""CREATE TABLE IF NOT EXISTS measurements (
                 id INTEGER PRIMARY KEY, created_utc TEXT NOT NULL, stage TEXT NOT NULL,
                 dataset_id TEXT, item_keys_json TEXT NOT NULL, items INTEGER NOT NULL,
@@ -120,7 +142,7 @@ class TimingJournal:
                 **context,
             )
 
-    def summary(self, *, dataset_id=None):
+    def summary(self, *, dataset_id=None, after_id=0):
         with self._lock:
             self._flush()
         rows = []
@@ -132,9 +154,9 @@ class TimingJournal:
                     """SELECT stage,dataset_id,COUNT(*),SUM(items),COUNT(seconds),
                         SUM(seconds),MIN(seconds),MAX(seconds),
                         SUM(error_type IS NOT NULL),SUM(cuda_synchronized)
-                        FROM measurements WHERE (? IS NULL OR dataset_id=?)
+                        FROM measurements WHERE id>? AND (? IS NULL OR dataset_id=?)
                         GROUP BY stage,dataset_id ORDER BY stage,dataset_id""",
-                    (dataset_id, dataset_id),
+                    (after_id, dataset_id, dataset_id),
                 ).fetchall()
         return {
             "schema": "jevpfn.timing.v1",
@@ -165,8 +187,12 @@ class TimingJournal:
 
     def write_summary(self):
         report = self.summary()
-        write_json(
-            paths.manifests_dir(self.phase) / "timings" / f"{self.name}_{self.run_id}.json",
-            report,
-        )
-        return report
+        # A stopped dispatch can end before a single observation is written.
+        if self._after is None or self.path.exists():
+            write_json(self._manifest, report)
+        # Keep the durable summary cumulative. A dispatch log must only count
+        # observations from this invocation, even after hundreds of restarts.
+        if self._after is None:
+            return report
+        current = self.summary(after_id=self._after) if self._after else report
+        return dict(current, after_measurement_id=self._after)

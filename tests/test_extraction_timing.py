@@ -171,3 +171,30 @@ def test_three_task_metric_sets_are_retained_in_prediction_store(isolated_output
     )
     assert json.loads(ref.read_text())["scores"] == scores
     pd.testing.assert_frame_equal(read_predictions(ref), table)
+
+
+def test_resumed_journal_rejects_mixed_identity_and_missing_or_older_evidence(isolated_output):
+    with pytest.raises(ValueError, match="fixed run ID"):
+        TimingJournal("metered", resume=True)
+    spec = dict(run_id="a" * 32, resume=True)
+    empty = TimingJournal("metered", context={"dataset": "one"}, **spec)
+    assert empty.write_summary()["stages"] == []
+    a = TimingJournal("metered", context={"dataset": "one"}, **spec)
+    a.record("api_request", seconds=0.25, items=1, item_keys=["q1"])
+    a.write_summary()
+    with pytest.raises(ValueError, match="identity"):
+        TimingJournal("metered", context={"dataset": "two"}, **spec)
+    b = TimingJournal("metered", context={"dataset": "one"}, **spec)
+    b.record("api_request", seconds=0.5, items=1, item_keys=["q2"])
+    second = b.write_summary()
+    assert second["after_measurement_id"] == 1
+    assert second["stages"][0]["wall_seconds"] == 0.5
+    assert b.summary()["stages"][0]["wall_seconds"] == 0.75
+    with sqlite3.connect(b.path) as db:
+        db.execute("DELETE FROM measurements WHERE id=2")
+    db.close()
+    with pytest.raises(ValueError, match="matching its summary"):
+        TimingJournal("metered", context={"dataset": "one"}, **spec)
+    b.path.unlink()
+    with pytest.raises(ValueError, match="missing timing journal"):
+        TimingJournal("metered", context={"dataset": "one"}, **spec)
