@@ -34,6 +34,7 @@ jobs:
           PY
           python -m pip install -r "$RUNNER_TEMP/control.txt" setuptools wheel '.[jev,notebooks]'
       - run: python -m ruff check decisionlift tests study scripts setup.py deployments src extensions
+      - run: python -m ruff format --check src/utils tests/test_development.py
       - run: python -m pytest -q
   installation:
     runs-on: ${{ matrix.os }}

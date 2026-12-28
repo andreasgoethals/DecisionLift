@@ -188,3 +188,77 @@ def test_retire_only_unchanged_owned_pdfs(isolated_output, fig):
     with pytest.raises(FileExistsError):
         fresh(fig, "plot", "A later plot.")
     assert changed.read_bytes() == b"edited"
+
+
+def test_directory_saver_retains_last_pdf_if_render_fails(tmp_path, fig, monkeypatch):
+    prior = figures.DirectorySaver(tmp_path).save(fig, "line", caption="old")
+    original = prior.read_bytes()
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("no render")
+
+    monkeypatch.setattr(fig, "savefig", fail)
+    with pytest.raises(RuntimeError, match="no render"):
+        figures.DirectorySaver(tmp_path).save(fig, "line", caption="new")
+    assert prior.read_bytes() == original
+
+
+def test_publication_checks_entire_incoming_set_before_replacing_any_pdf(isolated_output, fig, monkeypatch):
+    save = figures.FigureSaver("nb")
+    old = save(fig, "first", "Old line")
+    manual = save.folder / "02_second.pdf"
+    manual.write_bytes(b"manuscript")
+    prior = {p.name: p.read_bytes() for p in save.folder.iterdir()}
+    with figures.staged_figures("nb") as (environment, publish):
+        monkeypatch.setenv("DECISIONLIFT_FIGURE_STAGE", environment["DECISIONLIFT_FIGURE_STAGE"])
+        writer = figures.FigureSaver("nb")
+        fig.suptitle("New")
+        staged = writer(fig, "first", "Replacement")
+        writer(fig, "second", "Another figure")
+        assert staged != old and staged.read_bytes() != old.read_bytes()
+        with pytest.raises(FileExistsError):
+            publish()
+        staged.write_bytes(b"damaged")
+        with pytest.raises(ValueError, match="inventory"):
+            publish()
+    assert {p.name: p.read_bytes() for p in save.folder.iterdir()} == prior
+
+
+def test_late_manifest_failure_rolls_back_replacements_and_new_pdfs(isolated_output, fig, monkeypatch):
+    save = figures.FigureSaver("nb")
+    save(fig, "line", "Original")
+    saved = {p.name: p.read_bytes() for p in save.folder.iterdir()}
+    with figures.staged_figures("nb") as (environment, publish):
+        monkeypatch.setenv("DECISIONLIFT_FIGURE_STAGE", environment["DECISIONLIFT_FIGURE_STAGE"])
+        new = figures.FigureSaver("nb")
+        fig.suptitle("Different")
+        new(fig, "line", "Changed")
+        new(fig, "line", "Extra one")
+
+        def fail(*args):
+            raise OSError("manifest locked")
+
+        monkeypatch.setattr(figures, "atomic_text", fail)
+        with pytest.raises(OSError, match="manifest locked"):
+            publish()
+    assert {p.name: p.read_bytes() for p in save.folder.iterdir()} == saved
+
+
+def test_successful_rerun_retires_only_unchanged_owned_pdfs(isolated_output, fig, monkeypatch):
+    save = figures.FigureSaver("nb")
+    old = save(fig, "line", "First")
+    outdated = save(fig, "older", "Older")
+    user = save(fig, "other", "Other")
+    user.write_bytes(b"an edit")
+    before = old.read_bytes()
+    with figures.staged_figures("nb") as (env, publish):
+        monkeypatch.setenv("DECISIONLIFT_FIGURE_STAGE", env["DECISIONLIFT_FIGURE_STAGE"])
+        with pytest.raises(ValueError, match="workspace"):
+            figures.FigureSaver("wrong")
+        new = figures.FigureSaver("nb")
+        fig.suptitle("Different")
+        new(fig, "line", "Updated")
+        publish()
+    assert old.read_bytes() != before
+    assert not outdated.exists() and user.read_bytes() == b"an edit"
+    assert figures.read_manifest("nb") == new.entries

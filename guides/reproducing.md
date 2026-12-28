@@ -72,7 +72,7 @@ if failed:
     raise RuntimeError(f"Check these notebooks before using the reports: {failed}")
 ```
 
-The runner uses available CPU and memory, starts longer independent notebooks first and limits threads inside each kernel. Pass `max_workers=2` to cap concurrency. The command above uses one worker for machines with shared resources. Each notebook gets a fresh kernel. The cross-study synthesis waits for the other notebooks to succeed. Review `output/All_Results.md` and `output/CAPTIONS.md` after completion.
+The runner uses available CPU and memory, starts longer independent notebooks first and limits threads inside each kernel. Pass `max_workers=2` to cap concurrency. For a shared machine, use `run_all(max_workers=1)` or the `--workers 1` command in the setup sequence. Each notebook gets a fresh kernel. The cross-study synthesis waits for the other notebooks to succeed. Review `output/All_Results.md` and `output/CAPTIONS.md` after completion.
 
 For separate one-notebook invocations, `--defer-summaries` saves rebuilding the combined files after every run. When all the runs succeed, use `python -m decisionlift.reporting.run_notebooks --summaries-only` once. This final step reads the existing reports and figure manifests without starting any kernels.
 

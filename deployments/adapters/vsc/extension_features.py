@@ -247,13 +247,14 @@ def extract(client, dataset, review, root):
                 yield request
 
         completed = reused = 0
-        for status in _verified_requests(cache, client, requests(), resuming=resuming):
-            if status not in {"cache_hit", "completed"}:
-                raise RuntimeError("Incomplete response store")
-            completed += status == "completed"
-            reused += status == "cache_hit"
-            if (completed + reused) % 500 == 0:
-                print(dataset, completed, reused, flush=True)
+        with cache.serial_session() as session:
+            for status in _verified_requests(session, client, requests(), resuming=resuming):
+                if status not in {"cache_hit", "completed"}:
+                    raise RuntimeError("Incomplete response store")
+                completed += status == "completed"
+                reused += status == "cache_hit"
+                if (completed + reused) % 500 == 0:
+                    print(dataset, completed, reused, flush=True)
         if completed + reused != item["unique_inputs"]:
             raise ValueError("Wrong number of completed requests")
         report = dict(**expected, settings=client.settings, dataset=dataset, completed=completed,

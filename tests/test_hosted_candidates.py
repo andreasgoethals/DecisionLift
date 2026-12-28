@@ -323,6 +323,8 @@ def test_sqwish_dispatch_is_stable_across_recovery_and_distinct_per_replay(plugi
 
 @pytest.mark.parametrize(("name", "extra", "expected"), [
     ("sage", {"meta": {"model": "conflict"}}, "ambiguous_usage"),
+    *[("luna", {"usage": {"input_tokens": 23, "input_tokens_details": details}}, "ambiguous_usage")
+      for details in ({"cached_tokens": 3}, {"cache_write_tokens": 1}, {"cached_tokens": False}, None)],
     ("gemini_decision_2", {"usage": {"total_input_tokens": 2, "input_tokens": 4}}, "ambiguous_usage"),
     ("gemini_decision_2", {"usage": {"total_input_tokens": True}}, "ambiguous_usage"),
     ("gemini_decision_2", {"model": None}, "invalid_response"),
@@ -362,11 +364,35 @@ def test_paid_replies_are_saved_before_validation(name, extra, expected, plugins
     assert (reserved > 0) == (expected == "ambiguous_usage")
     assert (spent > 0) == (expected == "invalid_response")
 
+def test_luna_confirmed_plain_input_keeps_the_native_reply(plugins):
+    model = plugins["luna"]
+    req = bind(model, "choice")
+    raw = sample(model, "choice", req)
+    raw["usage"]["input_tokens_details"] = {"cache_write_tokens": 0, "cached_tokens": 0}
+    assert model.ledger_reply(raw) == raw
+    assert response_features(req, raw)["p_c001"] == 0.8
+    raw["usage"]["input_tokens_details"]["cache_write_tokens"] = 1
+    with pytest.raises(ValueError):
+        response_features(req, raw)
+
+
+def test_luna_explicit_mode_preserves_input_and_avoids_cache_charges():
+    from decisionlift.core.utils.serialization import digest
+
+    model = pinned("luna")
+    bodies = [model.spec.body(bind(model, kind)) for kind in PROMPTS]
+    assert "-v2-uncached-" in model.api_mapping_version
+    assert digest(bodies) == "fbea3e2f0afc222dcd960c1b9f1cbe136df277d4f83f5998ca265d0a2850023d"
+    for body in bodies:
+        assert body.pop("prompt_cache_options") == {"mode": "explicit"}
+        assert "prompt_cache_breakpoint" not in body
+    assert digest(bodies) == "9ae526ea5cf5a4c0b944abc0f3e3e8847f85e81b17ccc7eb3c6bcbaeefeded42"
+
+
 # The v1 mapping covers the canonical request body, including exact option order
 # and score descriptions. Bump that mapping before changing these fixture hashes.
 @pytest.mark.parametrize(("name", "expected"), [
     ("jev_116", "5f608d466d6634b52d9fa5206973f63c9b04b68290435b05ba5b286008b43d7a"),
-    ("luna", "9ae526ea5cf5a4c0b944abc0f3e3e8847f85e81b17ccc7eb3c6bcbaeefeded42"),
     ("gemini_decision_2", "6c9e6e454b191819cc58572263728280223c72fcea03a34b4df588252abb9fde"),
     ("microsoft_11", "2301174070f5e96c966ce634cfa1eaeb67a247830cdb131ec5e312a99c9ee5c5"),
     ("drex_max_25", "31344dcd9a9e27840fddb134d06570f59c3050dd7e272e1decf9c1b26dce4482"),

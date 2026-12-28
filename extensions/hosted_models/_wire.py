@@ -54,7 +54,9 @@ def body(protocol, model, payload):
         item["choices"] = [{"value": k, "description": d} for k, d in q["criteria"].items()]
     elif native == "score":
         item["levels"] = [{"label": str(i), "description": text} for i, text in enumerate(q["criteria"])]
-    return {"model": model, "input": content, "questions": [item]}
+    # Each input is deduplicated locally. Explicit mode with no breakpoints
+    # avoids paying for unused cache writes and keeps the single input tariff.
+    return {"model": model, "input": content, "questions": [item], "prompt_cache_options": {"mode": "explicit"}}
 
 
 def legend(q):

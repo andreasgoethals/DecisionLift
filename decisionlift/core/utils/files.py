@@ -13,22 +13,28 @@ class ReplacementBlocked(PermissionError):
     """The completed output should remain available for manual recovery."""
 
 
+def staging_parent(destination: Path) -> Path:
+    """Keep transient files off synced volumes without losing atomic rename semantics."""
+    from os import environ
+
+    configured = environ.get("DECISIONLIFT_RELEASE_STAGING")
+    if not configured:
+        return destination
+    root = Path(configured)
+    if not root.is_absolute() or root.resolve() != root:
+        raise ValueError("Expected an absolute external staging directory without links")
+    root.mkdir(parents=True, exist_ok=True)
+    if destination.stat().st_dev != root.stat().st_dev:
+        raise ValueError("Release staging and destination must share a filesystem")
+    return root
+
+
 @contextmanager
 def staging_directory(parent: Path):
     """Clean scratch space unless a completed replacement needs recovery."""
     import shutil
-    from os import environ
 
-    destination = Path(parent)
-    stage_parent = destination
-    if configured := environ.get("DECISIONLIFT_RELEASE_STAGING"):
-        stage_parent = Path(configured)
-        if not stage_parent.is_absolute() or stage_parent.resolve() != stage_parent:
-            raise ValueError("Expected an absolute external staging directory without links")
-        stage_parent.mkdir(parents=True, exist_ok=True)
-        if destination.stat().st_dev != stage_parent.stat().st_dev:
-            raise ValueError("Release staging and destination must share a filesystem")
-    stage = Path(tempfile.mkdtemp(dir=stage_parent, prefix=".export-"))
+    stage = Path(tempfile.mkdtemp(dir=staging_parent(Path(parent)), prefix=".export-"))
     try:
         yield stage
     except ReplacementBlocked:
@@ -69,9 +75,11 @@ def atomic_replace(temporary: Path, path: Path, *, fresh_directory: bool = False
 
 @contextmanager
 def atomic_output(path: Path, *, suffix: str = ".pending"):
-    """Build one file beside its destination. Retain a complete copy on a sharing violation."""
+    """Stage an atomic write and retain a completed copy on a sharing violation."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", suffix=suffix,
+    parent = staging_parent(path.parent)
+    prefix = f".{path.name}." if parent == path.parent else ".write-"
+    with tempfile.NamedTemporaryFile(dir=parent, prefix=prefix, suffix=suffix,
                                      delete=False) as handle:
         temporary = Path(handle.name)
     try:

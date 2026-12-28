@@ -85,13 +85,23 @@ def test_citation_matches_project_metadata():
 
 def test_public_readme_links_resolve_without_private_manuals():
     root = paths.REPO_ROOT
-    readme = (root / "README.md").read_text(encoding="utf-8")
-    for match in re.finditer(r"\[[^\]]*\]\((<[^>]+>|[^)]+)\)", readme):
-        target = match[1].strip("<>").split("#", 1)[0]
-        if target and not re.match(r"[a-z]+:", target):
-            path = (root / unquote(target)).resolve()
-            assert not path.is_relative_to((root / "docs").resolve()), target
-            assert path.exists(), target
+    tracked = set(subprocess.check_output(
+        ["git", "ls-files", "-z"], cwd=root,
+    ).decode("utf-8").strip("\0").split("\0"))
+    for source in sorted(name for name in tracked if name.endswith(".md")):
+        document = root / source
+        body = document.read_text(encoding="utf-8")
+        for match in re.finditer(r"\[[^\]]*\]\((<[^>]+>|[^)]+)\)", body):
+            target = match[1].strip("<>").split("#", 1)[0]
+            if not target or re.match(r"[a-z]+:", target):
+                continue
+            path = (document.parent / unquote(target)).resolve()
+            relative = path.relative_to(root.resolve()).as_posix()
+            assert not path.is_relative_to((root / "docs").resolve()), (source, target)
+            assert path.exists(), (source, target)
+            assert relative in tracked or (
+                path.is_dir() and any(item.startswith(relative + "/") for item in tracked)
+            ), (source, target)
 
 
 def test_sensitive_and_large_artifacts_are_ignored():
@@ -101,6 +111,10 @@ def test_sensitive_and_large_artifacts_are_ignored():
         "docs/TEMPLATE.md",
         "docs/nested/new-manual.md",
         "data/raw/dataset/data.csv",
+        "data/.hosted-workspace",
+        "data/hosted-results/provider-release.zip",
+        "data/hosted/provider/ledger.sqlite3",
+        "data/hosted_unverified/provider/usage.json",
         "data/decision_inputs/dataset.sqlite3",
         "data/jev_cache/dataset.sqlite3",
         "checkpoints/model/model.safetensors",

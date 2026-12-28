@@ -6,18 +6,22 @@ import argparse
 import importlib
 import json
 import re
-from contextlib import ExitStack, closing
+from contextlib import ExitStack, closing, contextmanager
+from copy import deepcopy
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from itertools import islice
 from pathlib import Path
 
 from decisionlift.api import (
+    append_event,
     digest,
     file_lock,
     hosted_release,
     hosted_usage,
     materialize_views,
     paths,
+    recover_rollback,
     timing_journal,
     write_json,
 )
@@ -27,6 +31,7 @@ from decisionlift.features.extraction.spending import register_policy
 from decisionlift.features.extraction.token_audit import selected_inputs
 from decisionlift.features.questions.templates import TEMPLATE_VERSION
 from decisionlift.features.stores.cache import ResponseCache
+from study.hosted_workspace import archive_path, archived_usage
 
 _OK = {"completed", "cache_hit", "recovered_response"}
 _FIELDS = {
@@ -117,10 +122,32 @@ class GrantGate(RateGate):
             raise ValueError("Credit window closed during the run")
 
 
+def _reviewed_pacing(limits, plan, pacing):
+    """Only the request rate and worker count may change. The grant, tariff and token bound stay frozen."""
+    if (plan.get("review_scope") != "dataset" or not isinstance(pacing, dict)
+            or set(pacing) != {"workers", "requests_per_second", "source", "checked_on"}):
+        raise ValueError("A pacing review requires one dataset, worker count, request rate, source and date")
+    checked = pacing["checked_on"]
+    if (not isinstance(checked, str) or date.fromisoformat(checked).isoformat() != checked
+            or not plan["price_checked_on"] <= checked <= datetime.now(UTC).date().isoformat()
+            or not isinstance(pacing["source"], str)
+            or not re.fullmatch(r"https://[^\s?#@]+", pacing["source"])):
+        raise ValueError("Verify the current pacing date and provider limits URL")
+    return replace(limits, workers=pacing["workers"], requests_per_second=pacing["requests_per_second"])
+
+
 class Campaign:
     """One local ledger per dataset and paid request identity. Never spend on a cluster."""
 
-    def __init__(self, plan, model, limits, panel):
+    def __init__(self, plan, model, limits, panel, *, pacing=None):
+        plan, panel = deepcopy(plan), deepcopy(panel)
+        expected, reviewed_limits = read_plan(plan)
+        self._route = self._route_identity(expected)
+        if limits != reviewed_limits or self._route_identity(model) != self._route:
+            raise ValueError("The model and spending limits must match the reviewed plan")
+        if pacing is not None:
+            limits = _reviewed_pacing(limits, plan, pacing)
+        self._pacing = None if pacing is None else dict(pacing)
         self.model, self.limits, self.panel = model, limits, panel
         self.settings = dict(provider=model.name, model=model.model, version=model.revision,
                              template_version=TEMPLATE_VERSION, api_mapping_version=model.api_mapping_version,
@@ -138,13 +165,21 @@ class Campaign:
         ])
         if not panel or len({i["dataset_id"] for i in panel}) != len(panel):
             raise ValueError("Expected a nonempty panel of distinct datasets")
-        namespace = "hosted_unverified" if model.request_only else "hosted"
-        self.root = paths.require_project_output(
-            paths.jev_cache_path(namespace) / model.name / digest(self.settings)
-        )
+        self._binding = digest(self.review)
+        base, self.timings = paths.hosted_paths(request_only=model.request_only)
+        expected = base / model.name / digest(self.settings)
+        self.root = paths.require_project_output(expected)
+        if self.root != expected:
+            raise ValueError("Hosted campaign storage must not use links")
         self.validate = model.body_limit(plan["max_request_bytes"])
         self.gate = GrantGate(limits, plan["expires_on"],
                               provider_enforced_tokens=plan.get("provider_enforced_tokens", False))
+
+    @staticmethod
+    def _route_identity(model):
+        return (model.name, model.model, model.revision, model.api_mapping_version, model.request_only,
+                model.reported_model, model.checked_on, model.probability_decimals, model.precision_evidence,
+                model.spec, model.endpoint, model.deployment, model.credentials)
 
     def store(self, item, group="stores"):
         return self.root / group / (paths.output_component(item["dataset_id"]) + ".sqlite3")
@@ -158,7 +193,10 @@ class Campaign:
         selected = [item for item in self.panel if item["dataset_id"] == dataset_id]
         if len(selected) != 1:
             raise ValueError("Select exactly one dataset for review")
-        return selected, digest({"review": digest(self.review), "dataset_id": dataset_id})
+        scope = {"review": digest(self.review), "dataset_id": dataset_id}
+        if self._pacing is not None:
+            scope["pacing"] = self._pacing
+        return selected, digest(scope)
 
     def preview(self, dataset_id=None):
         scope, approval = self._scope(dataset_id)
@@ -168,7 +206,9 @@ class Campaign:
                 self.validate(request)
                 kinds.add(json.loads(request.payload_json)["question"]["kind"])
         n = sum(bool(i["unique_inputs"]) for i in scope)
-        return dict(**self.pin, **self.account_basis, root=str(self.root), approval=approval, dataset_id=dataset_id,
+        options = {"pacing": dict(self._pacing)} if self._pacing is not None else {}
+        return dict(**self.pin, **self.account_basis, **options, root=str(self.root), approval=approval,
+                    dataset_id=dataset_id,
                     campaign_approval=digest(self.review), datasets=len(scope),
                     distinct_inputs=sum(i["unique_inputs"] for i in scope),
                     pilot_requests=n, question_types=sorted(kinds),
@@ -180,10 +220,29 @@ class Campaign:
             for item in self.panel:
                 yield group, item, self.store(item, group)
 
+    def _review_path(self):
+        path = self.root / "review.json"
+        if self.timings is not None and not path.is_file():
+            work = self.timings.parent
+            migrated = json.loads((work / "activation.json").read_bytes())["files"]
+            archive = archive_path(self.root)
+            if path.relative_to(work).as_posix() in migrated or archive.exists():
+                raise ValueError("Restore the missing release before resuming the campaign")
+        return path
+
+    def _prior_usage(self):
+        for receipt in (self.root / "pilot.json", self.root / "usage.json", *self.root.glob("pilots/*.json")):
+            if receipt.exists():
+                yield json.loads(receipt.read_bytes())
+        if self.timings is not None:
+            checkpoint = archived_usage(self.root)
+            if checkpoint is not None:
+                yield checkpoint
+
     def report(self):
         rows = {"stores": {}, "replays": {}}
         releases = {}
-        review = self.root / "review.json"
+        review = self._review_path()
         bound = review.is_file()
         if bound and json.loads(review.read_bytes()) != self.review:
             raise ValueError("Restore the original reviewed plan and prepared inputs")
@@ -196,16 +255,13 @@ class Campaign:
             rows[group][key] = hosted_usage(path, key, self.limits, releases=releases)
         # A restored, older database can look perfectly healthy by itself.
         # Neither the paid pilot nor later dispatches may disappear on resume.
-        for receipt in (self.root / "pilot.json", self.root / "usage.json", *self.root.glob("pilots/*.json")):
-            if not receipt.exists():
-                continue
-            saved = json.loads(receipt.read_bytes())
+        for saved in self._prior_usage():
             if not bound or saved.get("approval") != digest(self.review):
                 raise ValueError("Restore the original reviewed plan and prepared inputs")
             for group, section in (("stores", "datasets"), ("replays", "replays")):
                 for key, current in rows[group].items():
                     prior = saved[section][key]
-                    if (any(current[k] < prior[k] for k in ("attempts", "completed", "input_tokens"))
+                    if (any(current[k] < prior[k] for k in ("attempts", "completed", "input_tokens", "output_tokens"))
                             or current["spent_usd"] + 1e-10 < prior["spent_usd"]):
                         raise ValueError("Restore campaign ledgers matching the latest usage receipt")
         return dict(**self.pin, **self.account_basis, approval=digest(self.review), price={
@@ -217,7 +273,7 @@ class Campaign:
             totals=totals(v for group in rows.values() for v in group.values()))
 
     def _bind(self):
-        path = self.root / "review.json"
+        path = self._review_path()
         if path.exists():
             if json.loads(path.read_bytes()) != self.review:
                 raise ValueError("Restore the original reviewed plan and prepared inputs")
@@ -230,17 +286,58 @@ class Campaign:
                 register_policy(ResponseCache(store, item["dataset_id"]), self.limits)
             write_json(path, self.review)
 
-    def _extractor(self, client, item, available, *, replay=False):
-        cache = ResponseCache(self.store(item, "replays" if replay else "stores"), item["dataset_id"])
-        phase = "A2" if replay else "feature_creation"
-        # execute() serializes the whole campaign. Appending a dataset's next
-        # prefix to its journal keeps evidence separate across releases and phases.
+    @contextmanager
+    def locked(self):
+        """One provider writer, including recovery tools that take only a dataset lock."""
+        if paths.on_cluster():
+            raise ValueError("Hosted ledgers can only be updated locally")
+        with file_lock(self.root.parent / "campaign.lock", timeout=1), ExitStack() as locks:
+            if paths.hosted_paths(request_only=self.model.request_only) != (self.root.parents[1], self.timings):
+                raise ValueError("Hosted workspace changed, reload the campaign")
+            # Recovery uses the dataset lock. Hold all of them while calculating
+            # and spending the shared balance, including the separate A2 stores.
+            for _, _, path in self._ledgers():
+                locks.enter_context(file_lock(path.with_suffix(".extraction.lock"), timeout=1))
+            yield
+
+    def _recover_ledgers(self):
+        """Rollback is an SQLite operation only. No pending charge is released."""
+        for _, _, path in self._ledgers():
+            if path.resolve() != path or not path.is_file():
+                raise ValueError("Restore the missing campaign ledger before resuming")
+            recover_rollback(path)
+
+    def journal(self, group, item, *, recover=False):
+        phase = "feature_creation" if group == "stores" else "A2"
         scope = {"hosted_review": digest(self.review), "dataset_id": item["dataset_id"], "phase": phase}
+        return timing_journal(self.model.name, phase=phase, run_id=digest(scope)[:32], context=scope,
+                              resume=True, workspace=self.timings, recover=recover)
+
+    def _refresh_receipts(self):
+        """Finish interrupted local bookkeeping without opening a client, even after expiry."""
+        with self.locked():
+            path = self._review_path()
+            if not path.is_file() or path.is_symlink() or json.loads(path.read_bytes()) != self.review:
+                raise ValueError("Restore the original reviewed plan and prepared inputs")
+            self._recover_ledgers()
+            report = self.report()  # Includes monotonic checks against prior receipts and the archive.
+            if report["totals"]["unresolved"] or report["totals"]["held_usd"]:
+                raise ValueError("Reconcile outstanding charges before refreshing receipts")
+            for group, item, _ in self._ledgers():
+                journal = self.journal(group, item, recover=True)
+                if journal.path.exists():
+                    journal.write_summary()
+            write_json(self.root / "usage.json", report)
+            return report
+
+    def _extractor(self, client, item, available, *, replay=False):
+        group = "replays" if replay else "stores"
+        cache = ResponseCache(self.store(item, group), item["dataset_id"])
+        phase = "A2" if replay else "feature_creation"
         return DatasetExtractor(
             cache, client, self.limits, gate=self.gate, validate_context=self.validate,
             campaign_available_usd=available, phase=phase,
-            timings=timing_journal(self.model.name, phase=phase, run_id=digest(scope)[:32],
-                                   context=scope, resume=True),
+            timings=self.journal(group, item, recover=True),
             log=self.root / "dispatch.log", fast_admission=True,
         )
 
@@ -288,6 +385,9 @@ class Campaign:
                     finally:
                         worker.timings.write_summary()
                     return
+                if self._pacing is not None:
+                    append_event(self.root / "dispatch.log", "reviewed_pacing", dataset_id=dataset,
+                                 approval=self._scope(dataset)[1], pacing=self._pacing, first_n=first_n)
                 self._dispatch(client, item, pilot=pilot, available=available, first_n=first_n)
                 rows[dataset] = hosted_usage(self.store(item), dataset, self.limits)
                 if rows[dataset]["unresolved"]:
@@ -313,14 +413,23 @@ class Campaign:
 
     def execute(self, action, *, approval=None, pilot_receipt=None, dataset_id=None, acceptance=None,
                 http=None, first_n=None):
+        if self._route_identity(self.model) != self._route or digest(self.review) != self._binding:
+            raise ValueError("The reviewed plan or route changed, reload the campaign")
         if first_n is not None and (action != "extract" or type(first_n) is not int or first_n <= 0):
             raise ValueError("Only extraction supports a positive prefix length")
+        if action == "refresh-receipts":
+            if self._pacing is not None or any(x is not None for x in
+                                               (http, approval, dataset_id, pilot_receipt, acceptance)):
+                raise ValueError("Refresh the existing release offline without dispatch arguments")
+            return self._refresh_receipts()
         if action == "inspect":
             return self.preview(dataset_id)
         if action not in {"usage", "pilot", "extract", "materialize", "materialize-dataset", "replay-pilot", "replay"}:
             raise ValueError("Unknown action")
         if action == "usage":
             return self.report()
+        if self._pacing is not None and action != "extract":
+            raise ValueError("A reviewed pacing change is for extraction after a standard pilot only")
         if self.model.request_only and action not in {"pilot", "extract"}:
             raise ValueError("Request-only observations cannot enter feature views, a study replay or a transfer")
         scoped = self.review["plan"].get("review_scope") == "dataset" and action != "materialize"
@@ -343,14 +452,11 @@ class Campaign:
             raise ValueError("Dataset selection and study acceptance apply only to replays")
         if action not in {"materialize", "materialize-dataset"}:
             self._verify_grant()
-        with file_lock(self.root.parent / "campaign.lock", timeout=1), ExitStack() as locks:
-            # Recovery uses the dataset lock. Hold all of them while calculating
-            # and spending the shared balance, including the separate A2 stores.
-            for _, _, path in self._ledgers():
-                locks.enter_context(file_lock(path.with_suffix(".extraction.lock"), timeout=1))
+        with self.locked():
             if action != "pilot" and not (self.root / "review.json").is_file():
                 raise ValueError("Start with a reviewed pilot")
             self._bind()
+            self._recover_ledgers()
             pilot_path = (self.root / "pilots" / (paths.output_component(selected) + ".json")
                           if scoped else self.root / "pilot.json")
             if action == "materialize":
@@ -391,9 +497,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path)
     parser.add_argument(
-        "action", choices=["inspect", "pilot", "extract", "usage", "materialize-dataset", "materialize",
+        "action", choices=["inspect", "pilot", "extract", "usage", "refresh-receipts", "materialize-dataset", "materialize",
                            "replay-pilot", "replay"], default="inspect", nargs="?",
     )
+    parser.add_argument("--pacing", type=Path, help="Reviewed JSON rate change for a dataset after its pilot")
     parser.add_argument("--approval")
     parser.add_argument("--pilot-receipt")
     parser.add_argument("--dataset")
@@ -403,7 +510,10 @@ def main():
     plan = json.loads(args.plan.read_bytes())
     model, limits = read_plan(plan)
     with hosted_release(model):
-        campaign = Campaign(plan, model, limits, selected_inputs())
+        pacing = json.loads(args.pacing.read_bytes()) if args.pacing is not None else None
+        if args.pacing is not None and pacing is None:
+            raise ValueError("Expected a reviewed pacing object")
+        campaign = Campaign(plan, model, limits, selected_inputs(), pacing=pacing)
         result = campaign.execute(args.action, approval=args.approval, pilot_receipt=args.pilot_receipt,
                                   dataset_id=args.dataset, acceptance=args.acceptance, first_n=args.first_n)
         print(json.dumps(result, indent=2))

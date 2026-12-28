@@ -9,7 +9,7 @@ Locally both tiers are the repository output folder.
 from datetime import UTC, datetime
 from pathlib import Path
 
-from decisionlift.core.utils.locking import file_lock
+from decisionlift.core.utils.locking import file_lock, publication_lock
 from decisionlift.core.utils.serialization import canonical_json
 
 #: Per-batch progress: one line per encoder batch grew a DATA log to 116 MB on VSC.
@@ -44,6 +44,10 @@ def _append(path: Path, record: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     # Keep operational coordination outside logs, which contain .log files only.
     log_root = next((p for p in path.parents if p.name == "logs"), None)
-    lock = (log_root.parent / "manifests" / "event_locks" / path.relative_to(log_root)).with_suffix(".lock") if log_root else path.with_suffix(".lock")
-    with file_lock(lock), path.open("a", encoding="utf-8") as handle:
+    if log_root:
+        lease = publication_lock(log_root.parent / "manifests" / "event_locks",
+                                 path.relative_to(log_root).with_suffix(".lock"))
+    else:
+        lease = file_lock(path.with_suffix(".lock"))
+    with lease, path.open("a", encoding="utf-8") as handle:
         handle.write(canonical_json(record) + "\n")

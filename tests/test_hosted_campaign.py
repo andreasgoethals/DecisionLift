@@ -54,6 +54,11 @@ def local(isolated_output, monkeypatch):
     save_question_bank(bank)
     record = prepare_dataset_inputs(dataset, bank, variant="accepted")
     record["input_file_sha256"] = file_sha256(Path(record["path"]))
+    monkeypatch.delenv("PROJECT_WORK_DIR", raising=False)
+    # Isolate the activation marker as well as output, but read the real study configuration.
+    config = paths.structure.config_directory(paths.REPO_ROOT)
+    monkeypatch.setattr(paths.structure, "config_directory", lambda root: config)
+    monkeypatch.setattr(paths, "REPO_ROOT", isolated_output)
     return [record]
 
 
@@ -94,7 +99,12 @@ def test_google_quota_stops_without_an_automatic_retry_or_charge(local, monkeypa
     class Quota(Provider):
         def request(self, method, url, headers, body):
             self.calls.append(body)
-            return 429, {}, b'{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}'
+            violation = {"quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}
+            detail = {"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [None, violation]}
+            return 429, {"retry-after": "4"}, json.dumps({
+                "error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "private-value",
+                          "details": [detail, {}, None]},
+            }).encode()
 
     monkeypatch.setenv("GEMINI_API_KEY", "fixture-key")
     pin = dict(release="2", checked_on="2026-01-01", request_only=True)
@@ -109,7 +119,10 @@ def test_google_quota_stops_without_an_automatic_retry_or_charge(local, monkeypa
         assert totals["held_usd"] == totals["spent_usd"] == totals["unresolved"] == 0
         assert not (c.root / "pilot.json").exists()
         events = [json.loads(row) for row in (c.root / "dispatch.log").read_text().splitlines()]
-        assert [e["http_status"] for e in events if e["event"] == "quota_stop"] == [429]
+        stop, = [e for e in events if e["event"] == "quota_stop"]
+        assert stop["http_status"] == 429 and stop["retry_after_seconds"] == 4
+        assert stop["quota_scopes"] == ["requests_per_minute"]
+        assert "private-value" not in str(events) and "PerProject" not in str(events)
     # The same status from another service is still ambiguous.
     other = Quota()
     with runner(local, workers=1) as c:
@@ -636,3 +649,571 @@ def test_prefix_restarts_reuse_one_journal_and_keep_exact_dispatch_counts(local)
             assert [r[0] for r in cached] == ["[]"] * 3
             measured = db.execute("SELECT item_keys_json FROM measurements WHERE stage='api_request'")
             assert {k for r in measured for k in json.loads(r[0])} == set(keys[:4])
+
+
+def test_pacing_change_reuses_grant_and_pilot_but_requires_its_own_scope(local):
+    api = Provider()
+    name = local[0]["dataset_id"]
+    pacing = dict(workers=1, requests_per_second=100, checked_on="2026-01-02",
+                  source="https://example.org/rates")
+    with runner(local, review_scope="dataset") as original:
+        plan = original.review["plan"]
+        preview = original.preview(name)
+        kwargs = dict(http=api, dataset_id=name, approval=preview["approval"])
+        proof = original.execute("pilot", **kwargs)["pilot_receipt"]
+        updated = Campaign(plan, original.model, original.limits, local, pacing=pacing)
+        inspect = updated.execute("inspect", dataset_id=name)
+        assert inspect["pacing"] == pacing
+        assert inspect["approval"] != preview["approval"]
+        assert inspect["campaign_approval"] == preview["campaign_approval"]
+        assert inspect["pilot_reservation_usd"] == preview["pilot_reservation_usd"]
+        assert updated.root == original.root
+        assert updated.gate.interval == .01 and updated.limits.workers == 1
+        with pytest.raises(ValueError, match="approval"):
+            updated.execute("extract", **kwargs, first_n=2, pilot_receipt=proof)
+        kwargs["approval"] = inspect["approval"]
+        with pytest.raises(ValueError, match="pacing"):
+            updated.execute("pilot", **kwargs)
+        with pytest.raises(ValueError, match="pilot"):
+            updated.execute("extract", **kwargs, first_n=2)
+        assert len(api.calls) == 1
+        updated.execute("extract", **kwargs, first_n=2, pilot_receipt=proof)
+        assert len(api.calls) == 2
+        assert updated.report() == original.report()
+        assert original.report()["totals"]["input_tokens"] == 100
+        events = [json.loads(row) for row in (original.root / "dispatch.log").read_text().splitlines()]
+        changed, = [e for e in events if e["event"] == "reviewed_pacing"]
+        assert changed["pacing"] == pacing and changed["approval"] == inspect["approval"]
+        assert changed["first_n"] == 2 and changed["dataset_id"] == name
+        for change in ({"credit_limit_usd": 20}, {"source": "https://example.org/rates?key=test"},
+                       {"workers": False}, {"requests_per_second": 0}, {"checked_on": "2099-01-01"},
+                       {"tokens_per_second": 200}, {"provider_enforced_tokens": True}):
+            with pytest.raises(ValueError):
+                Campaign(plan, original.model, original.limits, local, pacing=pacing | change)
+
+
+@pytest.mark.parametrize("body", [None, {}, {"error": 429}, {"error": {"details": "requestsPerDay"}},
+                                  {"error": {"message": "TokensPerMinute", "details": [{}]}}])
+def test_generic_exhaustion_does_not_invent_a_quota_reason(body):
+    from extensions.hosted_models.gemini_decision_2 import quota_scopes
+
+    assert not quota_scopes(body)
+
+
+def test_campaign_rejects_mixed_plan_and_worker_arguments_before_first_use(local):
+    from dataclasses import replace
+
+    with runner(local) as c:
+        plan = c.review["plan"]
+        with pytest.raises(ValueError, match="match the reviewed plan"):
+            Campaign(plan, c.model, replace(c.limits, dataset_budget_usd=2), local)
+        changed = dict(plan, pin=dict(plan["pin"], release="1.2"))
+        with pytest.raises(ValueError, match="match the reviewed plan"):
+            Campaign(changed, c.model, c.limits, local)
+        assert not c.root.exists()
+
+
+def test_quota_evidence_uses_only_structured_violations():
+    from extensions.hosted_models.gemini_decision_2 import quota_scopes
+
+    detail = {"@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"},
+                             {"quotaId": "InputTokensPerModelPerMinute"}, {"quotaId": 4}]}
+    assert quota_scopes({"error": {"details": [detail]}}) == ("requests_per_day", "tokens_per_minute")
+
+
+@pytest.fixture
+def hosted_work(local, tmp_path, monkeypatch):
+    home = tmp_path / "checkout"
+    home.mkdir()
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / ".project-root").write_text(str(home), encoding="utf-8")
+    monkeypatch.setattr(paths, "REPO_ROOT", home)
+    monkeypatch.setenv("PROJECT_WORK_DIR", str(work))
+    monkeypatch.delenv("DECISIONLIFT_STAGING_ROOT", raising=False)
+    default = paths.jev_cache_path
+    monkeypatch.setattr(paths, "jev_cache_path", lambda name="jev_cache": (
+        home / "data" / name if name.startswith("hosted") else default(name)
+    ))
+    return work
+
+
+def test_move_hosted_campaign_is_lossless_and_resume_is_idempotent(local, hosted_work, monkeypatch):
+    from decisionlift.features.extraction.recovery import ledger_path
+    from study.hosted_workspace import activate
+
+    api = Provider()
+    with runner(local) as c:
+        summary = c.execute("inspect")
+        approval = summary["approval"]
+        receipt = c.execute("pilot", approval=approval, http=api)["pilot_receipt"]
+        original = c.store(local[0])
+        before = file_sha256(original)
+        account = c.report()
+        activation = activate()
+        assert activation["files"] >= 6
+        with pytest.raises(ValueError, match="workspace changed"):
+            c.execute("pilot", approval=approval, http=api)
+    with runner(local) as c:
+        moved = c.store(local[0])
+        assert original != moved and moved.is_relative_to(hosted_work)
+        assert before == file_sha256(moved) and c.report() == account
+        assert ledger_path(moved.stem, [c.model.name, c.root.name, "stores"]) == moved
+        assert c.execute("pilot", approval=approval, http=api)["pilot_receipt"] == receipt
+        assert len(api.calls) == 1
+        for _ in range(2):
+            c.execute("extract", approval=approval, pilot_receipt=receipt, http=api)
+        assert len(api.calls) == summary["distinct_inputs"]
+        assert file_sha256(original) == before
+        reports = list(c.timings.rglob("*.json"))
+        assert len(reports) == 1
+        assert json.loads(reports[0].read_bytes())["database"] == str(reports[0].with_suffix(".sqlite3"))
+        with pytest.raises(ValueError, match="already exists"):
+            activate()
+        monkeypatch.delenv("PROJECT_WORK_DIR")
+        with pytest.raises(ValueError, match="activated workspace"):
+            c.execute("pilot", approval=approval, http=api)
+
+
+def test_wrong_or_incomplete_workspace_fails_before_network(local, hosted_work):
+    from study.hosted_workspace import activate
+
+    owner = hosted_work / ".project-root"
+    owner.write_text("wrong", encoding="utf-8")
+    with pytest.raises(ValueError, match="another checkout"):
+        activate()
+    owner.write_text(str(paths.REPO_ROOT), encoding="utf-8")
+    activate()
+    (hosted_work / "campaigns" / "activation.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="activation receipt"), runner(local):
+        pytest.fail("A mismatched workspace must not enter the campaign")
+    (paths.REPO_ROOT / "data" / ".hosted-workspace").unlink()
+    with pytest.raises(ValueError, match="workspace binding"), runner(local):
+        pytest.fail("No silent fallback to the old ledger")
+
+
+def test_incomplete_sqlite_cannot_be_activated(local, hosted_work):
+    from study.hosted_workspace import activate
+
+    with runner(local) as c:
+        original = c.store(local[0])
+        original.parent.mkdir(parents=True)
+        original.write_bytes(b"not a database")
+        with pytest.raises(sqlite3.DatabaseError):
+            activate()
+        assert not (hosted_work / "campaigns").exists()
+        assert not (paths.REPO_ROOT / "data" / ".hosted-workspace").exists()
+        assert original.read_bytes() == b"not a database"
+
+
+def test_private_checkpoint_streams_every_file_and_preserves_previous(local, hosted_work, monkeypatch):
+    from study.hosted_archive import publish, verify
+    from study.hosted_workspace import activate
+
+    activate()
+    api = Provider()
+    with runner(local) as c:
+        summary = c.execute("inspect")
+        approval = summary["approval"]
+        receipt = c.execute("pilot", approval=approval, http=api)["pilot_receipt"]
+        first = publish(c)
+        dest = Path(first["path"])
+        assert dest.parent == paths.REPO_ROOT / "data" / "hosted-results"
+        assert first["sha256"] == file_sha256(dest)
+        manifest = verify(dest)
+        assert manifest["usage"] == c.report() and first["completed"] == 1
+        assert first["files"] == len(manifest["files"])
+        marker = paths.REPO_ROOT / "data" / ".hosted-workspace"
+        assert manifest["files"]["activation.json"]["sha256"] == marker.read_text(encoding="ascii")
+        assert not any(name.endswith(".lock") for name in manifest["files"])
+        assert any(name.startswith("timings/") for name in manifest["files"])
+        for name, info in manifest["files"].items():
+            assert info["sha256"] == file_sha256(hosted_work / "campaigns" / name)
+        with pytest.raises(FileExistsError):
+            publish(c)
+        with pytest.raises(FileExistsError):
+            publish(c, prior_sha="a" * 64)
+        c.execute("extract", approval=approval, pilot_receipt=receipt, http=api)
+        newer = publish(c, prior_sha=first["sha256"])
+        assert newer["completed"] == summary["distinct_inputs"] and newer["path"] == first["path"]
+        assert newer["sha256"] != first["sha256"]
+        assert len(list(dest.parent.iterdir())) == 1
+
+        # Change the inventory to require a new stage. A verification failure
+        # must leave the last confirmed archive intact.
+        write_json(c.root / "audit.json", {"round": 1})
+        def reject_new(p, **kwargs):
+            if p != dest:
+                raise ValueError("unverified")
+            return verify(p, **kwargs)
+
+        monkeypatch.setattr("study.hosted_archive.verify", reject_new)
+        with pytest.raises(ValueError, match="unverified"):
+            publish(c, prior_sha=newer["sha256"])
+        assert file_sha256(dest) == newer["sha256"]
+        assert verify(dest)["usage"] == c.report()
+
+
+def test_checkpoint_rejects_mismatched_hash_and_unsafe_names(tmp_path):
+    import zipfile
+
+    from study.hosted_archive import verify
+
+    for n, name in enumerate(("data.sqlite3", "../file", "C:/file", r"folder\file")):
+        path = tmp_path / f"bad-{n}.zip"
+        info = {"schema": "decisionlift.hosted-archive.v1", "files": {name: {"size": 1, "sha256": "0" * 64}}}
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr(name, "x")
+            archive.writestr("archive.json", json.dumps(info))
+        with pytest.raises(ValueError, match="checksum mismatch|Invalid archive entry"):
+            verify(path)
+
+
+def test_mutated_route_or_plan_stops_before_transport(local):
+    api = Provider()
+    with runner(local) as c:
+        approval = c.execute("inspect")["approval"]
+        c.model.endpoint = "https://example.org/different"
+        with pytest.raises(ValueError, match="route changed"):
+            c.execute("pilot", approval=approval, http=api)
+        assert not c.root.exists() and not api.calls
+    with runner(local) as c:
+        c.review["plan"]["credit_limit_usd"] = 2
+        with pytest.raises(ValueError, match="reviewed plan"):
+            c.execute("inspect")
+        assert not c.root.exists() and not api.calls
+
+
+def test_active_ledger_cannot_be_bypassed_by_staging(local, hosted_work, monkeypatch):
+    from study.hosted_workspace import activate
+
+    activate()
+    monkeypatch.setattr(paths, "jev_cache_path", lambda name="jev_cache": hosted_work / "other" / name)
+    with pytest.raises(ValueError, match="activated workspace"), runner(local):
+        pytest.fail("A staging override must not start a parallel billing ledger")
+
+
+@pytest.mark.parametrize("migrate_first", [False, True])
+def test_lost_release_never_restarts_billing(local, hosted_work, migrate_first):
+    from study.hosted_archive import publish
+    from study.hosted_workspace import activate
+
+    api = Provider()
+    if migrate_first:
+        activate()
+    with runner(local) as c:
+        approval = c.execute("inspect")["approval"]
+        c.execute("pilot", approval=approval, http=api)
+        if migrate_first:
+            publish(c)
+        else:
+            activate()
+    with runner(local) as c:
+        c.root.rename(hosted_work / "missing")
+        with pytest.raises(ValueError, match="missing release"):
+            c.report()
+        with pytest.raises(ValueError, match="missing release"):
+            c.execute("pilot", approval=approval, http=api)
+        assert len(api.calls) == 1
+
+
+def test_missing_or_changed_billing_evidence_preserves_archive(local, hosted_work):
+    from study.hosted_archive import publish
+    from study.hosted_workspace import activate
+
+    activate()
+    with runner(local) as c:
+        c.execute("pilot", approval=c.execute("inspect")["approval"], http=Provider())
+        evidence = c.root / "reconciliations" / "provider.csv"
+        evidence.parent.mkdir()
+        evidence.write_bytes(b"count\n1\n")
+        receipt = publish(c)
+        evidence.write_bytes(b"count\n0\n")
+        with pytest.raises(ValueError, match="receipt changed"):
+            publish(c, prior_sha=receipt["sha256"])
+        evidence.unlink()
+        with pytest.raises(ValueError, match="missing"):
+            publish(c, prior_sha=receipt["sha256"])
+        assert file_sha256(Path(receipt["path"])) == receipt["sha256"]
+
+
+def test_full_rollback_cannot_repeat_calls_after_newer_checkpoint(local, hosted_work):
+    import shutil
+
+    from study.hosted_archive import publish
+    from study.hosted_workspace import activate
+
+    activate()
+    api = Provider()
+    with runner(local) as c:
+        summary = c.execute("inspect")
+        approval = summary["approval"]
+        receipt = c.execute("pilot", approval=approval, http=api)["pilot_receipt"]
+        prior = hosted_work / "pilot-copy"
+        shutil.copytree(c.root, prior)
+        c.execute("extract", approval=approval, pilot_receipt=receipt, http=api)
+        publish(c)
+        sent = len(api.calls)
+        c.root.rename(hosted_work / "latest")
+        prior.rename(c.root)
+        with pytest.raises(ValueError, match="latest usage receipt"):
+            c.execute("refresh-receipts")
+        with pytest.raises(ValueError, match="latest usage receipt"):
+            c.execute("extract", approval=approval, pilot_receipt=receipt, http=api)
+        assert len(api.calls) == sent
+
+
+def test_checkpoint_blocks_fallback_without_binding_or_active_environment(local, hosted_work, monkeypatch):
+    from study.hosted_archive import publish
+    from study.hosted_workspace import activate
+
+    api = Provider()
+    with runner(local) as c:
+        summary = c.execute("inspect")
+        approval = summary["approval"]
+        receipt = c.execute("pilot", approval=approval, http=api)["pilot_receipt"]
+        original = c.root
+    activate()
+    with runner(local) as c:
+        c.execute("extract", approval=approval, pilot_receipt=receipt, http=api)
+        checkpoint = publish(c)
+
+    sent = len(api.calls)
+    (paths.REPO_ROOT / "data" / ".hosted-workspace").unlink()
+    (hosted_work / "campaigns").rename(hosted_work / "offline")
+    assert original.is_dir()
+    with monkeypatch.context() as sandbox:
+        sandbox.delenv("PROJECT_WORK_DIR")
+        with pytest.raises(ValueError, match="Restore the hosted workspace binding"), runner(local) as c:
+            c.execute("extract", approval=approval, pilot_receipt=receipt, http=api)
+    assert len(api.calls) == sent
+    with pytest.raises(ValueError, match="Restore the hosted workspace binding"):
+        activate()
+    assert file_sha256(Path(checkpoint["path"])) == checkpoint["sha256"]
+
+
+def test_offline_refresh_after_billing_review_and_expiry(local, hosted_work, tmp_path, monkeypatch):
+    from study.hosted_archive import publish, verify
+    from study.hosted_workspace import activate
+
+    class Disconnect(Provider):
+        def request(self, *args, **kwargs):
+            raise TimeoutError
+
+    activate()
+    with runner(local, review_scope="dataset") as c:
+        dataset = local[0]["dataset_id"]
+        calls = dict(dataset_id=dataset, approval=c.preview(dataset_id=dataset)["approval"])
+        pilot = c.execute("pilot", http=Provider(), **calls)["pilot_receipt"]
+        with pytest.raises(RuntimeError, match="Stopped"):
+            c.execute("extract", http=Disconnect(), first_n=2, pilot_receipt=pilot, **calls)
+        ledger = c.store(local[0])
+        job, = inspect(ledger)
+        with pytest.raises(ValueError, match="outstanding"):
+            publish(c)
+        with pytest.raises(ValueError, match="outstanding"):
+            c.execute("refresh-receipts")
+        assert inspect(ledger) == [job]
+        evidence = write_json(tmp_path / "report.json", dict(charged=False))
+        review = write_json(tmp_path / "review.json", dict(
+            stage="jev_request_recovery", accepted=True, reviewed_by="test reviewer",
+            evidence=[dict(path=str(evidence), sha256=file_sha256(evidence))],
+            dataset_id=dataset, request_key=job["request_key"], expected_job_sha256=job["expected_job_sha256"],
+            action="reconcile_billing", charged_usd=0, input_tokens=0, retry_if_response_missing=True,
+        ))
+        resolve(ledger, review, apply=True, writers_stopped=True)
+        monkeypatch.setattr(c.gate, "expired", lambda: True)
+        monkeypatch.delenv("SUBQ_API_KEY")
+        with pytest.raises(ValueError, match="usage receipt"):
+            publish(c)
+
+        journal, = c.timings.rglob("*.sqlite3")
+        journal.with_suffix(".json").unlink()
+        with pytest.raises(ValueError, match="offline"):
+            c.execute("refresh-receipts", http=Provider())
+        report = c.execute("refresh-receipts")
+        assert report["totals"]["attempts"] == 2 and report["totals"]["completed"] == 1
+        assert report == c.execute("refresh-receipts")
+        assert verify(Path(publish(c)["path"]))["usage"] == report
+
+
+def test_recover_interrupted_databases_with_rollback_journals(local, hosted_work):
+    import subprocess
+    import sys
+
+    from study.hosted_archive import publish, verify
+    from study.hosted_workspace import activate
+
+    activate()
+    api = Provider()
+    with runner(local) as c:
+        approval = c.preview()["approval"]
+        c.execute("pilot", approval=approval, http=api)
+        accepted = c.report()
+        journal, = c.timings.rglob("*.sqlite3")
+        old_timing = json.loads(journal.with_suffix(".json").read_bytes())
+        for path, table in [(c.store(local[0]), "extraction_jobs"), (journal, "measurements")]:
+            # Leave a genuine uncommitted on-disk change, as after a hard process stop.
+            status = subprocess.run([sys.executable, "-IB", "-c", """
+import os, sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+db.execute("PRAGMA journal_mode=delete")
+db.execute("PRAGMA cache_size=3")
+db.execute("BEGIN IMMEDIATE")
+db.execute("DELETE FROM " + sys.argv[2])
+db.execute("CREATE TABLE transient(x)")
+db.execute("INSERT INTO transient VALUES (zeroblob(2097152))")
+os._exit(27)
+""", str(path), table])
+            assert status.returncode == 27 and Path(str(path) + "-journal").stat().st_size
+            uri = path.resolve().as_uri() + "?mode=ro"
+            with closing(sqlite3.connect(uri, uri=True)) as db, pytest.raises(sqlite3.OperationalError):
+                db.execute("SELECT name FROM sqlite_master").fetchall()
+        assert c.execute("refresh-receipts") == accepted
+        assert json.loads(journal.with_suffix(".json").read_bytes()) == old_timing
+        c.execute("pilot", approval=approval, http=api)
+        assert len(api.calls) == 1
+        assert verify(Path(publish(c)["path"]))["usage"] == accepted
+
+
+def test_dispatch_error_preserves_paid_timing_and_response(local, hosted_work, monkeypatch):
+    from study.hosted_campaign import ResponseCache
+    from study.hosted_workspace import activate
+
+    activate()
+    api = Provider()
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("interrupted storage")
+
+    with runner(local) as c:
+        approval = c.preview()["approval"]
+        with monkeypatch.context() as patch:
+            patch.setattr(ResponseCache, "put", fail)
+            with pytest.raises(RuntimeError, match="interrupted storage"):
+                c.execute("pilot", approval=approval, http=api)
+        assert c.report()["totals"]["attempts"] == 1
+        manifest, = c.timings.rglob("*.json")
+        timing = json.loads(manifest.read_bytes())["stages"]
+        assert sum(row["observations"] for row in timing if row["stage"] == "api_request") == 1
+        c.execute("pilot", approval=approval, http=api)
+        assert len(api.calls) == 1 and c.report()["totals"]["completed"] == 1
+
+
+def test_archive_retries_transient_lock_and_preserves_permanently_blocked_stage(local, hosted_work, monkeypatch):
+    import os
+
+    from decisionlift.core.utils.files import ReplacementBlocked
+    from study.hosted_archive import publish, verify
+    from study.hosted_workspace import activate
+
+    activate()
+    with runner(local) as c:
+        c.execute("pilot", approval=c.preview()["approval"], http=Provider())
+        first = publish(c)
+        target = Path(first["path"])
+        replace, attempts = os.replace, []
+
+        def locked(src, dst):
+            if Path(dst) == target:
+                attempts.append(Path(src))
+                if len(attempts) != 2:
+                    raise PermissionError("locked")
+            return replace(src, dst)
+
+        monkeypatch.setattr("decisionlift.core.utils.files.time.sleep", lambda _: None)
+        monkeypatch.setattr(os, "replace", locked)
+        write_json(c.root / "audit.json", {"round": 1})
+        saved = publish(c, prior_sha=first["sha256"])
+        assert len(attempts) == 2 and file_sha256(target) == saved["sha256"]
+        write_json(c.root / "audit.json", {"round": 2})
+        with pytest.raises(ReplacementBlocked) as exc:
+            publish(c, prior_sha=saved["sha256"])
+        assert file_sha256(target) == saved["sha256"]
+        assert str(attempts[-1]) in str(exc.value)
+        assert verify(attempts[-1])["usage"] == c.report()
+
+
+def test_checkpoint_preserves_only_release_bound_historical_timings(local, hosted_work, monkeypatch):
+    from study.hosted_archive import publish, verify
+    from study.hosted_campaign import timing_journal
+    from study.hosted_workspace import activate
+
+    activate()
+    with runner(local) as c:
+        # Simulate the single-use journal of an older hosted pilot and a
+        # similarly named synthetic run that must never enter this release.
+        pilot, other = (timing_journal(c.model.name) for _ in range(2))
+        other.record("api_request", seconds=0.1, dataset_id="synthetic")
+        other.write_summary()
+        with monkeypatch.context() as patch:
+            patch.setattr(c, "journal", lambda *a, **k: pilot)
+            c.execute("pilot", approval=c.preview()["approval"], http=Provider())
+        result = publish(c)
+        assert result["timed_api_requests"] == result["attempts"] == 1
+        members = verify(Path(result["path"]))["files"]
+        legacy = {key: info for key, info in members.items() if key.startswith("timings/history/")}
+        assert len(legacy) == 2 and all(pilot.run_id in key for key in legacy)
+        assert all(other.run_id not in key for key in members)
+        summary = paths.manifests_dir("feature_creation") / "timings" / pilot.path.with_suffix(".json").name
+
+        # A restore supplies both under Project Work. Old absolute paths in
+        # the log remain historical evidence even when the source has moved.
+        for path in (pilot.path, summary):
+            name, = (key for key, meta in legacy.items() if meta["sha256"] == file_sha256(path))
+            restored = hosted_work / "campaigns" / name
+            restored.parent.mkdir(exist_ok=True, parents=True)
+            path.rename(restored)
+        newer = publish(c, prior_sha=result["sha256"])
+        assert newer["timed_api_requests"] == 1
+        restored.write_text("{}", encoding="utf-8")
+        with pytest.raises((KeyError, ValueError)):
+            publish(c, prior_sha=newer["sha256"])
+        assert file_sha256(Path(newer["path"])) == newer["sha256"]
+
+
+def test_checkpoint_rejects_misdirected_historical_timing(local, hosted_work):
+    from decisionlift.api import append_event
+    from study.hosted_archive import publish
+    from study.hosted_workspace import activate
+
+    activate()
+    with runner(local) as c:
+        c.execute("pilot", approval=c.preview()["approval"], http=Provider())
+        attempted = dict(run_id="../unrelated", context={}, database="irrelevant", name=c.model.name, stages=[])
+        append_event(c.root / "dispatch.log", "dispatch_finished", timing=attempted)
+        with pytest.raises(ValueError, match="historical timing identity"):
+            publish(c)
+
+
+def test_checkpoint_rejects_an_edited_answer_even_when_totals_match(local, hosted_work):
+    from study.hosted_archive import publish
+    from study.hosted_workspace import activate
+
+    activate()
+    with runner(local) as c:
+        approval = c.preview()["approval"]
+        c.execute("pilot", approval=approval, http=Provider())
+        initial = publish(c)
+        with closing(sqlite3.connect(c.store(local[0]))) as db, db:
+            cursor = db.execute("UPDATE responses SET response_json='{}'")
+            assert cursor.rowcount == 1
+        with pytest.raises(ValueError, match="original hosted reply"):
+            publish(c, prior_sha=initial["sha256"])
+        assert file_sha256(Path(initial["path"])) == initial["sha256"]
+
+
+def test_repeated_publication_preserves_the_file_when_no_answers_change(local, hosted_work, monkeypatch):
+    from study import hosted_archive
+    from study.hosted_workspace import activate
+
+    activate()
+    with runner(local) as c:
+        c.execute("pilot", approval=c.preview()["approval"], http=Provider())
+        initial = hosted_archive.publish(c)
+        replace = Mock(side_effect=AssertionError("identical checkpoint rewritten"))
+        monkeypatch.setattr(hosted_archive, "atomic_replace", replace)
+        repeated = hosted_archive.publish(c, prior_sha=initial["sha256"])
+        assert repeated == initial
+        replace.assert_not_called()

@@ -746,7 +746,7 @@ def run_confirmatory_family(frames_by_application: dict | None = None, *, analys
     test is run on part of the family), ``stopped`` (``reason``: incomplete or undefined cells,
     or per-task contrasts without their dataset differences) or ``compared`` (``results`` from
     `inference.pooled_confirmatory_tests`, Holm over every declared contrast, and ``forest`` for
-    `visualize.overview.confirmatory_forest`).
+    `study.notebook_views.overview.confirmatory_forest`).
     """
     from decisionlift.api import load_yaml
     from decisionlift.evaluations.common.design import incremental_cohort

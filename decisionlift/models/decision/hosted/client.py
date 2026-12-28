@@ -153,6 +153,10 @@ class HostedClient:
     def check_request(self, request, body) -> None:
         """Refuse before dispatch when the request does not match the transport's pins."""
 
+    def quota_scopes(self, body):
+        """Return confirmed limit categories only. No raw error messages reach the log."""
+        return ()
+
     def raise_for_status(self, status, headers, raw):
         from decisionlift.features.extraction.extraction import (
             AccountCreditError,
@@ -168,7 +172,8 @@ class HostedClient:
             raise AccountCreditError(http_status=status, code=credit)
         code = error_code(raw)
         if status in self.unbilled_pause_statuses:
-            raise RejectedRetryable("Unbilled quota rejection", pause_status=status)
+            raise RejectedRetryable("Unbilled quota rejection", pause_status=status,
+                                    retry_after_seconds=retry_after(headers), quota_scopes=self.quota_scopes(body))
         if status in self.retryable_statuses:
             raise RejectedRetryable("Rate or capacity rejection", retry_after_seconds=retry_after(headers))
         if self.error_class is HostedAPIError:

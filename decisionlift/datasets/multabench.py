@@ -32,6 +32,7 @@ from decisionlift.core import registry
 from decisionlift.core.interfaces import ClassMeaning, DatasetMeta
 from decisionlift.core.metadata import LoadedDataset, extract_metadata
 from decisionlift.core.utils import paths
+from decisionlift.core.utils.files import staging_parent
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.datasets.support.official_types import official_text_columns
@@ -206,7 +207,7 @@ def download_dataset(entry: dict, *, allow_download: bool) -> dict:
 
 def _retrieve(entry, directory, url, marker):
     slug, version = entry["slug"], entry["version"]
-    with tempfile.TemporaryDirectory(dir=marker.parent, prefix="download_") as temporary:
+    with tempfile.TemporaryDirectory(dir=staging_parent(marker.parent), prefix="download_") as temporary:
         # This is an input download, not an inference endpoint.
         archive = paths.Path(temporary) / "archive.zip"
         with urllib.request.urlopen(url, timeout=60) as response, archive.open("wb") as out:

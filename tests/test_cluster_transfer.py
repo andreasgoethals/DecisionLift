@@ -242,3 +242,53 @@ def test_legacy_archived_receipt_imports_to_sibling_archive(tmp_path, monkeypatc
             schema="jevpfn.transfer.v1", bundle_id="archive-test", files=[record])))
     import_bundle(bundle)
     assert (paths.outputs_dir().parent / "archive/layout_20261126/03_exp0b/manifests/reports.json").read_bytes() == payload
+
+
+def test_import_bounds_scratch_and_checks_the_last_member_before_publishing(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from decisionlift.platform.vsc import transfer
+
+    external = tmp_path / "work"
+    monkeypatch.setenv("DECISIONLIFT_RELEASE_STAGING", str(external))
+    remote = tmp_path / "remote"
+    remote.mkdir()
+    monkeypatch.setenv("VSC_DATA", str(tmp_path / "remote-data"))
+    monkeypatch.setenv("DECISIONLIFT_STAGING_ROOT", str(remote))
+    output = paths.logs_dir("feature_creation")
+    output.mkdir(parents=True)
+    total = 31
+    for i in range(total):
+        (output / f"result-{i}.log").write_bytes(bytes([i]) * 32768)
+    bundle = export_bundle()
+    monkeypatch.delenv("VSC_DATA")
+    monkeypatch.delenv("DECISIONLIFT_STAGING_ROOT")
+    monkeypatch.setattr(paths, "REPO_ROOT", tmp_path / "local")
+    with zipfile.ZipFile(bundle) as incoming, zipfile.ZipFile(tmp_path / "bad.zip", "w") as bad:
+        manifest = json.loads(incoming.read("manifest.json"))
+        for r in manifest["files"]:
+            bad.writestr(r["member"], incoming.read(r["member"]))
+        manifest["files"][-1]["sha256"] = "0" * 64
+        bad.writestr("manifest.json", json.dumps(manifest))
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        import_bundle(tmp_path / "bad.zip")
+    assert not paths.logs_dir("feature_creation").exists()
+
+    observed = []
+    real = transfer._install_staged
+
+    def counted(temporary, destination, sha):
+        staged = [p for p in external.rglob("*") if p.is_file()]
+        assert staged == [temporary]
+        observed.append(temporary.stat().st_size)
+        return real(temporary, destination, sha)
+
+    monkeypatch.setattr(transfer, "_install_staged", counted)
+    report = import_bundle(bundle)
+    assert report["bundle_sha256"] == file_sha256(bundle)
+    assert observed == [32768] * total and not list(external.iterdir())
+    for item in report["outputs"]:
+        path = Path(item["path"])
+        assert file_sha256(path) == file_sha256(output / path.name)
+    assert {item["status"] for item in import_bundle(bundle)["outputs"]} == {"reused"}
+    assert len(observed) == total

@@ -117,3 +117,27 @@ def test_release_staging_uses_a_private_workspace_and_keeps_recovery(tmp_path, m
     monkeypatch.setenv("DECISIONLIFT_RELEASE_STAGING", "relative")
     with pytest.raises(ValueError, match="absolute"), files.staging_directory(out):
         pytest.fail("unvalidated location")
+
+
+def test_atomic_file_work_and_blocked_writes_stay_in_external_staging(tmp_path, monkeypatch):
+    from decisionlift.core.utils import files
+
+    scratch = tmp_path / "work"
+    dest = tmp_path / "study" / "results.json"
+    monkeypatch.setenv("DECISIONLIFT_RELEASE_STAGING", str(scratch))
+    with files.atomic_output(dest) as staged:
+        assert staged.parent == scratch and not list(dest.parent.iterdir())
+        staged.write_text("verified", encoding="utf-8")
+    assert dest.read_text("utf-8") == "verified" and not list(scratch.iterdir())
+
+    def busy(source, target):
+        raise files.ReplacementBlocked("busy")
+
+    monkeypatch.setattr(files, "atomic_replace", busy)
+    with pytest.raises(files.ReplacementBlocked), files.atomic_output(dest) as pending:
+        pending.write_text("second", encoding="utf-8")
+    assert pending.parent == scratch and pending.read_text("utf-8") == "second"
+    assert list(dest.parent.iterdir()) == [dest] and dest.read_text("utf-8") == "verified"
+    monkeypatch.setenv("DECISIONLIFT_RELEASE_STAGING", "relative")
+    with pytest.raises(ValueError, match="absolute external"):
+        files.atomic_text(dest, "different")

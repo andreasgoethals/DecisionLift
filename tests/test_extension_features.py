@@ -144,7 +144,16 @@ def test_wave_resume_and_cpu_views_share_only_verified_calls(isolated_output, mo
         with pytest.raises(ValueError):
             ext.extract(worker, key, wrong, dest)
     assert not dest.exists()
+    opens = []
+    original = ext.ResponseCache._open
+
+    def counted(cache):
+        opens.append(cache.path)
+        return original(cache)
+
+    monkeypatch.setattr(ext.ResponseCache, "_open", counted)
     assert ext.extract(worker, key, review, dest)["completed"] == record["unique_inputs"]
+    assert len(opens) == 2  # initialization and one serial session, independent of the dataset size
     worker.evaluate_many = lambda _: pytest.fail("A saved answer was requested again")
     assert ext.extract(worker, key, review, dest)["reused"] == record["unique_inputs"]
     plugin = SimpleNamespace(family="local_candidate", name="cloudflare", model="pinned-model",

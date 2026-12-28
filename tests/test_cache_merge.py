@@ -37,6 +37,38 @@ def response(value=0.7):
     return {"model": "jev-1.14.0", "answers": {"semantic": {"type": "noul", "noul": value}}}
 
 
+def test_serial_session_commits_each_answer_and_rolls_back_only_the_failed_batch(tmp_path, monkeypatch):
+    cache = ResponseCache(tmp_path / "session.sqlite3", "fixture")
+    first = request()
+    second = request(text="new")
+    opens = []
+    original = cache._open
+
+    def counted():
+        opens.append(1)
+        return original()
+
+    monkeypatch.setattr(cache, "_open", counted)
+    with pytest.raises(RuntimeError, match="interrupted"), cache.serial_session() as stream:
+        assert stream.get(first) is None
+        stream.put(first, response())
+        # A separate reader sees the committed answer before the session ends.
+        reader = ResponseCache(cache.path, "fixture")
+        assert reader.get(first) == response()
+        with pytest.raises(ValueError, match="replace"):
+            stream.put_many([(second, response()), (first, response(.2))])
+        assert reader.get(second) is None
+        with pytest.raises(RuntimeError, match="nest"), stream.serial_session():
+            pytest.fail("Nested sessions must fail")
+        stream.put(second, response(.4))
+        raise RuntimeError("interrupted")
+    assert len(opens) == 1
+    with pytest.raises(sqlite3.ProgrammingError):
+        stream.get(first)
+    assert cache.get(first) == response()
+    assert cache.get(second) == response(.4)
+
+
 def test_failed_attempts_merge_once_without_creating_responses(tmp_path):
     remote = ResponseCache(tmp_path / "remote.sqlite3", "fixture")
     req = request()
@@ -516,3 +548,20 @@ def test_compact_dry_run_avoids_publication_and_keeps_notebook_access(tmp_path, 
         db.execute("UPDATE response_records SET response_json='{}'")
     report = pilot_decision_outputs(tmp_path)
     assert report.empty and report.attrs["invalid_responses"] == 1
+
+
+def test_a_corrupt_prior_backup_blocks_the_merge_and_preserves_every_source(tmp_path, monkeypatch):
+    staging = tmp_path / "external"
+    monkeypatch.setenv("DECISIONLIFT_RELEASE_STAGING", str(staging))
+    local = cache(tmp_path / "local.sqlite3")
+    sender = cache(tmp_path / "other.sqlite3", request("liquid"))
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    valid = snapshot(local.path, tmp_path / "verified.sqlite3")
+    corrupt = backups / f"fixture_{file_sha256(valid)}.sqlite3"
+    corrupt.write_bytes(b"truncated")
+    original, incoming = file_sha256(local.path), file_sha256(sender.path)
+    with pytest.raises(ValueError, match="conflicting cache backup"):
+        merge_cache(sender.path, local.path, backup_dir=backups)
+    assert (file_sha256(local.path), file_sha256(sender.path)) == (original, incoming)
+    assert corrupt.read_bytes() == b"truncated" and not list(staging.iterdir())

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date
@@ -44,6 +45,8 @@ class Route:
     supports_request_only: bool = False
     indexed_legend: bool = False
     unbilled_pause_statuses: frozenset[int] = frozenset()
+    quota_decoder: Callable[[object], tuple[str, ...]] | None = None
+    validate_usage: Callable[[object], None] | None = None
 
     def body(self, request, model=None):
         body = _wire.body(self.protocol, model or self.deployment_path or self.model, json.loads(request.payload_json))
@@ -120,6 +123,8 @@ class Pinned(HostedDecisionModel):
         mapping = "v2-no-store" if spec.disable_storage else "v1"
         if spec.protocol == "sqwish":
             mapping = "v2-no-fallback"
+        elif spec.protocol == "openai":
+            mapping = "v2-uncached"
         if request_only:
             # Never satisfy a strict request with a local, unconfirmed observation.
             mapping += "-request-only"
@@ -151,6 +156,8 @@ class Pinned(HostedDecisionModel):
         return self.spec.body(request, self.deployment)
 
     def _envelope(self, reply):
+        if self.spec.validate_usage is not None and isinstance(reply, dict):
+            self.spec.validate_usage(reply.get("usage"))
         if self.spec.protocol == "heygen":
             if (not isinstance(reply, dict) or set(reply) != {"data"}
                     or not isinstance(reply["data"], dict) or "error" in reply["data"]):
@@ -188,10 +195,10 @@ class Pinned(HostedDecisionModel):
         """Keep the original provider payload even when its billing fields conflict."""
         # The ledger expects a mapping with top-level model and usage. Save the
         # exact parsed response alongside these two projections when necessary.
-        if isinstance(raw, dict) and self.name != "sage" and self.spec.protocol not in {"gemini", "heygen"}:
-            return raw
         try:
             view = self._envelope(raw) if isinstance(raw, dict) else {}
+            if isinstance(raw, dict) and self.name != "sage" and self.spec.protocol not in {"gemini", "heygen"}:
+                return raw
         except (ValueError, TypeError):
             view = {}  # No trustworthy count. The ledger holds the reservation and stops.
         projected = {"provider_response": raw, "model": view.get("model"), "usage": view.get("usage")}
@@ -280,6 +287,10 @@ class Client(HostedClient):
         if self.model.spec.protocol == "sqwish":
             headers["Idempotency-Key"] = self._dispatch.get()
         return headers
+
+    def quota_scopes(self, body):
+        decode = self.model.spec.quota_decoder
+        return decode(body) if decode is not None else super().quota_scopes(body)
 
     def request_body(self, request):
         return self.model.backend.request_body(request)

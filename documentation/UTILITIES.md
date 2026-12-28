@@ -5,7 +5,7 @@
 | Need | Entry point | Required evidence |
 | --- | --- | --- |
 | Compare models without running them | `python -m decisionlift report --site PATH` | [Published summaries](../results/decisionlift-v1/summaries/) |
-| Check a released score record | `python -m decisionlift verify --records-only` | [Record tree](../results/README.md) |
+| Check the released score records | `python -m decisionlift verify --suite decisionlift-v1 --records-only results` | [Record tree](../results/README.md) |
 | Inspect which inputs exist on this machine | `decisionlift.api.feature_inventory(verify=True)` | Release index and installed feature files |
 | Join an existing feature block to a table | `decisionlift.api.released_features` | Model revision, dataset identity and matching row IDs |
 | Reproduce an experiment figure | `python -m decisionlift.reporting.run_notebooks --only B/B6 --workers 1` | [Verified study exports](../study/README.md) |

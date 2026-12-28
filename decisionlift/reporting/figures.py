@@ -1,5 +1,5 @@
 """Saving figures. One folder per notebook under the one `figures/` folder, one PDF per
-figure, cleared before drawing.
+figure. Batch runs publish a checked set after the final cell succeeds.
 
     output/figures/<notebook>/01_<name>.pdf   the figure — vector, for the paper
     output/figures/<notebook>/_figures.json   ordered captions (-> CAPTIONS.md)
@@ -22,13 +22,24 @@ from disk without re-executing anything.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import re
+import shutil
+from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 
+from decisionlift.core.utils.files import (
+    ReplacementBlocked,
+    atomic_output,
+    atomic_replace,
+    staging_directory,
+    staging_parent,
+)
 from decisionlift.core.utils.paths import figures_dir, notebook_outputs_dir
 from decisionlift.core.utils.serialization import file_sha256
 from decisionlift.reporting.notebook_report import atomic_text, record_figure
@@ -91,14 +102,118 @@ def clear(notebook: str) -> int:
     return removed
 
 
-def _save_pdf(fig: plt.Figure, path: Path) -> None:
+def _run_destination(folder: Path) -> Path:
+    """A kernel can stage only the configured notebook's output in managed scratch."""
+    binding = os.environ.get("DECISIONLIFT_FIGURE_STAGE")
+    if not binding:
+        return folder
+    target, workspace = map(Path, json.loads(binding))
+    if (target != folder or not workspace.is_absolute()
+            or workspace.resolve(strict=True) != workspace or not workspace.is_dir()
+            or workspace.parent != staging_parent(folder) or not workspace.name.startswith(".export-")):
+        raise ValueError("Invalid notebook figure workspace")
+    return workspace
+
+
+@contextmanager
+def staged_figures(notebook: str):
+    """Give the kernel a private folder. Commit only after a complete, verified run."""
+    folder = _safe_folder(notebook)
+    folder.mkdir(parents=True, exist_ok=True)
+    manifest = folder / MANIFEST
+    if manifest.is_symlink():
+        raise ValueError("Linked figure manifest")
+    previous = file_sha256(manifest) if manifest.is_file() else None
+    with staging_directory(folder) as stage:
+        def publish():
+            if not (stage / MANIFEST).exists():
+                return  # A notebook without a saver does not own any PDFs.
+            _safe_folder(notebook)
+            if manifest.is_symlink() or previous != (file_sha256(manifest) if manifest.is_file() else None):
+                raise FileExistsError("Figure inventory changed during execution")
+            _publish_figures(stage, folder)
+
+        yield {**os.environ, "DECISIONLIFT_FIGURE_STAGE": json.dumps([str(folder), str(stage)])}, publish
+
+
+def _publish_figures(stage: Path, folder: Path) -> None:
+    """Verify all bytes and destinations before replacing the first published file."""
+    manifest = stage / MANIFEST
+    if manifest.is_symlink():
+        raise ValueError("Linked figure manifest")
+    text = manifest.read_text(encoding="utf-8")
+    rows = json.loads(text)
+    incoming, existing = _owned(stage), _owned(folder)
+    if (not isinstance(rows, list) or len(rows) != len(incoming)
+            or set(stage.iterdir()) != {*incoming, manifest}
+            or any(not _unchanged(p, sha) for p, sha in incoming.items())):
+        raise ValueError("Invalid staged figure inventory")
+
+    changed = {}
+    for source, digest in incoming.items():
+        target = folder / source.name
+        if os.path.lexists(target) and not _unchanged(target, existing.get(target)):
+            raise FileExistsError(f"Unmanaged or edited figure: {target}")
+        if not _unchanged(target, digest):
+            changed[target] = source
+
+    # Back up changed PDFs in the same disposable workspace. Late file locks or
+    # a failed manifest write must not leave the old inventory pointing at new bytes.
+    written = {}
+    try:
+        for target, source in changed.items():
+            backup = None
+            if os.path.lexists(target):
+                backup = stage / f"prior-{target.name}"
+                shutil.copyfile(target, backup)
+                if (not _unchanged(backup, existing.get(target))
+                        or not _unchanged(target, existing.get(target))):
+                    raise FileExistsError(target)
+                atomic_replace(source, target)
+            elif os.name == "nt":
+                os.rename(source, target)
+            else:
+                os.link(source, target)
+            written[target] = backup
+        atomic_text(folder / MANIFEST, text)
+    except BaseException:
+        try:
+            _restore_figures(written, incoming, changed)
+        except OSError as exc:
+            raise ReplacementBlocked(f"Check the figure recovery folder at {stage}") from exc
+        raise
+    current = {folder / p.name for p in incoming}
+    for target, digest in existing.items():
+        if target not in current and _unchanged(target, digest):
+            target.unlink()
+
+
+def _restore_figures(written: dict, incoming: dict, changed: dict) -> None:
+    for target, backup in reversed(written.items()):
+        if not _unchanged(target, incoming[changed[target]]):
+            raise FileExistsError(target)
+        if backup is None:
+            target.unlink()
+        else:
+            atomic_replace(backup, target)
+
+
+def _save_pdf(fig: plt.Figure, path: Path, previous: str | None = None) -> None:
     # Matplotlib restores a missing layout engine from rcParams after saving. Keep a
     # hand-positioned diagram manual for the subsequent inline display as well.
     with BytesIO() as data:
         with plt.rc_context({"figure.constrained_layout.use": False, "figure.autolayout": False}):
-            fig.savefig(data, format="pdf", dpi=DPI)
-        with path.open("xb") as stream:
-            stream.write(data.getbuffer())
+            fig.savefig(data, format="pdf", dpi=DPI, metadata={"CreationDate": None})
+        if _unchanged(path, previous):
+            if hashlib.sha256(data.getbuffer()).hexdigest() == previous:
+                return
+            with atomic_output(path) as tmp:
+                tmp.write_bytes(data.getbuffer())
+                if not _unchanged(path, previous):
+                    raise FileExistsError(path)
+        else:
+            with path.open("xb") as stream:
+                stream.write(data.getbuffer())
 
 
 class FigureSaver:
@@ -128,12 +243,17 @@ class FigureSaver:
         self.notebook = notebook
         self.folder = _safe_folder(notebook)
         self.folder.mkdir(parents=True, exist_ok=True)
-        manifest_path(notebook).parent.mkdir(parents=True, exist_ok=True)
+        self._destination = _run_destination(self.folder)
         #: `clear_first=False` is for one case only: re-running a single cell mid-session without
         #: wiping what the earlier cells wrote. Never pass it in the setup cell.
+        manifest = self._destination / MANIFEST
         if clear_first:
-            clear(notebook)
-        self.entries: list[dict] = [] if clear_first else read_manifest(notebook)
+            if self._destination == self.folder:
+                clear(notebook)
+            else:
+                with manifest.open("x", encoding="utf-8") as stream:
+                    stream.write("[]")
+        self.entries: list[dict] = [] if clear_first else _entries(manifest)
 
     def __call__(self, fig: plt.Figure, name: str, caption: str = "", **kwargs) -> Path:
         return self.save(fig, name, caption=caption, **kwargs)
@@ -149,8 +269,8 @@ class FigureSaver:
         _safe_folder(self.notebook)
         index = len(self.entries) + 1
         stem = f"{index:02d}_{_slug(name)}"
-        path = self.folder / f"{stem}.pdf"
-        _guard(path, self.folder)
+        path = self._destination / f"{stem}.pdf"
+        _guard(path, self._destination)
         _save_pdf(fig, path)
         self.entries.append(
             {"index": index, "stem": stem, "name": name, "caption": caption.strip(), "sha256": file_sha256(path)}
@@ -158,7 +278,7 @@ class FigureSaver:
         # Rewritten after every figure, so a notebook that dies halfway still has a manifest
         # describing the figures it did produce.
         atomic_text(
-            manifest_path(self.notebook), json.dumps(self.entries, indent=2),
+            self._destination / MANIFEST, json.dumps(self.entries, indent=2),
         )
         record_figure(fig, name, caption)
         return path
@@ -201,9 +321,7 @@ class DirectorySaver:
         stem = f"{index:02d}_{_slug(name)}"
         path = self.folder / f"{stem}.pdf"
         _guard(path, self.folder)
-        if _unchanged(path, self.previous.get(path)):
-            path.unlink()
-        _save_pdf(fig, path)
+        _save_pdf(fig, path, self.previous.get(path))
         self.entries.append(
             {"index": index, "stem": stem, "name": name, "caption": caption.strip(), "sha256": file_sha256(path)}
         )

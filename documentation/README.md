@@ -10,7 +10,7 @@ Use Git, uv and an installed CPython 3.12. Run commands from the checkout root. 
 python -B -m src.utils.dev paths
 python -B -m src.utils.dev sync --extra dev
 python -B -m src.utils.dev tree --extra dev
-python -B -m src.utils.dev run --extra dev python -m decisionlift verify --records-only
+python -B -m src.utils.dev run --extra dev -- python -m decisionlift verify --suite decisionlift-v1 --records-only results
 python -B -m src.utils.dev check
 ```
 
@@ -30,13 +30,17 @@ if failed := [run.name for run in runs if not run.ok]:
     raise RuntimeError(f"Check the notebook logs for {failed}")
 ```
 
-The runner starts longer analyses first using previous successful timings. Each notebook runs in a fresh kernel from its own directory. A successful run saves the outputs inline. A failed cell leaves the previous notebook intact. Check `_failure.txt` and `stderr.log` in that notebook’s `logs/notebook/` directory. The same directory holds `_stdout.txt` after a successful run. The analysis processes share a temporary cache of verified fold summaries. The final synthesis reads the other notebooks’ figures and runs only after its prerequisites succeed. The runner writes `output/All_Results.md` and `output/CAPTIONS.md` once, in notebook ID order.
+The runner starts longer analyses first using previous successful timings. Each notebook runs in a fresh kernel from its own directory. A successful run saves outputs inline. The runner stages the PDFs until the final cell succeeds. A failed cell leaves the last complete notebook, figures and captions intact. If only kernel timestamps changed, the runner updates its execution receipt and leaves the notebook file alone. Check `_failure.txt` and `stderr.log` in that notebook’s `logs/notebook/` directory. The same directory holds `_stdout.txt` after a successful run. The analysis processes share a temporary cache of verified fold summaries. The final synthesis reads the other notebooks’ figures and runs only after its prerequisites succeed. The runner writes `output/All_Results.md` and `output/CAPTIONS.md` once, in notebook ID order.
 
 The default limit respects CPU affinity, scheduler allocation and available memory. It reserves 1 GiB and estimates 2 GiB per worker. Use `run_all(max_workers=2)` or the command-line option `--workers 2` for a lower cap on a shared machine. Use a single worker when required by the host. For separately scheduled runs, pass `--defer-summaries` to each `--only` invocation, finish with `general/4_synthesis` after the others succeed and run `--summaries-only` once. The synthesis checks the executed notebook, report, ordered manifest and PDF hashes for the producers in the figure plan. If the receipt is incomplete, missing or predates these checks, rerun the listed producer first.
 
 ## Transfer and recovery
 
-The development launcher sets `DECISIONLIFT_RELEASE_STAGING` outside the checkout. Local input packing, result transfers, portable feature imports and prediction exports use that directory for temporary files. For direct use, choose an absolute, unlinked directory on the destination filesystem. A failed replacement can leave a completed recovery copy there. Check the reported paths before cleaning it.
+For [hosted runs](../study/README.md#hosted-runs), keep the live ledgers, working files and timings outside sync. With all providers stopped, run `python -B -m src.utils.dev run --extra dev -- python -m study.hosted_workspace activate` once per checkout. Keep using the launcher. Each provider can then save one private, verified ZIP in `data/hosted-results/`. Store the returned digest separately. Do not start a fresh run from the old copy.
+
+The development launcher sets `DECISIONLIFT_RELEASE_STAGING` outside the checkout. Local downloads, atomic writes, input packing, cache rebuilds, result transfers, portable feature imports and prediction exports use that directory for temporary files. For direct use, choose an absolute, unlinked directory on the destination filesystem. A failed replacement can leave a completed recovery copy there. Check the reported paths before cleaning it.
+
+For a result transfer, budget for the original bundle, one uncompressed member, the final data and any database journals or recovery copies. The importer validates all members before the first merge. If a later merge fails, resolve the cause and resume from the same bundle. Keep the bundle and its checksum until the imported results have been checked.
 
 A sealed prediction index needs its matching private evaluation store. Use `python -m decisionlift.evaluations.common.seal_predictions ROOT EMPTY_DESTINATION PHASE DATASET --expand` to restore an independent copy. Use `--private-only` only when the original staging receipt lists no export index. A missing index from a paired snapshot is a recovery error.
 

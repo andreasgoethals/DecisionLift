@@ -269,6 +269,7 @@ def test_contributing_examples_register_as_their_access_route(tmp_path):
     """The two one-file examples in CONTRIBUTING.md are valid plug-ins (no runtime imported)."""
     import re
     from pathlib import Path
+    from types import SimpleNamespace
 
     from decisionlift.cli import listing
 
@@ -286,6 +287,13 @@ def test_contributing_examples_register_as_their_access_route(tmp_path):
         assert isinstance(api, HostedDecisionModel) and isinstance(open_weight, OpenWeightDecisionModel)
         routes = {r["name"]: r["route"] for r in listing("decision")}
         assert (routes["acme_api"], routes["example_decider"]) == ("API", "open weights")
+        assert registry.discover("hosted")["acme_api"] is api.backend
+        request = SimpleNamespace(settings_json=json.dumps({"model": api.model, "version": api.revision}))
+        reply = {"model": api.model, "version": api.revision, "answer": {}, "usage": {}}
+        assert api.backend.decode_response(request, reply)["version"] == api.revision
+        for change in ({"version": "unreviewed"}, {"version": None}, {"model": "unreviewed"}):
+            with pytest.raises(ValueError, match="provider release"):
+                api.backend.decode_response(request, {**reply, **change})
         assert registry.checkpoint_pins("example_decider")["context_tokens"] == 8192
     finally:
         registry._INCLUDE[:] = previous

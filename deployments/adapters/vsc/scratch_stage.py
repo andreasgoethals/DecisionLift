@@ -18,7 +18,7 @@ from contextlib import ExitStack, closing, contextmanager, suppress
 from pathlib import Path
 
 from decisionlift.core.utils import paths
-from decisionlift.core.utils.locking import file_lock
+from decisionlift.core.utils.locking import file_lock, recover_rollback
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.features.stores.merge import merge_cache, snapshot
 from decisionlift.platform.vsc.accounting import terminal_state
@@ -178,14 +178,6 @@ def _closed_db_identity(path):
     return [info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
 
 
-def _recover_rollback(path):
-    """Let SQLite roll back an interrupted write under the existing writer lease."""
-    journal = path.with_name(path.name + "-journal")
-    if journal.is_file() and journal.stat().st_size:
-        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True)) as db:
-            db.execute("SELECT name FROM sqlite_master LIMIT 1").fetchone()
-
-
 def _stage_container(source, destination):
     """Expose the complete copied directory in one rename under the workspace lease."""
     if destination.exists():
@@ -317,7 +309,7 @@ def _publish_stores(durable, work, *, periodic=False, dataset_id=None,
                     relative_key = relative.as_posix()
                     source_sha = None
                     if resume and kind == "decision_stores":
-                        _recover_rollback(source)
+                        recover_rollback(source)
                         if _closed_db_identity(source) is not None:
                             source_sha = file_sha256(source)
                             saved = progress.get(relative_key)
@@ -573,7 +565,7 @@ def _merge_native_decision(incoming, destination, work, periodic=False):
         native.parent.mkdir(parents=True)
         existed = destination.exists()
         if existed:
-            _recover_rollback(destination)
+            recover_rollback(destination)
             snapshot(destination, native)
         with staging_environment(native_root):
             merged = merge_cache(incoming, native, backup_destination=False, deduplicate_ledger=True)
@@ -798,7 +790,7 @@ def _merge_decision_delta(source, destination, work, key, relative, periodic=Fal
         tempfile.TemporaryDirectory(prefix=".delta-",
                                     dir=_publication_temporary_root(work, size + 512 * 2**20)) as temporary,
     ):
-        _recover_rollback(destination)
+        recover_rollback(destination)
         delta = Path(temporary) / source.name
         high = _copy_append_only_delta(source, delta, destination, cutoff, published, periodic)
         if high is None:
@@ -902,7 +894,7 @@ def _provider_cache(source, destination, provider, *, after=None, rowids=None):
     # Hold it before even reading identity, through the complete filtered copy;
     # SQLite's short busy timeout cannot span a multi-minute publication.
     with file_lock(source.with_suffix(".extraction.lock"), timeout=LOCK_WAIT_SECONDS):
-        _recover_rollback(source)
+        recover_rollback(source)
         if rowids is not None:
             rowids.update(_store_rowids(source))  # Durable cannot grow while the lock is held.
         return _provider_cache_locked(source, destination, provider, after)
@@ -1176,7 +1168,7 @@ def stage(runtime, *, datasets=None):
                     continue
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 with file_lock(destination.with_suffix(".extraction.lock"), timeout=LOCK_WAIT_SECONDS):
-                    _recover_rollback(destination)
+                    recover_rollback(destination)
                 # A scratch store that already holds this runtime's durable rows up to
                 # recorded rowids needs only later rows; durable never deletes rows.
                 after = previous_warm.get(key) if destination.is_file() else None

@@ -18,11 +18,13 @@ Open a client only after readiness checks. Call `client.authorize()` explicitly 
 
 Sage, Gemini and HeyGen keep the parsed original in `provider_response` alongside the billing fields. Contradictory counts leave the charge reserved and halt extraction. A missing model ID prevents verification. The v1 fixtures cover every wire format. Version the mapping before changing a request body.
 
+Luna uses [Decisions](https://developers.openai.com/api/docs/guides/decisions) with explicit caching and no breakpoints. DecisionLift already deduplicates identical inputs. The `v2-uncached` mapping avoids cache writes and their separate tariff. Check that the reply reports zero cached tokens and zero cache writes. Price Decisions at its input rate with no output fee. Record the dated service release and the observed model separately. An API release date alone says nothing about the exact weights behind an alias.
+
 Keep strict validation when the provider promises that probabilities sum to one. For example, [Celeris](https://docs.celeris.ai/decisions) reports two decimal places and guarantees a unit sum for choice and score questions. Preserve the reported probabilities, including ties. Reject a total of 0.99 or 1.01. Record the documented precision with the experiment.
 
 Only enable a rounding allowance when the release permits a discrepancy in the sum. Pass both `probability_decimals` and `precision_evidence` to `pin` and keep the original reply. These settings affect validation. Keep them fixed when resuming an existing campaign.
 
-Google [excludes HTTP errors from billing](https://aistudio.google.com/docs/billing#am-i-charged-for-failed-requests) and counts requests against quota. A Google 429 stops dispatch, records the attempt and releases the reservation. Check project quota before explicitly resuming. [Nace](https://console.nace.ai/docs/drex/reference/pricing) also documents 429 as unbilled. Other services retain their own billing and recovery rules.
+Google [excludes HTTP errors from billing](https://aistudio.google.com/docs/billing#am-i-charged-for-failed-requests) and counts requests against quota. A Google 429 stops dispatch, records the attempt and releases the reservation. Where Google includes a structured quota violation, the local log distinguishes token and request limits by minute or day. A bare 429 leaves the cause unknown. Check project quota before explicitly resuming. [Nace](https://console.nace.ai/docs/drex/reference/pricing) also documents 429 as unbilled. Other services retain their own billing and recovery rules.
 
 ## Provider contracts
 
@@ -59,6 +61,7 @@ Liquid's existing [d1.2-ultra adapter](../../decisionlift/models/decision/liquid
 - The [OpenRouter route](https://openrouter.ai/docs/guides/features/decisions-schema) accepts only Perplexity with a zero reported cost, no fallback, no bring-your-own key and zero data retention requested. Check that the free route is active and set `free_tier: true` with the direct list price as reference. Its ordinal indices follow the submitted criteria. Missing probabilities or conflicting labels invalidate the feature.
 - HeyGen requires an explicit model to avoid a different default. Validate its nested `data` response. Levanto can send model and usage at the top level or in `meta`. Conflicting fields fail validation. A credit rejection stops dispatch.
 - Both Sqwish routes turn off [automatic model substitution](https://docs.sqwish.ai/guides/models-and-fallback). A response that reports a fallback is ineligible. Pin the releases separately. When both use the same OneHot balance, split the available credit across the two plans before dispatch. Each cap applies to one campaign.
+- A model name can identify the responding service without identifying a frozen checkpoint. For Luna Decisions, keep the returned model, request time, mapping version and review date. The date describes the reviewed API contract. It cannot certify which weights served a request. Explicit cache mode without breakpoints keeps the input-only tariff auditable.
 - The protocols differ. OpenAI returns a list with named answers. Sqwish reports a top probability and a separate expected ordinal level. Missing, ambiguous and mismatched answers must stay out of verified features. Providers without a verified price have no cost estimate.
 
 ## Before admitting a release

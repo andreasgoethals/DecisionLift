@@ -18,6 +18,7 @@ import tempfile
 from contextlib import closing
 from pathlib import Path
 
+from decisionlift.core.utils.files import staging_parent
 from decisionlift.core.utils.locking import file_lock
 
 FLAT = """CREATE TABLE responses (
@@ -346,7 +347,7 @@ def convert(path, *, expand=False, apply=False, work_dir=None, share_inputs=None
                 raise ValueError("Source changed during verification")
             return {"dataset": path.stem, "before": original[0], "after": size, "counts": counts,
                     "layout": target_layout, "status": "checked"}
-        fd, name = tempfile.mkstemp(dir=path.parent, prefix="." + path.stem + ".", suffix=".compact")
+        fd, name = tempfile.mkstemp(dir=staging_parent(path.parent), prefix="." + path.stem + ".", suffix=".compact")
         os.close(fd)
         staged = Path(name)
         try:

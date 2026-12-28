@@ -1,6 +1,7 @@
 """Cross-process file locks, automatically released by the OS after a crash."""
 
 import errno
+import hashlib
 import os
 import threading
 import time
@@ -10,6 +11,38 @@ from pathlib import Path
 
 _mutex_guard = threading.Lock()
 _mutexes = weakref.WeakValueDictionary()
+
+
+def recover_rollback(path: Path) -> None:
+    """Let SQLite roll back a hot journal under the caller's exclusive writer lease.
+
+    Never open a missing database in create mode or remove a sidecar by hand.
+    This is for rollback-mode writers only. A read-only audit must not call it.
+    """
+    journal = path.with_name(path.name + "-journal")
+    if journal.is_symlink() or path.is_symlink():
+        raise ValueError("A rollback journal and its database must not be links")
+    if journal.is_file() and journal.stat().st_size:
+        import sqlite3
+        from contextlib import closing
+
+        with closing(sqlite3.connect(path.resolve(strict=True).as_uri() + "?mode=rw", uri=True)) as db:
+            db.execute("SELECT name FROM sqlite_master LIMIT 1").fetchone()
+
+
+def publication_lock(directory: Path, relative: Path | str):
+    """Bound new, independent file publications to sixteen locks per directory.
+
+    Honor pre-existing lock names during upgrades. The pool uses relative names
+    so distinct mount points choose the same lock. Switch writer versions only
+    when idle. Never nest locks from the same pool or use them for leases.
+    """
+    name = Path(relative)
+    previous = directory / name
+    if previous.exists():
+        return file_lock(previous)
+    bucket = hashlib.sha256(name.as_posix().casefold().encode()).hexdigest()[0]
+    return file_lock(directory / f"pool-{bucket}.lock")
 
 
 def transaction_lock(path, *, write=False, timeout=3600):

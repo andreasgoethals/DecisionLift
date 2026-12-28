@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sqlite3
 from contextlib import closing, nullcontext
 from pathlib import Path
 
 from decisionlift.core.utils import paths
+from decisionlift.core.utils.files import staging_directory
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import canonical_json, digest, file_sha256
 from decisionlift.features.questions.requests import IntendedRequest
@@ -232,15 +234,20 @@ def merge_cache(
                 backup_dir or destination.parent / "merge_backups"
             )
             # A fresh snapshot also captures WAL; its name is assigned from its content.
-            from uuid import uuid4
-
-            temporary = backup_root / f"{dataset_id}_{uuid4().hex}.sqlite3"
-            snapshot(destination, temporary)
-            backup = backup_root / f"{dataset_id}_{file_sha256(temporary)}.sqlite3"
-            if backup.exists():
-                temporary.unlink()
-            else:
-                temporary.rename(backup)
+            backup_root.mkdir(parents=True, exist_ok=True)
+            with staging_directory(backup_root) as stage:
+                temporary = snapshot(destination, stage / "before.sqlite3")
+                checksum = file_sha256(temporary)
+                backup = backup_root / f"{dataset_id}_{checksum}.sqlite3"
+                try:
+                    if os.name == "nt":
+                        temporary.rename(backup)
+                    else:
+                        os.link(temporary, backup)
+                except FileExistsError:
+                    # An interrupted or damaged older file is not a recovery point.
+                    if backup.is_symlink() or not backup.is_file() or file_sha256(backup) != checksum:
+                        raise ValueError("Restore the conflicting cache backup before merging") from None
         cache = ResponseCache(destination, dataset_id)
         counts = {
             "responses_added": 0,

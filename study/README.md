@@ -4,7 +4,7 @@ The [framework](../decisionlift/README.md) defines the evaluations. This study a
 
 A fixed question makes the answer specific to the target before the model has seen any labelled examples from the study. Group A asks what the answers reveal and when confidence and stability are trustworthy. Group B tests whether the same answers improve predictions alongside structured features (B1), generic embeddings (B2) and embeddings fine-tuned on training labels (B3). We compare each representation with and without the answers on the same held-out rows. A gain may mean that a useful distinction is easier for the predictor to learn, even if the embedding also encodes it. B4 puts the scores of three systems that read the raw text beside these results. Comparing whole systems provides context. An optional extension can isolate the effect of adding answers by keeping each native system fixed. The original release contains the controls only.
 
-B5 uses the same labelled rows for each input comparison. For each training draw it refits the tabular predictor, learns PCA from the training rows and trains a supervised predictor on frozen E5-small. The revised grid adds ten draws per split at both 32 and 64 rows. It uses ridge for every linear regression, including its matching baseline. It compares structured inputs, decision features, frozen embeddings and the supervised predictor. Only B3 evaluates a fine-tuned encoder and its combination with decision features at the full training budget.
+B5 uses the same labelled rows for each input comparison. For each training draw it refits the tabular predictor, learns PCA from the training rows and trains a supervised predictor on frozen E5-small. The revised grid adds ten draws per split at both 32 and 64 rows. For every linear regression, including the matching baseline, it fits ridge and limits numeric test inputs to the range seen in that training draw. This prevents a nearly constant training feature from producing extreme extrapolations. It compares structured inputs, decision features, frozen embeddings and the supervised predictor. Only B3 evaluates a fine-tuned encoder and its combination with decision features at the full training budget.
 
 For the B5 overview, subtract the matching structured baseline and take the median across the fixed decision models **within each draw**. Compare that gain with the alternative on the same draw. Average draws at each training size before reporting equal-weight averages over the fixed predictors and datasets, separately for classification and regression. The main curve uses all 18 datasets through 2,048 labels. The extended curve uses the same seven larger datasets throughout.
 
@@ -91,6 +91,16 @@ For a new open-weight edition, pass the same `--cohort` to the paired A2 compari
 
 A hosted model answers the same questions on the extraction machine. The compute site receives verified features. Keep the local response stores, receipts, token counts, provider evidence and credentials private. Never pass a key as a command argument. The [adapter guide](../extensions/hosted_models/README.md) explains how to verify the release and configure credentials.
 
+#### Set up local storage
+
+On a synchronized checkout, run these commands through [the development launcher](../documentation/README.md). Stop all extraction and recovery processes and run `python -m study.hosted_workspace activate` once. The launcher supplies `PROJECT_WORK_DIR`. Activation verifies the checkout, copies existing ledgers and receipts, checks SQLite integrity and binds the checkout to `PROJECT_WORK_DIR/campaigns/`. The original files stay untouched.
+
+Run only the activated version after this switch. Older checkouts do not recognize the binding and could repeat paid requests. Recover a missing or mismatched binding before dispatch.
+
+Within that folder, `hosted/` holds identified replies, `hosted_unverified/` isolates request-only observations, and `timings/` holds the corresponding journals and summaries. Prepared inputs stay in the checkout. The offline `inspect` action prints the active release root. Never copy a live SQLite file from another writer.
+
+#### Review the plan
+
 Use a separate private JSON plan for each pinned release. This example is disabled and illustrates the fields. Replace its dates, bounds, allowance and rates with reviewed values. The expiry date is the first **excluded** day in UTC. Set `expires_on` to `"no_expiry"` only if the provider confirms that the grant never expires. An unknown expiry blocks dispatch. The runner supports a fixed positive input price in USD per million tokens and zero output charge. It cannot bill a tiered tariff or a service with output fees.
 
 ```json
@@ -111,9 +121,13 @@ The default pacing reserves the worst-case token count for each time slot. If th
 
 The default plan covers the entire panel. To review sources individually, set `"review_scope": "dataset"` **before the first pilot**. Add `--dataset ID` to `inspect`, `pilot`, `extract` and replay commands. Each dataset has its own approval and one-request pilot. All share a single grant and usage ledger. For a bounded first batch, add `--first-n 100` to `extract`. The bound counts distinct requests from the beginning, including the pilot. Repeating the same command only fills gaps. Increase the bound to extend the batch. Partial batches stay out of benchmark comparisons. For step 5 use the global `campaign_approval` from inspection and omit `--dataset`.
 
+For a dataset-scoped run, you can adjust throughput after the pilot without replacing the approved plan. Put only `workers`, `requests_per_second`, `checked_on` (YYYY-MM-DD) and `source` (the provider's rate-limit URL) in a private JSON file. Use `--pacing FILE` with `inspect` and then with `extract`. Confirm the new dataset approval and supply the original pilot receipt. The dispatch log records the rate change. The release, inputs, request identities, token limits, grant and cumulative charges stay the same. Omit the option and use the original approval to resume at the original rate.
+
 Repeated hosted batches append to one timing journal per approved plan, dataset and phase. The saved summary covers the whole journal. Each dispatch log entry covers just that invocation. A resumed prefix records its length and the SHA-256 of the concatenated 64-character request keys in prepared order. The ledger retains each request, raw reply and charge. Only the repeated list of already verified keys is omitted. Earlier per-run journals remain separate and count once.
 
 When a reviewed dataset is complete, you can build and check both feature views locally with `python -m study.hosted_campaign plan.json materialize-dataset --dataset ID --approval "$APPROVAL" --pilot-receipt "$RECEIPT"`. This optional offline check uses the dataset-specific approval and pilot. It reuses the same private SQLite file, sends no requests and produces no transfer receipt. Step 5 still requires all datasets.
+
+#### Run and verify a release
 
 1. Run `python -m study.hosted_campaign plan.json inspect` offline. Check all input sources, the endpoint, the release proof, the rate limits and which outputs may be reused. Confirm the provider stops at the remaining grant with no paid fallback. Only then change the two review flags and inspect again. Save the printed root and approval digest independently.
 2. Run `python -m study.hosted_campaign plan.json pilot --approval "$APPROVAL"`. This sends the first distinct input of each nonempty dataset. Compare the returned version, answers, token counts and debit with the provider. Keep the pilot receipt digest. This transport check is separate from study acceptance.
@@ -133,9 +147,21 @@ Set `DECISIONLIFT_FEATURE_STORE` to the absolute directory printed by `stage`. K
 
 `python -m study.expansion --usd-per-million 0.042` estimates an input allowance for one model. The first 16 tokenizers measured 1,698,127 distinct inputs. Pricing another 72,876 presentation trials and 12,000 meaning trials at the original input lengths gives a median of 947.5 million tokens and a high of 1,877,046,047. Adding 10% and rounding up gives 2.1 billion input tokens. This estimate excludes output fees, retries and pilots. This is a planning allowance for a single pass. A model that evaluates several sequences for the same question can use substantially more. Check its counter before a run and cap actual spend at the smaller of the authorised amount and remaining grant.
 
+#### Checkpoint and restore a release
+
+A **private checkpoint** holds responses, ledgers and billing evidence for recovery. The **feature transfer** above carries only the information the compute site needs. Keep the two separate.
+
+1. Pause the provider’s dispatches at a verified boundary. Run `python -m study.hosted_archive PROVIDER SETTINGS_SHA256` using the provider directory and the full settings digest printed by `inspect`. Add `--request-only` for unverified observations.
+2. The command locks the campaign, checks the usage receipt and verifies every ZIP member before installation under `data/hosted-results/`. It includes older per-dispatch timings when the log, summary and SQLite measurements agree. Compare `timed_api_requests` with `attempts`. A missing measurement gives no evidence about latency.
+3. Save the printed SHA-256 separately. Keep one current checkpoint per release. Updating it requires `--prior-sha256`, an intact previous archive with the same approval, and counts at least as high as before. Each completed answer in the cache must match the original provider reply. If all files and usage records still match the archive, the command verifies it in place without rewriting it.
+
+**Restore with all writers stopped.** Compare the ZIP hashes with the independently retained digests. Check the contents with `study.hosted_archive.verify` and extract into a new private staging directory outside sync. Member paths are relative to `campaigns/`. Keep a single matching `activation.json` across providers and verify its SHA-256 against `data/.hosted-workspace`. Each `archive.json` describes its own ZIP and stays out of the working ledgers. Reconcile any newer attempts with the provider before resuming. Never overlay a live directory or dispatch from a recovery copy.
+
 ### Recovering metered requests
 
 Stop all writers before changing a ledger. Inspect it offline with the recovery module. A reviewed record must identify the exact dataset, request state and checksummed provider evidence. Preview with `--review FILE` and add `--apply --writers-stopped` only after comparing the effect with the provider statement. A timeout alone does not establish a zero charge. Existing raw answers are recovered locally.
+
+After reconciliation or an interrupted write, run `python -m study.hosted_campaign plan.json refresh-receipts` with the original plan. This offline step works after grant expiry. Under the writer locks it lets SQLite roll back interrupted transactions and checks the ledger against the pilot, earlier counts and the last archive. It rebuilds usage and timing summaries from committed observations. If it reports outstanding charges, reconcile them first and repeat the command. No request is sent or reservation released by this step.
 
 If an input-only provider confirms one total for several unanswered requests, use `action: reconcile_group` in the review. Include `jobs` mapping each request key to its inspected `expected_job_sha256`, the provider, the exact `policy` from the ledger, `billed_requests`, `input_tokens` and explicit `retry_if_response_missing: true`. First subtract every other metered call in the same billing window, including validation requests. Use this only when the entire residual belongs to one dataset under the same price and all affected requests are known. Applying the review is atomic. `usage` includes the shared tokens and their cost once in the totals and marks their contribution in `group_input_tokens` and `group_billed_requests`. No lost response receives an invented token count. Preserve the statement and review with the ledger.
 

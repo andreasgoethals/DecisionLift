@@ -580,6 +580,50 @@ def staging_data_dir(root: Path) -> Path:
     return _under(root, "data")
 
 
+def hosted_archive_dir() -> Path:
+    return REPO_ROOT / "data" / "hosted-results"
+
+
+def hosted_paths(*, request_only=False) -> tuple[Path, Path | None]:
+    """Resolve the single writable campaign and timing roots, including recovery.
+
+    Activation is explicit. Never fall back to a retained (older) billing ledger
+    if the external location is unavailable, moved or bound to another checkout.
+    Other caches, prepared inputs and published results keep their usual paths.
+    """
+    import hashlib
+
+    name = "hosted_unverified" if request_only else "hosted"
+    source = jev_cache_path(name)
+    # A staging override must never sidestep the checkout's existing binding.
+    marker = REPO_ROOT / "data" / ".hosted-workspace"
+    project = _env_path("PROJECT_WORK_DIR")
+    if not marker.exists() and not marker.is_symlink():
+        # A synchronized checkout may have lost the hidden marker, with no
+        # active workspace configured. Never reopen the older local ledgers.
+        if ((project and (project / "campaigns" / "activation.json").exists())
+                or any(hosted_archive_dir().glob("*.zip"))):
+            raise ValueError("Restore the hosted workspace binding before dispatch")
+        return source, None
+    if (on_cluster() or not project or not project.is_absolute() or project.resolve() != project
+            or source != REPO_ROOT / "data" / name or marker.is_symlink() or not marker.is_file()):
+        raise ValueError("Run the hosted campaign in its original activated workspace")
+    work = project / "campaigns"
+    owner = project / ".project-root"
+    receipt = work / "activation.json"
+    if (not owner.is_file() or owner.is_symlink()
+            or Path(owner.read_text(encoding="utf-8").strip()) != REPO_ROOT
+            or not receipt.is_file() or receipt.resolve() != receipt
+            or marker.read_text(encoding="utf-8").strip() != hashlib.sha256(receipt.read_bytes()).hexdigest()):
+        raise ValueError("Restore the matching hosted workspace and activation receipt")
+    data = work / name
+    timings = work / "timings"
+    for folder in (data, timings):
+        if not folder.is_dir() or folder.resolve() != folder:
+            raise ValueError("Restore the active hosted workspace directories")
+    return data, timings
+
+
 def jev_cache_path(relative: str = "jev_cache") -> Path:
     """Permanent responses survive every output-cleanup operation."""
     root = staging_data_dir(staging_root()) if _use_staging() else REPO_ROOT / "data"

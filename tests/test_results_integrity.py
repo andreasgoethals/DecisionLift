@@ -121,3 +121,58 @@ def test_recovery_rechecks_content_before_install(tmp_path):
     with pytest.raises(ValueError, match="changed"):
         artifacts.publish_evidence(source, root=root, suite="toy", expected_sha256="b" * 64)
     assert not list(artifacts.evidence_dir("toy", root).iterdir())
+
+
+def test_publications_bound_new_locks_and_honor_existing_paths(tmp_path):
+    import hashlib
+    from concurrent.futures import ThreadPoolExecutor
+
+    root = tmp_path / "root"
+    source = tmp_path / "sample"
+    source.write_bytes(b"identical")
+    checksum = hashlib.sha256(source.read_bytes()).hexdigest()
+    locks = root / ".locks" / "evidence"
+    locks.mkdir(parents=True)
+    old = locks / f"{checksum}.lock"
+    old.touch()
+    artifacts.publish_evidence(source, root=root, suite="toy")
+    assert old.read_bytes() == b"0"
+    assert list(locks.iterdir()) == [old]
+
+    def publish(i):
+        return artifacts.publish_evidence(inputs[i % len(inputs)], root=root, suite="toy")
+
+    inputs = []
+    for i in range(48):
+        item = tmp_path / f"source-{i}"
+        item.write_bytes(f"content {i}".encode())
+        inputs.append(item)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(publish, range(96)))
+    assert results[:48] == results[48:]
+    assert 1 < len(list(locks.glob("pool-*.lock"))) <= 16
+    assert len(list(locks.rglob("*.lock"))) <= 17
+    folder = artifacts.evidence_dir("toy", root)
+    assert len(list(folder.iterdir())) == 49
+    assert all(artifacts.sha256_file(p) == p.name for p in folder.iterdir())
+    (folder / checksum).write_bytes(b"damaged")
+    with pytest.raises(ValueError, match="corrupt"):
+        artifacts.publish_evidence(source, root=root, suite="toy")
+    assert (folder / checksum).read_bytes() == b"damaged"
+
+
+def test_identical_response_retries_do_not_need_a_lock_per_block(tmp_path):
+    import hashlib
+
+    out = tmp_path / "blocks"
+    data = b"sample"
+    sha = hashlib.sha256(data).hexdigest()
+    tables = {"features.parquet": data}
+    manifest = {"sha256": {"features.parquet": sha}}
+    for i in range(32):
+        folder = out / "component" / f"dataset-{i}" / "joint"
+        artifacts._publish_response(folder, manifest, tables, out)
+        artifacts._publish_response(folder, manifest, tables, out)
+    assert 1 < len(list((out / ".locks").rglob("*.lock"))) <= 16
+    with pytest.raises(FileExistsError):
+        artifacts._publish_response(folder, {**manifest, "revision": 2}, tables, out)

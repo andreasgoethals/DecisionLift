@@ -266,7 +266,7 @@ def ledger_path(dataset_id, hosted=None, *, request_only=False):
     if (not re.fullmatch("[a-z][a-z0-9_]*", provider)
             or not re.fullmatch("[0-9a-f]{64}", settings) or group not in {"stores", "replays"}):
         raise ValueError("Invalid provider, settings digest or ledger group")
-    base = paths.jev_cache_path("hosted_unverified" if request_only else "hosted").resolve()
+    base, _ = paths.hosted_paths(request_only=request_only)
     path = base / provider / settings / group / (paths.output_component(dataset_id) + ".sqlite3")
     if path.resolve(strict=True) != path or not path.is_file():
         raise ValueError("Expected an existing hosted ledger without links")

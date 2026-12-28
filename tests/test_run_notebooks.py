@@ -248,6 +248,14 @@ def test_end_to_end_a_notebook_saves_its_own_figure(isolated_output, monkeypatch
     assert "A line from (0,0) to (1,1)." in captions_path().read_text(encoding="utf-8")
     assert "SMOKE SUMMARY: 1 figure" in all_results_path().read_text(encoding="utf-8")
 
+    artifacts = [nb_dir / "general" / "3_study_audit.ipynb", folder / "01_line.pdf", folder / "_figures.json"]
+    saved = [(p.read_bytes(), p.stat().st_mtime_ns) for p in artifacts]
+    repeat = rn.run_one("general/3_study_audit")
+    assert repeat.ok, repeat.error
+    changed = [p.name for p, prior in zip(artifacts, saved, strict=True)
+               if (p.read_bytes(), p.stat().st_mtime_ns) != prior]
+    assert changed == []
+
 
 @pytest.mark.slow
 @pytest.mark.notebook
@@ -255,9 +263,30 @@ def test_cell_failure_preserves_existing_notebook_and_reports_error(isolated_out
     nb_dir = isolated_output / "notebooks"
     monkeypatch.setattr(rn, "notebooks_dir", lambda: nb_dir)
     target = nb_dir / "general" / "3_study_audit.ipynb"
+    import matplotlib.pyplot as plt
+
+    from decisionlift.core.utils.paths import REPO_ROOT
+    from decisionlift.reporting import figures
+
+    save = figures.FigureSaver("general/3_study_audit")
+    fig = plt.figure()
+    try:
+        save(fig, "line", caption="old")
+    finally:
+        plt.close(fig)
+    previous = {p.name: p.read_bytes() for p in save.folder.iterdir()}
     make_notebook(
         target,
-        ["print('before error')", "raise ValueError('expected failure')", "print('must not run')"],
+        [
+            "import sys\n"
+            f"sys.path.insert(0, r{str(REPO_ROOT)!r})\n"
+            "from decisionlift.reporting import figures\n"
+            "import matplotlib.pyplot as plt\n"
+            "save = figures.FigureSaver('general/3_study_audit')\n"
+            "_ = save(plt.figure(), 'new', caption='unfinished')\n",
+            "raise ValueError('expected failure')",
+            "print('must not run')",
+        ],
     )
     before = target.read_bytes()
     result = rn.run_one("general/3_study_audit")
@@ -265,6 +294,7 @@ def test_cell_failure_preserves_existing_notebook_and_reports_error(isolated_out
     assert target.read_bytes() == before
     logs = rn.notebook_artifacts("general/3_study_audit", kind="logs")
     assert "expected failure" in (logs / "_failure.txt").read_text(encoding="utf-8")
+    assert {p.name: p.read_bytes() for p in save.folder.iterdir()} == previous
     assert not (rn.notebook_artifacts("general/3_study_audit", kind="results") / "_previous.ipynb").exists()
 
 
@@ -395,3 +425,21 @@ def test_separate_synthesis_verifies_saved_inputs(isolated_output, monkeypatch, 
     assert rn._current_figures(producer)
     rn.atomic_text(rn.reports_dir(producer), "changed")
     assert not rn._current_figures(producer)
+
+
+def test_identical_rerun_ignores_only_kernel_clocks():
+    from decisionlift.reporting.execute_notebook import _same_output
+
+    cell = {"cell_type": "code", "source": "True", "execution_count": 1,
+            "metadata": {"execution": {"shell.execute_reply": "one"}}, "outputs": [True]}
+    nb = {"cells": [cell]}
+    original = json.dumps(nb).encode()
+    cell["metadata"]["execution"]["shell.execute_reply"] = "two"
+    assert _same_output(original, json.dumps(nb))
+    for key, value in (("outputs", [1]), ("execution_count", 2), ("source", "1")):
+        prior = cell[key]
+        cell[key] = value
+        assert not _same_output(original, json.dumps(nb))
+        cell[key] = prior
+    cell["metadata"]["execution"]["details"] = "second"
+    assert not _same_output(original, json.dumps(nb))

@@ -37,7 +37,7 @@ from decisionlift.core.platform import Platform, check_platform
 from decisionlift.core.registry import decision_routes, discover, hosted_release, include, select
 from decisionlift.core.spec import EvaluationSpec, Selection
 from decisionlift.core.utils import paths, structure
-from decisionlift.core.utils.files import atomic_output
+from decisionlift.core.utils.files import atomic_output, atomic_replace
 from decisionlift.results.response_release import load_features
 from decisionlift.results.schema import (
     Component,
@@ -81,10 +81,12 @@ identity_view = _late("decisionlift.core.utils.config", "identity_view")
 load_config = _late("decisionlift.core.utils.config", "load_config")
 load_yaml = _late("decisionlift.core.utils.config", "load_yaml")
 file_lock = _late("decisionlift.core.utils.locking", "file_lock")
+recover_rollback = _late("decisionlift.core.utils.locking", "recover_rollback")
 canonical_json = _late("decisionlift.core.utils.serialization", "canonical_json")
 digest = _late("decisionlift.core.utils.serialization", "digest")
 file_sha256 = _late("decisionlift.core.utils.serialization", "file_sha256")
 text_value = _late("decisionlift.core.utils.serialization", "text_value")
+append_event = _late("decisionlift.core.utils.events", "append_event")
 write_json = _late("decisionlift.core.utils.serialization", "write_json")
 timing_journal = _late("decisionlift.core.utils.timing", "TimingJournal")
 hosted_usage = _late("decisionlift.features.extraction.hosted_usage", "read_usage")
@@ -186,11 +188,11 @@ __all__ = [
     "EmbeddingRuntime", "Evaluation", "EvaluationSpec", "Selection", "Executor", "HiddenStates", "HostedBackend", "HostedDecisionModel", "Intervention",
     "LabelTrainedEncoder", "Loaded", "LoadedDataset", "TaskMetadata", "NativeTextSystem", "OpenWeightDecisionModel", "Predictor", "Pricing", "Provenance", "RateLimits",
     "ReexecutableEvaluation", "ReexecutionUnavailable", "Resources", "ScoreRecord",
-    "Platform", "atomic_output", "check_platform", "check_decision_model", "collect", "decision_routes", "discover", "load_features", "native_response",
+    "Platform", "append_event", "atomic_output", "atomic_replace", "check_platform", "check_decision_model", "collect", "decision_routes", "discover", "load_features", "native_response",
     "feature_inventory", "include", "multabench_dataset", "partition_index", "plan", "publish_evidence", "released_dataset", "released_features", "select", "verify", "verify_weights", "weight_inventory",
     "hosted_release", "hosted_usage", "materialize_views", "timing_journal",
     # Study-facing utilities.
-    "analysis_entries", "canonical_json", "dataset", "digest", "evidence_path", "file_lock", "file_sha256", "identity_view", "load_catalog",
+    "analysis_entries", "canonical_json", "dataset", "digest", "evidence_path", "file_lock", "file_sha256", "recover_rollback", "identity_view", "load_catalog",
     "load_config", "load_dataset", "load_yaml", "observed_log_losses", "shared_splits", "paths", "reviewed_acceptance", "run_identity",
     "selected_entries", "semantics_catalog", "structure", "text_value", "version_label", "versions",
     "write_json",

@@ -38,12 +38,15 @@ from decisionlift.features.questions.provider import (
 class RejectedRetryable(RuntimeError):
     """A verified, unbilled rejection (e.g. HTTP 429); safe to retry within the attempt budget."""
 
-    def __init__(self, message="Rate-limit rejection", retry_after_seconds=None, *, pause_status=None):
+    def __init__(self, message="Rate-limit rejection", retry_after_seconds=None, *, pause_status=None,
+                 quota_scopes=()):
         super().__init__(message)
         self.retry_after_seconds = retry_after_seconds
         # A documented unbilled response can still consume a daily allowance.
         # Such a rejection requires a new invocation, never an in-loop retry.
         self.pause_status = pause_status
+        allowed = {"requests_per_day", "requests_per_minute", "tokens_per_day", "tokens_per_minute"}
+        self.quota_scopes = tuple(sorted(allowed.intersection(quota_scopes)))
 
 
 class ReleaseNotDispatched(RuntimeError):
@@ -572,7 +575,8 @@ class DatasetExtractor:
                 )
                 if exc.pause_status is not None:
                     append_event(self.log, "quota_stop", request_key=request.cache_key,
-                                 http_status=exc.pause_status)
+                                 http_status=exc.pause_status, quota_scopes=exc.quota_scopes,
+                                 retry_after_seconds=exc.retry_after_seconds)
                     return "quota_stop"
                 delay = min(
                     self.limits.backoff_max_seconds,
@@ -723,6 +727,19 @@ class DatasetExtractor:
 
     def run(self, requests):
         """Bound queued futures by worker count; accept a streaming request iterator."""
+        try:
+            return self._run_workers(requests)
+        except BaseException as error:
+            # The executor has drained, including other workers that received a
+            # paid answer after the first exception. Preserve their timing too.
+            try:
+                append_event(self.log, "dispatch_failed", error_type=type(error).__name__,
+                             timing=self.timings.write_summary())
+            except Exception as secondary:
+                error.add_note(f"Could not finish the dispatch audit ({type(secondary).__name__})")
+            raise
+
+    def _run_workers(self, requests):
         iterator = iter(requests)
         stop = _DispatchStop()
         counts = {}

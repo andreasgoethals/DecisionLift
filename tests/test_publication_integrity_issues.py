@@ -104,3 +104,41 @@ def test_worker_echo_cannot_hide_ambiguous_dispatch():
             stop.set(value)
         assert stop.cause == "ambiguous"
         assert stop.reason() == "account_stopped"
+
+
+def test_interval_collection_separates_plans_and_replaces_stale_csv(tmp_path, monkeypatch):
+    from study import dataset_intervals as intervals
+
+    monkeypatch.setattr(intervals, "datasets", lambda *args: (["one", "two"], "export"))
+    monkeypatch.setattr(intervals, "output_dir", lambda *args: tmp_path)
+    default = intervals.rules.RESAMPLES, intervals.rules.SEED
+
+    def save(name, resamples, seed, *, rows=1, **overrides):
+        row = dict(experiment="A3", dataset=name, resamples=resamples, seed=seed, provider="p",
+                   kind="comparison", arm="a", feature_set="f", metric="m", value=0.1)
+        body = dict(row, rules_version=intervals.rules.VERSION, cohort=intervals.COHORT, complete=True,
+                    identity=intervals.identity("A3", name, "export", resamples, seed),
+                    export_sha256="export", checks=[{"equal": True}], rows=[row] * rows)
+        (tmp_path / f"{name}.json").write_text(json.dumps(body | overrides), encoding="utf-8")
+
+    save("one", *default)
+    save("two", 200, 3)
+    current = intervals.collect("A3")
+    assert current.dataset.tolist() == ["one"] and current.attrs["missing_datasets"] == ["two"]
+    with pytest.raises(ValueError, match="stale"):
+        intervals.verified_intervals("A3", {"sha256": "export"})
+    alternate = intervals.collect("A3", resamples=200, seed=3)
+    assert alternate.dataset.tolist() == ["two"]
+    assert pd.read_csv(tmp_path / "dataset_intervals.csv").dataset.tolist() == ["two"]
+    save("two", *default)
+    pd.testing.assert_frame_equal(intervals.collect("A3"), intervals.verified_intervals("A3", {"sha256": "export"}))
+    save("two", *default, checks=[{"equal": False}])
+    with pytest.raises(ValueError, match="Inconsistent"):
+        intervals.collect("A3")
+    save("two", *default, rows=2)
+    with pytest.raises(ValueError, match="Duplicate"):
+        intervals.collect("A3")
+    monkeypatch.setattr(intervals, "datasets", lambda *args: (["one", "two"], "new-export"))
+    assert intervals.collect("A3").empty
+    csv_result = pd.read_csv(tmp_path / "dataset_intervals.csv")
+    assert csv_result.empty and list(csv_result) == intervals.COLUMNS

@@ -35,7 +35,8 @@ def test_read_only_paths_and_owned_workspace(dev):
     assert not work.exists()
     env = dev.environment()
     assert env["UV_LINK_MODE"] == "copy"
-    assert Path(env["UV_CACHE_DIR"]) == Path.home() / "Project Work" / "_Shared" / "Package Cache" / "uv"
+    shared = Path.home() / "Project Work" / "_Shared" / "Package Cache"
+    assert Path(env["UV_CACHE_DIR"]) == shared / "uv"
     assert env["HF_HUB_CACHE"].startswith(str(work))
     assert env.get("HF_HOME") == os.environ.get("HF_HOME")
     assert Path((work / ".project-root").read_text().strip()) == dev.paths.REPO_ROOT
@@ -93,3 +94,22 @@ def test_deliberate_lock_reproduces_control(dev):
     packages = tomllib.loads(lock.read_text(encoding="utf-8"))["package"]
     assert any(p["name"] == "decisionlift-development" for p in packages)
     assert not any(p["name"] in {"torch", "causilo"} for p in packages)
+
+
+def test_check_runs_the_same_lint_and_format_steps_as_ci(dev, monkeypatch):
+    commands = []
+
+    def record(args, env):
+        commands.append(" ".join(args[args.index("python") :]))
+        return 0
+
+    monkeypatch.setattr(dev, "_invoke", record)
+    assert dev.check() == 0
+    workflow = dev.paths.REPO_ROOT / ".github" / "workflows" / "results.yml"
+    checks = [
+        line.split("run: ", 1)[1]
+        for line in workflow.read_text(encoding="utf-8").splitlines()
+        if line.strip().startswith("- run: python -m ruff ")
+    ]
+    assert len(checks) == 2
+    assert checks == [cmd for cmd in commands if cmd.startswith("python -m ruff ")]

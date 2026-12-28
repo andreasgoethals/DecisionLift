@@ -12,7 +12,7 @@ import json
 import os
 import shutil
 import zipfile
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from uuid import uuid4
@@ -34,6 +34,7 @@ def _safe_relative(value):
     path = PurePosixPath(value)
     if (
         not value
+        or not path.parts
         or path.is_absolute()
         or any(p in {".", ".."} or ":" in p or "\\" in p for p in path.parts)
     ):
@@ -253,9 +254,9 @@ def _check_prediction_import(source, destination):
         raise ValueError(f"Conflicting local prediction for {destination}")
 
 
-def _publish_file(source, destination):
-    """Atomic copy; preserve a local collision as a separate content-addressed version."""
-    sha = file_sha256(source)
+def _publish_file(source, destination, *, staged_sha256=None):
+    """Keep both revisions on collision. Only a disposable, verified stage may be moved."""
+    sha = staged_sha256 if staged_sha256 is not None else file_sha256(source)
     if destination.exists():
         prediction_db = destination.suffix == ".sqlite3" and _prediction_root(destination) is not None
         if prediction_db:
@@ -280,20 +281,27 @@ def _publish_file(source, destination):
                 raise ValueError("Conflicting versioned output file")
             return "reused", destination
     destination.parent.mkdir(parents=True, exist_ok=True)
+    if staged_sha256 is not None and source.stat().st_dev == destination.parent.stat().st_dev:
+        return _install_staged(source, destination, sha)
     with staging_directory(destination.parent) as scratch:
         temporary = Path(scratch) / "output.partial"
         shutil.copyfile(source, temporary)
         if file_sha256(temporary) != sha:
             raise ValueError("Source changed during output import")
-        try:
-            if os.name == "nt":
-                temporary.rename(destination)  # On Windows rename refuses an existing file.
-            else:
-                os.link(temporary, destination)  # Scratch name expires on context exit.
-        except FileExistsError:
-            if file_sha256(destination) == sha:
-                return "reused", destination
-            raise ValueError("Concurrent output import. Retry to retain both versions.") from None
+        return _install_staged(temporary, destination, sha)
+
+
+def _install_staged(temporary, destination, sha):
+    """Expose one verified, disposable file. Never replace a concurrent import."""
+    try:
+        if os.name == "nt":
+            temporary.rename(destination)
+        else:
+            os.link(temporary, destination)
+    except FileExistsError:
+        if not destination.is_symlink() and destination.is_file() and file_sha256(destination) == sha:
+            return "reused", destination
+        raise ValueError("Concurrent output import. Retry to retain both versions.") from None
     return "added", destination
 
 
@@ -329,11 +337,156 @@ def _combine_token_reports(source, destination):
     write_json(destination, combined)
 
 
-def import_bundle(bundle: Path) -> dict:
-    """Validate every archived byte/path first. Each cache merge is one atomic transaction.
+@contextmanager
+def _checked_member(archive, record, scratch):
+    """Reuse a single staging slot and check the extracted bytes on every pass."""
+    target = scratch / "member"
+    if any((scratch / suffix).exists() for suffix in ("member-wal", "member-shm", "member-journal")):
+        raise ValueError("A staged ledger is still open")
+    with archive.open(record["member"]) as src, target.open("xb") as dst:
+        shutil.copyfileobj(src, dst, length=1 << 20)
+    if file_sha256(target) != record["sha256"]:
+        raise ValueError("Transfer checksum mismatch")
+    try:
+        yield target
+    finally:
+        target.unlink(missing_ok=True)
 
-    A failure after earlier datasets committed is safe to resume: repeat this command.
-    The original bundle and per-dataset pre-merge backups remain available.
+
+def _check_cache(record, target, relative):
+    if record["kind"] == "cache" and validate_cache(target) != relative.stem:
+        raise ValueError("Cache dataset and filename differ")
+    if record["kind"] == "embedding_cache":
+        from decisionlift.features.extraction.text_embeddings import (
+            encoder_id_for_model,
+        )
+        from decisionlift.features.extraction.text_embeddings import (
+            validate as validate_embeddings,
+        )
+
+        recipe = validate_embeddings(target)
+        encoder_id = encoder_id_for_model(recipe["encoder"]["model"], recipe["encoder"]["revision"])
+        expected_parts = (
+            ("data", "text_embeddings")
+            + (() if encoder_id == "e5_small_v2" else (encoder_id,))
+            + (relative.name,)
+        )
+        if relative.parts != expected_parts:
+            raise ValueError("Embedding namespace differs from its model")
+        if recipe["dataset_id"] != relative.stem:
+            raise ValueError("Embedding dataset and filename differ")
+
+
+def _preflight(archive, scratch):
+    """Validate all paths, checksums and cache identities before the first merge."""
+    names = archive.namelist()
+    if len(names) != len(set(names)):
+        raise ValueError("Duplicate ZIP members")
+    manifest = json.loads(archive.read("manifest.json"))
+    if manifest.get("schema") != "jevpfn.transfer.v1":
+        raise ValueError("Unknown transfer schema")
+    bundle_id = paths.output_component(manifest["bundle_id"])
+    expected = {"manifest.json"}
+    logical_paths = set()
+    prepared = []
+    for record in manifest["files"]:
+        member, relative = _safe_relative(record["member"]), _safe_relative(record["path"])
+        if str(member) in expected or os.path.normcase(str(relative)) in logical_paths:
+            raise ValueError("Duplicate manifest entry")
+        expected.add(str(member))
+        logical_paths.add(os.path.normcase(str(relative)))
+        if record["kind"] in {"cache", "embedding_cache"}:
+            folder = "jev_cache" if record["kind"] == "cache" else "text_embeddings"
+            if (
+                relative.parts[:2] != ("data", folder)
+                or len(relative.parts)
+                not in ((3, 4) if record["kind"] == "embedding_cache" else (3,))
+                or relative.suffix != ".sqlite3"
+            ):
+                raise ValueError("Invalid cache destination")
+        elif record["kind"] == "output":
+            if (
+                # Bundles exported before layout v5 carry the legacy root name.
+                relative.parts[0] not in {paths.OUTPUT_DIR_NAME, structure.LEGACY_OUTPUT_ROOT}
+                or cv_lock_path(relative)
+                or len(relative.parts) < 3
+                or relative.parts[1] in {"transfers", "figures"}
+                # Notebook figures are local only (also the briefly used `<folder>/figures/`).
+                or relative.parts[2:3] == ("figures",)
+                or (relative.parts[1] in structure.GROUPS and relative.parts[3:4] == ("figures",))
+            ):
+                raise ValueError("Invalid output destination")
+        else:
+            raise ValueError("Unknown transfer file kind")
+        info = archive.getinfo(str(member))
+        if (
+            info.is_dir() or info.file_size != record["bytes"]
+            or (info.external_attr >> 16) & 0o170000 == 0o120000
+        ):
+            raise ValueError("Invalid archive size or symlink")
+        if record["kind"] == "output":
+            with archive.open(info) as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != record["sha256"]:
+                    raise ValueError("Transfer checksum mismatch")
+        else:
+            with _checked_member(archive, record, scratch) as target:
+                _check_cache(record, target, relative)
+        prepared.append((record, relative))
+    if set(names) != expected:
+        raise ValueError("Unexpected archive members")
+    # A sealed index must never become visible before its private source.
+    prepared.sort(key=lambda item: item[1].name.endswith(".folds.sqlite3"))
+    return bundle_id, prepared
+
+
+def _restore_output(source, record, relative):
+    # A bundle exported in an earlier layout (config/layout_aliases.yaml, e.g.
+    # `B/exp09_data_efficiency/...`) lands in the current folders.
+    moved = structure.translate_output(
+        PurePosixPath(*relative.parts[1:]),
+        legacy=relative.parts[0] == structure.LEGACY_OUTPUT_ROOT,
+    )
+    allowed_root = paths.outputs_dir().resolve()
+    if moved and moved.parts[:2] == ("..", "archive"):
+        # Only the trusted alias table can select the sibling archive.
+        allowed_root = allowed_root.parent / "archive"
+        destination = allowed_root.joinpath(*moved.parts[2:])
+    else:
+        destination = allowed_root.joinpath(*(moved.parts if moved else relative.parts[1:]))
+    if relative.name == "frozen_revision.json" and relative.parts[-2] == "manifests":
+        # A remote freeze is evidence, never authority to freeze this host.
+        destination = (
+            destination.parent / "imported_revisions"
+            / f"frozen_revision__vsc_{record['sha256'][:12]}.json"
+        )
+    # Reject links that would redirect either destination tree.
+    if not destination.resolve().is_relative_to(allowed_root):
+        raise ValueError("Output destination escapes the local output folder")
+    if relative.suffix == ".sqlite3" and relative.parts[-3:-1] == (
+        "results",
+        "evaluation",
+    ):
+        from decisionlift.evaluations.common.predictions import (
+            merge as merge_evaluations,
+        )
+
+        status = merge_evaluations(source, destination)
+        published = destination
+    else:
+        status, published = _publish_file(source, destination, staged_sha256=record["sha256"])
+    if (
+        relative.name == "token_audit.json"
+        and relative.parts[-2] == "before_extraction"
+    ):
+        return status, published, destination
+    return status, published, None
+
+
+def import_bundle(bundle: Path) -> dict:
+    """Preflight the whole bundle, then stage only one verified member at a time.
+
+    Each dataset merge is one transaction. Retry after an interruption. Keep the
+    original bundle and the per-dataset pre-merge backups until reconciliation.
     """
     if paths.on_cluster():
         raise RuntimeError("Bundle import is for the local repository, not VSC")
@@ -343,155 +496,49 @@ def import_bundle(bundle: Path) -> dict:
     with (
         file_lock(root / ".import.lock", timeout=1),
         staging_directory(root) as scratch,
+        bundle.open("rb") as handle,
+        zipfile.ZipFile(handle) as archive,
     ):
-        with zipfile.ZipFile(bundle) as archive:
-            names = archive.namelist()
-            if len(names) != len(set(names)):
-                raise ValueError("Duplicate ZIP members")
-            manifest = json.loads(archive.read("manifest.json"))
-            if manifest.get("schema") != "jevpfn.transfer.v1":
-                raise ValueError("Unknown transfer schema")
-            bundle_id = paths.output_component(manifest["bundle_id"])
-            expected = {"manifest.json"}
-            logical_paths = set()
-            prepared = []
-            for record in manifest["files"]:
-                member, relative = _safe_relative(record["member"]), _safe_relative(record["path"])
-                if str(member) in expected or str(relative) in logical_paths:
-                    raise ValueError("Duplicate manifest entry")
-                expected.add(str(member))
-                logical_paths.add(str(relative))
-                if record["kind"] in {"cache", "embedding_cache"}:
-                    folder = "jev_cache" if record["kind"] == "cache" else "text_embeddings"
-                    if (
-                        relative.parts[:2] != ("data", folder)
-                        or len(relative.parts)
-                        not in ((3, 4) if record["kind"] == "embedding_cache" else (3,))
-                        or relative.suffix != ".sqlite3"
-                    ):
-                        raise ValueError("Invalid cache destination")
-                elif record["kind"] == "output":
-                    if (
-                        # Bundles exported before layout v5 carry the legacy root name.
-                        relative.parts[0] not in {paths.OUTPUT_DIR_NAME, structure.LEGACY_OUTPUT_ROOT}
-                        or cv_lock_path(relative)
-                        or len(relative.parts) < 3
-                        or relative.parts[1] in {"transfers", "figures"}
-                        # Notebook figures are local only (also the briefly used `<folder>/figures/`).
-                        or relative.parts[2:3] == ("figures",)
-                        or (relative.parts[1] in structure.GROUPS and relative.parts[3:4] == ("figures",))
-                    ):
-                        raise ValueError("Invalid output destination")
-                else:
-                    raise ValueError("Unknown transfer file kind")
-                info = archive.getinfo(str(member))
-                if (
-                    info.file_size != record["bytes"]
-                    or (info.external_attr >> 16) & 0o170000 == 0o120000
-                ):
-                    raise ValueError("Invalid archive size or symlink")
-                target = Path(scratch) / str(len(prepared))
-                with archive.open(info) as src, target.open("wb") as dst:
-                    shutil.copyfileobj(src, dst)
-                if file_sha256(target) != record["sha256"]:
-                    raise ValueError("Transfer checksum mismatch")
-                if record["kind"] == "cache" and validate_cache(target) != relative.stem:
-                    raise ValueError("Cache dataset and filename differ")
-                if record["kind"] == "embedding_cache":
-                    from decisionlift.features.extraction.text_embeddings import (
-                        encoder_id_for_model,
-                    )
-                    from decisionlift.features.extraction.text_embeddings import (
-                        validate as validate_embeddings,
-                    )
-
-                    recipe = validate_embeddings(target)
-                    encoder_id = encoder_id_for_model(recipe["encoder"]["model"], recipe["encoder"]["revision"])
-                    expected_parts = (
-                        ("data", "text_embeddings")
-                        + (() if encoder_id == "e5_small_v2" else (encoder_id,))
-                        + (relative.name,)
-                    )
-                    if relative.parts != expected_parts:
-                        raise ValueError("Embedding namespace differs from its model")
-                    if recipe["dataset_id"] != relative.stem:
-                        raise ValueError("Embedding dataset and filename differ")
-                prepared.append((record, target, relative))
-            if set(names) != expected:
-                raise ValueError("Unexpected archive members")
+        handle.seek(0)
+        checksum = hashlib.file_digest(handle, "sha256").hexdigest()
+        bundle_id, prepared = _preflight(archive, scratch)
         report = {
             "bundle_id": bundle_id,
-            "bundle_sha256": file_sha256(bundle),
+            "bundle_sha256": checksum,
             "caches": [],
             "embedding_caches": [],
             "outputs": [],
         }
         token_report = None
-        # A sealed index must never become visible before its private source.
-        prepared.sort(key=lambda item: item[2].name.endswith(".folds.sqlite3"))
-        for record, source, relative in prepared:
-            if record["kind"] == "cache":
-                report["caches"].append(
-                    merge_cache(
-                        source,
-                        paths.dataset_cache_path(relative.stem),
-                        backup_dir=root / "cache_backups",
+        for record, relative in prepared:
+            with _checked_member(archive, record, scratch) as source:
+                if record["kind"] == "cache":
+                    report["caches"].append(
+                        merge_cache(
+                            source,
+                            paths.dataset_cache_path(relative.stem),
+                            backup_dir=root / "cache_backups",
+                            commit_unchanged=False,
+                        )
                     )
-                )
-            elif record["kind"] == "embedding_cache":
-                from decisionlift.features.extraction.text_embeddings import (
-                    cache_path,
-                    encoder_id_for_model,
-                    merge,
-                    validate,
-                )
-
-                encoder = validate(source)["encoder"]
-                encoder_id = encoder_id_for_model(encoder["model"], encoder["revision"])
-                report["embedding_caches"].append(
-                    merge(source, cache_path(relative.stem, {"encoder_id": encoder_id}))
-                )
-            else:
-                # A bundle exported in an earlier layout (config/layout_aliases.yaml, e.g.
-                # `B/exp09_data_efficiency/...`) lands in the current folders.
-                moved = structure.translate_output(
-                    PurePosixPath(*relative.parts[1:]),
-                    legacy=relative.parts[0] == structure.LEGACY_OUTPUT_ROOT,
-                )
-                allowed_root = paths.outputs_dir().resolve()
-                if moved and moved.parts[:2] == ("..", "archive"):
-                    # Only the trusted alias table can select the sibling archive.
-                    allowed_root = allowed_root.parent / "archive"
-                    destination = allowed_root.joinpath(*moved.parts[2:])
-                else:
-                    destination = allowed_root.joinpath(*(moved.parts if moved else relative.parts[1:]))
-                if relative.name == "frozen_revision.json" and relative.parts[-2] == "manifests":
-                    # A remote freeze is evidence, never authority to freeze this host.
-                    destination = (
-                        destination.parent / "imported_revisions"
-                        / f"frozen_revision__vsc_{record['sha256'][:12]}.json"
-                    )
-                # Reject links that would redirect either destination tree.
-                if not destination.resolve().is_relative_to(allowed_root):
-                    raise ValueError("Output destination escapes the local output folder")
-                if relative.suffix == ".sqlite3" and relative.parts[-3:-1] == (
-                    "results",
-                    "evaluation",
-                ):
-                    from decisionlift.evaluations.common.predictions import (
-                        merge as merge_evaluations,
+                elif record["kind"] == "embedding_cache":
+                    from decisionlift.features.extraction.text_embeddings import (
+                        cache_path,
+                        encoder_id_for_model,
+                        merge,
+                        validate,
                     )
 
-                    status = merge_evaluations(source, destination)
-                    published = destination
+                    encoder = validate(source)["encoder"]
+                    encoder_id = encoder_id_for_model(encoder["model"], encoder["revision"])
+                    report["embedding_caches"].append(
+                        merge(source, cache_path(relative.stem, {"encoder_id": encoder_id}))
+                    )
                 else:
-                    status, published = _publish_file(source, destination)
-                report["outputs"].append({"status": status, "path": str(published)})
-                if (
-                    relative.name == "token_audit.json"
-                    and relative.parts[-2] == "before_extraction"
-                ):
-                    token_report = source, destination
+                    status, published, tokens = _restore_output(source, record, relative)
+                    report["outputs"].append({"status": status, "path": str(published)})
+                    if tokens is not None:
+                        token_report = published, tokens
         if token_report:
             _combine_token_reports(*token_report)
         write_json(

@@ -153,10 +153,20 @@ def check():
     """Run the project's local checks without updating the lock or rewriting source."""
     # Existing scientific source uses the release's formatting conventions.
     sources = ["src/utils", "tests/test_development.py"]
+    lint = [
+        "decisionlift",
+        "tests",
+        "study",
+        "scripts",
+        "setup.py",
+        "deployments",
+        "src",
+        "extensions",
+    ]
     env = environment()
     for command in (
         ["pytest", "-q"],
-        ["ruff", "check", "decisionlift", "src", "study", "deployments", "tests", "scripts"],
+        ["ruff", "check", *lint],
         ["ruff", "format", "--check", *sources],
     ):
         print("Running", *command, flush=True)

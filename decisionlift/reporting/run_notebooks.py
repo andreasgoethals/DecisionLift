@@ -20,8 +20,8 @@ avoiding an extra Python process pool and its Windows startup/memory overhead.
 REAL JUPYTER KERNELS: each notebook uses the invoking Python environment. Executed
 outputs are saved back into its .ipynb, with cell progress printed during execution.
 
-THE RUNNER DOES NOT SAVE FIGURES; each notebook does, through `FigureSaver`, so an interactive
-*Run All* produces exactly the same PDFs. The runner adds parallelism and the two documents.
+Each notebook draws its own PDFs with FigureSaver. The runner stages them until the
+kernel succeeds and publishes only changed files before rebuilding the two documents.
 
 Call run_all() for an automatic CPU and memory budget. Previous runtimes determine launch
 order. Results follow the registry. The two Markdown documents are alphabetical.
@@ -266,7 +266,6 @@ def run_one(
         return _unfinished(name, "Missing or stale figure producers. Rerun " + ", ".join(missing),
                            status="SKIPPED")
     out_dir = figures_dir(name)
-    out_dir.mkdir(parents=True, exist_ok=True)
     log_dir = notebook_artifacts(name, kind="logs")
     log_dir.mkdir(parents=True, exist_ok=True)
     text_path = log_dir / STDOUT_FILE
@@ -289,6 +288,8 @@ def run_one(
         str(failure),
         "--timeout",
         str(timeout),
+        "--figure-owner",
+        name,
     ]
     # Kernel execution has a per-cell timeout and emits a heartbeat during long cells.
     # stderr goes directly to disk, avoiding pipe deadlocks and retaining full diagnostics.

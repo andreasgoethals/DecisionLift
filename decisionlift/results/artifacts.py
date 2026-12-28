@@ -39,8 +39,9 @@ from decisionlift.core.utils.files import (
     atomic_replace,
     atomic_text,
     staging_directory,
+    staging_parent,
 )
-from decisionlift.core.utils.locking import file_lock
+from decisionlift.core.utils.locking import file_lock, publication_lock
 from decisionlift.core.utils.serialization import digest
 from decisionlift.results import packed_predictions as packs
 from decisionlift.results import prediction_index
@@ -184,7 +185,7 @@ def publish_evidence(source: Path, *, root: Path, suite: str, name: str | None =
     del name
     folder = evidence_dir(suite, root)
     folder.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=folder, suffix=".pending", delete=False) as handle:
+    with tempfile.NamedTemporaryFile(dir=staging_parent(folder), suffix=".pending", delete=False) as handle:
         temp = Path(handle.name)
     try:
         with Path(source).open("rb") as incoming, temp.open("wb") as target:
@@ -193,9 +194,9 @@ def publish_evidence(source: Path, *, root: Path, suite: str, name: str | None =
         if expected_sha256 is not None and checksum != expected_sha256:
             raise ValueError("Evidence changed before installation")
         final = folder / checksum
-        with file_lock(Path(root) / ".locks" / "evidence" / (checksum + ".lock")):
-            if final.exists():
-                if sha256_file(final) != checksum:
+        with publication_lock(Path(root) / ".locks" / "evidence", f"{checksum}.lock"):
+            if os.path.lexists(final):
+                if final.is_symlink() or not final.is_file() or sha256_file(final) != checksum:
                     raise ValueError("Existing evidence is corrupt")
             else:
                 try:
@@ -584,7 +585,10 @@ def _publish_response(folder: Path, manifest: dict, tables: dict[str, bytes], ou
     """Expose the complete directory in one rename and check identical retries against their source."""
     folder.parent.mkdir(parents=True, exist_ok=True)
     relative = folder.relative_to(out_dir).as_posix()
-    with file_lock(Path(out_dir) / ".locks" / (hashlib.sha256(relative.encode()).hexdigest() + ".lock")):
+    key = hashlib.sha256(relative.encode()).hexdigest()
+    with publication_lock(Path(out_dir) / ".locks", f"{key}.lock"):
+        if folder.is_symlink() or folder.is_junction():
+            raise ValueError(f"Redirected response folder: {folder}")
         if folder.exists():
             expected = {*tables, "identity.json", MANIFEST}
             if (set(p.name for p in folder.iterdir()) != expected or verify_manifest(folder)

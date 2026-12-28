@@ -99,7 +99,7 @@ python -m decisionlift verify --suite decisionlift-v1 --responses results/decisi
 
 ### Framework and study
 
-The wheel holds the framework only: its packaged suites, the score schema and plug-in defaults. Installed outside a checkout, `decisionlift list` and `decisionlift verify --records-only` work without `config/`. The suite's `release_identities` supply the evaluation versions and study-pinned recipe revisions. A step that needs study settings raises `StudyConfigurationMissing`. `tests/test_packaging.py` builds the package tree and checks it.
+The wheel holds the framework only: its packaged suites, the score schema and plug-in defaults. Outside the checkout, `decisionlift list` needs no study configuration. To check a downloaded record tree, run `decisionlift verify --suite decisionlift-v1 --records-only /path/to/results`. The suite's `release_identities` supply the evaluation versions and study-pinned recipe revisions. A step that needs study settings raises `StudyConfigurationMissing`. `tests/test_packaging.py` builds the package tree and checks it.
 
 Evaluations reach hardware through the platform interface. Cluster-specific behaviour, such as storage roots, export allocations, job identities, path redaction and job submission, goes through the `decisionlift.core.platform` hooks that the selected adapter implements. Another cluster can use the generic `slurm` adapter or register its own; the [platform guide](decisionlift/platform/README.md) shows how, with VSC as the worked example. Use `decisionlift check-platform mysite` to check a registered adapter without submitting jobs. The reference checkout preserves historical launcher names for reproducibility.
 

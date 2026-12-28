@@ -5,8 +5,9 @@ resampled within one dataset; `decisionlift.evaluations.A.dataset_intervals` hol
 One resumable result per dataset is written atomically to
 `output/A/<A1|A3>/results/dataset_intervals/<cohort key>/<dataset>.json`; a finished dataset
 with the same identity is skipped. Every published point estimate is recomputed and must equal
-the export exactly before a dataset result is written. `--collect` writes the combined
-`dataset_intervals.csv` beside them.
+the export exactly before a dataset result is written. `--collect` replaces the combined
+`dataset_intervals.csv` with the matches for one export, seed and draw count. If none match,
+the CSV contains only its column names. A published table requires complete default-plan coverage.
 
     python -m study.dataset_intervals --experiment A1 --workers 6
     python -m study.dataset_intervals --experiment A3 --workers 6
@@ -114,63 +115,57 @@ def compute(experiment: str, dataset: str, *, cohort: str = COHORT, resamples: i
     return target
 
 
-def collect(experiment: str, cohort: str = COHORT) -> pd.DataFrame:
-    """Combine finished datasets into `dataset_intervals.csv`; returns the table and lists gaps."""
-    names, sha = datasets(experiment, cohort)
+def _rows(experiment, cohort, names, sha, resamples, seed):
+    """The CSV and publication path accept the same evidence for the selected plan."""
     folder = output_dir(experiment, cohort)
     rows, missing = [], []
     for name in names:
         path = folder / f"{name}.json"
-        body = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
-        if not body or body.get("export_sha256") != sha or body.get("complete") is not True:
+        body = json.loads(path.read_bytes()) if path.is_file() else {}
+        key = identity(experiment, name, sha, resamples, seed)
+        if (body.get("identity") != key or body.get("export_sha256") != sha
+                or body.get("complete") is not True or not body.get("rows")):
             missing.append(name)
             continue
+        if (body.get("rules_version") != rules.VERSION or body.get("resamples") != resamples
+                or body.get("seed") != seed or body.get("experiment") != experiment
+                or body.get("dataset") != name or body.get("cohort") != cohort
+                or not body.get("checks") or any(item.get("equal") is not True for item in body["checks"])
+                or any(row.get("experiment") != experiment or row.get("dataset") != name
+                       or row.get("resamples") != resamples or row.get("seed") != seed for row in body["rows"])):
+            raise ValueError(f"Inconsistent interval evidence for {experiment}/{name}")
         rows.extend(body["rows"])
     table = pd.DataFrame(rows, columns=COLUMNS)
-    if rows:
-        from decisionlift.api import atomic_output
+    if table.duplicated(["kind", "provider", "dataset", "arm", "feature_set", "metric"]).any():
+        raise ValueError("Duplicate interval estimate")
+    return table, missing
 
-        with atomic_output(folder / "dataset_intervals.csv") as temporary:
-            table.to_csv(temporary, index=False)
+
+def collect(experiment: str, cohort: str = COHORT, *, resamples: int = rules.RESAMPLES,
+            seed: int = rules.SEED) -> pd.DataFrame:
+    """Combine only completed, matching datasets and replace a stale CSV even with zero matches."""
+    from decisionlift.api import atomic_output
+
+    names, sha = datasets(experiment, cohort)
+    table, missing = _rows(experiment, cohort, names, sha, resamples, seed)
+    with atomic_output(output_dir(experiment, cohort) / "dataset_intervals.csv") as temporary:
+        table.to_csv(temporary, index=False)
     table.attrs["missing_datasets"] = missing
     return table
 
 
 def verified_intervals(experiment: str, receipt: dict, cohort: str = COHORT) -> pd.DataFrame:
     """Read per-dataset receipts only for the exact export and default resampling plan."""
-    rows = []
     sha = receipt.get("sha256")
-    if sha:
-        names, current = datasets(experiment, cohort)
-        if current != sha:
-            raise ValueError(f"{experiment}: intervals require the current export")
-        folder = output_dir(experiment, cohort)
-        missing = []
-        for name in names:
-            path = folder / f"{name}.json"
-            if not path.is_file():
-                missing.append(name)
-                continue
-            body = json.loads(path.read_bytes())
-            key = identity(experiment, path.stem, sha, rules.RESAMPLES, rules.SEED)
-            if (body.get("identity") != key or body.get("export_sha256") != sha
-                    or body.get("complete") is not True or not body.get("rows")):
-                missing.append(name)
-                continue
-            if (body.get("rules_version") != rules.VERSION or body.get("resamples") != rules.RESAMPLES
-                    or body.get("seed") != rules.SEED or body.get("experiment") != experiment
-                    or body.get("dataset") != path.stem or body.get("cohort") != cohort
-                    or not body.get("checks") or any(not item.get("equal") for item in body["checks"])
-                    or any(row["experiment"] != experiment or row["dataset"] != path.stem
-                           for row in body["rows"])):
-                raise ValueError(f"Inconsistent interval evidence for {experiment}/{path.stem}")
-            rows.extend(body["rows"])
-        if missing:
-            raise ValueError(f"{experiment}: missing, empty or stale interval evidence for {', '.join(missing)}")
-    result = pd.DataFrame(rows, columns=COLUMNS)
-    if result.duplicated(["kind", "provider", "dataset", "arm", "feature_set", "metric"]).any():
-        raise ValueError("Duplicate interval estimate")
-    return result
+    if not sha:
+        return pd.DataFrame(columns=COLUMNS)
+    names, current = datasets(experiment, cohort)
+    if current != sha:
+        raise ValueError(f"{experiment}: intervals require the current export")
+    table, missing = _rows(experiment, cohort, names, sha, rules.RESAMPLES, rules.SEED)
+    if missing:
+        raise ValueError(f"{experiment}: missing, empty or stale interval evidence for {', '.join(missing)}")
+    return table
 
 
 def read_intervals(experiment: str, cohort: str = COHORT) -> pd.DataFrame:
@@ -201,6 +196,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not 1 <= args.workers <= MAX_WORKERS:
         parser.error(f"--workers must be between 1 and {MAX_WORKERS}")
+    if args.resamples < 1 or args.seed < 0:
+        parser.error("Use positive resamples and a nonnegative seed")
     if not args.collect:
         names, _ = datasets(args.experiment, args.cohort)
         selected = [n for n in names if not args.datasets or n in args.datasets]
@@ -216,7 +213,7 @@ def main(argv=None):
                     print(f"{time.strftime('%H:%M:%S')} FAILED {futures[future]}: {error!r}", flush=True)
         if failures:
             raise SystemExit(f"Failed datasets: {failures}")
-    table = collect(args.experiment, args.cohort)
+    table = collect(args.experiment, args.cohort, resamples=args.resamples, seed=args.seed)
     print(coverage(table).to_string(index=False))
     print("missing datasets:", table.attrs["missing_datasets"])
 

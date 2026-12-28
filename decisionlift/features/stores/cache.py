@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
+from copy import copy
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol
@@ -88,14 +89,35 @@ class ResponseCache:
         ):
             raise ValueError("Request belongs to a different dataset.")
 
+    _connection: sqlite3.Connection | None = None
+
+    def _open(self):
+        return sqlite3.connect(self.path.resolve().as_uri(), timeout=30, uri=True)
+
+    @contextmanager
+    def serial_session(self):
+        """Reuse one connection on a serial worker. Each operation still commits independently.
+
+        Use only while holding the dataset lock. No transaction spans model inference.
+        Other callers of this cache keep their own short-lived connections.
+        """
+        if self._connection is not None:
+            raise RuntimeError("Cache sessions cannot nest")
+        with closing(self._open()) as db:
+            session = copy(self)
+            session._connection = db
+            yield session
+
     @contextmanager
     def _connect(self):
-        db = sqlite3.connect(self.path.resolve().as_uri(), timeout=30, uri=True)
-        try:
-            with db:
+        if self._connection is None:
+            with closing(self._open()) as db, db:
                 yield db
-        finally:
-            db.close()
+        else:
+            if self._connection.in_transaction:
+                raise RuntimeError("Cannot nest transactions in a serial cache session")
+            with self._connection as db:
+                yield db
 
     @staticmethod
     def _validate_kind(request: IntendedRequest, kind: str) -> None:

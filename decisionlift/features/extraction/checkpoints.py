@@ -207,7 +207,9 @@ def _download(provider, candidate, folder):
                             import shutil
                             import tempfile
 
-                            with tempfile.TemporaryDirectory(dir=link.parent, prefix=".copy-") as tmp:
+                            from decisionlift.core.utils.files import staging_parent
+
+                            with tempfile.TemporaryDirectory(dir=staging_parent(link.parent), prefix=".copy-") as tmp:
                                 pending = Path(tmp) / link.name
                                 shutil.copyfile(file, pending)
                                 if file_sha256(pending) != file_sha256(file):

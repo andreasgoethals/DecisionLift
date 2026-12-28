@@ -18,7 +18,9 @@ Choose [a decision model](https://github.com/andreasgoethals/DecisionLift/issues
 
 ## Register and preview
 
-An installed `decisionlift` carries the framework without this paper's `config/` or `study/`. A plug-in project needs only the API and the packaged suite. Define the component in a Python module using the contracts in [decisionlift.api](decisionlift/api.py). Export `MODEL` for a decision model, `EMBEDDER` for a frozen text encoder, `ENCODER` for a supervised encoder, `PREDICTOR` for a structured learner or `SYSTEM` for a native-text learner. A hosted provider supplies a `HOSTED_BACKEND` with its own client and guarded campaign. An empty argument list must run offline. Pin the model revision and identify the prepared inputs. Python callers can preview an evaluation with `decisionlift.api.plan`, rebuild summaries with `collect` and inspect the evidence with `verify`.
+An installed `decisionlift` carries the framework without this paper's `config/` or `study/`. A plug-in project needs only the API and the packaged suite. Define the component in a Python module using the contracts in [decisionlift.api](decisionlift/api.py). Export `MODEL` for a decision model, `EMBEDDER` for a frozen text encoder, `ENCODER` for a supervised encoder, `PREDICTOR` for a structured learner or `SYSTEM` for a native-text learner. For a hosted model, attach a `HostedBackend` to `MODEL.backend`. The registry discovers it there. A standalone provider route can export `HOSTED_BACKEND` before a specific release is registered. An empty argument list must run offline. Pin the model revision and identify the prepared inputs. Python callers can preview an evaluation with `decisionlift.api.plan`, rebuild summaries with `collect` and inspect the evidence with `verify`.
+
+For directory discovery, put the export in a public Python file as a top-level declaration, for example `MODEL = ExampleDecider()`. A named `from … import MODEL` also works. The scanner reads these declarations before importing a file. It skips conditional assignments, tuple unpacking and files or folders whose names start with `_` or `.`.
 
 A frozen text encoder supplies `open_encoder(settings)`. The returned runtime implements `embed(texts)` and records its checkpoint identity. For a Transformer with mean or last-token pooling, the bundled encoder checks the declared width and token limit against the pinned checkpoint. A model with a different pooling procedure can implement its own runtime.
 
@@ -44,7 +46,9 @@ For a model available through two routes, register a separate component for each
 
 ## Adding an API decision model
 
-An API decision model subclasses `HostedDecisionModel`. It needs no local weights; the access route is the class. Put the client, the response decoder and the model in one file. `revision` is the provider's immutable release, and `HostedBackend.request_body` builds the exact JSON body offline. `decode_response` turns the provider's reply into the common envelope (`provider`, `model`, `version`, `settings_sha256`, `answers`, `usage`) under `api_mapping_version`. The shared `HostedClient` adds the guarded transport: it never contacts the network unless `allow_network=True`, retries only the statuses you declare unbilled, stops on credit errors and redacts the key. The shared extractor adds the reservations, spending ledger, rate gate and resumable cache.
+An API decision model subclasses `HostedDecisionModel`. Put the client, the response decoder and the model in one file. Set `revision` to the immutable provider release when available. For a changing service, identify the [reviewed API contract](extensions/hosted_models/README.md) and record exactly what the service reports. A review date alone cannot identify model weights.
+
+`HostedBackend.request_body` builds the exact JSON body offline. `decode_response` turns the provider's reply into the common envelope (`provider`, `model`, `version`, `settings_sha256`, `answers`, `usage`) under `api_mapping_version`. The [shared client](decisionlift/models/decision/hosted/client.py) requires `allow_network=True` before sending requests. It retries only the statuses you declare unbilled, stops on credit errors and redacts the key. The shared extractor adds the reservations, spending ledger, rate gate and resumable cache.
 
 ```python
 """Acme Decide: an API decision model in one file (my_plugins/acme_api.py)."""
@@ -60,7 +64,7 @@ CREDENTIALS = CredentialSpec(provider="acme_api")  # Reads DECISIONLIFT_ACME_API
 
 def body(request):
     payload, settings = json.loads(request.payload_json), json.loads(request.settings_json)
-    return {"model": settings["model"], "state": payload["state"],
+    return {"model": settings["model"], "version": settings["version"], "state": payload["state"],
             "question": semantic_question(payload["question"])}
 
 
@@ -77,7 +81,10 @@ class AcmeClient(HostedClient):
 
 def decode(request, reply):
     settings = json.loads(request.settings_json)
-    return {"provider": "acme_api", "model": reply["model"], "version": settings["version"],
+    # This example service exposes the release in every reply.
+    if reply.get("model") != settings["model"] or reply.get("version") != settings["version"]:
+        raise ValueError("Unexpected provider release")
+    return {"provider": "acme_api", "model": reply["model"], "version": reply["version"],
             "settings_sha256": digest(settings), "answers": {QUESTION_ID: reply["answer"]},
             "usage": reply["usage"]}
 
