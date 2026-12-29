@@ -231,8 +231,10 @@ def run(site, *, execute=False, dataset_pilot=False, config="feature_creation/je
                 write_json(receipt, report)
                 log.info("Submitted %s as %s", step["name"], step["job_id"])
 
+            from decisionlift.platform.vsc.feature_admission import retry_workspace_wait
+
             report["summary"] = advance(plan, settings=load_yaml("0/scheduling"),
-                                        state=scheduler_state, submit=submit,
+                                        state=scheduler_state, submit=submit, retry=retry_workspace_wait,
                                         save=lambda: write_json(receipt, report))
             report["status"] = (
                 ("vsc_checks_completed_with_failures" if report["summary"]["failures"]

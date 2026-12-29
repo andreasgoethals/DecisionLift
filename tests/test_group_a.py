@@ -344,6 +344,11 @@ def test_compute_per_thousand_is_compute_only_and_never_invented():
         assert unscoped.compute_status == "successful-job dataset coverage unknown"
     all_datasets = compute_per_thousand({"jobs": [{**job, "dataset_id": None}]}, audit, ["kev"]).iloc[0]
     assert all_datasets.gpu_hours_per_1000_requests == pytest.approx(.25)
+    for ids in (None, [], ["a"], ["a", "b", "c"], ["other"]):
+        grouped = {"jobs": [dict(job, dataset_id=None, dataset_ids=ids)]}
+        assert pd.isna(compute_per_thousand(grouped, audit, ["kev"]).iloc[0].gpu_hours_per_1000_requests)
+    full = {"jobs": [dict(job, dataset_id=None, dataset_ids=["a", "b"])]}
+    assert compute_per_thousand(full, audit, ["kev"]).iloc[0].gpu_hours_per_1000_requests == 0.25
     assert not any("price" in c or "token" in c for c in frame.columns)
     profile = profile_table(frame.reset_index())
     assert {"parameters_billion", "readout_type", "architecture_family", "gpu_hours_per_1000_requests"} <= set(profile)

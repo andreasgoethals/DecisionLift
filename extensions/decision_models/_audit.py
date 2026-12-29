@@ -7,6 +7,7 @@ from pathlib import Path
 
 from decisionlift.core.interfaces import check_decision_model
 from decisionlift.core.utils import paths
+from decisionlift.evaluations.A.interventions.field_order import FieldOrder
 
 from ._shared import _PINS, Counter
 
@@ -24,7 +25,20 @@ def _examples():
         yield fields, {"kind": "choice", "allowed_answers": [str(i) for i in range(size)]}
 
 
-def inspect_inputs(name, root=None, stage=False):
+def field_order_probe(model, counter):
+    """Diagnose the unmodified publisher before spending a GPU slot on A2."""
+    payload = {
+        "state": {"task": "Estimate the outcome", "text": {"first": "Short text", "second": "Other words"}},
+        "question": {"kind": "binary_probability", "text": "Is the outcome positive?"},
+    }
+    reverse = FieldOrder().transform(payload)
+    original, changed = (model.native_input(counter, request) for request in (payload, reverse))
+    if original != model.native_input(counter, payload) or changed != model.native_input(counter, reverse):
+        raise ValueError("Unstable field-order token witness")
+    return "preserves_order" if changed != original else "needs_presenter"
+
+
+def inspect_inputs(name, root=None, stage=False, *, report=None):
     model = importlib.import_module("." + name, __package__).MODEL
     check_decision_model(model)
     if stage:
@@ -40,6 +54,8 @@ def inspect_inputs(name, root=None, stage=False):
         if key == model.native_input(counter, dict(row, state="An entirely different observation.")):
             raise ValueError(f"{name} ignored a change of state")
         counts.append(count)
+    if report is not None:
+        report["field_order"] = field_order_probe(model, counter)
     return counts
 
 
@@ -52,7 +68,9 @@ def main():
     args = parser.parse_args()
     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", TOKENIZERS_PARALLELISM="false")
     for name in [args.model] if args.model else sorted(_PINS):
-        print(name, inspect_inputs(name, args.root, args.stage), flush=True)
+        report = {}
+        counts = inspect_inputs(name, args.root, args.stage, report=report)
+        print(name, counts, report, flush=True)
 
 
 if __name__ == "__main__":

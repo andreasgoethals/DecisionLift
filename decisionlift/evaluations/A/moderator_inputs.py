@@ -1,4 +1,4 @@
-"""Group A inputs of the shared B6 moderators (`evaluations.common.moderators`).
+"""Group A inputs for exploratory moderator analyses (`evaluations.common.moderators`).
 
 The shared module never imports Group A. These wrappers read the verified A1 comparison,
 the A2 robustness summaries and the model-property file, and pass them in.

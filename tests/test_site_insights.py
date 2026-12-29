@@ -137,3 +137,93 @@ def test_public_selector_excludes_registration_and_gate_only_rows():
     assert [row["component"] for row in public["behaviour"]] == ["partial"]
     assert {row["component"] for row in public["models"]} == {"tested", "partial", "reference"}
     assert len(tables["models"]) == 4  # Internal qualification records are preserved.
+
+
+def _run_page_startup(body):
+    """Run the shipped initializers in their published order, before the first navigation."""
+    init = site.PAGE.split("function mountReport(D) {", 1)[1].split("const pages=", 1)[0]
+    return _javascript("""
+class Node {
+  constructor() {
+    this.children=[]; this.value=""; this.parentElement={};
+    this.style={setProperty(){}};this.dataset={};
+  }
+  setAttribute(){}
+  getBoundingClientRect(){return {width:420}}
+  appendChild(x){this.children.push(x)}
+  replaceChildren(){this.children=[]}
+  get options(){return this.children}
+}
+const nodes={}, get=id=>nodes[id]??=new Node();
+const document={documentElement:new Node(),getElementById:get,createElement:()=>new Node(),createElementNS:()=>new Node()};
+const matchMedia=()=>({matches:false});
+function start(D){
+""" + init + """
+  return {drawProfile,scoreKeys,models,ranking};
+}
+const base={suite:"test",snapshot:"abc",datasets:[{id:"b",name:"B"},{id:"a",name:"A"}],labels:{},
+  leaderboard:[],behaviour:[],cost:[],models:[],paired_gains:[],headline:{},predictor_labels:{}};
+""" + body)
+
+
+def test_pinned_downloads_start_after_the_dataset_catalogue():
+    out = _run_page_startup("""
+start(base);
+const empty=get('files-data').children.length;
+start({...base,hub:"lab/bench",dataset_revision:"a".repeat(40),
+       downloads:{"features/m/b/joint.zip":"b".repeat(64),"prepared/a/data.parquet":"c".repeat(64)}});
+console.log(JSON.stringify([empty,get("files-data").children.map(x=>[x.value,x.textContent])]));
+""")
+    assert out == [0, [["a", "A"], ["b", "B"]]]
+
+
+def test_unranked_utility_is_explained_without_leaking_a_rank():
+    out = _run_page_startup("""
+const reports=[];
+const texts=node=>[node.textContent,...node.children.flatMap(texts)].filter(Boolean);
+for(const [score_review,n] of [["pending_review",2],["partial",1],["gate_not_passed",2]]){
+  const r={component:"b",score_review,datasets:n,eligible_datasets:2,utility:null,
+    observed_utility:score_review==="pending_review"?.25:null};
+  const page=start({...base,labels:{a:"A",b:"B"},leaderboard:[{component:"a",utility:.5},r]});
+  get("profile-model").value="b";get("profile-body").replaceChildren();
+  page.drawProfile();reports.push(texts(get("profile-body")).join(" "));
+}
+console.log(JSON.stringify(reports));
+""")
+    assert all("unranked" in line and " · rank " not in line and "No measurement" not in line for line in out)
+    assert "25.0%" in out[0] and "review" in out[0]
+    assert "1 of 2" in out[1] and "gate" in out[2]
+
+
+def test_cross_hardware_time_is_not_a_leaderboard_axis():
+    out = _run_page_startup("""
+function available(devices) {
+  const cost_metric="gpu_seconds_per_1000_requests";
+  const cost=devices.map((hardware,i)=>({kind:"decision",component:["a","b"][i],hardware,[cost_metric]:i+1}));
+  return start({...base,labels:{a:"A",b:"B"},cost_metric,cost}).scoreKeys.includes("cost");
+}
+console.log(JSON.stringify([available(["B200","H100"]),available(["B200",null]),available(["b200","B200"]),
+  available(["unknown"," UNKNOWN"]),available(["unrecorded","UNRECORDED"]),available(["B200,H100","B200,H100"])]));
+""")
+    assert out == [False, False, True, False, False, False]
+
+
+@pytest.mark.parametrize("devices", [["B200", "H100"], ["B200", None], ["B200, H100"] * 2, ["Unrecorded"] * 2])
+def test_offline_figures_avoid_mixed_hardware_rankings(devices):
+    import matplotlib.pyplot as plt
+    import pandas as pd
+
+    from decisionlift.reporting import benchmark
+
+    metric = "gpu_seconds_per_1000_requests"
+    panel = pd.DataFrame({"component": ["a", "b"], "hardware": devices, "utility": [.2, .4],
+                          "ci_low": [.1, .2], "ci_high": [.3, .7], metric: [3., 1.]})
+    assert benchmark.efficiency_figure(panel, {}, metric) is None
+    fig, _, caption = benchmark.leaderboard_figure(panel, {}, "confirmed", metric=metric)
+    assert len(fig.axes) == 1 and "hardware" in caption
+    plt.close(fig)
+    fig, _, caption = benchmark.cost_figure(panel, {}, metric)
+    assert "within" in caption
+    assert all("B200" in t.get_text() or "H100" in t.get_text() or "unrecorded" in t.get_text()
+               for t in fig.axes[0].get_yticklabels())
+    plt.close(fig)

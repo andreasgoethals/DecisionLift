@@ -93,7 +93,7 @@ function answers(){
   const n=Math.max(0,...data.map(r=>r.total||r.n||0));
   html("p",relative?"Each dataset is scaled against the fixed reference models from 0 to 100. Incomplete panels stay unranked.":
     selected?(k==="validity"?"Counts are informative reversals out of all requests. A dash means no informative reversal.":dataName(selected)+" · one dataset"):
-    a3?"The model average uses all three reference encoders. Select a dataset to inspect one task.":
+    a3?"The model average uses "+count(geometry.length,"reference encoder")+". Select a dataset to inspect one task.":
     count(n,"applicable dataset")+" · bars show "+conf(k)+" dataset bootstrap intervals. Incomplete coverage stays unranked.",card,"fine");
   const headed=(id,t,lowerFirst)=>th=>{
     const active=sort===id;th.setAttribute("aria-sort",active?(asc?"ascending":"descending"):"none");

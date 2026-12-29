@@ -16,7 +16,15 @@ from contextlib import ExitStack, closing
 from pathlib import Path
 from uuid import uuid4
 
-from decisionlift.api import digest, file_lock, file_sha256, paths, timing_journal, write_json
+from decisionlift.api import (
+    atomic_replace,
+    digest,
+    file_lock,
+    file_sha256,
+    paths,
+    timing_journal,
+    write_json,
+)
 
 _NAMES = ("hosted", "hosted_unverified")
 ARCHIVE_SCHEMA = "decisionlift.hosted-archive.v1"
@@ -177,7 +185,7 @@ def activate():
             raise ValueError("Hosted files changed during activation")
         manifest = write_json(pending / "activation.json", dict(schema="decisionlift.hosted-work.v1", files=files))
         binding = file_sha256(manifest)
-        pending.rename(target)
+        atomic_replace(pending, target, fresh_directory=True)
         source.mkdir(exist_ok=True)
         with marker.open("x", encoding="ascii") as f:
             f.write(binding)

@@ -107,7 +107,8 @@ def test_review_needs_all_three_pairs_and_in_tolerance_controls(tmp_path):
     approval = dict(stage="A0", accepted=True, reviewed_by="fixture", evidence=items)
     write_json(receipt, approval)
     evidence.approved_pilots(receipt, "liquid", design, expected, "old")
-    for revised in (dict(design, parity_rule=evidence.PARITY_RULE), dict(design, parity_tolerance=.002)):
+    for revised in (dict(design, parity_rule=evidence.PARITY_RULE), dict(design, parity_tolerance=.002),
+                    dict(design, field_presenter_sha256="b" * 64)):
         with pytest.raises(ValueError, match="does not qualify"):
             evidence.approved_pilots(receipt, "liquid", revised, expected, "old")
     with pytest.raises(ValueError, match="historical settings"):

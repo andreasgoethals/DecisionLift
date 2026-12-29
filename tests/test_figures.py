@@ -227,6 +227,7 @@ def test_publication_checks_entire_incoming_set_before_replacing_any_pdf(isolate
 def test_late_manifest_failure_rolls_back_replacements_and_new_pdfs(isolated_output, fig, monkeypatch):
     save = figures.FigureSaver("nb")
     save(fig, "line", "Original")
+    save(fig, "retired", "Prior version")
     saved = {p.name: p.read_bytes() for p in save.folder.iterdir()}
     with figures.staged_figures("nb") as (environment, publish):
         monkeypatch.setenv("DECISIONLIFT_FIGURE_STAGE", environment["DECISIONLIFT_FIGURE_STAGE"])
@@ -262,3 +263,26 @@ def test_successful_rerun_retires_only_unchanged_owned_pdfs(isolated_output, fig
     assert old.read_bytes() != before
     assert not outdated.exists() and user.read_bytes() == b"an edit"
     assert figures.read_manifest("nb") == new.entries
+
+
+def test_retirement_lock_preserves_prior_figures_and_manifest(isolated_output, fig, monkeypatch):
+    save = figures.FigureSaver("nb")
+    save(fig, "first", "First")
+    old = save(fig, "retired", "Retired")
+    initial = {p.name: p.read_bytes() for p in save.folder.iterdir()}
+    with figures.staged_figures("nb") as (environment, publish):
+        monkeypatch.setenv("DECISIONLIFT_FIGURE_STAGE", environment["DECISIONLIFT_FIGURE_STAGE"])
+        writer = figures.FigureSaver("nb")
+        fig.suptitle("Changed")
+        writer(fig, "first", "Updated")
+        replace = figures.atomic_replace
+
+        def reject_retirement(source, destination):
+            if source == old:
+                raise PermissionError("locked obsolete PDF")
+            replace(source, destination)
+
+        monkeypatch.setattr(figures, "atomic_replace", reject_retirement)
+        with pytest.raises(PermissionError, match="locked obsolete PDF"):
+            publish()
+    assert {p.name: p.read_bytes() for p in save.folder.iterdir()} == initial

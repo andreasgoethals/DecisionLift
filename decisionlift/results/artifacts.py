@@ -38,6 +38,7 @@ from decisionlift.core.utils.files import (
     atomic_output,
     atomic_replace,
     atomic_text,
+    portable_identifier,
     staging_directory,
     staging_parent,
 )
@@ -217,7 +218,7 @@ def manifest_folders(root: Path) -> list[Path]:
 # -- out-of-fold predictions -----------------------------------------------------------------
 def _part(value: str, label: str) -> str:
     value = str(value)
-    if not _SAFE.fullmatch(value) or ".." in value:
+    if not _SAFE.fullmatch(value) or not portable_identifier(value):
         raise ValueError(f"Unsafe {label} for an artifact path: {value!r}")
     return value
 
@@ -231,7 +232,8 @@ def arm_folder(arm: str, variant: str | None = None, *, legacy=False) -> str:
     if variant == "":
         raise ValueError("An empty prediction variant is ambiguous; use None")
     if base == base.lower() and "__" not in base and (variant is None or (
-        _SAFE.fullmatch(variant) and variant.lower() == variant and "__" not in variant and ".." not in variant and "-" not in variant
+        _SAFE.fullmatch(variant) and variant.lower() == variant and "__" not in variant
+        and ".." not in variant and not variant.endswith(".") and "-" not in variant
     )):
         return base if variant is None else base + "__" + variant
     # Tilde is outside the plain-name alphabet. Base32 stays portable on case-insensitive disks.

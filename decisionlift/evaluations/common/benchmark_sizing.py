@@ -188,9 +188,9 @@ def estimated_arm_seconds(summary, rows):
     return 5 * max(60.0, seconds)
 
 
-def task_batches(summary, indices, workloads, workers):
+def task_batches(summary, indices, workloads, workers, *, limits=None):
     """Keep every arm once in execution order, respecting the longest round-robin worker."""
-    longest = allocation_limits().time_buckets_hours[-1]
+    longest = (limits or allocation_limits()).time_buckets_hours[-1]
     limit = (longest * 3600 - 1800) / 1.5
     batch, loads = [], [0.0] * workers
     for i in indices:
@@ -204,7 +204,7 @@ def task_batches(summary, indices, workloads, workers):
             if cost > limit:
                 raise ValueError(f"One five-fold arm exceeds the {longest}-hour job limit")
             worker = len(batch) % workers
-            if loads[worker] and loads[worker] + cost > (24 * 3600 - 1800) / 1.5:
+            if loads[worker] and loads[worker] + cost > limit:
                 yield batch
                 batch, loads, worker = [], [0.0] * workers, 0
             loads[worker] += cost

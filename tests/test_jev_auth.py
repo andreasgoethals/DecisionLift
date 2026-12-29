@@ -15,6 +15,14 @@ def test_invalid_key_input_is_rejected_without_exposing_its_value(monkeypatch, v
     assert "No request was sent" in auth.error_hint(caught.value)
 
 
+def test_process_scoped_jev_key_precedes_local_fallback(monkeypatch):
+    monkeypatch.setattr(auth.paths, "on_cluster", lambda: False)
+    auth.LOCAL_CREDENTIAL_PATH.write_text("invalid fallback must not be read")
+    monkeypatch.setenv("DECISIONLIFT_JEV_API_KEY", "synthetic-other")
+    monkeypatch.setenv("TYPESAFE_API_KEY", "synthetic-current")
+    assert auth.api_key() == "synthetic-current"
+
+
 def test_key_normalization_is_only_at_the_edges(monkeypatch):
     monkeypatch.setenv("TYPESAFE_API_KEY", "  synthetic-test-key\r\n")
     assert auth.api_key() == "synthetic-test-key"

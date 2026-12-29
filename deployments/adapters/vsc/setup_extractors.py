@@ -287,8 +287,10 @@ def _run(providers, *, execute=False, restart=False):
             active_step = None
             print(f"Submitted {step['name']}: {step['job_id']}", flush=True)
 
+        from decisionlift.platform.vsc.feature_admission import retry_workspace_wait
+
         report["summary"] = advance(steps, settings=load_yaml("0/scheduling"),
-                                    state=scheduler_state, submit=submit, save=save)
+                                    state=scheduler_state, submit=submit, retry=retry_workspace_wait, save=save)
         report["status"] = (
             ("setup_completed_with_failures" if report["summary"]["failures"]
              else "setup_completed_requires_review") if report["summary"]["all_terminal"]

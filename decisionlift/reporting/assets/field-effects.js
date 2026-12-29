@@ -12,8 +12,8 @@ function matchedFieldEffects(rows,sets,predictors,roster){
   if(!dropped.size||!roster.length||!predictors.length)return [];
   const out=[];
   for(const {id,fields,task} of sets){
-    if(fields.length<2)continue;
     const metric={binary_classification:"roc_auc",multiclass_classification:"roc_auc_ovr_macro",regression:"r2"}[task];
+    if(!metric||!Array.isArray(fields)||fields.length<2)continue;
     const panel=[];
     for(const [index,field] of fields.entries()){
       for(const predictor of predictors){

@@ -5,6 +5,7 @@ import json
 import os
 from types import SimpleNamespace
 from urllib.error import HTTPError
+from urllib.response import addinfourl
 
 import pandas as pd
 import pytest
@@ -37,6 +38,79 @@ def test_no_ctime_cache_for_same_size_checkpoint(monkeypatch, tmp_path):
     path.write_bytes(b"new")
     os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns))
     assert checkpoint_paths.verified_sha256(path) != first
+
+
+def test_hosted_worker_reuses_transport_without_sharing_requests_or_credentials(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier, get_ident
+
+    created = []
+    barrier = Barrier(2)
+
+    def opener(handler):
+        assert handler is client._NoRedirect
+        owner = get_ident()
+        created.append(owner)
+
+        def offline(request, timeout):
+            assert owner == get_ident() and timeout == 27
+            stream = io.BytesIO(request.data)
+            stream.status = 200
+            stream.headers = {"X-Test": request.get_header("Authorization")}
+            return stream
+
+        return SimpleNamespace(open=offline)
+
+    monkeypatch.setattr(client.urllib.request, "build_opener", opener)
+    transport = client.UrllibHttp(timeout=27)
+    with pytest.raises(ValueError, match="HTTPS"):
+        transport.request("POST", "http://example.invalid", {})
+    assert not created
+
+    def send(worker):
+        barrier.wait(timeout=10)
+        for i in range(3):
+            token = f"synthetic-{worker}-{i}"
+            body = f"payload-{worker}-{i}".encode()
+            assert transport.request("POST", "https://example.invalid", {"Authorization": token}, body) == (
+                200, {"x-test": token}, body,
+            )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(send, [0, 1]))
+    assert len(set(created)) == len(created) == 2
+    transport.close()
+
+
+def test_ipv4_transport_keeps_hostname_tls_and_redirect_guard(monkeypatch):
+    observed = []
+    url = "https://example.invalid/v1/decision"
+
+    def offline(self, connection, request, **options):
+        assert connection is client.http.client.HTTPSConnection
+        assert options["context"] is self._context
+        assert options["source_address"] == ("0.0.0.0", 0)
+        assert request.full_url == url and request.get_method() == "POST"
+        observed.append(request.data)
+        stream = addinfourl(io.BytesIO(b"ok"), {}, request.full_url, 200)
+        stream.msg = "OK"
+        return stream
+
+    monkeypatch.setattr(client._IPv4HTTPSHandler, "do_open", offline)
+    monkeypatch.setattr(client.urllib.request, "getproxies", lambda: {})
+    from decisionlift.api import hosted_transport
+
+    transport = hosted_transport(ipv4=True)
+    assert isinstance(transport, client.UrllibHttp)
+    assert transport.request("POST", url, {}, b"sample") == (200, {}, b"ok")
+    assert observed == [b"sample"]
+    handlers = transport._workers.opener.handlers
+    assert any(isinstance(handler, client._NoRedirect) for handler in handlers)
+    assert not any(type(handler) is client.urllib.request.HTTPSHandler for handler in handlers)
+    assert client.UrllibHttp()._handlers == (client._NoRedirect,)
+    with pytest.raises(TypeError):
+        client.UrllibHttp(ipv4="false")
+    transport.close()
 
 
 def test_response_errors_close_stream_preserve_only_known_code(monkeypatch):

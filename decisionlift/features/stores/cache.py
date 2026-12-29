@@ -46,11 +46,15 @@ def iter_verified_responses(db: sqlite3.Connection):
 
 
 class ResponseCache:
-    def __init__(self, path: Path, dataset_id: str | None = None):
+    def __init__(self, path: Path, dataset_id: str | None = None, *, compact_if_new: bool = False):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
         self.dataset_id = dataset_id
         with self._connect() as db:
+            if compact_if_new:
+                from decisionlift.features.stores.compact import initialize_empty
+
+                initialize_empty(db)
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS dataset_identity (dataset_id TEXT PRIMARY KEY);
                 CREATE TABLE IF NOT EXISTS responses (

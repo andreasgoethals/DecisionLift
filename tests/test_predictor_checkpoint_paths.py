@@ -1,5 +1,6 @@
 """Native B200 checkpoint resolution without loading any predictor or weight."""
 
+import sys
 from types import SimpleNamespace
 
 import pandas as pd
@@ -110,7 +111,8 @@ def test_native_predictor_constructor_uses_staged_asset(trees, monkeypatch, mode
             self.model = SimpleNamespace(in_context_encoder=[])
 
     module = SimpleNamespace(TabSTARv1p1Classifier=FakePredictor, SAP_RPT_OSS_Classifier=FakePredictor)
-    monkeypatch.setattr(models.importlib, "import_module", lambda _: module)
+    package = "tabstar.tabstarv1p1_model" if model_id == "tabstar" else "sap_rpt_oss"
+    monkeypatch.setitem(sys.modules, package, module)
     monkeypatch.setattr(paths, "results_dir", lambda *args, **kwargs: native / "test-results")
     settings = {
         "seed": 1,
@@ -161,15 +163,8 @@ def test_limix_loads_both_weights_and_recipe_from_native_copy(trees, monkeypatch
         calls.update(kwargs)
         return FakePredictor()
 
-    monkeypatch.setattr(
-        models.importlib,
-        "import_module",
-        lambda name: (
-            SimpleNamespace(device=lambda value: ("torch.device", value))
-            if name == "torch"
-            else SimpleNamespace(LimiXPredictor=constructor)
-        ),
-    )
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(device=lambda value: ("torch.device", value)))
+    monkeypatch.setitem(sys.modules, "inference.predictor", SimpleNamespace(LimiXPredictor=constructor))
     settings = {
         "seed": 1,
         "device": "cuda",

@@ -9,7 +9,7 @@ XDG_CACHE_HOME="$(/usr/bin/python3 -I "$decisionlift_runtime_cache" create)" || 
 export XDG_CACHE_HOME
 readonly decisionlift_cache_path="$XDG_CACHE_HOME"
 decisionlift_cleanup_runtime_cache() {
-    local result=$?
+    local result="${1:-$?}"  # A build may have already cleaned its own staging area.
     trap - EXIT
     if ! /usr/bin/python3 -I "$decisionlift_runtime_cache" cleanup "$decisionlift_cache_path"; then
         if [[ "$result" == 0 ]]; then result=1; fi

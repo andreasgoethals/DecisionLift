@@ -157,7 +157,15 @@ function budgetPanel(box,short=false){
     !data.some(r=>r.predictor==="linear" && meta.get(r.dataset)?.task==="regression");
   const common=(preds.length?preds:predictors).filter(p=>!withdrawn||p!=="linear");
   const encoders=distinct(data.filter(r=>r.arm==="non_text_plus_frozen_e5").map(r=>r.component));
-  const model=short?"":loadLabel("budgetmodel",options,"");
+  if(!roster.length){
+    html("p","The reference models or their recorded versions are incomplete. A median would compare different panels.",box,"note");
+    if(short){
+      if(options.length)button(box,"Inspect individual models →",()=>goTo("gains",{mode:"budget",budgetmodel:options[0]}),"link");
+      return;
+    }
+    if(!options.length)return;
+  }
+  const model=short?"":loadLabel("budgetmodel",options,roster.length?"":options[0]);
   const predictor=short?"":loadLabel("budgetpredictor",predictors,"");
   const dataset=short?"":loadLabel("budgetdata",curve.ids,"");
   const encoder=short?"e5_small_v2":loadLabel("budgetencoder",encoders,encoders.includes("e5_small_v2")?"e5_small_v2":encoders[0]);
@@ -174,7 +182,8 @@ function budgetPanel(box,short=false){
     if(choices.length>1)choose(filter,"budget-curve","Dataset group",choices,curve.key,curve=>setState({curve,budgetdata:""}));
     choose(filter,"budget-data","Dataset",[["","All in this group"],...entries(curve.ids,dataName)],dataset,budgetdata=>setState({budgetdata}));
     choose(filter,"budget-predictor","Predictor",[["",withdrawn?"Common panel (3)":"Benchmark predictors"],...entries(predictors,learner)],predictor,budgetpredictor=>setState({budgetpredictor}));
-    choose(filter,"budget-model","Decision features",[["","Median of "+count(roster.length,"model")],...entries(options,label)],model,budgetmodel=>setState({budgetmodel}));
+    const median=roster.length?[["","Median of "+count(roster.length,"model")]]:[];
+    choose(filter,"budget-model","Decision features",[...median,...entries(options,label)],model,budgetmodel=>setState({budgetmodel}));
     choose(filter,"budget-encoder","Frozen embeddings",entries(encoders,embeddingName),encoder,budgetencoder=>setState({budgetencoder}));
   }
   segment(filter,"Summary across dataset–predictor pairs",[["mean","Mean across pairs"],["median","Median across pairs"]],stat,stat=>setState({stat}));

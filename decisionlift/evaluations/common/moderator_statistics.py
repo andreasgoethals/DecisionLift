@@ -39,10 +39,42 @@ def permutation_p(x, y, *, n_permutations: int, seed: int) -> float:
     if not np.isfinite(observed) or n_permutations <= 0:
         return np.nan
     rng = np.random.default_rng(seed)
-    shuffled = np.stack([x[rng.permutation(len(x))] for _ in range(n_permutations)])
-    values = spearman_rows(shuffled, np.broadcast_to(y, shuffled.shape))
+    values = permuted_spearman(x, y, rng, n_permutations)
     extreme = np.sum(np.abs(values) >= abs(observed) - 1e-12)
     return float((1 + extreme) / (1 + n_permutations))
+
+
+def permuted_spearman(x, y, rng, count):
+    """Shuffle average ranks, preserving the original sequence of permutation draws."""
+    from scipy.stats import rankdata
+
+    rx, ry = rankdata(x), rankdata(y)
+    rx, ry = rx - rx.mean(), ry - ry.mean()
+    scale = np.sqrt((rx**2).sum() * (ry**2).sum())
+    values = np.full(count, np.nan)
+    for start in range(0, count, 512):
+        draws = values[start:start + 512]
+        # Keep the draws even for a degenerate pair so the next dataset
+        # receives exactly the same random stream as in the original analysis.
+        shuffled = np.stack([rx[rng.permutation(len(rx))] for _ in range(len(draws))])
+        if scale > 0 and len(rx) >= 3:
+            draws[:] = (shuffled * ry).sum(axis=1) / scale
+    return values
+
+
+def cluster_spearman_draws(blocks, rng, count):
+    """Resample whole datasets and rank the pooled cells in small equal-length batches."""
+    values = np.empty(count)
+    for start in range(0, count, 128):
+        lengths = {}
+        for index in range(start, min(start + 128, count)):
+            chosen = [blocks[j] for j in rng.integers(0, len(blocks), len(blocks))]
+            x, y = (np.concatenate(part) for part in zip(*chosen, strict=True))
+            lengths.setdefault(len(x), []).append((index, x, y))
+        for batch in lengths.values():
+            indices, xs, ys = zip(*batch, strict=True)
+            values[list(indices)] = spearman_rows(np.stack(xs), np.stack(ys))
+    return values
 
 
 def dersimonian_laird(effects, variances, *, z: float = 1.959963984540054) -> dict:

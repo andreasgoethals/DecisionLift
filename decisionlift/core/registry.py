@@ -9,6 +9,7 @@ A plug-in is a module attribute; the attribute name says what it is:
     PREDICTOR   predictors    built in: decisionlift.models.predictors
     SYSTEM      native        built in: decisionlift.models.native     (raw-text systems)
     EVALUATION  evaluations   built in: decisionlift.evaluations.{gates,A,B}
+    FIELD_PRESENTER field_presenters   extension for an already frozen single-request model
     SUITE       suites        built in: decisionlift/suites/*.yaml     (path or mapping)
 
 Plug-ins come from three sources, so another project (for example DecisionSubtext) extends
@@ -52,8 +53,10 @@ PACKAGES = {
                      "decisionlift.evaluations.B"), "EVALUATION"),
     "interventions": ("decisionlift.evaluations.A.interventions", "INTERVENTION"),
 }
-#: Attribute of an external module -> kind (the built-in attributes plus suites).
-ATTRIBUTES = {attribute: kind for kind, (_, attribute) in PACKAGES.items()} | {"SUITE": "suites", "INTERVENTION": "interventions"}
+#: Attribute of an external module -> kind (including extension-only declarations).
+ATTRIBUTES = {attribute: kind for kind, (_, attribute) in PACKAGES.items()} | {
+    "SUITE": "suites", "FIELD_PRESENTER": "field_presenters",
+}
 #: Kinds whose plug-ins are models (listed by `python -m decisionlift list`).
 MODEL_KINDS = ("decision", "embedders", "encoders", "predictors", "native")
 #: Capability kind name of each registry kind (`decisionlift.core.capabilities`).
@@ -234,7 +237,7 @@ def _add(found: dict, kind: str, plugin, origin: str, module=None) -> None:
             raise ValueError(f"{origin}: " + "; ".join(problems))
     required = {
         "datasets": ("load",), "hosted": ("open_client", "campaign"),
-        "interventions": ("eligible", "transform", "align"),
+        "interventions": ("eligible", "transform", "align"), "field_presenters": ("present_fields",),
         "evaluations": ("version", "components", "plan"), "predictors": ("build",), "native": ("build",),
         "decision": ("predict",), "embedders": ("open_encoder",) if getattr(plugin, "training", None) != "label_trained" else (),
     }

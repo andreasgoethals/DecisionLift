@@ -207,14 +207,32 @@ def _unfinished(name: str, reason: str, *, status: str = "FAILED") -> NotebookRe
     return NotebookResult(name, False, 0.0, 0, reason)
 
 
+def _caption_hashes(name: str) -> dict[str, str | None]:
+    """The two outputs that an interactive kernel can attest to before exiting."""
+    manifest = figures_dir(name) / "_figures.json"
+    report = reports_dir(name)
+    if manifest.is_symlink() or report.is_symlink():
+        raise ValueError("Linked notebook output")
+    return {"report": file_sha256(report), "manifest": file_sha256(manifest) if manifest.is_file() else None}
+
+
 def _output_hashes(name: str) -> dict[str, str | None]:
     """Bind the executed file, its captured report and the ordered PDF inventory."""
-    manifest = figures_dir(name) / "_figures.json"
-    return {
-        "notebook": file_sha256(notebooks_dir() / f"{name}.ipynb"),
-        "report": file_sha256(reports_dir(name)),
-        "manifest": file_sha256(manifest) if manifest.is_file() else None,
-    }
+    return {"notebook": file_sha256(notebooks_dir() / f"{name}.ipynb"), **_caption_hashes(name)}
+
+
+def record_interactive_completion(name: str) -> None:
+    """Refresh captions after a failed batch without certifying a saved notebook."""
+    receipt = notebook_artifacts(name) / "_run.json"
+    if not receipt.is_file() or receipt.is_symlink():
+        return
+    try:
+        run = json.loads(receipt.read_bytes())
+    except ValueError:
+        return
+    if isinstance(run, dict) and run.get("name") == name and run.get("ok") is False:
+        run["interactive_sha256"] = _caption_hashes(name)
+        write_json(receipt, run)
 
 
 def _current_figures(name: str) -> bool:
@@ -398,8 +416,12 @@ def write_captions(notebooks: tuple[str, ...]) -> Path:
         receipt = notebook_artifacts(name) / "_run.json"
         if receipt.is_file():
             try:
-                finished = json.loads(receipt.read_text(encoding="utf-8")).get("ok") is True
-            except (AttributeError, ValueError):
+                run = json.loads(receipt.read_bytes())
+                finished = not receipt.is_symlink() and (run.get("ok") is True or (
+                    run.get("ok") is False and run.get("name") == name
+                    and run.get("interactive_sha256") and run["interactive_sha256"] == _caption_hashes(name)
+                ))
+            except (AttributeError, ValueError, OSError):
                 finished = False
             if not finished:
                 lines += ["_Latest run incomplete. Previous captions withheld._", ""]

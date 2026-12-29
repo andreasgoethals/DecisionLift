@@ -436,3 +436,21 @@ def test_paper_figure_map_validates_and_resolves_saved_files(tmp_path):
         mutate(broken)
         with pytest.raises(ValueError, match=message):
             paper_figures.load(broken)
+
+
+@pytest.mark.parametrize("seed", [0, 917])
+def test_spearman_optimizations_keep_ties_resamples_and_random_stream(seed):
+    reference, optimized = np.random.default_rng(seed), np.random.default_rng(seed)
+    blocks = [(np.array([2., 1., 1., 4., 1.]), np.array([4., 5., 5., 6., 1.])),
+              (np.arange(12.), np.arange(12.)[::-1]), (np.ones(7), np.arange(7.))]
+    for x, y in blocks:
+        rows = np.stack([x[reference.permutation(len(x))] for _ in range(679)])
+        expected = ms.spearman_rows(rows, np.broadcast_to(y, rows.shape))
+        np.testing.assert_array_equal(ms.permuted_spearman(x, y, optimized, len(rows)), expected)
+    expected = []
+    for _ in range(315):
+        draws = [blocks[i] for i in reference.integers(0, len(blocks), len(blocks))]
+        expected.append(ms.spearman_rows(np.concatenate([x for x, _ in draws]),
+                                         np.concatenate([y for _, y in draws]))[0])
+    np.testing.assert_array_equal(ms.cluster_spearman_draws(blocks, optimized, len(expected)), expected)
+    assert optimized.random() == reference.random()

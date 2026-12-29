@@ -31,6 +31,17 @@ def record(**changes) -> s.ScoreRecord:
     return dataclasses.replace(base, **changes)
 
 
+@pytest.mark.parametrize("part", ["model.v1.", "data..v2", "con", "aux.data", "Lpt3"])
+def test_score_and_prediction_paths_reject_filesystem_aliases(tmp_path, part):
+    from decisionlift.results import artifacts
+
+    with pytest.raises(s.SchemaError, match="path component"):
+        record(suite=part).path(tmp_path)
+    with pytest.raises(ValueError, match="Unsafe"):
+        artifacts.prediction_cell(tmp_path, "A1", part, "dataset")
+    assert not list(tmp_path.iterdir())
+
+
 def test_a_record_round_trips_through_json(tmp_path):
     original = record()
     path = original.write(tmp_path)

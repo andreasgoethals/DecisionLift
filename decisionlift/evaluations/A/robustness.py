@@ -310,6 +310,8 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
     if not hosted:
         # A hosted replay has no archive comparison and may resume a paid ledger.
         design["parity_rule"] = replay_evidence.PARITY_RULE
+        if presenter := field_presentation.presenter_hash(provider):
+            design["field_presenter_sha256"] = presenter
     if archive_audit:
         # Capture the registered paired measurements while investigating drift. The
         # primary exporter and the A0 review only consume their own stores and receipts.
@@ -349,6 +351,7 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
                     and receipt.get("completed") is True
                     and tested.get("source") == frozen_id
                     and tested.get("wording") == digest(catalogue()[dataset_id])
+                    and tested.get("field_presenter_sha256") == design.get("field_presenter_sha256")
                     and (hosted or (tested.get("parity_rule") == design["parity_rule"]
                                     and tested.get("parity_tolerance") == design["parity_tolerance"]))
                     and all(
@@ -457,7 +460,8 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
                                 response_sha256=digest(response),
                                 reported_model=response.get("model"),
                                 reported_version=response.get("version"),
-                                input_tokens=response.get("usage", {}).get("input_tokens"),
+                                input_tokens=(response["usage"].get("input_tokens")
+                                              if isinstance(response.get("usage"), dict) else None),
                             )
                             if variant != "original":
                                 result["effect"] = effect(

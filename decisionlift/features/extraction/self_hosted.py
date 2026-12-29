@@ -53,7 +53,9 @@ def inference_environment():
         os.environ[name] = "1"
     os.environ["HF_HOME"] = str(paths.checkpoints_dir("huggingface"))
     os.environ["HF_HUB_CACHE"] = str(paths.checkpoints_dir("huggingface", "hub"))
-    os.environ["HF_XET_CACHE"] = str(paths.checkpoints_dir("huggingface", "xet"))
+    # The launcher may isolate temporary transfer chunks from the durable model files.
+    if "HF_XET_CACHE" not in os.environ:
+        os.environ["HF_XET_CACHE"] = str(paths.checkpoints_dir("huggingface", "xet"))
     os.environ["TORCH_HOME"] = str(paths.checkpoints_dir("torch"))
 
 

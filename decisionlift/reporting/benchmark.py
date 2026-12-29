@@ -67,6 +67,18 @@ def measured(summaries: dict) -> dict:
 
 
 # -- figures ---------------------------------------------------------------------------------
+def _hardware(panel: pd.DataFrame) -> pd.Series:
+    devices = panel.get("hardware", pd.Series("", index=panel.index, dtype="string"))
+    return devices.fillna("").astype(str).str.strip().str.upper()
+
+
+def _one_device(panel: pd.DataFrame) -> str | None:
+    systems = _hardware(panel).unique()
+    if len(systems) != 1 or systems[0] in ("", "UNKNOWN", "UNRECORDED") or "," in systems[0]:
+        return None
+    return systems[0]
+
+
 def leaderboard_figure(board: pd.DataFrame, names: dict, status: str, *, level=.95, metric=None,
                        after_tuning=None):
     """Align gain, incremental value beyond fine-tuning and extraction cost by model."""
@@ -74,7 +86,9 @@ def leaderboard_figure(board: pd.DataFrame, names: dict, status: str, *, level=.
     from matplotlib.ticker import PercentFormatter
 
     part = board[board.utility.notna()].sort_values("utility")
-    show_cost = metric in part and part[metric].notna().any()
+    have_cost = metric in part and part[metric].notna().any()
+    gpu = metric == "gpu_seconds_per_1000_requests"
+    show_cost = have_cost and (not gpu or _one_device(part[part[metric].notna()]) is not None)
     additional = after_tuning is not None and not after_tuning.empty
     widths = [2.1] + ([1.22] if additional else []) + ([1.14] if show_cost else [])
     fig, grid = plt.subplots(1, len(widths), width_ratios=widths, sharey=True, squeeze=False,
@@ -135,8 +149,10 @@ def leaderboard_figure(board: pd.DataFrame, names: dict, status: str, *, level=.
         for i, value in enumerate(values):
             if pd.notna(value):
                 cost_ax.text(value + maximum * .04, i, f"{value:.1f}", va="center", fontsize=7)
-        hardware = ", ".join(sorted(set(part.hardware.dropna().str.upper()))) if "hardware" in part else ""
+        hardware = _one_device(part[part[metric].notna()]) if gpu else None
         caption += " Bars show measured extraction cost" + (f" on {hardware}" if hardware else "") + ", excluding predictor training."
+    elif have_cost:
+        caption += " The hardware differs or is unrecorded, so GPU times are shown separately."
     if status != "confirmed":
         caption += f" Aggregate status is {status}."
     return fig, "leaderboard", caption
@@ -149,9 +165,12 @@ def _axis_label(label: str, better: str, panels: int) -> str:
     return f"{metric}\n({better} is better)"
 
 
-def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str], *, observations=None, level=.95):
+def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str], *, level=.95):
     import matplotlib.pyplot as plt
 
+    if not axes:
+        raise ValueError("Select at least one behaviour measure")
+    labels_by_axis = dict(zip(behaviour.axis, behaviour.label))
     partial = behaviour[behaviour.axis.isin(axes) & behaviour.status.eq("partial")]
     behaviour = behaviour[behaviour.axis.isin(axes) & behaviour.status.eq("measured")]
     order = sorted(set(behaviour.component) | set(partial.component), key=lambda c: _label(c, names).lower(),
@@ -167,6 +186,13 @@ def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str], *, o
             ax.text(.5, y[row.component], f"{row.datasets}/{row.expected_datasets} datasets",
                     transform=ax.get_yaxis_transform(), ha="center", va="center", fontsize=7,
                     color=style.MEDIAN_COLOR)
+        if part.empty:
+            ax.set_xticks([])
+            ax.set_ylim(-.5, max(1, len(order)) - .5)
+            if not partial.axis.eq(axis).any():
+                ax.text(.5, .5, "No observations", transform=ax.transAxes,
+                        ha="center", va="center", fontsize=7, color=style.MEDIAN_COLOR)
+            continue
         ys = part.component.map(y).to_numpy()
         err = np.vstack([part.value - part.ci_low, part.ci_high - part.value])
         has_interval = np.isfinite(err).all(axis=0)
@@ -185,8 +211,7 @@ def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str], *, o
         ax.grid(axis="x", color=style.GRID_COLOR, lw=0.5)
     panels[0][0].set_yticks(list(y.values()), [_label(c, names) for c in order])
     for i, ax in enumerate(panels[0]):
-        column = behaviour[behaviour.axis.eq(axes[i])]
-        label = column.label.iloc[0] if len(column) else axes[i]
+        label = str(labels_by_axis.get(axes[i], axes[i]))
         title = {"binary_auc": "Binary AUC", "multiclass_auc": "Multiclass AUC",
                  "regression_rho": "Regression ρ", "validity": "Meaning reversal",
                  "stability": "Rewording", "field_order": "Field order", "option_order": "Option order",
@@ -195,7 +220,8 @@ def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str], *, o
         ax.set_title(f"{phase}   {title}", loc="left", fontsize=8)
     for shared, reference in [({"binary_auc", "multiclass_auc"}, .5),
                               ({"stability", "field_order", "option_order"}, 0.)]:
-        panels_in_group = [ax for ax, axis in zip(panels[0], axes) if axis in shared]
+        panels_in_group = [ax for ax, axis in zip(panels[0], axes)
+                           if axis in shared and behaviour.axis.eq(axis).any()]
         if not panels_in_group:
             continue
         lo = min(reference, *(ax.get_xlim()[0] for ax in panels_in_group))
@@ -209,11 +235,14 @@ def behaviour_figure(behaviour: pd.DataFrame, names: dict, axes: list[str], *, o
         fig.suptitle("How much outcome information do the answers capture?", fontsize=9.5)
     elif set(axes) == {"calibration", "validity"}:
         fig.suptitle("Does confidence match accuracy? Do answers follow a change in meaning?", fontsize=9.5)
-    caption = ("Each coloured point is the mean over the complete set of eligible datasets for that model and measure. "
-               f"Lines show {level:.0%} bootstrap intervals from resampling datasets. "
-               + ("Counts show incomplete coverage. These cells have no mean. " if len(partial) else "")
-               + "Panels from left to right report " + ", ".join(
-                   str(behaviour.loc[behaviour.axis.eq(k), "label"].iloc[0]) for k in axes) + ".")
+    caption = ""
+    if not behaviour.empty:
+        caption += "Points show means over all eligible datasets for each model and measure. "
+        if behaviour[["ci_low", "ci_high"]].notna().all(axis=1).any():
+            caption += f"Lines show {level:.0%} bootstrap intervals from resampling datasets. "
+    if len(partial):
+        caption += "Counts show incomplete coverage. These cells have no mean. "
+    caption += "Panels from left to right report " + ", ".join(str(labels_by_axis.get(k, k)) for k in axes) + "."
     return fig, "behaviour_profile", caption
 
 
@@ -221,7 +250,15 @@ def cost_figure(cost: pd.DataFrame, names: dict, metric: str):
     """Show cost in its original unit, with a meaningful zero even for free methods."""
     import matplotlib.pyplot as plt
 
-    part = cost.loc[cost[metric].notna()].sort_values(metric)
+    part = cost.loc[cost[metric].notna()].copy()
+    gpu = metric == "gpu_seconds_per_1000_requests"
+    device = _one_device(part) if gpu else None
+    grouped = gpu and not device
+    if grouped:
+        part["_device"] = _hardware(part).replace({"": "unrecorded", "UNKNOWN": "unrecorded", "UNRECORDED": "unrecorded"})
+        part = part.sort_values(["_device", metric])
+    else:
+        part = part.sort_values(metric)
     fig, ax = plt.subplots(figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 0.9 + 0.2 * len(part))))
     values = part[metric].astype(float).to_numpy()
     y = np.arange(len(part))
@@ -233,12 +270,17 @@ def cost_figure(cost: pd.DataFrame, names: dict, metric: str):
     for i, value in enumerate(values):
         ax.annotate(f"{value:.3g}", (value, i), xytext=(6, 0), textcoords="offset points",
                     color=style.MEDIAN_COLOR, va="center", fontsize=7)
-    ax.set_yticks(y, [_label(c, names) for c in part.component], fontsize=7)
-    hardware = ", ".join(sorted({str(h).upper() for h in part.hardware.dropna()})) or "unrecorded hardware"
-    ax.set_xlabel(f"{cost_label(metric)} ({hardware})")
+    ticks = [_label(c, names) for c in part.component]
+    if grouped:
+        ticks = [f"{label} · {system}" for label, system in zip(ticks, part["_device"])]
+    ax.set_yticks(y, ticks, fontsize=7)
+    ax.set_xlabel(cost_label(metric) + (f" ({device})" if device else ""))
     ax.grid(axis="x", color=style.GRID_COLOR, lw=0.5)
     caption = (f"Measured extraction cost per model in {cost_label(metric)} on the recorded hardware. "
                "The lines start at zero. Shorter lines indicate lower cost.")
+    if grouped:
+        caption = ("Allocated GPU time per 1,000 requests. Compare times only within one known hardware type. "
+                   "Mixed and unrecorded devices are shown for reference.")
     return fig, "cost", caption
 
 def matrix_figure(matrix: pd.DataFrame, names: dict, strong: list[str]):
@@ -634,8 +676,8 @@ def efficiency_figure(board: pd.DataFrame, names: dict, metric: str):
     part = board.dropna(subset=[metric, "utility"]).copy()
     part[metric] = pd.to_numeric(part[metric], errors="coerce")
     part = part.loc[np.isfinite(part[metric]) & part[metric].gt(0) & np.isfinite(part.utility)]
-    systems = part.hardware.fillna("").str.strip().str.upper().unique()
-    if len(part) < 2 or len(systems) != 1 or not systems[0]:
+    device = _one_device(part)
+    if len(part) < 2 or not device:
         return None
     best = part[pareto(part, metric, "utility")].sort_values([metric, "component"])
     # The frontier is a sequence of observed points. The steps show the best
@@ -650,7 +692,7 @@ def efficiency_figure(board: pd.DataFrame, names: dict, metric: str):
                marker="D", s=32, zorder=3)
     ax.set_ylabel("B1 gap closed", fontsize=8)
     ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
-    ax.set_xlabel(f"Allocated {systems[0]} seconds per 1,000 requests", fontsize=8)
+    ax.set_xlabel(f"Allocated {device} seconds per 1,000 requests", fontsize=8)
     ax.tick_params(labelsize=7)
     ax.margins(x=.065, y=.09)
     table.set_axis_off()
@@ -664,7 +706,7 @@ def efficiency_figure(board: pd.DataFrame, names: dict, metric: str):
                                 (.75, f"{row[metric]:.1f}", "right"), (1, f"{row.utility:.1%}", "right")]:
             table.text(x, y, value, ha=align, va="center", color=ink, fontsize=7.5, transform=table.transAxes)
     return fig, "extraction_frontier", (
-        f"Share of the gap to a perfect score closed over structured inputs (B1) versus allocated {systems[0]} "
+        f"Share of the gap to a perfect score closed over structured inputs (B1) versus allocated {device} "
         "time per 1,000 distinct requests. A row can generate several requests. A diamond marks a model "
         "for which no other model is both at least as accurate and at least as fast with a strict advantage "
         "in one measure. Steps connect point estimates in order of time. Timings exclude predictor training.")
@@ -744,6 +786,24 @@ def behaviour_utility_figure(board: pd.DataFrame, behaviour: pd.DataFrame, names
     return fig, "behaviour_vs_utility", "Primary utility against each measured behaviour axis, one dot per decision model."
 
 
+def _large_loss_note(summaries: dict, names: dict) -> str:
+    """Identify a loss larger than the entire remaining gap without changing the mean."""
+    pairs = summaries.get("paired_gains")
+    if pairs is None or pairs.empty:
+        return ""
+    headline = summaries["_sources"]["headline"]
+    losses = pairs[pairs.component.isin(summaries["leaderboard"].component)
+                   & pairs.predictor.isin(headline.get("strong_predictors", []))
+                   & np.isfinite(pairs.gain) & pairs.gain.lt(-1)]
+    if losses.empty:
+        return ""
+    worst = losses.nsmallest(1, "gain").iloc[0]
+    task = _dataset_names(summaries["_sources"]).get(worst.dataset, worst.dataset)
+    predictor = style.PREDICTOR_LABELS.get(worst.predictor, worst.predictor)
+    return (f" The largest loss is retained. On {task}, adding {_label(worst.component, names)} "
+            f"to {predictor} changes the score from {worst.baseline:.3f} to {worst.score:.3f}.")
+
+
 def figures(summaries: dict, section=None):
     """Yield the full report or one named section for an explanatory notebook."""
     if section not in (None, "gain", "association", "behaviour"):
@@ -755,18 +815,26 @@ def figures(summaries: dict, section=None):
     levels = summaries["_sources"].get("confidence_levels", {})
     metric = cost_metric(summaries)
     inline_cost = have["utility"] and have["cost"] and metric in board and board[metric].notna().any()
+    if section in (None, "gain"):
+        loss_note = _large_loss_note(summaries, names)
     if section in (None, "gain") and have["utility"]:
         changes = matched_changes(summaries)
         if not changes.empty:
             yield gain_overview_figure(changes)
-        yield leaderboard_figure(board, names, status, level=levels.get("utility", .95),
-                                 metric=metric if inline_cost else None, after_tuning=gain_after_tuning(summaries))
+        fig, name, caption = leaderboard_figure(
+            board, names, status, level=levels.get("utility", .95),
+            metric=metric if inline_cost else None, after_tuning=gain_after_tuning(summaries),
+        )
+        yield fig, name, caption + loss_note
         if inline_cost:
             frontier = efficiency_figure(board, names, metric)
             if frontier is not None:
                 yield frontier
     if section in (None, "gain") and have["matrix"]:
-        yield matrix_figure(summaries["predictor_matrix"], names, summaries["_sources"]["headline"]["strong_predictors"])
+        fig, name, caption = matrix_figure(
+            summaries["predictor_matrix"], names, summaries["_sources"]["headline"]["strong_predictors"]
+        )
+        yield fig, name, caption + loss_note
     if section in (None, "gain"):
         gains = matched_text_gains(summaries)
         if not gains.empty:
@@ -845,9 +913,15 @@ def text_summary(summaries: dict) -> str:
     if have["cost"]:
         metric = cost_metric(summaries)
         part = cost[cost[metric].notna()]
-        lines.append(f"Cost ({metric}): {len(part)} models, median {part[metric].median():.1f}, range "
-                     f"{part[metric].min():.1f}-{part[metric].max():.1f} on "
-                     f"{', '.join(sorted({str(h) for h in part.hardware.dropna()}))}.")
+        if metric == "gpu_seconds_per_1000_requests" and not _one_device(part):
+            lines.append(f"Cost ({metric}): {len(part)} models. GPU times are hardware-specific.")
+            for row, device in zip(part.itertuples(), _hardware(part)):
+                lines.append(f"  {_label(row.component, names)} ({device or 'unrecorded'}) {getattr(row, metric):.1f}")
+        else:
+            device = _one_device(part)
+            suffix = f" on {device}" if device else ""
+            lines.append(f"Cost ({metric}): {len(part)} models, median {part[metric].median():.1f}, range "
+                         f"{part[metric].min():.1f}-{part[metric].max():.1f}{suffix}.")
     else:
         lines.append("Cost: not yet measured.")
     lines.append(f"Robustness: predictor matrix {'available' if have['matrix'] else 'not yet measured'}; "

@@ -148,5 +148,3 @@ function setupFilePicker(){
   data.onchange=refreshModels;model.onchange=refreshViews;view.onchange=showFiles;
   refreshModels();
 }
-
-setupFilePicker();

@@ -79,14 +79,20 @@ function drawProfile() {
       .forEach(([k, v]) => html("p", "Gate " + k.slice(5) + " · " +
         ({accepted: "independently verified", self_reported: "self-reported", not_accepted: "not accepted"}[v] || v), info));
   }
-  const measures = Object.values(MEASURES).filter(m => m.has);
+  const unranked = utilityStatus(D.leaderboard?.find(r => r.component === model));
+  if (unranked) {
+    const section = html("div", undefined, body, "profile-axis");
+    html("b", "B1 · Share of remaining gap closed", section);
+    html("p", unranked + " · unranked", section);
+  }
+  const measures = Object.values(MEASURES).filter(m => m.has && !(unranked && m.key === "utility"));
   measures.forEach(m => {
     const timed = m.key === "cost" && D.cost_metric === "gpu_seconds_per_1000_requests";
-    const hardwareOf = c => D.cost.find(r => r.kind === "decision" && r.component === c)?.hardware?.trim().toUpperCase();
+    const hardwareOf = c => deviceName(D.cost.find(r => r.kind === "decision" && r.component === c)?.hardware);
     const device = timed ? hardwareOf(model) : null;
     const row = html("div", undefined, body, "profile-axis");
     const caption = html("div", undefined, row);
-    html("strong", device ? m.name + " · " + device : m.name, caption);
+    html("strong", timed ? m.name + " · " + (device || "device unconfirmed") : m.name, caption);
     html("p", (m.better === "higher" ? "Higher is better" : "Lower is better") + (m.log ? " · log scale" : ""),
          caption, "muted");
     const plot = html("div", undefined, row);
@@ -94,7 +100,7 @@ function drawProfile() {
     const W = Math.max(260, Math.floor(plot.getBoundingClientRect().width)), left = 10, right = 10, y = 16;
     const svg = el("svg", { viewBox: "0 0 " + W + " 32", role: "img", "aria-label": m.name }, plot);
     const vals = Object.entries(m.values).filter(([c, value]) => Number.isFinite(value) &&
-      (!timed || c === model || (device && hardwareOf(c) === device)));
+      (!timed || c === model || (device && !device.includes(",") && hardwareOf(c) === device)));
     if (!vals.length) {
       html("span", "No comparable measurement", stat);
       return;
@@ -111,8 +117,8 @@ function drawProfile() {
     if (ci && ci.every(Number.isFinite)) {
       el("line", { x1: x(ci[0]), x2: x(ci[1]), y1: y, y2: y, stroke: color(model), "stroke-width": 3 }, svg);
     }
-    vals.forEach(([c, v]) => { if (c !== model) el("title", {}, el("circle", { cx: x(v), cy: y, r: 4, fill: "var(--muted)", opacity: 0.45 }, svg), `${label(c)}: ${fmt(v, 4)}`); });
     const valueText = v => m.key === "utility" || m.key === "validity" ? fmt(v*100,1)+"%" : fmt(v,m.log?1:3);
+    vals.forEach(([c, v]) => { if (c !== model) el("title", {}, el("circle", { cx: x(v), cy: y, r: 4, fill: "var(--muted)", opacity: 0.45 }, svg), `${label(c)}: ${valueText(v)}`); });
     const mine = m.values[model];
     if (Number.isFinite(mine)) {
       el("circle", { cx: x(mine), cy: y, r: 7, fill: color(model), stroke: "var(--bg)", "stroke-width": 1.5 }, svg);
@@ -136,7 +142,7 @@ function drawProfile() {
     } else {
       const part = D.behaviour.find(r => r.axis === m.key && r.component === model && r.status === "partial");
       html("strong", part && Number.isFinite(part.observed_value)
-        ? fmt(part.observed_value) + " on " + part.datasets + " of " + part.expected_datasets + " datasets · unranked"
+        ? valueText(part.observed_value) + " on " + part.datasets + " of " + part.expected_datasets + " datasets · unranked"
         : "No measurement for this model", stat);
     }
     const companion = D.behaviour.find(r => r.axis === m.key && r.component === model && r.companion_metric);
@@ -157,6 +163,22 @@ function drawProfile() {
   profileDifferences(diffBody,diffs,model);
   const missing = Object.values(MEASURES).filter(m => m.key!=="utility"&&!m.has).map(m => m.name);
   missing.forEach(name => html("p", name + " has no ranked values in this release.", body, "muted"));
+}
+
+// Never promote an observed value to a verified utility or infer a failed gate from missing data.
+function utilityStatus(row) {
+  if (!row || Number.isFinite(row.utility)) return "";
+  const coverage = row.score_review || row.coverage_status;
+  if (coverage === "pending_review") {
+    const value = Number.isFinite(row.observed_utility) ? fmt(100 * row.observed_utility, 1) + "% · " : "";
+    return value + "Awaiting independent review";
+  }
+  if (coverage === "gate_not_passed") return "Qualification gate not passed";
+  if (coverage === "partial") {
+    return Number.isFinite(row.datasets) && Number.isFinite(row.eligible_datasets)
+      ? row.datasets + " of " + row.eligible_datasets + " eligible datasets" : "Incomplete coverage";
+  }
+  return "";
 }
 
 // -- Save a self-contained SVG with its resolved theme.

@@ -88,10 +88,15 @@ def checked_image_recipe(provider, repo):
     return recipe
 
 
+def torch_channel(profile=None):
+    """Match the connectivity check and wheel lookup to the selected CUDA runtime."""
+    return "cu130" if selected(profile) == BLACKWELL else "cu126"
+
+
 def check_wheels(provider, profile=None):
     """Resolve exact wheel presence before an image build, without downloading wheels."""
     profile = selected(profile)
-    suffix = "cu130" if profile == BLACKWELL else "cu126"
+    suffix = torch_channel(profile)
     recipe = image_recipe(provider)
     versions = {key: recipe[key] for key in ("torch", "torchvision")}
 

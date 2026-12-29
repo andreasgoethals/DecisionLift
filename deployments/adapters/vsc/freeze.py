@@ -71,6 +71,7 @@ def source_snapshot():
     for directory, suffixes in (
         ("decisionlift", {".py", ".yaml", ".json"}),  # Layout v6 framework (suites, schema).
         ("deployments", {".py"}),
+        ("extensions", {".py", ".json"}),  # Optional study providers run from this same frozen checkout.
         ("study", {".py"}),
         ("src", {".py"}),  # The frozen tokenizers and their shim package.
         ("tests", {".py"}),
@@ -79,7 +80,7 @@ def source_snapshot():
     ):
         for path in sorted((root / directory).rglob("*")):
             if path.is_file() and path.suffix in suffixes and not (
-                directory == "config" and ".local." in path.name
+                directory in {"config", "extensions"} and ".local." in path.name
             ):
                 files[path.relative_to(root).as_posix()] = source_hash(path)
     # Private workstation instructions are absent from clean execution checkouts.

@@ -170,7 +170,9 @@ def prepare_arrays(panel, dataset_id, parts):
 def prepare(panel, dataset_id, workspace):
     from study.acquisition_inputs import AcquisitionInputs
 
-    source = AcquisitionInputs(dataset_id, cohort="open_weight")
+    source = AcquisitionInputs(dataset_id)
+    if source.providers != panel.providers or source.predictors != panel.models:
+        raise ValueError(f"{dataset_id}: replay inputs differ from the measured B1 panel")
     data = prepare_arrays(panel, dataset_id, source.folds())
     path = Path(workspace) / f"{dataset_id}.npz"
     with atomic_output(path, suffix=".npz") as temp:

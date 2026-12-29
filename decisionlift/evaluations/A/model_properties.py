@@ -137,8 +137,8 @@ def compute_per_thousand(ledger: dict | None, token_audit: dict | None, provider
     """Successful decision-feature GPU-hours per 1,000 distinct decision requests, per provider.
 
     Only successful jobs on the audited datasets enter a whole-workload rate. A recorded
-    feature job without a dataset argument runs the full selection. Historical ledgers
-    lacking the job's dataset field retain their observed hours with coverage unidentified.
+    ungrouped job without a dataset argument runs the full selection. Grouped jobs
+    require their exact dataset lists. Unknown coverage retains the observed hours only.
     """
     hours = {}
     for row in (ledger or {}).get("summary", []):
@@ -161,10 +161,22 @@ def compute_per_thousand(ledger: dict | None, token_audit: dict | None, provider
         h = hours.get(provider) if not jobs else sum(job["gpu_hours"] for job in jobs)
         covered = None
         if datasets and jobs and all("dataset_id" in job for job in jobs):
-            matched = [job for job in jobs if job["dataset_id"] is None or job["dataset_id"] in datasets]
-            ids = {job["dataset_id"] for job in matched}
-            covered = len(datasets) if None in ids else len(ids)
-            h = sum(job["gpu_hours"] for job in matched)
+            ids, matched_hours = set(), 0.0
+            for job in jobs:
+                if "dataset_ids" in job:
+                    if not job["dataset_ids"]:
+                        break
+                    scope = set(job["dataset_ids"])
+                else:
+                    scope = datasets if job["dataset_id"] is None else {job["dataset_id"]}
+                if scope.isdisjoint(datasets):
+                    continue
+                if not scope <= datasets:
+                    break  # Cannot apportion a single allocation between different panels.
+                ids.update(scope)
+                matched_hours += job["gpu_hours"]
+            else:
+                covered, h = len(ids), matched_hours
         if ledger is None:
             status = "no compute ledger"
         elif h is None:

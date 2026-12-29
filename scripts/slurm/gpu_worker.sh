@@ -29,6 +29,7 @@ export DECISIONLIFT_PYTHON="$image/bin/python" DECISIONLIFT_MONITOR_PYTHON="$con
 export APPTAINER_NV=1 SINGULARITY_NV=1
 export TMPDIR="$decisionlift_cache_path/tmp"
 mkdir -p -- "$TMPDIR"
+export APPTAINERENV_TMPDIR="$TMPDIR"
 printf 'DecisionLift GPU worker %s | launcher %s | image %s | private cache %s\n' \
     "$worker_sha" "$receipt" "$model" "$decisionlift_cache_path"
 # The parent owns cleanup even if a server worker installs its own EXIT trap.

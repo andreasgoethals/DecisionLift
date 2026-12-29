@@ -8,6 +8,12 @@ from contextlib import closing
 from .spending import group_charges, policy_settings, verified_recoveries
 
 
+def check_token_charge(tokens, price, charge):
+    """Apply the same price test to a proposed settlement and every subsequent audit."""
+    if not math.isclose(tokens * price / 1e6, charge, abs_tol=1e-10):
+        raise ValueError("Reviewed token cost disagrees with the campaign price")
+
+
 def read_usage(path, dataset_id, limits, *, releases=None):
     """Report one local campaign ledger. No requests, cache writes or disclosure of raw answers."""
     result = dict(completed=0, attempts=0, input_tokens=0, output_tokens=0,
@@ -38,9 +44,7 @@ def read_usage(path, dataset_id, limits, *, releases=None):
                 result["unmetered_reconciliations"] += 1
                 result["unmetered_usd"] += charge
             else:
-                cost = approval["input_tokens"] * limits.input_price_per_million / 1e6
-                if not math.isclose(cost, charge, abs_tol=1e-10):
-                    raise ValueError("Reviewed token cost disagrees with the campaign price")
+                check_token_charge(approval["input_tokens"], limits.input_price_per_million, charge)
         for tokens, charge, count in group_charges(db):
             result["input_tokens"] += tokens
             result["group_input_tokens"] += tokens

@@ -88,6 +88,19 @@ def retry_interrupted(step):
           f"({attempt['job_id']}, retry {len(attempts)})", flush=True)
 
 
+def retry_workspace_wait(step):
+    """Retry explicit capacity or publication waits, never an ambiguous compute job."""
+    if step["scheduler_state"] == "FAILED" and (step.get("workspace_stage") or step.get("workspace_release")):
+        retry_interrupted(step)
+
+
+def campaign_settings(base, providers):
+    """Use the same bounded limits for a new receipt and its admission identity."""
+    cap = base.get("feature_jobs_per_provider", 2)
+    limits = {**base["test_pool_limits"], **dict.fromkeys(providers, cap)}
+    return {**base, "test_pool_limits": limits}
+
+
 def admission_settings(base, steps):
     """A finite plan is the ceiling; Slurm governs actual account admission."""
     sizes = Counter(pool(step) for step in steps)
@@ -402,8 +415,8 @@ def recover_campaign(*, previous_identity, previous_freeze, expected_source, rev
                 step.clear()
                 step.update(template, previous_attempt=previous_attempt)
     base = load_yaml("0/scheduling")
-    legacy = {**base, "test_pool_limits": {**base["test_pool_limits"], **dict.fromkeys(SELF_HOSTED, 2)}}
-    identity = digest(dict(frozen=frozen, runtime_pins=runtime_pins(), steps=original, settings=legacy))
+    identity = digest(dict(frozen=frozen, runtime_pins=runtime_pins(), steps=original,
+                           settings=campaign_settings(base, SELF_HOSTED)))
     policy = {**report["parallel_admission"]["policy"], "campaign_identity": identity,
               "source_sha256": expected_source, "dispatcher_sha256": file_sha256(Path(__file__)),
               "reviewed_by": reviewed_by, "settings": admission_settings(base, expanded)}
@@ -442,7 +455,6 @@ def validate_runtime_additions(previous, current, review_path, reviewed_by):
 def run(*, execute=False, expected_campaign=None, expected_source=None, reviewed_by=None):
     original_steps = plan()
     base = load_yaml("0/scheduling")
-    legacy = {**base, "test_pool_limits": {**base["test_pool_limits"], **dict.fromkeys(SELF_HOSTED, 2)}}
     all_encoders = [s["name"] for s in original_steps if s["name"].startswith("embeddings_")]
     settings = admission_settings(base, partition_encoders(original_steps, all_encoders))
     if not execute:
@@ -457,7 +469,8 @@ def run(*, execute=False, expected_campaign=None, expected_source=None, reviewed
     frozen = check_if_present()
     if frozen.get("source_sha256") != expected_source or not frozen.get("frozen"):
         raise ValueError("Dispatcher does not match the frozen inference source")
-    identity = digest(dict(frozen=frozen, runtime_pins=runtime_pins(), steps=original_steps, settings=legacy))
+    identity = digest(dict(frozen=frozen, runtime_pins=runtime_pins(), steps=original_steps,
+                           settings=campaign_settings(base, SELF_HOSTED)))
     if identity != expected_campaign:
         raise ValueError("Frozen campaign plan/configuration/runtime differs from admission approval")
     cfg = load_yaml("0/self_hosted")

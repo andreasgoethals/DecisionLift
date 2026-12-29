@@ -352,6 +352,15 @@ def test_reviewed_charge_retains_attempts_and_recovers_without_rebilling(local, 
             "dataset_id": local[0]["dataset_id"], "action": "reconcile_billing",
             "charged_usd": 50e-6, "input_tokens": tokens, "retry_if_response_missing": False,
         })
+        if tokens is not None:
+            bad = write_json(tmp_path / "rounded.json", {
+                **json.loads(review.read_bytes()), "charged_usd": 49e-6,
+            })
+            before = file_sha256(ledger)
+            for apply in (False, True):
+                with pytest.raises(ValueError, match="campaign price"):
+                    resolve(ledger, bad, apply=apply, writers_stopped=True)
+                assert file_sha256(ledger) == before
         resolve(ledger, review, apply=True, writers_stopped=True)
         totals = c.report()["totals"]
         assert totals["attempts"] == 1 and totals["unresolved"] == 0
@@ -494,6 +503,7 @@ def test_provider_pacing_never_reduces_the_reservation(local):
     with runner(local, tokens_per_second=10) as slow:
         assert slow.gate.interval == 10
         preview = slow.preview()
+        assert preview["minimum_interval_seconds"] == 10
     with runner(local, tokens_per_second=10, provider_enforced_tokens=True) as fast:
         assert fast.gate.interval == 0.001
         assert fast.preview()["approval"] != preview["approval"]
@@ -514,7 +524,8 @@ def test_rain_close_is_idempotent():
         session({})
 
 
-def test_lost_replies_share_one_metered_total_without_row_attribution(local, tmp_path):
+@pytest.mark.parametrize("quota_first", [False, True])
+def test_lost_replies_share_one_metered_total_without_row_attribution(local, tmp_path, quota_first):
     from threading import Barrier
 
     from decisionlift.features.extraction.prefix_pilot import ledger_balances
@@ -537,6 +548,17 @@ def test_lost_replies_share_one_metered_total_without_row_attribution(local, tmp
         calls = dict(dataset_id=dataset, approval=approval)
         pilot = c.execute("pilot", http=Provider(), **calls)["pilot_receipt"]
         extract = dict(**calls, first_n=3, pilot_receipt=pilot)
+        if quota_first:
+            from decisionlift.features.extraction.extraction import RejectedRetryable
+
+            class Quota(Provider):
+                def request(self, method, url, headers, body):
+                    Disconnect.ready.wait(timeout=10)
+                    raise RejectedRetryable(pause_status=429)
+
+            with pytest.raises(RuntimeError, match="quota_stop"):
+                c.execute("extract", http=Quota(), **extract)
+            assert c.report()["totals"]["attempts"] == 3
         with pytest.raises(RuntimeError, match="Stopped"):
             c.execute("extract", http=Disconnect(), **extract)
         ledger = c.store(local[0])
@@ -574,7 +596,7 @@ def test_lost_replies_share_one_metered_total_without_row_attribution(local, tmp
         c.execute("extract", http=fresh, **extract)
         totals = c.report()["totals"]
         assert len(fresh.calls) == 2
-        assert totals["attempts"] == 5 and totals["completed"] == 3
+        assert totals["attempts"] == (7 if quota_first else 5) and totals["completed"] == 3
         assert totals["group_input_tokens"] == 45 and totals["group_billed_requests"] == 1
         assert totals["input_tokens"] == 195 and totals["spent_usd"] == pytest.approx(195e-6)
         assert ledger_balances(ledger) == pytest.approx((195e-6, 0))
@@ -776,6 +798,27 @@ def test_move_hosted_campaign_is_lossless_and_resume_is_idempotent(local, hosted
             c.execute("pilot", approval=approval, http=api)
 
 
+def test_activation_retries_transient_directory_sharing_conflict(local, hosted_work, monkeypatch):
+    import os
+
+    from study.hosted_workspace import activate
+
+    rename = os.rename
+    attempts = []
+
+    def blocked_once(source, destination, *args, **kwargs):
+        if destination == hosted_work / "campaigns":
+            attempts.append(source)
+            if len(attempts) == 1:
+                raise PermissionError("Temporary directory sharing conflict")
+        return rename(source, destination, *args, **kwargs)
+
+    monkeypatch.setattr(os, "rename", blocked_once)
+    receipt = activate()
+    assert len(attempts) == 2 and attempts[0] == attempts[1]
+    assert (paths.REPO_ROOT / "data" / ".hosted-workspace").read_text() == receipt["receipt"]
+
+
 def test_wrong_or_incomplete_workspace_fails_before_network(local, hosted_work):
     from study.hosted_workspace import activate
 
@@ -894,20 +937,20 @@ def test_active_ledger_cannot_be_bypassed_by_staging(local, hosted_work, monkeyp
         pytest.fail("A staging override must not start a parallel billing ledger")
 
 
-@pytest.mark.parametrize("migrate_first", [False, True])
-def test_lost_release_never_restarts_billing(local, hosted_work, migrate_first):
+@pytest.mark.parametrize("witness", ["migration", "archive", "journal"])
+def test_lost_release_never_restarts_billing(local, hosted_work, witness):
     from study.hosted_archive import publish
     from study.hosted_workspace import activate
 
     api = Provider()
-    if migrate_first:
+    if witness != "migration":
         activate()
     with runner(local) as c:
         approval = c.execute("inspect")["approval"]
         c.execute("pilot", approval=approval, http=api)
-        if migrate_first:
+        if witness == "archive":
             publish(c)
-        else:
+        if witness == "migration":
             activate()
     with runner(local) as c:
         c.root.rename(hosted_work / "missing")
@@ -916,6 +959,45 @@ def test_lost_release_never_restarts_billing(local, hosted_work, migrate_first):
         with pytest.raises(ValueError, match="missing release"):
             c.execute("pilot", approval=approval, http=api)
         assert len(api.calls) == 1
+
+
+def test_bind_can_resume_only_an_empty_interrupted_setup(local, monkeypatch):
+    from study import hosted_campaign
+
+    original = hosted_campaign.register_policy
+    with runner(local) as c:
+        calls = []
+        api = Provider()
+
+        def interrupted(cache, *args, **kwargs):
+            calls.append(cache.path)
+            if len(calls) == 2:
+                raise OSError("setup interrupted")
+            return original(cache, *args, **kwargs)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(hosted_campaign, "register_policy", interrupted)
+            with pytest.raises(OSError, match="setup interrupted"):
+                c.execute("pilot", approval=c.preview()["approval"], http=api)
+        assert not api.calls
+        assert c.execute("pilot", approval=c.preview()["approval"], http=api)["totals"]["completed"] == 1
+        assert len(api.calls) == 1
+
+
+def test_bind_refuses_unreviewed_jobs_even_in_an_interrupted_setup(local, monkeypatch):
+    from study import hosted_campaign
+
+    with runner(local) as c:
+        api = Provider()
+        with monkeypatch.context() as patch:
+            patch.setattr(hosted_campaign, "write_json", Mock(side_effect=OSError("interrupted")))
+            with pytest.raises(OSError):
+                c.execute("pilot", approval=c.preview()["approval"], http=api)
+        with closing(sqlite3.connect(c.store(local[0]))) as db, db:
+            db.execute("INSERT INTO extraction_jobs (request_key,request_json,status) VALUES ('x','{}','pending')")
+        with pytest.raises(ValueError, match="recovery"):
+            c.execute("pilot", approval=c.preview()["approval"], http=api)
+        assert not api.calls
 
 
 def test_missing_or_changed_billing_evidence_preserves_archive(local, hosted_work):

@@ -57,15 +57,20 @@ def test_native_checkpoint_fails_on_extra_or_modified_files(tmp_path):
     root = tmp_path.resolve() / "revision"
     weights = root / "weights"
     weights.mkdir(parents=True)
-    file = weights / "model.bin"
+    file = weights / "model.safetensors"
     file.write_bytes(b"synthetic")
     s = file.stat()
     manifest = root / "complete.json"
     write_json(manifest, dict(model="model", revision="revision", files={
-        "weights/model.bin": {"signature": [s.st_ino, s.st_size, s.st_ctime_ns, s.st_mtime_ns]},
+        "weights/model.safetensors": {"sha256": file_sha256(file), "signature": [s.st_ino, s.st_size, s.st_ctime_ns, s.st_mtime_ns]},
     }))
     checksum = file_sha256(manifest)
     model = SimpleNamespace(model="model", revision="revision")
+    ext.verify_checkpoint(root, model, checksum)
+    model.checkpoint_settings = {"weights_sha256": "0" * 64}
+    with pytest.raises(ValueError, match="pinned weight"):
+        ext.verify_checkpoint(root, model, checksum)
+    model.checkpoint_settings = {"weights_sha256": file_sha256(file)}
     ext.verify_checkpoint(root, model, checksum)
     file.write_bytes(b"different length")
     with pytest.raises(ValueError, match="Unverified"):
@@ -75,7 +80,8 @@ def test_native_checkpoint_fails_on_extra_or_modified_files(tmp_path):
         ext.verify_checkpoint(root, model, checksum)
 
 
-def test_wave_resume_and_cpu_views_share_only_verified_calls(isolated_output, monkeypatch):
+@pytest.mark.parametrize("interrupt", [False, True])
+def test_wave_resume_and_cpu_views_share_only_verified_calls(isolated_output, monkeypatch, interrupt):
     import json
     import sqlite3
     from contextlib import closing
@@ -144,6 +150,10 @@ def test_wave_resume_and_cpu_views_share_only_verified_calls(isolated_output, mo
         with pytest.raises(ValueError):
             ext.extract(worker, key, wrong, dest)
     assert not dest.exists()
+    path = dest / identity["settings_sha256"] / (key + ".sqlite3")
+    with ext.file_lock(path.with_suffix(".extraction.lock"), timeout=0), pytest.raises(TimeoutError):
+        ext.extract(worker, key, review, dest)
+    assert not path.exists()
     opens = []
     original = ext.ResponseCache._open
 
@@ -152,8 +162,32 @@ def test_wave_resume_and_cpu_views_share_only_verified_calls(isolated_output, mo
         return original(cache)
 
     monkeypatch.setattr(ext.ResponseCache, "_open", counted)
-    assert ext.extract(worker, key, review, dest)["completed"] == record["unique_inputs"]
+    if interrupt:
+        original_requests = ext._verified_requests
+
+        def stop_after_two(*args, **kwargs):
+            stream = original_requests(*args, **kwargs)
+            yield next(stream)
+            yield next(stream)
+            raise RuntimeError("allocation ended")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(ext, "_verified_requests", stop_after_two)
+            with pytest.raises(RuntimeError, match="allocation ended"):
+                ext.extract(worker, key, review, dest)
+        assert not path.with_suffix(".json").exists()
+        assert path.with_suffix(".attempts.json").exists()
+        monkeypatch.setenv("SLURM_JOB_ID", "second")
+        opens.clear()
+    saved = ext.extract(worker, key, review, dest)
+    assert saved["completed"] == record["unique_inputs"] - (2 if interrupt else 0)
+    assert saved["reused"] == (2 if interrupt else 0)
+    assert [row["job_id"] for row in saved["allocations"]] == (["test", "second"] if interrupt else ["test"])
+    assert not path.with_suffix(".attempts.json").exists()
     assert len(opens) == 2  # initialization and one serial session, independent of the dataset size
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("SELECT COUNT(*) FROM response_settings").fetchone() == (1,)
+        assert db.execute("SELECT COUNT(*) FROM responses").fetchone() == (record["unique_inputs"],)
     worker.evaluate_many = lambda _: pytest.fail("A saved answer was requested again")
     assert ext.extract(worker, key, review, dest)["reused"] == record["unique_inputs"]
     plugin = SimpleNamespace(family="local_candidate", name="cloudflare", model="pinned-model",
@@ -163,13 +197,50 @@ def test_wave_resume_and_cpu_views_share_only_verified_calls(isolated_output, mo
         ext.publish_views(dest, review, audit, key)
     plugin.implementation = "example"
     result = dest / identity["settings_sha256"] / (key + ".json")
-    assert json.loads(result.read_bytes())["completed"] == record["unique_inputs"]
+    assert json.loads(result.read_bytes()) == saved
     with closing(sqlite3.connect(count)) as ledger, pytest.raises(ValueError, match="another audit"):
         ext._check_token_ledger(ledger, "mismatched")
     monkeypatch.setattr(ext.paths, "logs_dir", lambda *_: pytest.fail("No study logs for detached runs"))
+    with ext.file_lock(path.with_suffix(".extraction.lock"), timeout=0), pytest.raises(TimeoutError):
+        ext.publish_views(dest, review, audit, key)
     receipt = ext.publish_views(dest, review, audit, key)
     assert receipt["tokens"] == record["total_input_tokens"]
     for view, artifact in receipt["views"].items():
         block = load_block(dest / identity["settings_sha256"] / (key + ".sqlite3"), artifact)
         assert block.manifest["identity"]["representation"] == view
         assert len(block.values) == len(dataset.frame)
+
+
+def test_sglang_cannot_borrow_another_jobs_server(monkeypatch):
+    from pathlib import Path
+
+    import psutil
+
+    monkeypatch.setenv("SLURM_JOB_ID", "25")
+    monkeypatch.delenv("DECISIONLIFT_SGLANG_PID", raising=False)
+    with pytest.raises(RuntimeError, match="PID"):
+        ext._sglang_owner()
+    monkeypatch.setenv("DECISIONLIFT_SGLANG_PID", "127")
+    cgroups = {"self": "0::/slurm/job_25/step_batch", "127": "0::/slurm/job_255/step_batch"}
+    monkeypatch.setattr(Path, "read_text", lambda p: cgroups[p.parent.name])
+    listeners = [SimpleNamespace(status=psutil.CONN_LISTEN, laddr=("127.0.0.1", 30000))]
+    server = SimpleNamespace(pid=127, net_connections=lambda kind: listeners,
+                             is_running=lambda: True, status=lambda: psutil.STATUS_RUNNING)
+    monkeypatch.setattr(psutil, "Process", lambda pid: server)
+    with pytest.raises(RuntimeError, match="Slurm job"):
+        ext._sglang_owner()
+    cgroups["127"] = cgroups["self"]
+    assert ext._sglang_owner() is server
+    listeners.clear()
+    with pytest.raises(RuntimeError, match="does not own"):
+        ext._sglang_owner()
+
+    def dies_after_call(value):
+        server.is_running = lambda: False
+        return value
+
+    guarded = ext._guard_server(dies_after_call, server)
+    with pytest.raises(RuntimeError, match="exited"):
+        guarded(1)
+    with pytest.raises(RuntimeError, match="exited"):
+        guarded(2)

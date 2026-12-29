@@ -1,7 +1,8 @@
 """Complete local notebook reports, including displayed tables, JSON and plotted data.
 
-Reports can contain source examples and are always gitignored. Individual reports survive
-partial reruns; rebuilding the combined report never requires rerunning the notebooks.
+Individual reports are local. Their combined output can be published in Git.
+Record only shareable fields. Path redaction does not remove source text.
+Rebuild the combined report from the saved sections after a partial rerun.
 """
 
 from __future__ import annotations
@@ -54,7 +55,7 @@ def record_figure(fig, name: str, caption: str) -> None:
     axes = []
     for ax in fig.axes:
         item = {
-            "title": ax.get_title(),
+            "title": " · ".join(filter(None, (ax.get_title(loc=loc) for loc in ("left", "center", "right")))),
             "x_label": ax.get_xlabel(),
             "y_label": ax.get_ylabel(),
             "x_scale": ax.get_xscale(),
@@ -99,13 +100,20 @@ def record_figure(fig, name: str, caption: str) -> None:
             for table in ax.tables
         ]
         axes.append(item)
-    record({"caption": caption, "axes": axes}, f"Figure: {name}")
+    # Matplotlib stores the shared title and axis labels on the figure.
+    labels = [t.get_text() for t in fig.texts if t.get_visible() and t.get_text()]
+    record({"caption": caption, "figure_labels": labels, "axes": axes}, f"Figure: {name}")
 
 
 def finish_report(notebook: str, summary: str = "") -> None:
     """Print the complete report in the last cell and save it for interactive/parallel use."""
     from decisionlift.core.utils.locking import file_lock
-    from decisionlift.reporting.run_notebooks import discover, write_all_results, write_captions
+    from decisionlift.reporting.run_notebooks import (
+        discover,
+        record_interactive_completion,
+        write_all_results,
+        write_captions,
+    )
 
     text = f"{notebook}\n" + "\n\n".join(_sections) + "\n\n" + summary
     print(text)
@@ -116,6 +124,7 @@ def finish_report(notebook: str, summary: str = "") -> None:
         return
     # Interactive executions still refresh the combined reports.
     with file_lock(paths.notebook_outputs_dir() / ".reports.lock"):
+        record_interactive_completion(notebook)
         names = discover()
         write_captions(names)
         write_all_results(names)

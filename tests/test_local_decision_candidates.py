@@ -30,7 +30,7 @@ def test_catalogue_is_optional_and_one_module_per_model():
     from decisionlift.core.registry import decision_models
 
     assert set(NAMES) == {
-        "bison_1", "clef_2", "intern_decision_08b", "karpo_31b", "knowline_gen2", "mapika_2b",
+        "bison_1", "clef_2", "elephant_1", "intern_decision_08b", "karpo_31b", "knowline_gen2", "mapika_2b",
         "metadecision_rain", "nemotron_decision_8b", "open_jev_27b", "starlord_27b",
         "strands_decider_31b", "torchcast_31b", "t_decision_27b",
         "rev_mini", "rev_midi", "decision1_lux", "decision2_vega",
@@ -290,3 +290,119 @@ def test_bison_selects_the_publishers_block_mask(monkeypatch, tmp_path):
     config.write_text(json.dumps({"baseten_modeling_overrides": settings}))
     with pytest.raises(ValueError, match="overrides"):
         bison_1._configure_readout(tmp_path)
+
+
+@pytest.mark.parametrize("sort, expected", [(False, "preserves_order"), (True, "needs_presenter")])
+def test_cpu_preflight_checks_wrapped_field_order(sort, expected):
+    from extensions.decision_models._audit import field_order_probe
+
+    def native(counter, payload):
+        assert payload["state"]["task"] and len(payload["state"]["text"]) > 1
+        return json.dumps(payload, sort_keys=sort)
+
+    assert field_order_probe(SimpleNamespace(native_input=native), None) == expected
+    unstable = SimpleNamespace(native_input=Mock(side_effect=["a", "b", "c"]))
+    with pytest.raises(ValueError, match="Unstable"):
+        field_order_probe(unstable, None)
+
+
+def test_starlord_presentation_changes_only_the_order_in_the_frozen_native_call(monkeypatch, tmp_path):
+    import sys
+
+    from decisionlift.core import registry
+    from decisionlift.core.utils.serialization import digest
+    from decisionlift.evaluations.A import field_presentation, robustness
+
+    def stable(state):
+        return json.dumps(state, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+    previous = registry._INCLUDE
+    monkeypatch.setattr(registry, "_INCLUDE", [])
+    try:
+        registry.include(ROOT)
+        provider = "starlord_27b"
+        assert provider in field_presentation.PROVIDERS
+        assert field_presentation.presenter_hash(provider) == api.file_sha256(ROOT / "presentations/starlord_27b.py")
+        codec = SimpleNamespace(__file__=tmp_path / "inference/vendor/dynamic_candidate_codec.py", _stable_json=stable)
+        monkeypatch.setitem(sys.modules, "dynamic_candidate_codec", codec)
+        payload = dict(state={"task": "X", "text": {"a": "café", 'b"': "with\nlines", "ç": "1"}},
+                       question={"kind": "binary_probability", "text": "Q?"})
+        changed = robustness.intervene(payload, "field_order", {"original": "Q?"})
+        original = stable(payload["state"])
+        ordered = json.dumps(changed["state"], ensure_ascii=False, separators=(",", ":"))
+        assert original == stable(changed["state"]) != ordered
+        calls = []
+
+        def plan(request):
+            calls.append(request)
+            buf = list(stable(request["state"]).encode())
+            return SimpleNamespace(sequences=[buf], count=len(buf))
+
+        def forward(request):
+            assert calls[-1] is request
+            assert stable(request["state"]) == ordered
+            assert request == api.request_for(payload)
+            return "forwarded"
+
+        counter = SimpleNamespace(provider=provider, plan=plan, folder=tmp_path)
+        client = SimpleNamespace(provider=provider, model=forward, counter=counter)
+        reference = field_presentation.prepare(client, payload)
+        reversed_ = field_presentation.prepare(client, changed)
+        assert reference.signature == digest([list(original.encode())])
+        assert reversed_.signature == digest([list(ordered.encode())]) != reference.signature
+        assert reversed_.predict() == "forwarded"
+        assert all(type(k) is str for k in changed["state"]["text"])
+        assert stable(changed["state"]) == original
+        codec._stable_json = lambda state: stable(json.loads(stable(state)))
+        with pytest.raises(ValueError, match="changed more"):
+            field_presentation.prepare(client, changed)
+        extra = registry.discover("field_presenters")[provider]
+        monkeypatch.setattr(extra, "revision", "0" * 40)
+        with pytest.raises(ValueError, match="Incompatible"):
+            field_presentation.prepare(client, changed)
+    finally:
+        monkeypatch.setattr(registry, "_INCLUDE", previous)
+        registry.refresh()
+
+
+def test_elephant_native_rendering_and_readout(tmp_path, monkeypatch):
+    from extensions.decision_models import elephant_1 as elephant
+
+    layout = {"readout": "slot_lm", "head_dim": 256, "n_slots": 256}
+    mask = {"full_attention": "block_bidirectional", "linear_attention": "causal"}
+    config = {"model_type": "qwen3_5", "modeling_overrides": {**layout, "attention": mask}}
+    (tmp_path / "readout.json").write_text(json.dumps(layout))
+    (tmp_path / "config.json").write_text(json.dumps(config))
+    tok = Mock()
+    tok.apply_chat_template.side_effect = lambda messages, **kwargs: json.dumps(messages)
+    tok.encode.side_effect = lambda text, **kwargs: list(text.encode())
+    monkeypatch.setattr(elephant, "tokenizer", lambda _: tok)
+    encode = elephant.MODEL.encoder(tmp_path)
+    for question in QUESTIONS:
+        row = dict(state={"task": "check", "text": {"title": "Café", "review": "東京"}},
+                   question=dict(question, text="Estimate outcome"))
+        ordered = api.request_for(row)
+        reverse = {**ordered, "state": {**row["state"], "text": dict(reversed(row["state"]["text"].items()))}}
+        encoded = encode(ordered)
+        assert encoded.count == len(encoded.sequences[0])
+        assert encode(reverse).sequences != encoded.sequences
+        assert tok.apply_chat_template.call_args.kwargs == dict(
+            tokenize=False, add_generation_prompt=True, enable_thinking=False
+        )
+        assert tok.encode.call_args.kwargs == dict(add_special_tokens=False)
+    assert elephant.MODEL.checkpoint_settings["context_tokens"] == 32768
+    assert elephant.MODEL.probability_decimals == 6
+    mask["full_attention"] = "causal"
+    (tmp_path / "config.json").write_text(json.dumps(config))
+    with pytest.raises(ValueError, match="mask"):
+        elephant.MODEL.runtime(tmp_path, tmp_path, None)
+
+
+def test_elephant_source_is_pinned_before_import(monkeypatch, tmp_path):
+    from extensions.decision_models import elephant_1 as elephant
+
+    monkeypatch.setattr(elephant, "vendor_files", lambda: (
+        tmp_path, {"revision": elephant.REVISION, "files": {"serve.patch": "0" * 64}}
+    ))
+    with pytest.raises(ValueError, match="serving patch"):
+        elephant._api("engine")

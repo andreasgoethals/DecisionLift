@@ -23,6 +23,10 @@ def test_complete_tables_json_and_plot_values_are_printed_and_saved(
     display_json("Preview", {"text": long_text, "missing": None})
     fig, ax = plt.subplots()
     ax.plot([1, 2], [123.456, 789.012])
+    ax.set_title("Classification", loc="left")
+    ax.set_title("Two datasets", loc="right")
+    fig.supxlabel("Change in AUC")
+    fig.suptitle("Outcome information")
     save = FigureSaver("sample")
     save(fig, "line", caption="Two plotted observations.")
     plt.close(fig)
@@ -31,6 +35,7 @@ def test_complete_tables_json_and_plot_values_are_printed_and_saved(
     saved = paths.all_results_path().read_text(encoding="utf-8")
     assert long_text in printed and long_text in saved
     assert "99" in saved and "123.456" in saved and "789.012" in saved
+    assert all(t in saved for t in ("Classification", "Two datasets", "Change in AUC", "Outcome information"))
     assert "Two plotted observations." in saved
     assert "Final summary" in saved
     assert "Two plotted observations." in paths.captions_path().read_text(encoding="utf-8")
@@ -126,3 +131,22 @@ def test_shared_audit_csv_retries_and_reuses_unchanged_content(tmp_path, monkeyp
     _atomic_csv(frame, path)
     pd.testing.assert_frame_equal(pd.read_csv(path), frame)
     assert len(attempts) == 2
+
+
+def test_interactive_recovery_can_refresh_captions_but_cannot_qualify_synthesis(isolated_output, monkeypatch):
+    import json
+
+    monkeypatch.setattr(run_notebooks, "discover", lambda: ("sample",))
+    run_notebooks._unfinished("sample", "Earlier failure")
+    report.begin_report()
+    fig, _ = plt.subplots()
+    FigureSaver("sample")(fig, "line", caption="New caption.")
+    plt.close(fig)
+    report.finish_report("sample", "Complete")
+    assert "New caption." in paths.captions_path().read_text(encoding="utf-8")
+    receipt = run_notebooks.notebook_artifacts("sample") / "_run.json"
+    assert json.loads(receipt.read_bytes())["ok"] is False
+    assert not run_notebooks._current_figures("sample")
+    report.atomic_text(paths.reports_dir("sample"), "Later interruption")
+    run_notebooks.write_captions(("sample",))
+    assert "Latest run incomplete" in paths.captions_path().read_text(encoding="utf-8")

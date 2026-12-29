@@ -1,6 +1,7 @@
 """Group B (20 November 2026): predictor inputs, new arms, B3/B6 analyses. No real model fits
 of tabular predictors; heavy backends are mocked."""
 
+import sys
 from types import SimpleNamespace
 
 import matplotlib
@@ -98,7 +99,6 @@ def test_backend_receives_intended_types(mixed, model_id):
 
 def test_tabpfn_declares_categorical_indices_and_lightgbm_is_cpu(monkeypatch, tmp_path):
     from decisionlift.core.utils.serialization import file_sha256
-    from decisionlift.evaluations.common import predictors as models
 
     checkpoint = tmp_path / "w.ckpt"
     checkpoint.write_bytes(b"never loaded")
@@ -129,7 +129,8 @@ def test_tabpfn_declares_categorical_indices_and_lightgbm_is_cpu(monkeypatch, tm
         "tabpfn.constants": SimpleNamespace(ModelVersion=SimpleNamespace(V3_5="V3_5")),
         "lightgbm": SimpleNamespace(LGBMClassifier=LGBM, LGBMRegressor=LGBM),
     }
-    monkeypatch.setattr(models.importlib, "import_module", modules.__getitem__)
+    for name, module in modules.items():
+        monkeypatch.setitem(sys.modules, name, module)
     frame = pd.DataFrame({"n": [1.0, 2.0], 'c "quoted": x': ["a", "b"]})
     encoder = FoldInput().fit(frame)
     settings = {"seed": 5, "device": "cpu", "threads": 3, "parameters": {},
@@ -1095,3 +1096,29 @@ def test_ceiling_control_only_excludes_its_dataset_from_normalised_gain():
     assert table.loc["full", "headroom_share"] == pytest.approx(.3)
     assert table.loc["full", "raw_gain"] == pytest.approx((-.001 + .005 + .08) / 3)
     assert pd.isna(table.loc["partial", "headroom_share"])
+
+
+def test_redundancy_reuses_only_identical_masks(monkeypatch):
+    rng = np.random.default_rng(42)
+    frame = pd.DataFrame({"n": rng.normal(size=80), "s": rng.choice(["left", "right", None], 80)})
+    frame.loc[3, "n"] = np.nan
+    frame.loc[4, "s"] = "held-out"
+    rows = np.arange(len(frame))
+    folds = [{"train": rows[rows % 4 != k], "test": rows[rows % 4 == k]} for k in range(4)]
+    values = {name: rng.dirichlet(np.ones(3), len(frame)) for name in ("p", "q", "r")}
+    values["p"][1] = values["r"][1] = np.nan
+    values["q"][2] = np.nan  # Equal number of available rows, distinct training data.
+    options = dict(task_type="multiclass_classification", alpha=0.4)
+    reference = {name: group_b.decision_redundancy(frame, v, folds, **options) for name, v in values.items()}
+    calls = []
+    prepare = group_b._redundancy_features
+
+    def counted(*args):
+        calls.append(tuple(args[1]))
+        return prepare(*args)
+
+    monkeypatch.setattr(group_b, "_redundancy_features", counted)
+    panel = group_b.redundancy_panel(frame, values, iter(folds), **options)
+    assert list(panel) == list(values) and panel == reference
+    assert len(calls) == 2 * len(folds)
+    assert group_b.redundancy_panel(frame, {}, folds, **options) == {}

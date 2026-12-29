@@ -36,6 +36,9 @@ def decision_scopes(main=None):
     if len(initial) != len(set(initial)) or set(initial) - set(open_models):
         raise ValueError("The initial decision providers must be distinct registered open-weight models")
     scopes = {"open_weight": initial, "all": members, "paid": tuple(hosted_models)}
+    # Resolve declarations first. A missing optional plug-in disables that edition
+    # and its descendants without changing any configured or historical cohort.
+    unavailable = set()
     for name, edition in cfg.get("decision_extensions", {}).items():
         if (not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", name)
                 or name in scopes or name.endswith("_added")):
@@ -44,9 +47,19 @@ def decision_scopes(main=None):
         if parent not in scopes or parent in {"all", "paid"} or parent.endswith("_added"):
             raise ValueError(f"{name} needs an earlier declared full release as its parent")
         added = edition["add"]
-        if (not isinstance(added, list) or not added or len(added) != len(set(added))
-                or set(added) - set(members) or set(added) & set(scopes[parent])):
+        if (not isinstance(added, list) or not added
+                or not all(isinstance(p, str) and p for p in added)
+                or len(added) != len(set(added)) or set(added) & set(scopes[parent])):
             raise ValueError(f"{name} must add distinct registered models outside its parent release")
+        if edition.get("plugins") is True:
+            if set(added) & set(members) or set(added) - set(cfg.get("feature_selectors", {})):
+                raise ValueError(f"{name} needs a separate selector for each optional plug-in")
+            if set(added) - set(installed):
+                unavailable.add(name)
+        elif set(added) - set(members):
+            raise ValueError(f"{name} must add registered models")
+        if parent in unavailable:
+            unavailable.add(name)
         # Keep the parent's presentation order as the registered catalogue grows.
         scopes[name] = (*scopes[parent], *added)
         scopes[f"{name}_added"] = tuple(added)
@@ -57,6 +70,8 @@ def decision_scopes(main=None):
         raise ValueError("registered is reserved for the installed component cohort")
     from decisionlift.core.registry import discover
 
+    for name in unavailable:
+        del scopes[name], scopes[f"{name}_added"]
     hosted = discover("hosted")
     scopes["registered"] = tuple(name for name, plugin in select("decision", training="zero_shot").items()
                                  if plugin.access == "open_weight" or name in hosted)

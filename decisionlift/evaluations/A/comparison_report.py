@@ -239,12 +239,6 @@ def build(*, cohort=None):
         print(f"{target}  SHA256 {file_sha256(target)}", flush=True)
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cohort", metavar="COHORT")
-    build(cohort=parser.parse_args().cohort)
-
-
 # ---- Notebook views of the verified export (compact tables only; nothing is recomputed) ----
 
 def dataset_mode_table(table, metrics):
@@ -301,3 +295,9 @@ def read_compute_ledger(path=None):
     """The Slurm compute ledger (written by the platform's compute ledger), or ``None`` when absent."""
     path = Path(path or paths.outputs_dir() / "compute_ledger.json")
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cohort", metavar="COHORT")
+    build(cohort=parser.parse_args().cohort)

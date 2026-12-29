@@ -18,7 +18,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from decisionlift.core.utils.files import atomic_text
+from decisionlift.core.utils.files import atomic_text, portable_identifier
 from decisionlift.results.metrics import range_problem
 
 SCHEMA = "decisionlift.score/1"
@@ -30,7 +30,8 @@ ORIGINS = ("native", "historical_conversion")
 
 def score_part(value):
     """Use one portable identifier rule for record creation and compact restoration."""
-    if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", value) or ".." in value:
+    if (not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", value)
+            or not portable_identifier(value)):
         raise SchemaError(f"Invalid score record path component: {value!r}")
     return value
 
@@ -234,6 +235,8 @@ class ScoreRecord:
                         raise MergeError(f"Conflicting {name} for the same configurations")
                     combined[name] = left if left is not None else right
                 cost = Cost(**combined)
+            # An aggregate belongs to that exact set of configurations. A subset
+            # cannot fill missing costs for the whole run, or be added twice.
             elif theirs <= mine:
                 cost = self.cost
             elif mine <= theirs:

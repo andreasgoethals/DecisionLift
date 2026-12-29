@@ -23,7 +23,20 @@ def test_source_or_config_changes_stop_frozen_jobs_but_not_notebook_output(
         target.write_text(content, encoding="utf-8")
     monkeypatch.setattr(paths, "REPO_ROOT", repo)
     assert freeze.check_if_present()["frozen"] is False
+    entry = repo / "extensions/decision_models/optional.py"
+    entry.parent.mkdir(parents=True)
+    entry.write_text("version = 1")
+    pins = entry.with_name("_pins.json")
+    pins.write_text("{}")
     original = freeze.record()
+    pins.write_text('{"first": "changed"}')
+    with pytest.raises(ValueError, match="extensions/decision_models/_pins.json"):
+        freeze.check_if_present()
+    pins.write_text("{}")
+    entry.write_text("version = 2")
+    with pytest.raises(ValueError, match="extensions/decision_models/optional.py"):
+        freeze.check_if_present()
+    entry.write_text("version = 1")
     nb = repo / "notebooks/example.ipynb"
     obj = json.loads(nb.read_text())
     obj["cells"][0]["outputs"] = [{"text": "new run output"}]

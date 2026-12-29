@@ -1,6 +1,6 @@
 """General notebooks (data, feature creation, qualification, study audit, synthesis): readers and
 figures on deterministic fixtures with the study's real shapes (18 datasets = 3 binary +
-6 multiclass + 9 regression, 17 decision models, 5 paper predictors, 5 folds)."""
+6 multiclass + 9 regression, the registered study rosters and 5 folds)."""
 
 from __future__ import annotations
 
@@ -58,6 +58,35 @@ def test_behaviour_panel_labels_fit_at_print_size():
             assert all(ax.collections and not ax.containers for ax in fig.axes)
         finally:
             plt.close(fig)
+
+
+def test_front_page_explains_large_observed_losses_without_replacing_them():
+    from decisionlift.reporting.benchmark import _large_loss_note
+
+    scores = pd.DataFrame([dict(component="example", predictor="linear", dataset="table",
+                                gain=-2., baseline=.5, score=-.5)])
+    release = {"paired_gains": scores, "leaderboard": scores[["component"]],
+               "_sources": {"headline": {"strong_predictors": ["linear"]}}}
+    note = _large_loss_note(release, {"example": "Model X"})
+    assert "Model X" in note and "table" in note and "0.500 to -0.500" in note
+    assert scores.gain.iloc[0] == -2
+    release["_sources"]["headline"]["strong_predictors"] = []
+    assert _large_loss_note(release, {}) == ""
+
+
+def test_partial_behaviour_axis_has_counts_and_no_spurious_mean():
+    from decisionlift.reporting.benchmark import behaviour_figure
+
+    data = pd.DataFrame([dict(component="example", axis="validity", label="Meaning reversal",
+                              better="higher", datasets=9, expected_datasets=12, status="partial")])
+    fig, _, caption = behaviour_figure(data, {}, ["validity", "unavailable"])
+    try:
+        assert fig.axes[0].texts[0].get_text() == "9/12 datasets"
+        assert not fig.axes[0].collections
+        assert "Meaning reversal" in caption and "unavailable" in caption
+        assert not fig.axes[1].get_xticks().size
+    finally:
+        plt.close(fig)
 
 
 def test_verified_a2_export_can_still_be_incomplete():

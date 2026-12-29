@@ -28,6 +28,59 @@ from tests.shell_support import bash_executable
 SLURM = Path(__file__).resolve().parents[1] / "scripts/slurm"
 
 
+def test_batch_time_uses_selected_route_in_both_directions():
+    from decisionlift.evaluations.common import benchmark_sizing as sizing
+
+    rates = {"seconds_per_training_row": 1}
+    def batches(hours, rows):
+        limits = SimpleNamespace(time_buckets_hours=(hours,))
+        return list(sizing.task_batches(rates, [0, 1], [rows, rows], 1, limits=limits))
+
+    assert batches(2, 600) == [[0], [1]]
+    assert batches(48, 8000) == [[0, 1]]
+    with pytest.raises(ValueError, match="2-hour"):
+        batches(2, 1200)
+
+
+@pytest.mark.parametrize("channel", ["cu130", "cu126"])
+def test_build_preflight_uses_the_wheel_channel(monkeypatch, channel):
+    from contextlib import nullcontext
+
+    from decisionlift.platform.vsc import build_network
+
+    monkeypatch.delenv("SLURM_CLUSTER_NAME", raising=False)
+    monkeypatch.setenv("DECISIONLIFT_RUNTIME_PROFILE", {"cu130": "blackwell-cu130", "cu126": "legacy-cu126"}[channel])
+    endpoints = []
+    def probe(req, *, timeout):
+        endpoints.append(req.full_url)
+        return nullcontext(SimpleNamespace(status=200))
+    monkeypatch.setattr(build_network, "urlopen", probe)
+    build_network.check()
+    assert [url for url in endpoints if "pytorch.org" in url] == [f"https://download.pytorch.org/whl/{channel}/"]
+
+
+@pytest.mark.parametrize("builder", ["decision", "control"])
+@pytest.mark.parametrize("rc", [0, 17])
+def test_container_build_cleans_both_caches_and_keeps_status(tmp_path, builder, rc):
+    script = (SLURM.parent / f"build_{builder}_container.sh").read_text()
+    helper = (SLURM / "_runtime_cache.sh").read_text().split("decisionlift_route_caches()", 1)[0]
+    helper = helper.split("decisionlift_cleanup_runtime_cache()", 1)[1]
+    helper = "decisionlift_cleanup_runtime_cache()" + helper.replace("/usr/bin/python3 -I", "host_python")
+    trap, = [line for line in script.splitlines() if line.startswith("trap ")]
+    assert "export PIP_CACHE_DIR=" not in script
+    driver = r"""
+set -eu
+decisionlift_runtime_cache=helper
+decisionlift_cache_path=private
+host_python() { test "$2" = cleanup && echo runtime; }
+cleanup_build_scratch() { echo build; }
+"""
+    job = subprocess.run([bash_executable(), "-c", f"{driver}\n{helper}\n{trap}\nexit {rc}"],
+                         cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    assert job.returncode == rc, job.stderr
+    assert job.stdout.splitlines() == ["build", "runtime"]
+
+
 def test_sealed_images_use_only_their_own_conda_prefixes():
     pinning = (SLURM / "_runtime_cache.sh").read_text().split("decisionlift_image_envs() {", 1)[1]
     driver = "decisionlift_image_envs() {" + pinning + r"""
@@ -397,6 +450,7 @@ def test_private_gpu_runner_fails_closed_and_cleans_up_after_worker_exit(tmp_pat
     set -eu
     [[ "$1" == "model test" ]]
     [[ "$PWD" == "$root" && "$TMPDIR" == "$root/private leaf/tmp" ]]
+    [[ "$APPTAINERENV_TMPDIR" == "$TMPDIR" ]]
     [[ "$APPTAINERENV_CONDA_ENVS_PATH" == /LOCAL_TYKKY_* ]]
     [[ "$APPTAINERENV_TRITON_CACHE_DIR" == "$root/private leaf/triton" ]]
     [[ "$CUDA_CACHE_PATH" == "$root/private leaf/nv" ]]

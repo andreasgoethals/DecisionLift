@@ -95,7 +95,7 @@ def dataset_gains(paired, *, eps=None, roster=None):
     keys = ["phase", "model_id", "checkpoint_id", "dataset_id", "task_type", "split_id",
             "feature_set", "provider", "encoder", "pca_scope", "pca_components", "arm_id"]
     keys += [k for k in ("view", "probe_view") if k in data]
-    from decisionlift.evaluations.common.gains import validate_fold_identities
+    from decisionlift.evaluations.common.gains import DECISION_FAMILIES, validate_fold_identities
 
     validate_fold_identities(data)
     data = data.assign(_fold_difference=data.value - data.non_text_value)
@@ -111,14 +111,14 @@ def dataset_gains(paired, *, eps=None, roster=None):
         return pd.DataFrame(columns=DATASET_COLUMNS)
     arms["representation"] = [_representation(r) for r in arms.itertuples()]
     arms["family"] = arms.representation.str.split("/").str[0]
-    arms["aggregation"] = np.where(arms.family.eq("decision"), PER_MODEL, RECIPE)
+    arms["aggregation"] = np.where(arms.family.isin(DECISION_FAMILIES), PER_MODEL, RECIPE)
     if arms.duplicated(["model_id", "representation", "dataset_id"]).any():
         raise ValueError("Multiple arms/splits/views for one dataset and representation; select one campaign")
     headroom = _headroom(arms.baseline, eps)
     arms["gain"] = (arms.augmented - arms.baseline) / headroom
     arms["raw_gain"] = arms.augmented - arms.baseline
     arms["gain_variance"] = arms.fold_difference_var / 5 / headroom**2
-    arms["decision_models"] = np.where(arms.family.eq("decision"), 1, np.nan)
+    arms["decision_models"] = np.where(arms.family.isin(DECISION_FAMILIES), 1, np.nan)
     rows = arms[DATASET_COLUMNS].copy()
     if roster is None:
         from decisionlift.evaluations.common.cohorts import decision_roster
@@ -181,7 +181,8 @@ def normalized_gain_summary(paired, *, n_boot=2000, seed=0, eps=None, text_colum
     for key, group in table.groupby(["model_id", "checkpoint_id", "dataset_scope", *_KEYS],
                                     dropna=False, sort=False):
         is_decision = group.family.iloc[0] == "decision"
-        group = group[np.isfinite(group.gain)]
+        # A seeded sample must select the same datasets after a shard reorder.
+        group = group[np.isfinite(group.gain)].sort_values("dataset_id", kind="stable")
         values = group.gain.to_numpy(dtype=float)
         low, high = _bootstrap(values, n_boot, seed)
         names = ["model_id", "checkpoint_id", "dataset_scope", *_KEYS]

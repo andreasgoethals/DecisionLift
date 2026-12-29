@@ -3,15 +3,15 @@
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-ENDPOINTS = (
-    "https://pypi.org/simple/",
-    "https://download.pytorch.org/whl/cu126/",
-    "https://conda.anaconda.org/conda-forge/linux-64/repodata.json",
-)
+from decisionlift.platform.vsc.runtime_profiles import torch_channel
 
 
 def check():
-    for url in ENDPOINTS:
+    for url in (
+        "https://pypi.org/simple/",
+        f"https://download.pytorch.org/whl/{torch_channel()}/",
+        "https://conda.anaconda.org/conda-forge/linux-64/repodata.json",
+    ):
         try:
             with urlopen(Request(url, method="HEAD"), timeout=20) as response:
                 status = response.status

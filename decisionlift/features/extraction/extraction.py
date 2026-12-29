@@ -455,6 +455,19 @@ class DatasetExtractor:
             return catalog_matches
         return None
 
+    def _verify_saved_review(self, request, response):
+        """A provider cannot attach a billing exception to its own answer."""
+        if "decisionlift_usage_review" not in response:
+            return
+        from decisionlift.features.extraction.spending import verified_recoveries
+
+        saved = canonical_json(response)
+        with self.cache._connect() as db:
+            if not any(r["approval"].get("release_saved_answer") is True
+                       and r["after"]["request_key"] == request.cache_key
+                       and r["after"]["raw_response_json"] == saved for r in verified_recoveries(db)):
+                raise ValueError("Missing or inconsistent review of saved provider usage")
+
     def evaluate(self, request, *, dispatch_stop=None):
         def stop_reason():
             if self.account_stopped.is_set():
@@ -472,6 +485,7 @@ class DatasetExtractor:
                                      (request.cache_key,)).fetchone()
                 if not catalog_matches(settings, json.loads(row[0]) if row and row[0] else None):
                     return "release_unverified"
+            self._verify_saved_review(request, cached)
             self._observe_model("cache_hit", cached)
             response_features(request, cached)
             # If a process stopped between publishing the verified response and
@@ -499,6 +513,7 @@ class DatasetExtractor:
             # A crash after recording usage/raw response must not require another paid call.
             # Revalidate a paid response after a decoder fix; never dispatch it again.
             response = json.loads(saved[1])
+            self._verify_saved_review(request, response)
             usage = response.get("usage")
             tokens = usage.get("input_tokens") if isinstance(usage, dict) else None
             # A reviewed billing reconciliation may supply the count outside the raw reply.
@@ -627,6 +642,8 @@ class DatasetExtractor:
             if status == "release_unverified":
                 return status
             try:
+                if "decisionlift_usage_review" in response:
+                    raise ValueError("A provider cannot return a local review")
                 response_features(request, response)
             except Exception as exc:
                 self.account_stopped.set()
@@ -710,6 +727,7 @@ class DatasetExtractor:
                     answer = replies[key]
                     if canonical_json(answer) != records[key]:
                         raise ValueError("Verified response differs from the original hosted reply")
+                    self._verify_saved_review(request, answer)
                     response_features(request, answer)
                     self._observe_model("cache_hit", answer)
                     keys.append(key)

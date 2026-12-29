@@ -603,8 +603,11 @@ def compare_saved_features(cfg: dict, *, progress=print, workers=1) -> Compariso
     if options.get("complete_providers_only"):
         ready_providers = {
             provider for provider in ready_providers
-            if all(set(inv.loc[inv.provider.eq(provider), "representation"])
-                   >= set(options["representations"]) for inv in inventories.values())
+            if all(
+                len(artifact_matches(inv, dataset_id, provider, representation, options)) == 1
+                for dataset_id, inv in inventories.items()
+                for representation in options["representations"]
+            )
         }
     comparison_options = {**options, "planned_providers": options["providers"], "providers": [
         provider for provider in options["providers"] if provider in ready_providers

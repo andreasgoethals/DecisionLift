@@ -165,7 +165,7 @@ def plan(phase, model, *, profile=None, concurrency=8, profile_fold=False, worke
                                   "outer_fold": fold, "resources": request, "size": [rows, width]})
             else:
                 bundled.append(i)
-        for batch in sizing.task_batches(profile_summary, bundled, workloads, count):
+        for batch in sizing.task_batches(profile_summary, bundled, workloads, count, limits=limits):
             nworkers = min(count, len(batch))
             devices = nworkers if gpus_per_node > 1 else 1
             queues = sizing.worker_queues(profile_summary, batch, workloads, nworkers)

@@ -10,7 +10,7 @@ import shutil
 import sqlite3
 import subprocess
 from contextlib import closing, contextmanager, suppress
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from decisionlift.core.utils import paths, structure
 from decisionlift.core.utils.config import load_yaml
@@ -191,6 +191,28 @@ def _scheduler_read(command):
         raise QueueCheckUnavailable(f"Cannot verify scratch consumers: {command}: {exc}") from exc
 
 
+def _independent_script(command, names):
+    """Recognise only known entry points whose work does not need a runtime lease."""
+    path = Path(command)
+    # scontrol reports absolute Linux paths even when reviewed on Windows.
+    if not (path.is_absolute() or PurePosixPath(command).is_absolute()) or path.name not in names or ".." in path.parts:
+        return False
+    if path.parts[-4:-1] == ("DecisionLift", "scripts", "slurm"):
+        return True
+    # A previous release may have used a different script under the same name.
+    # An inaccessible, linked or altered checkout stays a possible consumer.
+    if (path.parts[-8:-4] != ("DecisionLift", "output", "manifests", "execution_sources")
+            or path.parts[-3:-1] != ("scripts", "slurm")
+            or not re.fullmatch(r"[a-f0-9]{40}", path.parts[-4])):
+        return False
+    expected = paths.REPO_ROOT / "scripts" / "slurm" / path.name
+    try:
+        return (path.is_file() and not path.is_symlink() and path.stat().st_size == expected.stat().st_size
+                and path.read_bytes() == expected.read_bytes())
+    except OSError:
+        return False
+
+
 def require_runtime_idle(runtime):
     """Protect queued consumers too: file leases alone only protect running workers."""
     if not paths.on_cluster():
@@ -238,7 +260,7 @@ def require_runtime_idle(runtime):
             command = next(
                 (t.removeprefix("Command=") for t in tokens if t.startswith("Command=")), ""
             )
-            if Path(command).name in independent and "/DecisionLift/scripts/slurm/" in command:
+            if _independent_script(command, independent):
                 continue
             owners = {r for r in RUNTIMES if r in tokens or f"/decisionlift-work/{r}/" in detail}
             # Unknown DecisionLift consumers fail closed, including manually queued scripts
@@ -492,20 +514,19 @@ def main():
     require_cpu_staging()
     if args.apply and paths.on_cluster() and not os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Publish/release large working sets in a CPU allocation")
+    status = None
     for runtime in RUNTIMES if args.all else [args.runtime]:
         try:
             print(json.dumps(release(runtime, apply=args.apply)), flush=True)
-        except QueueCheckUnavailable as exc:
-            print(exc, flush=True)
-            return QUEUE_CHECK_UNAVAILABLE
         except PublicationLockUnavailable as exc:
             print(exc, flush=True)
-            return PUBLICATION_LOCK_UNAVAILABLE
-        except (WorkspaceBusy, TimeoutError) as exc:
-            # A GPU job still holds the workspace lease, or another stage/release holds
-            # the capacity lease: both clear by themselves, so the dispatcher retries.
+            status = status or PUBLICATION_LOCK_UNAVAILABLE
+        except (QueueCheckUnavailable, WorkspaceBusy, TimeoutError) as exc:
+            # Never release the busy runtime. Other runtimes still require
+            # their own lease, consumer check and durable publication.
             print(exc, flush=True)
-            return QUEUE_CHECK_UNAVAILABLE
+            status = status or QUEUE_CHECK_UNAVAILABLE
+    return status
 
 
 if __name__ == "__main__":

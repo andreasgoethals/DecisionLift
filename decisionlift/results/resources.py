@@ -127,7 +127,7 @@ def _prepare(root, dataset, entry, binding, *, loaded=None):
 def stage_inputs(suite, out, datasets=None):
     """Build one ordinary Hub dataset directory per input, without any results or credentials."""
     from decisionlift.core import registry
-    from decisionlift.core.utils.files import staging_directory
+    from decisionlift.core.utils.files import atomic_replace, staging_directory
     from decisionlift.results.hub_tables import frame_fingerprint
 
     requested = list(suite.datasets if datasets is None else datasets)
@@ -172,7 +172,7 @@ def stage_inputs(suite, out, datasets=None):
             slug = ref["repo"].split("/")[-1]
             artifacts._part(slug, "dataset directory")
             folder.rename(prepared / slug)
-        prepared.rename(out)
+        atomic_replace(prepared, out, fresh_directory=True)
     return len(requested)
 
 

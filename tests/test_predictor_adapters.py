@@ -1,6 +1,7 @@
 """Real data-boundary and orchestration checks; no checkpoint imports or ML fits."""
 
 import json
+import sys
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -204,7 +205,6 @@ def test_contexttab_large_column_batches_preserve_every_row_and_original_order(s
 
 def test_constructor_contracts_and_full_context(monkeypatch, tmp_path):
     from decisionlift.core.utils.serialization import file_sha256
-    from decisionlift.evaluations.common import predictors as models
 
     checkpoint = tmp_path / "weights.pt"
     checkpoint.write_bytes(b"fake checkpoint: never imported")
@@ -247,7 +247,8 @@ def test_constructor_contracts_and_full_context(monkeypatch, tmp_path):
         "sap_rpt_oss": SimpleNamespace(SAP_RPT_OSS_Classifier=Constructor),
         "tabstar.tabstarv1p1_model": SimpleNamespace(TabSTARv1p1Classifier=Constructor),
     }
-    monkeypatch.setattr(models.importlib, "import_module", modules.__getitem__)
+    for name, module in modules.items():
+        monkeypatch.setitem(sys.modules, name, module)
     encoder = FoldInput().fit(pd.DataFrame({"n": [1, 2], "c": ["a", "b"]}))
     _backend("tabpfn_3_5", "binary_classification", settings, encoder, 9000)
     assert calls[-1]["inference_config"] == {"TRANSFORM_TEXT": False}
@@ -301,7 +302,6 @@ def test_limix_rejects_context_retrieval_and_runtime_requires_pins(tmp_path):
 
 def test_limix_backend_uses_torch_device_and_training_only_adapter(monkeypatch, tmp_path):
     from decisionlift.core.utils.serialization import file_sha256
-    from decisionlift.evaluations.common import predictors as models
     from decisionlift.models.predictors.limix_preprocessing import TrainOnlyLimiX
 
     checkpoint = tmp_path / "weights.pt"
@@ -330,7 +330,8 @@ def test_limix_backend_uses_torch_device_and_training_only_adapter(monkeypatch, 
         "inference.predictor": SimpleNamespace(LimiXPredictor=Predictor),
         "torch": SimpleNamespace(device=lambda name: device),
     }
-    monkeypatch.setattr(models.importlib, "import_module", modules.__getitem__)
+    for name, module in modules.items():
+        monkeypatch.setitem(sys.modules, name, module)
     def pin(path):
         return {"path": str(path), "sha256": file_sha256(path)}
 

@@ -1,6 +1,6 @@
 // One mark per model. Keep the coordinate system fixed when selecting a model.
 function scatter(box,rows,key,yKey,chosen,peer,select){
-  const area=node(box,"scatter"),xName=key==="cost"?"GPU seconds / 1,000 requests":titleOf(key);
+  const area=node(box,"scatter"),xName=key==="cost"?(gpuTime?"GPU seconds / 1,000 requests":costName):titleOf(key);
   const pts=rows.filter(p=>finite(p.x)&&finite(p.y));
   if(!pts.length){html("p","No complete pairs for these two measures.",area,"note");return;}
   const width=Math.max(230,Math.floor(area.getBoundingClientRect().width)),small=width<430;
@@ -25,7 +25,7 @@ function scatter(box,rows,key,yKey,chosen,peer,select){
   el("line",{x1:left,x2:right,y1:bottom,y2:bottom,class:"axis"},svg);
   el("text",{x:left,y:15,class:"axis-label"},svg,titleOf(yKey)+(lower(yKey)?" ↓":" ↑"));
   el("text",{x:(left+right)/2,y:H-5,class:"axis-label","text-anchor":"middle"},svg,xName);
-  const frontier=key==="cost"&&yKey==="utility"&&hardware.length===1?efficientSet(pts):[];
+  const frontier=key==="cost"&&yKey==="utility"&&hardware.length===1&&hardware[0]?efficientSet(pts):[];
   if(frontier.length>1)el("path",{d:stairPath(frontier,x,y,right),class:"frontier",fill:"none"},svg);
   const tip=node(area,"tooltip");tip.hidden=true;
   const hover=(r,visible)=>{
@@ -82,7 +82,7 @@ function inspect(box,c,other,k,yKey){
     modelButton(id)(row);
     html("b",showVal(val(id,k),k),row);html("strong",showVal(val(id,yKey),yKey),row);
   }
-  const explain=helpOf(k)+" "+(k==="cost"&&hardware.length?hardware.join(", ").toUpperCase()+".":"");
+  const explain=helpOf(k)+" "+(k==="cost"&&gpuTime&&!mixedTime&&hardware.length?hardware.join(", ").toUpperCase()+".":"");
   const cols=node(body,"pairline muted");cols.prepend(node(null));html("span",titleOf(k),cols);html("span",titleOf(yKey),cols);
   body.prepend(cols);
   if(diff){

@@ -317,17 +317,16 @@ def dataset_properties_and_redundancy(*, roster=None):
         # Deployment has no downstream labels to stratify this covariate's folds.
         splitter = KFold(n_splits=5, shuffle=True, random_state=main["random_seed"])
         splits = [{"train": train, "test": test} for train, test in splitter.split(non_text)]
+        matrices, rows = {}, {}
+        task = dataset.metadata.task_type
         for provider in roster:
             block, source = load_decision_block(entry["id"], provider, "joint", main)
-            if block is None:
-                redundancy.append({"dataset_id": entry["id"], "provider": provider, "status": source})
-                continue
-            matrix = block_probabilities(block, dataset.metadata.task_type, len(dataset.frame))["all_text"]
-            frame = non_text.reset_index(drop=True)
-            result = group_b.decision_redundancy(frame, matrix, splits,
-                                                 task_type=dataset.metadata.task_type)
-            redundancy.append({"dataset_id": entry["id"], "provider": provider, "status": "computed",
-                               **result})
+            rows[provider] = {"dataset_id": entry["id"], "provider": provider,
+                              "status": source if block is None else "computed"}
+            if block is not None:
+                matrices[provider] = block_probabilities(block, task, len(dataset.frame))["all_text"]
+        scores = group_b.redundancy_panel(non_text.reset_index(drop=True), matrices, splits, task_type=task)
+        redundancy.extend(row | scores.get(provider, {}) for provider, row in rows.items())
         print(f"{entry['id']}: properties and redundancy computed", flush=True)
     properties = pd.DataFrame(properties)
     redundancy = pd.DataFrame(redundancy)
@@ -745,10 +744,6 @@ def main():
     build(args.study, cohort=args.cohort)
 
 
-if __name__ == "__main__":
-    main()
-
-
 def median_summary(frames) -> pd.DataFrame:
     """Per-arm summary plus the median-over-decision-models rows (notebooks)."""
     medians = frames.get("median_gains")
@@ -766,3 +761,7 @@ def median_summary(frames) -> pd.DataFrame:
         if gaps is None:
             extra["complete_panel"] = False  # No evidence for omitted datasets.
     return pd.concat([frames["summary"], extra], ignore_index=True)
+
+
+if __name__ == "__main__":
+    main()

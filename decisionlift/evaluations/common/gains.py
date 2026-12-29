@@ -1,7 +1,7 @@
 """Group B analyses ("When do decision features improve tabular prediction?").
 
-Pure functions over the compact fold tables of the per-experiment exports (`benchmark_export`);
-nothing here fits a predictor. Common protocol: datasets are the unit. Every comparison pairs
+Most analyses read only the exported fold tables. The label-free redundancy diagnostic
+additionally fits a ridge regression to decision probabilities. Every comparison pairs
 an arm with the same predictor's baseline (non-text columns only) on identical rows and folds;
 per dataset the five-fold mean gives the raw gain and its share of the baseline's headroom
 (`raw gain / (1 - baseline)`); across datasets the equal-weight mean has a percentile
@@ -900,6 +900,8 @@ def dataset_model_associations(gains: pd.DataFrame, dataset_diagnostics: pd.Data
     """
     from decisionlift.evaluations.common.moderator_statistics import (
         benjamini_hochberg,
+        cluster_spearman_draws,
+        permuted_spearman,
         spearman_rows,
     )
 
@@ -933,17 +935,12 @@ def dataset_model_associations(gains: pd.DataFrame, dataset_diagnostics: pd.Data
                 observed = float(rhos.mean())
                 draws = rng.integers(0, len(rhos), (n_boot, len(rhos)))
                 low, high, _ = _percentile_interval(rhos[draws].mean(axis=1)) if n_boot else (np.nan, np.nan, 0)
-                null = np.mean([spearman_rows(np.stack([x[rng.permutation(len(x))] for _ in range(n_permutations)]),
-                                              np.broadcast_to(y, (n_permutations, len(y))))
+                null = np.mean([permuted_spearman(x, y, rng, n_permutations)
                                 for x, y in within], axis=0) if n_permutations else np.array([])
                 p = (float((1 + np.sum(np.abs(null) >= abs(observed) - 1e-12)) / (1 + len(null)))
                      if len(null) else np.nan)
                 pooled = spearman_rows(pair[name].to_numpy(float), pair[outcome].to_numpy(float))[0]
-                samples = []
-                for _ in range(n_boot):
-                    chosen = [blocks[j] for j in rng.integers(0, len(blocks), len(blocks))]
-                    samples.append(spearman_rows(np.concatenate([x for x, _ in chosen]),
-                                                 np.concatenate([y for _, y in chosen]))[0])
+                samples = cluster_spearman_draws(blocks, rng, n_boot)
                 pooled_low, pooled_high, _ = _percentile_interval(samples)
                 row.update(mean_within_rho=observed, within_ci_low=low, within_ci_high=high, p_value=p,
                            pooled_rho=float(pooled), pooled_ci_low=pooled_low, pooled_ci_high=pooled_high,
@@ -1157,36 +1154,62 @@ def decision_redundancy(non_text: pd.DataFrame, decision: np.ndarray, splits, *,
     classification, the share of rows whose predicted top class equals the decision's.
     The target column is never read.
     """
+    return redundancy_panel(non_text, {"single": decision}, splits, task_type=task_type, alpha=alpha)["single"]
+
+
+def redundancy_panel(non_text, decisions, splits, *, task_type, alpha=1.0):
+    """Reuse preprocessing only for models with exactly the same available rows.
+
+    The encoder sees one training fold at a time. Each model retains its own
+    ridge fit and predictions, including its original rows and missing values.
+    """
+    from sklearn.linear_model import Ridge
+
+    groups = {}
+    for name, matrix in decisions.items():
+        matrix = np.asarray(matrix, float)
+        if matrix.ndim != 2 or len(matrix) != len(non_text):
+            raise ValueError("Expected one decision vector per row")
+        mask = np.packbits(np.isfinite(matrix).all(axis=1)).tobytes()
+        groups.setdefault(mask, {})[name] = matrix
+    splits = [(np.asarray(f["train"], dtype=np.intp), np.asarray(f["test"], dtype=np.intp)) for f in splits]
+    results = {}
+    for group in groups.values():
+        available = np.isfinite(next(iter(group.values()))).all(axis=1)
+        predictions = {name: np.full_like(matrix, np.nan) for name, matrix in group.items()}
+        for train, test in splits:
+            train, test = train[available[train]], test[available[test]]
+            if len(train) < 10 or not len(test):
+                continue
+            x_train, x_test = _redundancy_features(non_text, train, test)
+            for name, matrix in group.items():
+                model = Ridge(alpha=alpha).fit(x_train, matrix[train])
+                predictions[name][test] = np.asarray(model.predict(x_test)).reshape(len(test), -1)
+        for name, matrix in group.items():
+            results[name] = _redundancy_score(matrix, predictions[name], available, task_type)
+    return {name: results[name] for name in decisions}
+
+
+def _redundancy_features(non_text, train, test):
     from sklearn.compose import ColumnTransformer
     from sklearn.impute import SimpleImputer
-    from sklearn.linear_model import Ridge
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
     from decisionlift.evaluations.common.predictors import FoldInput
 
-    decision = np.asarray(decision, float)
-    available = np.isfinite(decision).all(axis=1)
-    predicted = np.full(decision.shape, np.nan)
-    for fold in splits:
-        train = np.asarray([i for i in fold["train"] if available[i]])
-        test = np.asarray([i for i in fold["test"] if available[i]])
-        if len(train) < 10 or not len(test):
-            continue
-        encoder = FoldInput().fit(non_text.iloc[train])
-        x_train = encoder.transform(non_text.iloc[train], strings=True)
-        x_test = encoder.transform(non_text.iloc[test], strings=True)
-        numeric = encoder.numeric_ or ([] if encoder.categorical_ else
-                                       ["__constant_no_non_text_features__"])
-        model = make_pipeline(
-            ColumnTransformer([
-                ("numeric", make_pipeline(SimpleImputer(keep_empty_features=True), StandardScaler()),
-                 numeric),
-                ("categorical", OneHotEncoder(handle_unknown="ignore"), encoder.categorical_),
-            ]),
-            Ridge(alpha=alpha),
-        ).fit(x_train, decision[train])
-        predicted[test] = np.asarray(model.predict(x_test)).reshape(len(test), -1)
+    frame = non_text.iloc[train]
+    encoder = FoldInput().fit(frame)
+    numeric = encoder.numeric_ or ([] if encoder.categorical_ else ["__constant_no_non_text_features__"])
+    preprocess = ColumnTransformer([
+        ("numeric", make_pipeline(SimpleImputer(keep_empty_features=True), StandardScaler()), numeric),
+        ("categorical", OneHotEncoder(handle_unknown="ignore"), encoder.categorical_),
+    ])
+    x_train = preprocess.fit_transform(encoder.transform(frame, strings=True))
+    return x_train, preprocess.transform(encoder.transform(non_text.iloc[test], strings=True))
+
+
+def _redundancy_score(decision, predicted, available, task_type):
     rows = available & np.isfinite(predicted).all(axis=1)
     if rows.sum() < 10:
         return {"rows": int(rows.sum()), "r2": np.nan, "top_agreement": np.nan}

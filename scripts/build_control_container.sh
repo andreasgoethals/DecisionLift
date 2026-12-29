@@ -4,6 +4,10 @@ set -euo pipefail
 [[ -n "${SLURM_JOB_ID:-}" ]] || { echo 'Use a CPU Slurm build allocation.' >&2; exit 2; }
 source "${DECISIONLIFT_EXECUTION_ROOT:-${VSC_DATA:?}/DecisionLift}/scripts/slurm/_execution_checkout.sh"
 export DECISIONLIFT_STAGING_ROOT="${DECISIONLIFT_DURABLE_ROOT:?Select the allocated durable PROJECT root}"
+# Bootstrap builds have no control image yet. Route their caches before invoking Python.
+if ! declare -F decisionlift_route_caches >/dev/null; then
+    source scripts/slurm/_runtime_cache.sh
+fi
 control_parent="$DECISIONLIFT_DURABLE_ROOT/DecisionLift/containers"
 if [[ -n "${DECISIONLIFT_BUILD_PYTHON:-}" ]]; then
     control_python="$DECISIONLIFT_BUILD_PYTHON"
@@ -34,9 +38,9 @@ cleanup_build_scratch() {
     [[ -d "$work" && ! -L "$work" && "$work" == "$VSC_SCRATCH_GPFS1/decisionlift-control-build-"?????? ]] || return 0
     rm -rf --one-file-system -- "$work" || echo "Could not remove scratch at $work" >&2
 }
-trap cleanup_build_scratch EXIT
+trap 'build_rc=$?; cleanup_build_scratch; decisionlift_cleanup_runtime_cache "$build_rc"' EXIT
 export APPTAINER_TMPDIR="$control_work/apptainer-tmp" APPTAINER_CACHEDIR="$control_work/apptainer-cache"
-export PIP_CACHE_DIR="$control_work/pip-cache" CONDA_PKGS_DIRS="$control_work/conda-packages"
+export CONDA_PKGS_DIRS="$control_work/conda-packages"
 mkdir -p "$APPTAINER_TMPDIR" "$APPTAINER_CACHEDIR"
 control_wrapper="$(dirname "$(dirname "$(readlink -f "$(command -v conda-containerize)")")")"
 control_config="${CW_GLOBAL_YAML:-$control_wrapper/default_config}"

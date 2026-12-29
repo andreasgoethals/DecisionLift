@@ -29,7 +29,8 @@ from decisionlift.features.stores.inputs import (
 from tests.test_prepared_inputs import preparation as preparation
 
 
-def test_full_archive_audit_measures_drift_without_publishing_a2(preparation, tmp_path, monkeypatch):
+@pytest.mark.parametrize("usage", [None, {"input_tokens": 10}])
+def test_full_archive_audit_measures_drift_without_publishing_a2(preparation, tmp_path, monkeypatch, usage):
     dataset, questions = preparation
     ds = dataset.metadata.dataset_id
     saved = prepare_dataset_inputs(dataset, questions, variant="accepted")
@@ -49,7 +50,7 @@ def test_full_archive_audit_measures_drift_without_publishing_a2(preparation, tm
                     api_mapping_version="strands-self-hosted-v1", request_configuration=dict(batch_size=1))
     def evaluate(request):
         return dict(provider="strands", model="fixture", version="pinned", settings_sha256=digest(settings),
-                    usage={"input_tokens": 10}, answers={QUESTION_ID: {"type": "noul", "noul": .7}})
+                    usage=usage, answers={QUESTION_ID: {"type": "noul", "noul": .7}})
     client = SimpleNamespace(provider="strands", settings=settings, counter=None, evaluate=evaluate)
     with pytest.raises(ValueError, match="requires a native Strands diagnostic"):
         robustness.run(ds, "strands", pilot=False, acceptance=None, client=client, archive_audit=True)
@@ -63,6 +64,72 @@ def test_full_archive_audit_measures_drift_without_publishing_a2(preparation, tm
     assert data["design"]["pilot"] and data["design"]["purpose"] == "strands_full_sample_archive_audit"
     assert receipt.is_relative_to(tmp_path / "A0" / "manifests" / "robustness_archive_audit")
     assert not (tmp_path / "A2").exists()
+
+
+def test_presenter_replay_separates_the_stores_and_preserves_the_original(preparation, monkeypatch, tmp_path):
+    from decisionlift.core import registry
+    from decisionlift.core.utils.serialization import file_sha256
+
+    dataset, questions = preparation
+    ds = dataset.metadata.dataset_id
+    bank = Path(prepare_dataset_inputs(dataset, questions, variant="accepted")["path"])
+    sentence = questions["datasets"][ds]["variants"]["accepted"]["question"]["text"]
+    wording = dict(original=sentence, paraphrase_1="First?", paraphrase_2="Second?", paraphrase_3="Third?")
+    monkeypatch.setattr(robustness, "catalogue", lambda: {ds: wording})
+    monkeypatch.setattr(robustness.paths, "dataset_question_path", lambda name: bank)
+    monkeypatch.setattr(robustness.paths, "manifests_dir", lambda phase: tmp_path / phase / "manifests")
+    monkeypatch.setattr(robustness.paths, "results_dir", lambda *p, phase: tmp_path.joinpath(phase, "results", *p))
+
+    provider = "strands"
+    model = SimpleNamespace(access="open_weight", model="fixture", revision="pinned", presents_fields=False,
+                            resources=SimpleNamespace(max_batch=1))
+    settings = dict(provider=provider, model=model.model, version=model.revision,
+                    api_mapping_version="strands-self-hosted-v1", request_configuration=dict(batch_size=1))
+    presenters = {}
+    discover = registry.discover
+    monkeypatch.setattr(registry, "discover",
+                        lambda kind: presenters if kind == "field_presenters" else discover(kind))
+    monkeypatch.setattr(field_presentation, "_model", lambda name: model)
+
+    def witness(payload, sort):
+        return digest(json.dumps(payload, sort_keys=sort))
+
+    def reply(*args):
+        return dict(provider=provider, model=model.model, version=model.revision,
+                    settings_sha256=digest(settings), usage={"input_tokens": 10},
+                    answers={QUESTION_ID: {"type": "noul", "noul": .7}})
+
+    monkeypatch.setattr(robustness, "model_input", lambda _, p: witness(p, True))
+
+    class Presenter:
+        model = "fixture"
+        revision = "pinned"
+
+        def present_fields(self, client, payload):
+            signature = witness(payload, False)
+            return field_presentation.Presentation(signature, 10, reply)
+
+    torch = SimpleNamespace(inference_mode=nullcontext, cuda=SimpleNamespace(synchronize=lambda: None))
+    client = SimpleNamespace(provider=provider, settings=settings, torch=torch, evaluate=reply,
+                             counter=SimpleNamespace(provider=provider, limit=120))
+
+    def pilot():
+        path = robustness.run(ds, provider, pilot=True, acceptance=None, client=client)
+        report = json.loads(path.read_bytes())
+        db_file = tmp_path / "A0" / "results" / "robustness" / ds / provider / (path.stem + ".sqlite3")
+        with closing(sqlite3.connect(db_file.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            originals = dict(db.execute("SELECT input_no,data FROM results WHERE variant='original'"))
+        return path, report, originals
+
+    first, before, previous = pilot()
+    presenters[provider] = Presenter()
+    second, after, current = pilot()
+    assert first != second and previous == current and current
+    assert "field_presenter_sha256" not in before["design"]
+    assert after["design"]["field_presenter_sha256"] == file_sha256(Path(__file__))
+    for report, status in [(before, "canonicalized_by_runtime"), (after, "measured")]:
+        (order,) = (r for r in report["counts"] if r["variant"] == "field_order")
+        assert order["count"] > 0 and order["status"] == status
 
 
 def test_hosted_replay_keeps_its_pinned_design(monkeypatch):

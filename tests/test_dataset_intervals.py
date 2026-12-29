@@ -14,6 +14,14 @@ def _expanded(values, counts):
     return np.repeat(np.asarray(values), counts)
 
 
+def test_first_edition_joint_and_first_field_share_the_seed_stream():
+    def draws(field):
+        return next(di.count_draws(37, resamples=8, seed=di.field_seed(0, field)))
+
+    np.testing.assert_array_equal(draws(None), draws(0))
+    assert not np.array_equal(draws(0), draws(1))
+
+
 def test_count_draws_are_the_indices_of_bootstrap_interval():
     values = np.random.default_rng(3).normal(size=37)
     draws = np.concatenate([c @ values / len(values) for c in di.count_draws(37, resamples=103, seed=0, chunk=10)])

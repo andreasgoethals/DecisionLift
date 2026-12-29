@@ -169,8 +169,10 @@ def run(*, execute=False, recover=False, reviewed_by=None, providers=None):
 
         if encoder_config(encoder)["enabled"] is not True:
             raise ValueError("Enable the reviewed encoder configuration first")
-    settings = load_yaml("0/scheduling")
-    settings["test_pool_limits"] = {**settings["test_pool_limits"], **dict.fromkeys(selected, settings.get("feature_jobs_per_provider", 2))}
+    # Resolve at dispatch time so the standalone admission tool can import this planner.
+    from decisionlift.platform.vsc.feature_admission import campaign_settings, retry_workspace_wait
+
+    settings = campaign_settings(load_yaml("0/scheduling"), selected)
     identity = digest(
         dict(frozen=frozen, runtime_pins=runtime_pins(), steps=steps, settings=settings)
     )
@@ -288,7 +290,7 @@ def run(*, execute=False, recover=False, reviewed_by=None, providers=None):
         save()
 
     report["summary"] = advance(
-        steps, settings=settings, state=scheduler_state, submit=submit, save=save
+        steps, settings=settings, state=scheduler_state, submit=submit, save=save, retry=retry_workspace_wait
     )
     report["status"] = (
         (

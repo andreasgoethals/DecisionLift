@@ -12,6 +12,10 @@ from pathlib import Path
 
 import pytest
 
+# Never import a user's configured adapters during test collection. Individual
+# registry tests install the temporary plug-ins they exercise.
+os.environ.pop("DECISIONLIFT_PLUGINS", None)
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 # The opt-in candidate catalogue is local-only. Avoid even importing its
@@ -66,6 +70,7 @@ def _isolate_routing_environment(tmp_path, monkeypatch):
         "DECISIONLIFT_DECISION_COHORT",
         "DECISIONLIFT_B0_WORKERS",
         "DECISIONLIFT_EXECUTION_ROOT",
+        "DECISIONLIFT_FEATURE_STORE",
         "DECISIONLIFT_STAGING_ROOT",
         # Failure simulations retain blocked artifacts. Keep them inside each test.
         "DECISIONLIFT_RELEASE_STAGING",

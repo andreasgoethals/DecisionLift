@@ -970,6 +970,8 @@ def stage(runtime, *, datasets=None):
     if selected() != BLACKWELL:
         raise ValueError("B200 staging requires DECISIONLIFT_RUNTIME_PROFILE=blackwell-cu130")
 
+    if runtime == "e5_tar":
+        raise ValueError("TAR uses PROJECT fold bundles. Run scripts/slurm/prepare_tar.slurm directly.")
     durable, work = roots(runtime)
     require_cpu_staging()
     if datasets is not None:

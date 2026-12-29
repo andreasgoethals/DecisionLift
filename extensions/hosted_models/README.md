@@ -16,7 +16,7 @@ The new plug-in uses the standard `HostedDecisionModel` interface and joins the 
 
 Open a client only after readiness checks. Call `client.authorize()` explicitly after those checks. Use `MODEL.body_limit(max_request_bytes)` with a documented limit to test the exact wire body, including a named deployment. For Sqwish, supply a persisted `dispatch_scope` to `open_client`. Keep it for recovery of the same dispatch and change it for every intentional replay. An idempotency key cannot settle an ambiguous charge. Stop and reconcile it with the provider.
 
-Sage, Gemini and HeyGen keep the parsed original in `provider_response` alongside the billing fields. Contradictory counts leave the charge reserved and halt extraction. A missing model ID prevents verification. The v1 fixtures cover every wire format. Version the mapping before changing a request body.
+Sage, Gemini and HeyGen keep the parsed original in `provider_response` alongside the billing fields. Contradictory counts leave the charge reserved and halt extraction. When the provider confirms the exact input count and price, a billing review can explicitly set `release_saved_answer: true` and `retry_if_response_missing: false`. This authorises a local recheck of the original answer, with the usage conflict recorded in the ledger. It neither resends the request nor waives the model, version or probability checks. A missing model ID prevents verification. The v1 fixtures cover every wire format. Version the mapping before changing a request body.
 
 Luna uses [Decisions](https://developers.openai.com/api/docs/guides/decisions) with explicit caching and no breakpoints. DecisionLift already deduplicates identical inputs. The `v2-uncached` mapping avoids cache writes and their separate tariff. Check that the reply reports zero cached tokens and zero cache writes. Price Decisions at its input rate with no output fee. Record the dated service release and the observed model separately. An API release date alone says nothing about the exact weights behind an alias.
 
@@ -32,7 +32,8 @@ Google [excludes HTTP errors from billing](https://aistudio.google.com/docs/bill
 |---|---|---|---|
 | [TypeSafe](https://docs.typesafe.ai/api) | `jev_116` | `jev-1.16.0` | `TYPESAFE_API_KEY` |
 | [OpenAI](https://developers.openai.com/api/reference/resources/decisions/methods/create) | `luna` | `gpt-6-luna` | `OPENAI_API_KEY` |
-| [Google](https://ai.google.dev/gemini-api/docs/decisions) | `gemini_decision_2` | `gemini-decision-2` | `GEMINI_API_KEY` |
+| [Google](https://aistudio.google.com/docs/models/gemini-decision-1) | `gemini_decision_1` | `gemini-decision-1` | `GEMINI_API_KEY` |
+| [Google](https://aistudio.google.com/docs/models/gemini-decision-2) | `gemini_decision_2` | `gemini-decision-2` | `GEMINI_API_KEY` |
 | [Inception](https://docs.inceptionlabs.ai/api-reference/decisions/create-a-decision) | `mercury_decide` | `mercury-decide` | `INCEPTION_API_KEY` |
 | [Celeris](https://docs.celeris.ai/decisions) | `celeris_11` | `celeris-1.1-decision` | `CELERIS_API_KEY` |
 | [SubQ](https://docs.subq.ai/endpoints/decisions-api) | `subq_snap` | `subq-snap-1.3` | `SUBQ_API_KEY` |
@@ -52,6 +53,8 @@ Google [excludes HTTP errors from billing](https://aistudio.google.com/docs/bill
 | [HeyGen](https://developers.heygen.com/docs/models/heygen-decision) | `heygen_decision_1` | `heygen-decision-1` | `HEYGEN_API_KEY` |
 
 Liquid's existing [d1.2-ultra adapter](../../decisionlift/models/decision/liquid_ultra.py) uses a separate catalogue check. Jev 1.16 likewise stays separate from the benchmark's Jev 1.14 route.
+
+Jev 1.16 returned two-decimal probabilities and a score of 5.53 for a distribution whose displayed mean was 5.54. The adapter records this observation. It uses the shared rounding check only when the values lie on that decimal grid and could come from a single underlying distribution. The original reply is retained. The downstream direction always comes from the probability vector.
 
 - For Alibaba, supply the Frankfurt workspace label as `resource`. Microsoft requires a resource label and `deployment`. The latter selects the deployment while the reply identifies its underlying model.
 - Sciforium expects `/deployments/serverless/Sciforium/Solon-1.0` and reports `Sciforium/Solon-1.0`. Keep the deployment path in the cache identity and confirm publication rights before releasing named scores.

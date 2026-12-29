@@ -39,7 +39,7 @@ function costScores(measure,usd=false,price=0){
   if(!D.cost_metric||hardware.length!==1||!hardware[0])return rows;
   if(usd&&(!gpuTime||hardware[0]!=="B200"))return rows;
   for(const id of baseOrder){
-    const c=D.cost.find(t=>t.component===id&&t.kind==="decision"&&t.hardware?.toUpperCase()===hardware[0]);
+    const c=D.cost.find(t=>t.component===id&&t.kind==="decision"&&t.hardware?.trim().toUpperCase()===hardware[0]);
     const raw=c?.[D.cost_metric],y=val(id,measure);
     if(!finite(raw)||raw<=0||!finite(y))continue;
     rows.push({id,x:usd?raw*price/3600:raw,y,raw});

@@ -318,7 +318,7 @@ AGREEMENT_CMAP = "Blues"
 DISTANCE_CMAP = "YlOrRd"
 
 
-# Critical-difference diagrams (decisionlift/reporting/critical_difference.py): mean-rank axis, the
+# Critical-difference diagrams (study/notebook_views/critical_difference.py): mean-rank axis, the
 # descriptive Nemenyi CD bar, and the confirmatory Holm-adjusted Wilcoxon annotations.
 CD_INK = MEDIAN_COLOR  # Axis, learner leader lines and labels.
 CD_BAR_COLOR = "#59636F"  # Nemenyi critical difference (descriptive).

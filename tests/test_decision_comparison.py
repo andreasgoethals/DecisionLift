@@ -482,3 +482,13 @@ def test_a1_selection_rejects_an_older_extraction_of_the_declared_model(monkeypa
     monkeypatch.setattr(portable, "notebook_inventory", lambda _: inventory)
     load = zero_shot.inventory_loader({}, selectors=options["feature_selectors"])
     assert load(dataset, provider) == (None, "artifact_not_found")
+
+    # A missing recipe on one dataset also disqualifies this model from consensus
+    # on the other datasets, even though its representation is present on all of them.
+    fresh = inventory.assign(version=current["version"], dataset_id="fresh")
+    monkeypatch.setattr(comparison, "analysis_entries", lambda *_: [{"id": dataset}, {"id": "fresh"}])
+    monkeypatch.setattr(comparison, "load_catalog", lambda _: {})
+    monkeypatch.setattr(comparison, "notebook_inventory", lambda name: fresh if name == "fresh" else inventory)
+    options["complete_providers_only"] = True
+    compared = comparison.compare_saved_features({**cfg, "comparison": options}, progress=None)
+    assert compared.table("inventory").status.tolist() == ["not_created", "provider_incomplete"]

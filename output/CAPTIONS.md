@@ -313,7 +313,7 @@ Change after adding joint and per-field decision probabilities to the same tabul
 
 **02_leaderboard** — `leaderboard`
 
-B1 dots show the share of the remaining gap closed by adding decision features. Predictors are averaged within datasets and datasets receive equal weight. Lines give 95% dataset bootstrap intervals. B3 reports the additional raw gain over the same predictor with fine-tuned E5-small. The two columns average AUC and R² changes separately over all tasks in each family, including near-perfect baselines. Red values indicate a loss. A dash marks an unavailable comparison. Bars show measured extraction cost on B200, excluding predictor training.
+B1 dots show the share of the remaining gap closed by adding decision features. Predictors are averaged within datasets and datasets receive equal weight. Lines give 95% dataset bootstrap intervals. B3 reports the additional raw gain over the same predictor with fine-tuned E5-small. The two columns average AUC and R² changes separately over all tasks in each family, including near-perfect baselines. Red values indicate a loss. A dash marks an unavailable comparison. Bars show measured extraction cost on B200, excluding predictor training. The largest loss is retained. On Video Games Sales, adding Intern 4B to Linear/logistic changes the score from 0.045 to -14.920.
 
 **03_extraction_frontier** — `extraction_frontier`
 
@@ -321,7 +321,7 @@ Share of the gap to a perfect score closed over structured inputs (B1) versus al
 
 **04_predictor_matrix** — `predictor_matrix`
 
-Each cell averages the gain from adding decision features to the indicated predictor over its own eligible datasets. Green denotes a gain and brown a loss. Each column can include a different set of tasks, so a row average need not equal the leaderboard score.
+Each cell averages the gain from adding decision features to the indicated predictor over its own eligible datasets. Green denotes a gain and brown a loss. Each column can include a different set of tasks, so a row average need not equal the leaderboard score. The largest loss is retained. On Video Games Sales, adding Intern 4B to Linear/logistic changes the score from 0.045 to -14.920.
 
 **05_answers_beyond_embeddings** — `answers_beyond_embeddings`
 
@@ -329,15 +329,15 @@ How much do decision probabilities add when the predictor already has text? Each
 
 **06_behaviour_profile** — `behaviour_profile`
 
-Each coloured point is the mean over the complete set of eligible datasets for that model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Binary ROC AUC (A1), Multiclass macro OvR AUC (A1), Regression rank correlation (A1).
+Points show means over all eligible datasets for each model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Binary ROC AUC (A1), Multiclass macro OvR AUC (A1), Regression rank correlation (A1).
 
 **07_behaviour_profile_2** — `behaviour_profile_2`
 
-Each coloured point is the mean over the complete set of eligible datasets for that model and measure. Lines show 95% bootstrap intervals from resampling datasets. Counts show incomplete coverage. These cells have no mean. Panels from left to right report Expected calibration error (A1), Meaning-following rate (single and joint requests).
+Points show means over all eligible datasets for each model and measure. Lines show 95% bootstrap intervals from resampling datasets. Counts show incomplete coverage. These cells have no mean. Panels from left to right report Expected calibration error (A1), Meaning-following rate (single and joint requests).
 
 **08_behaviour_profile_3** — `behaviour_profile_3`
 
-Each coloured point is the mean over the complete set of eligible datasets for that model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Wording excess change over replay (A2), Field order excess change over replay (A2), Option order excess change over replay (A2).
+Points show means over all eligible datasets for each model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Wording excess change over replay (A2), Field order excess change over replay (A2), Option order excess change over replay (A2).
 
 **09_within_task_links** — `within_task_links`
 

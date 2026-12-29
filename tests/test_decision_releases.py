@@ -83,3 +83,36 @@ def test_an_extension_cannot_redefine_its_parent_or_add_unregistered_work(change
     main["decision_extensions"]["later"] = change
     with pytest.raises(ValueError):
         design.decision_scopes(main)
+
+
+def test_opt_in_release_verifies_pins_and_preserves_every_original_cohort(monkeypatch):
+    from decisionlift.core import registry
+    from decisionlift.core.utils import paths
+    from decisionlift.evaluations.A import comparison_report
+    from decisionlift.evaluations.common import acceptance, qualification
+
+    def identities():
+        return {name: (design.cohort_record(name), acceptance.decision_input_identity(design.decision_providers(name)),
+                       comparison_report.analysis_identity(comparison_report.report_config(name)))
+                for name in ("open_weight", "with_jev", "all")}
+
+    original = identities()
+    assert "starlord" not in design.decision_scopes()
+    with monkeypatch.context() as environment:
+        environment.setenv("DECISIONLIFT_PLUGINS", str(paths.REPO_ROOT / "extensions/decision_models"))
+        registry.refresh()
+        try:
+            assert identities() == original
+            assert design.decision_providers("starlord_added") == ("starlord_27b",)
+            assert design.decision_providers("starlord") == (*design.decision_providers("open_weight"), "starlord_27b")
+            main = load_yaml("B1")
+            recipe = qualification.decision_selector(main, "starlord_27b")
+            cfg = comparison_report.report_config("starlord")["comparison"]
+            assert cfg["feature_selectors"]["starlord_27b"] == recipe
+            assert len(cfg["artifacts"]) == 18
+            for dataset, pins in cfg["artifacts"].items():
+                assert set(pins["starlord_27b"]) == {"per_column", "joint"}
+                assert pins["starlord_27b"] == qualification.decision_artifact_pins(main, dataset, "starlord_27b")
+        finally:
+            registry.refresh()
+    assert "starlord" not in design.decision_scopes()

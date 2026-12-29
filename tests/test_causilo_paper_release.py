@@ -1,5 +1,6 @@
 """Paper membership, the independent predictor contract and verified score coverage."""
 
+import sys
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -52,8 +53,7 @@ def test_causilo_loads_only_the_verified_pair_with_all_context_rows(task, suffix
     monkeypatch.setattr(checkpoint_paths, "checkpoint_path", lambda name: path.parent / name)
     from decisionlift.models.predictors import backends
     monkeypatch.setattr(backends, "checkpoint_path", checkpoint_paths.checkpoint_path)
-    monkeypatch.setattr(causilo_1_5.importlib, "import_module",
-                        lambda _: SimpleNamespace(**{"Causilo" + suffix: lambda **kw: kw}))
+    monkeypatch.setitem(sys.modules, "causilo", SimpleNamespace(**{"Causilo" + suffix: lambda **kw: kw}))
     args = causilo_1_5.build(task, settings, None, 100_001)
     assert args == {"checkpoint_path": str(path.parent / "model.safetensors"), "model_version": "1.5",
                     "mode": "default", "device": "cuda", "random_state": settings["seed"], "max_context": None}

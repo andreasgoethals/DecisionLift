@@ -85,12 +85,14 @@ def _resolved_state(before, approval):
         jobs, policy = approval["jobs"], approval["policy"]
         count, tokens = approval.get("billed_requests"), approval.get("input_tokens")
         provider = json.loads(before["request_json"])["settings"]["provider"]
+        # Only the last attempt has a reservation. The retry counter also
+        # includes documented unbilled rejections. Never bill those as calls.
         if (before["status"] not in {"sending", "ambiguous"} or before["raw_response_json"]
-                or before["attempts"] != 1 or before["reserved_usd"] <= 0
+                or before["attempts"] < 1 or before["reserved_usd"] <= 0
                 or approval.get("retry_if_response_missing") is not True
                 or jobs.get(before["request_key"]) != digest(before)
                 or provider != approval.get("provider") or before["policy_sha256"] != digest(policy)):
-            raise ValueError("Only matching, unanswered single attempts may share a reviewed total")
+            raise ValueError("Only matching, unanswered reservations may share a reviewed total")
         if (type(count) is not int or not 1 <= count <= len(jobs)
                 or type(tokens) is not int or not count <= tokens <= count * policy["token_bound"]):
             raise ValueError("Provider totals exceed the reviewed group bounds")
@@ -124,6 +126,27 @@ def _resolved_state(before, approval):
             owner_session=None,
             error_type=None,
         )
+        if "release_saved_answer" in approval:
+            if (approval["release_saved_answer"] is not True or before["status"] != "ambiguous_usage"
+                    or not before.get("raw_response_json") or tokens is None or retry):
+                raise ValueError("Releasing a held answer requires its confirmed usage and no retry")
+            projection = json.loads(before["raw_response_json"])
+            fields = {"provider_response", "model", "usage"}
+            if (not isinstance(projection, dict)
+                    or set(projection) not in (fields, fields | {"version"})
+                    or ("version" in projection and (
+                        not isinstance(projection["version"], str) or not projection["version"].strip()
+                    ))
+                    or not isinstance(projection.get("provider_response"), dict)
+                    or projection["usage"] is not None):
+                raise ValueError("Only an unchanged, held provider envelope can be reviewed")
+            # Preserve the native reply and all billing fields. Only the local envelope
+            # carries a receipt. The original envelope also remains in the audit trail.
+            projection["decisionlift_usage_review"] = {
+                "approval_sha256": digest(approval), "request_key": before["request_key"],
+                "envelope_sha256": digest(projection),
+            }
+            after["raw_response_json"] = canonical_json(projection)
     elif action == "retry_resolved_without_response":
         if (
             before["status"] != "resolved_no_response"
@@ -154,7 +177,10 @@ def resolve(path, review, *, apply=False, writers_stopped=False):
                 raise ValueError("Recovery approval belongs to a different dataset")
             if approval.get("action") == "reconcile_group":
                 return _resolve_group(db, approval, recovery_id, apply)
-            return _resolve_one(db, approval, recovery_id, apply)
+            campaign = path.parent.name in {"stores", "replays"} and re.fullmatch(
+                "[0-9a-f]{64}", path.parent.parent.name
+            )
+            return _resolve_one(db, approval, recovery_id, apply, campaign=bool(campaign))
 
 
 def _resolve_group(db, approval, recovery_id, apply):
@@ -187,7 +213,7 @@ def _resolve_group(db, approval, recovery_id, apply):
                 input_tokens=approval["input_tokens"], inference_performed=False)
 
 
-def _resolve_one(db, approval, recovery_id, apply):
+def _resolve_one(db, approval, recovery_id, apply, *, campaign=False):
     if db.execute(
         "SELECT 1 FROM sqlite_master WHERE name='extraction_recoveries'"
     ).fetchone():
@@ -209,7 +235,18 @@ def _resolve_one(db, approval, recovery_id, apply):
         raise ValueError("Recovery job request identity differs")
     if digest(before) != approval.get("expected_job_sha256"):
         raise ValueError("Job state changed; inspect and review again")
+    if "release_saved_answer" in approval and (not campaign or approval["action"] != "reconcile_billing"):
+        raise ValueError("Held answers require a hosted campaign billing review")
     after = _resolved_state(before, approval)
+    if campaign and approval["action"] == "reconcile_billing" and approval.get("input_tokens") is not None:
+        from .hosted_usage import check_token_charge
+
+        row = db.execute("SELECT settings_json FROM extraction_policy WHERE id=1").fetchone()
+        if not row or digest(policy := json.loads(row[0])) != before.get("policy_sha256"):
+            raise ValueError("Restore the admission policy for this hosted request")
+        check_token_charge(approval["input_tokens"], policy["price"], approval["charged_usd"])
+        if approval.get("release_saved_answer") and approval["input_tokens"] > policy["token_bound"]:
+            raise ValueError("Held answer exceeds the approved input token bound")
     if apply:
         record = {
             "before": before,
@@ -238,6 +275,8 @@ def _resolve_one(db, approval, recovery_id, apply):
             "error_type",
             "owner_session",
         )
+        if approval.get("release_saved_answer"):
+            columns += ("raw_response_json",)
         db.execute(
             "UPDATE extraction_jobs SET "
             + ",".join(f"{c}=?" for c in columns)

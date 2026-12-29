@@ -10,6 +10,7 @@ can report both the successful cost and the total spent. Run on a VSC login node
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shlex
@@ -34,6 +35,7 @@ STAGES = (
     ("decisionlift-benchmark", "benchmark"),
     ("decisionlift-dispatch-", "infrastructure"),
     ("decisionlift-scores-", "result_export"),
+    ("decisionlift-seal", "result_export"),
     ("decisionlift-paired", "result_export"),
     ("decisionlift-export-", "result_export"),
     ("decisionlift-coverage-", "result_export"),
@@ -65,7 +67,7 @@ STAGE_STUDY = {
     "label_free_studies": "Group A", "result_export": "Result exports", "other": "Other",
 }
 TERMINAL = {"COMPLETED", "FAILED", "CANCELLED", "TIMEOUT", "NODE_FAIL", "OUT_OF_MEMORY",
-            "PREEMPTED", "BOOT_FAIL", "DEADLINE"}
+            "PREEMPTED", "BOOT_FAIL", "DEADLINE", "REQUEUED"}
 
 
 def stage_of(name: str) -> str | None:
@@ -99,26 +101,95 @@ def _feature_job(submit_line: str) -> tuple[str | None, str | None]:
         tokens = shlex.split(submit_line or "")
     except ValueError:
         return None, None
+    # The grouped GPU launcher runs several datasets under one allocation.
+    # Preserve the model total and never assign all of its time to one dataset.
+    if _panel_group(tokens, "gpu"):
+        return tokens[-5], None
+    if _signed_feature_worker(tokens):
+        dataset, review = tokens[-4:-2]
+        model = review.rsplit("/", 2)[-2]
+        if review.endswith(f"/{dataset}.json") and re.fullmatch(r"[a-z0-9_]+", model):
+            return model, dataset
+        if review.endswith("/pilot-review.json") and "--job-name=DL-p29-ele-seed" in tokens:
+            return "elephant_1", dataset
+        return None, dataset
     for i, token in enumerate(tokens):
-        if (token.endswith("/run.sh") and i + 6 < len(tokens) and tokens[i + 4] == "features"
-                and tokens[i + 6].endswith("/review.json")):
-            model = tokens[i + 6].rsplit("/", 2)[-2]
-            if re.fullmatch(r"[a-z0-9_]+", model):
-                return model, tokens[i + 5]
+        if token.endswith(("/run.sh", "/worker.sh")) and i + 6 < len(tokens) and tokens[i + 4] == "features":
+            dataset, review = tokens[i + 5:i + 7]
+            if (review.endswith(("/review.json", f"/{dataset}.json")) and "/" in review
+                    and re.fullmatch(r"[a-z0-9_]+", model := review.rsplit("/", 2)[-2])):
+                return model, dataset
+            if token.endswith("/worker.sh") and _study_worker(token):
+                for arg in tokens[:i]:
+                    if match := re.fullmatch(r"--job-name=decisionlift-features-([a-z0-9_]+)", arg):
+                        return match[1], dataset
         if token.rsplit("/", 1)[-1] == "feature_creation.slurm" and i + 1 < len(tokens):
             return tokens[i + 1], (tokens[i + 4] or None) if i + 4 < len(tokens) else None
     return None, None
 
 
+def _study_worker(path: str) -> bool:
+    """A short alias alone is never evidence of a study allocation."""
+    return bool(re.fullmatch(r"/(?:[\w.-]+/)*DecisionLift/qualification/(?:[\w.-]+/)+[\w.-]+\.sh", path)
+                and ".." not in path.split("/"))
+
+
+def _signed_feature_worker(args):
+    """The B200 wrapper inserts the worker checksum before its normal arguments."""
+    if len(args) < 10:
+        return False
+    worker, code, root, package, manifest, mode, dataset, review, approval, limit = args[-10:]
+    return (mode == "features" and worker == package + "/worker.sh" and _study_worker(worker)
+            and package.startswith(root + "/qualification/") and root.endswith("/DecisionLift")
+            and review.startswith(root + "/qualification/") and ".." not in review.split("/")
+            and all(re.fullmatch(r"[a-f0-9]{64}", s) for s in (code, manifest, approval))
+            and re.fullmatch(r"[A-Za-z0-9_]+", dataset) and limit.isdigit() and int(limit) > 0)
+
+
+def _legacy_qualification(args):
+    # Early GPU qualification used the scratch migration tree. Generic run.sh is
+    # not sufficient, even when the job has a DL- prefix.
+    return any(re.fullmatch(r"/gpfs1/scratch/\d+/vsc\d+/DL-compact-\d{1,2}[a-z]{3}-[0-9a-f]{6}/"
+                            r"(?:try\d+/smoke|(?:gpu|pilot|rain|bisonref|qual|xqual)\w+/run)\.sh", arg)
+               for arg in args)
+
+
+def _panel_group(args, phase):
+    # group.sh [worker digest] PROJECT PANEL MODEL INDEX PHASE PLAN GROUP
+    offset = 9 if phase == "gpu" else 8
+    return (len(args) >= offset and args[-offset].endswith("/group.sh") and _study_worker(args[-offset])
+            and args[-7].endswith("/DecisionLift") and args[-6].startswith(args[-7] + "/qualification/")
+            and re.fullmatch(r"[a-z0-9_]+", args[-5]) and args[-4].isdigit() and args[-3] == phase
+            and re.fullmatch(r"[a-f0-9]{64}", args[-2]) and args[-1].isdigit())
+
+
 def _recorded_stage(name: str, submit_line: str) -> str | None:
     """Short fixture names are ambiguous. Require the exact study script and matching runtime."""
     stage = stage_of(name)
-    if stage is not None or not name.startswith("dl-b0-"):
+    name = name.lower()
+    if stage is not None or not name.startswith("dl-"):
         return stage
     try:
         args = shlex.split(submit_line)
     except ValueError:
         return None
+    if not name.startswith("dl-b0-"):
+        if not any(_study_worker(arg) for arg in args):
+            return "qualification" if _legacy_qualification(args) else None
+        if _signed_feature_worker(args):
+            return "decision_feature_creation"
+        if name.endswith("-gpu") and _panel_group(args, "gpu"):
+            return "decision_feature_creation"
+        if name.endswith("-views") and _panel_group(args, "cpu"):
+            return "result_export"
+        if name.endswith("-seal") and "seal" in args:
+            return "result_export"
+        if (name.startswith("dl-a0-") or name.endswith(("-replay", "-ordered"))
+                or re.fullmatch(r"dl-p\d+-star-a2\w*", name)):
+            return "label_free_studies"
+        if name.endswith(("-eleq", "-ele-tk", "-plan", "-pilot", "-verify", "-admit")):
+            return "qualification"
+        return "infrastructure"
     model = name.removeprefix("dl-b0-")
     if (len(args) >= 5 and args[-3:-1] == [model, model]
             and re.fullmatch(r"[a-z0-9_]+", model)
@@ -128,7 +199,26 @@ def _recorded_stage(name: str, submit_line: str) -> str | None:
     return None
 
 
-def parse_sacct(text: str) -> list[dict]:
+def _panel_plan(path: Path):
+    """Match the four scheduling lanes split into seven allocations by the frozen group worker."""
+    raw = path.read_bytes()
+    groups = defaultdict(list)
+    seen, datasets = set(), set()
+    for line in raw.decode("ascii").splitlines():
+        dataset, requests, gpu, cpu, approval, lane_id, seconds = line.split()
+        if (lane_id not in {"0", "1", "2", "3"} or dataset in datasets
+                or not re.fullmatch(r"[A-Z0-9_]+", dataset) or not re.fullmatch(r"[a-f0-9]{64}", approval)
+                or not all(v.isdigit() for v in (requests, gpu, cpu, seconds))):
+            raise ValueError(f"Unexpected feature plan in {path.name}")
+        lane = int(lane_id)
+        group = {0: 4, 1: 5, 3: 6}.get(lane, lane) if lane in seen else lane
+        seen.add(lane)
+        datasets.add(dataset)
+        groups[group].append(dataset)
+    return hashlib.sha256(raw).hexdigest(), dict(groups)
+
+
+def parse_sacct(text: str, *, plans=None) -> list[dict]:
     rows = []
     for line in text.splitlines():
         parts = line.split("|")
@@ -145,8 +235,15 @@ def parse_sacct(text: str) -> list[dict]:
         gpus = _tres(record["AllocTRES"], "gres/gpu")
         cpus = _tres(record["AllocTRES"], "cpu")
         provider, dataset = _feature_job(record["SubmitLine"]) if stage == "decision_feature_creation" else (None, None)
+        extra = {}
+        if stage == "decision_feature_creation" and provider and dataset is None:
+            tokens = shlex.split(record["SubmitLine"])
+            if _panel_group(tokens, "gpu"):
+                plan, group = tokens[-2], int(tokens[-1])
+                # Absence of the exact signed plan means unknown coverage, never the full panel.
+                extra = dict(plan_sha256=plan, group=group, dataset_ids=(plans or {}).get(plan, {}).get(group))
         rows.append({
-            "job_id": record["JobIDRaw"], "cluster": record["Cluster"], "job_name": record["JobName"],
+            **extra, "job_id": record["JobIDRaw"], "cluster": record["Cluster"], "job_name": record["JobName"],
             "stage": stage, "state": state, "partition": record["Partition"],
             "decision_model": provider, "dataset_id": dataset,
             "elapsed_seconds": seconds, "gpus": gpus, "cpus": cpus,
@@ -183,8 +280,9 @@ def unique_jobs(rows: list[dict]) -> list[dict]:
     return list(unique.values())
 
 
-def collect(since: str, clusters=("mindwell", "wice")) -> list[dict]:
+def collect(since: str, clusters=("mindwell", "wice"), *, feature_plans=()) -> list[dict]:
     """Bound each accounting query to 28 days, including on long campaigns."""
+    plans = dict(_panel_plan(path) for path in feature_plans)
     instant = datetime.fromisoformat(since)
     if instant.tzinfo is not None:
         raise ValueError("Use a cluster-local date or time for --since")
@@ -201,7 +299,7 @@ def collect(since: str, clusters=("mindwell", "wice")) -> list[dict]:
                  f"--starttime={first}", f"--endtime={end}", "--format=" + ",".join(FIELDS)],
                 text=True, timeout=300,
             )
-            rows.extend(parse_sacct(text))
+            rows.extend(parse_sacct(text, plans=plans))
         start = stop
         first = start.isoformat()
     return unique_jobs(rows)
@@ -211,8 +309,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--since", required=True, help="Earliest cluster-local date or time, e.g. 2026-10-01T10:00:00")
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--feature-plan", type=Path, action="append", default=[],
+                        help="A grouped feature worker's plan.tsv. Repeat for each model.")
     args = parser.parse_args()
-    rows = collect(args.since)
+    rows = collect(args.since, feature_plans=args.feature_plan)
     from decisionlift.core.utils.serialization import write_json
 
     write_json(args.output, {"schema": "jevpfn.compute-ledger.v2", "since": args.since,

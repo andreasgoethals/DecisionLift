@@ -21,13 +21,14 @@ def test_active_rosters_and_provider_pins_agree():
     roster = set(catalog)
     assert set(SELF_HOSTED) == {p for p, cfg in catalog.items() if cfg["delivery"] == "self_hosted"}
     assert {"jev"} <= set(HOSTED_UNAVAILABLE) <= roster - set(SELF_HOSTED)
-    for providers in (
-        load_yaml("decision_pilot")["providers"],
-        load_yaml("A1")["comparison"]["providers"],
-        load_yaml("B1")["candidate_extractors"],
-        load_yaml("B1")["feature_selectors"],
-    ):
-        assert set(providers) == roster
+    main = load_yaml("B1")
+    assert set(load_yaml("decision_pilot")["providers"]) == set(main["candidate_extractors"]) == roster
+    plugins = {p for edition in main["decision_extensions"].values() if edition.get("plugins")
+               for p in edition["add"]}
+    assert plugins.isdisjoint(roster)
+    assert set(load_yaml("A1")["comparison"]["providers"]) == set(main["feature_selectors"]) == roster | plugins
+    for provider in plugins:
+        assert main["feature_selectors"][provider]["provider"] == provider
     assert {k: v["context_tokens"] for k, v in catalog.items()} == CONTEXT_LIMITS
     assert all(catalog[p]["revision"] == PINS[p] for p in SELF_HOSTED)
     cfg = load_yaml("feature_creation")
@@ -104,7 +105,7 @@ def test_public_readme_links_resolve_without_private_manuals():
             ), (source, target)
 
 
-def test_sensitive_and_large_artifacts_are_ignored():
+def test_sensitive_and_large_artifacts_are_ignored(tmp_path):
     examples = [
         "AGENTS.md",
         "CLAUDE.md",
@@ -126,12 +127,41 @@ def test_sensitive_and_large_artifacts_are_ignored():
         "archived_output_JEVPFN/old/3. experiment_0/logs/test.log",
         ".maintenance.lock",
         "config/private/.env",
+        "local/.env.test",
+        "private/.git-credentials",
+        ".netrc",
+        "_netrc",
+        ".credentials.json",
+        ".secrets/access",
+        "reruns/secrets/data.json",
+        "reruns/credentials/keyring.txt",
+        "user/credentials.production.json",
+        "client_secret_local.json",
+        "test/typesafe.local.json",
+        "liquid.local.json",
+        "ssh/id_rsa_copy",
+        "ssh/id_ed25519",
+        "ssh/id_ecdsa",
+        "remote/private.ppk",
         "credentials/private.pem",
         "environments/gpu/bin/python",
     ]
+    public = [
+        ".env.example",
+        "setup/.env.sample",
+        "setup/.env.local.template",
+        "setup/credentials.example.json",
+        "client_secret.example.json",
+        "notes/signing.public.pem",
+        "test/id_ed25519.pub",
+        "decisionlift/core/credentials.py",
+    ]
+    # A maintainer's global excludes can hide missing repository rules.
+    empty = tmp_path / "empty.ignore"
+    empty.touch()
     result = subprocess.run(
-        ["git", "check-ignore", "--no-index", "--stdin", "-z"],
-        input=("\0".join(examples) + "\0").encode("utf-8"),
+        ["git", "-c", f"core.excludesFile={empty}", "check-ignore", "--no-index", "--stdin", "-z"],
+        input=("\0".join(examples + public) + "\0").encode("utf-8"),
         cwd=paths.REPO_ROOT,
         capture_output=True,
         check=False,

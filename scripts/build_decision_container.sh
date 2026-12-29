@@ -20,7 +20,8 @@ DECISIONLIFT_PACKAGE_REPO="$PWD"
 export DECISIONLIFT_STAGING_ROOT="${DECISIONLIFT_STAGING_ROOT:-${DECISIONLIFT_PROJECT_ROOT:?Select the allocated durable PROJECT root}}"
 export DECISIONLIFT_CONDA_ENV=DecisionLift
 cd "$DECISIONLIFT_BUILD_REPO"
-source scripts/activate_conda.sh
+source "$DECISIONLIFT_PACKAGE_REPO/scripts/activate_conda.sh"
+declare -F decisionlift_cleanup_runtime_cache >/dev/null || { echo 'Missing owned Slurm cache.' >&2; exit 2; }
 DECISIONLIFT_BUILD_PYTHON="${DECISIONLIFT_PYTHON:?}"
 source scripts/check_container_tools.sh
 # Tykky refuses another image's bin directory in its host PATH. Keep the
@@ -75,11 +76,10 @@ cleanup_build_scratch() {
     [[ -d "$work" && ! -L "$work" && "$work" == "$DECISIONLIFT_BUILD_SCRATCH/decisionlift-container-$DECISIONLIFT_BUILD_PROVIDER-"?????? ]] || return 0
     rm -rf --one-file-system -- "$work" || echo "Could not remove scratch at $work" >&2
 }
-trap cleanup_build_scratch EXIT
+trap 'build_rc=$?; cleanup_build_scratch; decisionlift_cleanup_runtime_cache "$build_rc"' EXIT
 echo "Build scratch: $DECISIONLIFT_BUILD_WORK"
 export APPTAINER_TMPDIR="$DECISIONLIFT_BUILD_WORK/apptainer-tmp"
 export APPTAINER_CACHEDIR="$DECISIONLIFT_BUILD_WORK/apptainer-cache"
-export PIP_CACHE_DIR="$DECISIONLIFT_BUILD_WORK/pip-cache"
 export CONDA_PKGS_DIRS="$DECISIONLIFT_BUILD_WORK/conda-packages"
 mkdir -p "$APPTAINER_TMPDIR" "$APPTAINER_CACHEDIR"
 DECISIONLIFT_WRAPPER_ROOT="$(dirname "$(dirname "$(readlink -f "$(command -v wrap-install)")")")"

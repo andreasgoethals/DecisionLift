@@ -6,6 +6,7 @@ import argparse
 import importlib
 import json
 import re
+import sqlite3
 from contextlib import ExitStack, closing, contextmanager
 from copy import deepcopy
 from dataclasses import replace
@@ -18,6 +19,7 @@ from decisionlift.api import (
     digest,
     file_lock,
     hosted_release,
+    hosted_transport,
     hosted_usage,
     materialize_views,
     paths,
@@ -27,7 +29,7 @@ from decisionlift.api import (
 )
 from decisionlift.features.extraction.extraction import DatasetExtractor, ExtractionLimits, RateGate
 from decisionlift.features.extraction.hosted import iter_prepared_inputs, prepared_request
-from decisionlift.features.extraction.spending import register_policy
+from decisionlift.features.extraction.spending import policy_settings, register_policy
 from decisionlift.features.extraction.token_audit import selected_inputs
 from decisionlift.features.questions.templates import TEMPLATE_VERSION
 from decisionlift.features.stores.cache import ResponseCache
@@ -208,7 +210,7 @@ class Campaign:
         n = sum(bool(i["unique_inputs"]) for i in scope)
         options = {"pacing": dict(self._pacing)} if self._pacing is not None else {}
         return dict(**self.pin, **self.account_basis, **options, root=str(self.root), approval=approval,
-                    dataset_id=dataset_id,
+                    dataset_id=dataset_id, minimum_interval_seconds=self.gate.interval,
                     campaign_approval=digest(self.review), datasets=len(scope),
                     distinct_inputs=sum(i["unique_inputs"] for i in scope),
                     pilot_requests=n, question_types=sorted(kinds),
@@ -228,6 +230,12 @@ class Campaign:
             archive = archive_path(self.root)
             if path.relative_to(work).as_posix() in migrated or archive.exists():
                 raise ValueError("Restore the missing release before resuming the campaign")
+        # Newly created campaigns may have no archive or migration receipt.
+        # A journal for this reviewed panel still proves that dispatch began.
+        if not path.is_file() and any(
+            self.journal(group, item).path.exists() for group, item, _ in self._ledgers()
+        ):
+            raise ValueError("Restore the missing release before resuming the campaign")
         return path
 
     def _prior_usage(self):
@@ -244,6 +252,8 @@ class Campaign:
         releases = {}
         review = self._review_path()
         bound = review.is_file()
+        # A concurrent dispatch may publish a newer receipt during this scan.
+        prior_usage = list(self._prior_usage())
         if bound and json.loads(review.read_bytes()) != self.review:
             raise ValueError("Restore the original reviewed plan and prepared inputs")
         for group, item, path in self._ledgers():
@@ -255,7 +265,7 @@ class Campaign:
             rows[group][key] = hosted_usage(path, key, self.limits, releases=releases)
         # A restored, older database can look perfectly healthy by itself.
         # Neither the paid pilot nor later dispatches may disappear on resume.
-        for saved in self._prior_usage():
+        for saved in prior_usage:
             if not bound or saved.get("approval") != digest(self.review):
                 raise ValueError("Restore the original reviewed plan and prepared inputs")
             for group, section in (("stores", "datasets"), ("replays", "replays")):
@@ -272,17 +282,40 @@ class Campaign:
                                for (m, v), n in sorted(releases.items(), key=lambda entry: str(entry[0]))],
             totals=totals(v for group in rows.values() for v in group.values()))
 
+    def _check_unused(self, store, item):
+        """Recognize only an interrupted setup, before any dispatch or response."""
+        if not store.is_file() or store.resolve() != store:
+            raise ValueError("Missing or linked campaign ledger requires recovery")
+        with closing(sqlite3.connect(store.as_uri() + "?mode=ro", uri=True)) as db:
+            db.execute("BEGIN")
+            names = {row[0] for row in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+            empty = {"responses", "origins", "failures", "extraction_jobs"}
+            if (names - empty - {"dataset_identity", "extraction_policy", "extraction_policy_history"}
+                    or "dataset_identity" not in names
+                    or db.execute("SELECT dataset_id FROM dataset_identity").fetchall() != [(item["dataset_id"],)]
+                    or any(db.execute(f"SELECT 1 FROM {t} LIMIT 1").fetchone() for t in empty & names)):
+                raise ValueError("Existing ledgers without a review require recovery")
+            if "extraction_policy" in names:
+                row = db.execute("SELECT settings_json FROM extraction_policy WHERE id=1").fetchone()
+                if row and json.loads(row[0]) != policy_settings(self.limits):
+                    raise ValueError("Restore the original reviewed plan before continuing setup")
+
     def _bind(self):
         path = self._review_path()
         if path.exists():
             if json.loads(path.read_bytes()) != self.review:
                 raise ValueError("Restore the original reviewed plan and prepared inputs")
         else:
-            if any((self.root / x).exists() for x in ("pilot.json", "pilots", "usage.json", "transfer.json")):
-                raise ValueError("Existing receipts without a review require recovery")
-            for _, item, store in self._ledgers():
-                if store.exists() or store.is_symlink():
-                    raise ValueError("Existing ledgers without a review require recovery")
+            expected = {store: item for _, item, store in self._ledgers()}
+            folders = {p.parent for p in expected}
+            for entry in self.root.rglob("*"):
+                if entry in expected:
+                    self._check_unused(entry, expected[entry])
+                elif entry.is_symlink() or entry.is_junction() or not (
+                    entry.is_dir() and entry in folders or entry.is_file() and entry.suffix == ".lock"
+                ):
+                    raise ValueError("Existing receipts without a review require recovery")
+            for store, item in expected.items():
                 register_policy(ResponseCache(store, item["dataset_id"]), self.limits)
             write_json(path, self.review)
 
@@ -501,12 +534,18 @@ def main():
                            "replay-pilot", "replay"], default="inspect", nargs="?",
     )
     parser.add_argument("--pacing", type=Path, help="Reviewed JSON rate change for a dataset after its pilot")
+    parser.add_argument("--ipv4", action="store_true", help="Use IPv4 for this run on hosts with broken IPv6 routing")
     parser.add_argument("--approval")
     parser.add_argument("--pilot-receipt")
     parser.add_argument("--dataset")
     parser.add_argument("--first-n", type=int, help="Stop at this cumulative prefix, including cached replies")
     parser.add_argument("--acceptance", type=Path)
     args = parser.parse_args()
+    transport = None
+    if args.ipv4:
+        if args.action not in {"pilot", "extract", "replay-pilot", "replay"}:
+            parser.error("--ipv4 only applies to actions that contact the provider")
+        transport = hosted_transport(ipv4=True)
     plan = json.loads(args.plan.read_bytes())
     model, limits = read_plan(plan)
     with hosted_release(model):
@@ -514,7 +553,7 @@ def main():
         if args.pacing is not None and pacing is None:
             raise ValueError("Expected a reviewed pacing object")
         campaign = Campaign(plan, model, limits, selected_inputs(), pacing=pacing)
-        result = campaign.execute(args.action, approval=args.approval, pilot_receipt=args.pilot_receipt,
+        result = campaign.execute(args.action, http=transport, approval=args.approval, pilot_receipt=args.pilot_receipt,
                                   dataset_id=args.dataset, acceptance=args.acceptance, first_n=args.first_n)
         print(json.dumps(result, indent=2))
 

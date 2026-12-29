@@ -76,6 +76,17 @@ AUX = {"dataset_identity", "origins", "failures", "feature_artifacts", "imported
        "extraction_policy", "extraction_policy_history", "extraction_jobs", "extraction_recoveries"}
 
 
+def initialize_empty(db):
+    """Use normalized settings for a new cache, without converting a resumed one."""
+    db.execute("BEGIN IMMEDIATE")
+    if not db.execute("SELECT 1 FROM sqlite_schema LIMIT 1").fetchone():
+        for sql in DDL.values():
+            db.execute(sql)
+    else:
+        _verified_layout(db, "main")
+    db.commit()
+
+
 def _repack(db, *, share_inputs):
     """Reuse exact payload strings across providers. Preserve response sequences and settings IDs."""
     for sql in (SHARED if share_inputs else DDL).values():

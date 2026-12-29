@@ -44,10 +44,11 @@ def test_local_report_is_snapshot_only_and_detects_tampering(tmp_path, monkeypat
 def test_rq1a_shares_production_recovery_selection_and_refuses_login_execution(monkeypatch):
     from decisionlift.core.utils.config import load_yaml
 
-    assert (
-        reports.report_config()["comparison"]["artifacts"]
-        == load_yaml("B1")["dataset_feature_artifacts"]
-    )
+    roster = reports.report_config()["comparison"]
+    pins = load_yaml("B1")["dataset_feature_artifacts"]
+    selected = {d: {k: v for k, v in items.items() if k in roster["providers"]} for d, items in pins.items()}
+    assert roster["artifacts"] == {d: v for d, v in selected.items() if v}
+    assert "nimble" in roster["artifacts"]["MUL_TEXT_US_ACCIDENTS"]
     monkeypatch.delenv("SLURM_JOB_ID", raising=False)
     monkeypatch.setenv("DECISIONLIFT_PLATFORM", "decisionlift.platform.vsc")
     with pytest.raises(RuntimeError, match="Mindwell CPU allocation"):

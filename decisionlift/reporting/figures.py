@@ -159,7 +159,8 @@ def _publish_figures(stage: Path, folder: Path) -> None:
 
     # Back up changed PDFs in the same disposable workspace. Late file locks or
     # a failed manifest write must not leave the old inventory pointing at new bytes.
-    written = {}
+    written, retired = {}, {}
+    current = {folder / p.name for p in incoming}
     try:
         for target, source in changed.items():
             backup = None
@@ -175,17 +176,31 @@ def _publish_figures(stage: Path, folder: Path) -> None:
             else:
                 os.link(source, target)
             written[target] = backup
+        # A PDF held open by a viewer may be impossible to retire on Windows.
+        # Move obsolete, still-owned files before committing the new inventory.
+        for target, digest in existing.items():
+            if target not in current and _unchanged(target, digest):
+                backup = stage / f"retired-{target.name}"
+                atomic_replace(target, backup)
+                retired[target] = backup
+                if not _unchanged(backup, digest):
+                    raise FileExistsError(target)
         atomic_text(folder / MANIFEST, text)
     except BaseException:
         try:
-            _restore_figures(written, incoming, changed)
+            try:
+                _restore_figures(written, incoming, changed)
+            finally:
+                for target, backup in retired.items():
+                    if os.path.lexists(target) or not _unchanged(backup, existing[target]):
+                        raise FileExistsError(target)
+                    if os.name == "nt":
+                        os.rename(backup, target)
+                    else:
+                        os.link(backup, target)
         except OSError as exc:
             raise ReplacementBlocked(f"Check the figure recovery folder at {stage}") from exc
         raise
-    current = {folder / p.name for p in incoming}
-    for target, digest in existing.items():
-        if target not in current and _unchanged(target, digest):
-            target.unlink()
 
 
 def _restore_figures(written: dict, incoming: dict, changed: dict) -> None:

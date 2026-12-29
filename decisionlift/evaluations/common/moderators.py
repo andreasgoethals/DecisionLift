@@ -1,9 +1,13 @@
-"""B6 dataset-level moderators of the headroom-normalised gain; descriptive only.
+"""Dataset covariates and exploratory associations with headroom-normalised gain.
+
+The study uses ``dataset_covariates`` here. For the reported cross-model comparisons,
+``gains.model_dataset_diagnostics`` groups wording variants into one factor before
+averaging. The exploratory functions below retain the original variant weighting.
 
 Covariates are label-free dataset properties (size, text-field composition, text length,
 missing and repeated text, task type and number of classes) plus the predictor's own
 no-text headroom, 1 − baseline headline metric. Optional decision-output properties come
-from A1 compact comparison tables when present; otherwise they are reported as pending.
+from A1 compact comparison tables when available.
 
 ``moderator_associations`` computes, per predictor × representation, Spearman's rank
 correlation between per-dataset normalised gain (``aggregate.dataset_gains``) and each
@@ -302,8 +306,8 @@ def model_robustness(effects=None):
 
     From the compact A2 summaries (``study_reports.robustness_tables``; validation pilots
     excluded): ``replay_noise_tv`` is the equal-dataset mean total variation between unchanged
-    unchanged repeats; ``sensitivity_excess_tv`` is the equal-dataset mean,
-    over the controlled presentation variants, of their matched excess over replay noise.
+    repeats. ``sensitivity_excess_tv`` averages matched excess over replay across
+    individual presentation variants first, then gives each dataset equal weight.
     Returns ``(table, status)``.
     """
     columns = ["provider", *ROBUSTNESS_COVARIATES, "robustness_datasets"]

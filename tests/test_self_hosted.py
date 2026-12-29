@@ -103,6 +103,20 @@ def test_all_three_provider_transports_preserve_task_vectors(provider, kind):
         client.evaluate(request)
 
 
+def test_inference_preserves_separate_transfer_cache(tmp_path, monkeypatch):
+    import os
+    import sys
+
+    from decisionlift.features.extraction import self_hosted
+
+    monkeypatch.setattr(self_hosted.paths, "checkpoints_dir", lambda *parts: tmp_path.joinpath("models", *parts))
+    monkeypatch.setattr(sys, "dont_write_bytecode", False)
+    monkeypatch.setattr(os, "environ", {"HF_XET_CACHE": str(tmp_path / "temporary")})
+    self_hosted.inference_environment()
+    assert os.environ["HF_XET_CACHE"] == str(tmp_path / "temporary")
+    assert os.environ["HF_HUB_CACHE"] == str(tmp_path / "models" / "huggingface" / "hub")
+
+
 def test_disabled_model_run_never_imports_or_loads_weights():
     with pytest.raises(RuntimeError, match="explicit execution"):
         SelfHostedClient("liquid")

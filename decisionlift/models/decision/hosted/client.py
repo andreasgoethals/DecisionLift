@@ -30,10 +30,12 @@ hosted model. Such a route declares `serves="<open-weight model name>"`.
 
 from __future__ import annotations
 
+import http.client
 import json
 import math
 import urllib.error
 import urllib.request
+from threading import local
 
 from decisionlift.core.interfaces import CredentialSpec
 from decisionlift.core.utils.serialization import canonical_json
@@ -54,6 +56,15 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class _IPv4HTTPSHandler(urllib.request.HTTPSHandler):
+    """Bind the client socket, leaving the hostname, TLS and request intact."""
+
+    def https_open(self, req):
+        return self.do_open(
+            http.client.HTTPSConnection, req, context=self._context, source_address=("0.0.0.0", 0)
+        )
+
+
 class PacedHttp:
     """Apply one shared request-rate gate to all calls, including release checks."""
     def __init__(self, http, gate):
@@ -71,22 +82,30 @@ class PacedHttp:
 class UrllibHttp:
     """Minimal stdlib transport; tests inject a fake with the same `request` method."""
 
-    def __init__(self, timeout=60):
+    def __init__(self, timeout=60, *, ipv4=False):
+        if type(ipv4) is not bool:
+            raise TypeError("ipv4 must be a boolean")
         self.timeout = timeout
+        self._handlers = (_NoRedirect, _IPv4HTTPSHandler) if ipv4 else (_NoRedirect,)
+        self._workers = local()
 
     def request(self, method, url, headers, body=None):
         if not url.lower().startswith("https://"):
             raise ValueError("Hosted credentials require HTTPS")
         req = urllib.request.Request(url, data=body, headers=headers, method=method)
+        # Reuse the HTTPS handler and its trust store on this worker only. Each
+        # invocation still owns a new request, connection and response stream.
+        if not hasattr(self._workers, "opener"):
+            self._workers.opener = urllib.request.build_opener(*self._handlers)
         try:
-            with urllib.request.build_opener(_NoRedirect).open(req, timeout=self.timeout) as response:
+            with self._workers.opener.open(req, timeout=self.timeout) as response:
                 return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read()
         except urllib.error.HTTPError as exc:
             with exc:
                 return exc.code, {k.lower(): v for k, v in (exc.headers or {}).items()}, exc.read()
 
     def close(self):
-        pass
+        self._workers = local()
 
 
 def error_code(body):

@@ -11,9 +11,10 @@ Resampling units follow how each metric is defined:
 * A1 label-free output metrics (top probability, normalised entropy, leave-one-out consensus
   agreement, answer preference) average DISTINCT inputs (`weighting = unique_inputs`), so the
   unit is a distinct request. Joint requests use `default_rng(seed)`, exactly the indices of
-  `bootstrap_interval`; each per-column text field is resampled independently
-  (`default_rng([seed, field])`) and the field values are averaged with equal weight, as in
-  the point estimate. The joint-minus-per-column entropy shift combines the two draws.
+  `bootstrap_interval`. Each field uses `default_rng([seed, field])` and fields receive
+  equal weight. In the first edition, seed zero gives the joint view and field zero the
+  same random stream. The entropy shift therefore combines dependent draws. Equal
+  sample sizes give equal indices, even when those indices denote different requests.
 * A1 stand-alone quality and calibration score every source row with a joint request, so the
   unit is a scored source row; ROC-AUC, Spearman rho, ECE and log loss are recomputed on each
   resample (all decision models share the draws of a dataset, so intervals are paired).
@@ -21,8 +22,8 @@ Resampling units follow how each metric is defined:
   dependent). Spearman's rho is recomputed over all pairs of DISTINCT resampled texts (a text
   drawn twice adds no pair with itself, as the sample holds distinct texts only); the
   neighbourhood agreement is the mean of the per-text overlaps of the full sample over the
-  resampled texts (neighbour sets fixed by the full sample). Fields are resampled independently
-  and averaged with equal weight, as in the point estimate.
+  resampled texts (neighbour sets fixed by the full sample). The draws use the position
+  among fields with at least two sampled texts. These fields receive equal weight.
 
 Each resample is evaluated as a weighted statistic of the original units (weights = draw
 counts), which equals the statistic of the expanded resample exactly (tied values keep their
@@ -69,7 +70,10 @@ def count_draws(n: int, *, resamples: int, seed, chunk: int = CHUNK):
 
 
 def field_seed(seed: int, field: int | None):
-    """Joint/one-sample draws use `seed` itself; text field `f` of a dataset uses `[seed, f]`."""
+    """Use the base seed for the joint view, or pair it with the analysis field index.
+
+    A3 numbers only the fields with enough sampled rows for measurement.
+    """
     return seed if field is None else [seed, field]
 
 

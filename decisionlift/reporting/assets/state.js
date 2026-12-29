@@ -7,8 +7,14 @@ const taskMetric=t=>({binary_classification:"ROC AUC",multiclass_classification:
 const taskLabel=t=>taskNames[t]||asText(t);
 const scoreByModel=new Map(D.leaderboard.map(r=>[r.component,r]));
 const axisRow=(model,key)=>D.behaviour.find(r=>r.component===model&&r.axis===key);
-const hardware=distinct(D.cost.filter(r=>r.kind==="decision"&&Number.isFinite(r[D.cost_metric])).map(r=>r.hardware?.toUpperCase()));
 const gpuTime=D.cost_metric==="gpu_seconds_per_1000_requests";
+const costRows=D.cost.filter(r=>r.kind==="decision"&&finite(r[D.cost_metric]));
+function deviceName(value){
+  const device=(value||"").trim().toUpperCase();
+  return device==="UNKNOWN"||device==="UNRECORDED"||device.includes(",")?"":device;
+}
+const hardware=[...new Set(costRows.map(r=>deviceName(r.hardware)))].sort();
+const mixedTime=gpuTime&&costRows.length>0&&(hardware.length!==1||!hardware[0]);
 const costName=gpuTime?"Allocated GPU seconds per 1,000 distinct requests":(D.cost_metric||"Cost").replaceAll("_"," ");
 const preds=D.headline.strong_predictors?.length?D.headline.strong_predictors:distinct(D.paired_gains.map(r=>r.predictor));
 const conf=key=>fmt(100*(D.confidence_levels?.[key==="utility"?"utility":"behaviour"]??.95),0)+"%";
@@ -50,7 +56,8 @@ const referenceRoster=Object.entries(D.answer_reporting?.reference||{});
 const fixedModels=referenceRoster.length?
   (referenceRoster.every(([id,rev])=>D.models.some(r=>r.kind==="decision"&&r.component===id&&r.revision===rev))?
     referenceRoster.map(([id])=>id):[]):models;
-const scoreKeys=[...new Set([...Object.keys(fields),...Object.keys(MEASURES)])].filter(k=>models.some(c=>finite(val(c,k))));
+const scoreKeys=[...new Set([...Object.keys(fields),...Object.keys(MEASURES)])]
+  .filter(k=>(k!=="cost"||!mixedTime)&&models.some(c=>finite(val(c,k))));
 const node=(box,cls="")=>html("div",undefined,box,cls);
 function button(box,text,click,cls=""){
   const b=html("button",text,box,cls);b.type="button";b.onclick=click;return b;
@@ -167,3 +174,6 @@ function strip(box,v,lo,hi,ci=[],tone="var(--accent)"){
   }
   node(rail,"point").style.left=at(v);
 }
+
+// Dataset names are needed even when just one prepared file is downloadable.
+setupFilePicker();

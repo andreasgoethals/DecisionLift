@@ -38,8 +38,10 @@ def campaign(isolated_output, monkeypatch):
     original = grid()
     base = load_yaml("0/scheduling")
     frozen = {"frozen": True, "source_sha256": "frozen-source", "git_head": "frozen-commit"}
-    legacy = {**base, "test_pool_limits": {**base["test_pool_limits"], **dict.fromkeys(SELF_HOSTED, 2)}}
-    identity = digest(dict(frozen=frozen, runtime_pins={}, steps=original, settings=legacy))
+    initial = {**base, "test_pool_limits": {
+        **base["test_pool_limits"], **dict.fromkeys(SELF_HOSTED, base["feature_jobs_per_provider"])
+    }}
+    identity = digest(dict(frozen=frozen, runtime_pins={}, steps=original, settings=initial))
     report = {"identity": identity, "steps": copy.deepcopy(original)}
     for step in report["steps"]:
         if step["name"] in {"liquid_scratch", "strands_scratch"}:
@@ -66,6 +68,24 @@ def campaign(isolated_output, monkeypatch):
 def execute(campaign):
     return dispatch.run(execute=True, expected_campaign=campaign[1],
                         expected_source="frozen-source", reviewed_by="owner-authorized fixture")
+
+
+def test_campaign_settings_preserve_provider_limits_and_leave_base_unchanged():
+    base = {"test_pool_limits": {"gpu": 3}}
+    assert dispatch.campaign_settings(base, ["sii"])["test_pool_limits"] == {"gpu": 3, "sii": 2}
+    assert dispatch.campaign_settings(dict(base, feature_jobs_per_provider=4), ["sii"])["test_pool_limits"]["sii"] == 4
+    assert base["test_pool_limits"] == {"gpu": 3}
+
+
+@pytest.mark.parametrize("role,code", [("workspace_stage", 77), ("workspace_release", 75), ("workspace_release", 76)])
+def test_ordinary_campaign_waits_only_retry_workspaces(role, code):
+    step = {"status": "failed", "job_id": "42", "name": "step",
+            "scheduler_state": "FAILED", "exit_code": f"{code}:0"}
+    dispatch.retry_workspace_wait(step)
+    assert step["status"] == "failed"
+    step[role] = "sii"
+    dispatch.retry_workspace_wait(step)
+    assert step["status"] == "pending" and step["not_before_utc"] and "job_id" not in step
 
 
 def test_all_36_ready_datasets_are_admitted_without_repeating_known_ids(campaign, monkeypatch):

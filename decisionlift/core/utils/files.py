@@ -8,6 +8,16 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+_DEVICE_NAMES = frozenset({"AUX", "CON", "NUL", "PRN"} | {
+    f"{kind}{i}" for kind in ("COM", "LPT") for i in range(1, 10)
+})
+
+
+def portable_identifier(value: str) -> bool:
+    """Check a restricted ASCII identifier for path aliases on Windows and POSIX."""
+    return (".." not in value and not value.endswith(".")
+            and value.partition(".")[0].upper() not in _DEVICE_NAMES)
+
 
 class ReplacementBlocked(PermissionError):
     """The completed output should remain available for manual recovery."""

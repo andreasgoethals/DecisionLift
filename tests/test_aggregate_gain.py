@@ -49,6 +49,15 @@ def test_normalisation_closes_share_of_headroom_for_auc_and_r2():
         aggregate.dataset_gains(frame(arm("BIN_A", baseline=1.0, augmented=0.99)), eps=0.1)
 
 
+def test_bootstrap_is_independent_of_dataset_arrival_order():
+    arms = [arm(dataset, augmented=score) for dataset, score in
+            (("BIN_A", .83), ("BIN_B", .84), ("BIN_ONE", .98))]
+    pd.testing.assert_frame_equal(
+        summary_of(frame(*arms), n_boot=37, seed=2),
+        summary_of(frame(*reversed(arms)), n_boot=37, seed=2),
+    )
+
+
 def test_datasets_have_equal_weight_regardless_of_fold_rows():
     paired = frame(arm("BIN_A", baseline=0.8, augmented=0.9), arm("BIN_B", baseline=0.5, augmented=0.5))
     # Duplicate a dataset's metric rows under a second, irrelevant metric: no extra weight.
@@ -141,3 +150,18 @@ def test_all_ceiling_controls_report_undefined_gain_without_failing():
     out = summary_of(frame(arm("BIN_A", baseline=1.0, augmented=.996)))
     row = pick(out, "decision/joint/jev")
     assert row.n_datasets == 0 and np.isnan(row.mean_gain)
+
+
+@pytest.mark.parametrize(("phase", "feature_set", "encoder"), [
+    ("B2", "non_text_plus_both_plus_frozen_e5", "e5_small_v2"),
+    ("B3", "non_text_plus_tar_plus_both", "e5_small_v2_tar"),
+])
+def test_combined_arms_are_model_specific(phase, feature_set, encoder):
+    paired = frame(arm("BIN_A"), arm("BIN_A", phase=phase, feature_set=feature_set, encoder=encoder))
+    gains = aggregate.dataset_gains(paired, roster=["jev"])
+    combined = gains[gains.family.str.startswith("decision+")]
+    assert len(combined) == 1
+    assert combined.iloc[0].aggregation == aggregate.PER_MODEL
+    assert combined.iloc[0].decision_models == 1
+    headline = aggregate.headline_rows(summary_of(paired))
+    assert headline.representation.tolist() == ["decision/joint/median"]

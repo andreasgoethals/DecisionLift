@@ -180,6 +180,7 @@ def approved_pilots(approval_file, provider, design, expected, old_settings):
             continue
         if (tested.get("pilot") is not True or report.get("completed") is not True
                 or tested.get("parity_rule") != design.get("parity_rule")
+                or tested.get("field_presenter_sha256") != design.get("field_presenter_sha256")
                 or tested.get("parity_tolerance") != design["parity_tolerance"]
                 or any(tested.get(k) != design[k] for k in ("settings", "config", "experiment_code"))
                 or (tested.get("source"), tested.get("wording")) != expected[ds][:2]

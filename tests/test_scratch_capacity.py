@@ -361,6 +361,21 @@ def test_independent_job_does_not_block_runtime_release(monkeypatch, entrypoint)
     cap.require_runtime_idle("intern")
 
 
+def test_frozen_independent_script_must_match_the_reviewed_entrypoint(tmp_path):
+    name = "B0_predictor_cpu.slurm"
+    reviewed = paths.REPO_ROOT / "scripts" / "slurm" / name
+    task = (tmp_path / "DecisionLift/output/manifests/execution_sources" / ("a" * 40)
+            / "scripts/slurm" / name)
+    task.parent.mkdir(parents=True)
+    assert not cap._independent_script(str(task), {name})
+    task.write_bytes(reviewed.read_bytes())
+    assert cap._independent_script(str(task), {name})
+    assert not cap._independent_script(str(task).replace("a" * 40, "current"), {name})
+    assert not cap._independent_script(str(task), set())
+    task.write_text("# different runtime")
+    assert not cap._independent_script(str(task), {name})
+
+
 def test_publication_failure_blocks_new_staging_and_preserves_other_branches():
     steps = add_releases(
         [

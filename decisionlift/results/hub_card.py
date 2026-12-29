@@ -3,10 +3,25 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pyarrow.parquet as pq
 
 from decisionlift.results import hub_catalogue, hub_layout
+
+
+def protocol_link(suite) -> str:
+    """Return a Markdown link only for an explicitly configured public web address."""
+    url = (suite.hub or {}).get("repository")
+    if not isinstance(url, str) or any(c.isspace() or c in "()<>\\" for c in url):
+        return ""
+    try:
+        parts = urlsplit(url)
+        if parts.scheme != "https" or not parts.hostname or parts.username is not None:
+            return ""
+    except ValueError:
+        return ""
+    return f"[Code and protocol]({url})"
 
 
 def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_assets: bool, selection=None):
@@ -37,11 +52,12 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
             models.setdefault(block["component"], set()).add(block["dataset"])
             blocks.append(block)
     prepared = [row for row in rows if row["table"]]
+    upstream = {row["dataset"] for row in rows if row["upstream_reference"]}
+    suite_arg = "" if suite.name == "decisionlift-v1" else f', suite="{suite.name}"'
     lines = [
         "# DecisionLift",
         "",
-        space_link + primary +
-        " · [Code and protocol](https://github.com/andreasgoethals/DecisionLift)",
+        space_link + " · ".join(filter(None, [primary, protocol_link(suite)])),
         "",
         "How do decision models interpret text, and when do their answers add information to a table? "
         "DecisionLift studies both questions using the same responses. Compare model behaviour, "
@@ -72,9 +88,11 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
             f"| Match rows to test folds | {file('catalogue/partitions.parquet', 'Row order and folds')} | "
             "One list per dataset. Position i is row csv:i, and the value is its held-out fold. |",
             "",
-            "Use `decisionlift.api.partition_index(dataset_id)` for the row IDs, held-out folds and "
-            "fingerprints alone. Use `decisionlift.api.multabench_dataset(dataset_id)` to load a pinned "
-            "table directly from MulTaBench and verify the ordered values and folds.",
+            f"Use `decisionlift.api.partition_index(dataset_id{suite_arg})` for the row IDs, held-out folds "
+            "and fingerprints." + (
+                f" For the linked MulTaBench datasets, `decisionlift.api.multabench_dataset(dataset_id{suite_arg})` "
+                "loads the pinned table and verifies the ordered values and folds." if upstream else ""
+            ),
             "",
         ]
     lines.append("")
@@ -127,16 +145,21 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
         "",
         "## Datasets and source terms",
         "",
-        "The [MIT licence](https://github.com/andreasgoethals/DecisionLift/blob/main/LICENSE) "
-        "covers the project code. Each input retains its source terms. Review the evidence for the "
+        "The MIT licence covers the DecisionLift package. Each input retains its source terms. "
+        "Review the evidence for the "
         "exact version, including any rights in the text, before redistributing. Model outputs and "
         "request identifiers require separate checks.",
         "",
-        "The study uses the archived [MulTaBench](https://github.com/alanarazi7/MulTaBench) "
-        "inputs. The dataset index distinguishes the study version from later mirrors. "
-        "For Kickstarter, retain the original timestamp strings to reproduce this study.",
-        "",
     ]
+    if upstream:
+        lines += [
+            "The rows linked to [MulTaBench](https://github.com/alanarazi7/MulTaBench) use archived inputs. "
+            "The dataset index distinguishes the study version from later mirrors." + (
+                " For Kickstarter, retain the original timestamp strings to reproduce this study."
+                if "BIN_TEXT_KICKSTARTER_FUNDING" in upstream else ""
+            ),
+            "",
+        ]
     if any(row["intermediate_licence"] for row in rows):
         lines += [
             "The rows marked **Shi et al.** came through an earlier benchmark. "

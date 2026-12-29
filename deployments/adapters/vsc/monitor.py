@@ -12,7 +12,7 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.serialization import write_json
@@ -69,6 +69,15 @@ def terminate_and_wait(child):
     return child.wait()
 
 
+@contextmanager
+def _sample_stream(target):
+    """Expose a CSV only after gzip writes its footer. Keep interrupted samples for diagnosis."""
+    partial = target.with_name(target.name + ".partial")
+    with gzip.open(partial, "xt", encoding="utf-8", newline="") as stream:
+        yield stream
+    partial.replace(target)
+
+
 def run(command, *, interval=10, host_step=False):
     if not command or interval < 1:
         raise ValueError("A command and positive sampling interval are required")
@@ -86,8 +95,8 @@ def run(command, *, interval=10, host_step=False):
     samples, errors, error_details = [], [], []
     started = time.monotonic()
 
-    def sample():
-        with gzip.open(target, "wt", encoding="utf-8", newline="") as stream:
+    def collect():
+        with _sample_stream(target) as stream:
             writer = csv.writer(stream)
             writer.writerow(
                 [
@@ -103,12 +112,7 @@ def run(command, *, interval=10, host_step=False):
             )
             while not stop.is_set():
                 try:
-                    for row in gpu_sample():
-                        writer.writerow([round(time.monotonic() - started, 3), *row])
-                        if len(row) == 7:
-                            with suppress(ValueError):
-                                samples.append(float(row[2]))
-                    stream.flush()
+                    rows = gpu_sample()
                 except (OSError, subprocess.SubprocessError) as exc:
                     if type(exc).__name__ not in errors:
                         errors.append(type(exc).__name__)
@@ -127,7 +131,23 @@ def run(command, *, interval=10, host_step=False):
                     if detail not in error_details and len(error_details) < 8:
                         error_details.append(detail)
                         print("GPU telemetry warning: " + json.dumps(detail), flush=True)
+                else:
+                    # Only query failures can be transient. A failed write leaves a partial file.
+                    for row in rows:
+                        writer.writerow([round(time.monotonic() - started, 3), *row])
+                        if len(row) == 7:
+                            with suppress(ValueError):
+                                samples.append(float(row[2]))
+                    stream.flush()
                 stop.wait(interval)
+
+    def sample():
+        try:
+            collect()
+        except (OSError, ValueError, csv.Error) as exc:
+            # Telemetry is diagnostic. Report write/close failures without hiding the child exit.
+            errors.append(type(exc).__name__)
+            error_details.append({"type": type(exc).__name__, "message": str(exc)[:2000]})
 
     thread = threading.Thread(target=sample, daemon=True)
     thread.start()
@@ -179,7 +199,7 @@ def run(command, *, interval=10, host_step=False):
                 "cpus": os.environ.get("SLURM_CPUS_PER_TASK"),
                 "command": command,
                 "host_step": host_step,
-                "samples_file": str(target),
+                "samples_file": str(target) if target.is_file() else None,
                 "exit_code": code,
                 "wall_seconds": time.monotonic() - started,
                 "gpu_samples": len(samples),
@@ -193,7 +213,8 @@ def run(command, *, interval=10, host_step=False):
                     )
                 },
                 "device_resolution": "allocation_ids_or_verified_single_visible_gpu_uuid",
-                "sampling_status": "sampled" if samples else "failed" if errors else "no_samples",
+                "sampling_status": ("failed" if not target.is_file() else "sampled" if samples
+                                    else "failed" if errors else "no_samples"),
                 "mean_gpu_util_percent": sum(samples) / len(samples) if samples else None,
                 "peak_gpu_util_percent": max(samples) if samples else None,
                 "note": "Sampled device activity, not a guarantee of kernel efficiency or continuous saturation",

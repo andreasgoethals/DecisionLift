@@ -744,22 +744,24 @@ def _stage_hub(args) -> int:
         link = ""
         if (space and not args.dataset_id and re.fullmatch(r"[a-zA-Z0-9][\w.-]*/[a-zA-Z0-9][\w.-]*", space)):
             link = f"[Explore the results](https://huggingface.co/spaces/{space}) · "
+        from decisionlift.results import hub_card
+
         if args.compact:
-            from decisionlift.results import hub_card, hub_layout
+            from decisionlift.results import hub_layout
 
             card_text = hub_card.guide(suite, release / "dataset", snapshot, repo=hub.get("dataset"),
                                        space_link=link, private_assets=args.private_assets, selection=selection)
             hub_catalogue.write(suite, release / "dataset", private_assets=args.private_assets, selection=selection)
             hub_layout.arrange(release / "dataset")
         else:
+            links = " · ".join(filter(None, [link.removesuffix(" · "), hub_card.protocol_link(suite)]))
             card_text = (
                 f"# DecisionLift · {suite.name}\n\nProtocol {suite.version} · {snapshot['records']} records · "
-                f"snapshot `{snapshot['snapshot_sha256']}`\n\n{link}"
-                "[Code and protocol](https://github.com/andreasgoethals/DecisionLift)\n\n"
+                f"snapshot `{snapshot['snapshot_sha256']}`\n\n{links}\n\n"
                 f"{layout}- `release.json` binds the results and any feature index to this snapshot.\n\n"
                 + ("This release includes indexed feature blocks and request identifiers.\n" if args.responses else
                    "The index describes feature blocks held separately.\n")
-                + "The code uses the MIT licence. Each dataset and model retains its source terms.\n"
+                + "The DecisionLift package uses the MIT licence. Each dataset and model retains its source terms.\n"
             )
         (release / "dataset" / "README.md").write_text(front + card_text, encoding="utf-8", newline="\n")
         if args.compact:

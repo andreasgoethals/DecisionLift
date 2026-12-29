@@ -2,20 +2,24 @@
 
 Each decision model declares its own ordered-state interface (`DecisionModel.present_fields`
 and `present_fields_in_batch`); the renderers live with the runtimes in
-`decisionlift.models.decision.runtimes.presentation`. This module keeps the shared checks.
+`decisionlift.models.decision.runtimes.presentation`. An externally frozen single-request model can
+bind a separate FIELD_PRESENTER to its exact checkpoint without changing the model adapter
+or its existing token audit. This module keeps the shared checks.
 """
 
+import inspect
 import json
+from pathlib import Path
 
 from decisionlift.core import registry
 from decisionlift.core.interfaces import DecisionModel
-from decisionlift.core.utils.serialization import digest
+from decisionlift.core.utils.serialization import digest, file_sha256
 from decisionlift.features.questions.provider import response_features, semantic_question
 from decisionlift.features.questions.requests import require_nonempty_text
 from decisionlift.models.decision.runtimes.presentation import Presentation
 from decisionlift.models.decision.runtimes.registry import ADDED
 
-__all__ = ["ADDED", "Presentation", "evaluate_in_batch", "prepare"]
+__all__ = ["ADDED", "Presentation", "evaluate_in_batch", "prepare", "presenter_hash"]
 
 
 def _model(provider):
@@ -29,10 +33,28 @@ def _batches(model) -> bool:
     return type(model).present_fields_in_batch is not DecisionModel.present_fields_in_batch
 
 
+def _companion(provider):
+    extra = registry.discover("field_presenters").get(provider)
+    if extra is None:
+        return None
+    model = _model(provider)
+    if (model.access != "open_weight" or model.presents_fields or model.resources.max_batch != 1
+            or getattr(extra, "model", None) != model.model or getattr(extra, "revision", None) != model.revision):
+        raise ValueError(f"Incompatible ordered-field presenter for {provider}")
+    return extra
+
+
+def presenter_hash(provider):
+    """Fingerprint a separately shipped presenter for the replay and its pilot gate."""
+    extra = _companion(provider)
+    return file_sha256(Path(inspect.getfile(type(extra)))) if extra is not None else None
+
+
 def __getattr__(name):
     if name == "PROVIDERS":
         # Decision models that declare a native ordered-state interface.
-        return {n for n, m in registry.discover("decision").items() if m.presents_fields}
+        native = {n for n, m in registry.discover("decision").items() if m.presents_fields}
+        return native.union(registry.discover("field_presenters"))
     raise AttributeError(name)
 
 
@@ -72,4 +94,4 @@ def evaluate_in_batch(client, requests, position, presentation):
 def prepare(client, payload):
     """Use one ordered state for the native-token witness and its actual forward pass."""
     require_nonempty_text(payload)
-    return _model(client.provider).present_fields(client, payload)
+    return (_companion(client.provider) or _model(client.provider)).present_fields(client, payload)

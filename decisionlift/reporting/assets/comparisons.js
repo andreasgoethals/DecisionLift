@@ -34,8 +34,9 @@ function gains(){
   if(mode==="columns"){fieldPanel(card);return;}
   if(mode==="matrix"){matrix(card);return;}
   if(mode==="averages"){inputComparison(card,false,state.focus);return;}
-  const controls=node(card,"controls"),ids=distinct((mode==="paired"?sensitivity:D.context_scores).map(r=>r.dataset));
-  const d=loadLabel("data",ids),choices=distinct(sensitivity.filter(r=>r.dataset===d).map(r=>r.predictor));
+  const source=mode==="paired"?sensitivity:D.context_scores;
+  const controls=node(card,"controls"),ids=distinct(source.map(r=>r.dataset));
+  const d=loadLabel("data",ids),choices=distinct(source.filter(r=>r.dataset===d&&r.evaluation!=="B4"&&r.predictor).map(r=>r.predictor));
   const p=loadLabel("predictor",choices,choices.includes("catboost")?"catboost":choices[0]);
   selectDataset(controls,"g-data",ids,d,data=>setState({data}),false);
   if(choices.length)choose(controls,"g-predictor","Predictor",entries(choices,learner),p,predictor=>setState({predictor}));
@@ -52,7 +53,8 @@ function gains(){
       cell=>strip(cell,r.raw_gain,hasLoss?-bound:0,bound,[],r.raw_gain<0?"var(--loss)":"var(--accent)"),
       cell=>html("b",delta(r.raw_gain,4),cell,r.raw_gain<0?"loss":"gain"),pct(r.gain),...(allRelative?[pct(r.relative)]:[])],"paired");
   if(rows.some(r=>!finite(r.gain)))
-    html("p","The baseline is too close to 1 for a stable ratio. The raw differences remain informative.",card,"note");
+    html("p",D.minimum_gap===0?"A baseline of 1 leaves no gap to close. Compare the raw differences instead.":
+      "The remaining gap is below this release’s threshold. Compare the raw differences instead.",card,"note");
   if(allRelative)html("p","Relative scores place the gain between the lowest and highest gain in this fixed comparison, from 0% to 100%. A high relative score can still represent a small change.",card,"fine");
   button(card,"Compare other ways to use text →",()=>setState({mode:"context"}),"link");
 }
@@ -85,8 +87,9 @@ function matrix(card){
     const n=k==="utility"?scoreByModel.get(r.id)?.datasets:gain(r.id,k)?.datasets;
     td.title=label(r.id)+" · "+pct(v)+" · "+count(n,"dataset");
   };
-  if(relative)table(card,["Decision model","Relative score / 100","Gap closed",costName],rows,r=>[
-    modelButton(r.id),finite(r.relative)?fmt(100*r.relative,1):"—",pct(r.utility),showVal(val(r.id,"cost"),"cost")]);
+  const costColumn=!mixedTime&&rows.some(r=>finite(val(r.id,"cost")));
+  if(relative)table(card,["Decision model","Relative score / 100","Gap closed",...(costColumn?[costName]:[])],rows,r=>[
+    modelButton(r.id),finite(r.relative)?fmt(100*r.relative,1):"—",pct(r.utility),...(costColumn?[showVal(val(r.id,"cost"),"cost")]:[])]);
   else table(card,["Decision model","Overall",...preds.map(learner)],rows,r=>[modelButton(r.id),cell(r,"utility"),...preds.map(p=>cell(r,p))],"matrix");
   const coverageRange=key=>{
     const counts=rows.filter(r=>finite(r[key])).map(r=>key==="utility"?
@@ -142,7 +145,7 @@ function contextPanel(card,controls,d,p,metric){
     const v=r.kind==="decision"||!r.variant?"":" · "+(r.variant.includes("joint")?"together":"per field");
     return (methods[r.arm]||asText(r.arm))+rep+v;
   };
-  const hdr=heading(card,"B1–B4   /   "+dataName(d),metric+" · "+learner(p),"Compare different ways to encode the same text. Decision features combine answers for each field separately and for all fields together.");
+  const hdr=heading(card,"B1–B4   /   "+dataName(d),metric+" · "+(p?learner(p):"Native text systems"),"Compare different ways to encode the same text. Decision features combine answers for each field separately and for all fields together.");
   exportRows(hdr,group,"context");
   if(id){
     const inputs=inputRows(scores,[meta.get(d)],p,id,"e5_small_v2",true);

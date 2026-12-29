@@ -13,7 +13,7 @@ import os
 import sqlite3
 import sys
 import time
-from contextlib import closing
+from contextlib import closing, contextmanager
 from itertools import batched
 from pathlib import Path
 
@@ -72,6 +72,12 @@ def verify_checkpoint(folder, model, expected):
               for f in (folder / part).rglob("*") if f.is_file()}
     if not actual or set(receipt["files"]) != actual:
         raise ValueError("Unexpected checkpoint file set")
+    # A model can pin a single safetensors file in addition to the installation receipt.
+    expected_weights = getattr(model, "checkpoint_settings", {}).get("weights_sha256")
+    if expected_weights is not None and (
+        receipt["files"].get("weights/model.safetensors", {}).get("sha256") != expected_weights
+    ):
+        raise ValueError("Wrong pinned weight digest")
     for name in actual:
         f = folder / name
         info = f.stat()
@@ -84,6 +90,47 @@ def _check_token_ledger(db, audit_id):
     row = db.execute("SELECT recipe_json FROM identity WHERE id=1").fetchone()
     if not row or digest(json.loads(row[0])) != audit_id:
         raise ValueError("Token database is bound to another audit")
+
+
+def _sglang_owner():
+    """Trust only the process this allocation started on the publisher's fixed port."""
+    import psutil
+
+    raw = os.environ.get("DECISIONLIFT_SGLANG_PID", "")
+    if not raw.isdecimal() or int(raw) <= 0:
+        raise RuntimeError("The launch script must supply its live SGLang listener PID")
+    process = psutil.Process(int(raw))
+    job = "job_" + os.environ["SLURM_JOB_ID"]
+
+    def groups(pid):
+        lines = Path(f"/proc/{pid}/cgroup").read_text().splitlines()
+        return {line for line in lines if job in line.split(":", 2)[-1].split("/")}
+
+    current = groups("self")
+    if not current or current != groups(process.pid):
+        raise RuntimeError("The SGLang listener must belong to this Slurm job step")
+    if not any(conn.status == psutil.CONN_LISTEN and conn.laddr == ("127.0.0.1", 30000)
+               for conn in process.net_connections(kind="tcp4")):
+        raise RuntimeError("This job's SGLang process does not own the loopback listener")
+    return process
+
+
+def _guard_server(predict, owner):
+    """Stop when the original process exits, even if a different job reuses its port."""
+    import psutil
+
+    def check():
+        if not owner.is_running() or owner.status() == psutil.STATUS_ZOMBIE:
+            raise RuntimeError("SGLang listener exited during feature extraction")
+
+    def guarded(*args, **kwargs):
+        check()
+        answer = predict(*args, **kwargs)
+        check()
+        return answer
+
+    check()
+    return guarded
 
 
 class ExtensionClient(SelfHostedClient):
@@ -127,10 +174,11 @@ class ExtensionClient(SelfHostedClient):
         start = time.monotonic()
         # The shared client enters inference mode around each prediction. Load
         # ordinary parameters so a runtime can initialise buffers between calls.
+        owner = _sglang_owner() if plugin.checkpoint_settings.get("backend") == "sglang" else None
         loaded = plugin.load(folder / "weights", self.counter, plugin.checkpoint_settings, torch)
         torch.cuda.synchronize()
         self.load_seconds = time.monotonic() - start
-        self.model = loaded.model
+        self.model = loaded.model if owner is None else _guard_server(loaded.model, owner)
         self.settings = dict(provider=provider, model=plugin.model, version=plugin.revision,
                              template_version=TEMPLATE_VERSION, api_mapping_version=provider + "-self-hosted-v1",
                              request_configuration=_runtime_settings(pinned, loaded))
@@ -215,11 +263,41 @@ def _verified_requests(cache, client, records, *, resuming):
                 yield from cached_batches(cache, client, [request], 1)
 
 
+@contextmanager
+def _store_lock(path):
+    """Exclude legacy workers and the shared compaction and transfer writers."""
+    with (file_lock(path.with_suffix(".extraction.lock"), timeout=1),
+          file_lock(path.with_suffix(".lock"), timeout=1)):
+        yield
+
+
+def _record_allocation(path, dataset, review_hash, *, resuming):
+    """Keep the Slurm identifiers of failed starts until the final receipt exists."""
+    marker = path.with_suffix(".attempts.json")
+    if marker.is_symlink() or marker.resolve() != marker:
+        raise ValueError("Unexpected attempt record location")
+    trace = dict(settings_sha256=path.parent.name, dataset=dataset, approval=review_hash)
+    attempts = []
+    if marker.exists():
+        saved = json.loads(marker.read_bytes())
+        attempts = saved.pop("allocations")
+        if not resuming or saved != trace or not isinstance(attempts, list):
+            raise ValueError("Previous attempt belongs to a different campaign")
+    current = dict(job_id=os.environ["SLURM_JOB_ID"], restart=int(os.environ.get("SLURM_RESTART_COUNT", 0)))
+    if not attempts or attempts[-1] != current:
+        attempts.append(current)
+        write_json(marker, dict(trace, allocations=attempts))
+    return attempts
+
+
 def extract(client, dataset, review, root):
     """Stop at a complete dataset. Interrupted stores resume against the same settings."""
     expected = identity(client.settings, client.audit_id, client.panel)
     item = client.panel[dataset]
+    review_hash = file_sha256(review)
     approval = _approval(review, expected, dataset)
+    if review_hash != file_sha256(review):
+        raise ValueError("Approval changed while checking the feature review")
     limit = approval.get("limit_requests")
     if limit != item["unique_inputs"]:
         raise ValueError("Review must specify the exact request limit for this dataset")
@@ -229,16 +307,23 @@ def extract(client, dataset, review, root):
     if folder.resolve().parent != Path(root).resolve() or path.resolve() != path or path.parent != folder:
         raise ValueError("Unrecognised response location")
     started = time.monotonic()
-    with file_lock(path.with_suffix(".lock"), timeout=1):
+    with _store_lock(path):
         resuming = path.exists()
         receipt = path.with_suffix(".json")
-        if receipt.is_symlink() or (receipt.exists() and not resuming):
+        if receipt.is_symlink() or (
+            not resuming and (receipt.exists() or path.with_suffix(".attempts.json").exists())
+        ):
             raise ValueError("Inconsistent response receipt or store")
         prior = json.loads(receipt.read_bytes()) if receipt.is_file() else None
-        if prior and (any(prior.get(k) != v for k, v in expected.items()) or prior.get("dataset") != dataset
-                      or prior.get("approval") != file_sha256(review)):
+        if receipt.exists() and (
+            not isinstance(prior, dict)
+            or any(prior.get(k) != v for k, v in expected.items())
+            or prior.get("dataset") != dataset
+            or prior.get("approval") != review_hash
+        ):
             raise ValueError("Previous receipt belongs to a different campaign")
-        cache = ResponseCache(path, dataset)
+        cache = ResponseCache(path, dataset, compact_if_new=True)
+        allocations = _record_allocation(path, dataset, review_hash, resuming=resuming)
 
         def requests():
             for n, (_, request) in enumerate(_records(item, client.settings)):
@@ -259,14 +344,16 @@ def extract(client, dataset, review, root):
             raise ValueError("Wrong number of completed requests")
         report = dict(**expected, settings=client.settings, dataset=dataset, completed=completed,
                       reused=reused, seconds=time.monotonic() - started, load_seconds=client.load_seconds,
-                      job_id=os.environ["SLURM_JOB_ID"], approval=file_sha256(review))
+                      job_id=os.environ["SLURM_JOB_ID"], approval=review_hash, allocations=allocations)
         if prior is not None:
             # An idempotent audit must not replace the original job and timing.
             if not completed:
+                path.with_suffix(".attempts.json").unlink()
                 return report
             attempts = prior.pop("previous_attempts", [])
             report["previous_attempts"] = [*attempts, prior]
         write_json(receipt, report)
+        path.with_suffix(".attempts.json").unlink()
         return report
 
 
@@ -283,7 +370,7 @@ def publish_views(root, review, audit, dataset):
     if (folder.resolve().parent != Path(root).resolve() or path.parent != folder or not path.is_file()
             or path.resolve() != path or path.with_suffix(".json").is_symlink()):
         raise ValueError("Unrecognised response location")
-    with file_lock(path.with_suffix(".lock"), timeout=1):
+    with _store_lock(path):
         report = json.loads(path.with_suffix(".json").read_bytes())
         settings = report["settings"]
         expected = identity(settings, audit["audit_id"], panel)

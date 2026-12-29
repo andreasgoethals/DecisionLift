@@ -36,6 +36,8 @@ decisionlift --include ./my_plugins run --component my_decider --suite decisionl
 
 Cohorts come from the suite. `--cohort paper` (the default, recorded as `open_weight`) is the paper's 16 decision models, and `--cohort registered` selects every installed model by capability. Use `decisionlift run B1 --plan` to preview all installed predictors. With `--suite decisionlift-v1`, the paper grid uses linear/logistic regression, CatBoost, Causilo 1.5 and TabPFN-3.5. B4 compares three systems that read the raw text. Pairing each of them with decision features is an optional extension outside the study. Other predictors, including KumoTabular, LightGBM, TabICL and LimiX, remain available in the registered cohort. A new structured predictor supplies a builder, a reproducible revision and its class/column limits. It can participate in another suite independently of the paper. A model listed only for future implementation cannot produce a score. A dataset declares its task, source, revision, text fields and class meanings through `DatasetMeta`. Supply row counts and structured column names when requesting cluster sizing.
 
+For a benchmark addition, tell the reviewers which existing edition your results extend. The [worked example](study/README.md#adding-models-to-the-study) shows how the study runs new fits once and updates comparisons that depend on the full model list. Contributors need no write access to the leaderboard or the shared Dataset.
+
 ## One contract for decision models
 
 Export one `MODEL` instance under a unique name. The registry resolves the instance. Its access type selects the transport. Every model receives the same frozen request and must produce probabilities aligned with the documented answer order. Keep provider-specific payloads and decoding inside the adapter. The shared extractor validates the response, records provenance and reuses a saved answer for the same request and settings. Avoid adding model-name branches to evaluators, runners or notebooks.
@@ -114,7 +116,7 @@ The resolver uses the first configured source in this order.
 1. An explicit `api_key=` argument supplied in memory.
 2. The provider variable, for example `TYPESAFE_API_KEY` for Jev.
 3. `DECISIONLIFT_<PROVIDER>_API_KEY`.
-4. The JSON file named by `DECISIONLIFT_SECRETS_FILE`, or the default user file off-cluster. A provider entry looks like `{"acme_api": {"api_key": null}}` before configuration.
+4. The JSON file named by `DECISIONLIFT_SECRETS_FILE`, or the default user file off-cluster. The default template skips unused entries such as `{"acme_api": {"api_key": null}}`. In an explicitly selected file, omit unused providers. An entry with a null key there stops resolution so a run cannot silently use a different account.
 5. The legacy `CredentialSpec.local_file`, off-cluster only.
 
 An invalid value in a higher-priority source stops resolution. On a cluster, supply the variable or a protected path through the site's secret mechanism. Never copy a workstation file into a job bundle or put keys in a notebook, command argument, manifest or issue. Rotate any exposed key.

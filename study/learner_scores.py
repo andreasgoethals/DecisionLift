@@ -721,6 +721,8 @@ def confirmatory_forest_table(pooled: pd.DataFrame, contrasts, results: pd.DataF
     from decisionlift.evaluations.common.inference import POOLED_CONTRASTS, _pooled_values
 
     rows = []
+    # The published draws share a generator. Keep the configured contrast order,
+    # including when selecting a subset for display after this computation.
     rng = np.random.default_rng(seed)
     for contrast, result in zip(contrasts, results.to_dict("records")):
         values = _pooled_values(pooled, contrast)

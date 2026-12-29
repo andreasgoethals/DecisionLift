@@ -30,6 +30,8 @@ def run_js():
         + "function pairedBehaviour(" + code("function pairedBehaviour(", "function behaviourLink(")
         + "const embeddingName=" + code("const embeddingName=", "function inputComparison(")
         + "function matchedRanks(" + code("function matchedRanks(", "function rankPaths(")
+        + "function deviceName(" + code("function deviceName(", "const hardware=")
+        + "function comparisonRows(" + code("function comparisonRows(", "function answers(")
         + "function budgetSeries(" + code("function budgetSeries(", "function budgetChoices(")
     )
 
@@ -107,7 +109,7 @@ assert.equal(preferredBaseline(rows,["task","extra"],p),"first");
 
 def test_field_panel_pairs_before_median_and_rejects_missing_or_tied_winners(run_js):
     run_js("""
-const sets=[{id:"d",fields:["foo","bar"],task:"regression"}];
+const sets=[{id:"retired"},{id:"d",fields:["foo","bar"],task:"regression"}];
 const providers=["a","b","c"];
 const full=providers.map((component,i)=>({
     dataset:"d",predictor:"p",kind:"decision",component,arm:"non_text_plus_per_column",
@@ -207,4 +209,28 @@ assert.doesNotMatch(gainHeadline(average),/remain positive/);
 assert.doesNotMatch(gainHeadline(typical.slice(0,2)),/remain positive/);
 assert.doesNotMatch(gainHeadline([...typical,{...typical[0],metric:"roc_auc",dataset:"c"}]),/remain positive/);
 assert.equal(selectedComplements([{...cells[0],mean_score:null}],"mean")[0].aggregate,"median");
+""")
+
+
+def test_partial_evidence_and_unrecorded_hardware_do_not_become_ranked_results(run_js):
+    run_js("""
+const models=["m"];
+const D={dataset_count:2,answer_reporting:{geometry:["e","f"]},behaviour:[
+    {component:"m",axis:"validity",status:"partial",value:null,observed_value:.88,datasets:1,expected_datasets:2}
+]};
+const row=measureRows("validity","",false)[0];
+assert.equal(row.value,null);
+assert.equal(row.observed,.88);
+assert.equal(row.n,1);
+assert.deepEqual(measureRows("stability","",false),[]);
+const geometry=[{cells:[["m","x",.25],["m","y",.5]]}];
+assert.equal(measureRows("a3_similarity","",false)[0].value,null);
+geometry.push({cells:[["m","x",.75]]});
+const partial=measureRows("a3_similarity","",false)[0];
+assert.equal(partial.value,null);
+assert.equal(partial.n,1);
+assert.equal(measureRows("a3_similarity","x",false)[0].value,.5);
+assert.equal(measureRows("a3_similarity","y",false)[0].value,null);
+for(const value of [null,"","  unknown ","unrecorded","A100, B200"])assert.equal(deviceName(value),"");
+assert.equal(deviceName(" b200 "),"B200");
 """)

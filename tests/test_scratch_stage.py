@@ -48,6 +48,32 @@ def marker(durable, work):
     )
 
 
+def test_tar_has_its_own_staging_path(monkeypatch):
+    monkeypatch.setenv("DECISIONLIFT_RUNTIME_PROFILE", "blackwell-cu130")
+    with pytest.raises(ValueError, match="prepare_tar"):
+        stage.stage("e5_tar")
+
+
+def test_release_all_checks_later_workspaces_after_wait(monkeypatch):
+    import sys
+
+    from decisionlift.platform.vsc import containers, scheduling, scratch_capacity
+
+    checked = []
+    def release(runtime, *, apply):
+        checked.append(runtime)
+        if runtime == "first":
+            raise stage.WorkspaceBusy("first")
+        return {"runtime": runtime}
+
+    monkeypatch.setattr(containers, "RUNTIMES", ["first", "next"])
+    monkeypatch.setattr(sys, "argv", ["release", "--all"])
+    monkeypatch.setattr(scheduling, "require_cpu_staging", lambda: None)
+    monkeypatch.setattr(scratch_capacity, "release", release)
+    assert scratch_capacity.main() == scratch_capacity.QUEUE_CHECK_UNAVAILABLE
+    assert checked == ["first", "next"]
+
+
 def test_timing_journals_are_published_only_after_all_datasets_finish(roots):
     durable, work = roots
     marker(durable, work)

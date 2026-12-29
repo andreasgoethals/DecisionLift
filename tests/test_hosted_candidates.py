@@ -71,7 +71,7 @@ def plugins(tmp_path_factory):
 
 def test_unqualified_providers_are_preview_only(monkeypatch):
     assert set(NAMES) == {
-        "bailian", "celeris_11", "decide_11", "drex_max_25", "gemini_decision_2",
+        "bailian", "celeris_11", "decide_11", "drex_max_25", "gemini_decision_1", "gemini_decision_2",
         "heygen_decision_1", "jev_116", "kettei_chub", "kettei_fat", "luna", "mercury_decide",
         "microsoft_11", "morph_reflex", "pplx_decider_13", "pplx_decider_13_free",
         "sage", "scaledown_classify_1",
@@ -285,6 +285,26 @@ def test_reject_ambiguous_evidence(plugins):
         response_features(req, dict(reply, answers=reply["answers"] * 2))
     assert bind(m, "score").cache_key != bind(route("luna").pin("fixture", DATE), "score").cache_key
 
+def test_jev_116_independently_rounded_score_preserves_the_original_probabilities(plugins):
+    model = plugins["jev_116"]
+    request = bind(model, "score")
+    reply = sample(model, "score", request)
+    answer = reply["answers"][ID]
+    values = [0, 0, .01, .02, .13, .33, .28, .23, 0]
+    answer.update(probabilities={str(i): p for i, p in enumerate(values)}, score=5.53)
+    original = canonical_json(reply)
+    assert response_features(request, reply)["expected_direction"] == pytest.approx(1.54)
+    assert canonical_json(reply) == original and model.precision_evidence
+    answer["score"] = 5.8
+    with pytest.raises(ValueError, match="inconsistent"):
+        response_features(request, reply)
+    # A full-precision distribution with the same discrepancy still fails.
+    answer.update(score=5.53)
+    answer["probabilities"].update({"4": .1301, "5": .3299})
+    with pytest.raises(ValueError, match="inconsistent"):
+        response_features(request, reply)
+
+
 def test_supplementary_release_evidence_does_not_change_paid_request():
     spec = route("jev_116")
     old = spec.pin("test-release-3", DATE)
@@ -393,6 +413,7 @@ def test_luna_explicit_mode_preserves_input_and_avoids_cache_charges():
 # and score descriptions. Bump that mapping before changing these fixture hashes.
 @pytest.mark.parametrize(("name", "expected"), [
     ("jev_116", "5f608d466d6634b52d9fa5206973f63c9b04b68290435b05ba5b286008b43d7a"),
+    ("gemini_decision_1", "65398a2f8c2711e0dddeb9913fb290379e16485e5f40ae27b0e6ded6275c6a0b"),
     ("gemini_decision_2", "6c9e6e454b191819cc58572263728280223c72fcea03a34b4df588252abb9fde"),
     ("microsoft_11", "2301174070f5e96c966ce634cfa1eaeb67a247830cdb131ec5e312a99c9ee5c5"),
     ("drex_max_25", "31344dcd9a9e27840fddb134d06570f59c3050dd7e272e1decf9c1b26dce4482"),
@@ -446,12 +467,14 @@ def test_failed_native_answer_cannot_become_a_successful_feature(plugins, name):
             response_features(request, reply)
 
 
-def test_request_only_decoder_rejects_identity_changes():
-    spec = route("gemini_decision_2")
+@pytest.mark.parametrize("release", ["1", "2"])
+def test_request_only_decoder_rejects_identity_changes(release):
+    spec = route(f"gemini_decision_{release}")
     with pytest.raises(ValueError, match="Request-only"):
-        spec.pin("2", DATE, request_only=True, reported_model="alias")
-    model = spec.pin("2", DATE, request_only=True)
+        spec.pin(release, DATE, request_only=True, reported_model="alias")
+    model = spec.pin(release, DATE, request_only=True)
     req = bind(model, "choice")
+    assert model._body(req)["model"] == f"gemini-decision-{release}"
     answer = sample(model, "choice", req)
     del answer["model"]
     decoded = model.backend.decode_response(req, answer)
@@ -533,3 +556,91 @@ def test_decider_free_route_requires_explicit_free_and_private_routing(plugins):
     for override in ({"legend": {"0": "inconsistent"}}, {"probabilities": {}}):
         with pytest.raises(ValueError):
             response_features(req, {**raw, "answers": {ID: {**raw["answers"][ID], **override}}})
+
+
+@pytest.mark.parametrize(("name", "case"), [
+    ("luna", "conflict"), ("gemini_decision_2", "conflict"), ("sage", "conflict"),
+    *[(provider, case) for provider in ("sage", "gemini_decision_1", "heygen_decision_1")
+      for case in ("missing_versioned", "invalid_input")],
+])
+def test_reviewed_usage_only_release_is_offline_and_keeps_the_native_answer(
+    name, case, plugins, tmp_path, isolated_output,
+):
+    from dataclasses import replace
+
+    from decisionlift.core.utils.serialization import file_sha256, write_json
+    from decisionlift.features.extraction import recovery
+    from decisionlift.features.extraction.extraction import DatasetExtractor, ExtractionLimits
+    from decisionlift.features.extraction.hosted_usage import read_usage
+    from decisionlift.features.stores.cache import ResponseCache
+
+    model = plugins[name]
+    req = replace(bind(model, "choice"), provenance_json='{"dataset_id":"test"}')
+    settings = json.loads(req.settings_json)
+    raw = sample(model, "choice", req)
+    if case == "missing_versioned":
+        raw.get("data", raw).update(version=model.revision, usage=None)
+    elif case == "invalid_input":
+        raw.get("data", raw)["usage"] = {"input_tokens": True}
+    elif name == "luna":
+        raw["usage"]["input_tokens_details"] = {"cached_tokens": 3}
+    elif name == "sage":
+        raw["meta"] = {"usage": {"input_tokens": 42}}
+    else:
+        raw["usage"].update(total_input_tokens=42, input_tokens=23)
+    sent = []
+
+    class Recording:
+        def request(self, method, url, headers, body):
+            sent.append(url)
+            return 200, {}, json.dumps(raw).encode()
+
+    client = model.backend.open_client(settings, allow_network=True, http=Recording())
+    client.authorize(api_key="fixture-secret")
+    db_path = tmp_path / ("c" * 64) / "stores" / "test.sqlite3"
+    cache = ResponseCache(db_path, "test")
+    limits = ExtractionLimits(1, .042, 64000, 1, 100000)
+
+    def evaluate():
+        return DatasetExtractor(cache, client, limits, validate_context=model.body_limit(8192)).evaluate(req)
+
+    assert evaluate() == "ambiguous_usage"
+    (job,) = recovery.inspect(db_path)
+    raw_projection = model.ledger_reply(raw)
+    if case == "missing_versioned":
+        assert raw_projection["version"] == model.revision
+    else:
+        with pytest.raises(ValueError):
+            response_features(req, raw_projection)
+    evidence = write_json(tmp_path / "receipt.json", {"billed": True, "tokens": 23})
+    review = write_json(tmp_path / "review.json", {
+        "stage": "jev_request_recovery", "accepted": True, "reviewed_by": "test reviewer",
+        "evidence": [{"path": str(evidence), "sha256": file_sha256(evidence)}],
+        "request_key": job["request_key"], "expected_job_sha256": job["expected_job_sha256"],
+        "dataset_id": "test", "action": "reconcile_billing", "release_saved_answer": True,
+        "charged_usd": 23 * .042 / 1e6, "input_tokens": 23, "retry_if_response_missing": False,
+    })
+    recovery.resolve(db_path, review, apply=True, writers_stopped=True)
+    assert evaluate() == "recovered_response"
+    assert evaluate() == "cache_hit"
+    releases = {}
+    counts = read_usage(db_path, "test", limits, releases=releases)
+    reported = model.revision if case == "missing_versioned" else None
+    assert releases == {(model.model, reported): 1}
+    assert counts["attempts"] == len(sent) == counts["completed"] == 1
+    assert counts["input_tokens"] == 23 and counts["held_usd"] == 0
+    saved = cache.get(req, kind="verified_response")
+    assert saved["provider_response"] == raw and saved["usage"] is None
+    assert response_features(req, saved)["p_c001"] == .8
+    for tampered in (None, {}, dict(saved["decisionlift_usage_review"], request_key="wrong")):
+        with pytest.raises(ValueError):
+            response_features(req, dict(saved, decisionlift_usage_review=tampered))
+    # A cached copy has no authority to clear the hold in a different ledger.
+    foreign = ResponseCache(tmp_path / "foreign.sqlite3", "test")
+    foreign.put(req, saved, kind="verified_response")
+    with pytest.raises(ValueError, match="review"):
+        DatasetExtractor(foreign, client, limits, validate_context=model.body_limit(8192)).evaluate(req)
+    assert len(sent) == 1
+    for changed in ({"model": "wrong"}, {"version": "wrong"}, {"answers": {}}, {"error": "failed"}):
+        with pytest.raises(ValueError):
+            response_features(req, dict(saved, provider_response={**raw, **changed}))

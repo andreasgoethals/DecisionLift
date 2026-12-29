@@ -101,3 +101,64 @@ def test_long_campaign_uses_bounded_windows_and_counts_boundary_jobs_once(monkey
     assert f"--endtime={since + timedelta(days=28)}" in calls[0]
     assert f"--starttime={since + timedelta(days=28)}" in calls[1]
     assert "--endtime=now" in calls[2]
+
+
+def test_grouped_campaign_needs_a_matching_worker_and_counts_allocations_once(tmp_path):
+    from decisionlift.platform.vsc.compute_ledger import _panel_plan
+
+    project = "/storage/DecisionLift"
+    root = project + "/qualification/"
+    prefix = SAMPLE.splitlines()[0].split("sbatch")[0].replace("decisionlift-features", "DL-p28-gpu")
+    script = f"sbatch {root}private/scripts/slurm/gpu_worker.sh {root}groups28-123/group.sh "
+    common = f"{project} {root}panel28-demo strands_decider_31b 11"
+    line = f"{prefix}{script}{'a' * 64} {common} gpu {'b' * 64} 2"
+    row, = parse_sacct(line)
+    assert (row["stage"], row["decision_model"], row["dataset_id"]) == (
+        "decision_feature_creation", "strands_decider_31b", None)
+    assert row["dataset_ids"] is None
+    plan = tmp_path / "plan.tsv"
+    plan.write_text("".join(f"T_{i} 10 5 1 {'a' * 64} {i % 4} 60\n" for i in range(10)))
+    signature, groups = _panel_plan(plan)
+    plans = {signature: groups}
+    assert groups == {0: ["T_0"], 1: ["T_1"], 2: ["T_2", "T_6"], 3: ["T_3"],
+                      4: ["T_4", "T_8"], 5: ["T_5", "T_9"], 6: ["T_7"]}
+    assert parse_sacct(line, plans=plans)[0]["dataset_ids"] is None
+    assert parse_sacct(line.replace("b" * 64, signature), plans=plans)[0]["dataset_ids"] == ["T_2", "T_6"]
+    assert not parse_sacct(line.replace("DecisionLift", "other"))
+    assert not parse_sacct(line.replace("DecisionLift/qualification/", "DecisionLift/qualification/../"))
+    views = line.replace("p28-gpu", "p28-views").replace(" gpu ", " cpu ").replace("a" * 64 + " ", "")
+    assert parse_sacct(views)[0]["stage"] == "result_export"
+    assert parse_sacct(line.replace("p28-gpu", "p28-replay"))[0]["stage"] == "label_free_studies"
+
+
+def test_feature_job_understands_panel_and_seed_approval_paths():
+    gpu = SAMPLE.splitlines()[0].split("sbatch")[0]
+    line = "sbatch /qualification/check/run.sh /project /pack /check features table /q/bison_1/table.json HASH 10"
+    row, = parse_sacct(gpu + line)
+    assert (row["decision_model"], row["dataset_id"]) == ("bison_1", "table")
+    assert parse_sacct(gpu + line.replace("table.json", "other.json"))[0]["decision_model"] is None
+    seed = ("sbatch --job-name=decisionlift-features-elephant_1 /storage/DecisionLift/qualification/job/worker.sh "
+            "/project /gpu HASH features table /q/ele-gate/pilot-review.json HASH 10")
+    assert parse_sacct(gpu + seed)[0]["decision_model"] == "elephant_1"
+
+
+def test_scratch_qualification_needs_the_historical_worker_tree_and_counts_requeues():
+    sample = SAMPLE.splitlines()[0].split("sbatch")[0].replace("decisionlift-features", "DL-b200")
+    cmd = "sbatch /gpfs1/scratch/123/vsc12345/DL-compact-23dec-123abc/try09/smoke.sh"
+    row, = parse_sacct(sample.replace("COMPLETED", "REQUEUED") + cmd)
+    assert row["stage"] == "qualification" and row["gpu_hours"] == 39384 / 3600
+    assert not parse_sacct(sample + cmd.replace("DL-compact", "other"))
+    assert not parse_sacct(sample + cmd.replace("try09", "../try09"))
+    assert not parse_sacct(sample.replace("DL-b200", "different") + cmd)
+
+
+def test_signed_workers_preserve_which_dataset_ran_without_claiming_an_entire_panel():
+    sample = SAMPLE.splitlines()[0].split("sbatch")[0].replace("decisionlift-features", "DL-p29-eg-01")
+    root = "/storage/DecisionLift"
+    package = root + "/qualification/build"
+    command = (f"sbatch {package}/worker.sh {'b' * 64} {root} {package} {'c' * 64} features "
+               f"table {root}/qualification/plan/new_model/table.json {'a' * 64} 20")
+    row, = parse_sacct(sample + command)
+    assert (row["stage"], row["decision_model"], row["dataset_id"]) == ("decision_feature_creation", "new_model", "table")
+    assert not parse_sacct(sample + command.replace("DecisionLift", "unrelated"))
+    assert parse_sacct(sample + command.replace("c" * 64, "malformed"))[0]["stage"] != "decision_feature_creation"

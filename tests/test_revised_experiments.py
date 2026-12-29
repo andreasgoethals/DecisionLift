@@ -230,6 +230,66 @@ def test_telemetry_failure_preserves_diagnostics_without_changing_model_result(
     assert report["gpu_allocation"]["SLURM_JOB_GPUS"] == "3"
 
 
+def test_telemetry_write_error_does_not_publish_a_successful_stream(monkeypatch, tmp_path):
+    import json
+    from threading import Event
+
+    from decisionlift.platform.vsc import monitor
+
+    monkeypatch.setenv("SLURM_JOB_ID", "1234")
+    monkeypatch.setattr(monitor.paths, "on_cluster", lambda: True)
+    monkeypatch.setattr(monitor.paths, "logs_dir", lambda phase: tmp_path / "logs")
+    monkeypatch.setattr(monitor.paths, "manifests_dir", lambda phase: tmp_path / "manifests")
+    monkeypatch.setattr(monitor, "gpu_sample", lambda: [["GPU-test", "device", "80", "2", "0", "0", "0"]])
+    failed = Event()
+    writer = monitor.csv.writer
+
+    def broken(stream):
+        output = writer(stream)
+
+        class BrokenWriter:
+            def writerow(self, row):
+                if row[0] == "elapsed_seconds":
+                    return output.writerow(row)
+                failed.set()
+                raise OSError("no space left")
+        return BrokenWriter()
+
+    class Child:
+        def wait(self):
+            assert failed.wait(10)
+            return 0
+
+    monkeypatch.setattr(monitor.csv, "writer", broken)
+    monkeypatch.setattr(monitor.subprocess, "Popen", lambda *a, **k: Child())
+    assert monitor.run(["test-command"], interval=1) == 0
+    receipt = json.loads(next((tmp_path / "manifests").rglob("*.json")).read_text())
+    assert receipt["sampling_status"] == "failed"
+    assert receipt["samples_file"] is None
+    assert receipt["sampling_errors"] == ["OSError"]
+    assert len(list((tmp_path / "logs").rglob("*.csv.gz.partial"))) == 1
+
+
+def test_telemetry_never_advertises_incomplete_gzip(tmp_path):
+    import gzip
+
+    import pytest
+
+    from decisionlift.platform.vsc import monitor
+
+    target = tmp_path / "device.csv.gz"
+    with pytest.raises(OSError, match="aborted"), monitor._sample_stream(target) as stream:
+        stream.write("sample\n")
+        stream.flush()
+        assert not target.exists()
+        raise OSError("aborted")
+    assert not target.exists()
+    partial = target.with_name(target.name + ".partial")
+    assert gzip.decompress(partial.read_bytes()) == b"sample\n"
+    with pytest.raises(FileExistsError), monitor._sample_stream(target):
+        pass
+
+
 def test_telemetry_preserves_child_failure_and_uses_separate_small_outputs(monkeypatch, tmp_path):
     import gzip
     import json

@@ -64,10 +64,28 @@ desktop.ini
 # Credentials at every depth. Never store real keys in tracked config/notebook cells.
 .env
 .env.*
+!.env.example
+!.env.sample
+!.env.template
+!.env.*.example
+!.env.*.sample
+!.env.*.template
+.netrc
+_netrc
+.git-credentials
+.secrets/
+.credentials.json
+typesafe.local.json
+liquid.local.json
 /.vsc-storage.local.json
 credentials.json
 credentials.*
-# Public resolver source only. Every credential data file stays ignored.
+client_secret*.json
+# Keep the resolver and clearly named, sanitized examples visible.
+!client_secret.example.json
+!credentials.example.json
+!credentials.sample.json
+!credentials.template.json
 !/decisionlift/core/credentials.py
 secrets.*
 api_keys.*
@@ -76,9 +94,21 @@ kaggle.json
 *.pem
 *.p12
 *.pfx
+*.ppk
+id_rsa
+id_rsa_*
+id_dsa
+id_dsa_*
+id_ecdsa
+id_ecdsa_*
+id_ed25519
+id_ed25519_*
+!id_*.pub
+!public.pem
+!*.public.pem
 .ssh/
-/secrets/
-/credentials/
+secrets/
+credentials/
 /config/**/*.local.*
 
 # Private local manuals and assistant instructions.

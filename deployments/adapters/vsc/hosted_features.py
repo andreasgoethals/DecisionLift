@@ -15,7 +15,7 @@ from pathlib import Path
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 from decisionlift.core.utils import paths
-from decisionlift.core.utils.files import atomic_output, staging_directory
+from decisionlift.core.utils.files import atomic_output, atomic_replace, staging_directory
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import canonical_json, digest, file_sha256
 from decisionlift.features.stores.features import read_sql_block
@@ -162,7 +162,7 @@ def stage(plan, bundle: Path, sha256: str, workspace: Path):
                         keys.clear()
             if file_sha256(bundle) != sha256:
                 raise ValueError("Feature archive changed during import")
-            ready.rename(dest)
+            atomic_replace(ready, dest, fresh_directory=True)
     return dest
 
 

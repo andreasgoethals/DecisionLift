@@ -17,7 +17,23 @@ function ranking(){
     tuned?tuned[1]+" This secondary comparison includes all tasks in the selected family, with equal weight per dataset and predictor.":
     "The primary rank measures the share of the gap to a perfect score that decision features close beyond structured inputs and text availability. Moving from 0.80 to 0.85 closes 25% of that gap.");
   if(!models.length){html("p","This release contains no measured decision models.",root,"note");return;}
-  if(!yKey||!matched.length){answers();return;}
+  if(!tuned){
+    const unranked=D.leaderboard.filter(r=>models.includes(r.component)&&utilityStatus(r));
+    if(unranked.length){
+      const box=more(root,"Unranked B1 measurements · "+count(unranked.length,"model"));
+      table(box,["Model","Reason"],unranked,r=>[modelButton(r.component),utilityStatus(r)]);
+    }
+  }
+  if(mixedTime)html("p","GPU time needs a common device. Open a model profile for its individual measurement.",root,"fine");
+  if(!yKey){if(!D.leaderboard.some(utilityStatus))answers();return;}
+  if(!matched.length){
+    const rank=rankOf(full,"y",lower(yKey));
+    const ordered=full.slice().sort((a,b)=>rank.get(a.id)-rank.get(b.id));
+    table(root,["Rank","Model",titleOf(yKey)],ordered,r=>[rank.get(r.id),modelButton(r.id),showVal(r.y,yKey)]);
+    if(options.length)choose(root,"x-measure","Horizontal axis",entries(options,titleOf),xKey,x=>setState({x}));
+    exportRows(root,ordered.map(r=>({model:label(r.id),rank:rank.get(r.id),[yKey]:r.y})),"leaderboard-"+yKey);
+    return;
+  }
   if(hasGain&&tuningKeys.length)segment(root,"Leaderboard outcome",targets.map(k=>[k,k==="utility"?"B1 · Gap closed":"B3 · "+titleOf(k)+" beyond fine-tuned E5"]),
     yKey,mode=>setState({mode,sort:""}));
   const grid=node(root,"split");
@@ -25,13 +41,13 @@ function ranking(){
   const head=heading(story,"Compare models",xKey==="cost"&&hasGain?"Do costlier models add more?":
     "How does "+titleOf(xKey).toLowerCase()+" relate to "+titleOf(yKey).toLowerCase()+"?");
   const selectRow=node(story,"controls xcontrol");
-  const rename=k=>k==="cost"?"Extraction time":titleOf(k);
+  const rename=k=>k==="cost"&&!gpuTime?costName:titleOf(k);
   choose(selectRow,"x-measure","Horizontal axis",entries(options,rename),xKey,x=>setState({x}));
   const n=axisRow(active,xKey)?.expected_datasets;
   const need=tuned?count(catalogue.filter(d=>(d.task==="regression")===(tuned[2]==="regression")).length,"dataset"):
     hasGain?count(lead?.eligible_datasets??lead?.datasets??0,"dataset"):"";
   html("span",n?count(n,"dataset")+" for "+titleOf(xKey).toLowerCase()+(hasGain?" · "+need+" for "+(tuned?titleOf(yKey):"lift"):""):
-    (xKey==="cost"?hardware.map(h=>h.toUpperCase()).join(", ")+" · whole extraction jobs":"Compare model averages"),selectRow,"muted");
+    (xKey==="cost"?gpuTime?hardware.join(", ")+" · whole extraction jobs":costName:"Compare model averages"),selectRow,"muted");
   if(!hasGain)html("p",helpOf(yKey),head);
   const pick=id=>setState({focus:id,peer:id===peer?active:peer});
   if(matched.length<full.length)html("p",count(full.length-matched.length,"model")+
@@ -60,7 +76,7 @@ function ranking(){
   const labels=node(board,"rankrow titles");
   html("span","#",labels);html("span","Decision model",labels);
   const hdr=(k,t)=>button(labels,t+(state.sort===k||(!sortByX&&k==="y")?" ▾":""),()=>setState({sort:k}),"sort");
-  hdr("y",hasGain&&!tuned?"Lift":titleOf(yKey));html("span",tuned?"Change":"Interval",labels);hdr("x",xKey==="cost"?"GPU s/1k":titleOf(xKey));
+  hdr("y",hasGain&&!tuned?"Lift":titleOf(yKey));html("span",tuned?"Change":"Interval",labels);hdr("x",xKey==="cost"?(gpuTime?"GPU s/1k":"Cost"):titleOf(xKey));
   for(const r of sorted){
     const b=button(board,undefined,()=>pick(r.id),"rankrow"+(r.id===peer?" second":""));
     if(!finite(r.x))b.onclick=()=>openProfile(r.id);

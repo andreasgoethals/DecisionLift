@@ -327,3 +327,36 @@ def test_budget_comparison_preserves_uncertainty_and_total_cost_denominator():
     assert results.metric.eq("R²").all()
     with pytest.raises(ValueError, match="Several joint"):
         policy_comparison(pd.concat([selected, selected]))
+
+
+@pytest.mark.parametrize("mismatch", [None, "providers", "predictors"])
+def test_prepare_uses_selected_cohort_before_loading_folds(tmp_path, monkeypatch, mismatch):
+    from study import acquisition_data as data
+    from study import acquisition_inputs
+
+    panel = Panel({"toy": "regression"}, ("table",), ("new1", "new2"), {}, "verified")
+    requested = []
+
+    def source(dataset_id, *, cohort=None):
+        requested.append((dataset_id, cohort))
+        return SimpleNamespace(
+            providers=("old",) if mismatch == "providers" else panel.providers,
+            predictors=("other",) if mismatch == "predictors" else panel.models,
+            folds=lambda: pytest.fail("Wrong source consumed") if mismatch else "rows",
+        )
+
+    def prepare_arrays(measured, dataset_id, parts):
+        assert measured is panel and dataset_id == "toy" and parts == "rows"
+        return dict(panel=panel.identity, dataset=dataset_id)
+
+    monkeypatch.setattr(acquisition_inputs, "AcquisitionInputs", source)
+    monkeypatch.setattr(data, "prepare_arrays", prepare_arrays)
+    if mismatch:
+        with pytest.raises(ValueError, match="measured B1"):
+            data.prepare(panel, "toy", tmp_path)
+        assert not list(tmp_path.iterdir())
+    else:
+        data.prepare(panel, "toy", tmp_path)
+        with open_arrays(tmp_path, panel, "toy") as cached:
+            assert cached["panel"] == panel.identity
+    assert requested == [("toy", None)]

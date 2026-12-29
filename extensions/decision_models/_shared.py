@@ -15,7 +15,6 @@ from pathlib import Path
 
 from decisionlift.core.interfaces import Loaded, Resources
 from decisionlift.core.utils import paths
-from decisionlift.core.utils.files import staging_parent
 from decisionlift.core.utils.serialization import digest, file_sha256
 from decisionlift.features.questions.provider import QUESTION_ID, semantic_question
 from decisionlift.models._publisher import load_package
@@ -96,7 +95,7 @@ def _fetch(path, url, expected):
             raise ValueError(f"Refusing to overwrite changed file {path.name}")
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=staging_parent(path.parent), delete=False) as handle:
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
         temp = Path(handle.name)
     try:
         with requests.get(url, timeout=(10, 90), stream=True) as response:

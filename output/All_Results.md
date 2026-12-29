@@ -31,13 +31,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -524,6 +524,9 @@ perplexity 11917765                   18               18                3      
 Figure: replay_parity
 {
   "caption": "For each of 16 models, we replay the original requests across 3 pilot datasets. Circles compare a fresh answer to the archived answer. For models with further checks, diamonds show the gap after restoring the original batch and crosses compare two identical singleton calls. The dashed line marks tolerance. Counts give exact matches to the archive when called alone and in the original batch. A dash means no additional check.",
+  "figure_labels": [
+    "Can the model reproduce its archived answers?"
+  ],
   "axes": [
     {
       "title": "",
@@ -1807,9 +1810,12 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW      Women's Clothing       sieve          joint 
 Figure: model_profile_strip
 {
   "caption": "Each row summarises one model’s answers with all text fields together. ROC AUC measures class separation, using macro one-vs-rest AUC for multiclass tasks. Spearman ρ compares expected evidence levels with regression outcomes. The confidence gap compares mean top probability with classification accuracy in percentage points. Dashed lines mark chance ordering, zero correlation and zero gap, respectively. Each dataset contributes once. Bars show the middle half when at least four values are available.",
+  "figure_labels": [
+    "What can a decision model infer from text alone?"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "Class separation\n9 datasets",
       "x_label": "ROC AUC",
       "y_label": "",
       "x_scale": "linear",
@@ -2493,7 +2499,7 @@ Figure: model_profile_strip
       "tables": []
     },
     {
-      "title": "",
+      "title": "Outcome ordering\n9 datasets",
       "x_label": "Spearman ρ",
       "y_label": "",
       "x_scale": "linear",
@@ -3162,7 +3168,7 @@ Figure: model_profile_strip
       "tables": []
     },
     {
-      "title": "",
+      "title": "Confidence gap\n9 datasets",
       "x_label": "Confidence − accuracy (pp)",
       "y_label": "",
       "x_scale": "linear",
@@ -3882,9 +3888,12 @@ Perplexity 27B            0.789125             0.817069                 0.737498
 Figure: standalone_quality_map
 {
   "caption": "Each model reads the combined text fields. We score its answers against known outcomes on rows with text. Classification uses binary or macro one-vs-rest ROC AUC. Values below chance (0.50) share the lightest shade. Regression uses the Spearman correlation between expected evidence level and outcome. Each panel gives a separate median over datasets.",
+  "figure_labels": [
+    "Standalone joint responses before downstream prediction"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "Classification  ·  ROC AUC",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -5280,7 +5289,7 @@ Figure: standalone_quality_map
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression  ·  Spearman ρ",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -6748,9 +6757,12 @@ Figure: standalone_quality_map
 Figure: calibration_map
 {
   "caption": "Each cell gives mean confidence in the top class minus accuracy on the same rows in percentage points. Positive values (red) indicate overconfidence and negative values (blue) indicate underconfidence. An exact tie shares credit. The final column is the median dataset gap per model. Opposing errors can cancel, so the next plot also checks individual confidence bins.",
+  "figure_labels": [
+    "Standalone joint responses before downstream prediction"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "Does confidence exceed accuracy?   ·   Joint classification answers",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -8197,9 +8209,13 @@ Figure: calibration_map
 Figure: standalone_reliability
 {
   "caption": "Rows are grouped by confidence in ten bins for each of 16 models. Within a bin the line shows median accuracy over models and the band spans the middle 50%. At least 3 models must have observations in a bin. Points lie at bin centres. Below the diagonal the observed accuracy falls short of that centre. The diagonal marks a one-to-one relationship.",
+  "figure_labels": [
+    "Share correct",
+    "Standalone joint responses before downstream prediction\nHow often is the top answer correct at each confidence level?"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "Fake Job Postings",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -8269,7 +8285,7 @@ Figure: standalone_reliability
       "tables": []
     },
     {
-      "title": "",
+      "title": "Jigsaw Toxicity",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -8332,7 +8348,7 @@ Figure: standalone_reliability
       "tables": []
     },
     {
-      "title": "",
+      "title": "Kickstarter",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -8395,7 +8411,7 @@ Figure: standalone_reliability
       "tables": []
     },
     {
-      "title": "",
+      "title": "Data Scientist Salary",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -8469,7 +8485,7 @@ Figure: standalone_reliability
       "tables": []
     },
     {
-      "title": "",
+      "title": "Michelin Guide",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -8536,7 +8552,7 @@ Figure: standalone_reliability
       "tables": []
     },
     {
-      "title": "",
+      "title": "Product Sentiment",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -8603,7 +8619,7 @@ Figure: standalone_reliability
       "tables": []
     },
     {
-      "title": "",
+      "title": "US Accidents",
       "x_label": "Confidence (bin centre)",
       "y_label": "",
       "x_scale": "linear",
@@ -8684,7 +8700,7 @@ Figure: standalone_reliability
       "tables": []
     },
     {
-      "title": "",
+      "title": "Wine Review",
       "x_label": "Confidence (bin centre)",
       "y_label": "",
       "x_scale": "linear",
@@ -8762,7 +8778,7 @@ Figure: standalone_reliability
       "tables": []
     },
     {
-      "title": "",
+      "title": "Women's Clothing",
       "x_label": "Confidence (bin centre)",
       "y_label": "",
       "x_scale": "linear",
@@ -9315,9 +9331,10 @@ experiment                        dataset    provider     kind     arm feature_s
 Figure: confidence_map
 {
   "caption": "Each cell shows mean normalised entropy across distinct texts in a dataset. Darker cells indicate more concentrated answers. An answer can be concentrated and wrong. The right panel subtracts the mean entropy across separate field requests from the joint entropy on each dataset. A negative change means the joint answer is more concentrated.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "How concentrated are answers to the full text?",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -9722,7 +9739,7 @@ Figure: confidence_map
       "tables": []
     },
     {
-      "title": "",
+      "title": "Change in entropy",
       "x_label": "Joint − separate",
       "y_label": "",
       "x_scale": "linear",
@@ -10432,9 +10449,12 @@ Figure: confidence_map
 Figure: answer_preference
 {
   "caption": "The binary panel uses each dataset’s median probability for the positive class. For regression, an answer assigns probabilities to levels from −4 to +4. The middle panel uses the median expected level, the right panel the mean standard deviation within each distribution. Dashed lines mark equal binary probabilities and a neutral level. Each distinct joint request counts once within a dataset. The middle half is shown for four or more datasets.",
+  "figure_labels": [
+    "Which answers do models favour?"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "Positive class\n3 datasets",
       "x_label": "Median probability",
       "y_label": "",
       "x_scale": "linear",
@@ -10896,7 +10916,7 @@ Figure: answer_preference
       "tables": []
     },
     {
-      "title": "",
+      "title": "Evidence level\n9 datasets",
       "x_label": "Median expected level",
       "y_label": "",
       "x_scale": "linear",
@@ -11565,7 +11585,7 @@ Figure: answer_preference
       "tables": []
     },
     {
-      "title": "",
+      "title": "Uncertainty\n9 datasets",
       "x_label": "Mean spread in levels",
       "y_label": "",
       "x_scale": "linear",
@@ -12901,9 +12921,10 @@ Perplexity 27B  perplexity              pplx-decider-v1.1-27b              26.08
 Figure: pairwise_agreement_joint
 {
   "caption": "Cells show the percentage of distinct joint requests where two models choose the same class (lower triangle) or the same most likely evidence level (upper triangle). Ties abstain. Each dataset counts equally. Average-linkage clustering places models with similar answers together using the mean of the two agreements. Agreement can reflect shared errors.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Above diagonal   ·   Same regression level  (9 datasets)",
       "x_label": "Below diagonal   ·   Same class  (9 datasets)",
       "y_label": "",
       "x_scale": "linear",
@@ -20339,13 +20360,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -25529,9 +25550,10 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW     strands  field_order       500   502
 Figure: wording_and_meaning
 {
   "caption": "Rewording changes are measured against unchanged replay for joint requests on 18 datasets. The reversal test uses both request types on 12 binary and regression datasets. It counts a request when reversing the original probabilities moves them by at least 0.10 in total variation. A response closer to the reversed distribution earns one point and a tie earns half. Points average datasets equally. Lines show 95% intervals from 2,000 dataset resamples. Open points average only the indicated datasets with informative requests.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "a   Same meaning",
       "x_label": "Rewording · excess TV × 100",
       "y_label": "",
       "x_scale": "linear",
@@ -25979,7 +26001,7 @@ Figure: wording_and_meaning
       "tables": []
     },
     {
-      "title": "",
+      "title": "b   Testable reversals",
       "x_label": "Informative requests (%)",
       "y_label": "",
       "x_scale": "linear",
@@ -26410,7 +26432,7 @@ Figure: wording_and_meaning
       "tables": []
     },
     {
-      "title": "",
+      "title": "c   Follows new meaning",
       "x_label": "Conditional score (%)",
       "y_label": "",
       "x_scale": "linear",
@@ -26921,9 +26943,12 @@ verified_export
 Figure: excess_change
 {
   "caption": "Each point gives the average total variation distance after a presentation change, less the mean distance from the same original to its two unchanged repeats. The tests use three alternative wordings, reversed field order where at least two fields contain text, and reversed options on multiclass tasks with probabilities realigned to the original classes. Datasets count equally. Lines show 95% intervals from 2,000 dataset resamples. The horizontal scales differ by factor. Every unchanged replay reproduced the original probabilities exactly (replay distance 0 for every model and dataset), so the excess equals the raw change.",
+  "figure_labels": [
+    "How much probability moves when the meaning stays the same?"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "Wording\n18 datasets",
       "x_label": "TV above repeats",
       "y_label": "",
       "x_scale": "linear",
@@ -27496,7 +27521,7 @@ Figure: excess_change
       "tables": []
     },
     {
-      "title": "",
+      "title": "Field order\n16 datasets",
       "x_label": "TV above repeats",
       "y_label": "",
       "x_scale": "linear",
@@ -27819,7 +27844,7 @@ Figure: excess_change
       "tables": []
     },
     {
-      "title": "",
+      "title": "Option order\n6 datasets",
       "x_label": "TV above repeats",
       "y_label": "",
       "x_scale": "linear",
@@ -28380,9 +28405,12 @@ Figure: excess_change
 Figure: sensitivity_by_dataset
 {
   "caption": "Each row summarises 16 models on joint requests. A change means a different most likely class or regression level on the same request. Wording averages three rephrasings. Field order requires at least two nonempty fields. Option order applies only to multiclass tasks. A dash marks an inapplicable or unavailable comparison. All unchanged repeats gave the same probabilities.",
+  "figure_labels": [
+    "How often does the top answer change?"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "Wording  ·  18 datasets",
       "x_label": "Top answer changed",
       "y_label": "",
       "x_scale": "linear",
@@ -29158,7 +29186,7 @@ Figure: sensitivity_by_dataset
       "tables": []
     },
     {
-      "title": "",
+      "title": "Field order  ·  16 datasets",
       "x_label": "Top answer changed",
       "y_label": "",
       "x_scale": "linear",
@@ -29858,7 +29886,7 @@ Figure: sensitivity_by_dataset
       "tables": []
     },
     {
-      "title": "",
+      "title": "Option order  ·  6 datasets",
       "x_label": "Top answer changed",
       "y_label": "",
       "x_scale": "linear",
@@ -32536,9 +32564,13 @@ paraphrase_3        18           9000                   0.018245                
 Figure: averaging_skill
 {
   "caption": "For each dataset we divide the loss from the averaged probabilities by the loss from the original presentation and subtract the ratio from one. Classification uses log loss and regression uses the ranked probability score. We average four wordings or both orderings on matched joint requests. Diamonds give the mean across datasets. Lines show 95% intervals from 2,000 dataset resamples. Holm p adjusts paired Wilcoxon tests across models within each factor.",
+  "figure_labels": [
+    "Does averaging answers reduce loss on the same requests?",
+    "Mean relative loss reduction and 95% interval   ·   Positive values favour averaging"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "Wording\n18 datasets",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -33017,7 +33049,7 @@ Figure: averaging_skill
       "tables": []
     },
     {
-      "title": "",
+      "title": "Field order\n16 datasets",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -33479,7 +33511,7 @@ Figure: averaging_skill
       "tables": []
     },
     {
-      "title": "",
+      "title": "Option order\n6 datasets",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -35319,9 +35351,12 @@ liquid_lfm3      wording average_vs_mean_single  spearman_expected_level   secon
 Figure: wording_averaging
 {
   "caption": "Squares give the mean distance between individual answers from two pairs of wordings. The first pair contains the original question and the first paraphrase. The second contains the other two paraphrases. Diamonds give the distance between the two pair averages. Datasets have equal weight. All unchanged repeats gave the same probabilities.",
+  "figure_labels": [
+    "Does averaging reduce sensitivity to wording?"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "Separate text fields",
       "x_label": "Mean total variation between answers",
       "y_label": "",
       "x_scale": "linear",
@@ -35717,7 +35752,7 @@ Figure: wording_averaging
       "tables": []
     },
     {
-      "title": "",
+      "title": "All text fields together",
       "x_label": "Mean total variation between answers",
       "y_label": "",
       "x_scale": "linear",
@@ -37424,13 +37459,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -37632,9 +37667,12 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW               Review Text    500
 Figure: global_and_local_geometry
 {
   "caption": "The left panel compares how decision probabilities and frozen embeddings rank distances between text pairs. The right panel measures the overlap of their nearest neighbours. Points average fields and encoders within datasets, then weight datasets equally. Lines show 95% intervals from 2,000 dataset resamples. Vertical ticks mark the permutation or chance reference. Purple lines mark pairs of frozen encoders compared to each other on the same texts.",
+  "figure_labels": [
+    "Do answers and embeddings group the same texts together?"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "All text pairs",
       "x_label": "Distance rank correlation (ρ)",
       "y_label": "",
       "x_scale": "linear",
@@ -38071,7 +38109,7 @@ Figure: global_and_local_geometry
       "tables": []
     },
     {
-      "title": "",
+      "title": "Nearest neighbours",
       "x_label": "Shared neighbours (%)",
       "y_label": "",
       "x_scale": "linear",
@@ -38496,9 +38534,12 @@ Figure: global_and_local_geometry
 Figure: geometry_by_dataset
 {
   "caption": "Each model’s similarity to the encoders is averaged across text fields and then encoders. Dots and horizontal lines show the median and full range of these similarities across models. Diamonds give the mean similarity between pairs of frozen encoders. Vertical ticks show the mean permutation reference for distance ranks or chance overlap for neighbours.",
+  "figure_labels": [
+    "Which datasets show the most overlap with text embeddings?"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "All text pairs",
       "x_label": "Distance rank correlation (ρ)",
       "y_label": "",
       "x_scale": "linear",
@@ -39038,7 +39079,7 @@ Figure: geometry_by_dataset
       "tables": []
     },
     {
-      "title": "",
+      "title": "Nearest neighbours",
       "x_label": "Shared neighbours (%)",
       "y_label": "",
       "x_scale": "linear",
@@ -41711,6 +41752,7 @@ Decision-model cohort and members
 Figure: model_fingerprint
 {
   "caption": "Rows follow the mean within-dataset percentile for A1 discrimination. A1 columns report median classification AUC, regression rank correlation and classification calibration error. A2 shows mean total variation above unchanged repeats for joint requests. Reversal columns give the mean testable share and the conditional meaning score across eligible datasets. Counts replace partial scores and report coverage. A3 compares the ranking of text distances from individual fields with those from frozen encoders. Arrows mark the preferred direction. Shading compares positions within a column. Values retain their original units.",
+  "figure_labels": [],
   "axes": [
     {
       "title": "",
@@ -43692,6 +43734,10 @@ Figure: model_fingerprint
 Figure: measure_correlations
 {
   "caption": "Each dot gives the Spearman correlation of a model property with mean within-dataset quality percentile. The analysis uses up to 16 models. Parentheses give smaller sample sizes. Lines span the middle 95% of bootstrap estimates over models. The two measures used to construct the quality percentile appear only in the accompanying correlation table.",
+  "figure_labels": [
+    "Which properties go with a higher answer quality rank?",
+    "Lines show descriptive 95% intervals from resampling models."
+  ],
   "axes": [
     {
       "title": "",
@@ -44120,9 +44166,12 @@ Consensus top answer       Parameters (B) -0.787  -0.984   -0.153      10
 Figure: decision_model_map
 {
   "caption": "Each point is a model. Mean quality percentile is compared with the median across datasets of the mean probability of the top answer and the frequency of matching the top answer of the other models’ average distribution. Labels identify unique extremes on the vertical axis. Each panel reports Spearman ρ and, where available, a descriptive 95% interval obtained by resampling models.",
+  "figure_labels": [
+    "Do confident models or models that agree with peers rank higher?"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "Confidence\nρ = -0.47  [-0.86, 0.12]   ·   16 models",
       "x_label": "Top answer probability",
       "y_label": "Mean quality percentile",
       "x_scale": "linear",
@@ -44241,7 +44290,7 @@ Figure: decision_model_map
       "tables": []
     },
     {
-      "title": "",
+      "title": "Agreement with peers\nρ = -0.29  [-0.86, 0.31]   ·   16 models",
       "x_label": "Same answer as other models",
       "y_label": "",
       "x_scale": "linear",
@@ -44365,9 +44414,12 @@ Figure: decision_model_map
 Figure: dataset_model_quality
 {
   "caption": "Each row shows model scores from the joint text. The dashed line marks chance class separation (AUC 0.5) on classification tasks and zero rank correlation on regression tasks. Rows are ordered within task by median score. Bars give the median change across models after rewording, measured in total variation above the change observed on unchanged repeats.",
+  "figure_labels": [
+    "Which datasets distinguish the models?"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "Answer quality across models",
       "x_label": "Classification AUC or regression ρ",
       "y_label": "",
       "x_scale": "linear",
@@ -45173,7 +45225,7 @@ Figure: dataset_model_quality
       "tables": []
     },
     {
-      "title": "",
+      "title": "Rewording",
       "x_label": "Median excess TV",
       "y_label": "",
       "x_scale": "linear",
@@ -45536,13 +45588,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -45618,9 +45670,10 @@ causilo_1_5   training size         5       0
 Figure: predictor_qualification
 {
   "caption": "The first column shows whether each predictor passed its runtime checks. Green bars show the share of required one-fold runs with matching inputs and runtime. Earlier runs count only when the protocol and predictor still match. The line separates structured predictors from native-text systems. Formal approval also requires checking the stored predictions. These counts measure readiness for Group B.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Current checkout  ·  all predictors await qualification",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -46949,13 +47002,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -47129,9 +47182,10 @@ phase    model_id  planned_arms  complete_arms
 Figure: b1_gain_landscape
 {
   "caption": "Adding both decision views. Each row compares the same predictor with and without joint and per-field answers on five held-out folds. We take the median gain across all 16 decision models for each predictor. Dots and labels give the median of those gains. Lines span the predictors. Classification uses binary or macro one-vs-rest AUC. Regression uses R². Positive values favour the added features. Values within ±0.001 count as ties.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Classification   ·   9 datasets",
       "x_label": "Change in AUC",
       "y_label": "",
       "x_scale": "linear",
@@ -47470,7 +47524,7 @@ Figure: b1_gain_landscape
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression   ·   9 datasets",
       "x_label": "Change in R²",
       "y_label": "",
       "x_scale": "linear",
@@ -48693,9 +48747,10 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW     strands per_column multiclass_classification 
 Figure: b1_model_ranks
 {
   "caption": "Consistency across datasets. Each column ranks the 16 models by gain from the both-view features. Ranks are calculated within each predictor on complete rosters, with ties sharing a rank, then averaged across predictors. The right panel averages the ranks across datasets. Lines show 95% bootstrap intervals from resampling whole datasets. Ranks describe ordering and give equal weight to small and large margins.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Rank by dataset",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -49100,7 +49155,7 @@ Figure: b1_model_ranks
       "tables": []
     },
     {
-      "title": "",
+      "title": "Mean rank",
       "x_label": "1 = largest gain",
       "y_label": "",
       "x_scale": "linear",
@@ -49689,9 +49744,10 @@ Figure: b1_model_ranks
 Figure: b1_models_by_predictor
 {
   "caption": "Gains by predictor. Each cell is the mean gain from the both-view features over the same predictor without text. Datasets have equal weight within each task family. Teal marks gains and brown marks losses. Each panel scales colour to its largest positive gain and saturates at the corresponding loss. Values retain the original scale. A cross marks an incomplete dataset panel.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Classification   ·   mean ΔAUC",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -50284,7 +50340,7 @@ Figure: b1_models_by_predictor
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression   ·   mean ΔR²",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -51231,9 +51287,10 @@ liquid_lfm3  14.861111       15.125    14.236111     15.388889        18
 Figure: b1_view_contrasts
 {
   "caption": "Decision views. On 16 datasets with several text fields, the left panel replaces separate answers with one joint answer. The right panel retains both. Each model contributes its median paired score difference over the predictors. Dots show medians across decision models and lines span the middle 50%. Green indicates gains above 0.001, brown losses below −0.001 and grey ties. Axis ranges differ by panel. Single-field datasets have identical inputs across views.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Replace separate answers",
       "x_label": "ΔAUC relative to separate answers",
       "y_label": "",
       "x_scale": "linear",
@@ -51506,7 +51563,7 @@ Figure: b1_view_contrasts
       "tables": []
     },
     {
-      "title": "",
+      "title": "Add the joint answer",
       "x_label": "ΔAUC relative to separate answers",
       "y_label": "",
       "x_scale": "linear",
@@ -52988,13 +53045,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -53172,9 +53229,10 @@ phase    model_id  planned_arms  complete_arms
 Figure: b2_added_to_e5
 {
   "caption": "Change in held-out score from adding answers. Each predictor retains its structured inputs and frozen E5-small, compressed to 32 components per field. Each cell subtracts the score without answers from the median score over the decision models using both separate and joint answers. Bars average across all predictors on the same dataset. Classification uses ROC AUC or macro one-vs-rest AUC. Regression uses R². Colour reflects the unrounded difference.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Classification    ·    ΔAUC from adding answers to frozen E5",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -53682,7 +53740,7 @@ Figure: b2_added_to_e5
       "tables": []
     },
     {
-      "title": "",
+      "title": "Mean",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -53777,7 +53835,7 @@ Figure: b2_added_to_e5
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression    ·    ΔR² from adding answers to frozen E5",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -54285,7 +54343,7 @@ Figure: b2_added_to_e5
       "tables": []
     },
     {
-      "title": "",
+      "title": "Mean",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -54471,9 +54529,10 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification  tabpfn_3_5      0.9250
 Figure: b2_decision_vs_e5_small
 {
   "caption": "Decision features compared with frozen E5-small. Each row subtracts the reference gain from the gain with both decision views. Each gain is the median across the same tabular predictors on matched five-fold evaluations. Decision features use the median across the complete decision-model cohort within each predictor. Classification uses binary or macro one-vs-rest AUC. Regression uses R². Bar lengths are comparable within a panel.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Classification",
       "x_label": "Difference in AUC",
       "y_label": "",
       "x_scale": "linear",
@@ -54668,7 +54727,7 @@ Figure: b2_decision_vs_e5_small
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression",
       "x_label": "Difference in R²",
       "y_label": "",
       "x_scale": "linear",
@@ -54899,9 +54958,10 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification classification 0.116704
 Figure: b2_compactness
 {
   "caption": "Size and benefit. Each pair of panels compares the added columns and the change in held-out score. Dots mark dataset medians and lines span the middle 50% of datasets. Each dataset contributes its median over predictors. Green marks inputs that include decision features, with decision models summarised by their median. Width counts added features, independently of extraction time.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Classification",
       "x_label": "Columns",
       "y_label": "",
       "x_scale": "linear",
@@ -55640,7 +55700,7 @@ Figure: b2_compactness
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression",
       "x_label": "Columns",
       "y_label": "",
       "x_scale": "linear",
@@ -58451,9 +58511,10 @@ mode_by_family  tabpfn_3_5 ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e4
 Figure: b2_complementarity
 {
   "caption": "Decision and frozen-embedding row benefits. Each point compares the reductions in loss from two ways to use text on the same held-out rows of one predictor. The left panel shows Spearman correlations and 95% dataset bootstrap intervals. The right shows overlap among the most improved 10% of rows, measured by the Jaccard index minus its expectation for independent sets. We average over decision models and text recipes within each dataset, then equally over 18 datasets. Marker shapes identify predictors. Overlap alone cannot tell us whether combining the inputs improves scores.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "a  Do the same rows benefit?",
       "x_label": "Rank correlation of loss reductions\n(1 = identical ordering)",
       "y_label": "",
       "x_scale": "linear",
@@ -58714,7 +58775,7 @@ Figure: b2_complementarity
       "tables": []
     },
     {
-      "title": "",
+      "title": "b  Do the most-improved rows coincide?",
       "x_label": "Jaccard overlap above chance\n(0 = expected by chance)",
       "y_label": "",
       "x_scale": "linear",
@@ -60767,13 +60828,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -60951,9 +61012,10 @@ phase    model_id  planned_arms  complete_arms
 Figure: b3_added_to_e5
 {
   "caption": "Change in held-out score from adding answers. Each predictor retains its structured inputs and fine-tuned E5-small, compressed to 32 components per field. Each cell subtracts the score without answers from the median score over the decision models using both separate and joint answers. Bars average across all predictors on the same dataset. Classification uses ROC AUC or macro one-vs-rest AUC. Regression uses R². Colour reflects the unrounded difference.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Classification    ·    ΔAUC from adding answers to fine-tuned E5",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -61461,7 +61523,7 @@ Figure: b3_added_to_e5
       "tables": []
     },
     {
-      "title": "",
+      "title": "Mean",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -61555,7 +61617,7 @@ Figure: b3_added_to_e5
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression    ·    ΔR² from adding answers to fine-tuned E5",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -62063,7 +62125,7 @@ Figure: b3_added_to_e5
       "tables": []
     },
     {
-      "title": "",
+      "title": "Mean",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -62249,9 +62311,10 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification  tabpfn_3_5      0.9246
 Figure: b3_decision_vs_label_trained
 {
   "caption": "Decision features versus label-trained representations. Each row subtracts the reference gain from the gain with both decision views. Each gain is the median across the same tabular predictors on matched five-fold evaluations. Decision features use the median across the complete decision-model cohort within each predictor. Classification uses binary or macro one-vs-rest AUC. Regression uses R². Bar lengths are comparable within a panel.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Compared with fine-tuned E5",
       "x_label": "Difference in AUC",
       "y_label": "",
       "x_scale": "linear",
@@ -62446,7 +62509,7 @@ Figure: b3_decision_vs_label_trained
       "tables": []
     },
     {
-      "title": "",
+      "title": "Compared with supervised probe",
       "x_label": "Difference in AUC",
       "y_label": "",
       "x_scale": "linear",
@@ -63193,9 +63256,10 @@ causilo_1_5      tar/e5_small_v2_tar/per_column32            all        18      
 Figure: b3_arm_gains
 {
   "caption": "TAR and the label-trained classifier. Each predictor contributes the equal-dataset mean improvement over its structured baseline. Dots give the median across predictors and lines show the range. Green marks inputs that contain decision features, summarised within each dataset and predictor by the median over decision models. Classification uses binary or macro one-vs-rest AUC. Regression uses R². Gap closed divides each gain by one minus its baseline score on eligible datasets.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Classification",
       "x_label": "ΔAUC",
       "y_label": "",
       "x_scale": "linear",
@@ -63592,7 +63656,7 @@ Figure: b3_arm_gains
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression",
       "x_label": "ΔR²",
       "y_label": "",
       "x_scale": "linear",
@@ -63978,7 +64042,7 @@ Figure: b3_arm_gains
       "tables": []
     },
     {
-      "title": "",
+      "title": "Both tasks",
       "x_label": "Gap closed",
       "y_label": "",
       "x_scale": "linear",
@@ -66519,9 +66583,10 @@ mode_by_family  tabpfn_3_5 ecb2abea0afe11e07020f7f0183d88a3833bea17ed473b0e0c4e4
 Figure: b3_complementarity
 {
   "caption": "Decision and label-trained row benefits. Each point compares the reductions in loss from two ways to use text on the same held-out rows of one predictor. The left panel shows Spearman correlations and 95% dataset bootstrap intervals. The right shows overlap among the most improved 10% of rows, measured by the Jaccard index minus its expectation for independent sets. We average over decision models and text recipes within each dataset, then equally over 18 datasets. Marker shapes identify predictors. Overlap alone cannot tell us whether combining the inputs improves scores.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "a  Do the same rows benefit?",
       "x_label": "Rank correlation of loss reductions\n(1 = identical ordering)",
       "y_label": "",
       "x_scale": "linear",
@@ -66959,7 +67024,7 @@ Figure: b3_complementarity
       "tables": []
     },
     {
-      "title": "",
+      "title": "b  Do the most-improved rows coincide?",
       "x_label": "Jaccard overlap above chance\n(0 = expected by chance)",
       "y_label": "",
       "x_scale": "linear",
@@ -67586,13 +67651,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -67769,9 +67834,10 @@ phase    model_id  planned_arms  complete_arms
 Figure: b4_native_references
 {
   "caption": "Native-text systems. The first two columns show the median score across tabular predictors before and after adding both decision views. Each predictor uses the median over decision models. Other columns give whole-system scores on the same test folds. Numbers are absolute scores. Colour shows the difference between each native system and the second column on the same dataset. Green favours the native system, brown favours decision features. Differences beyond ±0.10 saturate the scale. AUC is macro one-vs-rest for multiclass tasks. A comparison between systems changes both the predictor and text processing.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Held-out scores   ·   tabular predictors and native text systems",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -69126,13 +69192,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -69307,9 +69373,10 @@ phase    model_id  planned_arms  complete_arms
 Figure: b5_paired_advantage
 {
   "caption": "Score with decision probabilities minus the score with each alternative on the same training draws and test folds. Positive values favour the answers. Within each predictor and draw, we take the median five-fold score across decision models. We average the paired differences over draws, predictors and datasets, in that order. Lines show equal-weight means and vertical bars span the middle half of dataset differences. The series are offset horizontally. A k denotes 1,024 rows.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "a  Classification (ΔAUC, 9 datasets)",
       "x_label": "Labelled training rows",
       "y_label": "Answers − alternative",
       "x_scale": "linear",
@@ -69550,7 +69617,7 @@ Figure: b5_paired_advantage
       "tables": []
     },
     {
-      "title": "",
+      "title": "b  Regression (ΔR², 9 datasets)",
       "x_label": "Labelled training rows",
       "y_label": "Answers − alternative",
       "x_scale": "linear",
@@ -70055,9 +70122,10 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification           2048    probe
 Figure: b5_main_curve
 {
   "caption": "Amount of labelled data (all datasets from 32 to 2,048 rows). Each point compares text with the structured baseline fitted on the same labelled rows for the mean over the common predictor panel (per dataset and draw). Positions are slightly offset within each label budget for readability. Each step doubles the labelled sample. A k denotes 1,024 rows. At each size, we average the five-fold gain over draws. We use DerSimonian–Laird random effects when every dataset has positive draw variance, dividing each variance by its number of draws. With a single draw or an undefined or zero variance, datasets receive equal weight and the interval uses the spread across datasets. Vertical lines give 95% intervals. The answer line uses the median across the complete decision-model cohort within each dataset, predictor and draw. Classification (ROC-AUC/macro AUC) and regression (R²) are separate panels.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "a  Classification (ΔAUC, 9 datasets)",
       "x_label": "Labelled training rows",
       "y_label": "Gain over structured inputs",
       "x_scale": "linear",
@@ -70394,7 +70462,7 @@ Figure: b5_main_curve
       "tables": []
     },
     {
-      "title": "",
+      "title": "b  Regression (ΔR², 9 datasets)",
       "x_label": "Labelled training rows",
       "y_label": "Gain over structured inputs",
       "x_scale": "linear",
@@ -71265,9 +71333,12 @@ extended  tabpfn_3_5    probe/e5_small_v2/per_column          16384       14.0  
 Figure: b5_per_predictor_classification
 {
   "caption": "Amount of labelled data, classification datasets (ΔAUC). Each panel shows the pooled mean gain over the structured baseline as the labelled training set doubles. A k denotes 1,024 rows. At each size, we average the five-fold gain over draws. We use DerSimonian–Laird random effects when every dataset has positive draw variance, dividing each variance by its number of draws. With a single draw or an undefined or zero variance, datasets receive equal weight and the interval uses the spread across datasets. The decision line is the per-dataset median over the complete decision-model cohort.",
+  "figure_labels": [
+    "Gain over baseline (ΔAUC)"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "Linear/logistic",
       "x_label": "Labelled rows",
       "y_label": "",
       "x_scale": "linear",
@@ -71378,7 +71449,7 @@ Figure: b5_per_predictor_classification
       "tables": []
     },
     {
-      "title": "",
+      "title": "CatBoost",
       "x_label": "Labelled rows",
       "y_label": "",
       "x_scale": "linear",
@@ -71481,7 +71552,7 @@ Figure: b5_per_predictor_classification
       "tables": []
     },
     {
-      "title": "",
+      "title": "Causilo 1.5",
       "x_label": "Labelled rows",
       "y_label": "",
       "x_scale": "linear",
@@ -71584,7 +71655,7 @@ Figure: b5_per_predictor_classification
       "tables": []
     },
     {
-      "title": "",
+      "title": "TabPFN-3.5",
       "x_label": "Labelled rows",
       "y_label": "",
       "x_scale": "linear",
@@ -71693,9 +71764,12 @@ Figure: b5_per_predictor_classification
 Figure: b5_per_predictor_regression
 {
   "caption": "Amount of labelled data, regression datasets (ΔR²). Each panel shows the pooled mean gain over the structured baseline as the labelled training set doubles. A k denotes 1,024 rows. At each size, we average the five-fold gain over draws. We use DerSimonian–Laird random effects when every dataset has positive draw variance, dividing each variance by its number of draws. With a single draw or an undefined or zero variance, datasets receive equal weight and the interval uses the spread across datasets. The decision line is the per-dataset median over the complete decision-model cohort.",
+  "figure_labels": [
+    "Gain over baseline (ΔR²)"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "Linear/logistic",
       "x_label": "Labelled rows",
       "y_label": "",
       "x_scale": "linear",
@@ -71806,7 +71880,7 @@ Figure: b5_per_predictor_regression
       "tables": []
     },
     {
-      "title": "",
+      "title": "CatBoost",
       "x_label": "Labelled rows",
       "y_label": "",
       "x_scale": "linear",
@@ -71909,7 +71983,7 @@ Figure: b5_per_predictor_regression
       "tables": []
     },
     {
-      "title": "",
+      "title": "Causilo 1.5",
       "x_label": "Labelled rows",
       "y_label": "",
       "x_scale": "linear",
@@ -72012,7 +72086,7 @@ Figure: b5_per_predictor_regression
       "tables": []
     },
     {
-      "title": "",
+      "title": "TabPFN-3.5",
       "x_label": "Labelled rows",
       "y_label": "",
       "x_scale": "linear",
@@ -72121,9 +72195,10 @@ Figure: b5_per_predictor_regression
 Figure: b5_extended_curve
 {
   "caption": "Amount of labelled data (seven datasets with at least 16,384 training rows in every fold). Each point compares text with the structured baseline fitted on the same labelled rows for the mean over the common predictor panel (per dataset and draw). Positions are slightly offset within each label budget for readability. Each step doubles the labelled sample. A k denotes 1,024 rows. At each size, we average the five-fold gain over draws. We use DerSimonian–Laird random effects when every dataset has positive draw variance, dividing each variance by its number of draws. With a single draw or an undefined or zero variance, datasets receive equal weight and the interval uses the spread across datasets. Vertical lines give 95% intervals. The answer line uses the median across the complete decision-model cohort within each dataset, predictor and draw. Classification (ROC-AUC/macro AUC) and regression (R²) are separate panels.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "a  Classification (ΔAUC, 4 datasets)",
       "x_label": "Labelled training rows",
       "y_label": "Gain over structured inputs",
       "x_scale": "linear",
@@ -72570,7 +72645,7 @@ Figure: b5_extended_curve
       "tables": []
     },
     {
-      "title": "",
+      "title": "b  Regression (ΔR², 3 datasets)",
       "x_label": "Labelled training rows",
       "y_label": "Gain over structured inputs",
       "x_scale": "linear",
@@ -73024,9 +73099,10 @@ Figure: b5_extended_curve
 Figure: b5_slopes_per_doubling
 {
   "caption": "Amount of labelled data. Within each dataset we take the least-squares slope of the gain over the structured baseline against log₂ training size (all main budgets, draws averaged). Dots mark the median predictor slope. The complete predictor ranges are retained in the report. Negative slopes mean the gain shrinks as labelled rows double. Separate panels and axes for classification and regression.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Classification (ΔAUC, 9 datasets)",
       "x_label": "Change in gain per doubling (ΔAUC)",
       "y_label": "",
       "x_scale": "linear",
@@ -73492,7 +73568,7 @@ Figure: b5_slopes_per_doubling
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression (ΔR², 9 datasets)",
       "x_label": "Change in gain per doubling (ΔR²)",
       "y_label": "",
       "x_scale": "linear",
@@ -76743,9 +76819,10 @@ extended  tabpfn_3_5             probe/e5_small_v2/per_column          16384    
 Figure: b5_label_requirements
 {
   "caption": "Counts of datasets with complete paired curves. Panel A compares the first budgets at which each method reaches and retains the control’s final score within 0.001. Missed means the answers did not reach it at the last budget. Panel B compares both inputs at equal budgets. A catch-up requires an earlier answer lead and no later reversal. The two controls use E5-small. Counts exclude incomplete series, listed separately in the accompanying table.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "A   Labels needed by answers",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -77153,7 +77230,7 @@ Figure: b5_label_requirements
       "tables": []
     },
     {
-      "title": "",
+      "title": "B   Did the control catch up?",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -81861,13 +81938,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -82140,9 +82217,10 @@ B6 acquisition evidence (rows)
 Figure: b6_headroom_and_properties
 {
   "caption": "When decision features help: datasets. Pale bars show one minus the structured baseline score. Dark bars show the change after adding both views, taking the median across decision models within each predictor. The two bars summarise their respective quantities by the median across predictors. AUC uses macro one-vs-rest averaging for multiclass outcomes. All raw gains are retained.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Classification",
       "x_label": "ΔAUC",
       "y_label": "",
       "x_scale": "linear",
@@ -82325,7 +82403,7 @@ Figure: b6_headroom_and_properties
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression",
       "x_label": "ΔR²",
       "y_label": "",
       "x_scale": "linear",
@@ -83977,9 +84055,12 @@ causilo_1_5               tar                              tar/e5_small_v2_tar/p
 Figure: b6_within_dataset
 {
   "caption": "Each dataset ranks decision models by a behaviour and by the gain from their combined views. Points average these Spearman correlations equally across eligible datasets (counts in parentheses). Lines show 95% dataset bootstrap intervals. The reversal ratio compares distances before and after realignment. It can be negative and is undefined without movement. It differs from the fraction of informative reversals followed in A2. These associations are descriptive.",
+  "figure_labels": [
+    "Mean within-dataset Spearman correlation with the share of headroom gained"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "a   Top probability",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -84156,7 +84237,7 @@ Figure: b6_within_dataset
       "tables": []
     },
     {
-      "title": "",
+      "title": "b   Distance to consensus",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -84333,7 +84414,7 @@ Figure: b6_within_dataset
       "tables": []
     },
     {
-      "title": "",
+      "title": "c   Change beyond replay",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -84510,7 +84591,7 @@ Figure: b6_within_dataset
       "tables": []
     },
     {
-      "title": "",
+      "title": "d   Meaning reversal ratio",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -84713,6 +84794,7 @@ causilo_1_5    meaning_following headroom_share        12    192         0.67352
 Figure: b6_model_diagnostics_vs_usefulness
 {
   "caption": "When decision features help: decision models. Each dot represents one of 16 decision models. Horizontal axes describe answers from joint requests. The vertical axis measures the gain from adding separate and joint answers to tabular predictors, expressed as the mean share of the remaining gap closed across predictors and eligible datasets. Bars show exploratory Spearman correlations across models. The two blue bars correspond to the scatterplots above.",
+  "figure_labels": [],
   "axes": [
     {
       "title": "",
@@ -85425,9 +85507,10 @@ causilo_1_5 per_column            all       log10_parameters_billion     10     
 Figure: b6_text_column_refits
 {
   "caption": "When decision features help: text columns. Each mark compares separate answers from all fields with a refit that omits one field's probabilities. The availability flag stays in both fits. For each of 16 datasets the diamond and label identify the field with the largest observed drop and grey dots mark the other fields. Drops are medians over decision models and then predictors. The last column counts predictors for which the named field has the largest positive drop without a tie. A field's contribution depends on the other fields retained.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Classification   ·   ΔAUC lost without the field",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -85777,7 +85860,7 @@ Figure: b6_text_column_refits
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression   ·   ΔR² lost without the field",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -86370,9 +86453,10 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW            1 multiclass_classification classifica
 Figure: b6_row_cohorts
 {
   "caption": "When decision features help: rows. Each dot shows the reduction in held-out loss after adding both decision views. Positive values indicate improvement. Dots average eligible datasets and predictors and lines show the predictor range. Groups use text length or classification uncertainty available before extraction. Counts in parentheses give contributing datasets. Group composition can differ. The high versus low count compares the two outer bands only when both are observed for the same dataset and predictor. Regression error is scaled by the training target variance.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Classification\nText length",
       "x_label": "High helps more in 18 of 36 pairs",
       "y_label": "Log loss reduction",
       "x_scale": "linear",
@@ -86487,7 +86571,7 @@ Figure: b6_row_cohorts
       "tables": []
     },
     {
-      "title": "",
+      "title": "Classification\nBaseline uncertainty",
       "x_label": "High helps more in 24 of 26 pairs",
       "y_label": "Log loss reduction",
       "x_scale": "linear",
@@ -86600,7 +86684,7 @@ Figure: b6_row_cohorts
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression\nText length",
       "x_label": "High helps more in 19 of 36 pairs",
       "y_label": "Scaled squared error reduction",
       "x_scale": "linear",
@@ -86921,9 +87005,10 @@ classification per_column              length     missing     -0.042271   -0.186
 Figure: b6_transfer
 {
   "caption": "Forecasts for unseen datasets, made before requesting answers. (a, b) Percentage of dataset pairs ordered correctly by gain from decision features, where gain is the share of the baseline score gap closed. Both datasets in a pair are excluded from fitting. Equal true gains are excluded and tied forecasts count half. Squares and triangles restrict the comparison to pairs within classification or within regression. Ridge uses text length, missing and repeated text, the number of text fields and the task family. Length uses median text length only. Mean forecasts the same gain for both datasets, which gives 50% by definition. (c, d) Score with all separate answers minus the score after omitting one field's answers and refitting, for datasets with at least two text fields. Negative values mean that the score rose. Ridge selects the field using text descriptors and omission results from other datasets, Shortest selects the lowest median text length, and Random is the average over all fields. Results are averaged over tabular predictors and decision models within each dataset, then equally across datasets. Points are means, shown without intervals.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "a   Joint question  ·  18 datasets",
       "x_label": "Dataset pairs ordered correctly (%)",
       "y_label": "",
       "x_scale": "linear",
@@ -87240,7 +87325,7 @@ Figure: b6_transfer
       "tables": []
     },
     {
-      "title": "",
+      "title": "b   Joint + separate questions  ·  18 datasets",
       "x_label": "Dataset pairs ordered correctly (%)",
       "y_label": "",
       "x_scale": "linear",
@@ -87557,7 +87642,7 @@ Figure: b6_transfer
       "tables": []
     },
     {
-      "title": "",
+      "title": "c   Classification  ·  7 datasets",
       "x_label": "AUC lost after omission (lower is better)",
       "y_label": "",
       "x_scale": "linear",
@@ -87694,7 +87779,7 @@ Figure: b6_transfer
       "tables": []
     },
     {
-      "title": "",
+      "title": "d   Regression  ·  9 datasets",
       "x_label": "R² lost after omission (lower is better)",
       "y_label": "",
       "x_scale": "linear",
@@ -87862,9 +87947,10 @@ classification shortest         7    0.008277        0.006147       0.736533
 Figure: b6_replay_joint
 {
   "caption": "Joint questions. Top panels group rows needing a new answer by forecast benefit or text length. Loss reduction compares the structured and augmented predictors on the same rows. Within each dataset, quintile means are weighted by eligible row counts. Classification uses natural log loss. Regression scales squared error by training target variance. Bottom panels subtract each control’s score from the ridge policy’s score on the entire test fold. Positive values favour ridge. Each fold starts with its training cache and counts distinct new requests. Random averages 100 orders. Coverage prioritises the number of rows unlocked per request. Each dataset contributes equally within its task family. At the 25% cap, offset bars give descriptive 95% percentile intervals from 2,000 paired dataset resamples. The selectors share training datasets.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "a   Classification  ·  9 datasets",
       "x_label": "Quintile by forecast or text length",
       "y_label": "Log loss reduction",
       "x_scale": "linear",
@@ -87963,7 +88049,7 @@ Figure: b6_replay_joint
       "tables": []
     },
     {
-      "title": "",
+      "title": "b   Regression  ·  9 datasets",
       "x_label": "Quintile by forecast or text length",
       "y_label": "Scaled MSE reduction",
       "x_scale": "linear",
@@ -88062,7 +88148,7 @@ Figure: b6_replay_joint
       "tables": []
     },
     {
-      "title": "",
+      "title": "c   AUC at the same request budget",
       "x_label": "Cap on new requests (%)",
       "y_label": "Difference in AUC",
       "x_scale": "linear",
@@ -88241,7 +88327,7 @@ Figure: b6_replay_joint
       "tables": []
     },
     {
-      "title": "",
+      "title": "d   R² at the same request budget",
       "x_label": "Cap on new requests (%)",
       "y_label": "Difference in R²",
       "x_scale": "linear",
@@ -88485,9 +88571,10 @@ classification joint         9     5     0.000979    0.014463  0.037323         
 Figure: b6_budget_by_task
 {
   "caption": "Ridge selection minus random order at 25% of new joint requests, on the same test rows with training answers cached. Random averages 100 orders. We average paired differences across folds first. Each predictor then contributes either the mean (dot) or median (tick) across decision models. Predictors receive equal weight. Zero indicates the same score.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Classification   ·   ΔAUC",
       "x_label": "Ridge − random",
       "y_label": "",
       "x_scale": "linear",
@@ -88713,7 +88800,7 @@ Figure: b6_budget_by_task
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression   ·   ΔR²",
       "x_label": "Ridge − random",
       "y_label": "",
       "x_scale": "linear",
@@ -91023,13 +91110,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -91337,9 +91424,12 @@ phase    model_id  planned_arms  complete_arms
 Figure: b_ladder_headline
 {
   "caption": "Adding decisions to tabular predictors. Each column keeps the tabular predictor fixed. Dots show mean gains divided within each dataset by the gap between the structured baseline and 1. Lines give 95% bootstrap intervals across datasets. Green rows use decision features, with the median over all decision models computed separately for each dataset and predictor. Grey rows use other representations. Every positive gap counts. A perfect baseline leaves only the raw change.",
+  "figure_labels": [
+    "Share of the gap to a perfect score closed by adding text"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "Linear/logistic\n18 datasets",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -91552,7 +91642,7 @@ Figure: b_ladder_headline
       "tables": []
     },
     {
-      "title": "",
+      "title": "CatBoost\n18 datasets",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -91759,7 +91849,7 @@ Figure: b_ladder_headline
       "tables": []
     },
     {
-      "title": "",
+      "title": "Causilo 1.5\n18 datasets",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -91966,7 +92056,7 @@ Figure: b_ladder_headline
       "tables": []
     },
     {
-      "title": "",
+      "title": "TabPFN-3.5\n18 datasets",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -92441,9 +92531,10 @@ causilo_1_5         tar/e5_small_v2_tar/per_column32            all        18   
 Figure: b_dataset_arm_heatmap
 {
   "caption": "Input choice by dataset. Each cell gives the median share of the gap to a perfect score closed across eligible tabular predictors. Teal shows gains and brown shows losses. Decision inputs use the median over the full model cohort within each predictor. An asterisk marks reduced coverage and a cross marks missing data. Compare cells within the same row to hold the dataset fixed.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Gap closed by adding text   ·   median across eligible predictors",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -93600,9 +93691,10 @@ liquid_lfm3             24.134167            1698127                   18       
 Figure: b_quality_vs_compute_fits
 {
   "caption": "Time and predictive gain. The left panel shows the median across predictors of their mean gain as a share of the gap to a perfect score. Green indicates decision features. The right panel shows median time to fit the predictor per 1,000 training rows. Whole systems include their native text processing in the measured fit and use the median structured baseline as a reference.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Median gap closed",
       "x_label": "More of the gap closed →",
       "y_label": "",
       "x_scale": "linear",
@@ -93855,7 +93947,7 @@ Figure: b_quality_vs_compute_fits
       "tables": []
     },
     {
-      "title": "",
+      "title": "Fit seconds per 1,000 rows",
       "x_label": "← Less fit time   ·   log scale",
       "y_label": "",
       "x_scale": "log",
@@ -94985,13 +95077,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -95247,7 +95339,7 @@ Configured extraction acceptance gates
     {
       "id": "predictor_task_compatibility",
       "site": "vsc_compute_node",
-      "evidence": "All five structured predictors fit the baseline, decision features and both PCA recipes across the registered encoder widths. TabSTAR, ConTextTab and AG-MM fit original-text fixtures. Four fixtures cover binary, multiclass, 30-class and regression tasks. The reviewer reopens their published predictions and verifies their fold, role, target and row identities."
+      "evidence": "All structured predictors in the selected study roster fit the baseline, decision features and both PCA recipes across the registered encoder widths. TabSTAR, ConTextTab and AG-MM fit original-text fixtures. Four fixtures cover binary, multiclass, 30-class and regression tasks. The reviewer reopens their published predictions and verifies their fold, role, target and row identities."
     },
     {
       "id": "predictive_pipeline_boundaries",
@@ -95277,9 +95369,10 @@ Configured extraction acceptance gates
 Figure: runtime_evidence
 {
   "caption": "Qualification records for 17 decision models and 3 frozen encoders. (a) Checks cover the pinned runtime, questions with known answers, controlled input changes, exact token counts and extraction review. 16 of 16 open-weight models have all five records. Jev has separate hosted pilot evidence. (b) Peak allocated memory sets the open-weight row order. (c) Open circles show loading time and filled circles show total runtime, including loading, in the latest qualification run on one NVIDIA B200.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "a  Qualification gates",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -95762,7 +95855,7 @@ Figure: runtime_evidence
       "tables": []
     },
     {
-      "title": "",
+      "title": "b  GPU memory",
       "x_label": "Peak GPU memory (GB)",
       "y_label": "",
       "x_scale": "linear",
@@ -96064,7 +96157,7 @@ Figure: runtime_evidence
       "tables": []
     },
     {
-      "title": "",
+      "title": "c  Load and run time",
       "x_label": "Time (seconds)",
       "y_label": "",
       "x_scale": "linear",
@@ -96749,6 +96842,7 @@ liquid_lfm3 f87cbf10999b         REG_TEXT_BABIES_PRICES embedded_instruction    
 Figure: historical_0a_robustness
 {
   "caption": "Historical Experiment 0 qualification probes on one deterministically selected input per task. Each row identifies the model in a dated receipt. Cells give total variation between the original and modified probability vectors (0 = identical, 1 = disjoint). An asterisk marks a changed top answer. The reversed multiclass options are realigned to their original identities. Shading grows from white (0) to dark red (0.6 or more). The separate A2 study measures sensitivity across sampled inputs.",
+  "figure_labels": [],
   "axes": [
     {
       "title": "",
@@ -98282,13 +98376,13 @@ Execution provenance
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -98357,9 +98451,10 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification   18788              2 
 Figure: dataset_overview
 {
   "caption": "The 20 core MulTaBench text datasets: 18 in the benchmark (3 binary, 6 multiclass and 9 regression; K = number of classes) and the two exclusions (grey italic). Label and bar colour give the task. (a) Rows, log scale. (b) Official text columns (coloured) and non-text columns (grey), labelled text+other. (c) Share of the dataset's text columns of each label-free field type, from fixed thresholds on nonempty values: numeric if at least 90% parse as numbers; categorical if at most 50 distinct values or under 5% distinct; identifier/code if at least 90% contain no whitespace and the median length is at most 16 characters; short text if the median length is below 60 characters; otherwise long text. (d) Median length in characters over all nonempty text cells, log scale. (e) Percentage of text cells that are empty (null, nonfinite or whitespace only). (f) Percentage of nonempty text cells whose exact value occurs more than once in the same column. Panels (b) to (f) are the label-free dataset moderators of B6.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "a  Rows",
       "x_label": "",
       "y_label": "",
       "x_scale": "log",
@@ -98860,7 +98955,7 @@ Figure: dataset_overview
       "tables": []
     },
     {
-      "title": "",
+      "title": "b  Columns",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -99292,7 +99387,7 @@ Figure: dataset_overview
       "tables": []
     },
     {
-      "title": "",
+      "title": "c  Field types %",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -99619,7 +99714,7 @@ Figure: dataset_overview
       "tables": []
     },
     {
-      "title": "",
+      "title": "d  Median chars",
       "x_label": "",
       "y_label": "",
       "x_scale": "log",
@@ -100098,7 +100193,7 @@ Figure: dataset_overview
       "tables": []
     },
     {
-      "title": "",
+      "title": "e  Empty %",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -100410,7 +100505,7 @@ Figure: dataset_overview
       "tables": []
     },
     {
-      "title": "",
+      "title": "f  Repeated %",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -100827,6 +100922,7 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW               Review Text          long_text     
 Figure: text_column_profile
 {
   "caption": "Each point is one of the 90 official text columns (80 in the benchmark: 16 long text, 42 short text, 14 categorical, 4 identifier / code, 4 numeric as text), coloured by its label-free field type (thresholds as in the dataset overview); points of one dataset are offset vertically in column order. Left: median length of the column's nonempty cells in characters (log scale). Middle: percentage of empty cells (null, nonfinite or whitespace only). Right: percentage of nonempty cells whose exact value occurs more than once in the column. Grey points mark the two excluded datasets.",
+  "figure_labels": [],
   "axes": [
     {
       "title": "",
@@ -102414,6 +102510,7 @@ Data Scientist Salary             5             51.428066                    55.
 Figure: text_volume_and_reuse
 {
   "caption": "For each dataset, the left panel summarizes rows with at least one nonempty text column. Lengths are the total characters across those columns divided by four and rounded up. Boxes span the 25th to 75th percentiles, with a median line, whiskers at the 1st and 99th percentiles, and a diamond at the maximum; colour gives the task. The middle panel stacks the distinct per-column requests and the additional joint requests after reusing identical inputs across views, labelled with their total; every decision model answers this same set. The right panel measures repetition within each view separately. Its denominator is all nonempty per-column slots for circles and all nonempty joint slots for triangles, including rows with one available text column. Grey rows show the two excluded datasets.",
+  "figure_labels": [],
   "axes": [
     {
       "title": "",
@@ -104108,9 +104205,10 @@ Data Scientist Salary                  location           15841            11.46
 Figure: longest_column_tails
 {
   "caption": "Of 90 official text columns across 20 datasets, the 12 with the largest 99th percentiles are shown to make long inputs visible. One row represents a column. Boxes show the middle 50% of nonempty cells, with the median marked. Whiskers reach the 1st and 99th percentiles. Diamonds mark individual maxima. Lengths use one token per four characters, rounded up. Box colour gives the column's label-free field type (dataset overview); grey boxes and italic labels belong to excluded datasets. Blue dotted lines mark encoder chunk sizes. Longer text is split and all chunks contribute to its embedding. Red dashed lines mark decision-model limits for complete requests, including the question and options. Experiment 0 checks the actual token counts. Grey italic labels mark datasets outside the benchmark.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Longest 12 of 90 text columns by 99th percentile",
       "x_label": "Estimated tokens per nonempty cell (log scale)",
       "y_label": "",
       "x_scale": "log",
@@ -105290,6 +105388,7 @@ Figure: longest_column_tails
 Figure: request_and_feature_design
 {
   "caption": "(a) Contents of one provider-neutral decision request and the numeric features it returns. Every decision model receives the same task context, question, options and named text; adapters differ only in native prompt framing and readout. (b) Column blocks entering the four fixed predictors for a row with two text columns (A, B), with the study that uses each arm. The value f is 1 for binary, 9 for regression (all nine level probabilities) and K for multiclass. Frozen-embedding arms add training-only PCA (32 components per text column, or 64 jointly) of E5-small, E5-large or Qwen3 vectors; the decision + E5 arm adds E5-small per-column PCA32 to the both view. The label-trained classifier replaces each decision block by a cross-fitted logistic regression on frozen vectors with the same width (per column shown; a joint variant exists); TAR fine-tunes E5-small on each outer-training fold's labels. Native-text systems (B4) are not shown. Flags mark missing text and are shared by every arm. Identical requests are answered once and reused across rows; with a single text column the joint block equals the per-column block and is included once.",
+  "figure_labels": [],
   "axes": [
     {
       "title": "",
@@ -107098,13 +107197,13 @@ Execution provenance
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -107688,9 +107787,10 @@ qwen3_embedding_0_6b     REG_TEXT_VIDEO_GAMES_SALES     12071         75.8      
 Figure: extraction_compute
 {
   "caption": "Recorded extraction cost for the decision models (blue, ordered by pooled cost) and frozen encoders (grey). (a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides total recorded inference time by the pooled input count. Open circles divide successful job time, including setup and publication, by the audited workload in thousands of inputs. (b) Total recorded inference GPU-hours, labelled with successful timed input executions as a percentage of the audited number of distinct inputs. (c) Feature views (per-column and joint, per dataset) with a complete published feature block (green, count at right) or with recorded requests but no complete block (amber). Encoder vectors have a separate store. 375 verified native run journals supply these measurements, including 11 without a final summary. Repeated successful executions count each time they consumed compute. The decision-model workload is 1,698,127 distinct requests per model. The encoder workload is 1,181,154 distinct texts per encoder. Hosted model charges are recorded separately in USD.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "a  Cost per input",
       "x_label": "GPU-hours per 1,000 inputs (log)",
       "y_label": "",
       "x_scale": "log",
@@ -109287,7 +109387,7 @@ Figure: extraction_compute
         {
           "offsets": [
             [
-              0.006972714970997784,
+              0.0069727149709977836,
               0.0
             ],
             [
@@ -109295,7 +109395,7 @@ Figure: extraction_compute
               1.0
             ],
             [
-              0.013139967348339278,
+              0.01313996734833928,
               2.0
             ],
             [
@@ -109303,11 +109403,11 @@ Figure: extraction_compute
               3.0
             ],
             [
-              0.017927758707747484,
+              0.017927758707747488,
               4.0
             ],
             [
-              0.019227720371392195,
+              0.01922772037139219,
               5.0
             ],
             [
@@ -109319,11 +109419,11 @@ Figure: extraction_compute
               7.0
             ],
             [
-              0.02615201598257636,
+              0.026152015982576358,
               8.0
             ],
             [
-              0.026864075013889484,
+              0.02686407501388948,
               9.0
             ],
             [
@@ -109331,11 +109431,11 @@ Figure: extraction_compute
               10.0
             ],
             [
-              0.03357669950480736,
+              0.033576699504807364,
               11.0
             ],
             [
-              0.02872903826130528,
+              0.028729038261305285,
               12.0
             ],
             [
@@ -109343,7 +109443,7 @@ Figure: extraction_compute
               13.0
             ],
             [
-              0.04020851601009033,
+              0.040208516010090324,
               14.0
             ],
             [
@@ -109357,7 +109457,7 @@ Figure: extraction_compute
       "tables": []
     },
     {
-      "title": "",
+      "title": "b  Total inference",
       "x_label": "Recorded inference GPU-hours",
       "y_label": "",
       "x_scale": "linear",
@@ -109665,7 +109765,7 @@ Figure: extraction_compute
       "tables": []
     },
     {
-      "title": "",
+      "title": "c  Completeness",
       "x_label": "Views by status",
       "y_label": "",
       "x_scale": "linear",
@@ -110116,6 +110216,7 @@ configuration              feature_set  Non-text  Embedding / PCA  Joint  Per-co
 Figure: predictor_input_widths
 {
   "caption": "Planned number of predictor input columns for each B1 (decision features) and B2 (frozen embedding) arm, per dataset. Symbols are staggered vertically to show equal widths. Joint, per-column and combined decision inputs have the same width on single-text-column datasets. Every arm includes one missing-text flag per text column. Decision widths are the same for the 16 selected decision models (1 feature per request for binary, 9 for regression, K for multiclass) and embedding widths the same for all three encoders. Per-column PCA adds 32 coordinates per text column and joint PCA adds 64 in total. The label-trained classifier has the corresponding joint or per-column decision width and TAR the corresponding embedding width. All arms are planned for the four paper predictors; no predictor in the paper roster has a column limit below these widths.",
+  "figure_labels": [],
   "axes": [
     {
       "title": "",
@@ -110853,13 +110954,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -110974,14 +111075,14 @@ frozen_embedding_creation    FAILED     1   0.000000        0.024444
  label_trained_classifier COMPLETED   255   0.000000    16516.946667
  label_trained_classifier   TIMEOUT    15   0.000000     5760.888889
                     other CANCELLED    16   0.000000       17.615000
-                    other COMPLETED   263   1.727222      103.131389
+                    other COMPLETED   262   1.727222      102.960278
                     other    FAILED    51   0.249722       17.406111
                     other   TIMEOUT     2   0.000000        0.665278
             qualification CANCELLED    49   2.369444     1968.506111
             qualification COMPLETED  1566 103.175278     2440.625556
             qualification    FAILED    90  16.354167      206.377222
             qualification   TIMEOUT    19   8.002222      263.236111
-            result_export COMPLETED   144   0.000000       57.429444
+            result_export COMPLETED   145   0.000000       57.600556
                       tar COMPLETED    91   0.308333       10.635556
                       tar    FAILED     1   0.013333        0.106667
 
@@ -110989,9 +111090,10 @@ frozen_embedding_creation    FAILED     1   0.000000        0.024444
 Figure: failure_register
 {
   "caption": "Terminal Slurm job attempts per pipeline stage from the compute ledger, ordered by the number of attempts. (a) Finished attempts, log scale. (b) Share of a stage's attempts by final state; the label gives the share not completed. “Cancelled” includes deliberate stops at handovers; failed attempts remain part of the record.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "a  Attempts",
       "x_label": "Finished attempts (log)",
       "y_label": "",
       "x_scale": "log",
@@ -111049,9 +111151,9 @@ Figure: failure_register
           ]
         },
         {
-          "text": "332",
+          "text": "331",
           "position": [
-            431.6,
+            430.3,
             3
           ]
         },
@@ -111070,9 +111172,9 @@ Figure: failure_register
           ]
         },
         {
-          "text": "144",
+          "text": "145",
           "position": [
-            187.20000000000002,
+            188.5,
             6
           ]
         },
@@ -111146,7 +111248,7 @@ Figure: failure_register
                 3.0
               ],
               [
-                332.0,
+                331.0,
                 3.0
               ]
             ],
@@ -111176,7 +111278,7 @@ Figure: failure_register
                 6.0
               ],
               [
-                144.0,
+                145.0,
                 6.0
               ]
             ],
@@ -111237,7 +111339,7 @@ Figure: failure_register
               2.0
             ],
             [
-              332.0,
+              331.0,
               3.0
             ],
             [
@@ -111249,7 +111351,7 @@ Figure: failure_register
               5.0
             ],
             [
-              144.0,
+              145.0,
               6.0
             ],
             [
@@ -111275,7 +111377,7 @@ Figure: failure_register
       "tables": []
     },
     {
-      "title": "",
+      "title": "b  Final state",
       "x_label": "Share of attempts by final state (%)",
       "y_label": "",
       "x_scale": "linear",
@@ -111398,7 +111500,7 @@ Figure: failure_register
         {
           "x": 0.0,
           "y": 2.69,
-          "width": 79.21686746987952,
+          "width": 79.15407854984895,
           "height": 0.62
         },
         {
@@ -111462,9 +111564,9 @@ Figure: failure_register
           "height": 0.62
         },
         {
-          "x": 79.21686746987952,
+          "x": 79.15407854984895,
           "y": 2.69,
-          "width": 15.361445783132524,
+          "width": 15.407854984894257,
           "height": 0.62
         },
         {
@@ -111528,9 +111630,9 @@ Figure: failure_register
           "height": 0.62
         },
         {
-          "x": 94.57831325301204,
+          "x": 94.5619335347432,
           "y": 2.69,
-          "width": 0.6024096385542208,
+          "width": 0.6042296072507582,
           "height": 0.62
         },
         {
@@ -111594,9 +111696,9 @@ Figure: failure_register
           "height": 0.62
         },
         {
-          "x": 95.18072289156626,
+          "x": 95.16616314199396,
           "y": 2.69,
-          "width": 4.819277108433738,
+          "width": 4.833836858006038,
           "height": 0.62
         },
         {
@@ -111701,9 +111803,10 @@ causilo_1_5 structured only   18.0   0.998771   0.142550  0.878823   0.927997   
 Figure: fit_runtime
 {
   "caption": "Mean outer-fold fit wall time against the number of predictor input columns for every complete exported arm (11904 arms), one panel per predictor; colour is the arm family. Times below 0.01 s are drawn at 0.01 s. Extraction and PCA preparation are recorded separately and are not part of the fit time.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Linear/logistic",
       "x_label": "input columns (log)",
       "y_label": "fit seconds (log)",
       "x_scale": "log",
@@ -122449,7 +122552,7 @@ Figure: fit_runtime
       "tables": []
     },
     {
-      "title": "",
+      "title": "CatBoost",
       "x_label": "input columns (log)",
       "y_label": "",
       "x_scale": "log",
@@ -133186,7 +133289,7 @@ Figure: fit_runtime
       "tables": []
     },
     {
-      "title": "",
+      "title": "Causilo 1.5",
       "x_label": "input columns (log)",
       "y_label": "",
       "x_scale": "log",
@@ -143923,7 +144026,7 @@ Figure: fit_runtime
       "tables": []
     },
     {
-      "title": "",
+      "title": "TabPFN-3.5",
       "x_label": "input columns (log)",
       "y_label": "",
       "x_scale": "log",
@@ -154715,16 +154818,17 @@ B3 label-trained classifier   270              255       0.00                  0
                     Group A   303              285      59.96                 59.74         1346.22                     928.94
      Group B benchmark fits   504              498     237.11                237.11         7137.94                    6834.83
              Infrastructure    86               58       0.95                  0.95           64.46                      46.99
-                      Other   335              266       2.33                  2.08          141.61                     105.92
-             Result exports   144              144       0.00                  0.00           57.43                      57.43
+                      Other   334              265       2.33                  2.08          141.44                     105.75
+             Result exports   145              145       0.00                  0.00           57.60                      57.60
 
 
 Figure: compute_and_spending
 {
   "caption": "(a) GPU-hours (elapsed time × allocated GPUs) and (b) CPU core-hours per study from the Slurm compute ledger, in the same study order. Filled bars are hours of successful jobs; outlines include every finished attempt, also failed, cancelled and timed-out jobs. Labels give the total hours and the share used by successful jobs. (c) recorded Jev charges and open reservations per dataset from the stored job ledgers (one record per request), with the fixed per-dataset allocation as a vertical tick; the title gives committed spending against the cumulative ceiling.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "a  GPU-hours",
       "x_label": "GPU-hours",
       "y_label": "",
       "x_scale": "linear",
@@ -154955,7 +155059,7 @@ Figure: compute_and_spending
       "tables": []
     },
     {
-      "title": "",
+      "title": "b  CPU core-hours",
       "x_label": "CPU core-hours",
       "y_label": "",
       "x_scale": "linear",
@@ -154994,9 +155098,9 @@ Figure: compute_and_spending
           ]
         },
         {
-          "text": "57 · 100%",
+          "text": "58 · 100%",
           "position": [
-            502.98615555555557,
+            503.15726666666666,
             1
           ]
         },
@@ -155022,9 +155126,9 @@ Figure: compute_and_spending
           ]
         },
         {
-          "text": "142 · 75%",
+          "text": "141 · 75%",
           "position": [
-            587.1678222222222,
+            586.9967111111112,
             5
           ]
         },
@@ -155068,7 +155172,7 @@ Figure: compute_and_spending
         {
           "x": 0,
           "y": 0.69,
-          "width": 57.42944444444444,
+          "width": 57.60055555555556,
           "height": 0.62
         },
         {
@@ -155092,7 +155196,7 @@ Figure: compute_and_spending
         {
           "x": 0,
           "y": 4.69,
-          "width": 141.61111111111111,
+          "width": 141.44,
           "height": 0.62
         },
         {
@@ -155128,7 +155232,7 @@ Figure: compute_and_spending
         {
           "x": 0,
           "y": 0.69,
-          "width": 57.42944444444444,
+          "width": 57.60055555555556,
           "height": 0.62
         },
         {
@@ -155152,7 +155256,7 @@ Figure: compute_and_spending
         {
           "x": 0,
           "y": 4.69,
-          "width": 105.92472222222223,
+          "width": 105.75361111111111,
           "height": 0.62
         },
         {
@@ -155185,7 +155289,7 @@ Figure: compute_and_spending
       "tables": []
     },
     {
-      "title": "",
+      "title": "c  Jev (\\$4.68 of \\$5.50)",
       "x_label": "USD per dataset",
       "y_label": "",
       "x_scale": "linear",
@@ -155697,13 +155801,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "1033f5b9b486a3501b2f247f73150b98eedd648a",
+  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
   "git_dirty": true,
-  "tfm_library_pin": "7d1a49b819fa3b4d89fa75057d576200208ee9d1",
+  "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
-    "c0cc7d4bdb3d087a38ece3b4eb1ea4131a9f8e94 dm-library (remotes/origin/HEAD)",
-    " 7d1a49b819fa3b4d89fa75057d576200208ee9d1 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (remotes/origin/HEAD)"
+    "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
+    " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
+    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -155791,9 +155895,10 @@ Decision + fine-tuned E5, median model     regression    median  0.432134      N
 Figure: study_at_a_glance
 {
   "caption": "Change over the structured baseline, including indicators of text availability. Diamonds include joint and per-field decision probabilities. Circles use other text features alone. Shading pairs the same E5-small representation with and without answers. We take the median across decision models for each dataset and predictor, then average the changes over predictors and datasets. Lines show 95% dataset bootstrap intervals for individual points. ROC AUC (macro one-vs-rest for multiclass) and R² use separate scales.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Classification   ·   Change in AUC",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -156031,7 +156136,7 @@ Figure: study_at_a_glance
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression   ·   Change in R²",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -156367,6 +156472,7 @@ pooled_normalised_gain     B3_label_trained      linear decision/both/median tar
 Figure: confirmatory_family
 {
   "caption": "All 12 planned comparisons across 18 datasets. The reanalysis retains every positive baseline gap. Filled markers give the median paired dataset difference. Hollow circles give the paired mean where supplied. Positive values favour the first arm. Lines are 95% dataset-bootstrap percentile intervals. Red diamonds mark two-sided Wilcoxon tests with Holm-adjusted p < 0.05 across the full family. The bars give Bayesian signed-rank posterior probabilities below, within and above the region of practical equivalence (±0.01).",
+  "figure_labels": [],
   "axes": [
     {
       "title": "",
@@ -156976,7 +157082,7 @@ Figure: confirmatory_family
       "tables": []
     },
     {
-      "title": "",
+      "title": "Holm p",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -157490,6 +157596,12 @@ evaluation                        dataset            metric  baseline  median_sc
 Figure: matched_additions
 {
   "caption": "Change after adding joint and per-field decision probabilities to the same tabular predictor. B1 uses structured inputs and text availability. B2 and B3 also include frozen or fine-tuned E5-small, respectively. Dots show datasets. We take the median change across the fixed model roster for each predictor, then average predictors. Diamonds and labels give the mean across datasets. Zero marks no change. AUC and R² use separate scales.",
+  "figure_labels": [
+    "Classification   ·   ΔAUC",
+    "Mean",
+    "Regression   ·   ΔR²",
+    "Mean"
+  ],
   "axes": [
     {
       "title": "",
@@ -157954,10 +158066,11 @@ Figure: matched_additions
 
 Figure: leaderboard
 {
-  "caption": "B1 dots show the share of the remaining gap closed by adding decision features. Predictors are averaged within datasets and datasets receive equal weight. Lines give 95% dataset bootstrap intervals. B3 reports the additional raw gain over the same predictor with fine-tuned E5-small. The two columns average AUC and R² changes separately over all tasks in each family, including near-perfect baselines. Red values indicate a loss. A dash marks an unavailable comparison. Bars show measured extraction cost on B200, excluding predictor training.",
+  "caption": "B1 dots show the share of the remaining gap closed by adding decision features. Predictors are averaged within datasets and datasets receive equal weight. Lines give 95% dataset bootstrap intervals. B3 reports the additional raw gain over the same predictor with fine-tuned E5-small. The two columns average AUC and R² changes separately over all tasks in each family, including near-perfect baselines. Red values indicate a loss. A dash marks an unavailable comparison. Bars show measured extraction cost on B200, excluding predictor training. The largest loss is retained. On Video Games Sales, adding Intern 4B to Linear/logistic changes the score from 0.045 to -14.920.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "B1   Structured baseline",
       "x_label": "Share of gap closed",
       "y_label": "",
       "x_scale": "linear",
@@ -158409,7 +158522,7 @@ Figure: leaderboard
       "tables": []
     },
     {
-      "title": "",
+      "title": "B3   With tuned E5",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -158721,7 +158834,7 @@ Figure: leaderboard
       "tables": []
     },
     {
-      "title": "",
+      "title": "Extraction time",
       "x_label": "GPU s / 1,000 requests",
       "y_label": "",
       "x_scale": "linear",
@@ -159013,6 +159126,7 @@ Figure: leaderboard
 Figure: extraction_frontier
 {
   "caption": "Share of the gap to a perfect score closed over structured inputs (B1) versus allocated B200 time per 1,000 distinct requests. A row can generate several requests. A diamond marks a model for which no other model is both at least as accurate and at least as fast with a strict advantage in one measure. Steps connect point estimates in order of time. Timings exclude predictor training.",
+  "figure_labels": [],
   "axes": [
     {
       "title": "",
@@ -159413,10 +159527,11 @@ Figure: extraction_frontier
 
 Figure: predictor_matrix
 {
-  "caption": "Each cell averages the gain from adding decision features to the indicated predictor over its own eligible datasets. Green denotes a gain and brown a loss. Each column can include a different set of tasks, so a row average need not equal the leaderboard score.",
+  "caption": "Each cell averages the gain from adding decision features to the indicated predictor over its own eligible datasets. Green denotes a gain and brown a loss. Each column can include a different set of tasks, so a row average need not equal the leaderboard score. The largest loss is retained. On Video Games Sales, adding Intern 4B to Linear/logistic changes the score from 0.045 to -14.920.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "How much of the remaining gap does each predictor close?",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -160015,9 +160130,10 @@ Figure: predictor_matrix
 Figure: answers_beyond_embeddings
 {
   "caption": "How much do decision probabilities add when the predictor already has text? Each point compares the same predictor with and without the answers. We take the median change across the fixed model roster, then the mean across predictors for each dataset. Both versions use E5-small with 32 components per field. Points left of zero indicate harm. The two task families have separate scales.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "Classification  ·  change in AUC",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -160251,7 +160367,7 @@ Figure: answers_beyond_embeddings
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression  ·  change in R²",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -160514,7 +160630,7 @@ Behaviour stability (Wording excess change over replay (A2), lower is better): 1
 Behaviour field_order (Field order excess change over replay (A2), lower is better): 16 models, best Mammoth 27B 0.0401, median 0.0613.
 Behaviour option_order (Option order excess change over replay (A2), lower is better): 16 models, best GLiDE 27B 0.0398, median 0.0772.
 Behaviour calibration (Expected calibration error (A1), lower is better): 16 models, best GLiDE 27B 0.1249, median 0.1486.
-Cost (gpu_seconds_per_1000_requests): 16 models, median 81.7, range 25.1-144.8 on b200.
+Cost (gpu_seconds_per_1000_requests): 16 models, median 81.7, range 25.1-144.8 on B200.
 Robustness: predictor matrix available; mean Kendall tau 0.9166666666666666.
 Gate 0: {'accepted': 16, 'no_record': 8, 'self_reported': 3, 'not_accepted': 1}.
 
@@ -160656,10 +160772,13 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW roc_auc_ovr_macro 0.013840 0.009061
 
 Figure: behaviour_profile
 {
-  "caption": "Each coloured point is the mean over the complete set of eligible datasets for that model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Binary ROC AUC (A1), Multiclass macro OvR AUC (A1), Regression rank correlation (A1).",
+  "caption": "Points show means over all eligible datasets for each model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Binary ROC AUC (A1), Multiclass macro OvR AUC (A1), Regression rank correlation (A1).",
+  "figure_labels": [
+    "How much outcome information do the answers capture?"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "A1   Binary AUC",
       "x_label": "3 datasets · higher is better",
       "y_label": "",
       "x_scale": "linear",
@@ -160998,7 +161117,7 @@ Figure: behaviour_profile
       "tables": []
     },
     {
-      "title": "",
+      "title": "A1   Multiclass AUC",
       "x_label": "6 datasets · higher is better",
       "y_label": "",
       "x_scale": "linear",
@@ -161320,7 +161439,7 @@ Figure: behaviour_profile
       "tables": []
     },
     {
-      "title": "",
+      "title": "A1   Regression ρ",
       "x_label": "9 datasets · higher is better",
       "y_label": "",
       "x_scale": "linear",
@@ -161636,10 +161755,13 @@ Figure: behaviour_profile
 
 Figure: behaviour_profile_2
 {
-  "caption": "Each coloured point is the mean over the complete set of eligible datasets for that model and measure. Lines show 95% bootstrap intervals from resampling datasets. Counts show incomplete coverage. These cells have no mean. Panels from left to right report Expected calibration error (A1), Meaning-following rate (single and joint requests).",
+  "caption": "Points show means over all eligible datasets for each model and measure. Lines show 95% bootstrap intervals from resampling datasets. Counts show incomplete coverage. These cells have no mean. Panels from left to right report Expected calibration error (A1), Meaning-following rate (single and joint requests).",
+  "figure_labels": [
+    "Does confidence match accuracy? Do answers follow a change in meaning?"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "A1   Calibration error",
       "x_label": "9 datasets · lower is better",
       "y_label": "",
       "x_scale": "linear",
@@ -161967,7 +162089,7 @@ Figure: behaviour_profile_2
       "tables": []
     },
     {
-      "title": "",
+      "title": "A2   Meaning reversal",
       "x_label": "12 datasets · higher is better",
       "y_label": "",
       "x_scale": "linear",
@@ -162257,10 +162379,13 @@ Figure: behaviour_profile_2
 
 Figure: behaviour_profile_3
 {
-  "caption": "Each coloured point is the mean over the complete set of eligible datasets for that model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Wording excess change over replay (A2), Field order excess change over replay (A2), Option order excess change over replay (A2).",
+  "caption": "Points show means over all eligible datasets for each model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Wording excess change over replay (A2), Field order excess change over replay (A2), Option order excess change over replay (A2).",
+  "figure_labels": [
+    "How much do probabilities move beyond an unchanged replay?"
+  ],
   "axes": [
     {
-      "title": "",
+      "title": "A2   Rewording",
       "x_label": "18 datasets · lower is better",
       "y_label": "",
       "x_scale": "linear",
@@ -162599,7 +162724,7 @@ Figure: behaviour_profile_3
       "tables": []
     },
     {
-      "title": "",
+      "title": "A2   Field order",
       "x_label": "16 datasets · lower is better",
       "y_label": "",
       "x_scale": "linear",
@@ -162921,7 +163046,7 @@ Figure: behaviour_profile_3
       "tables": []
     },
     {
-      "title": "",
+      "title": "A2   Option order",
       "x_label": "6 datasets · lower is better",
       "y_label": "",
       "x_scale": "linear",
@@ -163394,9 +163519,10 @@ liquid_lfm3    calibration                    Expected calibration error (A1)  l
 Figure: within_task_links
 {
   "caption": "Spearman correlation across decision models between each diagnostic and the gain in AUC or R² over structured inputs (B1), the same inputs with frozen E5 (B2) or with fine-tuned E5 (B3). We average within-task correlations over predictors, then over datasets. The count n includes only datasets with complete diagnostics and defined correlations. Dashes mark missing or inapplicable cells. Green denotes a positive correlation. Error and sensitivity retain their original signs.",
+  "figure_labels": [],
   "axes": [
     {
-      "title": "",
+      "title": "All tasks",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -163701,7 +163827,7 @@ Figure: within_task_links
       "tables": []
     },
     {
-      "title": "",
+      "title": "Classification",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -164006,7 +164132,7 @@ Figure: within_task_links
       "tables": []
     },
     {
-      "title": "",
+      "title": "Regression",
       "x_label": "",
       "y_label": "",
       "x_scale": "linear",
@@ -164647,19 +164773,19 @@ general/5_framework_results: 9 figures -> .\output\figures\general\5_framework_r
   01  matched_additions
       Change after adding joint and per-field decision probabilities to the same tabular predictor. B1 uses structured inputs and text availability. B2 and B3 also include frozen or fine-tuned E5-small, respectively. Dots show datasets. We take the median change across the fixed model roster for each predictor, then average predictors. Diamonds and labels give the mean across datasets. Zero marks no change. AUC and R² use separate scales.
   02  leaderboard
-      B1 dots show the share of the remaining gap closed by adding decision features. Predictors are averaged within datasets and datasets receive equal weight. Lines give 95% dataset bootstrap intervals. B3 reports the additional raw gain over the same predictor with fine-tuned E5-small. The two columns average AUC and R² changes separately over all tasks in each family, including near-perfect baselines. Red values indicate a loss. A dash marks an unavailable comparison. Bars show measured extraction cost on B200, excluding predictor training.
+      B1 dots show the share of the remaining gap closed by adding decision features. Predictors are averaged within datasets and datasets receive equal weight. Lines give 95% dataset bootstrap intervals. B3 reports the additional raw gain over the same predictor with fine-tuned E5-small. The two columns average AUC and R² changes separately over all tasks in each family, including near-perfect baselines. Red values indicate a loss. A dash marks an unavailable comparison. Bars show measured extraction cost on B200, excluding predictor training. The largest loss is retained. On Video Games Sales, adding Intern 4B to Linear/logistic changes the score from 0.045 to -14.920.
   03  extraction_frontier
       Share of the gap to a perfect score closed over structured inputs (B1) versus allocated B200 time per 1,000 distinct requests. A row can generate several requests. A diamond marks a model for which no other model is both at least as accurate and at least as fast with a strict advantage in one measure. Steps connect point estimates in order of time. Timings exclude predictor training.
   04  predictor_matrix
-      Each cell averages the gain from adding decision features to the indicated predictor over its own eligible datasets. Green denotes a gain and brown a loss. Each column can include a different set of tasks, so a row average need not equal the leaderboard score.
+      Each cell averages the gain from adding decision features to the indicated predictor over its own eligible datasets. Green denotes a gain and brown a loss. Each column can include a different set of tasks, so a row average need not equal the leaderboard score. The largest loss is retained. On Video Games Sales, adding Intern 4B to Linear/logistic changes the score from 0.045 to -14.920.
   05  answers_beyond_embeddings
       How much do decision probabilities add when the predictor already has text? Each point compares the same predictor with and without the answers. We take the median change across the fixed model roster, then the mean across predictors for each dataset. Both versions use E5-small with 32 components per field. Points left of zero indicate harm. The two task families have separate scales.
   06  behaviour_profile
-      Each coloured point is the mean over the complete set of eligible datasets for that model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Binary ROC AUC (A1), Multiclass macro OvR AUC (A1), Regression rank correlation (A1).
+      Points show means over all eligible datasets for each model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Binary ROC AUC (A1), Multiclass macro OvR AUC (A1), Regression rank correlation (A1).
   07  behaviour_profile_2
-      Each coloured point is the mean over the complete set of eligible datasets for that model and measure. Lines show 95% bootstrap intervals from resampling datasets. Counts show incomplete coverage. These cells have no mean. Panels from left to right report Expected calibration error (A1), Meaning-following rate (single and joint requests).
+      Points show means over all eligible datasets for each model and measure. Lines show 95% bootstrap intervals from resampling datasets. Counts show incomplete coverage. These cells have no mean. Panels from left to right report Expected calibration error (A1), Meaning-following rate (single and joint requests).
   08  behaviour_profile_3
-      Each coloured point is the mean over the complete set of eligible datasets for that model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Wording excess change over replay (A2), Field order excess change over replay (A2), Option order excess change over replay (A2).
+      Points show means over all eligible datasets for each model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Wording excess change over replay (A2), Field order excess change over replay (A2), Option order excess change over replay (A2).
   09  within_task_links
       Spearman correlation across decision models between each diagnostic and the gain in AUC or R² over structured inputs (B1), the same inputs with frozen E5 (B2) or with fine-tuned E5 (B3). We average within-task correlations over predictors, then over datasets. The count n includes only datasets with complete diagnostics and defined correlations. Dashes mark missing or inapplicable cells. Green denotes a positive correlation. Error and sensitivity retain their original signs.
 ```
