@@ -6,7 +6,6 @@ python -m decisionlift.features.extraction.checkpoints --provider liquid
 
 import argparse
 import json
-import os
 from datetime import UTC, datetime
 
 from decisionlift.core import platform as _platform
@@ -148,9 +147,7 @@ def stage(provider):
 def _download(provider, candidate, folder):
     # HF constants are fixed at first import. Explicit cache_dir alone does not redirect
     # the potentially large Xet download cache away from HOME/personal storage.
-    os.environ["HF_HOME"] = str(paths.checkpoints_dir("huggingface"))
-    os.environ["HF_HUB_CACHE"] = str(paths.checkpoints_dir("huggingface", "hub"))
-    os.environ["HF_XET_CACHE"] = str(paths.checkpoints_dir("huggingface", "xet"))
+    paths.configure_hub_cache()
     import huggingface_hub
     from huggingface_hub import snapshot_download
 

@@ -29,7 +29,16 @@ def test_staging_redirects_download_caches_and_detects_changed_weights(
         checkpoints.verify_checkpoint("liquid")
 
 
-def _stage_synthetic_liquid(monkeypatch):
+def test_staging_keeps_absolute_transfer_cache(isolated_output, monkeypatch, tmp_path):
+    private = tmp_path / "transfer"
+    monkeypatch.delenv("SLURM_JOB_ID", raising=False)
+    for name in ("HF_HOME", "HF_HUB_CACHE", "HF_XET_CACHE"):
+        monkeypatch.setenv(name, str(private))
+    monkeypatch.setattr(checkpoints, "reference_manifest", lambda *_: None)
+    _stage_synthetic_liquid(monkeypatch, xet=private)
+
+
+def _stage_synthetic_liquid(monkeypatch, *, xet=None):
     assets = ("tokenizer.json", "tokenizer_config.json", "chat_template.jinja")
     tokenizer = paths.tokenizer_dir("liquid")
     tokenizer.mkdir(parents=True)
@@ -44,7 +53,7 @@ def _stage_synthetic_liquid(monkeypatch):
         assert cache_dir == paths.checkpoints_dir("huggingface", "hub")
         assert os.environ["HF_HOME"] == str(paths.checkpoints_dir("huggingface"))
         assert os.environ["HF_HUB_CACHE"] == str(cache_dir)
-        assert os.environ["HF_XET_CACHE"] == str(paths.checkpoints_dir("huggingface", "xet"))
+        assert os.environ["HF_XET_CACHE"] == str(xet or paths.checkpoints_dir("huggingface", "xet"))
         local_dir.mkdir(parents=True)
         for name in assets:
             (local_dir / name).write_bytes((tokenizer / name).read_bytes())

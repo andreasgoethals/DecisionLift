@@ -116,10 +116,8 @@ def stage(cfg):
     require_cpu_staging()
     if check_if_present()["frozen"]:
         raise RuntimeError("Stage encoder checkpoints before freezing the validation campaign")
-    # Hub/Xet constants are fixed on first import; keep download caches on PROJECT too.
-    os.environ["HF_HOME"] = str(paths.checkpoints_dir("huggingface"))
-    os.environ["HF_HUB_CACHE"] = str(paths.checkpoints_dir("huggingface", "hub"))
-    os.environ["HF_XET_CACHE"] = str(paths.checkpoints_dir("huggingface", "xet"))
+    # The Hub reads its cache locations at first import.
+    paths.configure_hub_cache()
     from huggingface_hub import snapshot_download
 
     folder = paths.require_project_output(checkpoint_dir(cfg))

@@ -521,6 +521,15 @@ def checkpoints_dir(*parts: str) -> Path:
     return REPO_ROOT.joinpath("checkpoints", *parts)
 
 
+def configure_hub_cache() -> None:
+    """Set model storage before importing the Hub while keeping a launcher's transfer cache."""
+    os.environ["HF_HOME"] = str(checkpoints_dir("huggingface"))
+    os.environ["HF_HUB_CACHE"] = str(checkpoints_dir("huggingface", "hub"))
+    # Transfer chunks can be temporary even when model snapshots must persist.
+    if not Path(os.environ.get("HF_XET_CACHE", "")).is_absolute():
+        os.environ["HF_XET_CACHE"] = str(checkpoints_dir("huggingface", "xet"))
+
+
 def tokenizer_dir(provider: str) -> Path:
     return checkpoints_dir("tokenizers", output_component(provider))
 

@@ -355,8 +355,6 @@ def estimator_factory(model_id, metadata, settings, *, allow_model_runs=False):
     # All model downloads are a separate explicit staging step, never CV side effects.
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["TRANSFORMERS_OFFLINE"] = "1"
-    os.environ["HF_HOME"] = str(paths.checkpoints_dir("huggingface"))
-    os.environ["HF_HUB_CACHE"] = str(paths.checkpoints_dir("huggingface", "hub"))
-    os.environ["HF_XET_CACHE"] = str(paths.checkpoints_dir("huggingface", "xet"))
+    paths.configure_hub_cache()
     os.environ["TORCH_HOME"] = str(paths.checkpoints_dir("torch"))
     return lambda: PredictorAdapter(model_id, metadata, settings)

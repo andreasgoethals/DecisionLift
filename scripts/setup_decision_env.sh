@@ -19,10 +19,12 @@ export DECISIONLIFT_CONDA_ENV=DecisionLift
 source scripts/activate_conda.sh
 "${DECISIONLIFT_PYTHON:?}" -c 'from decisionlift.platform.vsc.maintenance import require_idle_vsc; require_idle_vsc()'
 export CONDA_PKGS_DIRS="$DECISIONLIFT_STAGING_ROOT/DecisionLift/checkpoints/conda_packages"
-export PIP_CACHE_DIR="$DECISIONLIFT_STAGING_ROOT/DecisionLift/checkpoints/pip_cache"
+if [[ -z "${DECISIONLIFT_RUNTIME_CACHE:-}" ]]; then
+    export PIP_CACHE_DIR="$DECISIONLIFT_STAGING_ROOT/DecisionLift/checkpoints/pip_cache"
+fi
 export HF_HOME="$DECISIONLIFT_STAGING_ROOT/DecisionLift/checkpoints/huggingface"
 export HF_HUB_CACHE="$HF_HOME/hub"
-export HF_XET_CACHE="$HF_HOME/xet"
+export HF_XET_CACHE="${DECISIONLIFT_RUNTIME_CACHE:-$HF_HOME}/xet"
 unset HF_HUB_OFFLINE TRANSFORMERS_OFFLINE
 "$DECISIONLIFT_PYTHON" -m decisionlift.features.extraction.checkpoints --provider "$DECISIONLIFT_SETUP_PROVIDER"
 export DECISIONLIFT_CONDA_ENV="$DECISIONLIFT_STAGING_ROOT/DecisionLift/environments/$DECISIONLIFT_SETUP_PROVIDER"

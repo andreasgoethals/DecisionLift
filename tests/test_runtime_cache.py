@@ -90,6 +90,19 @@ def test_second_container_inherits_overrides_after_first_image_consumes_them(tmp
     env = child_environment()
     assert env["APPTAINERENV_CONDA_ENVS_PATH"] == "/LOCAL_TYKKY_a/miniforge/envs"
     assert all(env["APPTAINERENV_" + k] == env[k] for k in (*private, *weights))
+    # A predictor may run inside the controller before it starts a second child.
+    # Model files persist, but transfer chunks must remain in this job's cache.
+    from decisionlift.evaluations.common import predictors
+
+    monkeypatch.setattr(predictors, "verify_runtime", lambda settings: None)
+    monkeypatch.setattr(predictors.paths, "checkpoints_dir", lambda *parts: tmp_path.joinpath("models", *parts))
+    for key in ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE"):
+        monkeypatch.setenv(key, "1")
+    predictors.estimator_factory("linear", None, {}, allow_model_runs=True)
+    env = child_environment()
+    assert env["HF_XET_CACHE"] == env["APPTAINERENV_HF_XET_CACHE"] == str(leaf / "HF_XET_CACHE")
+    assert env["HF_HUB_CACHE"] == str(tmp_path / "models" / "huggingface" / "hub")
+
     monkeypatch.setenv("CUDA_CACHE_PATH", str(tmp_path / "other"))
     with pytest.raises(ValueError, match="CUDA_CACHE_PATH escaped"):
         child_environment()
