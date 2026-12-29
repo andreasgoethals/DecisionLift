@@ -26,6 +26,23 @@ def test_short_fixture_name_requires_a_matching_frozen_study_submission():
     assert not parse_sacct(line + " 'bad quote")
 
 
+def test_expansion_preflight_and_fixtures_require_the_correct_frozen_scripts():
+    prefix = "10|dl-b0-add-{}|{}|90|{}|{}|a|b|mindwell|sbatch "
+    frozen = f"/data/DecisionLift/output/manifests/execution_sources/{'8' * 40}/scripts/slurm/"
+    cpu = prefix.format("preflight", "COMPLETED", "cpu=24", "batch_graniterapids") + frozen
+    preflight = cpu + "B0_preflight.slurm /project starlord_added"
+    fixture = cpu.replace("add-preflight", "add-catboost") + "B0_predictor_cpu.slurm catboost catboost /project"
+    gpu = (prefix.format("causilo_1_5", "FAILED", "cpu=8,gres/gpu=1", "gpu_b200") + frozen
+           + "B0_predictor.slurm causilo_1_5 causilo_1_5 /project")
+    jobs = parse_sacct("\n".join((preflight, fixture, gpu)))
+    assert [job["stage"] for job in jobs] == ["qualification"] * 3
+    assert [job["gpu_hours"] for job in jobs] == [0, 0, 90 / 3600]
+    assert not parse_sacct(gpu.replace("causilo_1_5 /project", "unrelated /project"))
+    assert not parse_sacct(preflight.replace("/DecisionLift/", "/unrelated/"))
+    assert not parse_sacct(fixture.replace("B0_predictor_cpu", "B0_preflight"))
+    assert not parse_sacct(gpu.replace("|FAILED|", "|PENDING|"))
+
+
 def test_only_terminal_project_jobs_are_counted_with_allocated_resources():
     rows = parse_sacct(SAMPLE)
     assert [r["job_id"] for r in rows] == ["11781957", "11781951", "11784791", "11785143"]

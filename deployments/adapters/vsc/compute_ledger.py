@@ -190,11 +190,17 @@ def _recorded_stage(name: str, submit_line: str) -> str | None:
         if name.endswith(("-eleq", "-ele-tk", "-plan", "-pilot", "-verify", "-admit")):
             return "qualification"
         return "infrastructure"
-    model = name.removeprefix("dl-b0-")
+    # Expansion fixtures use the same frozen scripts as the initial cohort.
+    scripts = r"/DecisionLift/output/manifests/execution_sources/[0-9a-f]{40}/scripts/slurm/"
+    model = name.removeprefix("dl-b0-").removeprefix("add-")
+    if model == "preflight":
+        if (len(args) >= 4 and re.search(scripts + r"B0_preflight\.slurm$", args[-3])
+                and re.fullmatch(r"[a-z0-9_]+", args[-1])):
+            return "qualification"
+        return None
     if (len(args) >= 5 and args[-3:-1] == [model, model]
             and re.fullmatch(r"[a-z0-9_]+", model)
-            and re.search(r"/DecisionLift/output/manifests/execution_sources/[0-9a-f]{40}"
-                          r"/scripts/slurm/B0_predictor\.slurm$", args[-4])):
+            and re.search(scripts + r"B0_predictor(?:_cpu)?\.slurm$", args[-4])):
         return "qualification"
     return None
 
