@@ -1521,6 +1521,109 @@ def _continuation(tmp_path, c, *, reserved=None, amount=1):
     return path
 
 
+@pytest.mark.parametrize("event", ["disconnect", "refused", "gateway"])
+def test_continue_other_rows_does_not_buy_an_interrupted_or_refused_request_twice(
+    local, tmp_path, monkeypatch, event
+):
+    from study.hosted_continuation import UnavailableHolds, reservation_snapshot
+    from study.hosted_queue import DatasetApproval, run_to_completion
+
+    monkeypatch.setenv("DECISIONLIFT_LUNA_API_KEY", "fixture-key")
+    if event == "disconnect":
+        httpx = pytest.importorskip("httpx")
+    dataset = local[0]["dataset_id"]
+    api, sent = Provider(), []
+    count = local[0]["unique_inputs"]
+    assert count > 3
+
+    def request(method, url, headers, body):
+        assert body not in sent
+        sent.append(body)
+        ans = {"name": QUESTION_ID, "type": "predicate", "probability": .81}
+        if len(sent) == 2:
+            if event == "disconnect":
+                raise httpx.RemoteProtocolError("server disconnected")
+            if event == "gateway":
+                return 502, {}, b"{}"
+            ans = {"name": QUESTION_ID, "type": "refusal"}
+        elif len(sent) == 3:
+            return 503, {}, b'{"error":{"code":"service_unavailable"}}'
+        return 200, {}, json.dumps({
+            "model": "gpt-6-luna", "usage": api.usage, "answers": [ans],
+        }).encode()
+
+    def run(c):
+        monkeypatch.setattr(c.gate, "defer", lambda n: None)
+        approval = c.preview(dataset)["approval"]
+        scope = DatasetApproval(dataset, approval, approval)
+        return run_to_completion(c, c, [scope], transport=lambda: api)
+
+    api.request = request
+    with runner(local, provider="luna", workers=1, review_scope="dataset") as base:
+        with pytest.raises(RuntimeError, match="invalid_response|ambiguous"):
+            run(base)
+        assert len(sent) == 2
+        store = base.store(local[0])
+        usage = base.report()["datasets"][dataset]
+        snap = reservation_snapshot(store, usage, base.limits)
+        path = _continuation(tmp_path, base, reserved={dataset: snap})
+        args = (base.review["plan"], base.model, base.limits, local)
+        limited = Campaign(*args, continuation=path, holds=UnavailableHolds(1))
+        resume = Campaign(*args, continuation=path, holds=UnavailableHolds(1, continue_unaffected=True))
+        assert limited.preview(dataset)["approval"] != resume.preview(dataset)["approval"]
+        with pytest.raises(ValueError, match="selected dataset"):
+            run(limited)
+        assert len(sent) == 2
+        outcome = run(resume)
+        assert not outcome["complete"]
+        assert outcome["new"] == count - 3 and len(sent) == count
+        assert outcome["totals"]["completed"] == count - 2
+        held = 1 if event == "refused" else 2
+        assert outcome["totals"]["unresolved"] == held
+        assert outcome["totals"]["held_usd"] == pytest.approx(.0001 * held)
+        assert outcome["totals"]["spent_usd"] == pytest.approx(.00005 * (count - held))
+        assert resume.holds.count(dataset) == held
+        assert resume.holds.missing(dataset) == 2
+        with pytest.raises(ValueError, match="since review"):
+            run(Campaign(*args, continuation=path, holds=UnavailableHolds(1, continue_unaffected=True)))
+        assert len(sent) == count
+
+
+def test_new_metered_refusal_stays_invalid_when_other_rows_are_processed(local, monkeypatch):
+    from study.hosted_continuation import UnavailableHolds
+    from study.hosted_queue import DatasetApproval, run_to_completion
+
+    monkeypatch.setenv("DECISIONLIFT_LUNA_API_KEY", "fixture-key")
+    api = Provider()
+
+    def request(method, url, headers, body):
+        api.calls.append(body)
+        ans = {"name": QUESTION_ID, "type": "predicate", "probability": .81}
+        if len(api.calls) == 2:
+            ans = {"name": QUESTION_ID, "type": "refusal"}
+        return 200, {}, json.dumps({
+            "model": "gpt-6-luna", "usage": api.usage, "answers": [ans],
+        }).encode()
+
+    api.request = request
+    name = local[0]["dataset_id"]
+    with runner(local, provider="luna", workers=1, review_scope="dataset") as base:
+        policy = UnavailableHolds(1, continue_unaffected=True)
+        c = Campaign(base.review["plan"], base.model, base.limits, local, holds=policy)
+        approval = c.preview(name)["approval"]
+        scope = DatasetApproval(name, approval, approval)
+        out = run_to_completion(c, c, [scope], transport=lambda: api)
+        count = local[0]["unique_inputs"]
+        assert not out["complete"] and out["new"] == count - 1
+        assert policy.missing(name) == 1 and policy.count(name) == 0
+        assert out["totals"]["spent_usd"] == pytest.approx(.00005 * count)
+        receipt = digest(json.loads((c.root / "pilots" / (name + ".json")).read_bytes()))
+        with pytest.raises(ValueError, match="Complete the reviewed dataset"):
+            base.execute("materialize-dataset", dataset_id=name, approval=base.preview(name)["approval"],
+                         pilot_receipt=receipt)
+        assert len(api.calls) == count
+
+
 def test_continuation_ring_fences_other_datasets_and_never_redispatches(local, tmp_path):
     from study.hosted_continuation import reservation_snapshot
 
@@ -1570,6 +1673,42 @@ def test_continuation_ring_fences_other_datasets_and_never_redispatches(local, t
         with pytest.raises(ValueError, match="fully reserved"):
             funded.execute("extract", pilot_receipt=pilot, first_n=3, **kwargs)
         assert len(api.calls) == 2
+
+
+def test_review_may_isolate_a_timeout_and_a_separate_paid_refusal(local):
+    from study.hosted_continuation import reservation_snapshot
+
+    with runner(local) as c:
+        with c.locked():
+            c._bind()
+        store = c.store(local[0])
+        usage = dict(unresolved=1, held_usd=0.0001)
+        raw = dict(model="fixture", answers=[{"name": "semantic", "type": "refusal"}],
+                   usage={"input_tokens": 50, "output_tokens": 0})
+        with closing(sqlite3.connect(store)) as db:
+            db.execute(
+                "INSERT INTO extraction_jobs (request_key,request_json,status,attempts,reserved_usd,error_type) "
+                "VALUES ('timeout','{}','ambiguous',1,0.0001,'HostedAPIError')"
+            )
+            db.commit()
+            original = reservation_snapshot(store, usage, c.limits)
+            db.execute(
+                "INSERT INTO extraction_jobs (request_key,request_json,status,attempts,spent_usd,error_type,"
+                "raw_response_json,input_tokens) VALUES ('refused','{}','invalid_response',1,0.00005,'ValueError',?,50)",
+                (json.dumps(raw),),
+            )
+            db.commit()
+            held = reservation_snapshot(store, usage, c.limits, expected={"timeout"})
+            assert held["count"] == 1 and held["held_usd"] == usage["held_usd"]
+            assert original["sha256"] != held["sha256"]
+            with pytest.raises(ValueError, match="differ"):
+                reservation_snapshot(store, usage, c.limits, expected={"refused"})
+            for bad in [dict(raw, answers=[]), dict(raw, usage=dict(input_tokens=49, output_tokens=0)),
+                        dict(raw, error="quota"), dict(raw, usage=dict(input_tokens=50, output_tokens=1))]:
+                db.execute("UPDATE extraction_jobs SET raw_response_json=? WHERE request_key='refused'", (json.dumps(bad),))
+                db.commit()
+                with pytest.raises(ValueError, match="metered refusals"):
+                    reservation_snapshot(store, usage, c.limits)
 
 
 def test_continuation_binds_to_review_and_rechecks_evidence(local, tmp_path):

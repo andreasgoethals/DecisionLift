@@ -295,6 +295,7 @@ class DatasetExtractor:
         campaign_available_usd=None,
         fast_admission=False,
         defer_missing=None,
+        defer_refusal=None,
         timings=None,
         log=None,
     ):
@@ -308,6 +309,7 @@ class DatasetExtractor:
         self.gate = gate or RateGate(limits)
         self.validate_context = validate_context
         self.defer_missing = defer_missing
+        self.defer_refusal = defer_refusal
         self.sleep = sleep
         self.account_stopped = Event()
         self.stop_details = None
@@ -672,8 +674,13 @@ class DatasetExtractor:
                     raise ValueError("A provider cannot return a local review")
                 response_features(request, response)
             except Exception as exc:
+                # A reviewed paid refusal stays invalid. Only the unaffected inputs can proceed.
+                self._update(request, "invalid_response", error=type(exc).__name__)
+                if (type(exc) is ValueError and self.defer_refusal is not None
+                        and self.defer_refusal(request.cache_key, response)):
+                    return "refusal_held"
                 self.account_stopped.set()
-                return self._update(request, "invalid_response", error=type(exc).__name__)
+                return "invalid_response"
             # Storage failures propagate (see recovery above); never "invalid_response".
             self.cache.put(request, response, kind="verified_response")
             return self._update(request, "completed")

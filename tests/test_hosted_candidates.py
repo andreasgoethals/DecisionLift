@@ -73,7 +73,8 @@ def test_unqualified_providers_are_preview_only(monkeypatch):
     assert set(NAMES) == {
         "bailian", "celeris_11", "decide_11", "drex_max_25", "gemini_decision_1", "gemini_decision_2",
         "gemini_decision_1_openrouter", "gemini_decision_2_openrouter",
-        "heygen_decision_1", "jev_116", "kettei_chub", "kettei_fat", "luna", "mercury_decide",
+        "heygen_decision_1", "jev_116", "kettei_chub", "kettei_fat",
+        "liquid_d13", "liquid_d13_ultra", "luna", "mercury_decide",
         "microsoft_11", "morph_reflex", "pplx_decider_13", "pplx_decider_13_free",
         "sage", "scaledown_classify_1",
         "solar_decide", "solon", "subq_snap",
@@ -417,6 +418,8 @@ def test_luna_explicit_mode_preserves_input_and_avoids_cache_charges():
 # The v1 mapping covers the canonical request body, including exact option order
 # and score descriptions. Bump that mapping before changing these fixture hashes.
 @pytest.mark.parametrize(("name", "expected"), [
+    ("liquid_d13", "4e2aa7b364ef6c40dd44f63d3f355f28bc9bcb5840cdfa72f20c6474c2e74399"),
+    ("liquid_d13_ultra", "5645d98000ba074d1dadf630c7a7d575f72dba79d14f55379082d016bf19417e"),
     ("jev_116", "5f608d466d6634b52d9fa5206973f63c9b04b68290435b05ba5b286008b43d7a"),
     ("gemini_decision_1", "65398a2f8c2711e0dddeb9913fb290379e16485e5f40ae27b0e6ded6275c6a0b"),
     ("gemini_decision_2", "6c9e6e454b191819cc58572263728280223c72fcea03a34b4df588252abb9fde"),
@@ -521,7 +524,10 @@ def test_nested_release_and_billing_cannot_be_substituted(plugins):
     assert model.ledger_reply({**raw, "model": "other"})["usage"] is None
 
 
-@pytest.mark.parametrize(("name", "status"), [("drex_max_25", 429), ("celeris_11", 429), ("jev_116", 529)])
+@pytest.mark.parametrize(("name", "status"), [
+    ("drex_max_25", 429), ("celeris_11", 429), ("jev_116", 529),
+    ("liquid_d13", 429), ("liquid_d13_ultra", 429),
+])
 def test_only_documented_rejections_use_bounded_backoff(plugins, name, status):
     from decisionlift.features.extraction.extraction import AccountCreditError, RejectedRetryable
     from decisionlift.models.decision.hosted.client import HostedAPIError

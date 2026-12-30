@@ -34,7 +34,12 @@ from decisionlift.features.extraction.spending import policy_settings, register_
 from decisionlift.features.extraction.token_audit import selected_inputs
 from decisionlift.features.questions.templates import TEMPLATE_VERSION
 from decisionlift.features.stores.cache import ResponseCache
-from study.hosted_continuation import UnavailableHolds, check_reservations, read_continuation
+from study.hosted_continuation import (
+    UnavailableHolds,
+    check_reservations,
+    read_continuation,
+    unaffected,
+)
 from study.hosted_workspace import archive_path, archived_usage
 
 _OK = {"completed", "cache_hit", "recovered_response"}
@@ -257,7 +262,7 @@ class Campaign:
         if self._continuation_digest:
             scope["continuation"] = self._continuation_digest
         if self.holds is not None:
-            scope["max_gateway_holds"] = self.holds.maximum
+            scope.update(self.holds.options)
         return selected, digest(scope)
 
     def preview(self, dataset_id=None):
@@ -272,7 +277,7 @@ class Campaign:
         if self._continuation_digest:
             options.update(continuation=self._continuation_digest, panel_limit_usd=self.panel_limit)
         if self.holds is not None:
-            options["max_gateway_holds"] = self.holds.maximum
+            options.update(self.holds.options)
         return dict(**self.pin, **self.account_basis, **options, root=str(self.root), approval=approval,
                     dataset_id=dataset_id, minimum_interval_seconds=self.gate.interval,
                     campaign_approval=digest(self.review), datasets=len(scope),
@@ -427,34 +432,37 @@ class Campaign:
             write_json(self.root / "usage.json", report)
             return report
 
-    def _extractor(self, client, item, available, *, replay=False, defer_missing=None):
+    def _extractor(self, client, item, available, *, replay=False, holds=None):
         group = "replays" if replay else "stores"
         cache = ResponseCache(self.store(item, group), item["dataset_id"])
         phase = "A2" if replay else "feature_creation"
         return DatasetExtractor(
             cache, client, self.limits, gate=self.gate, validate_context=self.validate,
-            campaign_available_usd=available, phase=phase, defer_missing=defer_missing,
+            campaign_available_usd=available, phase=phase,
+            defer_missing=holds.defer if holds else None, defer_refusal=holds.refusal if holds else None,
             timings=self.journal(group, item, recover=True),
             log=self.root / "dispatch.log", fast_admission=True,
         )
 
-    def _dispatch(self, client, item, *, pilot, available, first_n, through):
+    def _dispatch(self, client, item, *, pilot, available, first_n, through, skipped=()):
         dataset = item["dataset_id"]
         isolate = self.holds is not None and not pilot
-        extractor = self._extractor(client, item, available, defer_missing=self.holds.defer if isolate else None)
+        extractor = self._extractor(client, item, available, holds=self.holds if isolate else None)
         # This extractor is local to the dispatch. run() joins the workers even on errors.
         with (
             extractor.cache.threaded_session() as cache,
             closing(_requests(item, self.settings, first_only=pilot)) as stream,
         ):
             extractor.cache = cache
-            if through is not None and through < item["unique_inputs"]:
+            if skipped:
+                counts = extractor.run(unaffected(stream, skipped))
+            elif through is not None and through < item["unique_inputs"]:
                 counts = extractor.run(_up_to_total(stream, self.store(item), through))
             else:
                 counts = extractor.run(stream if first_n is None else islice(stream, first_n))
         expected = min(1, item["unique_inputs"]) if pilot else (first_n or item["unique_inputs"])
         # A non-contiguous resume is checked by total completed, below, after draining workers.
-        allowed = _OK | {"unavailable_held"} if isolate else _OK
+        allowed = _OK | {"unavailable_held", "refusal_held"} if isolate else _OK
         if counts.keys() - allowed or (through is None and sum(counts.values()) != expected):
             raise RuntimeError(f"Stopped on {dataset}. Check usage and reservations before retrying: {counts}")
 
@@ -485,8 +493,10 @@ class Campaign:
         if self.holds is not None:
             self.holds.bind(self)
             review = self.holds.review(review)
+        previous = None
         if review is not None:
-            check_reservations(self, report, dataset_id, review)
+            resume = action == "extract" and self.holds is not None and self.holds.may_resume(dataset_id)
+            previous = check_reservations(self, report, dataset_id, review, resume=resume)
         elif report["totals"]["unresolved"] or report["totals"]["held_usd"]:
             raise ValueError("Reconcile all outstanding charges before sending more requests")
         with closing(self.model.backend.open_client(
@@ -521,15 +531,18 @@ class Campaign:
                 if self._pacing is not None:
                     append_event(self.root / "dispatch.log", "reviewed_pacing", dataset_id=dataset,
                                  approval=self._scope(dataset)[1], pacing=self._pacing, first_n=first_n, through=through)
-                self._dispatch(client, item, pilot=pilot, available=available, first_n=first_n, through=through)
+                self._dispatch(client, item, pilot=pilot, available=available, first_n=first_n, through=through,
+                               skipped=previous.keys if previous else ())
                 rows[dataset] = hosted_usage(self.store(item), dataset, self.limits)
-                held = 0
+                held = missing = 0
                 if self.holds is not None and not pilot:
-                    held = self.holds.verify(self.store(item), dataset, rows[dataset], self.limits)
-                    if held:
+                    held = self.holds.verify(self.store(item), dataset, rows[dataset], self.limits, previous)
+                    missing = self.holds.missing(dataset)
+                    if missing:
                         append_event(self.root / "dispatch.log", "deferred_unavailable", dataset_id=dataset,
-                                     held=held, held_usd=rows[dataset]["held_usd"], approval=self._scope(dataset)[1])
-                if through is not None and rows[dataset]["completed"] + held != through:
+                                     held=held, refused=missing - held, held_usd=rows[dataset]["held_usd"],
+                                     approval=self._scope(dataset)[1])
+                if through is not None and rows[dataset]["completed"] + missing != through:
                     raise RuntimeError("The number of completed requests differs from the reviewed target")
                 if rows[dataset]["unresolved"] != held:
                     raise ValueError("Unresolved charge after extraction")

@@ -36,7 +36,9 @@ def run_to_completion(pilot, extraction, approvals, *, transport):
     The grant, expiry, provider quota and ledger checks still apply to every request.
     A missing reply normally stops this route for reconciliation. The optional
     shared UnavailableHolds policy can retain the maximum charge and skip a
-    single 502, 503 or 504 without retrying it. "complete" stays false until reconciled.
+    single 502, 503 or 504 without retrying it. With continue_unaffected=True,
+    the signed policy also covers disconnects, metered refusals and previously
+    reviewed gaps. "complete" stays false until every answer is available.
     """
     return _run(pilot, extraction, approvals, None, transport)
 
@@ -90,7 +92,8 @@ def _run(pilot, extraction, approvals, max_new, transport):
             key = step.dataset_id
             row = usage["datasets"][key]
             before = row["completed"]
-            if row["unresolved"] or row["held_usd"] or before > targets[key]:
+            resume = before > 0 and pilot.holds is not None and pilot.holds.may_resume(key)
+            if ((row["unresolved"] or row["held_usd"]) and not resume) or before > targets[key]:
                 raise ValueError("Resolve the selected dataset before resuming its queue")
             if before == targets[key]:
                 continue
@@ -114,10 +117,11 @@ def _run(pilot, extraction, approvals, max_new, transport):
             usage = pilot.report()
             after = usage["datasets"][key]
             held = pilot.holds.count(key) if pilot.holds is not None else 0
-            if (after["completed"] + held != target or after["unresolved"] != held
+            missing = pilot.holds.missing(key) if pilot.holds is not None else 0
+            if (after["completed"] + missing != target or after["unresolved"] != held
                     or bool(after["held_usd"]) != bool(held)):
                 raise RuntimeError("The completed answer count differs from the reviewed scope")
-            deferred += held
+            deferred += missing
             remaining -= target - before
     return dict(new=max_new - remaining - deferred, complete=all(
         usage["datasets"][k]["completed"] == n for k, n in targets.items()

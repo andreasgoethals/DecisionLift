@@ -44,6 +44,8 @@ Google [excludes HTTP errors from billing](https://aistudio.google.com/docs/bill
 | [Levanto](https://docs.levanto.ai/systemone) | `sage` | `levanto-sage-2.1` | `LEVANTO_API_KEY` |
 | [Cadentic](https://decide.sh/docs) | `decide_11` | `decide-1.1` | `DECIDE_API_KEY` |
 | [Upstage](https://console.upstage.ai/api/systemone) | `solar_decide` | `solar-decide` | `UPSTAGE_API_KEY` |
+| [Liquid AI](https://docs.liquid.ai/lfm/models/decision-models) | `liquid_d13` | `d1.3` | `LIQUID_API_KEY` |
+| [Liquid AI](https://docs.liquid.ai/api/reference/decision-models/make-decisions) | `liquid_d13_ultra` | `d1.3-ultra` | `LIQUID_API_KEY` |
 | [Sciforium](https://www.sciforium.ai/models/solon-1-0) | `solon` | `Sciforium/Solon-1.0` | `SCIFORIUM_API_KEY` |
 | [Alibaba](https://docs.modelstudio.console.alibabacloud.com/en/model-studio/decision-model-api) | `bailian` | `decision-model` | `DASHSCOPE_API_KEY` |
 | [Microsoft](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision) | `microsoft_11` | `microsoft-decision-1.1` | `AZURE_API_KEY` |
@@ -54,7 +56,9 @@ Google [excludes HTTP errors from billing](https://aistudio.google.com/docs/bill
 | [Morph](https://docs.morphllm.com/models/reflex) | `morph_reflex` | `reflex` | `MORPH_API_KEY` |
 | [HeyGen](https://developers.heygen.com/docs/models/heygen-decision) | `heygen_decision_1` | `heygen-decision-1` | `HEYGEN_API_KEY` |
 
-Liquid's existing [d1.2-ultra adapter](../../decisionlift/models/decision/liquid_ultra.py) uses a separate catalogue check. Jev 1.16 likewise stays separate from the benchmark's Jev 1.14 route.
+Liquid's two d1.3 routes share a workspace balance. Reserve a separate cap for each and verify their names and release dates against `GET /decisions/v1/models`. Keep their stores distinct from the earlier [d1.2-ultra adapter](../../decisionlift/models/decision/liquid_ultra.py). Check [the service terms](https://www.liquid.ai/terms-conditions) §§7 and 9 before using replies to train another predictor or publishing named results. Limit use to internal behaviour checks until permission covers those steps.
+
+Jev 1.16 stays separate from the benchmark's Jev 1.14 route.
 
 Jev 1.16 returned two-decimal probabilities and a score of 5.53 for a distribution whose displayed mean was 5.54. The adapter records this observation. It uses the shared rounding check only when the values lie on that decimal grid and could come from a single underlying distribution. The original reply is retained. The downstream direction always comes from the probability vector.
 
