@@ -340,8 +340,10 @@ def test_prediction_export_handles_sharing_conflicts(tmp_path, monkeypatch, outc
     target = artifacts.prediction_cell(dest, **cell)
     original = os.rename
     attempts = []
+    native_conflicts = 0
 
     def interrupted(source, destination, *args, **kwargs):
+        nonlocal native_conflicts
         if Path(destination) == target:
             attempts.append(Path(source))
             if outcome == "occupied":
@@ -349,10 +351,17 @@ def test_prediction_export_handles_sharing_conflicts(tmp_path, monkeypatch, outc
                 (target / "prior").write_bytes(b"keep")
             if outcome != "retry" or len(attempts) == 1:
                 raise PermissionError("sharing violation")
+            # Windows may also reject a real rename while a scanner holds the stage.
+            try:
+                return original(source, destination, *args, **kwargs)
+            except PermissionError:
+                native_conflicts += 1
+                raise
         return original(source, destination, *args, **kwargs)
 
     monkeypatch.setattr(os, "rename", interrupted)
-    monkeypatch.setattr(files.time, "sleep", lambda _: None)
+    if outcome != "retry":
+        monkeypatch.setattr(files.time, "sleep", lambda _: None)
     if outcome == "occupied":
         with pytest.raises(FileExistsError):
             artifacts.export_prediction_cell(root, dest, **cell)
@@ -366,7 +375,8 @@ def test_prediction_export_handles_sharing_conflicts(tmp_path, monkeypatch, outc
         published = attempts[-1]
     else:
         published = artifacts.export_prediction_cell(root, dest, **cell)
-        assert len(attempts) == 2 and published == target
+        assert len(attempts) == 2 + native_conflicts and published == target
+        assert len(set(attempts)) == 1
         assert not attempts[0].exists()
     assert len(artifacts.prediction_files(published)) == 5
     assert not artifacts.verify_manifest(published / "decision" / "linear")

@@ -650,12 +650,15 @@ def test_decider_free_route_requires_explicit_free_and_private_routing(plugins):
     *[(provider, case) for provider in ("sage", "gemini_decision_1", "heygen_decision_1")
       for case in ("missing_versioned", "invalid_input")],
 ])
+@pytest.mark.parametrize("replay", [False, True], ids=["features", "a2"])
 def test_reviewed_usage_only_release_is_offline_and_keeps_the_native_answer(
-    name, case, plugins, tmp_path, isolated_output,
+    name, case, plugins, tmp_path, isolated_output, replay,
 ):
     from dataclasses import replace
+    from types import SimpleNamespace
 
-    from decisionlift.core.utils.serialization import file_sha256, write_json
+    from decisionlift.core.utils.serialization import digest, file_sha256, write_json
+    from decisionlift.evaluations.A import robustness
     from decisionlift.features.extraction import recovery
     from decisionlift.features.extraction.extraction import DatasetExtractor, ExtractionLimits
     from decisionlift.features.extraction.hosted_usage import read_usage
@@ -693,6 +696,18 @@ def test_reviewed_usage_only_release_is_offline_and_keeps_the_native_answer(
     rate = getattr(model.spec, "max_input_rate", None) or .042  # Free routes reserve a list-price equivalent.
     limits = ExtractionLimits(1, rate, 64000, 1, 100000)
 
+    if replay:
+        from study.hosted_trials import HostedTrials
+
+        original = req
+        campaign = SimpleNamespace(settings=settings, model=model, root=tmp_path)
+        item = {"dataset_id": "test", "input_set_id": "source"}
+        worker = DatasetExtractor(cache, client, limits, validate_context=model.body_limit(8192))
+        trials = HostedTrials(campaign, item, False, worker, meaning=True)
+        trials.start(dict(study="meaning_swap", provider=name, settings=digest(settings), pilot=False,
+                          source="source", dataset="test"))
+        req = trials._tag(original, "original")
+
     def evaluate():
         return DatasetExtractor(cache, client, limits, validate_context=model.body_limit(8192)).evaluate(req)
 
@@ -724,6 +739,18 @@ def test_reviewed_usage_only_release_is_offline_and_keeps_the_native_answer(
     saved = cache.get(req, kind="verified_response")
     assert saved["provider_response"] == raw and saved["usage"] is None
     assert response_features(req, saved)["p_c001"] == .8
+    if replay:
+        # A2 must look up the paid variant, even though its payload is identical to the primary request.
+        previous = digest(saved)
+        trials.prepare_trials([(original, "original", previous)])
+        response = trials.evaluate_trial(original, "original")
+        verified, receipt = robustness.trial_evidence(trials, original, "original", response)
+        assert verified.cache_key == req.cache_key != original.cache_key
+        assert receipt["usage"] == {"input_tokens": 23} and receipt["model"] == model.model
+        assert robustness.readout(verified, response, "original", studies={}) == pytest.approx([.1, .8, .1])
+        assert digest(response) == previous
+        with pytest.raises(ValueError):
+            robustness.trial_evidence(trials, original, "meaning_swap", response)
     for tampered in (None, {}, dict(saved["decisionlift_usage_review"], request_key="wrong")):
         with pytest.raises(ValueError):
             response_features(req, dict(saved, decisionlift_usage_review=tampered))

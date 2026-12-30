@@ -155,6 +155,7 @@ def run_replays(pilot, extraction, approvals, *, cohort, acceptance, transport):
     from decisionlift.evaluations.A import meaning_swap, robustness_export
     from decisionlift.evaluations.common import study_export
     from decisionlift.evaluations.common.qualification import benchmark_evidence, decision_selector
+    from study.hosted_campaign import _fixed_primary_usage
 
     steps, targets = _checked_steps(pilot, extraction, approvals)
     provider = pilot.model.name
@@ -176,43 +177,44 @@ def run_replays(pilot, extraction, approvals, *, cohort, acceptance, transport):
 
     with file_lock(pilot.root.parent / "queue.lock", timeout=1), paths.hosted_replay_workspace():
         study_export.require_export_allocation("A2")
-        usage = pilot.report()
-        if (usage["totals"]["unresolved"] or usage["totals"]["held_usd"]
-                or any(usage["datasets"][k]["completed"] != n for k, n in targets.items())):
-            raise ValueError("A2 requires a complete panel with no outstanding charges")
-        receipts = {key: _pilot_receipt(pilot, key) for key in targets}
-        # Fail before a single paid trial if the supplied acceptance is inapplicable.
-        benchmark_evidence(acceptance, {"phase": "B1", "model": "linear", "dataset_id": first[0],
-                                        "feature_set": "non_text_plus_joint", "provider": provider},
-                           required_cohort=cohort)
+        with _fixed_primary_usage():
+            usage = pilot.report()
+            if (usage["totals"]["unresolved"] or usage["totals"]["held_usd"]
+                    or any(usage["datasets"][k]["completed"] != n for k, n in targets.items())):
+                raise ValueError("A2 requires a complete panel with no outstanding charges")
+            receipts = {key: _pilot_receipt(pilot, key) for key in targets}
+            # Fail before a single paid trial if the supplied acceptance is inapplicable.
+            benchmark_evidence(acceptance, {"phase": "B1", "model": "linear", "dataset_id": first[0],
+                                            "feature_set": "non_text_plus_joint", "provider": provider},
+                               required_cohort=cohort)
 
-        def run(action, datasets, **kwargs):
-            client = pilot if action.endswith("-pilot") else extraction
-            other = extraction if client is pilot else pilot
-            _handoff(other, client)
-            with closing(transport()) as http:
-                for key in datasets:
-                    step = by_dataset[key]
-                    approval = step.pilot if client is pilot else step.extraction
-                    client.execute(action, dataset_id=key, approval=approval, pilot_receipt=receipts[key],
-                                   http=http, **kwargs)
+            def run(action, datasets, **kwargs):
+                client = pilot if action.endswith("-pilot") else extraction
+                other = extraction if client is pilot else pilot
+                _handoff(other, client)
+                with closing(transport()) as http:
+                    for key in datasets:
+                        step = by_dataset[key]
+                        approval = step.pilot if client is pilot else step.extraction
+                        client.execute(action, dataset_id=key, approval=approval, pilot_receipt=receipts[key],
+                                       http=http, **kwargs)
 
-        run("replay-pilot", first)
-        run("replay", targets, acceptance=acceptance)
-        if not robustness_export.export_path(cohort).exists():
-            robustness_export.build(cohort=cohort)
-        sources, checksum = meaning_swap._prior_export(cohort)
-        if len(sources) != len(targets):
-            raise ValueError("The paired A2 export must cover the selected panel exactly")
-        for key in targets:
-            meaning_swap._admitted_a2_run(sources, key, provider, settings)
-        run("meaning-pilot", second)
-        run("meaning", eligible, cohort=cohort)
-        if not meaning_swap.export_path(cohort).exists():
-            meaning_swap.build_export(cohort=cohort)
-        _, reversal = meaning_swap.read_export(cohort=cohort)
-        if reversal["status"] != "verified_export":
-            raise ValueError("Missing or stale A2 meaning-reversal export")
+            run("replay-pilot", first)
+            run("replay", targets, acceptance=acceptance)
+            if not robustness_export.export_path(cohort).exists():
+                robustness_export.build(cohort=cohort)
+            sources, checksum = meaning_swap._prior_export(cohort)
+            if len(sources) != len(targets):
+                raise ValueError("The paired A2 export must cover the selected panel exactly")
+            for key in targets:
+                meaning_swap._admitted_a2_run(sources, key, provider, settings)
+            run("meaning-pilot", second)
+            run("meaning", eligible, cohort=cohort)
+            if not meaning_swap.export_path(cohort).exists():
+                meaning_swap.build_export(cohort=cohort)
+            _, reversal = meaning_swap.read_export(cohort=cohort)
+            if reversal["status"] != "verified_export":
+                raise ValueError("Missing or stale A2 meaning-reversal export")
         final = pilot.report()
         return dict(new=final["totals"]["completed"] - usage["totals"]["completed"],
                     totals=final["totals"], paired_sha256=checksum, meaning_sha256=reversal["sha256"])

@@ -9,6 +9,7 @@ import math
 import re
 import sqlite3
 from contextlib import ExitStack, closing, contextmanager
+from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -52,6 +53,51 @@ _FIELDS = {
     "max_request_bytes", "requests_per_second", "tokens_per_second", "workers",
     "terms_and_inputs_reviewed", "provider_hard_stop", "expires_on",
 }
+
+
+# Scoped to run_replays. A standalone report and all changing replay ledgers
+# always use a fresh audit. A new run always starts with an empty snapshot.
+_primary_reader = ContextVar("decisionlift_primary_reader", default=None)
+
+
+@contextmanager
+def _fixed_primary_usage():
+    """Keep completed primary ledgers read-locked while A2 writes to separate databases."""
+    with ExitStack() as locks:
+        checked = {}
+
+        def read(path, dataset_id, limits, *, releases):
+            def identity():
+                current = path.stat()
+                return current.st_dev, current.st_ino, current.st_size, current.st_mtime_ns
+
+            key = path, dataset_id, limits
+            if key not in checked:
+                if not path.is_file() or path.resolve(strict=True) != path:
+                    raise ValueError("Restore the original primary ledger before replay")
+                before = identity()
+                db = locks.enter_context(closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)))
+                db.execute("BEGIN")
+                db.execute("SELECT name FROM sqlite_schema LIMIT 1").fetchone()
+                # A rollback-mode SHARED lock prevents commits until this context ends.
+                # WAL would allow a concurrent writer to publish a new balance.
+                if db.execute("PRAGMA journal_mode").fetchone()[0] not in {"delete", "truncate", "persist"}:
+                    raise ValueError("Use the original rollback-mode primary ledger for A2")
+                models = {}
+                counts = hosted_usage(path, dataset_id, limits, releases=models)
+                checked[key] = db, before, counts, models
+            db, original, counts, models = checked[key]
+            if not db.in_transaction or path.resolve(strict=True) != path or identity() != original:
+                raise ValueError("Primary ledger changed during replay. Verify the campaign before resuming")
+            for version, count in models.items():
+                releases[version] = releases.get(version, 0) + count
+            return dict(counts)
+
+        token = _primary_reader.set(read)
+        try:
+            yield
+        finally:
+            _primary_reader.reset(token)
 
 
 def _expiry(value):
@@ -353,7 +399,8 @@ class Campaign:
             if not bound and path.exists():
                 raise ValueError("Existing ledgers without a review require recovery")
             key = item["dataset_id"]
-            rows[group][key] = hosted_usage(path, key, self.limits, releases=releases)
+            reader = _primary_reader.get() if group == "stores" else None
+            rows[group][key] = (reader or hosted_usage)(path, key, self.limits, releases=releases)
         # A restored, older database can look perfectly healthy by itself.
         # Neither the paid pilot nor later dispatches may disappear on resume.
         for saved in prior_usage:

@@ -744,6 +744,58 @@ def test_meaning_pilot_charges_two_fresh_variants_once_and_verifies_wire_inputs(
             swap._check_delivery(body, {"design": {"observability": "tokenizer_input"}})
 
 
+def test_replay_snapshot_protects_only_primary_and_releases_it_on_failure(local):
+    from study.hosted_campaign import _fixed_primary_usage
+
+    with runner(local) as c:
+        c.execute("pilot", approval=c.execute("inspect")["approval"], http=Provider())
+        primary, replay = c.store(local[0]), c.store(local[0], "replays")
+        expected = c.report()
+        with closing(sqlite3.connect(primary, timeout=0)) as writer, closing(sqlite3.connect(replay, timeout=0)) as other:
+            with pytest.raises(RuntimeError, match="simulated interruption"), _fixed_primary_usage():
+                actual = c.report()
+                assert actual == expected
+                actual["datasets"][local[0]["dataset_id"]]["attempts"] += 1
+                assert c.report() == expected
+                with pytest.raises(sqlite3.OperationalError, match="locked"):
+                    writer.execute("BEGIN EXCLUSIVE")
+                other.execute("BEGIN EXCLUSIVE")
+                other.rollback()
+                raise RuntimeError("simulated interruption")
+            writer.execute("BEGIN EXCLUSIVE")
+            writer.rollback()
+            assert c.report() == expected
+
+
+def test_replay_snapshot_refuses_concurrent_wal_writes(local):
+    from study.hosted_campaign import _fixed_primary_usage
+
+    with runner(local) as c:
+        c.execute("pilot", approval=c.execute("inspect")["approval"], http=Provider())
+        with closing(sqlite3.connect(c.store(local[0]))) as writer:
+            assert writer.execute("PRAGMA journal_mode=WAL").fetchone() == ("wal",)
+            with pytest.raises(ValueError, match="rollback-mode"), _fixed_primary_usage():
+                c.report()
+            assert writer.execute("PRAGMA journal_mode=DELETE").fetchone() == ("delete",)
+        assert c.report()["totals"]["attempts"] == 1
+
+
+def test_replay_snapshot_rejects_changes_to_original_file(local):
+    import os
+
+    from study.hosted_campaign import _fixed_primary_usage
+
+    with runner(local) as c:
+        c.execute("pilot", approval=c.execute("inspect")["approval"], http=Provider())
+        path = c.store(local[0])
+        with _fixed_primary_usage():
+            c.report()
+            stat = path.stat()
+            os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 5_000_000_000))
+            with pytest.raises(ValueError, match="Primary ledger changed"):
+                c.report()
+
+
 def test_reviewed_hosted_queue_runs_primary_and_reversal_once(local, monkeypatch, tmp_path):
     """Real signed ledgers and A2 pairing, with a tiny synthetic roster and stand-in publication."""
     import pandas as pd
@@ -800,10 +852,28 @@ def test_reviewed_hosted_queue_runs_primary_and_reversal_once(local, monkeypatch
             run_replays(c, c, steps, **args)
         assert len(api.calls) == before
         monkeypatch.setattr(qualification, "benchmark_evidence", Mock())
+        # Each A2 call still audits the changing replay ledgers. Every primary
+        # row has already been paid for and can stay read-locked for this run.
+        from study import hosted_campaign
+
+        scans = []
+        inspect_usage = hosted_campaign.hosted_usage
+
+        def counted(path, *args, **kwargs):
+            scans.append(path.parent.name)
+            return inspect_usage(path, *args, **kwargs)
+
+        monkeypatch.setattr(hosted_campaign, "hosted_usage", counted)
         first = run_replays(c, c, steps, **args)
         assert first["new"] == 2 * (4 + 2)
+        assert scans.count("stores") == 2  # initial snapshot and independent final check
+        assert scans.count("replays") == 10  # before and after each of four actions, plus both checks
+        assert c.report()["totals"] == first["totals"]
+        assert scans.count("stores") == 3
+        scans.clear()
         second = run_replays(c, c, steps, **args)
         assert second == dict(first, new=0)
+        assert scans.count("stores") == 2 and scans.count("replays") == 10
         assert len(api.calls) == before + 12
 
 
