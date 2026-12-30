@@ -2136,6 +2136,43 @@ def test_window_uses_one_pilot_and_resumes_without_duplicate_calls(local):
         assert last["complete"] and not last["new"] and len(api.calls) == n
 
 
+def test_queue_reuses_only_the_locked_final_check_and_rechecks_before_more_calls(local, monkeypatch):
+    from study.hosted_queue import DatasetApproval, run_window
+
+    api = Provider()
+    name = local[0]["dataset_id"]
+    with runner(local, review_scope="dataset") as c:
+        approval = c.preview(name)["approval"]
+        scope = DatasetApproval(name, approval, approval)
+        first = c.execute("pilot", dataset_id=name, approval=approval, http=api)
+        assert len(api.calls) == 1
+        with pytest.raises(ValueError, match="Only extraction"):
+            c.execute("pilot", dataset_id=name, approval=approval, http=api, return_report=True)
+        checks = []
+        report = c.report
+
+        def observe():
+            snapshot = report()
+            checks.append((len(api.calls), snapshot["totals"]))
+            return snapshot
+
+        monkeypatch.setattr(c, "report", observe)
+        result = run_window(c, c, [scope], max_new=1, transport=lambda: api)
+        # One initial queue check, a fresh check before spending, one final scan.
+        assert [calls for calls, _ in checks] == [1, 1, 2]
+        assert result["totals"] == checks[-1][1] == report()["totals"]
+        assert first["totals"]["completed"] == 1 and result["new"] == 1
+
+        # A previous good report cannot authorise the next request.
+        usage = c.root / "usage.json"
+        saved = json.loads(usage.read_bytes())
+        saved["datasets"][name]["completed"] += 1
+        usage.write_text(json.dumps(saved), encoding="utf-8")
+        with pytest.raises(ValueError, match="latest usage receipt"):
+            run_window(c, c, [scope], max_new=1, transport=lambda: api)
+        assert len(api.calls) == 2
+
+
 @pytest.mark.parametrize("unavailable", [502, 503, 504])
 def test_single_unavailable_reply_preserves_charge_and_continues_other_inputs(local, monkeypatch, unavailable):
     from study.hosted_continuation import UnavailableHolds

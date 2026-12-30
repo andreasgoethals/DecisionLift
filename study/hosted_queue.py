@@ -122,9 +122,14 @@ def _run(pilot, extraction, approvals, max_new, transport):
             target = min(before + remaining, targets[key])
             if target > max(before, 1):
                 with closing(transport()) as http:
-                    extraction.execute("extract", dataset_id=key, approval=step.extraction,
-                                       pilot_receipt=proof, through=target, http=http)
-            usage = pilot.report()
+                    # The locked post-dispatch scan has already verified the entire panel.
+                    # Use its result for progress only. The next preflight reads live ledgers.
+                    usage = extraction.execute(
+                        "extract", dataset_id=key, approval=step.extraction, pilot_receipt=proof,
+                        through=target, http=http, return_report=True,
+                    )
+            else:
+                usage = pilot.report()
             after = usage["datasets"][key]
             held = pilot.holds.count(key) if pilot.holds is not None else 0
             missing = pilot.holds.missing(key) if pilot.holds is not None else 0

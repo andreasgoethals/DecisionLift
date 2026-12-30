@@ -627,7 +627,14 @@ class Campaign:
         return views
 
     def execute(self, action, *, approval=None, pilot_receipt=None, dataset_id=None, acceptance=None,
-                http=None, first_n=None, through=None, cohort=None):
+                http=None, first_n=None, through=None, cohort=None, return_report=False):
+        """Execute one approved action. Extraction queues can use the full final usage check.
+
+        The detailed result is the same snapshot written under all ledger locks. It is
+        never used to authorise spending. Each new dispatch checks the ledgers again.
+        """
+        if type(return_report) is not bool or (return_report and action != "extract"):
+            raise ValueError("Only extraction can return the full final usage report")
         if self._route_identity(self.model) != self._route or digest(self.review) != self._binding:
             raise ValueError("The reviewed plan or route changed, reload the campaign")
         if first_n is not None and (action != "extract" or type(first_n) is not int or first_n <= 0):
@@ -726,7 +733,7 @@ class Campaign:
                     report["dataset_id"] = selected
                 write_json(pilot_path, report)
                 return dict(totals=report["totals"], pilot_receipt=digest(report))
-            return report["totals"]
+            return report if return_report else report["totals"]
 
 
 def main():
