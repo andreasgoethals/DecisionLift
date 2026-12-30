@@ -961,7 +961,62 @@ def publish(runtime):
     return report
 
 
-def stage(runtime, *, datasets=None):
+def _resume_providers(runtime, cohort, durable):
+    """Only explicit incremental predictor jobs may omit unrelated historical fits."""
+    if cohort is None:
+        return ()
+    from decisionlift.core.registry import predictors
+    from decisionlift.evaluations.common.design import decision_providers, incremental_cohort
+
+    if (not paths.native_gpfs_project(durable) or not incremental_cohort(cohort)
+            or runtime not in predictors() or runtime in predictors(family="text")):
+        raise ValueError("Select an incremental decision cohort for a native GPFS tabular predictor")
+    providers = tuple(decision_providers(cohort))
+    if not providers:
+        raise ValueError("An incremental stage requires a nonempty decision cohort")
+    return providers
+
+
+def _has_resume_folds(source, runtime, providers):
+    """Check fold recipes only. Completed folds are the unit of resumption.
+
+    The durable store stays intact, including partial records. A matching dataset
+    still uses the normal snapshot and verified union, as does any older recipe
+    with no identifiable predictor. The workspace lease excludes concurrent fits.
+    """
+    from decisionlift.evaluations.common.cache_lock import transaction_lock
+    from decisionlift.evaluations.common.predictions import SCHEMA, readonly
+
+    with transaction_lock(source), readonly(source) as db:
+        if db.execute("SELECT value FROM metadata WHERE key='schema'").fetchone() != (SCHEMA,):
+            raise ValueError("Unknown evaluation schema during incremental staging")
+        columns = ",".join("?" for _ in providers)
+        return db.execute(
+            "SELECT 1 FROM folds WHERE json_extract(recipe, '$.model_id') IS NULL OR "
+            "(json_extract(recipe, '$.model_id')=? AND "
+            f"json_extract(recipe, '$.representation_recipe.provider') IN ({columns})) LIMIT 1",
+            (runtime, *providers),
+        ).fetchone() is not None
+
+
+def _check_resume_scope(marker, command):
+    """Bind the reduced restart set to the exact cohort in the worker's manifest."""
+    scope = marker.get("resume_scope")
+    if scope is None:
+        return
+    args = list(command)
+    if any(args.count(flag) != 1 for flag in ("--run-manifest", "--sha256")):
+        raise ValueError("An incremental workspace needs one signed benchmark manifest")
+    manifest = json.loads(Path(args[args.index("--run-manifest") + 1]).read_bytes())
+    if (digest(manifest) != args[args.index("--sha256") + 1]
+            or manifest["cohort"] != scope["cohort"] or manifest["model"] != marker["runtime"]
+            or not manifest["arms"]
+            or any(arm.get("model") != marker["runtime"] or arm.get("provider") not in scope["providers"]
+                   for arm in manifest["arms"])):
+        raise ValueError("The benchmark manifest is outside the staged predictor cohort")
+
+
+def stage(runtime, *, datasets=None, resume_cohort=None):
     from decisionlift.platform.vsc import containers
     from decisionlift.platform.vsc.runtime_profiles import BLACKWELL, selected
     from decisionlift.platform.vsc.scheduling import require_cpu_staging
@@ -974,6 +1029,7 @@ def stage(runtime, *, datasets=None):
         raise ValueError("TAR uses PROJECT fold bundles. Run scripts/slurm/prepare_tar.slurm directly.")
     durable, work = roots(runtime)
     require_cpu_staging()
+    providers = _resume_providers(runtime, resume_cohort, durable)
     if datasets is not None:
         if runtime not in containers.SELF_HOSTED or not datasets:
             raise ValueError("Dataset-scoped staging requires a decision runtime and nonempty scope")
@@ -1090,6 +1146,8 @@ def stage(runtime, *, datasets=None):
                 if not folder.is_dir():
                     continue
                 for source in _dataset_stores(folder):
+                    if providers and not _has_resume_folds(source, runtime, providers):
+                        continue
                     candidates[source.relative_to(durable)] = source
         for folder in inputs:
             if runtime in containers.SELF_HOSTED and folder.endswith("/results/pca"):
@@ -1261,6 +1319,8 @@ def stage(runtime, *, datasets=None):
             "shared_immutable_root": str(durable) if shared_assets else None,
             "datasets": datasets,
         }
+        if providers:
+            report["resume_scope"] = {"cohort": resume_cohort, "providers": list(providers)}
         write_json(work / MARKER, report)
         write_json(
             paths.manifests_dir("0") / "scratch" / f"{runtime}_stage.json", report
@@ -1291,6 +1351,7 @@ def run(runtime, command):
             or marker.get("status") != "staged_requires_b200_contracts"
         ):
             raise ValueError("Wrong scratch workspace identity")
+        _check_resume_scope(marker, command)
         from decisionlift.platform.vsc.control_runtime import child_command, child_environment
 
         dataset_id = os.environ.get("DECISIONLIFT_PUBLISH_DATASET")
@@ -1374,7 +1435,10 @@ def main():
     parser.add_argument("--incoming-sha256")
     parser.add_argument("--runtime", required=True)
     parser.add_argument("--dataset", action="append", help="Stage only these unfinished decision datasets")
+    parser.add_argument("--resume-cohort", help="Restore matching tabular predictor folds for an added cohort")
     args, command = parser.parse_known_args()
+    if args.resume_cohort is not None and (args.action != "stage" or args.dataset):
+        parser.error("--resume-cohort applies only to predictor staging")
     if args.dataset and args.action != "stage":
         parser.error("--dataset applies only to stage")
     promotion = (args.promote_result, args.current_sha256, args.incoming_sha256)
@@ -1404,7 +1468,8 @@ def main():
         )
 
         try:
-            report = stage(args.runtime, datasets=args.dataset) if args.action == "stage" else publish(args.runtime)
+            report = (stage(args.runtime, datasets=args.dataset, resume_cohort=args.resume_cohort)
+                      if args.action == "stage" else publish(args.runtime))
             print(json.dumps(report, indent=2))
             if report.get("version_conflicts"):
                 raise SystemExit("Review the preserved versions before release")

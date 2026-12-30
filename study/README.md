@@ -142,6 +142,16 @@ Repeated hosted batches append to one timing journal per approved plan, dataset 
 
 When a reviewed dataset is complete, you can build and check both feature views locally with `python -m study.hosted_campaign plan.json materialize-dataset --dataset ID --approval "$APPROVAL" --pilot-receipt "$RECEIPT"`. This optional offline check uses the dataset-specific approval and pilot. It reuses the same private SQLite file, sends no requests and produces no transfer receipt. Step 5 still requires all datasets.
 
+#### Continue a funded queue
+
+For a dataset-scoped plan, [`run_window`](hosted_queue.py) takes two campaign instances for the same reviewed plan (the original pilot and the optionally paced extraction), an ordered sequence of `DatasetApproval(dataset_id, pilot, extraction)`, a positive `max_new` count and a transport factory. Use the exact digests from the corresponding offline previews. It runs each missing one-request pilot, reuses accepted replies and continues onto the next dataset until the window fills or the list is complete. Repeat with the same approvals to resume. A billing error, conflicting reply or missing pilot receipt stops that provider. A queue runner never grants network access to a second account. Use one process per provider and divide any shared allowance before dispatch.
+
+Network requests can overlap. Workers take turns using one SQLite connection per dataset and commit each reservation and response separately. Provider refusals remain in the ledger with their usage. They supply no probabilities. Keep the affected dataset out of completed results and resume the other reviewed datasets separately. Never replace a missing answer with zeroes or treat a charged refusal as an unsent request.
+
+For repeated calls to a single provider, use [`pooled_hosted_transport`](../decisionlift/api.py) from `decisionlift.api` as the transport factory. Install `httpx` (tested with 0.28.1) and use `--pool` for the same transport on the command line. Connections use direct TLS without environment proxies, cookies or redirects. Only failures while establishing the connection can be retried by this transport. The ledger controls all later failures.
+
+An increased grant or an unresolved transport interruption on a different dataset needs a [reviewed continuation](hosted_continuation.py). Use `--continuation FILE` for both offline previews and the matching pilot or extraction. Bind the original campaign digest and provider to the new **cumulative** ceiling, evidence of the hard stop and the exact outstanding reservations, including their digests. Both past charges and reserved amounts count against the ceiling. This cannot increase an individual dataset limit, change the tariff, reset an expiry, unlock a held request or cover an unverified charge. Use the original plan for materialization and transfer after all holds are resolved.
+
 #### Run and verify a release
 
 The runner uses the machine’s normal network settings. If a provider is unreachable through IPv6, add `--ipv4` to `pilot`, `extract`, `replay-pilot` or `replay`. This selects `decisionlift.api.hosted_transport(ipv4=True)` for that run only. The endpoint, TLS checks, budget and treatment of uncertain charges stay the same.

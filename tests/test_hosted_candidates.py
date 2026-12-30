@@ -72,6 +72,7 @@ def plugins(tmp_path_factory):
 def test_unqualified_providers_are_preview_only(monkeypatch):
     assert set(NAMES) == {
         "bailian", "celeris_11", "decide_11", "drex_max_25", "gemini_decision_1", "gemini_decision_2",
+        "gemini_decision_1_openrouter", "gemini_decision_2_openrouter",
         "heygen_decision_1", "jev_116", "kettei_chub", "kettei_fat", "luna", "mercury_decide",
         "microsoft_11", "morph_reflex", "pplx_decider_13", "pplx_decider_13_free",
         "sage", "scaledown_classify_1",
@@ -136,6 +137,10 @@ def sample(model, kind, request):
         return dict(reply, decisions={ID: ans})
     if protocol == "heygen":
         return {"data": {**reply, "answers": {ID: ans}}}
+    if model.name.endswith("_openrouter"):
+        reply["provider"] = "Google AI Studio"
+        reply["usage"].update(cost=0.0000023, is_byok=False)
+        ans.pop("legend", None)
     if model.name == "pplx_decider_13_free":
         reply["provider"] = "Perplexity"
         reply["usage"].update(cost=0, is_byok=False)
@@ -516,6 +521,33 @@ def test_nested_release_and_billing_cannot_be_substituted(plugins):
     assert model.ledger_reply({**raw, "model": "other"})["usage"] is None
 
 
+@pytest.mark.parametrize(("name", "status"), [("drex_max_25", 429), ("celeris_11", 429), ("jev_116", 529)])
+def test_only_documented_rejections_use_bounded_backoff(plugins, name, status):
+    from decisionlift.features.extraction.extraction import AccountCreditError, RejectedRetryable
+    from decisionlift.models.decision.hosted.client import HostedAPIError
+
+    model = plugins[name]
+    settings = json.loads(bind(model, "choice").settings_json)
+    client = model.backend.open_client(settings, allow_network=True, http=object())
+    with pytest.raises(RejectedRetryable) as rejected:
+        client.raise_for_status(status, {"retry-after": "4"}, b'{"error":{"code":"overloaded_error"}}')
+    assert rejected.value.pause_status is None and rejected.value.retry_after_seconds == 4
+    with pytest.raises(AccountCreditError):
+        client.raise_for_status(402, {}, b'{}')
+    with pytest.raises(HostedAPIError):
+        client.raise_for_status(503, {}, b'{}')
+    if status == 529:
+        for response in (b"", b"gateway error", b"{}", b'{"answers": []}'):
+            with pytest.raises(HostedAPIError):
+                client.raise_for_status(status, {}, response)
+        with pytest.raises(HostedAPIError):
+            client.raise_for_status(429, {}, b'{"error":"unknown throttle"}')
+    for field in ("usage", "charge", "cost", "answers", "input_tokens", "charged_usd"):
+        for body in ({"error": "limit", field: 19}, {"error": {field: 19}}):
+            with pytest.raises(HostedAPIError):
+                client.raise_for_status(status, {}, json.dumps(body))
+
+
 def test_nace_requires_echo_and_preserves_output_token_usage():
     spec = route("drex_max_25")
     strict = spec.pin("v2.5", "2026-12-27")
@@ -529,6 +561,39 @@ def test_nace_requires_echo_and_preserves_output_token_usage():
     del raw["model"]
     with pytest.raises(ValueError):
         strict.decode_response(req, raw)
+
+
+@pytest.mark.parametrize("release", [1, 2])
+def test_gemini_gateway_keeps_routes_prices_and_receipts_separate(plugins, release):
+    model = plugins[f"gemini_decision_{release}_openrouter"]
+    direct = plugins[f"gemini_decision_{release}"]
+    req = bind(model, "score")
+    assert req.cache_key != bind(direct, "score").cache_key
+    wire = model.preview(req)["body"]
+    assert wire["model"] == f"google/gemini-decision-{release}"
+    assert wire["provider"] == {
+        "only": ["google-ai-studio"], "allow_fallbacks": False, "data_collection": "deny",
+        "max_price": {"prompt": 0.1, "completion": 0, "request": 0},
+    }
+    with pytest.raises(ValueError):
+        model.spec.body(req, "other")
+    with pytest.raises(ValueError):
+        model.spec.pin("test-release-3", DATE, request_only=True)
+    raw = sample(model, "score", req)
+    assert response_features(req, raw)["p_6"] == 1
+    assert "legend" not in raw["answers"][ID]
+    for field in ("provider", "model", "usage"):
+        with pytest.raises(ValueError):
+            response_features(req, {k: v for k, v in raw.items() if k != field})
+    with pytest.raises(ValueError):
+        response_features(req, {**raw, "provider": "Google"})
+    for override in ({"cost": None}, {"cost": 0}, {"cost": False}, {"cost": 0.001},
+                     {"is_byok": True}, {"is_byok": None}, {"input_tokens": True},
+                     {"input_tokens": 0}, {"output_tokens": -1}):
+        bad = {**raw, "usage": {**raw["usage"], **override}}
+        assert model.ledger_reply(bad)["usage"] is None
+        with pytest.raises(ValueError):
+            response_features(req, bad)
 
 
 def test_decider_free_route_requires_explicit_free_and_private_routing(plugins):

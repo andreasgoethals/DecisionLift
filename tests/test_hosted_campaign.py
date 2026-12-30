@@ -1299,3 +1299,244 @@ def test_repeated_publication_preserves_the_file_when_no_answers_change(local, h
         repeated = hosted_archive.publish(c, prior_sha=initial["sha256"])
         assert repeated == initial
         replace.assert_not_called()
+
+
+def _continuation(tmp_path, c, *, reserved=None, amount=1):
+    proof = tmp_path / "receipt.json"
+    write_json(proof, {"confirmed": True})
+    path = tmp_path / "review.json"
+    write_json(path, dict(
+        stage="hosted_continuation", accepted=True, reviewed_by="offline fixture",
+        evidence=[dict(path=proof.name, sha256=file_sha256(proof))],
+        provider=c.model.name, campaign_approval=digest(c.review),
+        original_limit_usd=c.limits.dataset_budget_usd, total_grant_usd=amount,
+        provider_hard_stop=True, reserved_datasets=reserved or {},
+    ))
+    return path
+
+
+def test_continuation_ring_fences_other_datasets_and_never_redispatches(local, tmp_path):
+    from study.hosted_continuation import reservation_snapshot
+
+    name, other = local[0]["dataset_id"], "second"
+    panel = [*local, dict(local[0], dataset_id=other)]
+    api = Provider()
+    with runner(panel, credit_limit_usd=0.00024, review_scope="dataset") as c:
+        with c.locked():
+            c._bind()
+        store = c.store(panel[1])
+        with closing(sqlite3.connect(store)) as db:
+            db.execute(
+                "INSERT INTO extraction_jobs (request_key,request_json,status,attempts,reserved_usd,error_type) "
+                "VALUES ('interruption','{}','ambiguous',1,0.0001,'HostedAPIError')"
+            )
+            db.commit()
+        base = c.preview(name)["approval"]
+        with pytest.raises(ValueError, match="outstanding"):
+            c.execute("pilot", dataset_id=name, approval=base, http=api)
+        saved = c.report()["datasets"][other]
+        snapshot = reservation_snapshot(store, saved, c.limits)
+        path = _continuation(tmp_path, c, reserved={other: snapshot}, amount=0.00024)
+        scoped = Campaign(c.review["plan"], c.model, c.limits, panel, continuation=path)
+        with pytest.raises(ValueError, match="approval"):
+            scoped.execute("pilot", dataset_id=name, approval=base, http=api)
+        with pytest.raises(ValueError, match="selected dataset"):
+            scoped.execute("pilot", dataset_id=other, approval=scoped.preview(other)["approval"], http=api)
+        assert not api.calls
+        kwargs = dict(dataset_id=name, approval=scoped.preview(name)["approval"], http=api)
+        pilot = scoped.execute("pilot", **kwargs)["pilot_receipt"]
+        # The second request costs at most 0.0001. Only 0.00009 is unreserved now.
+        with pytest.raises(RuntimeError, match="budget_stop"):
+            scoped.execute("extract", pilot_receipt=pilot, first_n=2, **kwargs)
+        assert len(api.calls) == 1
+        assert c.report()["datasets"][other] == saved
+        path = _continuation(tmp_path, c, reserved={other: snapshot}, amount=0.0005)
+        funded = Campaign(c.review["plan"], c.model, c.limits, panel, continuation=path)
+        kwargs["approval"] = funded.preview(name)["approval"]
+        assert funded.panel_limit == 0.0005 and funded.limits == c.limits
+        usage = funded.execute("extract", pilot_receipt=pilot, first_n=2, **kwargs)
+        assert len(api.calls) == usage["completed"] == 2
+        assert usage["unresolved"] == 1 and usage["held_usd"] == 0.0001
+        assert c.report()["datasets"][other] == saved
+        with closing(sqlite3.connect(store)) as db:
+            db.execute("UPDATE extraction_jobs SET error_type='AccountCreditError'")
+            db.commit()
+        with pytest.raises(ValueError, match="fully reserved"):
+            funded.execute("extract", pilot_receipt=pilot, first_n=3, **kwargs)
+        assert len(api.calls) == 2
+
+
+def test_continuation_binds_to_review_and_rechecks_evidence(local, tmp_path):
+    api = Provider()
+    name = local[0]["dataset_id"]
+    with runner(local, review_scope="dataset") as c:
+        path = _continuation(tmp_path, c, amount=2)
+        backed = Campaign(c.review["plan"], c.model, c.limits, local, continuation=path)
+        kwargs = dict(approval=backed.preview(name)["approval"], dataset_id=name, http=api)
+        write_json(tmp_path / "receipt.json", {"confirmed": False})
+        with pytest.raises(ValueError, match="evidence"):
+            backed.execute("pilot", **kwargs)
+        _continuation(tmp_path, c, amount=3)
+        with pytest.raises(ValueError, match="Continuation changed"):
+            backed.execute("pilot", **kwargs)
+        with pytest.raises(ValueError, match="cumulative"):
+            Campaign(c.review["plan"], c.model, c.limits, local,
+                     continuation=_continuation(tmp_path, c, amount=False))
+        assert not api.calls
+
+
+def test_pooled_http_reuses_connection_and_never_retries_uncertain_posts(monkeypatch):
+    httpx = pytest.importorskip("httpx")
+    from decisionlift.api import pooled_hosted_transport
+
+    backend = Mock()
+    first = httpx.Response(307, headers={"Location": "https://other.invalid"}, content=b"")
+    backend.handle_request.side_effect = [first, httpx.ReadTimeout("missing reply")]
+    create = Mock(return_value=backend)
+    monkeypatch.setattr(httpx, "HTTPTransport", create)
+    with closing(pooled_hosted_transport(ipv4=True)) as http:
+        for invalid in ("http://provider.invalid", "https://user@provider.invalid", "https:///empty"):
+            with pytest.raises(ValueError):
+                http.request("POST", invalid, {})
+        status, headers, raw = http.request("POST", "https://provider.invalid/", {}, b"x")
+        assert status == 307 and headers["location"] == "https://other.invalid" and raw == b""
+        with pytest.raises(ValueError, match="one provider"):
+            http.request("POST", "https://other.invalid/", {})
+        with pytest.raises(httpx.ReadTimeout):
+            http.request("POST", "https://provider.invalid/", {}, b"y")
+    create.assert_called_once_with(trust_env=False, local_address="0.0.0.0", retries=2)
+    assert backend.handle_request.call_count == 2
+    backend.close.assert_called_once()
+
+
+def test_luna_refusal_stays_charged_without_creating_a_feature_or_buying_it_twice(local, monkeypatch):
+    class Refused(Provider):
+        def request(self, method, url, headers, body):
+            self.calls.append(body)
+            return 200, {}, json.dumps({
+                "model": "gpt-6-luna", "usage": self.usage,
+                "answers": [{"name": QUESTION_ID, "type": "refusal"}],
+            }).encode()
+
+    monkeypatch.setenv("DECISIONLIFT_LUNA_API_KEY", "fixture-key")
+    api = Refused()
+    dataset = local[0]["dataset_id"]
+    with runner(local, provider="luna", review_scope="dataset") as c:
+        pin = c.preview(dataset)["approval"]
+        for _ in range(2):
+            with pytest.raises(RuntimeError, match="invalid_response"):
+                c.execute("pilot", dataset_id=dataset, approval=pin, http=api)
+        assert len(api.calls) == 1
+        counts = c.report()["datasets"][dataset]
+        assert counts["attempts"] == 1 and counts["input_tokens"] == 50
+        assert counts["spent_usd"] == pytest.approx(50 / 1e6)
+        assert counts["completed"] == counts["held_usd"] == 0
+        assert not (c.root / "pilots" / (dataset + ".json")).exists()
+        assert not (c.root / "transfer.json").exists()
+
+
+def test_window_uses_one_pilot_and_resumes_without_duplicate_calls(local):
+    from study.hosted_queue import DatasetApproval, run_window
+
+    api = Provider()
+    name = local[0]["dataset_id"]
+    with runner(local, review_scope="dataset") as c:
+        signature = c.preview(name)["approval"]
+        scope = DatasetApproval(name, signature, signature)
+        with pytest.raises(ValueError, match="exactly once"):
+            run_window(c, c, [scope, scope], max_new=2, transport=Provider)
+        with pytest.raises(ValueError, match="approvals"):
+            wrong = DatasetApproval(name, signature, "wrong")
+            run_window(c, c, [wrong], max_new=1, transport=Provider)
+        assert not api.calls
+        partial = run_window(c, c, [scope], max_new=2, transport=lambda: api)
+        assert not partial["complete"] and partial["new"] == len(api.calls) == 2
+        n = local[0]["unique_inputs"]
+        result = run_window(c, c, [scope], max_new=n + 2, transport=lambda: api)
+        assert result["complete"] and result["new"] == n - 2
+        last = run_window(c, c, [scope], max_new=1, transport=lambda: api)
+        assert last["complete"] and not last["new"] and len(api.calls) == n
+
+
+def test_continuous_queue_resumes_one_signed_panel_and_stops_at_its_end(local):
+    from study.hosted_queue import DatasetApproval, run_to_completion, run_window
+
+    api = Provider()
+    with runner(local, review_scope="dataset") as c:
+        name = local[0]["dataset_id"]
+        approval = c.preview(name)["approval"]
+        scope = DatasetApproval(name, approval, approval)
+        with pytest.raises(ValueError, match="positive window"):
+            run_window(c, c, [scope], max_new=None, transport=lambda: api)
+        with pytest.raises(ValueError, match="exactly once"):
+            run_to_completion(c, c, [], transport=lambda: api)
+        assert not api.calls
+        partial = run_window(c, c, [scope], max_new=1, transport=lambda: api)
+        assert partial["new"] == len(api.calls) == 1
+        result = run_to_completion(c, c, iter([scope]), transport=lambda: api)
+        assert result["complete"] and result["new"] == local[0]["unique_inputs"] - 1
+        assert run_to_completion(c, c, [scope], transport=lambda: api)["new"] == 0
+        assert len(api.calls) == local[0]["unique_inputs"]
+        assert c.report()["datasets"][name]["completed"] == len(api.calls)
+
+
+def test_gateway_price_must_match_the_reviewed_plan(local):
+    with runner(local, provider="gemini_decision_2_openrouter", input_usd_per_million=0.1):
+        pass
+    for overrides in [dict(input_usd_per_million=0.01), dict(input_usd_per_million=0.1, free_tier=True)]:
+        with pytest.raises(ValueError, match="routed input tariff"), runner(
+            local, provider="gemini_decision_2_openrouter", **overrides
+        ):
+            pass
+    with pytest.raises(ValueError, match="free-tier plan"), runner(local, provider="pplx_decider_13_free"):
+        pass
+    with runner(local, provider="pplx_decider_13_free", free_tier=True):
+        pass
+
+
+def test_window_counts_gaps_before_a_later_paid_reply(local, monkeypatch):
+    from study import hosted_campaign
+    from study.hosted_queue import DatasetApproval, run_window
+
+    api = Provider()
+    name = local[0]["dataset_id"]
+    with runner(local, review_scope="dataset") as c:
+        signature = c.preview(name)["approval"]
+        scope = DatasetApproval(name, signature, signature)
+        original = hosted_campaign._requests
+        requests = list(original(local[0], c.settings, first_only=False))
+        assert len(requests) >= 4
+        pilot = c.execute("pilot", dataset_id=name, approval=signature, http=api)
+        # Reproduce a paid fourth answer arriving before answers two and three.
+        with monkeypatch.context() as patch:
+            def out_of_order(item, settings, *, first_only):
+                yield requests[0]
+                if not first_only:
+                    yield requests[3]
+
+            patch.setattr(hosted_campaign, "_requests", out_of_order)
+            c.execute("extract", dataset_id=name, approval=signature,
+                      pilot_receipt=pilot["pilot_receipt"], first_n=2, http=api)
+        assert len(api.calls) == 2
+        for expected in [3, 4]:
+            result = run_window(c, c, [scope], max_new=1, transport=lambda: api)
+            assert result["new"] == 1
+            assert len(api.calls) == result["totals"]["completed"] == expected
+        with pytest.raises(ValueError, match="without a prefix"):
+            c.execute("extract", dataset_id=name, approval=signature, first_n=1, through=2, http=api)
+        assert len(api.calls) == 4
+
+
+def test_window_paces_the_first_request_after_a_separate_pilot(local, monkeypatch):
+    from study.hosted_queue import DatasetApproval, run_window
+
+    name = local[0]["dataset_id"]
+    with runner(local, review_scope="dataset") as c:
+        pace = dict(workers=1, requests_per_second=100, checked_on="2026-01-02",
+                    source="https://example.org/account")
+        fast = Campaign(c.review["plan"], c.model, c.limits, local, pacing=pace)
+        wait = Mock(wraps=fast.gate.defer)
+        monkeypatch.setattr(fast.gate, "defer", wait)
+        scope = DatasetApproval(name, c.preview(name)["approval"], fast.preview(name)["approval"])
+        assert run_window(c, fast, [scope], max_new=2, transport=Provider)["new"] == 2
+        wait.assert_called_once_with(c.gate.interval)

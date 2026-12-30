@@ -90,6 +90,7 @@ append_event = _late("decisionlift.core.utils.events", "append_event")
 write_json = _late("decisionlift.core.utils.serialization", "write_json")
 timing_journal = _late("decisionlift.core.utils.timing", "TimingJournal")
 hosted_transport = _late("decisionlift.models.decision.hosted.client", "UrllibHttp")
+pooled_hosted_transport = _late("decisionlift.models.decision.hosted.pool", "PooledHttp")
 hosted_usage = _late("decisionlift.features.extraction.hosted_usage", "read_usage")
 materialize_views = _late("decisionlift.features.stores.features", "materialize_views")
 weight_inventory = _late("decisionlift.features.weights", "weight_inventory")
@@ -191,7 +192,8 @@ __all__ = [
     "ReexecutableEvaluation", "ReexecutionUnavailable", "Resources", "ScoreRecord",
     "Platform", "append_event", "atomic_output", "atomic_replace", "check_platform", "check_decision_model", "collect", "decision_routes", "discover", "load_features", "native_response",
     "feature_inventory", "include", "multabench_dataset", "partition_index", "plan", "publish_evidence", "released_dataset", "released_features", "select", "verify", "verify_weights", "weight_inventory",
-    "hosted_release", "hosted_transport", "hosted_usage", "materialize_views", "timing_journal",
+    "hosted_release", "hosted_transport", "hosted_usage", "materialize_views",
+    "pooled_hosted_transport", "timing_journal",
     # Study-facing utilities.
     "analysis_entries", "canonical_json", "dataset", "digest", "evidence_path", "file_lock", "file_sha256", "recover_rollback", "identity_view", "load_catalog",
     "load_config", "load_dataset", "load_yaml", "observed_log_losses", "shared_splits", "paths", "reviewed_acceptance", "run_identity",

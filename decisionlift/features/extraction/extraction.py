@@ -166,7 +166,9 @@ class RateGate:
     not lower the monetary reservation or turn a character estimate into a token bound.
     """
 
-    def __init__(self, limits, *, sleep=time.sleep, clock=time.monotonic,
+    # On Windows with Python 3.12, monotonic() can advance in 15.625 ms ticks.
+    # perf_counter() measures the same intervals with sub-millisecond precision.
+    def __init__(self, limits, *, sleep=time.sleep, clock=time.perf_counter,
                  provider_enforced_tokens=False):
         self.interval = 1 / limits.requests_per_second
         if not provider_enforced_tokens:

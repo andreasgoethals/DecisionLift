@@ -23,6 +23,7 @@ from decisionlift.api import (
     hosted_usage,
     materialize_views,
     paths,
+    pooled_hosted_transport,
     recover_rollback,
     timing_journal,
     write_json,
@@ -33,6 +34,7 @@ from decisionlift.features.extraction.spending import policy_settings, register_
 from decisionlift.features.extraction.token_audit import selected_inputs
 from decisionlift.features.questions.templates import TEMPLATE_VERSION
 from decisionlift.features.stores.cache import ResponseCache
+from study.hosted_continuation import check_reservations, read_continuation
 from study.hosted_workspace import archive_path, archived_usage
 
 _OK = {"completed", "cache_hit", "recovered_response"}
@@ -76,6 +78,13 @@ def read_plan(plan):
         raise ValueError("Invalid provider name")
     spec = importlib.import_module("extensions.hosted_models." + name).SPEC
     model = spec.pin(**plan["pin"])
+    # Do not let a grant run at a lower ledger price than the one the route accepts.
+    rate = getattr(spec, "max_input_rate", None)
+    if rate is not None:
+        if rate == 0 and not plan.get("free_tier"):
+            raise ValueError("A zero-cost route needs an explicit free-tier plan")
+        if rate != 0 and (plan.get("free_tier") or plan["input_usd_per_million"] != rate):
+            raise ValueError("The funded plan must match the routed input tariff")
     if model.name != name:
         raise ValueError("Hosted route does not match the plan")
     today = datetime.now(UTC).date()
@@ -100,6 +109,26 @@ def _requests(item, settings, *, first_only):
     )) as rows:
         for record in rows:
             yield prepared_request(record, settings=settings, provenance={"dataset_id": item["dataset_id"]})
+
+
+def _up_to_total(stream, store, target):
+    """Stop when the reviewed number of distinct answers is within reach.
+
+    A previous parallel extraction can leave a gap before a completed response.
+    Counting a prefix as if it were the same number of *new* calls would pay for
+    extra requests while filling that gap. Snapshot only keys under the ledger lock.
+    """
+    with closing(sqlite3.connect(store.as_uri() + "?mode=ro", uri=True)) as db:
+        known = {bytes.fromhex(k) for k, in db.execute(
+            "SELECT request_key FROM extraction_jobs WHERE status = 'completed'"
+        )}
+    if len(known) >= target:
+        raise ValueError("The reviewed completion target is already reached")
+    for request in stream:
+        known.add(bytes.fromhex(request.cache_key))
+        yield request
+        if len(known) == target:
+            return
 
 
 def totals(rows):
@@ -141,7 +170,7 @@ def _reviewed_pacing(limits, plan, pacing):
 class Campaign:
     """One local ledger per dataset and paid request identity. Never spend on a cluster."""
 
-    def __init__(self, plan, model, limits, panel, *, pacing=None):
+    def __init__(self, plan, model, limits, panel, *, pacing=None, continuation=None):
         plan, panel = deepcopy(plan), deepcopy(panel)
         expected, reviewed_limits = read_plan(plan)
         self._route = self._route_identity(expected)
@@ -168,6 +197,9 @@ class Campaign:
         if not panel or len({i["dataset_id"] for i in panel}) != len(panel):
             raise ValueError("Expected a nonempty panel of distinct datasets")
         self._binding = digest(self.review)
+        self._continuation_path = continuation
+        self._continuation = self._read_continuation()
+        self._continuation_digest = digest(self._continuation) if self._continuation else None
         base, self.timings = paths.hosted_paths(request_only=model.request_only)
         expected = base / model.name / digest(self.settings)
         self.root = paths.require_project_output(expected)
@@ -176,6 +208,17 @@ class Campaign:
         self.validate = model.body_limit(plan["max_request_bytes"])
         self.gate = GrantGate(limits, plan["expires_on"],
                               provider_enforced_tokens=plan.get("provider_enforced_tokens", False))
+
+    def _read_continuation(self):
+        if self._continuation_path is None:
+            return None
+        return read_continuation(self._continuation_path, self.review)
+
+    @property
+    def panel_limit(self):
+        if self._continuation is None:
+            return self.limits.dataset_budget_usd
+        return self._continuation["total_grant_usd"]
 
     @staticmethod
     def _route_identity(model):
@@ -198,6 +241,8 @@ class Campaign:
         scope = {"review": digest(self.review), "dataset_id": dataset_id}
         if self._pacing is not None:
             scope["pacing"] = self._pacing
+        if self._continuation_digest:
+            scope["continuation"] = self._continuation_digest
         return selected, digest(scope)
 
     def preview(self, dataset_id=None):
@@ -209,6 +254,8 @@ class Campaign:
                 kinds.add(json.loads(request.payload_json)["question"]["kind"])
         n = sum(bool(i["unique_inputs"]) for i in scope)
         options = {"pacing": dict(self._pacing)} if self._pacing is not None else {}
+        if self._continuation_digest:
+            options.update(continuation=self._continuation_digest, panel_limit_usd=self.panel_limit)
         return dict(**self.pin, **self.account_basis, **options, root=str(self.root), approval=approval,
                     dataset_id=dataset_id, minimum_interval_seconds=self.gate.interval,
                     campaign_approval=digest(self.review), datasets=len(scope),
@@ -374,13 +421,22 @@ class Campaign:
             log=self.root / "dispatch.log", fast_admission=True,
         )
 
-    def _dispatch(self, client, item, *, pilot, available, first_n):
+    def _dispatch(self, client, item, *, pilot, available, first_n, through):
         dataset = item["dataset_id"]
         extractor = self._extractor(client, item, available)
-        with closing(_requests(item, self.settings, first_only=pilot)) as stream:
-            counts = extractor.run(stream if first_n is None else islice(stream, first_n))
+        # This extractor is local to the dispatch. run() joins the workers even on errors.
+        with (
+            extractor.cache.threaded_session() as cache,
+            closing(_requests(item, self.settings, first_only=pilot)) as stream,
+        ):
+            extractor.cache = cache
+            if through is not None and through < item["unique_inputs"]:
+                counts = extractor.run(_up_to_total(stream, self.store(item), through))
+            else:
+                counts = extractor.run(stream if first_n is None else islice(stream, first_n))
         expected = min(1, item["unique_inputs"]) if pilot else (first_n or item["unique_inputs"])
-        if counts.keys() - _OK or sum(counts.values()) != expected:
+        # A non-contiguous resume is checked by total completed, below, after draining workers.
+        if counts.keys() - _OK or (through is None and sum(counts.values()) != expected):
             raise RuntimeError(f"Stopped on {dataset}. Check usage and reservations before retrying: {counts}")
 
     def _verify_grant(self):
@@ -389,13 +445,21 @@ class Campaign:
                 or self.gate.expired()):
             raise ValueError("Verify input permissions, grant expiry and provider hard stop before dispatch")
 
-    def _run(self, action, http, dataset_id, acceptance, first_n):
+    def _run(self, action, http, dataset_id, acceptance, first_n, through):
         replay = action in {"replay-pilot", "replay"}
         pilot = action in {"pilot", "replay-pilot"}
         report = self.report()
         rows = report["replays" if replay else "datasets"]
         fixed = totals(report["datasets" if replay else "replays"].values())
-        if report["totals"]["unresolved"]:
+        if self._continuation_digest:
+            review = self._read_continuation()
+            if digest(review) != self._continuation_digest or self._continuation != review:
+                raise ValueError("Continuation changed since review")
+            check_reservations(self, report, dataset_id, review)
+            append_event(self.root / "dispatch.log", "reviewed_continuation", dataset_id=dataset_id,
+                         continuation=self._continuation_digest, panel_limit_usd=self.panel_limit,
+                         held_usd=report["totals"]["held_usd"])
+        elif report["totals"]["unresolved"] or report["totals"]["held_usd"]:
             raise ValueError("Reconcile all outstanding charges before sending more requests")
         with closing(self.model.backend.open_client(
             self.settings, allow_network=True, http=http, dispatch_scope=digest(self.settings),
@@ -406,7 +470,8 @@ class Campaign:
                 if dataset_id is not None and dataset != dataset_id:
                     continue
                 other = totals(v for k, v in rows.items() if k != dataset)
-                available = self.limits.dataset_budget_usd - fixed["spent_usd"] - other.get("spent_usd", 0)
+                available = (self.panel_limit - fixed["spent_usd"] - fixed["held_usd"]
+                             - other.get("spent_usd", 0) - other.get("held_usd", 0))
                 if replay:
                     from decisionlift.evaluations.A.robustness import run
                     from study.hosted_trials import HostedTrials
@@ -420,9 +485,11 @@ class Campaign:
                     return
                 if self._pacing is not None:
                     append_event(self.root / "dispatch.log", "reviewed_pacing", dataset_id=dataset,
-                                 approval=self._scope(dataset)[1], pacing=self._pacing, first_n=first_n)
-                self._dispatch(client, item, pilot=pilot, available=available, first_n=first_n)
+                                 approval=self._scope(dataset)[1], pacing=self._pacing, first_n=first_n, through=through)
+                self._dispatch(client, item, pilot=pilot, available=available, first_n=first_n, through=through)
                 rows[dataset] = hosted_usage(self.store(item), dataset, self.limits)
+                if through is not None and rows[dataset]["completed"] != through:
+                    raise RuntimeError("The number of completed requests differs from the reviewed target")
                 if rows[dataset]["unresolved"]:
                     raise ValueError("Unresolved charge after extraction")
 
@@ -445,11 +512,17 @@ class Campaign:
         return views
 
     def execute(self, action, *, approval=None, pilot_receipt=None, dataset_id=None, acceptance=None,
-                http=None, first_n=None):
+                http=None, first_n=None, through=None):
         if self._route_identity(self.model) != self._route or digest(self.review) != self._binding:
             raise ValueError("The reviewed plan or route changed, reload the campaign")
         if first_n is not None and (action != "extract" or type(first_n) is not int or first_n <= 0):
             raise ValueError("Only extraction supports a positive prefix length")
+        if through is not None and (
+            action != "extract" or type(through) is not int or through <= 0 or first_n is not None
+        ):
+            raise ValueError("Use a positive completion target for extraction without a prefix")
+        if self._continuation_digest and action not in {"inspect", "usage", "pilot", "extract"}:
+            raise ValueError("Continuations apply only to dataset pilots and extraction")
         if action == "refresh-receipts":
             if self._pacing is not None or any(x is not None for x in
                                                (http, approval, dataset_id, pilot_receipt, acceptance)):
@@ -472,6 +545,8 @@ class Campaign:
         if action == "materialize" and dataset_id is not None:
             raise ValueError("Materialize the full panel only")
         items, expected = self._scope(selected) if scoped else (self.panel, digest(self.review))
+        if through is not None and (not scoped or through > items[0]["unique_inputs"]):
+            raise ValueError("Use a completion target within one reviewed dataset")
         if first_n is not None and (not scoped or first_n > items[0]["unique_inputs"]):
             raise ValueError("Use a prefix within one reviewed dataset")
         if paths.on_cluster() or approval != expected:
@@ -514,7 +589,7 @@ class Campaign:
                 # A private dataset check never creates a study transfer receipt.
                 return {"dataset_id": selected, "views": self._views(items)[selected]}
             try:
-                self._run(action, http, dataset_id, acceptance, first_n)
+                self._run(action, http, dataset_id, acceptance, first_n, through)
             finally:
                 report = self.report()
                 write_json(self.root / "usage.json", report)
@@ -534,6 +609,8 @@ def main():
                            "replay-pilot", "replay"], default="inspect", nargs="?",
     )
     parser.add_argument("--pacing", type=Path, help="Reviewed JSON rate change for a dataset after its pilot")
+    parser.add_argument("--continuation", type=Path, help="Checksummed grant or reservation review")
+    parser.add_argument("--pool", action="store_true", help="Reuse HTTPS connections with optional httpx")
     parser.add_argument("--ipv4", action="store_true", help="Use IPv4 for this run on hosts with broken IPv6 routing")
     parser.add_argument("--approval")
     parser.add_argument("--pilot-receipt")
@@ -542,17 +619,21 @@ def main():
     parser.add_argument("--acceptance", type=Path)
     args = parser.parse_args()
     transport = None
-    if args.ipv4:
+    if args.ipv4 or args.pool:
         if args.action not in {"pilot", "extract", "replay-pilot", "replay"}:
-            parser.error("--ipv4 only applies to actions that contact the provider")
-        transport = hosted_transport(ipv4=True)
+            parser.error("Transport options only apply to actions that contact the provider")
+        if args.pool:
+            transport = pooled_hosted_transport(ipv4=args.ipv4)
+        else:
+            transport = hosted_transport(ipv4=True)
     plan = json.loads(args.plan.read_bytes())
     model, limits = read_plan(plan)
     with hosted_release(model):
         pacing = json.loads(args.pacing.read_bytes()) if args.pacing is not None else None
         if args.pacing is not None and pacing is None:
             raise ValueError("Expected a reviewed pacing object")
-        campaign = Campaign(plan, model, limits, selected_inputs(), pacing=pacing)
+        campaign = Campaign(plan, model, limits, selected_inputs(), pacing=pacing,
+                            continuation=args.continuation)
         result = campaign.execute(args.action, http=transport, approval=args.approval, pilot_receipt=args.pilot_receipt,
                                   dataset_id=args.dataset, acceptance=args.acceptance, first_n=args.first_n)
         print(json.dumps(result, indent=2))

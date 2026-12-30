@@ -1140,6 +1140,70 @@ def test_native_gpfs_predictor_stage_omits_durable_representation_inputs(roots, 
     assert all(not (work / name).exists() for name in inputs)
 
 
+def test_incremental_stage_only_restores_datasets_with_a_matching_complete_fold(roots, monkeypatch, tmp_path):
+    import hashlib
+
+    from decisionlift.core.utils.serialization import digest
+    from decisionlift.evaluations.common import design, predictions
+
+    durable, _ = roots
+    monkeypatch.setattr(paths, "native_gpfs_project", lambda root: True)
+    monkeypatch.setenv("DECISIONLIFT_SHARED_IMMUTABLES", "1")
+    monkeypatch.setattr(paths, "REPO_ROOT", Path(stage.__file__).resolve().parents[3])
+    monkeypatch.setattr(design, "decision_providers", lambda cohort: ("fresh",) if cohort == "one_added" else ())
+    (durable / "data/decision_inputs").mkdir(parents=True)
+    with pytest.raises(ValueError, match="incremental"):
+        stage.stage("linear", resume_cohort="open_weight")
+    with pytest.raises(ValueError, match="incremental"):
+        stage.stage("contexttab", resume_cohort="one_added")
+    with pytest.raises(ValueError, match="nonempty"):
+        stage.stage("linear", resume_cohort="missing_added")
+
+    def fit(dataset, model, provider):
+        recipe = dict(dataset_id=dataset, model_id=model, task_type="regression",
+                      representation_recipe={"provider": provider}, outer_fold=0)
+        data = b"outer"
+        body = {
+            "metadata": {"dataset_id": dataset, "prediction_role": "outer_test", "fold_recipe_id": digest(recipe)},
+            "predictions": {"sha256": hashlib.sha256(data).hexdigest()},
+        }
+        record = predictions.save(body, data, digest(recipe), "B5")
+        predictions.complete(recipe, [record], "B5")
+        return recipe
+
+    with stage.staging_environment(durable):
+        previous = fit("prior", "linear", "old")
+        other = fit("second", "different", "fresh")
+        needed = fit("resume", "linear", "fresh")
+    report = stage.stage("linear", resume_cohort="one_added")
+    work = Path(report["working_root"])
+    marker = json.loads((work / stage.MARKER).read_bytes())
+    with stage.staging_environment(work):
+        assert not predictions.database("prior", "B5").exists()
+        assert not predictions.database("second", "B5").exists()
+        assert predictions.completed(needed, "B5")
+        new = fit("prior", "linear", "fresh")
+    stage.publish("linear")
+    with stage.staging_environment(durable):
+        assert all(predictions.completed(r, "B5") for r in (previous, other, needed, new))
+
+    task = dict(cohort="one_added", model="linear", arms=[dict(model="linear", provider="fresh")])
+    file = tmp_path / "manifest.json"
+    file.write_text(json.dumps(task))
+    command = ["--run-manifest", str(file), "--sha256", digest(task)]
+    stage._check_resume_scope(marker, command)
+    with pytest.raises(ValueError, match="manifest"):
+        stage._check_resume_scope(marker, [])
+    with pytest.raises(ValueError, match="cohort"):
+        stage._check_resume_scope(marker, [*command[:-1], "wrong"])
+    for altered in (dict(cohort="other"), dict(model="tree"), dict(arms=[]),
+                    dict(arms=[dict(model="linear", provider="old")])):
+        changed = {**task, **altered}
+        file.write_text(json.dumps(changed))
+        with pytest.raises(ValueError, match="cohort"):
+            stage._check_resume_scope(marker, [*command[:-1], digest(changed)])
+
+
 def test_native_text_stage_restores_qualification_and_b4_but_publishes_legacy_work(roots, monkeypatch):
     import hashlib
 

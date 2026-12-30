@@ -190,6 +190,16 @@ class HostedClient:
         if status in self.credit_statuses or credit is not None:
             raise AccountCreditError(http_status=status, code=credit)
         code = error_code(raw)
+        # Keep the reservation if a normally free rejection carries billing data.
+        if status in self.unbilled_pause_statuses or status in self.retryable_statuses:
+            if status >= 500 and (not isinstance(body, dict) or not body.get("error")):
+                raise HostedAPIError(status, code, self.provider_label)
+            if isinstance(body, dict) and any(
+                data.get(field) is not None
+                for data in (body, body.get("error")) if isinstance(data, dict)
+                for field in ("usage", "charge", "cost", "input_tokens", "charged_usd", "answers")
+            ):
+                raise HostedAPIError(status, code, self.provider_label)
         if status in self.unbilled_pause_statuses:
             raise RejectedRetryable("Unbilled quota rejection", pause_status=status,
                                     retry_after_seconds=retry_after(headers), quota_scopes=self.quota_scopes(body))

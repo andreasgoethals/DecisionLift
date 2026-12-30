@@ -45,6 +45,7 @@ class Route:
     supports_request_only: bool = False
     indexed_legend: bool = False
     unbilled_pause_statuses: frozenset[int] = frozenset()
+    retryable_statuses: frozenset[int] = frozenset()
     quota_decoder: Callable[[object], tuple[str, ...]] | None = None
     validate_usage: Callable[[object], None] | None = None
     observed_rounding: tuple[int, str] | None = None
@@ -322,6 +323,7 @@ class Client(HostedClient):
         self.provider_label, self.endpoint = model.provider, model.endpoint
         self.credentials = model.credentials
         self.unbilled_pause_statuses = model.spec.unbilled_pause_statuses
+        self.retryable_statuses = model.spec.retryable_statuses
         if model.spec.protocol == "sqwish" and (not isinstance(dispatch_scope, str) or not dispatch_scope.strip()):
             raise ValueError("A persisted dispatch scope is required for Sqwish, distinct per replay")
         self.dispatch_scope = dispatch_scope

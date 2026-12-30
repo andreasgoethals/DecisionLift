@@ -2,6 +2,8 @@
 
 import json
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pandas as pd
 import pytest
@@ -67,6 +69,39 @@ def test_serial_session_commits_each_answer_and_rolls_back_only_the_failed_batch
         stream.get(first)
     assert cache.get(first) == response()
     assert cache.get(second) == response(.4)
+
+
+def test_threaded_session_reuses_one_connection_without_mixing_transactions(tmp_path):
+    cache = ResponseCache(tmp_path / "shared.sqlite3", "fixture")
+    barrier = Barrier(8)
+    with cache.threaded_session() as stream:
+        def transact(index):
+            if index < barrier.parties:
+                barrier.wait(timeout=10)
+            valid, rolled_back = request(text=str(index)), request(text=f"failed {index}")
+            stream.put(valid, response())
+            with pytest.raises(ValueError, match="replace"):
+                stream.put_many([(rolled_back, response()), (valid, response(.2))])
+            with stream._connect() as db:
+                assert db.in_transaction is False
+                return id(db)
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            handles = set(pool.map(transact, range(24)))
+        assert len(handles) == 1
+        with pytest.raises(RuntimeError, match="nest"), stream.threaded_session():
+            pytest.fail("Nested sessions must fail")
+        with stream._connect() as db:
+            with pytest.raises(RuntimeError, match="nest"), stream._connect():
+                pytest.fail("Nested transactions must fail")
+            assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        # Published before the session closes, including under contention.
+        for index in range(24):
+            assert cache.get(request(text=str(index))) == response()
+            assert cache.get(request(text=f"failed {index}")) is None
+
+    with pytest.raises(sqlite3.ProgrammingError):
+        stream.get(request(text="0"))
 
 
 def test_failed_attempts_merge_once_without_creating_responses(tmp_path):

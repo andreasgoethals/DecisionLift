@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from copy import copy
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import RLock
 from typing import Protocol
 from uuid import uuid4
 
@@ -94,6 +95,8 @@ class ResponseCache:
             raise ValueError("Request belongs to a different dataset.")
 
     _connection: sqlite3.Connection | None = None
+    _mutex = None
+    _entered = False
 
     def _open(self):
         return sqlite3.connect(self.path.resolve().as_uri(), timeout=30, uri=True)
@@ -113,15 +116,39 @@ class ResponseCache:
             yield session
 
     @contextmanager
+    def threaded_session(self):
+        """Share a connection across workers that take turns in short transactions.
+
+        The caller owns the dataset lock and drains the worker pool before exit.
+        Each operation still commits independently. No lock spans a model call.
+        """
+        if self._connection is not None:
+            raise RuntimeError("Cache sessions cannot nest")
+        if sqlite3.threadsafety == 0:
+            raise RuntimeError("This SQLite build does not support threaded extraction")
+        session = copy(self)
+        session._mutex = RLock()
+        with closing(sqlite3.connect(
+            self.path.resolve().as_uri(), uri=True, timeout=30, check_same_thread=False,
+        )) as db:
+            session._connection = db
+            yield session
+
+    @contextmanager
     def _connect(self):
         if self._connection is None:
             with closing(self._open()) as db, db:
                 yield db
-        else:
-            if self._connection.in_transaction:
-                raise RuntimeError("Cannot nest transactions in a serial cache session")
-            with self._connection as db:
-                yield db
+            return
+        with self._mutex or nullcontext():
+            if self._entered or self._connection.in_transaction:
+                raise RuntimeError("Cannot nest transactions in a cache session")
+            self._entered = True
+            try:
+                with self._connection as db:
+                    yield db
+            finally:
+                self._entered = False
 
     @staticmethod
     def _validate_kind(request: IntendedRequest, kind: str) -> None:
