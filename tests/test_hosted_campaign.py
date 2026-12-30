@@ -1521,7 +1521,7 @@ def _continuation(tmp_path, c, *, reserved=None, amount=1):
     return path
 
 
-@pytest.mark.parametrize("event", ["disconnect", "read_timeout", "read_error", "refused", "gateway"])
+@pytest.mark.parametrize("event", ["disconnect", "read_timeout", "read_error", "refused", "gateway", "overload"])
 def test_continue_other_rows_does_not_buy_an_interrupted_or_refused_request_twice(
     local, tmp_path, monkeypatch, event
 ):
@@ -1549,8 +1549,14 @@ def test_continue_other_rows_does_not_buy_an_interrupted_or_refused_request_twic
                 raise httpx.ReadError("connection reset")
             if event == "gateway":
                 return 502, {}, b"{}"
+            if event == "overload":
+                return 503, {}, b""
             ans = {"name": QUESTION_ID, "type": "refusal"}
         elif len(sent) == 3:
+            if event == "overload":
+                from decisionlift.models.decision.hosted.client import HostedAPIError
+
+                raise HostedAPIError(529, incomplete_overload=True)
             if event == "read_timeout":
                 raise httpx.ReadTimeout("late reply")
             if event == "read_error":
@@ -1681,6 +1687,49 @@ def test_continuation_ring_fences_other_datasets_and_never_redispatches(local, t
         with pytest.raises(ValueError, match="fully reserved"):
             funded.execute("extract", pilot_receipt=pilot, first_n=3, **kwargs)
         assert len(api.calls) == 2
+
+
+def test_offline_views_require_exact_review_of_holds_on_other_tables(local, tmp_path):
+    from study.hosted_continuation import reservation_snapshot
+
+    name, other = local[0]["dataset_id"], "second"
+    panel = [*local, dict(local[0], dataset_id=other)]
+    api = Provider()
+    with runner(panel, review_scope="dataset") as c:
+        args = dict(dataset_id=name, approval=c.preview(name)["approval"])
+        pilot = c.execute("pilot", http=api, **args)["pilot_receipt"]
+        args["pilot_receipt"] = pilot
+        c.execute("extract", http=api, **args)
+        store = c.store(panel[1])
+        with closing(sqlite3.connect(store)) as db:
+            db.execute(
+                "INSERT INTO extraction_jobs (request_key,request_json,status,attempts,reserved_usd,error_type) "
+                "VALUES ('interruption','{}','ambiguous',1,0.0001,'HostedAPIError')"
+            )
+            db.commit()
+        before = c.report()
+        with pytest.raises(ValueError, match="outstanding"):
+            c.execute("materialize-dataset", **args)
+        snap = reservation_snapshot(store, before["datasets"][other], c.limits)
+        path = _continuation(tmp_path, c, reserved={other: snap}, amount=max(1, c.panel_limit))
+        reviewed = Campaign(c.review["plan"], c.model, c.limits, panel, continuation=path)
+        with pytest.raises(ValueError, match="approval"):
+            reviewed.execute("materialize-dataset", **args)
+        info = reviewed.preview(name)
+        args["approval"] = info["approval"]
+        assert set(reviewed.execute("materialize-dataset", **args)["views"]) == {"per_column", "joint"}
+        assert c.report() == before and len(api.calls) == local[0]["unique_inputs"]
+        with pytest.raises(ValueError, match="Continuations apply only"):
+            reviewed.execute("materialize", approval=info["campaign_approval"])
+        with pytest.raises(ValueError, match="outstanding"):
+            c.execute("materialize", approval=info["campaign_approval"])
+        assert not (c.root / "transfer.json").exists()
+        with closing(sqlite3.connect(store)) as db:
+            db.execute("UPDATE extraction_jobs SET request_key='swapped'")
+            db.commit()
+        with pytest.raises(ValueError, match="changed since review"):
+            reviewed.execute("materialize-dataset", **args)
+        assert not (c.root / "transfer.json").exists()
 
 
 def test_review_may_isolate_a_timeout_and_a_separate_paid_refusal(local):

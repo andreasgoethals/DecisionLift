@@ -12,8 +12,8 @@ returns the provider's JSON reply. Everything that touches money is shared and l
 * a persistent spending ledger with a pre-dispatch reservation per attempt, dataset and
   campaign budget guards and an attempt budget;
 * a shared non-bursting rate gate and exponential backoff for VERIFIED unbilled rejections
-  (`retryable_statuses`, e.g. HTTP 429) honouring `Retry-After`; anything ambiguous stops
-  for review instead of being retried;
+  (`retryable_statuses`, e.g. HTTP 429) honouring `Retry-After`. Ambiguous attempts keep
+  their reservations for review, even in a queue that can process unrelated requests;
 * payment/credit rejections (`credit_statuses`/`credit_codes`) stop the whole campaign.
 
 `HostedClient` adds the transport-level pieces: credential resolution (see `credentials`),
@@ -45,15 +45,18 @@ from decisionlift.models.decision.hosted.key_resolution import bearer_headers, r
 class HostedAPIError(RuntimeError):
     """A non-success response. The provider's free-form message is never retained."""
 
-    def __init__(self, status, code=None, provider="Hosted"):
+    def __init__(self, status, code=None, provider="Hosted", *, incomplete_overload=False):
         super().__init__(f"{provider} API returned HTTP {status}")
         self.status = status if type(status) is int else None
+        self.incomplete_overload = incomplete_overload is True and self.status == 529
         self.code = code if isinstance(code, str) and code.isidentifier() else None
 
 
-def is_gateway_error(error: BaseException) -> bool:
-    """Identify an interrupted upstream response without assuming it was free."""
-    return type(error) is HostedAPIError and error.status in (502, 503, 504)
+def is_gateway_error(error: BaseException, *, include_overload=False) -> bool:
+    """Identify an interrupted response without assuming the request was free."""
+    return type(error) is HostedAPIError and (
+        error.status in (502, 503, 504) or (include_overload is True and error.incomplete_overload)
+    )
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -198,7 +201,12 @@ class HostedClient:
         # Keep the reservation if a normally free rejection carries billing data.
         if status in self.unbilled_pause_statuses or status in self.retryable_statuses:
             if status >= 500 and (not isinstance(body, dict) or not body.get("error")):
-                raise HostedAPIError(status, code, self.provider_label)
+                # A known overload status without the provider's error envelope
+                # is never proof of a free rejection. Keep the whole reservation.
+                interrupted = status in self.retryable_statuses and (body is None or body == {})
+                raise HostedAPIError(
+                    status, code, self.provider_label, incomplete_overload=interrupted
+                )
             if isinstance(body, dict) and any(
                 data.get(field) is not None
                 for data in (body, body.get("error")) if isinstance(data, dict)

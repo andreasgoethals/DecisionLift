@@ -543,9 +543,18 @@ def test_only_documented_rejections_use_bounded_backoff(plugins, name, status):
     with pytest.raises(HostedAPIError):
         client.raise_for_status(503, {}, b'{}')
     if status == 529:
-        for response in (b"", b"gateway error", b"{}", b'{"answers": []}'):
-            with pytest.raises(HostedAPIError):
+        from decisionlift.api import is_gateway_error
+
+        for response in (b"", b"gateway error", b"{}"):
+            with pytest.raises(HostedAPIError) as interrupted:
                 client.raise_for_status(status, {}, response)
+            assert not is_gateway_error(interrupted.value)
+            assert is_gateway_error(interrupted.value, include_overload=True)
+        for response in (b'{"answers":[]}', b'{"usage":{}}', b'{"error":"limit","cost":1}'):
+            with pytest.raises(HostedAPIError) as unexpected:
+                client.raise_for_status(status, {}, response)
+            assert not is_gateway_error(unexpected.value, include_overload=True)
+        assert not is_gateway_error(HostedAPIError(529), include_overload=True)
         with pytest.raises(HostedAPIError):
             client.raise_for_status(429, {}, b'{"error":"unknown throttle"}')
     for field in ("usage", "charge", "cost", "answers", "input_tokens", "charged_usd"):

@@ -108,7 +108,7 @@ def reservation_snapshot(path, usage, limits, *, expected=None):
 
 
 def check_reservations(campaign, report, selected, review, *, resume=False):
-    """Recheck the sealed evidence under every ledger lock immediately before spending."""
+    """Recheck the sealed evidence while holding all the campaign ledger locks."""
     allowed = review["reserved_datasets"] if review else {}
     if (selected in allowed and not resume) or any(
         row["unresolved"] or row["held_usd"] for row in report["replays"].values()
@@ -152,7 +152,7 @@ class UnavailableHolds:
     """Bound the number of new missing replies in a single funded panel run.
 
     Default to gateway outages. An explicitly reviewed full queue may also
-    isolate disconnects, read timeouts and metered refusals. Unaffected inputs
+    isolate lost replies, incomplete overload errors and refusals. Other inputs
     can proceed on interrupted tables. Pilots always stop on errors. No retries,
     write-offs or substitute answers. Every restart needs a new review.
     """
@@ -209,7 +209,7 @@ class UnavailableHolds:
         """Keep the original reservation in place and never requeue this request."""
         from decisionlift.api import is_gateway_error
 
-        if is_gateway_error(error):
+        if is_gateway_error(error, include_overload=self._continue):
             return self._record(key, charged=False)
         if self._continue:
             try:

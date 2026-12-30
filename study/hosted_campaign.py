@@ -232,6 +232,14 @@ class Campaign:
             return None
         return read_continuation(self._continuation_path, self.review)
 
+    def _checked_continuation(self):
+        if self._continuation_digest is None:
+            return None
+        review = self._read_continuation()
+        if digest(review) != self._continuation_digest or self._continuation != review:
+            raise ValueError("Continuation changed since review")
+        return review
+
     @property
     def panel_limit(self):
         if self._continuation is None:
@@ -482,11 +490,8 @@ class Campaign:
                 raise ValueError("Complete the selected feature set before running meaning reversals")
         rows = report["replays" if replay else "datasets"]
         fixed = totals(report["datasets" if replay else "replays"].values())
-        review = None
-        if self._continuation_digest:
-            review = self._read_continuation()
-            if digest(review) != self._continuation_digest or self._continuation != review:
-                raise ValueError("Continuation changed since review")
+        review = self._checked_continuation()
+        if review is not None:
             append_event(self.root / "dispatch.log", "reviewed_continuation", dataset_id=dataset_id,
                          continuation=self._continuation_digest, panel_limit_usd=self.panel_limit,
                          held_usd=report["totals"]["held_usd"])
@@ -551,7 +556,11 @@ class Campaign:
         """Persist only complete answer sets in their existing, private ledgers."""
         report = self.report()
         rows = report["datasets"]
-        if report["totals"]["unresolved"] or report["totals"]["held_usd"]:
+        if not for_transfer and len(items) == 1 and self._continuation_digest:
+            # This offline check cannot dispatch a request or sign a transfer.
+            # Only exact, reviewed gaps on other datasets may remain open.
+            check_reservations(self, report, items[0]["dataset_id"], self._checked_continuation())
+        elif report["totals"]["unresolved"] or report["totals"]["held_usd"]:
             raise ValueError("Resolve outstanding charges before building features")
         if any(rows[i["dataset_id"]]["completed"] != i["unique_inputs"] for i in items):
             if for_transfer:
@@ -582,8 +591,10 @@ class Campaign:
         if self.holds is not None and (action not in {"inspect", "usage", "pilot", "extract"}
                 or action == "extract" and (first_n is not None or through is None)):
             raise ValueError("Use bounded service holds only with a full signed dataset queue")
-        if self._continuation_digest and action not in {"inspect", "usage", "pilot", "extract", *_REPLAYS}:
-            raise ValueError("Continuations apply only to pilots, extraction and reviewed replays")
+        if self._continuation_digest and action not in {
+            "inspect", "usage", "pilot", "extract", "materialize-dataset", *_REPLAYS,
+        }:
+            raise ValueError("Continuations apply only to pilots, extraction, reviewed replays and local dataset checks")
         if action == "refresh-receipts":
             if self._pacing is not None or any(x is not None for x in
                                                (http, approval, dataset_id, pilot_receipt, acceptance)):
