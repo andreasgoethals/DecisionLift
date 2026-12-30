@@ -1521,7 +1521,7 @@ def _continuation(tmp_path, c, *, reserved=None, amount=1):
     return path
 
 
-@pytest.mark.parametrize("event", ["disconnect", "refused", "gateway"])
+@pytest.mark.parametrize("event", ["disconnect", "read_timeout", "read_error", "refused", "gateway"])
 def test_continue_other_rows_does_not_buy_an_interrupted_or_refused_request_twice(
     local, tmp_path, monkeypatch, event
 ):
@@ -1529,7 +1529,7 @@ def test_continue_other_rows_does_not_buy_an_interrupted_or_refused_request_twic
     from study.hosted_queue import DatasetApproval, run_to_completion
 
     monkeypatch.setenv("DECISIONLIFT_LUNA_API_KEY", "fixture-key")
-    if event == "disconnect":
+    if event in {"disconnect", "read_timeout", "read_error"}:
         httpx = pytest.importorskip("httpx")
     dataset = local[0]["dataset_id"]
     api, sent = Provider(), []
@@ -1543,10 +1543,18 @@ def test_continue_other_rows_does_not_buy_an_interrupted_or_refused_request_twic
         if len(sent) == 2:
             if event == "disconnect":
                 raise httpx.RemoteProtocolError("server disconnected")
+            if event == "read_timeout":
+                raise httpx.ReadTimeout("no response")
+            if event == "read_error":
+                raise httpx.ReadError("connection reset")
             if event == "gateway":
                 return 502, {}, b"{}"
             ans = {"name": QUESTION_ID, "type": "refusal"}
         elif len(sent) == 3:
+            if event == "read_timeout":
+                raise httpx.ReadTimeout("late reply")
+            if event == "read_error":
+                raise httpx.ReadError("read interrupted")
             return 503, {}, b'{"error":{"code":"service_unavailable"}}'
         return 200, {}, json.dumps({
             "model": "gpt-6-luna", "usage": api.usage, "answers": [ans],

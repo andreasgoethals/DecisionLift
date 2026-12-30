@@ -70,6 +70,29 @@ def test_fold_input_memoised_typed_json_matches_per_cell_conversion():
                                           check_exact=True)
 
 
+def test_fold_input_builds_wide_folds_once_without_changing_values_or_source():
+    index = pd.Index([2, 8, 2, 5], name="row")
+    columns = {f"x{i}": [float(i), -np.inf, np.inf, np.nan] for i in range(120)}
+    data = pd.DataFrame({
+        **columns,
+        "flag": pd.array([True, False, None, False], dtype="boolean"),
+        "count": pd.array([None, 2, 7, 0], dtype="Int64"),
+        "time": pd.to_datetime(["1970-01-01", None, "1970-01-03", "1969-12-31"], utc=True),
+    }, index=index)
+    original = data.copy(deep=True)
+    expected = pd.DataFrame({
+        **{f"x{i}": [float(i), np.nan, np.nan, np.nan] for i in range(120)},
+        "flag": [1., 0., np.nan, 0.],
+        "count": [np.nan, 2., 7., 0.],
+        "time": [0., np.nan, 172800., -86400.],
+    }, index=index)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", pd.errors.PerformanceWarning)
+        transformed = FoldInput().fit(data).transform(data)
+    pd.testing.assert_frame_equal(data, original, check_exact=True)
+    pd.testing.assert_frame_equal(transformed, expected, check_exact=True)
+
+
 def test_typed_json_memo_keeps_equal_but_distinct_values_apart():
     convert = _typed_json()
     values = ["1", 1, True, 1.0, 0, False, 0.0, -0.0, None, np.nan, np.int64(1), 2**70, "a", "a"]

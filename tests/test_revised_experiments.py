@@ -240,6 +240,7 @@ def test_telemetry_write_error_does_not_publish_a_successful_stream(monkeypatch,
     monkeypatch.setattr(monitor.paths, "on_cluster", lambda: True)
     monkeypatch.setattr(monitor.paths, "logs_dir", lambda phase: tmp_path / "logs")
     monkeypatch.setattr(monitor.paths, "manifests_dir", lambda phase: tmp_path / "manifests")
+    monkeypatch.setenv("SLURM_JOB_GPUS", "0")
     monkeypatch.setattr(monitor, "gpu_sample", lambda: [["GPU-test", "device", "80", "2", "0", "0", "0"]])
     failed = Event()
     writer = monitor.csv.writer
@@ -301,6 +302,7 @@ def test_telemetry_preserves_child_failure_and_uses_separate_small_outputs(monke
     monkeypatch.setattr(monitor.paths, "on_cluster", lambda: True)
     monkeypatch.setattr(monitor.paths, "logs_dir", lambda phase: tmp_path / "logs")
     monkeypatch.setattr(monitor.paths, "manifests_dir", lambda phase: tmp_path / "manifests")
+    monkeypatch.setenv("SLURM_JOB_GPUS", "0")
     monkeypatch.setattr(monitor, "gpu_sample", lambda: [])
     assert monitor.run([sys.executable, "-c", "raise SystemExit(7)"], interval=1) == 7
     receipt = json.loads(next((tmp_path / "manifests").rglob("*.json")).read_text())
@@ -309,6 +311,31 @@ def test_telemetry_preserves_child_failure_and_uses_separate_small_outputs(monke
     assert receipt["mean_gpu_util_percent"] is None
     with gzip.open(receipt["samples_file"], "rt") as stream:
         assert "gpu_uuid" in stream.read()
+
+
+def test_cpu_monitor_records_exit_without_empty_gpu_file(monkeypatch, tmp_path, capsys):
+    import json
+    import sys
+
+    from decisionlift.platform.vsc import monitor
+
+    monkeypatch.setenv("SLURM_JOB_ID", "7788")
+    monkeypatch.setenv("SLURM_JOB_PARTITION", "batch_graniterapids")
+    monkeypatch.delenv("SLURM_STEP_GPUS", raising=False)
+    monkeypatch.delenv("SLURM_JOB_GPUS", raising=False)
+    monkeypatch.setattr(monitor.paths, "on_cluster", lambda: True)
+    monkeypatch.setattr(monitor.paths, "logs_dir", lambda phase: tmp_path / "logs")
+    monkeypatch.setattr(monitor.paths, "manifests_dir", lambda phase: tmp_path / "manifests")
+    monkeypatch.setattr(monitor, "gpu_sample", lambda: pytest.fail("No GPU assigned"))
+
+    assert monitor.run([sys.executable, "-c", "raise SystemExit(7)"], interval=1) == 7
+    receipt, = (tmp_path / "manifests").rglob("*.json")
+    report = json.loads(receipt.read_text())
+    assert report["exit_code"] == 7 and report["sampling_status"] == "no_samples"
+    assert report["samples_file"] is None and report["gpu_samples"] == 0
+    assert report["sampling_errors"] == [] and report["wall_seconds"] >= 0
+    assert "GPU telemetry" not in capsys.readouterr().out
+    assert not (tmp_path / "logs" / "telemetry").exists()
 
 
 def test_telemetry_host_step_preserves_wrapper_and_child_failure(monkeypatch, tmp_path):

@@ -23,8 +23,12 @@ from decisionlift.platform.vsc.control_runtime import (
 )
 
 
+def _gpu_devices():
+    return os.environ.get("SLURM_STEP_GPUS") or os.environ.get("SLURM_JOB_GPUS")
+
+
 def gpu_sample():
-    devices = os.environ.get("SLURM_STEP_GPUS") or os.environ.get("SLURM_JOB_GPUS")
+    devices = _gpu_devices()
     if not devices:
         return []  # Never attribute another user's GPU to a CPU-only job.
     executable = os.environ.get("DECISIONLIFT_NVIDIA_SMI") or "nvidia-smi"
@@ -90,12 +94,12 @@ def run(command, *, interval=10, host_step=False):
     identity = f"{job}_{os.environ.get('SLURM_ARRAY_TASK_ID', '0')}_{uuid4().hex[:8]}"
     target = paths.logs_dir(phase) / "telemetry" / f"{identity}.csv.gz"
     receipt = paths.manifests_dir(phase) / "telemetry" / f"{identity}.json"
-    target.parent.mkdir(parents=True, exist_ok=True)
     stop = threading.Event()
     samples, errors, error_details = [], [], []
     started = time.monotonic()
 
     def collect():
+        target.parent.mkdir(parents=True, exist_ok=True)
         with _sample_stream(target) as stream:
             writer = csv.writer(stream)
             writer.writerow(
@@ -149,8 +153,11 @@ def run(command, *, interval=10, host_step=False):
             errors.append(type(exc).__name__)
             error_details.append({"type": type(exc).__name__, "message": str(exc)[:2000]})
 
-    thread = threading.Thread(target=sample, daemon=True)
-    thread.start()
+    # CPU allocations still need the host wrapper and exit receipt. There is
+    # no GPU to sample, so avoid a thread and one empty gzip per array task.
+    thread = threading.Thread(target=sample, daemon=True) if _gpu_devices() else None
+    if thread is not None:
+        thread.start()
     code, child = None, None
     previous = signal.getsignal(signal.SIGTERM)
 
@@ -164,7 +171,8 @@ def run(command, *, interval=10, host_step=False):
 
     signal.signal(signal.SIGTERM, terminate)
     try:
-        print(f"GPU telemetry -> {target}", flush=True)
+        if thread is not None:
+            print(f"GPU telemetry -> {target}", flush=True)
         effective_command = child_command(command)
         # Scratch jobs can reuse an unrelocated PROJECT wrapper. Only the
         # model command needs the host. A relocated scratch image stays nested.
@@ -187,9 +195,17 @@ def run(command, *, interval=10, host_step=False):
             code = terminate_and_wait(child)
         raise
     finally:
-        stop.set()
-        thread.join()
+        if thread is not None:
+            stop.set()
+            thread.join()
         signal.signal(signal.SIGTERM, previous)
+        saved = thread is not None and target.is_file()
+        if thread is not None and not saved:
+            status = "failed"
+        elif samples:
+            status = "sampled"
+        else:
+            status = "failed" if errors else "no_samples"
         write_json(
             receipt,
             {
@@ -199,7 +215,7 @@ def run(command, *, interval=10, host_step=False):
                 "cpus": os.environ.get("SLURM_CPUS_PER_TASK"),
                 "command": command,
                 "host_step": host_step,
-                "samples_file": str(target) if target.is_file() else None,
+                "samples_file": str(target) if saved else None,
                 "exit_code": code,
                 "wall_seconds": time.monotonic() - started,
                 "gpu_samples": len(samples),
@@ -213,8 +229,7 @@ def run(command, *, interval=10, host_step=False):
                     )
                 },
                 "device_resolution": "allocation_ids_or_verified_single_visible_gpu_uuid",
-                "sampling_status": ("failed" if not target.is_file() else "sampled" if samples
-                                    else "failed" if errors else "no_samples"),
+                "sampling_status": status,
                 "mean_gpu_util_percent": sum(samples) / len(samples) if samples else None,
                 "peak_gpu_util_percent": max(samples) if samples else None,
                 "note": "Sampled device activity, not a guarantee of kernel efficiency or continuous saturation",

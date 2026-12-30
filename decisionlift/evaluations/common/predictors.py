@@ -149,15 +149,16 @@ class FoldInput:
             raise ValueError("Choose one categorical representation")
         if list(x.columns) != self.columns_:
             raise ValueError("Predictor input column order/schema changed")
-        out = pd.DataFrame(index=x.index)
+        # Assemble wide folds once to avoid a new pandas block per input feature.
+        out = {}
         for c in self.columns_:
             if c in self.datetime_:
                 parsed = pd.to_datetime(x[c], format="ISO8601", utc=True, errors="coerce")
-                out[c] = parsed.dt.as_unit("ns").astype("int64").astype(float) / 1e9
-                out.loc[parsed.isna(), c] = np.nan
+                seconds = parsed.dt.as_unit("ns").astype("int64").astype(float) / 1e9
+                out[c] = seconds.mask(parsed.isna())
             elif c in self.numeric_:
-                out[c] = pd.to_numeric(x[c], errors="coerce").to_numpy(dtype=float, na_value=np.nan)
-                out[c] = out[c].replace([np.inf, -np.inf], np.nan)
+                values = pd.to_numeric(x[c], errors="coerce").to_numpy(dtype=float, na_value=np.nan)
+                out[c] = np.where(np.isfinite(values), values, np.nan)
             elif strings:
                 # Typed JSON preserves the distinction between literal strings and missingness.
                 out[c] = x[c].map(_typed_json())
@@ -179,9 +180,9 @@ class FoldInput:
                     .astype(float)
                 )
         # Intercept-only fallback for a dataset with no non-text columns.
-        if not len(out.columns):
+        if not out:
             out["__constant_no_non_text_features__"] = 0.0
-        return out
+        return pd.DataFrame(out, index=x.index)
 
 
 def _is_datetime_column(series):

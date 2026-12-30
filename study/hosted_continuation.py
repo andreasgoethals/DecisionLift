@@ -152,8 +152,8 @@ class UnavailableHolds:
     """Bound the number of new missing replies in a single funded panel run.
 
     Default to gateway outages. An explicitly reviewed full queue may also
-    isolate disconnects and metered refusals and process the unaffected inputs
-    of a previously interrupted table. Pilots always stop on errors. No retries,
+    isolate disconnects, read timeouts and metered refusals. Unaffected inputs
+    can proceed on interrupted tables. Pilots always stop on errors. No retries,
     write-offs or substitute answers. Every restart needs a new review.
     """
 
@@ -216,7 +216,7 @@ class UnavailableHolds:
                 import httpx
             except ImportError:
                 return False
-            if isinstance(error, httpx.RemoteProtocolError):
+            if isinstance(error, (httpx.RemoteProtocolError, httpx.ReadTimeout, httpx.ReadError)):
                 return self._record(key, charged=False)
         return False
 
