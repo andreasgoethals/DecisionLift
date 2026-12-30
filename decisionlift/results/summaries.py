@@ -1,4 +1,4 @@
-"""Layer 3 of the results: summary tables rebuilt from score records only (never hand-edited).
+"""Layer 3 of the results: summary tables rebuilt from sealed records and suite attestations.
 
 `collect(suite)` reads every current record of a suite (a loaded `decisionlift.suites.Suite`) and writes, as Parquet and CSV, into
 `results/<suite>/summaries/`:
@@ -216,8 +216,23 @@ def model_differences(per_dataset: pd.DataFrame, gains: pd.DataFrame, strong: li
     return pd.DataFrame(rows, columns=columns)
 
 
+def _reviewed_cost(record, evidence):
+    """Allocation totals use distinct inputs. Timed inference has its own, often smaller, denominator."""
+    success, lost = evidence["successful_gpu_seconds"], evidence["interrupted_gpu_seconds"]
+    timed, inference = evidence["timed_requests"], evidence["inference_gpu_seconds"]
+    total, n = success + lost, record.cost.requests
+    if (evidence["component"] != record.component.name or not n or n != evidence["requests"]
+            or not record.cost.gpu_seconds or not np.isclose(success, record.cost.gpu_seconds, rtol=1e-12)
+            or not 0 < timed <= n or not 0 < inference <= total or lost < 0):
+        raise ValueError("Allocation review does not match the recorded workload")
+    return {"gpu_seconds": total, "gpu_seconds_per_1000_requests": total * 1000 / n,
+            "successful_gpu_seconds": success, "interrupted_gpu_seconds": lost,
+            "timed_requests": timed, "inference_gpu_seconds": inference}
+
+
 def cost_table(records, config: dict) -> pd.DataFrame:
     rows = []
+    reviews = config.get("allocation_review", {}).get("records", {})
     for record in records:
         if record.evaluation != config.get("evaluation") or record.dataset.name != store.ALL_DATASETS:
             continue
@@ -228,11 +243,16 @@ def cost_table(records, config: dict) -> pd.DataFrame:
             raise ValueError(f"Ambiguous cost arm for {record.component.name}. Specify the configuration in the suite.")
         compute = next(iter(candidates), None)
         metrics = compute.metrics if compute else {}
-        rows.append({"component": record.component.name, "kind": record.component.kind,
-                     "gpu_seconds": record.cost.gpu_seconds, "requests": record.cost.requests,
-                     "tokens": record.cost.tokens, "hardware": record.cost.hardware,
-                     **{m: metrics[m] for m in config.get("metrics", ()) if m in metrics}})
+        row = {"component": record.component.name, "kind": record.component.kind,
+               "gpu_seconds": record.cost.gpu_seconds, "requests": record.cost.requests,
+               "tokens": record.cost.tokens, "hardware": record.cost.hardware,
+               **{m: metrics[m] for m in config.get("metrics", ()) if m in metrics}}
+        if compute and reviews and (evidence := reviews.get(gate_digest(record))):
+            row.update(_reviewed_cost(record, evidence))
+        rows.append(row)
     columns = ["component", "kind", "gpu_seconds", "requests", "tokens", "hardware", *config.get("metrics", ())]
+    if any("timed_requests" in row for row in rows):
+        columns.extend(("successful_gpu_seconds", "interrupted_gpu_seconds", "timed_requests", "inference_gpu_seconds"))
     return pd.DataFrame(rows, columns=list(dict.fromkeys(columns)))
 
 
@@ -422,6 +442,13 @@ def build(suite, root: Path | None = None) -> dict[str, pd.DataFrame | dict]:
                "cost_metric": cost_metric, "metrics": HEADLINE_METRICS}
     from decisionlift.results.metrics import HEADROOM_RULE
 
+    if "interrupted_gpu_seconds" in cost:
+        review = suite.cost["allocation_review"]
+        sources["allocation_review"] = {
+            "sha256": suite.cost["allocation_review_sha256"], "ledger_sha256": review["ledger_sha256"],
+            "timing_sha256": review["timing_sha256"],
+            "scope": "Cost and leaderboard include interrupted allocations. Per-dataset metrics retain original arms.",
+        }
     sources["headroom_rule"] = HEADROOM_RULE
     budget = next((r.evaluation_version for r in records if r.evaluation == "B5"), None)
     if budget is not None and suite.label_budget:

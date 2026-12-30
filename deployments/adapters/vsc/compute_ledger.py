@@ -163,6 +163,51 @@ def _panel_group(args, phase):
             and re.fullmatch(r"[a-f0-9]{64}", args[-2]) and args[-1].isdigit())
 
 
+def _array_stage(args):
+    """Match the frozen array launcher and the content-addressed manifest it consumes.
+
+    A B0 profile can be named after the experiment it profiles. The launcher's
+    last argument and the manifest directory identify the actual phase.
+    """
+    if len(args) < 6:
+        return None
+    script, manifest, checksum, runtime, root, phase = args[-6:]
+    if (not re.fullmatch(r"B[0-6]", phase) or not re.fullmatch(r"[a-f0-9]{64}", checksum)
+            or not re.fullmatch(r"[\w][\w.-]*", runtime) or not root.startswith("/")
+            or any({"..", "."}.intersection(p.split("/")) for p in (script, manifest, root))):
+        return None
+    project = r"/(?:[\w.-]+/)*DecisionLift/output/"
+    if (re.fullmatch(project + r"manifests/execution_sources/[0-9a-f]{40}/scripts/slurm/benchmark_array\.slurm", script)
+            and re.fullmatch(project + rf"B/{phase}/manifests/arrays/{checksum}\.json", manifest)):
+        return "qualification" if phase == "B0" else "benchmark"
+    return None
+
+
+def _package_stage(args, name):
+    """Read the action from a pinned study package, allowing for the GPU wrapper digest."""
+    for i, script in enumerate(args):
+        if not script.endswith("/run.sh") or not _study_worker(script):
+            continue
+        offset = i + 1
+        if offset < len(args) and re.fullmatch(r"[a-f0-9]{64}", args[offset]):
+            offset += 1
+        if len(args) < offset + 4:
+            continue
+        root, package, action, checksum = args[offset:offset + 4]
+        if (not root.endswith("/DecisionLift") or not package.startswith(root + "/qualification/")
+                or script != package + "/run.sh" or not re.fullmatch(r"[a-f0-9]{64}", checksum)
+                or not package.endswith("-" + checksum[:12])):
+            continue
+        if action in ("preflight", "input"):
+            return "qualification"
+        if action in ("shard", "merge", "geometry"):
+            return "label_free_studies"
+        if action == "pilot" or (action == "run" and re.fullmatch(
+                r"dl-p\d+-(?:swap-[pf]|[a-z]+2(?:pilot|x\d+))", name)):
+            return "label_free_studies"
+    return None
+
+
 def _recorded_stage(name: str, submit_line: str) -> str | None:
     """Short fixture names are ambiguous. Require the exact study script and matching runtime."""
     stage = stage_of(name)
@@ -173,9 +218,13 @@ def _recorded_stage(name: str, submit_line: str) -> str | None:
         args = shlex.split(submit_line)
     except ValueError:
         return None
+    if array_stage := _array_stage(args):
+        return array_stage
     if not name.startswith("dl-b0-"):
         if not any(_study_worker(arg) for arg in args):
             return "qualification" if _legacy_qualification(args) else None
+        if package_stage := _package_stage(args, name):
+            return package_stage
         if _signed_feature_worker(args):
             return "decision_feature_creation"
         if name.endswith("-gpu") and _panel_group(args, "gpu"):
@@ -242,12 +291,14 @@ def parse_sacct(text: str, *, plans=None) -> list[dict]:
         cpus = _tres(record["AllocTRES"], "cpu")
         provider, dataset = _feature_job(record["SubmitLine"]) if stage == "decision_feature_creation" else (None, None)
         extra = {}
+        if gpus and record["Partition"] == "gpu_b200":
+            extra["hardware"] = "b200"
         if stage == "decision_feature_creation" and provider and dataset is None:
             tokens = shlex.split(record["SubmitLine"])
             if _panel_group(tokens, "gpu"):
                 plan, group = tokens[-2], int(tokens[-1])
                 # Absence of the exact signed plan means unknown coverage, never the full panel.
-                extra = dict(plan_sha256=plan, group=group, dataset_ids=(plans or {}).get(plan, {}).get(group))
+                extra.update(plan_sha256=plan, group=group, dataset_ids=(plans or {}).get(plan, {}).get(group))
         rows.append({
             **extra, "job_id": record["JobIDRaw"], "cluster": record["Cluster"], "job_name": record["JobName"],
             "stage": stage, "state": state, "partition": record["Partition"],

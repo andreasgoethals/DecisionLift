@@ -216,14 +216,25 @@ def arena_inputs(counter, payload):
     return native(counter, payload, engine_render=getattr(_counter_model(counter), "engine_render", False))
 
 
-def model_input(counter, payload):
+def model_input(counter, payload, *, provider=None):
     """Digest of the exact native input; each decision model declares its own (`native_input`)."""
+    from decisionlift.core import registry
     from decisionlift.core.interfaces import DecisionModel
 
-    model = _counter_model(counter)
+    model = registry.decision_model(provider) if provider is not None else _counter_model(counter)
     if model is None:  # An unregistered runtime: the generic prepared-ids / render-parts digest.
         return DecisionModel.native_input(None, counter, payload)
     return model.native_input(counter, payload)
+
+
+def trial_evidence(client, request, variant, response):
+    """Use reviewed metering only for a saved hosted reply with incomplete native usage."""
+    usage = response.get("usage")
+    if (getattr(client, "hosted_replay", False) and (
+            "decisionlift_usage_review" in response or not isinstance(usage, dict)
+            or type(usage.get("input_tokens")) is not int)):
+        return client.reviewed_trial(request, variant, response)
+    return request, response
 
 
 def readout(request, response, variant, *, studies=None):
@@ -349,7 +360,7 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
                                         "provider": provider})
     client = client or SelfHostedClient(provider, allow_model_runs=True)
     native_signature = (
-        client.input_signature if hosted else lambda payload: model_input(client.counter, payload)
+        client.input_signature if hosted else lambda payload: model_input(client.counter, payload, provider=provider)
     )
     design = dict(
         observability="outbound_request_body" if hosted else "tokenizer_input",
@@ -507,6 +518,7 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
                                     response = client.evaluate_trial(request, variant)
                                 else:
                                     response = client.evaluate(request)
+                                request, receipt = trial_evidence(client, request, variant, response)
                                 probs = readout(request, response, variant, studies=cfg["studies"])
                             except Exception as exc:
                                 with db:
@@ -520,10 +532,10 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
                                 native=native,
                                 probabilities=probs,
                                 response_sha256=digest(response),
-                                reported_model=response.get("model"),
-                                reported_version=response.get("version"),
-                                input_tokens=(response["usage"].get("input_tokens")
-                                              if isinstance(response.get("usage"), dict) else None),
+                                reported_model=receipt.get("model"),
+                                reported_version=receipt.get("version"),
+                                input_tokens=(receipt["usage"].get("input_tokens")
+                                              if isinstance(receipt.get("usage"), dict) else None),
                             )
                             if variant != "original":
                                 result["effect"] = effect(

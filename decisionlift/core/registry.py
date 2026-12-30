@@ -99,6 +99,14 @@ def include(*directories) -> None:
     refresh()
 
 
+def child_environment() -> dict[str, str]:
+    """Resolve plug-in folders before an executor changes working directory."""
+    env = os.environ.copy()
+    if env.get(INCLUDE_ENV):
+        env[INCLUDE_ENV] = os.pathsep.join(map(str, include_paths()))
+    return env
+
+
 def include_paths() -> list[Path]:
     """Explicit include paths, then those of `DECISIONLIFT_PLUGINS`, without duplicates."""
     found = list(_INCLUDE)

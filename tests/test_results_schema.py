@@ -163,6 +163,77 @@ def test_public_records_can_be_verified_offline_and_a_changed_measurement_is_rej
     assert "differs from the collected release" in capsys.readouterr().out
 
 
+def test_fold_digest_is_checked_by_replay_only_and_other_evidence_remains_required(monkeypatch):
+    from decisionlift.results import artifacts, verification
+
+    fold = "B1/toy/example/decision/linear/fold_0.parquet"
+    sample = record()
+    checked = {"evidence-only-unknown-test.bin": "f" * 64}
+    checked[fold] = "e" * 64
+    updated = dataclasses.replace(sample, provenance=dataclasses.replace(sample.provenance, artifact_checksums=checked))
+    calls = []
+    original = artifacts.relative_member
+
+    def observe(root, name):
+        calls.append(name)
+        return original(root, name)
+
+    monkeypatch.setattr(artifacts, "relative_member", observe)
+    problems, count = verification.checksum_problems(updated, {}, required=True, checked_separately={fold})
+    assert fold not in calls
+    assert count == 0 and problems and any("unavailable" in p for p in problems)
+
+
+def test_missing_prediction_root_fails_concisely_before_loading_labels(tmp_path, monkeypatch):
+    from decisionlift import suites
+    from decisionlift.results import verification
+
+    sample = record()
+    sample.write(tmp_path)
+    record(dataset=s.DatasetRef(name="BIN_TEXT_JIGSAW_TOXICITY", revision="version 1")).write(tmp_path)
+    suite = suites.load(sample.suite)
+
+    def probe(*args, **kwargs):
+        pytest.fail("A missing tree must not attempt a score replay")
+
+    monkeypatch.setattr(verification, "checksum_problems", lambda *a, **k: ([], 0))
+    total, failed, messages = verification.verify_records(
+        tmp_path, suite, sample.component.name, tmp_path / "absent", labels=probe)
+    assert total == failed == 2
+    assert sum("missing prediction directory (2 affected)" in m for m in messages) == 1
+    assert "0 records recomputed from prediction artifacts" in messages[-1]
+
+
+def test_release_verification_requires_the_external_adapter(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from decisionlift import suites
+    from decisionlift.core import registry
+    from decisionlift.results import verification
+
+    name = "starlord_27b"
+    monkeypatch.setattr(registry, "_INCLUDE", [])
+    monkeypatch.delenv(registry.INCLUDE_ENV, raising=False)
+    suite = suites.load()
+    extensions = Path(__file__).resolve().parents[1] / "extensions" / "decision_models"
+    try:
+        monkeypatch.setenv(registry.INCLUDE_ENV, str(extensions))
+        registry.refresh()
+        plugin = registry.decision_model(name)
+        sample = record()
+        data = registry.dataset(sample.dataset.name).meta
+        record(component=s.Component("decision", name, plugin.revision),
+               dataset=s.DatasetRef(sample.dataset.name, data.revision),
+               evaluation_version=registry.evaluation("B1").version()).write(tmp_path)
+        assert verification.verify_records(tmp_path, suite, name, None, records_only=True)[:2] == (1, 0)
+        monkeypatch.delenv(registry.INCLUDE_ENV)
+        registry.refresh()
+        _, failures, messages = verification.verify_records(tmp_path, suite, name, None, records_only=True)
+        assert failures == 1 and any("unregistered component" in m for m in messages)
+    finally:
+        registry.refresh()
+
+
 def test_strict_verification_requires_a_registered_type_and_measurement_evidence(tmp_path, capsys):
     sample = record(evaluation="A1")
     args = ["--root", str(tmp_path), "verify", "--suite", sample.suite]

@@ -16,7 +16,7 @@ from decisionlift.core.utils import paths, structure
 from decisionlift.core.utils.config import load_yaml
 from decisionlift.core.utils.locking import file_lock
 from decisionlift.core.utils.serialization import write_json
-from decisionlift.platform.vsc.maintenance import cv_lock_path, reject_links
+from decisionlift.platform.vsc.maintenance import cv_lock_path, project_consumer, reject_links
 
 GIB = 1024**3
 QUEUE_CHECK_UNAVAILABLE = 75
@@ -235,7 +235,7 @@ def require_runtime_idle(runtime):
                 "SLURM_CLUSTER_NAME"
             ):
                 continue
-            if not name.startswith(("decisionlift-", "jevpfn-")) and not {"DecisionLift", "JEVPFN"}.intersection(Path(directory).parts):
+            if not project_consumer(name, directory):
                 continue
             detail = _scheduler_read(["scontrol", "--clusters=" + cluster, "show", "job", job, "-o"])
             try:

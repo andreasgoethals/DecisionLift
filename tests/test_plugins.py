@@ -115,6 +115,9 @@ class Counter:
     def __call__(self, payload):
         return len(payload["state"]["text"]["t"])
 
+    def count_many(self, payloads):
+        return [self(x) for x in payloads]
+
 
 class Toy(DecisionPlugin):
     def counter(self):
@@ -136,12 +139,14 @@ class Toy(DecisionPlugin):
 
 
 MODEL = Toy(name="toy", model="toy/model", revision="0" * 40, provider="Fixture", order=99,
-            resources=Resources(max_batch=2))
+            resources=Resources(max_batch=2), checkpoint_settings={"context_tokens": 100})
 '''
 
 
 @pytest.fixture
 def toy_model(tmp_path, monkeypatch):
+    import sys
+
     import decisionlift.models.decision as package
 
     folder = tmp_path / "plugins"
@@ -149,8 +154,33 @@ def toy_model(tmp_path, monkeypatch):
     (folder / "toy.py").write_text(textwrap.dedent(TOY), encoding="utf-8")
     monkeypatch.setattr(package, "__path__", [*package.__path__, str(folder)])
     registry.refresh()
-    yield registry.decision_model("toy")
-    registry.refresh()
+    try:
+        yield registry.decision_model("toy")
+    finally:
+        sys.modules.pop(f"{package.__name__}.toy", None)
+        registry.refresh()
+
+
+@pytest.mark.parametrize("attr, value, message", [
+    ("count_many", None, "count_many"), ("identity", {}, "counter_id"),
+    ("limit", 0, "context_tokens"), ("limit", 100.0, "context_tokens"),
+])
+def test_bad_token_counter_is_rejected_when_opened(toy_model, attr, value, message, monkeypatch):
+    counter = toy_model.counter()
+    setattr(counter, attr, value)
+    monkeypatch.setattr(type(toy_model), "counter", lambda self: counter)
+    with pytest.raises(ValueError, match=message):
+        catalog.ExactCounter("toy")
+
+
+def test_a2_uses_the_registered_model_without_a_counter_provider(toy_model, monkeypatch):
+    from decisionlift.evaluations.A.robustness import model_input
+
+    counter = catalog.ExactCounter("toy")
+    with pytest.raises(ValueError, match="native-input interface"):
+        model_input(counter, {})
+    monkeypatch.setattr(type(toy_model), "native_input", lambda self, c, p: p["digest"])
+    assert model_input(counter, {"digest": "hook"}, provider="toy") == "hook"
 
 
 def test_a_toy_model_in_a_new_file_is_discovered_and_dispatched(toy_model):

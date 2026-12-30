@@ -234,6 +234,23 @@ def test_mirror_union_can_preserve_both_stores_without_extra_backups(tmp_path):
     assert not (tmp_path / "merge_backups").exists()
 
 
+def test_response_only_delta_never_indexes_the_destination_ledger(tmp_path, monkeypatch):
+    from decisionlift.features.stores import merge
+
+    local = cache(tmp_path / "local.sqlite3")
+    delta = cache(tmp_path / "incoming.sqlite3", request("intern"))
+    for store in (local, delta):
+        with store._connect() as db:
+            db.execute(merge.LEDGER_SQL)
+    with local._connect() as db:
+        db.execute("INSERT INTO imported_extraction_records VALUES (?, ?, ?, ?)",
+                   ("a" * 64, "extraction_jobs", "job", '{"status":"completed"}'))
+    monkeypatch.setattr(merge, "_prepare_ledger_index", lambda _: pytest.fail("unnecessary index"))
+    counts = merge_cache(delta.path, local.path, deduplicate_ledger=True, backup_destination=False,
+                         validate_destination=False, commit_unchanged=False)
+    assert counts["responses_added"] == 1 and counts["ledger_records_added"] == 0
+
+
 def test_mirror_ledger_reuses_unchanged_versions_across_snapshots_and_feedback(tmp_path):
     local = cache(tmp_path / "local.sqlite3")
     remote = cache(tmp_path / "remote.sqlite3", request("intern"))
@@ -434,6 +451,18 @@ def test_compact_round_trip_preserves_ids_and_supports_frozen_sql(tmp_path):
     with store._connect() as db:
         assert db.execute("SELECT rowid,* FROM responses WHERE rowid=31").fetchall() == before
     assert validate_cache(store.path) == "fixture"
+
+
+def test_compact_preserves_noncontiguous_rowids_with_composite_integer_keys(tmp_path):
+    from decisionlift.features.stores import compact
+
+    store = cache(tmp_path / "fixture.sqlite3")
+    with store._connect() as db:
+        db.execute("CREATE TABLE extraction_recoveries (id INTEGER, name TEXT, PRIMARY KEY (id, name))")
+        db.execute("INSERT INTO extraction_recoveries(rowid, id, name) VALUES (19,3,'retry')")
+    compact.convert(store.path, apply=True)
+    with sqlite3.connect(store.path) as db:
+        assert db.execute("SELECT rowid, * FROM extraction_recoveries").fetchall() == [(19, 3, "retry")]
 
 
 def test_compact_failure_does_not_replace_cache(tmp_path, monkeypatch):

@@ -16,6 +16,35 @@ SAMPLE = "\n".join([
 ])
 
 
+def test_short_array_aliases_follow_the_signed_manifest_phase():
+    line = SAMPLE.splitlines()[0].split("sbatch")[0].replace("decisionlift-features", "DL-s30gp-ca-B5")
+    source = f"/frozen/DecisionLift/output/manifests/execution_sources/{'a' * 40}"
+    manifest = f"/data/DecisionLift/output/B/B0/manifests/arrays/{'b' * 64}.json"
+    command = (f"sbatch {source}/scripts/slurm/benchmark_array.slurm {manifest} "
+               f"{'b' * 64} DecisionLift /work B0")
+    assert parse_sacct(line + command)[0]["stage"] == "qualification"
+    cpu = command.replace("B0", "B5").replace(" DecisionLift /work", " linear /work")
+    assert parse_sacct(line + cpu)[0]["stage"] == "benchmark"
+    for bad in (command.replace("/B0/", "/B5/"), command.replace("b" * 64, "d" * 64, 1),
+                command.replace("a" * 40, "truncated"), command.replace("/data/", "/data/../"),
+                command.replace("/frozen/DecisionLift", "/frozen/another"), command + " other"):
+        assert not parse_sacct(line + bad)
+    assert not parse_sacct((line + command).replace("DL-s30gp-ca-B5", "other"))
+
+
+def test_pinned_study_tasks_distinguish_replay_and_preflight():
+    line = SAMPLE.splitlines()[0].split("sbatch")[0].replace("decisionlift-features", "DL-p30-sd2pilot")
+    root = "/data/DecisionLift"
+    package = root + "/qualification/task-" + "c" * 12
+    cpu = f"sbatch {package}/run.sh {root} {package} preflight {'c' * 64} {'d' * 40}"
+    gpu = f"sbatch {package}/run.sh {'a' * 64} {root} {package} run {'c' * 64} table"
+    assert parse_sacct(line + cpu)[0]["stage"] == "qualification"
+    assert parse_sacct(line + gpu)[0]["stage"] == "label_free_studies"
+    assert parse_sacct(line + cpu.replace("preflight", "geometry"))[0]["stage"] == "label_free_studies"
+    assert parse_sacct(line + gpu.replace("c" * 64, "b" * 64))[0]["stage"] == "infrastructure"
+    assert parse_sacct(line + gpu.replace(" run ", " other "))[0]["stage"] == "infrastructure"
+
+
 def test_short_fixture_name_requires_a_matching_frozen_study_submission():
     line = ("9|dl-b0-ag_mm|COMPLETED|900|cpu=8,gres/gpu=1|gpu_b200|a|b|mindwell|sbatch "
             f"/data/DecisionLift/output/manifests/execution_sources/{'b' * 40}"

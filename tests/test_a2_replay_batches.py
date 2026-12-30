@@ -42,7 +42,7 @@ def test_full_archive_audit_measures_drift_without_publishing_a2(preparation, tm
     monkeypatch.setattr(robustness.paths, "manifests_dir", lambda phase: tmp_path / phase / "manifests")
     monkeypatch.setattr(robustness.paths, "results_dir", lambda *p, phase: tmp_path.joinpath(phase, "results", *p))
     monkeypatch.setattr(robustness.paths, "on_cluster", lambda: True)
-    monkeypatch.setattr(robustness, "model_input", lambda _, payload: digest(payload))
+    monkeypatch.setattr(robustness, "model_input", lambda _, payload, *, provider: digest(payload))
     plan = robustness.sample(bank, ds, robustness.load_yaml("A2")["requests_per_dataset"])[2]
     archive = SimpleNamespace(compare=lambda *args: .03, fingerprint="archived", changes=[])
     monkeypatch.setattr(robustness.replay_evidence, "Archive", lambda *args: archive)
@@ -99,7 +99,7 @@ def test_presenter_replay_separates_the_stores_and_preserves_the_original(prepar
                     settings_sha256=digest(settings), usage={"input_tokens": 10},
                     answers={QUESTION_ID: {"type": "noul", "noul": .7}})
 
-    monkeypatch.setattr(robustness, "model_input", lambda _, p: witness(p, True))
+    monkeypatch.setattr(robustness, "model_input", lambda _, p, *, provider: witness(p, True))
 
     class Presenter:
         model = "fixture"
@@ -382,6 +382,10 @@ def test_real_replay_entry_point_binds_batch_to_archive_and_resume(preparation, 
     monkeypatch.setattr(replay_batches, "timing_journals", lambda _: [timings])
 
     class Counter:
+        # The production path selects Cloudflare's renderer from the model name.
+        renderer = {"encode_record": lambda tokenizer, body, max_length: SimpleNamespace(
+            input_ids=list(json.dumps(body, ensure_ascii=False).encode()))}
+
         def render_parts(self, payload):
             return [(json.dumps(payload, ensure_ascii=False), False)]
         def tokenizer(self, text, **kwargs):
@@ -466,7 +470,7 @@ def test_recovered_context_requires_verified_companion_and_frozen_producer(prepa
     monkeypatch.setattr(replay_batches, "load_yaml", lambda _: {"native_batch_recovery": {"glide": {ds: spec}}})
     monkeypatch.setattr(replay_batches.paths, "manifests_dir", lambda _: tmp_path)
     monkeypatch.setattr(replay_batches, "timing_journals", lambda _: [])
-    monkeypatch.setattr(robustness, "model_input", lambda _, p: digest(p))
+    monkeypatch.setattr(robustness, "model_input", lambda _, p, *, provider: digest(p))
     monkeypatch.setattr(robustness, "readout", lambda q, resp, variant: resp["vector"])
     live = deepcopy(archived)
     model = SimpleNamespace(provider="glide", settings=settings, counter=lambda p: 12,

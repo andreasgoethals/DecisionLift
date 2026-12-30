@@ -15,6 +15,7 @@ class HostedTrials:
 
     def __init__(self, campaign, item, pilot, worker, *, meaning=False):
         self.settings = campaign.settings
+        self.model = campaign.model
         self.item, self.pilot, self.worker = item, pilot, worker
         self.design = None
         self._prepared = None
@@ -71,6 +72,17 @@ class HostedTrials:
                     or sum(counts.values()) != len(fresh)):
                 raise RuntimeError(f"Replay interrupted. Check the paid ledger before resuming: {counts}")
         self._prepared = known
+
+    def reviewed_trial(self, request, variant, raw):
+        """Decode against the paid variant key and retain the original response fingerprint."""
+        tagged = self._tag(request, variant)
+        tokens = self.worker.saved_input_tokens(tagged, raw)
+        if type(tokens) is not int or tokens < 1:
+            raise ValueError("Confirm the input count of the saved A2 reply before measuring it")
+        decoded = self.model.decode_response(tagged, raw)
+        return tagged, dict(model=decoded.get("reported_model") or raw.get("model"),
+                            version=decoded["version"] if decoded.get("release_observed") else raw.get("version"),
+                            usage={"input_tokens": tokens})
 
     def evaluate_trial(self, request, variant):
         tagged = self._tag(request, variant)

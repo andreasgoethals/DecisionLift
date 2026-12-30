@@ -220,6 +220,25 @@ def test_queued_consumers_are_protected_and_other_runtime_does_not_block(
         cap.require_runtime_idle("intern")
 
 
+@pytest.mark.parametrize("entry", ["DL-x30bh-B5|/tmp", "dl-qa|/home/user", "DecisionLift-test|/tmp",
+                                   "custom|/scratch/5. DecisionLift/work"])
+def test_both_maintenance_guards_recognise_queued_consumers(monkeypatch, tmp_path, entry):
+    from decisionlift.platform.vsc import maintenance
+
+    def listing(argv, **kwargs):
+        if argv[0] == "scontrol":
+            return "Command=/tmp/worker.sh"
+        return f"12345|{entry}\n" if "--clusters=mindwell" in argv else ""
+
+    monkeypatch.setattr(paths, "on_cluster", lambda: True)
+    monkeypatch.setattr(cap.subprocess, "check_output", listing)
+    with pytest.raises(cap.ScratchConsumerActive, match="12345"):
+        cap.require_runtime_idle("intern")
+    with pytest.raises(RuntimeError, match="mindwell:12345"):
+        maintenance._check_queues(tmp_path, False, timeout=1)
+    assert not maintenance.project_consumer("other-project", "/data/dl-backups")
+
+
 @pytest.mark.parametrize("failing_command", ["squeue", "scontrol"])
 def test_release_defers_when_slurm_cannot_verify_idle(roots, monkeypatch, failing_command):
     from decisionlift.platform.vsc import scheduling

@@ -728,9 +728,15 @@ def native_scores(head: pd.DataFrame, *, roster) -> pd.DataFrame:
         return pd.DataFrame()
     group_b.validate_fold_identities(head)
     fold = pd.concat([head, median_fold_scores(head, roster=roster, modes=("both",))], ignore_index=True)
+    labels = ["baseline", "decision/both/median"]
+    predictors = _paper_predictors()
     keep = fold[fold.representation.str.startswith("native/")
-                | fold.representation.isin(["baseline", "decision/both/median"])]
-    return with_family(_complete_headline_means(keep))
+                | (fold.representation.isin(labels) & fold.model_id.isin(predictors))]
+    scores = _complete_headline_means(keep)
+    reference = scores.representation.isin(labels)
+    counts = scores[reference].groupby("dataset_id").size()
+    paired = counts[counts.eq(len(labels) * len(predictors))].index
+    return with_family(scores[~reference | scores.dataset_id.isin(paired)])
 
 
 # --------------------------------------------------------------------- B synthesis
@@ -858,15 +864,27 @@ def headline_arms(present) -> list[str]:
 
 
 def dataset_arm_matrix(gains: pd.DataFrame, arms, *, outcome="headroom_share") -> pd.DataFrame:
-    """Median over predictors with a defined outcome. Native systems contribute one score."""
-    data = gains[gains.representation.isin(arms)]
+    """Use complete predictor panels. A perfect baseline leaves no gap to close."""
+    predictors = _paper_predictors()
+    native = gains.representation.str.startswith("native/")
+    data = gains[gains.representation.isin(arms) & (native | gains.model_id.isin(predictors))].copy()
     if data.empty:
         return pd.DataFrame()
-    table = _spread(data, ["dataset_id", "representation"], outcome)
-    valid = data[np.isfinite(data[outcome])]
-    counts = valid.groupby(["dataset_id", "representation"], as_index=False).model_id.nunique()
-    table = table.drop(columns="predictors").merge(counts, on=["dataset_id", "representation"], how="left")
-    return table.rename(columns={"model_id": "predictors"}).fillna({"predictors": 0}).astype({"predictors": int})
+    keys = ["dataset_id", "representation"]
+    if data.duplicated([*keys, "model_id"]).any():
+        raise ValueError("A heatmap cell contains repeated predictors")
+    eligible = np.isfinite(data[outcome])
+    ceiling = ((data.baseline == 1) & np.isfinite(data.baseline) & np.isfinite(data.raw_gain)
+               if outcome == "headroom_share" else False)
+    data["at_ceiling"] = ~eligible & ceiling
+    data[outcome] = data[outcome].where(eligible)
+    table = _spread(data, keys, outcome).drop(columns="predictors")
+    counts = data.groupby(keys, as_index=False).agg(predictors=(outcome, "count"), at_ceiling=("at_ceiling", "sum"))
+    table = table.merge(counts, on=keys, validate="1:1")
+    expected = np.where(table.representation.str.startswith("native/"), 1, len(predictors))
+    table["missing"] = expected - table.predictors - table.at_ceiling
+    table.loc[table.missing.ne(0), ["value", "low", "high"]] = np.nan
+    return table
 
 
 def wtl_over_predictors(gains: pd.DataFrame, arms, *, tie=group_b.TIE_TOLERANCE) -> pd.DataFrame:

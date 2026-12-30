@@ -94,7 +94,7 @@ function ranking(){
     "Choose a row with both measurements. Ranks use unrounded scores. The vertical tick marks zero when it falls within the interval scale.",board);
   if(hasGain&&!tuned){
     if(D.minimum_gap===0)html("p","B1 retains every positive gap after a revision to the rule. A small gap can amplify a small raw gain.",board,"fine");
-    tailMessage(board,D.paired_gains);
+    tailMessage(board,D.paired_gains.filter(r=>preds.includes(r.predictor)),ranked);
   }
   const links=node(board,"links");
   button(links,"Inspect "+label(active)+" →",()=>openProfile(active),"link");

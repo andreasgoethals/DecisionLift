@@ -159,7 +159,7 @@ Decision and label-trained row benefits. Each point compares the reductions in l
 
 **01_b4_native_references** — `b4_native_references`
 
-Native-text systems. The first two columns show the median score across tabular predictors before and after adding both decision views. Each predictor uses the median over decision models. Other columns give whole-system scores on the same test folds. Numbers are absolute scores. Colour shows the difference between each native system and the second column on the same dataset. Green favours the native system, brown favours decision features. Differences beyond ±0.10 saturate the scale. AUC is macro one-vs-rest for multiclass tasks. A comparison between systems changes both the predictor and text processing.
+Native-text systems. The first two columns show the median score across tabular predictors before and after adding both decision views. Both columns require the same full predictor panel. Each predictor uses the median over decision models. Other columns give whole-system scores on the same test folds. Numbers are absolute scores. Colour shows the difference between each native system and the second column on the same dataset. Missing comparisons have no shading. Green favours the native system and brown favours decision features. Differences beyond ±0.10 saturate the scale. AUC is macro one-vs-rest for multiclass tasks. A comparison between systems changes both the predictor and text processing.
 
 ## B/B5
 
@@ -211,7 +211,7 @@ When decision features help: text columns. Each mark compares separate answers f
 
 **05_b6_row_cohorts** — `b6_row_cohorts`
 
-When decision features help: rows. Each dot shows the reduction in held-out loss after adding both decision views. Positive values indicate improvement. Dots average eligible datasets and predictors and lines show the predictor range. Groups use text length or classification uncertainty available before extraction. Counts in parentheses give contributing datasets. Group composition can differ. The high versus low count compares the two outer bands only when both are observed for the same dataset and predictor. Regression error is scaled by the training target variance.
+When decision features help: rows. Each dot shows the reduction in held-out loss after adding both decision views. Positive values indicate improvement. Dots average eligible datasets and predictors and lines show the predictor range. Groups use text length or classification uncertainty available before extraction. Bands 1–4 use training length quartiles or fixed uncertainty thresholds. Ties go to the upper band and can leave bands empty. Counts in parentheses give contributing datasets. The fraction counts dataset–predictor pairs with a larger loss reduction in band 4 than in band 1, among pairs with both bands present. Regression error is scaled by the training target variance.
 
 **06_b6_transfer** — `b6_transfer`
 
@@ -233,7 +233,7 @@ Adding decisions to tabular predictors. Each column keeps the tabular predictor 
 
 **02_b_dataset_arm_heatmap** — `b_dataset_arm_heatmap`
 
-Input choice by dataset. Each cell gives the median share of the gap to a perfect score closed across eligible tabular predictors. Teal shows gains and brown shows losses. Decision inputs use the median over the full model cohort within each predictor. An asterisk marks reduced coverage and a cross marks missing data. Compare cells within the same row to hold the dataset fixed.
+Input choice by dataset. Each cell gives the median share of the gap to a perfect score closed across eligible tabular predictors. Teal shows gains and brown shows losses. Decision inputs use the median over the full model cohort within each predictor. A star marks a perfect baseline excluded from that cell. A cross means a missing fit or no positive gap. Compare cells within a row.
 
 **03_b_quality_vs_compute_fits** — `b_quality_vs_compute_fits`
 
@@ -275,7 +275,7 @@ Of 90 official text columns across 20 datasets, the 12 with the largest 99th per
 
 **01_extraction_compute** — `extraction_compute`
 
-Recorded extraction cost for the decision models (blue, ordered by pooled cost) and frozen encoders (grey). (a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides total recorded inference time by the pooled input count. Open circles divide successful job time, including setup and publication, by the audited workload in thousands of inputs. (b) Total recorded inference GPU-hours, labelled with successful timed input executions as a percentage of the audited number of distinct inputs. (c) Feature views (per-column and joint, per dataset) with a complete published feature block (green, count at right) or with recorded requests but no complete block (amber). Encoder vectors have a separate store. 375 verified native run journals supply these measurements, including 11 without a final summary. Repeated successful executions count each time they consumed compute. The decision-model workload is 1,698,127 distinct requests per model. The encoder workload is 1,181,154 distinct texts per encoder. Hosted model charges are recorded separately in USD.
+Recorded extraction cost for the decision models (blue, ordered by pooled cost) and frozen encoders (grey). (a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides total recorded inference time by the pooled input count. Open circles divide all reviewed job time, including interrupted attempts by the audited workload in thousands of inputs. (b) Total recorded inference GPU-hours, labelled with successful timed input executions as a percentage of the audited number of distinct inputs. (c) Feature views (per-column and joint, per dataset) with a complete published feature block (green, count at right) or with recorded requests but no complete block (amber). Encoder vectors have a separate store. 375 verified native run journals supply these measurements, including 11 without a final summary. Repeated successful executions count each time they consumed compute. The decision-model workload is 1,698,127 distinct requests per model. The encoder workload is 1,181,154 distinct texts per encoder. Hosted model charges are recorded separately in USD.
 
 **02_predictor_input_widths** — `predictor_input_widths`
 
@@ -289,7 +289,7 @@ Terminal Slurm job attempts per pipeline stage from the compute ledger, ordered 
 
 **02_fit_runtime** — `fit_runtime`
 
-Mean outer-fold fit wall time against the number of predictor input columns for every complete exported arm (11904 arms), one panel per predictor; colour is the arm family. Times below 0.01 s are drawn at 0.01 s. Extraction and PCA preparation are recorded separately and are not part of the fit time.
+Mean fit time for observed outer folds against predictor input width (11904 arms) for the study predictors. Colour identifies the input family. Times below 0.01 s are drawn at 0.01 s. Extraction and PCA preparation are recorded separately and are not part of the fit time.
 
 **03_compute_and_spending** — `compute_and_spending`
 

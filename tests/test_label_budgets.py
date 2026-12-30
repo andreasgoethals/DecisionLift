@@ -7,6 +7,16 @@ import pytest
 from study import label_budgets as lb
 
 
+def test_classification_tail_keeps_the_denominator_and_does_not_change_auc():
+    fits = pd.DataFrame(dict(model_id="linear", dataset_id="one", feature_set="both", training_size=32,
+                             metric=["log_loss"] * 4 + ["roc_auc"], value=[30., .5, 5., np.nan, .8]))
+    original = fits.copy()
+    row, = lb.classification_tail(fits).to_dict("records")
+    assert row["fits"] == 3 and row["flagged"] == 1 and row["median_loss"] == 5.
+    assert row["maximum_loss"] == 30.
+    pd.testing.assert_frame_equal(original, fits)
+
+
 def test_regression_flag_counts_all_measured_fits_and_never_mutates_scores():
     folds = pd.DataFrame(dict(model_id="linear", dataset_id="one", feature_set="both", training_size=64,
                               metric=["r2"] * 5 + ["other"], value=[-11246., -99., .2, .4, np.nan, -200.]))
@@ -77,3 +87,10 @@ def test_matched_advantage_uses_direct_pairs_equal_predictor_weights_and_all_dra
     assert lb.matched_advantage(rows.iloc[1:], predictors=("linear", "tree"), cfg=cfg).empty
     assert lb.matched_advantage(rows, predictors=("linear", "tree", "unseen"), cfg=cfg).empty
     assert lb.matched_advantage(rows, predictors=("tree",), cfg=cfg).advantage.tolist() == pytest.approx([.08] * 4)
+    other = rows.assign(dataset_id="y", task_type="binary_classification")
+    mixed = pd.concat([rows, other], ignore_index=True)
+    full = lb.matched_advantage(mixed, predictors=("linear", "tree"), cfg=cfg)
+    check = lb.classification_sensitivity(mixed, full, predictors=("linear", "tree"), cfg=cfg)
+    assert len(check) == 4 and check.datasets.eq(1).all()
+    assert check.all_predictors.tolist() == pytest.approx([.05] * 4)
+    assert check.without_logistic.tolist() == pytest.approx([.08] * 4)

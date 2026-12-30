@@ -250,8 +250,10 @@ class DecisionModel:
         """Digest of the exact native model input (A2 tokenizer-input observability)."""
         from decisionlift.core.utils.serialization import digest
 
-        if hasattr(counter, "prepare"):
+        if callable(getattr(counter, "prepare", None)):
             return digest(counter.prepare(payload)["ids"])
+        if not (callable(getattr(counter, "render_parts", None)) and callable(getattr(counter, "tokenizer", None))):
+            raise ValueError("No native-input interface for A2. Implement native_input(counter, payload).")
         parts = counter.render_parts(payload)
         return digest([counter.tokenizer(s, add_special_tokens=special, truncation=False)["input_ids"]
                        for s, special in parts])
@@ -270,6 +272,39 @@ class DecisionModel:
         raise ValueError("Publisher has no verified ordered-field batch interface")
 
 
+def validate_predictor_settings(name, settings):
+    """Minimum settings consumed by the fold runner, without importing an estimator."""
+    packages = settings.get("packages") if isinstance(settings, dict) else None
+    if not isinstance(packages, dict) or not packages or not all(
+        isinstance(x, str) and x.strip() for pair in packages.items() for x in pair
+    ):
+        raise ValueError(f"{name} must declare pinned packages in runtime_settings for a benchmark fit")
+    if type(settings.get("threads")) is not int or settings["threads"] < 1:
+        raise ValueError(f"{name} must declare a positive runtime thread count")
+    if not isinstance(settings.get("device"), str) or not settings["device"].strip():
+        raise ValueError(f"{name} must declare a device in runtime_settings")
+
+
+def validate_embedding_settings(name, settings):
+    """External frozen encoders need their own long-text policy."""
+    required = {"max_tokens", "batch_size", "prefix", "pooling", "long_text", "normalization"}
+    if not isinstance(settings, dict) or not required <= settings.keys():
+        raise ValueError(f"{name} must declare its embedding and long-text settings: {sorted(required)}")
+    if any(type(settings[k]) is not int or settings[k] < 1 for k in ("batch_size", "max_tokens")):
+        raise ValueError(f"{name} needs a positive batch_size and max_tokens")
+
+
+class TokenCounter(Protocol):
+    """Pinned, offline tokenizer used by request audits and open-weight inference."""
+
+    limit: int  # Same context budget as checkpoint_settings["context_tokens"].
+    identity: dict  # Includes the immutable counter_id.
+
+    def __call__(self, payload: dict) -> int: ...
+
+    def count_many(self, payloads: list[dict]) -> Sequence[int]: ...
+
+
 class OpenWeightDecisionModel(DecisionModel):
     """A decision model whose pinned weights you host (GPU by default).
 
@@ -286,7 +321,11 @@ class OpenWeightDecisionModel(DecisionModel):
     hidden_states: Any = None
     checkpoint_settings: Any = MappingProxyType({})
 
-    def counter(self) -> Any:
+    # Files that must agree byte for byte with the independently staged tokenizer.
+    required_tokenizer_files = ("tokenizer.json", "tokenizer_config.json", "chat_template.jinja")
+    audit_runtime_assets = True
+
+    def counter(self) -> TokenCounter:
         """The exact offline token counter whose identity the token audits recorded."""
         raise NotImplementedError(f"{self.name} does not implement counter")
 
@@ -538,6 +577,8 @@ class EmbeddingRuntime(Protocol):
 class Embedder(Protocol):
     """A text embedder; zero-shot embedders' vectors are features or PCA inputs (B2).
 
+    A frozen encoder outside the study catalogue supplies the six settings in
+    `EmbedderPlugin` for pooling, batching, token limits and handling long text.
     A label-trained embedder (`training: label_trained`) also defines `fit(dataset, fold)`
     and is planned in B3 instead.
     """
@@ -610,6 +651,8 @@ class NativeTextSystem(Protocol):
 
 @runtime_checkable
 class Predictor(Protocol):
+    """A learner outside the study catalogue supplies pinned runtime_settings. See PredictorPlugin."""
+
     name: str  # model_id of prediction stores.
     revision: str  # Immutable recipe or checkpoint identity for published records.
     family: str  # main (structured inputs) | text (raw text end-to-end)

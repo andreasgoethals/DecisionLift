@@ -29,6 +29,7 @@ from decisionlift.features.extraction.spending import (
     running_commitment,
 )
 from decisionlift.features.questions.provider import (
+    ScoreRoundingConflict,
     api_preview,
     pinned_jev_model,
     response_features,
@@ -296,6 +297,7 @@ class DatasetExtractor:
         fast_admission=False,
         defer_missing=None,
         defer_refusal=None,
+        defer_score_conflict=None,
         timings=None,
         log=None,
     ):
@@ -310,6 +312,7 @@ class DatasetExtractor:
         self.validate_context = validate_context
         self.defer_missing = defer_missing
         self.defer_refusal = defer_refusal
+        self.defer_score_conflict = defer_score_conflict
         self.sleep = sleep
         self.account_stopped = Event()
         self.stop_details = None
@@ -478,14 +481,33 @@ class DatasetExtractor:
         """A provider cannot attach a billing exception to its own answer."""
         if "decisionlift_usage_review" not in response:
             return
+        return self._confirmed_tokens(request, response, reviewed=True)
+
+    def _confirmed_tokens(self, request, response, *, reviewed, fallback=None):
+        """Use one verified attempt's count. The ledger row includes earlier paid attempts."""
         from decisionlift.features.extraction.spending import verified_recoveries
 
         saved = canonical_json(response)
         with self.cache._connect() as db:
-            if not any(r["approval"].get("release_saved_answer") is True
-                       and r["after"]["request_key"] == request.cache_key
-                       and r["after"]["raw_response_json"] == saved for r in verified_recoveries(db)):
-                raise ValueError("Missing or inconsistent review of saved provider usage")
+            for record in verified_recoveries(db):
+                approval, after = record["approval"], record["after"]
+                if (approval["action"] == "reconcile_billing" and after["request_key"] == request.cache_key
+                        and after["raw_response_json"] == saved and after["status"] == "received"
+                        and (not reviewed or approval.get("release_saved_answer") is True)):
+                    return approval.get("input_tokens")
+        if reviewed:
+            raise ValueError("Missing or inconsistent review of saved provider usage")
+        return fallback
+
+    def saved_input_tokens(self, request, response, *, fallback=None):
+        """Recover a stored response's metering without rewriting the native reply or calling a model."""
+        if "decisionlift_usage_review" in response:
+            return self._verify_saved_review(request, response)
+        usage = response.get("usage")
+        tokens = usage.get("input_tokens") if isinstance(usage, dict) else None
+        if type(tokens) is int and tokens >= 0:
+            return tokens
+        return self._confirmed_tokens(request, response, reviewed=False, fallback=fallback)
 
     def evaluate(self, request, *, dispatch_stop=None):
         def stop_reason():
@@ -532,11 +554,8 @@ class DatasetExtractor:
             # A crash after recording usage/raw response must not require another paid call.
             # Revalidate a paid response after a decoder fix; never dispatch it again.
             response = json.loads(saved[1])
-            self._verify_saved_review(request, response)
-            usage = response.get("usage")
-            tokens = usage.get("input_tokens") if isinstance(usage, dict) else None
-            # A reviewed billing reconciliation may supply the count outside the raw reply.
-            self._check_billing_bound(request, tokens if type(tokens) is int and tokens >= 0 else saved[4])
+            tokens = self.saved_input_tokens(request, response, fallback=saved[4])
+            self._check_billing_bound(request, tokens)
             self._observe_model("saved_reply", response)
             if needs_catalog and not catalog_matches(settings, json.loads(saved[3]) if saved[3] else None):
                 return self._update(request, "release_unverified")
@@ -544,7 +563,8 @@ class DatasetExtractor:
                 response_features(request, response)
             except Exception as exc:
                 self.account_stopped.set()
-                return self._update(request, "invalid_response", error=type(exc).__name__)
+                error = "ValueError" if isinstance(exc, ScoreRoundingConflict) else type(exc).__name__
+                return self._update(request, "invalid_response", error=error)
             # Storage failures (locked/full store, identity conflict) are not model
             # failures: they propagate; the paid raw response stays saved for recovery.
             self.cache.put(request, response, kind="verified_response")
@@ -552,6 +572,8 @@ class DatasetExtractor:
             self.timings.record("recovered_response", dataset_id=self.cache.dataset_id,
                                 item_keys=[request.cache_key])
             return "recovered_response"
+        if self.client is None:
+            raise ValueError("Offline recovery needs a previously received reply")
         api_preview(request)
         self.validate_context(request)  # Fails BEFORE reserving money or calling a client.
         for attempt in range(self.limits.max_attempts):
@@ -674,8 +696,12 @@ class DatasetExtractor:
                     raise ValueError("A provider cannot return a local review")
                 response_features(request, response)
             except Exception as exc:
-                # A reviewed paid refusal stays invalid. Only the unaffected inputs can proceed.
-                self._update(request, "invalid_response", error=type(exc).__name__)
+                # Preserve the ledger's validation error category, including on old readers.
+                conflict = isinstance(exc, ScoreRoundingConflict)
+                self._update(request, "invalid_response", error="ValueError" if conflict else type(exc).__name__)
+                if (conflict and self.defer_score_conflict is not None
+                        and self.defer_score_conflict(request.cache_key, response)):
+                    return "score_held"
                 if (type(exc) is ValueError and self.defer_refusal is not None
                         and self.defer_refusal(request.cache_key, response)):
                     return "refusal_held"

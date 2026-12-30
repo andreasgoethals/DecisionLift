@@ -72,6 +72,12 @@ def test_concurrent_publication_resume_and_fail_closed_scoring(tmp_path, packed)
     row, = score()
     problems = scoring.recompute(row, root, labels=lambda _: labels, test_folds=lambda _: partitions)
     assert not problems
+    # Fold checks use the selected store even if the score's own copy of the digest is wrong.
+    hashes = dict(row.provenance.artifact_checksums)
+    hashes[next(iter(hashes))] = "e" * 64
+    bad_provenance = replace(row, provenance=replace(row.provenance, artifact_checksums=hashes))
+    problems = scoring.recompute(bad_provenance, root, labels=lambda _: labels, test_folds=lambda _: partitions)
+    assert any("artifact checksum differs" in p for p in problems)
     with ThreadPoolExecutor(2) as pool:
         assert sorted(pool.map(lambda _: store.write_record(row, records)[1], range(2))) == ["unchanged", "written"]
     from decisionlift import cli

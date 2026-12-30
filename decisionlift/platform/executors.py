@@ -21,5 +21,7 @@ class LocalExecutor:
     def submit(self, command, *, resources=None, dependencies=None):
         if dependencies:
             raise ValueError("Local execution runs commands in order; it has no dependency graph")
-        subprocess.run(command, cwd=paths.REPO_ROOT, check=True)
+        from decisionlift.core.registry import child_environment
+
+        subprocess.run(command, cwd=paths.REPO_ROOT, check=True, env=child_environment())
         return f"local-{uuid.uuid4().hex}"

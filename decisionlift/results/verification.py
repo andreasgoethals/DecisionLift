@@ -80,6 +80,7 @@ def checksum_problems(record, cache: dict, *, required=False, evidence=None, che
     checkout (DATA or PROJECT on the cluster). Any key whose file is absent falls back to
     the content-addressed copy `evidence/<sha256>` when one is installed. A content-addressed
     key (`artifacts/evidence/sha256/<digest>`) must name the digest its record declares.
+    Only fold artifacts passed to the mandatory replay may be marked `checked_separately`.
     """
     from decisionlift.core.utils import paths
     from decisionlift.results import artifacts
@@ -88,6 +89,11 @@ def checksum_problems(record, cache: dict, *, required=False, evidence=None, che
     for name, expected in record.provenance.artifact_checksums.items():
         if isinstance(name, str) and name.startswith(artifacts.EVIDENCE + "/") and name.rsplit("/", 1)[1] != expected:
             problems.append(f"{name}: content address differs from the declared checksum {expected!r}")
+            continue
+        if name in checked_separately:
+            # Fold names are relative to the selected prediction store. The replay verifies
+            # both checksums against the bytes it scores, including compact indexed folds.
+            # Probing the checkout here adds two unrelated lookups per fold.
             continue
         try:
             root = paths.REPO_ROOT
@@ -107,7 +113,7 @@ def checksum_problems(record, cache: dict, *, required=False, evidence=None, che
             problems.append(str(exc))
             continue
         if not path.is_file():
-            if required and name not in checked_separately:
+            if required:
                 problems.append(f"{name}: referenced evidence is unavailable")
             continue
         if path not in cache:
@@ -198,6 +204,10 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
     references, export_count = {}, 0
     failures, messages, cache, checked, recomputed = 0, [], {}, 0, 0
     invalid = set()
+    missing_predictions = {}
+    if not records_only:
+        # Keep a dataset's components together so that labels and test partitions stay in cache.
+        files.sort(key=lambda p: (p.parent.parent.name, p.stem))
     for path in files:
         problems = []
         try:
@@ -282,6 +292,7 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
             else:
                 export_count += 1
         partition = getattr(spec, "test_folds", None)
+        unavailable = False
         if scoring.has_predictions(record) or (suite is not None and partition and any(c.status == "ok" for c in record.configurations)):
             where = artifacts_root or store.installed_predictions(record.suite, root, record.evaluation)
             if where is None:
@@ -290,12 +301,24 @@ def verify_records(root: Path, suite, component: str | None, artifacts_root: Pat
                 except (KeyError, ValueError, FileNotFoundError):
                     problems.append("No prediction directory for this evaluation. Supply --artifacts.")
             if where is not None:
-                problems += scoring.recompute(record, where, labels=labels, test_folds=partition)
-                recomputed += 1
-        if problems:
+                folder = Path(where) / record.evaluation
+                if not folder.is_dir():
+                    # A portable release can omit the entire private fold tree. Fail every affected
+                    # record, without loading raw labels or repeating a missing file for every arm.
+                    unavailable = True
+                    missing_predictions[folder] = missing_predictions.get(folder, 0) + 1
+                else:
+                    found = scoring.recompute(record, where, labels=labels, test_folds=partition)
+                    problems += found
+                    if not found:
+                        recomputed += 1
+        if problems or unavailable:
             invalid.add(path)
             failures += 1
             messages += [f"FAIL {path}: {p}" for p in problems]
+    for folder, count in missing_predictions.items():
+        messages.append(f"FAIL {folder}: missing prediction directory ({count} affected). "
+                        "Supply --artifacts DIR or use --records-only to check the release without replay.")
     if suite is not None:
         base = store.suite_root(suite.name, root)
         present = {p.relative_to(base).as_posix() for p in files}

@@ -73,11 +73,15 @@ def predictor_runtime_settings(model: str, catalog: dict | None = None) -> dict:
         runtime = getattr(registry.predictor(model), "runtime_settings", None)
     else:
         runtime = declared["runtime"]
-    if not isinstance(runtime, dict) or not runtime.get("packages"):
-        raise ValueError(f"{model} must declare pinned runtime_settings for a benchmark fit")
-    if type(runtime.get("threads")) is not int or runtime["threads"] < 1:
-        raise ValueError(f"{model} must declare a positive runtime thread count")
-    return copy.deepcopy(runtime)
+    from decisionlift.core.interfaces import validate_predictor_settings
+
+    validate_predictor_settings(model, runtime)
+    settings = copy.deepcopy(runtime)
+    if declared is None:
+        # External predictors have no study recipe version to bump on a refit.
+        # This also identifies them on arms owned by a different component.
+        settings["predictor_revision"] = registry.component_revision(registry.predictor(model), required=True)
+    return settings
 
 
 def predictor_settings_identity(settings):

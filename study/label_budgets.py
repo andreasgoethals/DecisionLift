@@ -28,6 +28,17 @@ def regression_tail(folds):
     return groups.loc[groups.flagged.gt(0)], reg.loc[flagged]
 
 
+def classification_tail(folds):
+    """Describe large held-out log losses without dropping fits or changing the AUC estimand."""
+    scores = folds[folds.metric.eq("log_loss") & folds.value.notna()]
+    keys = ["model_id", "dataset_id", "feature_set", "training_size"]
+    groups = scores.assign(flagged=scores.value.gt(5)).groupby(keys, observed=True, as_index=False).agg(
+        fits=("value", "size"), flagged=("flagged", "sum"), median_loss=("value", "median"),
+        maximum_loss=("value", "max"),
+    )
+    return groups[groups.flagged.gt(0)]
+
+
 def _sustained(condition):
     """First index from which the comparison holds through the last tested size."""
     hits = np.flatnonzero(np.logical_and.accumulate(condition[::-1])[::-1])
@@ -128,6 +139,24 @@ def matched_advantage(per, *, predictors, cfg):
     by_task = pairs.groupby(level=["dataset_id", "task_type", "training_size"]).mean().reset_index()
     return with_family(by_task.melt(id_vars=["dataset_id", "task_type", "training_size"],
                                     var_name="control", value_name="advantage"))
+
+
+def classification_sensitivity(per, full, *, predictors, cfg):
+    """Repeat the same complete, paired AUC comparison without logistic regression."""
+    others = tuple(model for model in predictors if model != "linear")
+    if len(others) == len(predictors) or not others or full.empty:
+        return pd.DataFrame()
+    reduced = matched_advantage(per, predictors=others, cfg=cfg)
+    if reduced.empty:
+        return pd.DataFrame()
+    keys = ["dataset_id", "task_family", "training_size", "control"]
+    paired = full.merge(reduced, on=keys, suffixes=("", "_without_linear"), validate="1:1", how="outer")
+    if paired[["advantage", "advantage_without_linear"]].isna().any(axis=None):
+        raise ValueError("Both comparisons must cover the same cells")
+    return paired[paired.task_family.eq("classification")].groupby(
+        ["control", "training_size"], observed=True, as_index=False
+    ).agg(datasets=("dataset_id", "nunique"), all_predictors=("advantage", "mean"),
+          without_logistic=("advantage_without_linear", "mean"))
 
 
 def budget_summary(data):

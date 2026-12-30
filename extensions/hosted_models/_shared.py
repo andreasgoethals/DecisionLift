@@ -50,6 +50,9 @@ class Route:
     validate_usage: Callable[[object], None] | None = None
     observed_rounding: tuple[int, str] | None = None
 
+    def validate_reviewed_route(self, raw):
+        """Check any routing conditions independent of a reconciled price."""
+
     def body(self, request, model=None):
         body = _wire.body(self.protocol, model or self.deployment_path or self.model, json.loads(request.payload_json))
         if self.disable_storage:
@@ -159,8 +162,8 @@ class Pinned(HostedDecisionModel):
         self._check(json.loads(request.settings_json))
         return self.spec.body(request, self.deployment)
 
-    def _envelope(self, reply):
-        if self.spec.validate_usage is not None and isinstance(reply, dict):
+    def _envelope(self, reply, *, check_usage=True):
+        if check_usage and self.spec.validate_usage is not None and isinstance(reply, dict):
             self.spec.validate_usage(reply.get("usage"))
         if self.spec.protocol == "heygen":
             if (not isinstance(reply, dict) or set(reply) != {"data"}
@@ -238,6 +241,7 @@ class Pinned(HostedDecisionModel):
     def _decode(self, request, reply):
         settings = json.loads(request.settings_json)
         self._check(settings)
+        reviewed = None
         try:
             if not isinstance(reply, dict) or "error" in reply:
                 raise ValueError("Missing or failed decision")
@@ -263,9 +267,10 @@ class Pinned(HostedDecisionModel):
                     # The extractor verified the billing record. Remove only the conflicting
                     # usage projections from the decoder's private copy. Identity, versions,
                     # errors and the full answer still go through their normal checks.
+                    self.spec.validate_reviewed_route(raw)
                     raw = self._without_usage(raw)
                 reply = raw
-            reply = self._envelope(reply)
+            reply = self._envelope(reply, check_usage=reviewed is None)
             if self.request_only:
                 # The reviewed schema has no identity field. Recheck a changed schema
                 # before accepting either an unexpected ID or a newly versioned reply.
@@ -301,7 +306,7 @@ class Receipt(dict):
             # A usage conflict cannot erase an independent, observable identity.
             # The original projection still blocks dispatch pending a billing review.
             try:
-                identity = model._envelope(model._without_usage(raw))
+                identity = model._envelope(model._without_usage(raw), check_usage=False)
             except (ValueError, TypeError):
                 identity = {}  # Contradictory identity or malformed metadata is not evidence.
         observed = identity.get("version")

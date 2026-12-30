@@ -999,8 +999,16 @@ def describe_small_sample_fits(folds):
     """Show failure frequency beside the typical fit, without filtering the analysis."""
     from decisionlift.reporting.notebook_display import display_table
     from decisionlift.reporting.notebook_report import record
-    from study.label_budgets import regression_tail
+    from study.label_budgets import classification_tail, regression_tail
 
+    flagged = classification_tail(folds)
+    if not flagged.empty:
+        denominator = (folds.metric.eq("log_loss") & folds.value.notna()).sum()
+        reading(f"**Classification stability.** In {flagged.flagged.sum():,} of {denominator:,} fits, "
+                "mean log loss exceeds 5. This flags very confident errors. With few labels, scaling a "
+                "nearly constant feature can amplify small differences. The flag is descriptive and "
+                "all scores remain in the comparison.")
+        record(flagged, "Large log losses with counts and denominators by predictor, dataset, input and budget")
     grouped, extreme = regression_tail(folds)
     if extreme.empty:
         return
@@ -1151,10 +1159,12 @@ def native_references(scores, *, name, what):
     ax.set_title("Held-out scores   ·   tabular predictors and native text systems", loc="left", fontsize=8.5, pad=9)
     yield fig, name, (
         f"{what}. The first two columns show the median score across tabular predictors before and "
-        "after adding both decision views. Each predictor uses the median over decision models. Other "
+        "after adding both decision views. Both columns require the same full predictor panel. "
+        "Each predictor uses the median over decision models. Other "
         "columns give whole-system scores on the same test folds. Numbers are absolute scores. "
         "Colour shows the difference between each native system and the second column on the same "
-        "dataset. Green favours the native system, brown favours decision features. Differences beyond "
+        "dataset. Missing comparisons have no shading. Green favours the native system and brown "
+        "favours decision features. Differences beyond "
         "±0.10 saturate the scale. AUC is macro one-vs-rest for "
         "multiclass tasks. A comparison between systems changes both the predictor and text processing.")
 

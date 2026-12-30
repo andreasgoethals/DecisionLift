@@ -109,7 +109,7 @@ class Batch:
             # inputs. An interrupted journal cannot qualify itself, even for a plausible neighbour.
             responses = client.evaluate_many(list(self.requests))
             for request, record, response in zip(self.requests, records, responses, strict=True):
-                trial = dict(native=model_input(client.counter, record["payload"]),
+                trial = dict(native=model_input(client.counter, record["payload"], provider=client.provider),
                              input_tokens=response["usage"]["input_tokens"],
                              probabilities=readout(request, response, "original"))
                 if archive.compare(record, trial) != 0:

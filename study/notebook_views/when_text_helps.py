@@ -273,7 +273,7 @@ def cohort_benefits(table, *, name, what, extremes=None):
         labels = []
         for row in data.itertuples():
             key = str(row.cohort).removeprefix("bin_").removesuffix(".0")
-            label = {"0": "Low", "1": "2", "2": "3", "3": "High"}.get(key, key)
+            label = {"0": "1", "1": "2", "2": "3", "3": "4"}.get(key, key)
             labels.append(f"{label}\n({int(row.datasets)})")
         ax.set_xticks(x, labels)
         ax.set_xlim(-.5, len(data) - .5)
@@ -283,16 +283,17 @@ def cohort_benefits(table, *, name, what, extremes=None):
         if extremes is not None and not extremes.empty:
             pairs = extremes.loc[extremes.task_family.eq(family) & extremes.axis.eq(axis), "high_minus_low"]
             if len(pairs):
-                ax.set_xlabel(f"High helps more in {pairs.gt(0).sum()} of {len(pairs)} pairs",
+                ax.set_xlabel(f"Band 4 > band 1 in {pairs.gt(0).sum()}/{len(pairs)} pairs",
                               fontsize=7.2, labelpad=5, fontweight="semibold")
         layout.light_grid(ax, axis="y")
     yield fig, name, (
         f"{what}. Each dot shows the reduction in held-out loss after adding both decision views. "
         "Positive values indicate improvement. Dots average eligible datasets and predictors and "
         "lines show the predictor range. Groups use text length or classification uncertainty "
-        "available before extraction. Counts in parentheses give contributing datasets. Group "
-        "composition can differ. The high versus low count compares the two outer bands only when "
-        "both are observed for the same dataset and predictor. Regression error is scaled by the "
+        "available before extraction. Bands 1–4 use training length quartiles or fixed uncertainty "
+        "thresholds. Ties go to the upper band and can leave bands empty. Counts in parentheses give "
+        "contributing datasets. The fraction counts dataset–predictor pairs with a larger loss reduction "
+        "in band 4 than in band 1, among pairs with both bands present. Regression error is scaled by the "
         "training target variance.")
 
 

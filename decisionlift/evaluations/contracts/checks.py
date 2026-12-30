@@ -108,6 +108,35 @@ def dataset_metadata(plugins=None) -> list[str]:
     return problems
 
 
+def execution_settings(kind, plugins):
+    """Check study-independent recipes before committing compute to a new component."""
+    if kind not in {"predictors", "native", "embedders"}:
+        return []
+    from decisionlift.core.utils.config import load_yaml
+    from decisionlift.core.utils.paths import StudyConfigurationMissing
+
+    encoder = kind == "embedders"
+    try:
+        catalogue = load_yaml("feature_creation/embedding_models" if encoder else "B1/models")["models"]
+    except StudyConfigurationMissing:
+        # The wheel deliberately omits the paper recipes. Its own components
+        # can still be inspected and released records verified without a study.
+        catalogue = {n for n in registry.discover(kind) if registry.origin(kind, n).startswith("built in (")}
+    problems = []
+    for plugin in plugins:
+        name = registry.plugin_name(plugin)
+        if name in catalogue:
+            continue
+        try:
+            if encoder:
+                interfaces.validate_embedding_settings(name, getattr(plugin, "settings", None))
+            else:
+                interfaces.validate_predictor_settings(name, getattr(plugin, "runtime_settings", None))
+        except ValueError as exc:
+            problems.append(f"{kind}: {exc}")
+    return problems
+
+
 def run(kinds=None, *, plugins: dict | None = None) -> list[str]:
     """Every static check over `kinds` (default: all registry kinds); empty when all pass.
 
@@ -122,6 +151,7 @@ def run(kinds=None, *, plugins: dict | None = None) -> list[str]:
             problems.append(f"{kind}: {exc}")
             continue
         problems += conformance(kind, found)
+        problems += execution_settings(kind, found)
         problems += unique_names(kind, found)
         problems += capability_declarations(kind, found)
         if kind == "datasets":

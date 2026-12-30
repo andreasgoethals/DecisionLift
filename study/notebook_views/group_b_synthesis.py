@@ -185,22 +185,26 @@ def dataset_arm_heatmap(matrix, arms, *, name, what):
     ax.set_xticks(range(len(rows)), [labels.get(a, short_label(a)) for a in rows],
                   rotation=40 if len(rows) > 6 else 0, ha="left" if len(rows) > 6 else "center", fontsize=7.2)
     ax.xaxis.tick_top()
-    grouped = matrix[matrix.representation.isin(rows) & ~matrix.representation.str.startswith("native/")]
-    counts = grouped.groupby("dataset_id").predictors.min()
-    limited = counts[counts.lt(len(PREDICTORS))].index
-    ax.set_yticks(range(len(ids)), [names[d] + (" *" if d in limited else "") for d in ids], fontsize=7.4)
+    reduced = np.zeros(table.shape, dtype=bool)
+    if "at_ceiling" in matrix:
+        reduced = matrix.pivot(index="dataset_id", columns="representation", values="at_ceiling")
+        reduced = reduced.reindex(index=ids, columns=rows).fillna(0).to_numpy() > 0
+        for (i, j), note in zip(np.ndindex(table.shape), ax.texts, strict=True):
+            if reduced[i, j]:
+                note.set_text(note.get_text() + "*")
+    ax.set_yticks(range(len(ids)), [names[d] for d in ids], fontsize=7.4)
     for position in range(1, len(tasks)):
         if tasks[position] != tasks[position - 1]:
             ax.axhline(position - .5, color="white", lw=1.8)
     ax.set_title("Gap closed by adding text   ·   median across eligible predictors", loc="left",
                  fontsize=8.5, pad=9)
-    if len(limited):
-        ax.set_xlabel("* Fewer predictors have a positive baseline gap", fontsize=7.2, labelpad=5)
+    if reduced.any():
+        ax.set_xlabel("* At least one predictor already scored 1", fontsize=7.2, labelpad=5)
     yield fig, name, (
         f"{what}. Each cell gives the median share of the gap to a perfect score closed across eligible "
         "tabular predictors. Teal shows gains and brown shows losses. Decision inputs use the median "
-        "over the full model cohort within each predictor. An asterisk marks reduced coverage and a "
-        "cross marks missing data. Compare cells within the same row to hold the dataset fixed.")
+        "over the full model cohort within each predictor. A star marks a perfect baseline excluded "
+        "from that cell. A cross means a missing fit or no positive gap. Compare cells within a row.")
 
 
 def win_tie_loss(counts, arms, *, name, what):

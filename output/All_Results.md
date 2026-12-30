@@ -31,13 +31,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -12873,44 +12873,64 @@ Answer preference per dataset and model (joint requests)
 ========================================================================================
 
 
-Model profile: size, readout, architecture and GPU-hours per 1,000 requests (missing = not recorded)
-         model                       display_name  parameters_billion    readout_type   architecture_family  successful_gpu_hours  distinct_requests  successful_datasets  audited_datasets                                                 request_audit_id  gpu_hours_per_1000_requests compute_status
-  KnowLine 31B                  KnowLine-31B-Gen1              31.000            None                  None               57.9994          1698127.0                 18.0              18.0 5fe97afda91762ba6a7617db156a439a66522c4421e689b26237c4e9cf0917c1                       0.0342       measured
-  Sieve 31B v3                       Sieve-31B-v3              31.000            None bidirectional_encoder               52.0453          1698127.0                 18.0              18.0 e8a040c6c9c3317f8e4ac2ae4d8b77a104396df26df6c48585f38d1f137cec3f                       0.0306       measured
-      D3-turbo                           d3-turbo              26.090            None bidirectional_encoder               48.7856          1698127.0                 18.0              18.0 0ebf38be28e054643993dd10ef8808e00236c8f720bc0bc22e1cf5b26eb3aa97                       0.0287       measured
-Perplexity 27B              pplx-decider-v1.1-27b              26.085  linear_readout bidirectional_encoder               32.0800          1698127.0                 18.0              18.0 7ba012fb09b3191e6866a88815bf6f1ba6e96c60bb3525a345b3778ab6a9fb5a                       0.0189       measured
-     GLiDE 27B                          GLiDE-27B                 NaN            None                 other               45.6186          1698127.0                 18.0              18.0 cf6cd17d6ef0f2268817cfbcf25feeb2850b358fcd1efdfd8c2f3e054920ea4d                       0.0269       measured
-       Kev 27B                            kev-27b              25.600    pointer_head  decoder_pointer_head               51.2597          1698127.0                 18.0              18.0 8e53d0ce092482081588e50506a3d5d13075cb369c461248c383f02d3bcd90b2                       0.0302       measured
-  Drex Max 27B                        drex-max-v1              27.000            None bidirectional_encoder               29.1289          1698127.0                 18.0              18.0 142be1d8c37216aa2e2b9c53a82dc885dc68ab005b81ce58dbd20f2a5faec6fa                       0.0172       measured
-   Mammoth 27B                          mammoth-1              27.000 lm_label_tokens bidirectional_encoder               68.2792          1698127.0                 18.0              18.0 a3d96a0c250932ca0e09d44887b232a996ff17fcbb8844098a52718f2f1cdbac                       0.0402       measured
-       SII 27B              SII-Decision-27B-Full                 NaN lm_label_tokens       decoder_lm_head               57.0175          1698127.0                 18.0              18.0 262966ac50fca3ce59f808153466997fb7c0b39197bbb431ccd9e0d54b8f4dba                       0.0336       measured
-     Nimble 9B                  Bespoke-Nimble-9B                 NaN lm_label_tokens       decoder_lm_head               44.4094          1698127.0                 18.0              18.0 244e0e94fcada8ec0d9e071033f7d47d9d8058579223502ce9801a55ff3c9f80                       0.0262       measured
-    Clef-flash                         clef-flash               9.410    pointer_head  decoder_pointer_head               25.2981          1698127.0                 18.0              18.0 d4aefbf84bcf0b8330ec51b217fa304eccd2fc5544e86c2d48634536dfa649aa                       0.0149       measured
-        H2O 4B                   h2o-lightning-4b               4.660 lm_label_tokens bidirectional_encoder               30.4436          1698127.0                 18.0              18.0 ca21f695e5c96ab01ce15023820ae0a725a0013374cf1654bfe5a9ef86821883                       0.0179       measured
-     Intern 4B                 Intern-Decision-4B                 NaN lm_label_tokens       decoder_lm_head               32.6511          1698127.0                 18.0              18.0 1ca57b4e0754286d553a78d6b93b1a3351eddecd48fbb1267f2c5d1cfa880ece                       0.0192       measured
-    Strands 2B strands-decider-2B-qwen3.5-v1-2610                 NaN    pointer_head  decoder_pointer_head               22.3133          1698127.0                 18.0              18.0 0c71f153834c5a90c536da238b3e3fc01f524a4451eae604827a5c5ed80481bd                       0.0131       measured
-  Liquid d1-3B                              d1-3B               3.120 lm_label_tokens       decoder_lm_head               11.8406          1698127.0                 18.0              18.0 e8d24fe8bcd5d4561df57abf3c49992a6ea1cea5091431a5c18ddd39399f352d                       0.0070       measured
-  Liquid d1-2B                              d1-2B                 NaN            None                  None               24.1342          1698127.0                 18.0              18.0 b1b8530aa3b2535781d9e505e2a882f414a0888266011b87356d8fe717e5336a                       0.0142       measured
+Reviewed allocations by model · successful and interrupted seconds
+   provider  distinct_requests hardware  successful_gpu_seconds  interrupted_gpu_seconds  gpu_hours_per_1000_requests                                          compute_status
+ cloudflare            1698127     b200                   91073                        0                     0.014898 reviewed extraction allocations including interruptions
+  decision3            1698127     b200                  175628                    45236                     0.036129 reviewed extraction allocations including interruptions
+   drex_max            1698127     b200                  104864                    58799                     0.026772 reviewed extraction allocations including interruptions
+      glide            1698127     b200                  164227                     9393                     0.028401 reviewed extraction allocations including interruptions
+        h2o            1698127     b200                  109597                        0                     0.017928 reviewed extraction allocations including interruptions
+     intern            1698127     b200                  117544                        0                     0.019228 reviewed extraction allocations including interruptions
+        kev            1698127     b200                  184535                    33182                     0.035614 reviewed extraction allocations including interruptions
+   knowline            1698127     b200                  208798                    50537                     0.042422 reviewed extraction allocations including interruptions
+     liquid            1698127     b200                   42626                     2631                     0.007403 reviewed extraction allocations including interruptions
+liquid_lfm3            1698127     b200                   86883                        0                     0.014212 reviewed extraction allocations including interruptions
+    mammoth            1698127     b200                  245805                    26264                     0.044505 reviewed extraction allocations including interruptions
+     nimble            1698127     b200                  159874                    27154                     0.030594 reviewed extraction allocations including interruptions
+ perplexity            1698127     b200                  115488                      324                     0.018944 reviewed extraction allocations including interruptions
+      sieve            1698127     b200                  187363                    58265                     0.040180 reviewed extraction allocations including interruptions
+        sii            1698127     b200                  205263                        0                     0.033577 reviewed extraction allocations including interruptions
+    strands            1698127     b200                   80328                     2695                     0.013581 reviewed extraction allocations including interruptions
+
+
+Model properties and allocated GPU-hours per 1,000 distinct requests
+         model  parameters_billion    readout_type   architecture_family  gpu_hours_per_1000_requests
+  KnowLine 31B              31.000            None                  None                       0.0424
+  Sieve 31B v3              31.000            None bidirectional_encoder                       0.0402
+      D3-turbo              26.090            None bidirectional_encoder                       0.0361
+Perplexity 27B              26.085  linear_readout bidirectional_encoder                       0.0189
+     GLiDE 27B                 NaN            None                 other                       0.0284
+       Kev 27B              25.600    pointer_head  decoder_pointer_head                       0.0356
+  Drex Max 27B              27.000            None bidirectional_encoder                       0.0268
+   Mammoth 27B              27.000 lm_label_tokens bidirectional_encoder                       0.0445
+       SII 27B                 NaN lm_label_tokens       decoder_lm_head                       0.0336
+     Nimble 9B                 NaN lm_label_tokens       decoder_lm_head                       0.0306
+    Clef-flash               9.410    pointer_head  decoder_pointer_head                       0.0149
+        H2O 4B               4.660 lm_label_tokens bidirectional_encoder                       0.0179
+     Intern 4B                 NaN lm_label_tokens       decoder_lm_head                       0.0192
+    Strands 2B                 NaN    pointer_head  decoder_pointer_head                       0.0136
+  Liquid d1-3B               3.120 lm_label_tokens       decoder_lm_head                       0.0074
+  Liquid d1-2B                 NaN            None                  None                       0.0142
 
 
 Model profile
-         model    provider                       display_name  parameters_billion    readout_type   architecture_family  successful_gpu_hours  distinct_requests  successful_datasets  audited_datasets                                                 request_audit_id  gpu_hours_per_1000_requests compute_status
-  KnowLine 31B    knowline                  KnowLine-31B-Gen1              31.000            None                  None             57.999444          1698127.0                 18.0              18.0 5fe97afda91762ba6a7617db156a439a66522c4421e689b26237c4e9cf0917c1                     0.034155       measured
-  Sieve 31B v3       sieve                       Sieve-31B-v3              31.000            None bidirectional_encoder             52.045278          1698127.0                 18.0              18.0 e8a040c6c9c3317f8e4ac2ae4d8b77a104396df26df6c48585f38d1f137cec3f                     0.030649       measured
-      D3-turbo   decision3                           d3-turbo              26.090            None bidirectional_encoder             48.785556          1698127.0                 18.0              18.0 0ebf38be28e054643993dd10ef8808e00236c8f720bc0bc22e1cf5b26eb3aa97                     0.028729       measured
-Perplexity 27B  perplexity              pplx-decider-v1.1-27b              26.085  linear_readout bidirectional_encoder             32.080000          1698127.0                 18.0              18.0 7ba012fb09b3191e6866a88815bf6f1ba6e96c60bb3525a345b3778ab6a9fb5a                     0.018891       measured
-     GLiDE 27B       glide                          GLiDE-27B                 NaN            None                 other             45.618611          1698127.0                 18.0              18.0 cf6cd17d6ef0f2268817cfbcf25feeb2850b358fcd1efdfd8c2f3e054920ea4d                     0.026864       measured
-       Kev 27B         kev                            kev-27b              25.600    pointer_head  decoder_pointer_head             51.259722          1698127.0                 18.0              18.0 8e53d0ce092482081588e50506a3d5d13075cb369c461248c383f02d3bcd90b2                     0.030186       measured
-  Drex Max 27B    drex_max                        drex-max-v1              27.000            None bidirectional_encoder             29.128889          1698127.0                 18.0              18.0 142be1d8c37216aa2e2b9c53a82dc885dc68ab005b81ce58dbd20f2a5faec6fa                     0.017154       measured
-   Mammoth 27B     mammoth                          mammoth-1              27.000 lm_label_tokens bidirectional_encoder             68.279167          1698127.0                 18.0              18.0 a3d96a0c250932ca0e09d44887b232a996ff17fcbb8844098a52718f2f1cdbac                     0.040209       measured
-       SII 27B         sii              SII-Decision-27B-Full                 NaN lm_label_tokens       decoder_lm_head             57.017500          1698127.0                 18.0              18.0 262966ac50fca3ce59f808153466997fb7c0b39197bbb431ccd9e0d54b8f4dba                     0.033577       measured
-     Nimble 9B      nimble                  Bespoke-Nimble-9B                 NaN lm_label_tokens       decoder_lm_head             44.409444          1698127.0                 18.0              18.0 244e0e94fcada8ec0d9e071033f7d47d9d8058579223502ce9801a55ff3c9f80                     0.026152       measured
-    Clef-flash  cloudflare                         clef-flash               9.410    pointer_head  decoder_pointer_head             25.298056          1698127.0                 18.0              18.0 d4aefbf84bcf0b8330ec51b217fa304eccd2fc5544e86c2d48634536dfa649aa                     0.014898       measured
-        H2O 4B         h2o                   h2o-lightning-4b               4.660 lm_label_tokens bidirectional_encoder             30.443611          1698127.0                 18.0              18.0 ca21f695e5c96ab01ce15023820ae0a725a0013374cf1654bfe5a9ef86821883                     0.017928       measured
-     Intern 4B      intern                 Intern-Decision-4B                 NaN lm_label_tokens       decoder_lm_head             32.651111          1698127.0                 18.0              18.0 1ca57b4e0754286d553a78d6b93b1a3351eddecd48fbb1267f2c5d1cfa880ece                     0.019228       measured
-    Strands 2B     strands strands-decider-2B-qwen3.5-v1-2610                 NaN    pointer_head  decoder_pointer_head             22.313333          1698127.0                 18.0              18.0 0c71f153834c5a90c536da238b3e3fc01f524a4451eae604827a5c5ed80481bd                     0.013140       measured
-  Liquid d1-3B      liquid                              d1-3B               3.120 lm_label_tokens       decoder_lm_head             11.840556          1698127.0                 18.0              18.0 e8d24fe8bcd5d4561df57abf3c49992a6ea1cea5091431a5c18ddd39399f352d                     0.006973       measured
-  Liquid d1-2B liquid_lfm3                              d1-2B                 NaN            None                  None             24.134167          1698127.0                 18.0              18.0 b1b8530aa3b2535781d9e505e2a882f414a0888266011b87356d8fe717e5336a                     0.014212       measured
+         model    provider                       display_name  parameters_billion    readout_type   architecture_family  distinct_requests hardware  successful_gpu_seconds  interrupted_gpu_seconds  gpu_hours_per_1000_requests                                          compute_status
+  KnowLine 31B    knowline                  KnowLine-31B-Gen1              31.000            None                  None          1698127.0     b200                208798.0                  50537.0                     0.042422 reviewed extraction allocations including interruptions
+  Sieve 31B v3       sieve                       Sieve-31B-v3              31.000            None bidirectional_encoder          1698127.0     b200                187363.0                  58265.0                     0.040180 reviewed extraction allocations including interruptions
+      D3-turbo   decision3                           d3-turbo              26.090            None bidirectional_encoder          1698127.0     b200                175628.0                  45236.0                     0.036129 reviewed extraction allocations including interruptions
+Perplexity 27B  perplexity              pplx-decider-v1.1-27b              26.085  linear_readout bidirectional_encoder          1698127.0     b200                115488.0                    324.0                     0.018944 reviewed extraction allocations including interruptions
+     GLiDE 27B       glide                          GLiDE-27B                 NaN            None                 other          1698127.0     b200                164227.0                   9393.0                     0.028401 reviewed extraction allocations including interruptions
+       Kev 27B         kev                            kev-27b              25.600    pointer_head  decoder_pointer_head          1698127.0     b200                184535.0                  33182.0                     0.035614 reviewed extraction allocations including interruptions
+  Drex Max 27B    drex_max                        drex-max-v1              27.000            None bidirectional_encoder          1698127.0     b200                104864.0                  58799.0                     0.026772 reviewed extraction allocations including interruptions
+   Mammoth 27B     mammoth                          mammoth-1              27.000 lm_label_tokens bidirectional_encoder          1698127.0     b200                245805.0                  26264.0                     0.044505 reviewed extraction allocations including interruptions
+       SII 27B         sii              SII-Decision-27B-Full                 NaN lm_label_tokens       decoder_lm_head          1698127.0     b200                205263.0                      0.0                     0.033577 reviewed extraction allocations including interruptions
+     Nimble 9B      nimble                  Bespoke-Nimble-9B                 NaN lm_label_tokens       decoder_lm_head          1698127.0     b200                159874.0                  27154.0                     0.030594 reviewed extraction allocations including interruptions
+    Clef-flash  cloudflare                         clef-flash               9.410    pointer_head  decoder_pointer_head          1698127.0     b200                 91073.0                      0.0                     0.014898 reviewed extraction allocations including interruptions
+        H2O 4B         h2o                   h2o-lightning-4b               4.660 lm_label_tokens bidirectional_encoder          1698127.0     b200                109597.0                      0.0                     0.017928 reviewed extraction allocations including interruptions
+     Intern 4B      intern                 Intern-Decision-4B                 NaN lm_label_tokens       decoder_lm_head          1698127.0     b200                117544.0                      0.0                     0.019228 reviewed extraction allocations including interruptions
+    Strands 2B     strands strands-decider-2B-qwen3.5-v1-2610                 NaN    pointer_head  decoder_pointer_head          1698127.0     b200                 80328.0                   2695.0                     0.013581 reviewed extraction allocations including interruptions
+  Liquid d1-3B      liquid                              d1-3B               3.120 lm_label_tokens       decoder_lm_head          1698127.0     b200                 42626.0                   2631.0                     0.007403 reviewed extraction allocations including interruptions
+  Liquid d1-2B liquid_lfm3                              d1-2B                 NaN            None                  None          1698127.0     b200                 86883.0                      0.0                     0.014212 reviewed extraction allocations including interruptions
 
 
 ========================================================================================
@@ -20360,13 +20380,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -37459,13 +37479,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -45588,13 +45608,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -47002,13 +47022,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -53045,13 +53065,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -60828,13 +60848,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -67651,13 +67671,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -67833,7 +67853,7 @@ phase    model_id  planned_arms  complete_arms
 
 Figure: b4_native_references
 {
-  "caption": "Native-text systems. The first two columns show the median score across tabular predictors before and after adding both decision views. Each predictor uses the median over decision models. Other columns give whole-system scores on the same test folds. Numbers are absolute scores. Colour shows the difference between each native system and the second column on the same dataset. Green favours the native system, brown favours decision features. Differences beyond ±0.10 saturate the scale. AUC is macro one-vs-rest for multiclass tasks. A comparison between systems changes both the predictor and text processing.",
+  "caption": "Native-text systems. The first two columns show the median score across tabular predictors before and after adding both decision views. Both columns require the same full predictor panel. Each predictor uses the median over decision models. Other columns give whole-system scores on the same test folds. Numbers are absolute scores. Colour shows the difference between each native system and the second column on the same dataset. Missing comparisons have no shading. Green favours the native system and brown favours decision features. Differences beyond ±0.10 saturate the scale. AUC is macro one-vs-rest for multiclass tasks. A comparison between systems changes both the predictor and text processing.",
   "figure_labels": [],
   "axes": [
     {
@@ -69161,7 +69181,7 @@ Comparison rank statistics
 
 B/B4: 1 figures -> .\output\figures\B\B4
   01  b4_native_references
-      Native-text systems. The first two columns show the median score across tabular predictors before and after adding both decision views. Each predictor uses the median over decision models. Other columns give whole-system scores on the same test folds. Numbers are absolute scores. Colour shows the difference between each native system and the second column on the same dataset. Green favours the native system, brown favours decision features. Differences beyond ±0.10 saturate the scale. AUC is macro one-vs-rest for multiclass tasks. A comparison between systems changes both the predictor and text processing.
+      Native-text systems. The first two columns show the median score across tabular predictors before and after adding both decision views. Both columns require the same full predictor panel. Each predictor uses the median over decision models. Other columns give whole-system scores on the same test folds. Numbers are absolute scores. Colour shows the difference between each native system and the second column on the same dataset. Missing comparisons have no shading. Green favours the native system and brown favours decision features. Differences beyond ±0.10 saturate the scale. AUC is macro one-vs-rest for multiclass tasks. A comparison between systems changes both the predictor and text processing.
 This report reads saved evidence and fits no predictive models.
 ```
 
@@ -69192,13 +69212,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -69368,6 +69388,28 @@ phase    model_id  planned_arms  complete_arms
 ========================================================================================
 2. Paired differences and gains over structured inputs
 ========================================================================================
+
+
+Reading the comparison
+**Classification stability.** In 1,297 of 160,020 fits, mean log loss exceeds 5. This flags very confident errors. With few labels, scaling a nearly constant feature can amplify small differences. The flag is descriptive and all scores remain in the comparison.
+
+
+Large log losses with counts and denominators by predictor, dataset, input and budget
+model_id                     dataset_id                    feature_set  training_size  fits  flagged  median_loss  maximum_loss
+  linear      BIN_TEXT_FAKE_JOB_POSTING        non_text_plus_frozen_e5             32   150       26     0.232831     21.116499
+  linear MUL_TEXT_DATA_SCIENTIST_SALARY        non_text_plus_frozen_e5             32   150      150    20.971091     31.429146
+  linear MUL_TEXT_DATA_SCIENTIST_SALARY        non_text_plus_frozen_e5             64   150      129    10.944487     17.864312
+  linear  MUL_TEXT_MICHELIN_RESTAURANTS        non_text_plus_frozen_e5             32   150      150    24.665115     29.645914
+  linear  MUL_TEXT_MICHELIN_RESTAURANTS        non_text_plus_frozen_e5             64   150       12     1.372498     13.339334
+  linear          MUL_TEXT_US_ACCIDENTS        non_text_plus_frozen_e5             32   150      150    23.410076     27.815912
+  linear           MUL_TEXT_WINE_REVIEW             non_text_plus_both             32   800      318     4.536271     11.124564
+  linear           MUL_TEXT_WINE_REVIEW             non_text_plus_both             64   800       51     3.259545      7.676553
+  linear           MUL_TEXT_WINE_REVIEW        non_text_plus_frozen_e5             32   150      150    12.794165     17.276337
+  linear           MUL_TEXT_WINE_REVIEW        non_text_plus_frozen_e5             64   150      135     9.152509     11.770843
+  linear           MUL_TEXT_WINE_REVIEW        non_text_plus_frozen_e5            128    75        3     2.147113      9.443779
+  linear           MUL_TEXT_WINE_REVIEW non_text_plus_supervised_probe             32    50       11     3.836263      8.637543
+  linear           MUL_TEXT_WINE_REVIEW non_text_plus_supervised_probe             64    50        6     4.189837      6.570768
+  linear MUL_TEXT_WOMEN_CLOTHING_REVIEW        non_text_plus_frozen_e5             32   150        6     1.095392     26.296578
 
 
 Figure: b5_paired_advantage
@@ -70117,6 +70159,24 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW multiclass_classification           2048    probe
     REG_TEXT_VIDEO_GAMES_SALES                regression            512    probe/e5_small_v2/per_column   0.186579     regression
     REG_TEXT_VIDEO_GAMES_SALES                regression           1024    probe/e5_small_v2/per_column   0.195879     regression
     REG_TEXT_VIDEO_GAMES_SALES                regression           2048    probe/e5_small_v2/per_column   0.194070     regression
+
+
+AUC advantage over each control, with and without logistic regression
+          control  training_size  datasets  all_predictors  without_logistic
+  Frozen E5-small             32         9        0.111664          0.105174
+  Frozen E5-small             64         9        0.091175          0.088180
+  Frozen E5-small            128         9        0.066059          0.062068
+  Frozen E5-small            256         9        0.048947          0.041441
+  Frozen E5-small            512         9        0.031535          0.022002
+  Frozen E5-small           1024         9        0.016463          0.008339
+  Frozen E5-small           2048         9        0.006089          0.001257
+Probe on E5-small             32         9        0.146065          0.142208
+Probe on E5-small             64         9        0.128411          0.123422
+Probe on E5-small            128         9        0.094324          0.090936
+Probe on E5-small            256         9        0.058233          0.054236
+Probe on E5-small            512         9        0.028222          0.025829
+Probe on E5-small           1024         9        0.012743          0.012116
+Probe on E5-small           2048         9        0.004229          0.004882
 
 
 Figure: b5_main_curve
@@ -81938,13 +81998,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -86452,12 +86512,12 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW            1 multiclass_classification classifica
 
 Figure: b6_row_cohorts
 {
-  "caption": "When decision features help: rows. Each dot shows the reduction in held-out loss after adding both decision views. Positive values indicate improvement. Dots average eligible datasets and predictors and lines show the predictor range. Groups use text length or classification uncertainty available before extraction. Counts in parentheses give contributing datasets. Group composition can differ. The high versus low count compares the two outer bands only when both are observed for the same dataset and predictor. Regression error is scaled by the training target variance.",
+  "caption": "When decision features help: rows. Each dot shows the reduction in held-out loss after adding both decision views. Positive values indicate improvement. Dots average eligible datasets and predictors and lines show the predictor range. Groups use text length or classification uncertainty available before extraction. Bands 1–4 use training length quartiles or fixed uncertainty thresholds. Ties go to the upper band and can leave bands empty. Counts in parentheses give contributing datasets. The fraction counts dataset–predictor pairs with a larger loss reduction in band 4 than in band 1, among pairs with both bands present. Regression error is scaled by the training target variance.",
   "figure_labels": [],
   "axes": [
     {
       "title": "Classification\nText length",
-      "x_label": "High helps more in 18 of 36 pairs",
+      "x_label": "Band 4 > band 1 in 18/36 pairs",
       "y_label": "Log loss reduction",
       "x_scale": "linear",
       "y_scale": "linear",
@@ -86470,10 +86530,10 @@ Figure: b6_row_cohorts
         0.3439730577151404
       ],
       "x_tick_labels": [
-        "Low\n(9)",
+        "1\n(9)",
         "2\n(9)",
         "3\n(9)",
-        "High\n(9)"
+        "4\n(9)"
       ],
       "y_tick_labels": [
         "−0.05",
@@ -86572,7 +86632,7 @@ Figure: b6_row_cohorts
     },
     {
       "title": "Classification\nBaseline uncertainty",
-      "x_label": "High helps more in 24 of 26 pairs",
+      "x_label": "Band 4 > band 1 in 24/26 pairs",
       "y_label": "Log loss reduction",
       "x_scale": "linear",
       "y_scale": "linear",
@@ -86585,10 +86645,10 @@ Figure: b6_row_cohorts
         0.46691792177955055
       ],
       "x_tick_labels": [
-        "Low\n(6)",
+        "1\n(6)",
         "2\n(8)",
         "3\n(8)",
-        "High\n(8)"
+        "4\n(8)"
       ],
       "y_tick_labels": [
         "−0.1",
@@ -86685,7 +86745,7 @@ Figure: b6_row_cohorts
     },
     {
       "title": "Regression\nText length",
-      "x_label": "High helps more in 19 of 36 pairs",
+      "x_label": "Band 4 > band 1 in 19/36 pairs",
       "y_label": "Scaled squared error reduction",
       "x_scale": "linear",
       "y_scale": "linear",
@@ -86698,10 +86758,10 @@ Figure: b6_row_cohorts
         0.38023236943646505
       ],
       "x_tick_labels": [
-        "Low\n(9)",
+        "1\n(9)",
         "2\n(9)",
         "3\n(9)",
-        "High\n(9)"
+        "4\n(9)"
       ],
       "y_tick_labels": [
         "−0.2",
@@ -91073,7 +91133,7 @@ B/B6: 8 figures -> .\output\figures\B\B6
   04  b6_text_column_refits
       When decision features help: text columns. Each mark compares separate answers from all fields with a refit that omits one field's probabilities. The availability flag stays in both fits. For each of 16 datasets the diamond and label identify the field with the largest observed drop and grey dots mark the other fields. Drops are medians over decision models and then predictors. The last column counts predictors for which the named field has the largest positive drop without a tie. A field's contribution depends on the other fields retained.
   05  b6_row_cohorts
-      When decision features help: rows. Each dot shows the reduction in held-out loss after adding both decision views. Positive values indicate improvement. Dots average eligible datasets and predictors and lines show the predictor range. Groups use text length or classification uncertainty available before extraction. Counts in parentheses give contributing datasets. Group composition can differ. The high versus low count compares the two outer bands only when both are observed for the same dataset and predictor. Regression error is scaled by the training target variance.
+      When decision features help: rows. Each dot shows the reduction in held-out loss after adding both decision views. Positive values indicate improvement. Dots average eligible datasets and predictors and lines show the predictor range. Groups use text length or classification uncertainty available before extraction. Bands 1–4 use training length quartiles or fixed uncertainty thresholds. Ties go to the upper band and can leave bands empty. Counts in parentheses give contributing datasets. The fraction counts dataset–predictor pairs with a larger loss reduction in band 4 than in band 1, among pairs with both bands present. Regression error is scaled by the training target variance.
   06  b6_transfer
       Forecasts for unseen datasets, made before requesting answers. (a, b) Percentage of dataset pairs ordered correctly by gain from decision features, where gain is the share of the baseline score gap closed. Both datasets in a pair are excluded from fitting. Equal true gains are excluded and tied forecasts count half. Squares and triangles restrict the comparison to pairs within classification or within regression. Ridge uses text length, missing and repeated text, the number of text fields and the task family. Length uses median text length only. Mean forecasts the same gain for both datasets, which gives 50% by definition. (c, d) Score with all separate answers minus the score after omitting one field's answers and refitting, for datasets with at least two text fields. Negative values mean that the score rose. Ridge selects the field using text descriptors and omission results from other datasets, Shortest selects the lowest median text length, and Random is the average over all fields. Results are averaged over tabular predictors and decision models within each dataset, then equally across datasets. Points are means, shown without intervals.
   07  b6_replay_joint
@@ -91110,13 +91170,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -92530,7 +92590,7 @@ causilo_1_5         tar/e5_small_v2_tar/per_column32            all        18   
 
 Figure: b_dataset_arm_heatmap
 {
-  "caption": "Input choice by dataset. Each cell gives the median share of the gap to a perfect score closed across eligible tabular predictors. Teal shows gains and brown shows losses. Decision inputs use the median over the full model cohort within each predictor. An asterisk marks reduced coverage and a cross marks missing data. Compare cells within the same row to hold the dataset fixed.",
+  "caption": "Input choice by dataset. Each cell gives the median share of the gap to a perfect score closed across eligible tabular predictors. Teal shows gains and brown shows losses. Decision inputs use the median over the full model cohort within each predictor. A star marks a perfect baseline excluded from that cell. A cross means a missing fit or no positive gap. Compare cells within a row.",
   "figure_labels": [],
   "axes": [
     {
@@ -93369,241 +93429,241 @@ Figure: b_dataset_arm_heatmap
 
 
 All representations by dataset
-                    dataset_id                           representation                 task_type    task_family     value       low      high  predictors
-     BIN_TEXT_FAKE_JOB_POSTING              decision+frozen/both/median     binary_classification classification  0.806603  0.595824  0.910384           4
-     BIN_TEXT_FAKE_JOB_POSTING                 decision+tar/both/median     binary_classification classification  0.796280  0.730966  0.864464           4
-     BIN_TEXT_FAKE_JOB_POSTING                     decision/both/median     binary_classification classification  0.328297  0.203105  0.402073           4
-     BIN_TEXT_FAKE_JOB_POSTING                    decision/joint/median     binary_classification classification  0.235103  0.206330  0.245685           4
-     BIN_TEXT_FAKE_JOB_POSTING               decision/per_column/median     binary_classification classification  0.305548  0.185228  0.376008           4
-     BIN_TEXT_FAKE_JOB_POSTING          frozen/e5_large_v2/per_column32     binary_classification classification  0.803100  0.563689  0.910162           4
-     BIN_TEXT_FAKE_JOB_POSTING          frozen/e5_small_v2/per_column32     binary_classification classification  0.780167  0.562890  0.904604           4
-     BIN_TEXT_FAKE_JOB_POSTING frozen/qwen3_embedding_0_6b/per_column32     binary_classification classification  0.767219  0.551384  0.881848           4
-     BIN_TEXT_FAKE_JOB_POSTING                             native/ag_mm     binary_classification classification  0.705228  0.705228  0.705228           1
-     BIN_TEXT_FAKE_JOB_POSTING                        native/contexttab     binary_classification classification  0.675134  0.675134  0.675134           1
-     BIN_TEXT_FAKE_JOB_POSTING                           native/tabstar     binary_classification classification  0.765173  0.765173  0.765173           1
-     BIN_TEXT_FAKE_JOB_POSTING             probe/e5_small_v2/per_column     binary_classification classification  0.692867  0.677180  0.703984           4
-     BIN_TEXT_FAKE_JOB_POSTING         tar/e5_small_v2_tar/per_column32     binary_classification classification  0.789354  0.715443  0.861288           4
-      BIN_TEXT_JIGSAW_TOXICITY              decision+frozen/both/median     binary_classification classification  0.875079  0.871168  0.878722           4
-      BIN_TEXT_JIGSAW_TOXICITY                 decision+tar/both/median     binary_classification classification  0.922792  0.919844  0.923177           4
-      BIN_TEXT_JIGSAW_TOXICITY                     decision/both/median     binary_classification classification  0.857113  0.852751  0.862555           4
-      BIN_TEXT_JIGSAW_TOXICITY                    decision/joint/median     binary_classification classification  0.857113  0.852751  0.862555           4
-      BIN_TEXT_JIGSAW_TOXICITY               decision/per_column/median     binary_classification classification  0.857113  0.852751  0.862555           4
-      BIN_TEXT_JIGSAW_TOXICITY          frozen/e5_large_v2/per_column32     binary_classification classification  0.717951  0.706863  0.728736           4
-      BIN_TEXT_JIGSAW_TOXICITY          frozen/e5_small_v2/per_column32     binary_classification classification  0.703098  0.688408  0.716022           4
-      BIN_TEXT_JIGSAW_TOXICITY frozen/qwen3_embedding_0_6b/per_column32     binary_classification classification  0.684235  0.665104  0.694737           4
-      BIN_TEXT_JIGSAW_TOXICITY                             native/ag_mm     binary_classification classification  0.921084  0.921084  0.921084           1
-      BIN_TEXT_JIGSAW_TOXICITY                        native/contexttab     binary_classification classification  0.057211  0.057211  0.057211           1
-      BIN_TEXT_JIGSAW_TOXICITY                           native/tabstar     binary_classification classification  0.894707  0.894707  0.894707           1
-      BIN_TEXT_JIGSAW_TOXICITY             probe/e5_small_v2/per_column     binary_classification classification  0.788017  0.785268  0.789648           4
-      BIN_TEXT_JIGSAW_TOXICITY         tar/e5_small_v2_tar/per_column32     binary_classification classification  0.905532  0.902078  0.912321           4
-  BIN_TEXT_KICKSTARTER_FUNDING              decision+frozen/both/median     binary_classification classification  0.382723  0.338087  0.408797           4
-  BIN_TEXT_KICKSTARTER_FUNDING                 decision+tar/both/median     binary_classification classification  0.404904  0.397403  0.409978           4
-  BIN_TEXT_KICKSTARTER_FUNDING                     decision/both/median     binary_classification classification  0.232273  0.230664  0.242753           4
-  BIN_TEXT_KICKSTARTER_FUNDING                    decision/joint/median     binary_classification classification  0.220780  0.218696  0.235219           4
-  BIN_TEXT_KICKSTARTER_FUNDING               decision/per_column/median     binary_classification classification  0.196681  0.195162  0.199513           4
-  BIN_TEXT_KICKSTARTER_FUNDING          frozen/e5_large_v2/per_column32     binary_classification classification  0.343204  0.257889  0.379932           4
-  BIN_TEXT_KICKSTARTER_FUNDING          frozen/e5_small_v2/per_column32     binary_classification classification  0.313821  0.237875  0.347997           4
-  BIN_TEXT_KICKSTARTER_FUNDING frozen/qwen3_embedding_0_6b/per_column32     binary_classification classification  0.286894  0.192530  0.323032           4
-  BIN_TEXT_KICKSTARTER_FUNDING                             native/ag_mm     binary_classification classification  0.293809  0.293809  0.293809           1
-  BIN_TEXT_KICKSTARTER_FUNDING                        native/contexttab     binary_classification classification -0.127947 -0.127947 -0.127947           1
-  BIN_TEXT_KICKSTARTER_FUNDING                           native/tabstar     binary_classification classification  0.316236  0.316236  0.316236           1
-  BIN_TEXT_KICKSTARTER_FUNDING             probe/e5_small_v2/per_column     binary_classification classification  0.260230  0.259763  0.294327           4
-  BIN_TEXT_KICKSTARTER_FUNDING         tar/e5_small_v2_tar/per_column32     binary_classification classification  0.358268  0.348041  0.361885           4
-MUL_TEXT_DATA_SCIENTIST_SALARY              decision+frozen/both/median multiclass_classification classification  0.593162  0.544303  0.646677           4
-MUL_TEXT_DATA_SCIENTIST_SALARY                 decision+tar/both/median multiclass_classification classification  0.597133  0.549600  0.642070           4
-MUL_TEXT_DATA_SCIENTIST_SALARY                     decision/both/median multiclass_classification classification  0.561674  0.522539  0.611170           4
-MUL_TEXT_DATA_SCIENTIST_SALARY                    decision/joint/median multiclass_classification classification  0.530436  0.499992  0.559309           4
-MUL_TEXT_DATA_SCIENTIST_SALARY               decision/per_column/median multiclass_classification classification  0.558904  0.515305  0.607282           4
-MUL_TEXT_DATA_SCIENTIST_SALARY          frozen/e5_large_v2/per_column32 multiclass_classification classification  0.589158  0.535373  0.643729           4
-MUL_TEXT_DATA_SCIENTIST_SALARY          frozen/e5_small_v2/per_column32 multiclass_classification classification  0.588348  0.536960  0.643379           4
-MUL_TEXT_DATA_SCIENTIST_SALARY frozen/qwen3_embedding_0_6b/per_column32 multiclass_classification classification  0.580246  0.528000  0.632668           4
-MUL_TEXT_DATA_SCIENTIST_SALARY                             native/ag_mm multiclass_classification classification  0.578680  0.578680  0.578680           1
-MUL_TEXT_DATA_SCIENTIST_SALARY                        native/contexttab multiclass_classification classification  0.521268  0.521268  0.521268           1
-MUL_TEXT_DATA_SCIENTIST_SALARY                           native/tabstar multiclass_classification classification  0.594271  0.594271  0.594271           1
-MUL_TEXT_DATA_SCIENTIST_SALARY             probe/e5_small_v2/per_column multiclass_classification classification  0.580480  0.554905  0.614125           4
-MUL_TEXT_DATA_SCIENTIST_SALARY         tar/e5_small_v2_tar/per_column32 multiclass_classification classification  0.596201  0.545967  0.640895           4
- MUL_TEXT_MICHELIN_RESTAURANTS              decision+frozen/both/median multiclass_classification classification  0.438488  0.363852  0.479814           4
- MUL_TEXT_MICHELIN_RESTAURANTS                 decision+tar/both/median multiclass_classification classification  0.450049  0.398989  0.478818           4
- MUL_TEXT_MICHELIN_RESTAURANTS                     decision/both/median multiclass_classification classification  0.361639  0.303984  0.388413           4
- MUL_TEXT_MICHELIN_RESTAURANTS                    decision/joint/median multiclass_classification classification  0.312209  0.281081  0.326737           4
- MUL_TEXT_MICHELIN_RESTAURANTS               decision/per_column/median multiclass_classification classification  0.344194  0.276532  0.373711           4
- MUL_TEXT_MICHELIN_RESTAURANTS          frozen/e5_large_v2/per_column32 multiclass_classification classification  0.362129  0.323533  0.411308           4
- MUL_TEXT_MICHELIN_RESTAURANTS          frozen/e5_small_v2/per_column32 multiclass_classification classification  0.336801  0.289995  0.382029           4
- MUL_TEXT_MICHELIN_RESTAURANTS frozen/qwen3_embedding_0_6b/per_column32 multiclass_classification classification  0.272844  0.236851  0.310119           4
- MUL_TEXT_MICHELIN_RESTAURANTS                             native/ag_mm multiclass_classification classification  0.371381  0.371381  0.371381           1
- MUL_TEXT_MICHELIN_RESTAURANTS                        native/contexttab multiclass_classification classification  0.146685  0.146685  0.146685           1
- MUL_TEXT_MICHELIN_RESTAURANTS                           native/tabstar multiclass_classification classification  0.343906  0.343906  0.343906           1
- MUL_TEXT_MICHELIN_RESTAURANTS             probe/e5_small_v2/per_column multiclass_classification classification  0.352329  0.320309  0.367369           4
- MUL_TEXT_MICHELIN_RESTAURANTS         tar/e5_small_v2_tar/per_column32 multiclass_classification classification  0.392805  0.362454  0.419910           4
-    MUL_TEXT_PRODUCT_SENTIMENT              decision+frozen/both/median multiclass_classification classification  0.619028  0.548953  0.656548           4
-    MUL_TEXT_PRODUCT_SENTIMENT                 decision+tar/both/median multiclass_classification classification  0.592615  0.542916  0.629272           4
-    MUL_TEXT_PRODUCT_SENTIMENT                     decision/both/median multiclass_classification classification  0.566912  0.509545  0.599043           4
-    MUL_TEXT_PRODUCT_SENTIMENT                    decision/joint/median multiclass_classification classification  0.566912  0.509545  0.599043           4
-    MUL_TEXT_PRODUCT_SENTIMENT               decision/per_column/median multiclass_classification classification  0.566912  0.509545  0.599043           4
-    MUL_TEXT_PRODUCT_SENTIMENT          frozen/e5_large_v2/per_column32 multiclass_classification classification  0.551740  0.492933  0.594111           4
-    MUL_TEXT_PRODUCT_SENTIMENT          frozen/e5_small_v2/per_column32 multiclass_classification classification  0.522138  0.469175  0.582017           4
-    MUL_TEXT_PRODUCT_SENTIMENT frozen/qwen3_embedding_0_6b/per_column32 multiclass_classification classification  0.456439  0.374291  0.511813           4
-    MUL_TEXT_PRODUCT_SENTIMENT                             native/ag_mm multiclass_classification classification -0.115600 -0.115600 -0.115600           1
-    MUL_TEXT_PRODUCT_SENTIMENT                        native/contexttab multiclass_classification classification  0.237725  0.237725  0.237725           1
-    MUL_TEXT_PRODUCT_SENTIMENT                           native/tabstar multiclass_classification classification  0.415814  0.415814  0.415814           1
-    MUL_TEXT_PRODUCT_SENTIMENT             probe/e5_small_v2/per_column multiclass_classification classification  0.500650  0.392528  0.512012           4
-    MUL_TEXT_PRODUCT_SENTIMENT         tar/e5_small_v2_tar/per_column32 multiclass_classification classification  0.525314  0.484519  0.571411           4
-         MUL_TEXT_US_ACCIDENTS              decision+frozen/both/median multiclass_classification classification  0.783405  0.721720  0.811580           4
-         MUL_TEXT_US_ACCIDENTS                 decision+tar/both/median multiclass_classification classification  0.830172  0.794913  0.883565           4
-         MUL_TEXT_US_ACCIDENTS                     decision/both/median multiclass_classification classification  0.690096  0.415764  0.695817           4
-         MUL_TEXT_US_ACCIDENTS                    decision/joint/median multiclass_classification classification  0.598982  0.336001  0.633379           4
-         MUL_TEXT_US_ACCIDENTS               decision/per_column/median multiclass_classification classification  0.666064  0.382122  0.671918           4
-         MUL_TEXT_US_ACCIDENTS          frozen/e5_large_v2/per_column32 multiclass_classification classification  0.780057  0.712052  0.808783           4
-         MUL_TEXT_US_ACCIDENTS          frozen/e5_small_v2/per_column32 multiclass_classification classification  0.768870  0.694255  0.804986           4
-         MUL_TEXT_US_ACCIDENTS frozen/qwen3_embedding_0_6b/per_column32 multiclass_classification classification  0.785390  0.716231  0.816409           4
-         MUL_TEXT_US_ACCIDENTS                             native/ag_mm multiclass_classification classification  0.723678  0.723678  0.723678           1
-         MUL_TEXT_US_ACCIDENTS                        native/contexttab multiclass_classification classification  0.461623  0.461623  0.461623           1
-         MUL_TEXT_US_ACCIDENTS                           native/tabstar multiclass_classification classification  0.767516  0.767516  0.767516           1
-         MUL_TEXT_US_ACCIDENTS             probe/e5_small_v2/per_column multiclass_classification classification  0.735189  0.708534  0.780644           4
-         MUL_TEXT_US_ACCIDENTS         tar/e5_small_v2_tar/per_column32 multiclass_classification classification  0.828622  0.791602  0.883825           4
-          MUL_TEXT_WINE_REVIEW              decision+frozen/both/median multiclass_classification classification  0.936627  0.916561  0.950257           4
-          MUL_TEXT_WINE_REVIEW                 decision+tar/both/median multiclass_classification classification  0.941965  0.933072  0.952841           4
-          MUL_TEXT_WINE_REVIEW                     decision/both/median multiclass_classification classification  0.933537  0.902300  0.944121           4
-          MUL_TEXT_WINE_REVIEW                    decision/joint/median multiclass_classification classification  0.927782  0.879402  0.940813           4
-          MUL_TEXT_WINE_REVIEW               decision/per_column/median multiclass_classification classification  0.933445  0.898568  0.944285           4
-          MUL_TEXT_WINE_REVIEW          frozen/e5_large_v2/per_column32 multiclass_classification classification  0.884151  0.840374  0.912262           4
-          MUL_TEXT_WINE_REVIEW          frozen/e5_small_v2/per_column32 multiclass_classification classification  0.879738  0.831828  0.909555           4
-          MUL_TEXT_WINE_REVIEW frozen/qwen3_embedding_0_6b/per_column32 multiclass_classification classification  0.905513  0.862200  0.929907           4
-          MUL_TEXT_WINE_REVIEW                             native/ag_mm multiclass_classification classification  0.914995  0.914995  0.914995           1
-          MUL_TEXT_WINE_REVIEW                        native/contexttab multiclass_classification classification  0.624122  0.624122  0.624122           1
-          MUL_TEXT_WINE_REVIEW                           native/tabstar multiclass_classification classification  0.927430  0.927430  0.927430           1
-          MUL_TEXT_WINE_REVIEW             probe/e5_small_v2/per_column multiclass_classification classification  0.908536  0.887066  0.920049           4
-          MUL_TEXT_WINE_REVIEW         tar/e5_small_v2_tar/per_column32 multiclass_classification classification  0.935353  0.923466  0.945510           4
-MUL_TEXT_WOMEN_CLOTHING_REVIEW              decision+frozen/both/median multiclass_classification classification  0.630724  0.622129  0.640570           4
-MUL_TEXT_WOMEN_CLOTHING_REVIEW                 decision+tar/both/median multiclass_classification classification  0.626134  0.620223  0.633991           4
-MUL_TEXT_WOMEN_CLOTHING_REVIEW                     decision/both/median multiclass_classification classification  0.617298  0.613650  0.633157           4
-MUL_TEXT_WOMEN_CLOTHING_REVIEW                    decision/joint/median multiclass_classification classification  0.613016  0.608933  0.623752           4
-MUL_TEXT_WOMEN_CLOTHING_REVIEW               decision/per_column/median multiclass_classification classification  0.613038  0.610656  0.628630           4
-MUL_TEXT_WOMEN_CLOTHING_REVIEW          frozen/e5_large_v2/per_column32 multiclass_classification classification  0.586490  0.579855  0.601191           4
-MUL_TEXT_WOMEN_CLOTHING_REVIEW          frozen/e5_small_v2/per_column32 multiclass_classification classification  0.562396  0.554723  0.578002           4
-MUL_TEXT_WOMEN_CLOTHING_REVIEW frozen/qwen3_embedding_0_6b/per_column32 multiclass_classification classification  0.540828  0.531348  0.554098           4
-MUL_TEXT_WOMEN_CLOTHING_REVIEW                             native/ag_mm multiclass_classification classification  0.576215  0.576215  0.576215           1
-MUL_TEXT_WOMEN_CLOTHING_REVIEW                        native/contexttab multiclass_classification classification  0.224114  0.224114  0.224114           1
-MUL_TEXT_WOMEN_CLOTHING_REVIEW                           native/tabstar multiclass_classification classification  0.572936  0.572936  0.572936           1
-MUL_TEXT_WOMEN_CLOTHING_REVIEW             probe/e5_small_v2/per_column multiclass_classification classification  0.561906  0.557879  0.583846           4
-MUL_TEXT_WOMEN_CLOTHING_REVIEW         tar/e5_small_v2_tar/per_column32 multiclass_classification classification  0.580394  0.573847  0.596812           4
-        REG_TEXT_BABIES_PRICES              decision+frozen/both/median                regression     regression  0.770933  0.475627  0.834930           4
-        REG_TEXT_BABIES_PRICES                 decision+tar/both/median                regression     regression  0.788965  0.587297  0.844036           4
-        REG_TEXT_BABIES_PRICES                     decision/both/median                regression     regression  0.700536  0.231267  0.783087           4
-        REG_TEXT_BABIES_PRICES                    decision/joint/median                regression     regression  0.541236  0.193040  0.667499           4
-        REG_TEXT_BABIES_PRICES               decision/per_column/median                regression     regression  0.697760  0.203869  0.772952           4
-        REG_TEXT_BABIES_PRICES          frozen/e5_large_v2/per_column32                regression     regression  0.758267  0.429799  0.819510           4
-        REG_TEXT_BABIES_PRICES          frozen/e5_small_v2/per_column32                regression     regression  0.738951  0.420739  0.831352           4
-        REG_TEXT_BABIES_PRICES frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.733967  0.409189  0.798364           4
-        REG_TEXT_BABIES_PRICES                             native/ag_mm                regression     regression  0.789707  0.789707  0.789707           1
-        REG_TEXT_BABIES_PRICES                        native/contexttab                regression     regression  0.693914  0.693914  0.693914           1
-        REG_TEXT_BABIES_PRICES                           native/tabstar                regression     regression  0.768645  0.768645  0.768645           1
-        REG_TEXT_BABIES_PRICES             probe/e5_small_v2/per_column                regression     regression  0.734526  0.593203  0.780809           4
-        REG_TEXT_BABIES_PRICES         tar/e5_small_v2_tar/per_column32                regression     regression  0.779031  0.558480  0.828722           4
-           REG_TEXT_BOOK_PRICE              decision+frozen/both/median                regression     regression  0.528683  0.381292  0.582173           4
-           REG_TEXT_BOOK_PRICE                 decision+tar/both/median                regression     regression  0.515973  0.409364  0.556013           4
-           REG_TEXT_BOOK_PRICE                     decision/both/median                regression     regression  0.486168  0.304371  0.540118           4
-           REG_TEXT_BOOK_PRICE                    decision/joint/median                regression     regression  0.358200  0.230490  0.398382           4
-           REG_TEXT_BOOK_PRICE               decision/per_column/median                regression     regression  0.474521  0.274922  0.522512           4
-           REG_TEXT_BOOK_PRICE          frozen/e5_large_v2/per_column32                regression     regression  0.495121  0.323565  0.558938           4
-           REG_TEXT_BOOK_PRICE          frozen/e5_small_v2/per_column32                regression     regression  0.472680  0.295450  0.538228           4
-           REG_TEXT_BOOK_PRICE frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.469558  0.311018  0.528767           4
-           REG_TEXT_BOOK_PRICE                             native/ag_mm                regression     regression  0.457862  0.457862  0.457862           1
-           REG_TEXT_BOOK_PRICE                        native/contexttab                regression     regression  0.411469  0.411469  0.411469           1
-           REG_TEXT_BOOK_PRICE                           native/tabstar                regression     regression  0.337242  0.337242  0.337242           1
-           REG_TEXT_BOOK_PRICE             probe/e5_small_v2/per_column                regression     regression  0.415445  0.322618  0.447258           4
-           REG_TEXT_BOOK_PRICE         tar/e5_small_v2_tar/per_column32                regression     regression  0.460588  0.340674  0.500166           4
-     REG_TEXT_BOOK_READABILITY              decision+frozen/both/median                regression     regression  0.100844  0.068792  0.156569           4
-     REG_TEXT_BOOK_READABILITY                 decision+tar/both/median                regression     regression  0.159411  0.073715  0.183887           4
-     REG_TEXT_BOOK_READABILITY                     decision/both/median                regression     regression  0.041825  0.036862  0.046117           4
-     REG_TEXT_BOOK_READABILITY                    decision/joint/median                regression     regression  0.026002  0.022364  0.031149           4
-     REG_TEXT_BOOK_READABILITY               decision/per_column/median                regression     regression  0.036775  0.030836  0.039340           4
-     REG_TEXT_BOOK_READABILITY          frozen/e5_large_v2/per_column32                regression     regression  0.119425  0.077150  0.165140           4
-     REG_TEXT_BOOK_READABILITY          frozen/e5_small_v2/per_column32                regression     regression  0.096849  0.053348  0.145820           4
-     REG_TEXT_BOOK_READABILITY frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.112670  0.090548  0.180559           4
-     REG_TEXT_BOOK_READABILITY                             native/ag_mm                regression     regression  0.341692  0.341692  0.341692           1
-     REG_TEXT_BOOK_READABILITY                        native/contexttab                regression     regression  0.101675  0.101675  0.101675           1
-     REG_TEXT_BOOK_READABILITY                           native/tabstar                regression     regression  0.224830  0.224830  0.224830           1
-     REG_TEXT_BOOK_READABILITY             probe/e5_small_v2/per_column                regression     regression  0.126289  0.109803  0.141591           4
-     REG_TEXT_BOOK_READABILITY         tar/e5_small_v2_tar/per_column32                regression     regression  0.160990  0.064063  0.179578           4
-  REG_TEXT_MERCARI_MARKETPLACE              decision+frozen/both/median                regression     regression  0.560936  0.432728  0.616019           4
-  REG_TEXT_MERCARI_MARKETPLACE                 decision+tar/both/median                regression     regression  0.572349  0.517965  0.600558           4
-  REG_TEXT_MERCARI_MARKETPLACE                     decision/both/median                regression     regression  0.532800  0.341688  0.569975           4
-  REG_TEXT_MERCARI_MARKETPLACE                    decision/joint/median                regression     regression  0.336408  0.232552  0.354540           4
-  REG_TEXT_MERCARI_MARKETPLACE               decision/per_column/median                regression     regression  0.504264  0.311525  0.539672           4
-  REG_TEXT_MERCARI_MARKETPLACE          frozen/e5_large_v2/per_column32                regression     regression  0.496189  0.307045  0.574184           4
-  REG_TEXT_MERCARI_MARKETPLACE          frozen/e5_small_v2/per_column32                regression     regression  0.478428  0.264239  0.558340           4
-  REG_TEXT_MERCARI_MARKETPLACE frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.466371  0.272050  0.539411           4
-  REG_TEXT_MERCARI_MARKETPLACE                             native/ag_mm                regression     regression  0.542187  0.542187  0.542187           1
-  REG_TEXT_MERCARI_MARKETPLACE                        native/contexttab                regression     regression  0.360797  0.360797  0.360797           1
-  REG_TEXT_MERCARI_MARKETPLACE                           native/tabstar                regression     regression  0.521072  0.521072  0.521072           1
-  REG_TEXT_MERCARI_MARKETPLACE             probe/e5_small_v2/per_column                regression     regression  0.437223  0.365545  0.459204           4
-  REG_TEXT_MERCARI_MARKETPLACE         tar/e5_small_v2_tar/per_column32                regression     regression  0.524028  0.464597  0.551929           4
-  REG_TEXT_MONTGOMERY_SALARIES              decision+frozen/both/median                regression     regression  0.319995  0.138059  0.437395           4
-  REG_TEXT_MONTGOMERY_SALARIES                 decision+tar/both/median                regression     regression  0.351600  0.179367  0.470130           4
-  REG_TEXT_MONTGOMERY_SALARIES                     decision/both/median                regression     regression  0.213019  0.177399  0.430736           4
-  REG_TEXT_MONTGOMERY_SALARIES                    decision/joint/median                regression     regression  0.148449  0.104079  0.315236           4
-  REG_TEXT_MONTGOMERY_SALARIES               decision/per_column/median                regression     regression  0.232858  0.143847  0.429851           4
-  REG_TEXT_MONTGOMERY_SALARIES          frozen/e5_large_v2/per_column32                regression     regression  0.292718  0.141534  0.456535           4
-  REG_TEXT_MONTGOMERY_SALARIES          frozen/e5_small_v2/per_column32                regression     regression  0.275153  0.133418  0.443660           4
-  REG_TEXT_MONTGOMERY_SALARIES frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.278261  0.086738  0.444943           4
-  REG_TEXT_MONTGOMERY_SALARIES                             native/ag_mm                regression     regression -2.470817 -2.470817 -2.470817           1
-  REG_TEXT_MONTGOMERY_SALARIES                        native/contexttab                regression     regression -0.295486 -0.295486 -0.295486           1
-  REG_TEXT_MONTGOMERY_SALARIES                           native/tabstar                regression     regression  0.053634  0.053634  0.053634           1
-  REG_TEXT_MONTGOMERY_SALARIES             probe/e5_small_v2/per_column                regression     regression  0.315427  0.218264  0.437630           4
-  REG_TEXT_MONTGOMERY_SALARIES         tar/e5_small_v2_tar/per_column32                regression     regression  0.339573  0.182426  0.477733           4
-      REG_TEXT_ROTTEN_TOMATOES              decision+frozen/both/median                regression     regression  0.562105  0.514441  0.610312           4
-      REG_TEXT_ROTTEN_TOMATOES                 decision+tar/both/median                regression     regression  0.563845  0.516256  0.604873           4
-      REG_TEXT_ROTTEN_TOMATOES                     decision/both/median                regression     regression  0.551937  0.487525  0.582515           4
-      REG_TEXT_ROTTEN_TOMATOES                    decision/joint/median                regression     regression  0.485965  0.435650  0.501433           4
-      REG_TEXT_ROTTEN_TOMATOES               decision/per_column/median                regression     regression  0.507964  0.403018  0.545985           4
-      REG_TEXT_ROTTEN_TOMATOES          frozen/e5_large_v2/per_column32                regression     regression  0.431415  0.369539  0.521052           4
-      REG_TEXT_ROTTEN_TOMATOES          frozen/e5_small_v2/per_column32                regression     regression  0.403534  0.366917  0.505549           4
-      REG_TEXT_ROTTEN_TOMATOES frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.380980  0.349261  0.475235           4
-      REG_TEXT_ROTTEN_TOMATOES                             native/ag_mm                regression     regression  0.397586  0.397586  0.397586           1
-      REG_TEXT_ROTTEN_TOMATOES                        native/contexttab                regression     regression  0.458673  0.458673  0.458673           1
-      REG_TEXT_ROTTEN_TOMATOES                           native/tabstar                regression     regression  0.409186  0.409186  0.409186           1
-      REG_TEXT_ROTTEN_TOMATOES             probe/e5_small_v2/per_column                regression     regression  0.376170  0.345105  0.445456           4
-      REG_TEXT_ROTTEN_TOMATOES         tar/e5_small_v2_tar/per_column32                regression     regression  0.420741  0.390013  0.507323           4
-     REG_TEXT_SCIMAGOJR_IMPACT              decision+frozen/both/median                regression     regression  0.671690  0.640395  0.686496           4
-     REG_TEXT_SCIMAGOJR_IMPACT                 decision+tar/both/median                regression     regression  0.673912  0.659975  0.695690           4
-     REG_TEXT_SCIMAGOJR_IMPACT                     decision/both/median                regression     regression  0.644964  0.640572  0.652847           4
-     REG_TEXT_SCIMAGOJR_IMPACT                    decision/joint/median                regression     regression  0.450764  0.410357  0.511379           4
-     REG_TEXT_SCIMAGOJR_IMPACT               decision/per_column/median                regression     regression  0.625102  0.567868  0.648613           4
-     REG_TEXT_SCIMAGOJR_IMPACT          frozen/e5_large_v2/per_column32                regression     regression  0.531889  0.371270  0.572631           4
-     REG_TEXT_SCIMAGOJR_IMPACT          frozen/e5_small_v2/per_column32                regression     regression  0.529212  0.360786  0.569726           4
-     REG_TEXT_SCIMAGOJR_IMPACT frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.547240  0.361132  0.587152           4
-     REG_TEXT_SCIMAGOJR_IMPACT                             native/ag_mm                regression     regression  0.137351  0.137351  0.137351           1
-     REG_TEXT_SCIMAGOJR_IMPACT                        native/contexttab                regression     regression  0.264832  0.264832  0.264832           1
-     REG_TEXT_SCIMAGOJR_IMPACT                           native/tabstar                regression     regression  0.501871  0.501871  0.501871           1
-     REG_TEXT_SCIMAGOJR_IMPACT             probe/e5_small_v2/per_column                regression     regression  0.500091  0.417412  0.521092           4
-     REG_TEXT_SCIMAGOJR_IMPACT         tar/e5_small_v2_tar/per_column32                regression     regression  0.554232  0.444340  0.583513           4
-   REG_TEXT_VANCOUVER_SALARIES              decision+frozen/both/median                regression     regression  0.757192  0.487950  0.830889           4
-   REG_TEXT_VANCOUVER_SALARIES                 decision+tar/both/median                regression     regression  0.768830  0.585298  0.831916           4
-   REG_TEXT_VANCOUVER_SALARIES                     decision/both/median                regression     regression  0.727579  0.416552  0.806233           4
-   REG_TEXT_VANCOUVER_SALARIES                    decision/joint/median                regression     regression  0.673293  0.382882  0.762789           4
-   REG_TEXT_VANCOUVER_SALARIES               decision/per_column/median                regression     regression  0.732597  0.359528  0.811425           4
-   REG_TEXT_VANCOUVER_SALARIES          frozen/e5_large_v2/per_column32                regression     regression  0.760399  0.371648  0.830143           4
-   REG_TEXT_VANCOUVER_SALARIES          frozen/e5_small_v2/per_column32                regression     regression  0.750349  0.340316  0.827992           4
-   REG_TEXT_VANCOUVER_SALARIES frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.725356  0.308615  0.823707           4
-   REG_TEXT_VANCOUVER_SALARIES                             native/ag_mm                regression     regression  0.622928  0.622928  0.622928           1
-   REG_TEXT_VANCOUVER_SALARIES                        native/contexttab                regression     regression  0.696351  0.696351  0.696351           1
-   REG_TEXT_VANCOUVER_SALARIES                           native/tabstar                regression     regression  0.731222  0.731222  0.731222           1
-   REG_TEXT_VANCOUVER_SALARIES             probe/e5_small_v2/per_column                regression     regression  0.708824  0.537452  0.753238           4
-   REG_TEXT_VANCOUVER_SALARIES         tar/e5_small_v2_tar/per_column32                regression     regression  0.774951  0.534266  0.831836           4
-    REG_TEXT_VIDEO_GAMES_SALES              decision+frozen/both/median                regression     regression  0.587379  0.348162  0.676786           4
-    REG_TEXT_VIDEO_GAMES_SALES                 decision+tar/both/median                regression     regression  0.589735  0.351906  0.677997           4
-    REG_TEXT_VIDEO_GAMES_SALES                     decision/both/median                regression     regression  0.565045  0.328139  0.641515           4
-    REG_TEXT_VIDEO_GAMES_SALES                    decision/joint/median                regression     regression  0.502143  0.327539  0.599315           4
-    REG_TEXT_VIDEO_GAMES_SALES               decision/per_column/median                regression     regression  0.572637  0.345121  0.641979           4
-    REG_TEXT_VIDEO_GAMES_SALES          frozen/e5_large_v2/per_column32                regression     regression  0.441444  0.152389  0.564829           4
-    REG_TEXT_VIDEO_GAMES_SALES          frozen/e5_small_v2/per_column32                regression     regression  0.460383  0.140019  0.576206           4
-    REG_TEXT_VIDEO_GAMES_SALES frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.465158  0.133611  0.568563           4
-    REG_TEXT_VIDEO_GAMES_SALES                             native/ag_mm                regression     regression  0.073722  0.073722  0.073722           1
-    REG_TEXT_VIDEO_GAMES_SALES                        native/contexttab                regression     regression  0.308766  0.308766  0.308766           1
-    REG_TEXT_VIDEO_GAMES_SALES                           native/tabstar                regression     regression  0.397092  0.397092  0.397092           1
-    REG_TEXT_VIDEO_GAMES_SALES             probe/e5_small_v2/per_column                regression     regression  0.399719  0.215746  0.477384           4
-    REG_TEXT_VIDEO_GAMES_SALES         tar/e5_small_v2_tar/per_column32                regression     regression  0.487826  0.184979  0.592063           4
+                    dataset_id                           representation                 task_type    task_family     value       low      high  predictors  at_ceiling  missing
+     BIN_TEXT_FAKE_JOB_POSTING              decision+frozen/both/median     binary_classification classification  0.806603  0.595824  0.910384           4           0        0
+     BIN_TEXT_FAKE_JOB_POSTING                 decision+tar/both/median     binary_classification classification  0.796280  0.730966  0.864464           4           0        0
+     BIN_TEXT_FAKE_JOB_POSTING                     decision/both/median     binary_classification classification  0.328297  0.203105  0.402073           4           0        0
+     BIN_TEXT_FAKE_JOB_POSTING                    decision/joint/median     binary_classification classification  0.235103  0.206330  0.245685           4           0        0
+     BIN_TEXT_FAKE_JOB_POSTING               decision/per_column/median     binary_classification classification  0.305548  0.185228  0.376008           4           0        0
+     BIN_TEXT_FAKE_JOB_POSTING          frozen/e5_large_v2/per_column32     binary_classification classification  0.803100  0.563689  0.910162           4           0        0
+     BIN_TEXT_FAKE_JOB_POSTING          frozen/e5_small_v2/per_column32     binary_classification classification  0.780167  0.562890  0.904604           4           0        0
+     BIN_TEXT_FAKE_JOB_POSTING frozen/qwen3_embedding_0_6b/per_column32     binary_classification classification  0.767219  0.551384  0.881848           4           0        0
+     BIN_TEXT_FAKE_JOB_POSTING                             native/ag_mm     binary_classification classification  0.705228  0.705228  0.705228           1           0        0
+     BIN_TEXT_FAKE_JOB_POSTING                        native/contexttab     binary_classification classification  0.675134  0.675134  0.675134           1           0        0
+     BIN_TEXT_FAKE_JOB_POSTING                           native/tabstar     binary_classification classification  0.765173  0.765173  0.765173           1           0        0
+     BIN_TEXT_FAKE_JOB_POSTING             probe/e5_small_v2/per_column     binary_classification classification  0.692867  0.677180  0.703984           4           0        0
+     BIN_TEXT_FAKE_JOB_POSTING         tar/e5_small_v2_tar/per_column32     binary_classification classification  0.789354  0.715443  0.861288           4           0        0
+      BIN_TEXT_JIGSAW_TOXICITY              decision+frozen/both/median     binary_classification classification  0.875079  0.871168  0.878722           4           0        0
+      BIN_TEXT_JIGSAW_TOXICITY                 decision+tar/both/median     binary_classification classification  0.922792  0.919844  0.923177           4           0        0
+      BIN_TEXT_JIGSAW_TOXICITY                     decision/both/median     binary_classification classification  0.857113  0.852751  0.862555           4           0        0
+      BIN_TEXT_JIGSAW_TOXICITY                    decision/joint/median     binary_classification classification  0.857113  0.852751  0.862555           4           0        0
+      BIN_TEXT_JIGSAW_TOXICITY               decision/per_column/median     binary_classification classification  0.857113  0.852751  0.862555           4           0        0
+      BIN_TEXT_JIGSAW_TOXICITY          frozen/e5_large_v2/per_column32     binary_classification classification  0.717951  0.706863  0.728736           4           0        0
+      BIN_TEXT_JIGSAW_TOXICITY          frozen/e5_small_v2/per_column32     binary_classification classification  0.703098  0.688408  0.716022           4           0        0
+      BIN_TEXT_JIGSAW_TOXICITY frozen/qwen3_embedding_0_6b/per_column32     binary_classification classification  0.684235  0.665104  0.694737           4           0        0
+      BIN_TEXT_JIGSAW_TOXICITY                             native/ag_mm     binary_classification classification  0.921084  0.921084  0.921084           1           0        0
+      BIN_TEXT_JIGSAW_TOXICITY                        native/contexttab     binary_classification classification  0.057211  0.057211  0.057211           1           0        0
+      BIN_TEXT_JIGSAW_TOXICITY                           native/tabstar     binary_classification classification  0.894707  0.894707  0.894707           1           0        0
+      BIN_TEXT_JIGSAW_TOXICITY             probe/e5_small_v2/per_column     binary_classification classification  0.788017  0.785268  0.789648           4           0        0
+      BIN_TEXT_JIGSAW_TOXICITY         tar/e5_small_v2_tar/per_column32     binary_classification classification  0.905532  0.902078  0.912321           4           0        0
+  BIN_TEXT_KICKSTARTER_FUNDING              decision+frozen/both/median     binary_classification classification  0.382723  0.338087  0.408797           4           0        0
+  BIN_TEXT_KICKSTARTER_FUNDING                 decision+tar/both/median     binary_classification classification  0.404904  0.397403  0.409978           4           0        0
+  BIN_TEXT_KICKSTARTER_FUNDING                     decision/both/median     binary_classification classification  0.232273  0.230664  0.242753           4           0        0
+  BIN_TEXT_KICKSTARTER_FUNDING                    decision/joint/median     binary_classification classification  0.220780  0.218696  0.235219           4           0        0
+  BIN_TEXT_KICKSTARTER_FUNDING               decision/per_column/median     binary_classification classification  0.196681  0.195162  0.199513           4           0        0
+  BIN_TEXT_KICKSTARTER_FUNDING          frozen/e5_large_v2/per_column32     binary_classification classification  0.343204  0.257889  0.379932           4           0        0
+  BIN_TEXT_KICKSTARTER_FUNDING          frozen/e5_small_v2/per_column32     binary_classification classification  0.313821  0.237875  0.347997           4           0        0
+  BIN_TEXT_KICKSTARTER_FUNDING frozen/qwen3_embedding_0_6b/per_column32     binary_classification classification  0.286894  0.192530  0.323032           4           0        0
+  BIN_TEXT_KICKSTARTER_FUNDING                             native/ag_mm     binary_classification classification  0.293809  0.293809  0.293809           1           0        0
+  BIN_TEXT_KICKSTARTER_FUNDING                        native/contexttab     binary_classification classification -0.127947 -0.127947 -0.127947           1           0        0
+  BIN_TEXT_KICKSTARTER_FUNDING                           native/tabstar     binary_classification classification  0.316236  0.316236  0.316236           1           0        0
+  BIN_TEXT_KICKSTARTER_FUNDING             probe/e5_small_v2/per_column     binary_classification classification  0.260230  0.259763  0.294327           4           0        0
+  BIN_TEXT_KICKSTARTER_FUNDING         tar/e5_small_v2_tar/per_column32     binary_classification classification  0.358268  0.348041  0.361885           4           0        0
+MUL_TEXT_DATA_SCIENTIST_SALARY              decision+frozen/both/median multiclass_classification classification  0.593162  0.544303  0.646677           4           0        0
+MUL_TEXT_DATA_SCIENTIST_SALARY                 decision+tar/both/median multiclass_classification classification  0.597133  0.549600  0.642070           4           0        0
+MUL_TEXT_DATA_SCIENTIST_SALARY                     decision/both/median multiclass_classification classification  0.561674  0.522539  0.611170           4           0        0
+MUL_TEXT_DATA_SCIENTIST_SALARY                    decision/joint/median multiclass_classification classification  0.530436  0.499992  0.559309           4           0        0
+MUL_TEXT_DATA_SCIENTIST_SALARY               decision/per_column/median multiclass_classification classification  0.558904  0.515305  0.607282           4           0        0
+MUL_TEXT_DATA_SCIENTIST_SALARY          frozen/e5_large_v2/per_column32 multiclass_classification classification  0.589158  0.535373  0.643729           4           0        0
+MUL_TEXT_DATA_SCIENTIST_SALARY          frozen/e5_small_v2/per_column32 multiclass_classification classification  0.588348  0.536960  0.643379           4           0        0
+MUL_TEXT_DATA_SCIENTIST_SALARY frozen/qwen3_embedding_0_6b/per_column32 multiclass_classification classification  0.580246  0.528000  0.632668           4           0        0
+MUL_TEXT_DATA_SCIENTIST_SALARY                             native/ag_mm multiclass_classification classification  0.578680  0.578680  0.578680           1           0        0
+MUL_TEXT_DATA_SCIENTIST_SALARY                        native/contexttab multiclass_classification classification  0.521268  0.521268  0.521268           1           0        0
+MUL_TEXT_DATA_SCIENTIST_SALARY                           native/tabstar multiclass_classification classification  0.594271  0.594271  0.594271           1           0        0
+MUL_TEXT_DATA_SCIENTIST_SALARY             probe/e5_small_v2/per_column multiclass_classification classification  0.580480  0.554905  0.614125           4           0        0
+MUL_TEXT_DATA_SCIENTIST_SALARY         tar/e5_small_v2_tar/per_column32 multiclass_classification classification  0.596201  0.545967  0.640895           4           0        0
+ MUL_TEXT_MICHELIN_RESTAURANTS              decision+frozen/both/median multiclass_classification classification  0.438488  0.363852  0.479814           4           0        0
+ MUL_TEXT_MICHELIN_RESTAURANTS                 decision+tar/both/median multiclass_classification classification  0.450049  0.398989  0.478818           4           0        0
+ MUL_TEXT_MICHELIN_RESTAURANTS                     decision/both/median multiclass_classification classification  0.361639  0.303984  0.388413           4           0        0
+ MUL_TEXT_MICHELIN_RESTAURANTS                    decision/joint/median multiclass_classification classification  0.312209  0.281081  0.326737           4           0        0
+ MUL_TEXT_MICHELIN_RESTAURANTS               decision/per_column/median multiclass_classification classification  0.344194  0.276532  0.373711           4           0        0
+ MUL_TEXT_MICHELIN_RESTAURANTS          frozen/e5_large_v2/per_column32 multiclass_classification classification  0.362129  0.323533  0.411308           4           0        0
+ MUL_TEXT_MICHELIN_RESTAURANTS          frozen/e5_small_v2/per_column32 multiclass_classification classification  0.336801  0.289995  0.382029           4           0        0
+ MUL_TEXT_MICHELIN_RESTAURANTS frozen/qwen3_embedding_0_6b/per_column32 multiclass_classification classification  0.272844  0.236851  0.310119           4           0        0
+ MUL_TEXT_MICHELIN_RESTAURANTS                             native/ag_mm multiclass_classification classification  0.371381  0.371381  0.371381           1           0        0
+ MUL_TEXT_MICHELIN_RESTAURANTS                        native/contexttab multiclass_classification classification  0.146685  0.146685  0.146685           1           0        0
+ MUL_TEXT_MICHELIN_RESTAURANTS                           native/tabstar multiclass_classification classification  0.343906  0.343906  0.343906           1           0        0
+ MUL_TEXT_MICHELIN_RESTAURANTS             probe/e5_small_v2/per_column multiclass_classification classification  0.352329  0.320309  0.367369           4           0        0
+ MUL_TEXT_MICHELIN_RESTAURANTS         tar/e5_small_v2_tar/per_column32 multiclass_classification classification  0.392805  0.362454  0.419910           4           0        0
+    MUL_TEXT_PRODUCT_SENTIMENT              decision+frozen/both/median multiclass_classification classification  0.619028  0.548953  0.656548           4           0        0
+    MUL_TEXT_PRODUCT_SENTIMENT                 decision+tar/both/median multiclass_classification classification  0.592615  0.542916  0.629272           4           0        0
+    MUL_TEXT_PRODUCT_SENTIMENT                     decision/both/median multiclass_classification classification  0.566912  0.509545  0.599043           4           0        0
+    MUL_TEXT_PRODUCT_SENTIMENT                    decision/joint/median multiclass_classification classification  0.566912  0.509545  0.599043           4           0        0
+    MUL_TEXT_PRODUCT_SENTIMENT               decision/per_column/median multiclass_classification classification  0.566912  0.509545  0.599043           4           0        0
+    MUL_TEXT_PRODUCT_SENTIMENT          frozen/e5_large_v2/per_column32 multiclass_classification classification  0.551740  0.492933  0.594111           4           0        0
+    MUL_TEXT_PRODUCT_SENTIMENT          frozen/e5_small_v2/per_column32 multiclass_classification classification  0.522138  0.469175  0.582017           4           0        0
+    MUL_TEXT_PRODUCT_SENTIMENT frozen/qwen3_embedding_0_6b/per_column32 multiclass_classification classification  0.456439  0.374291  0.511813           4           0        0
+    MUL_TEXT_PRODUCT_SENTIMENT                             native/ag_mm multiclass_classification classification -0.115600 -0.115600 -0.115600           1           0        0
+    MUL_TEXT_PRODUCT_SENTIMENT                        native/contexttab multiclass_classification classification  0.237725  0.237725  0.237725           1           0        0
+    MUL_TEXT_PRODUCT_SENTIMENT                           native/tabstar multiclass_classification classification  0.415814  0.415814  0.415814           1           0        0
+    MUL_TEXT_PRODUCT_SENTIMENT             probe/e5_small_v2/per_column multiclass_classification classification  0.500650  0.392528  0.512012           4           0        0
+    MUL_TEXT_PRODUCT_SENTIMENT         tar/e5_small_v2_tar/per_column32 multiclass_classification classification  0.525314  0.484519  0.571411           4           0        0
+         MUL_TEXT_US_ACCIDENTS              decision+frozen/both/median multiclass_classification classification  0.783405  0.721720  0.811580           4           0        0
+         MUL_TEXT_US_ACCIDENTS                 decision+tar/both/median multiclass_classification classification  0.830172  0.794913  0.883565           4           0        0
+         MUL_TEXT_US_ACCIDENTS                     decision/both/median multiclass_classification classification  0.690096  0.415764  0.695817           4           0        0
+         MUL_TEXT_US_ACCIDENTS                    decision/joint/median multiclass_classification classification  0.598982  0.336001  0.633379           4           0        0
+         MUL_TEXT_US_ACCIDENTS               decision/per_column/median multiclass_classification classification  0.666064  0.382122  0.671918           4           0        0
+         MUL_TEXT_US_ACCIDENTS          frozen/e5_large_v2/per_column32 multiclass_classification classification  0.780057  0.712052  0.808783           4           0        0
+         MUL_TEXT_US_ACCIDENTS          frozen/e5_small_v2/per_column32 multiclass_classification classification  0.768870  0.694255  0.804986           4           0        0
+         MUL_TEXT_US_ACCIDENTS frozen/qwen3_embedding_0_6b/per_column32 multiclass_classification classification  0.785390  0.716231  0.816409           4           0        0
+         MUL_TEXT_US_ACCIDENTS                             native/ag_mm multiclass_classification classification  0.723678  0.723678  0.723678           1           0        0
+         MUL_TEXT_US_ACCIDENTS                        native/contexttab multiclass_classification classification  0.461623  0.461623  0.461623           1           0        0
+         MUL_TEXT_US_ACCIDENTS                           native/tabstar multiclass_classification classification  0.767516  0.767516  0.767516           1           0        0
+         MUL_TEXT_US_ACCIDENTS             probe/e5_small_v2/per_column multiclass_classification classification  0.735189  0.708534  0.780644           4           0        0
+         MUL_TEXT_US_ACCIDENTS         tar/e5_small_v2_tar/per_column32 multiclass_classification classification  0.828622  0.791602  0.883825           4           0        0
+          MUL_TEXT_WINE_REVIEW              decision+frozen/both/median multiclass_classification classification  0.936627  0.916561  0.950257           4           0        0
+          MUL_TEXT_WINE_REVIEW                 decision+tar/both/median multiclass_classification classification  0.941965  0.933072  0.952841           4           0        0
+          MUL_TEXT_WINE_REVIEW                     decision/both/median multiclass_classification classification  0.933537  0.902300  0.944121           4           0        0
+          MUL_TEXT_WINE_REVIEW                    decision/joint/median multiclass_classification classification  0.927782  0.879402  0.940813           4           0        0
+          MUL_TEXT_WINE_REVIEW               decision/per_column/median multiclass_classification classification  0.933445  0.898568  0.944285           4           0        0
+          MUL_TEXT_WINE_REVIEW          frozen/e5_large_v2/per_column32 multiclass_classification classification  0.884151  0.840374  0.912262           4           0        0
+          MUL_TEXT_WINE_REVIEW          frozen/e5_small_v2/per_column32 multiclass_classification classification  0.879738  0.831828  0.909555           4           0        0
+          MUL_TEXT_WINE_REVIEW frozen/qwen3_embedding_0_6b/per_column32 multiclass_classification classification  0.905513  0.862200  0.929907           4           0        0
+          MUL_TEXT_WINE_REVIEW                             native/ag_mm multiclass_classification classification  0.914995  0.914995  0.914995           1           0        0
+          MUL_TEXT_WINE_REVIEW                        native/contexttab multiclass_classification classification  0.624122  0.624122  0.624122           1           0        0
+          MUL_TEXT_WINE_REVIEW                           native/tabstar multiclass_classification classification  0.927430  0.927430  0.927430           1           0        0
+          MUL_TEXT_WINE_REVIEW             probe/e5_small_v2/per_column multiclass_classification classification  0.908536  0.887066  0.920049           4           0        0
+          MUL_TEXT_WINE_REVIEW         tar/e5_small_v2_tar/per_column32 multiclass_classification classification  0.935353  0.923466  0.945510           4           0        0
+MUL_TEXT_WOMEN_CLOTHING_REVIEW              decision+frozen/both/median multiclass_classification classification  0.630724  0.622129  0.640570           4           0        0
+MUL_TEXT_WOMEN_CLOTHING_REVIEW                 decision+tar/both/median multiclass_classification classification  0.626134  0.620223  0.633991           4           0        0
+MUL_TEXT_WOMEN_CLOTHING_REVIEW                     decision/both/median multiclass_classification classification  0.617298  0.613650  0.633157           4           0        0
+MUL_TEXT_WOMEN_CLOTHING_REVIEW                    decision/joint/median multiclass_classification classification  0.613016  0.608933  0.623752           4           0        0
+MUL_TEXT_WOMEN_CLOTHING_REVIEW               decision/per_column/median multiclass_classification classification  0.613038  0.610656  0.628630           4           0        0
+MUL_TEXT_WOMEN_CLOTHING_REVIEW          frozen/e5_large_v2/per_column32 multiclass_classification classification  0.586490  0.579855  0.601191           4           0        0
+MUL_TEXT_WOMEN_CLOTHING_REVIEW          frozen/e5_small_v2/per_column32 multiclass_classification classification  0.562396  0.554723  0.578002           4           0        0
+MUL_TEXT_WOMEN_CLOTHING_REVIEW frozen/qwen3_embedding_0_6b/per_column32 multiclass_classification classification  0.540828  0.531348  0.554098           4           0        0
+MUL_TEXT_WOMEN_CLOTHING_REVIEW                             native/ag_mm multiclass_classification classification  0.576215  0.576215  0.576215           1           0        0
+MUL_TEXT_WOMEN_CLOTHING_REVIEW                        native/contexttab multiclass_classification classification  0.224114  0.224114  0.224114           1           0        0
+MUL_TEXT_WOMEN_CLOTHING_REVIEW                           native/tabstar multiclass_classification classification  0.572936  0.572936  0.572936           1           0        0
+MUL_TEXT_WOMEN_CLOTHING_REVIEW             probe/e5_small_v2/per_column multiclass_classification classification  0.561906  0.557879  0.583846           4           0        0
+MUL_TEXT_WOMEN_CLOTHING_REVIEW         tar/e5_small_v2_tar/per_column32 multiclass_classification classification  0.580394  0.573847  0.596812           4           0        0
+        REG_TEXT_BABIES_PRICES              decision+frozen/both/median                regression     regression  0.770933  0.475627  0.834930           4           0        0
+        REG_TEXT_BABIES_PRICES                 decision+tar/both/median                regression     regression  0.788965  0.587297  0.844036           4           0        0
+        REG_TEXT_BABIES_PRICES                     decision/both/median                regression     regression  0.700536  0.231267  0.783087           4           0        0
+        REG_TEXT_BABIES_PRICES                    decision/joint/median                regression     regression  0.541236  0.193040  0.667499           4           0        0
+        REG_TEXT_BABIES_PRICES               decision/per_column/median                regression     regression  0.697760  0.203869  0.772952           4           0        0
+        REG_TEXT_BABIES_PRICES          frozen/e5_large_v2/per_column32                regression     regression  0.758267  0.429799  0.819510           4           0        0
+        REG_TEXT_BABIES_PRICES          frozen/e5_small_v2/per_column32                regression     regression  0.738951  0.420739  0.831352           4           0        0
+        REG_TEXT_BABIES_PRICES frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.733967  0.409189  0.798364           4           0        0
+        REG_TEXT_BABIES_PRICES                             native/ag_mm                regression     regression  0.789707  0.789707  0.789707           1           0        0
+        REG_TEXT_BABIES_PRICES                        native/contexttab                regression     regression  0.693914  0.693914  0.693914           1           0        0
+        REG_TEXT_BABIES_PRICES                           native/tabstar                regression     regression  0.768645  0.768645  0.768645           1           0        0
+        REG_TEXT_BABIES_PRICES             probe/e5_small_v2/per_column                regression     regression  0.734526  0.593203  0.780809           4           0        0
+        REG_TEXT_BABIES_PRICES         tar/e5_small_v2_tar/per_column32                regression     regression  0.779031  0.558480  0.828722           4           0        0
+           REG_TEXT_BOOK_PRICE              decision+frozen/both/median                regression     regression  0.528683  0.381292  0.582173           4           0        0
+           REG_TEXT_BOOK_PRICE                 decision+tar/both/median                regression     regression  0.515973  0.409364  0.556013           4           0        0
+           REG_TEXT_BOOK_PRICE                     decision/both/median                regression     regression  0.486168  0.304371  0.540118           4           0        0
+           REG_TEXT_BOOK_PRICE                    decision/joint/median                regression     regression  0.358200  0.230490  0.398382           4           0        0
+           REG_TEXT_BOOK_PRICE               decision/per_column/median                regression     regression  0.474521  0.274922  0.522512           4           0        0
+           REG_TEXT_BOOK_PRICE          frozen/e5_large_v2/per_column32                regression     regression  0.495121  0.323565  0.558938           4           0        0
+           REG_TEXT_BOOK_PRICE          frozen/e5_small_v2/per_column32                regression     regression  0.472680  0.295450  0.538228           4           0        0
+           REG_TEXT_BOOK_PRICE frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.469558  0.311018  0.528767           4           0        0
+           REG_TEXT_BOOK_PRICE                             native/ag_mm                regression     regression  0.457862  0.457862  0.457862           1           0        0
+           REG_TEXT_BOOK_PRICE                        native/contexttab                regression     regression  0.411469  0.411469  0.411469           1           0        0
+           REG_TEXT_BOOK_PRICE                           native/tabstar                regression     regression  0.337242  0.337242  0.337242           1           0        0
+           REG_TEXT_BOOK_PRICE             probe/e5_small_v2/per_column                regression     regression  0.415445  0.322618  0.447258           4           0        0
+           REG_TEXT_BOOK_PRICE         tar/e5_small_v2_tar/per_column32                regression     regression  0.460588  0.340674  0.500166           4           0        0
+     REG_TEXT_BOOK_READABILITY              decision+frozen/both/median                regression     regression  0.100844  0.068792  0.156569           4           0        0
+     REG_TEXT_BOOK_READABILITY                 decision+tar/both/median                regression     regression  0.159411  0.073715  0.183887           4           0        0
+     REG_TEXT_BOOK_READABILITY                     decision/both/median                regression     regression  0.041825  0.036862  0.046117           4           0        0
+     REG_TEXT_BOOK_READABILITY                    decision/joint/median                regression     regression  0.026002  0.022364  0.031149           4           0        0
+     REG_TEXT_BOOK_READABILITY               decision/per_column/median                regression     regression  0.036775  0.030836  0.039340           4           0        0
+     REG_TEXT_BOOK_READABILITY          frozen/e5_large_v2/per_column32                regression     regression  0.119425  0.077150  0.165140           4           0        0
+     REG_TEXT_BOOK_READABILITY          frozen/e5_small_v2/per_column32                regression     regression  0.096849  0.053348  0.145820           4           0        0
+     REG_TEXT_BOOK_READABILITY frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.112670  0.090548  0.180559           4           0        0
+     REG_TEXT_BOOK_READABILITY                             native/ag_mm                regression     regression  0.341692  0.341692  0.341692           1           0        0
+     REG_TEXT_BOOK_READABILITY                        native/contexttab                regression     regression  0.101675  0.101675  0.101675           1           0        0
+     REG_TEXT_BOOK_READABILITY                           native/tabstar                regression     regression  0.224830  0.224830  0.224830           1           0        0
+     REG_TEXT_BOOK_READABILITY             probe/e5_small_v2/per_column                regression     regression  0.126289  0.109803  0.141591           4           0        0
+     REG_TEXT_BOOK_READABILITY         tar/e5_small_v2_tar/per_column32                regression     regression  0.160990  0.064063  0.179578           4           0        0
+  REG_TEXT_MERCARI_MARKETPLACE              decision+frozen/both/median                regression     regression  0.560936  0.432728  0.616019           4           0        0
+  REG_TEXT_MERCARI_MARKETPLACE                 decision+tar/both/median                regression     regression  0.572349  0.517965  0.600558           4           0        0
+  REG_TEXT_MERCARI_MARKETPLACE                     decision/both/median                regression     regression  0.532800  0.341688  0.569975           4           0        0
+  REG_TEXT_MERCARI_MARKETPLACE                    decision/joint/median                regression     regression  0.336408  0.232552  0.354540           4           0        0
+  REG_TEXT_MERCARI_MARKETPLACE               decision/per_column/median                regression     regression  0.504264  0.311525  0.539672           4           0        0
+  REG_TEXT_MERCARI_MARKETPLACE          frozen/e5_large_v2/per_column32                regression     regression  0.496189  0.307045  0.574184           4           0        0
+  REG_TEXT_MERCARI_MARKETPLACE          frozen/e5_small_v2/per_column32                regression     regression  0.478428  0.264239  0.558340           4           0        0
+  REG_TEXT_MERCARI_MARKETPLACE frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.466371  0.272050  0.539411           4           0        0
+  REG_TEXT_MERCARI_MARKETPLACE                             native/ag_mm                regression     regression  0.542187  0.542187  0.542187           1           0        0
+  REG_TEXT_MERCARI_MARKETPLACE                        native/contexttab                regression     regression  0.360797  0.360797  0.360797           1           0        0
+  REG_TEXT_MERCARI_MARKETPLACE                           native/tabstar                regression     regression  0.521072  0.521072  0.521072           1           0        0
+  REG_TEXT_MERCARI_MARKETPLACE             probe/e5_small_v2/per_column                regression     regression  0.437223  0.365545  0.459204           4           0        0
+  REG_TEXT_MERCARI_MARKETPLACE         tar/e5_small_v2_tar/per_column32                regression     regression  0.524028  0.464597  0.551929           4           0        0
+  REG_TEXT_MONTGOMERY_SALARIES              decision+frozen/both/median                regression     regression  0.319995  0.138059  0.437395           4           0        0
+  REG_TEXT_MONTGOMERY_SALARIES                 decision+tar/both/median                regression     regression  0.351600  0.179367  0.470130           4           0        0
+  REG_TEXT_MONTGOMERY_SALARIES                     decision/both/median                regression     regression  0.213019  0.177399  0.430736           4           0        0
+  REG_TEXT_MONTGOMERY_SALARIES                    decision/joint/median                regression     regression  0.148449  0.104079  0.315236           4           0        0
+  REG_TEXT_MONTGOMERY_SALARIES               decision/per_column/median                regression     regression  0.232858  0.143847  0.429851           4           0        0
+  REG_TEXT_MONTGOMERY_SALARIES          frozen/e5_large_v2/per_column32                regression     regression  0.292718  0.141534  0.456535           4           0        0
+  REG_TEXT_MONTGOMERY_SALARIES          frozen/e5_small_v2/per_column32                regression     regression  0.275153  0.133418  0.443660           4           0        0
+  REG_TEXT_MONTGOMERY_SALARIES frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.278261  0.086738  0.444943           4           0        0
+  REG_TEXT_MONTGOMERY_SALARIES                             native/ag_mm                regression     regression -2.470817 -2.470817 -2.470817           1           0        0
+  REG_TEXT_MONTGOMERY_SALARIES                        native/contexttab                regression     regression -0.295486 -0.295486 -0.295486           1           0        0
+  REG_TEXT_MONTGOMERY_SALARIES                           native/tabstar                regression     regression  0.053634  0.053634  0.053634           1           0        0
+  REG_TEXT_MONTGOMERY_SALARIES             probe/e5_small_v2/per_column                regression     regression  0.315427  0.218264  0.437630           4           0        0
+  REG_TEXT_MONTGOMERY_SALARIES         tar/e5_small_v2_tar/per_column32                regression     regression  0.339573  0.182426  0.477733           4           0        0
+      REG_TEXT_ROTTEN_TOMATOES              decision+frozen/both/median                regression     regression  0.562105  0.514441  0.610312           4           0        0
+      REG_TEXT_ROTTEN_TOMATOES                 decision+tar/both/median                regression     regression  0.563845  0.516256  0.604873           4           0        0
+      REG_TEXT_ROTTEN_TOMATOES                     decision/both/median                regression     regression  0.551937  0.487525  0.582515           4           0        0
+      REG_TEXT_ROTTEN_TOMATOES                    decision/joint/median                regression     regression  0.485965  0.435650  0.501433           4           0        0
+      REG_TEXT_ROTTEN_TOMATOES               decision/per_column/median                regression     regression  0.507964  0.403018  0.545985           4           0        0
+      REG_TEXT_ROTTEN_TOMATOES          frozen/e5_large_v2/per_column32                regression     regression  0.431415  0.369539  0.521052           4           0        0
+      REG_TEXT_ROTTEN_TOMATOES          frozen/e5_small_v2/per_column32                regression     regression  0.403534  0.366917  0.505549           4           0        0
+      REG_TEXT_ROTTEN_TOMATOES frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.380980  0.349261  0.475235           4           0        0
+      REG_TEXT_ROTTEN_TOMATOES                             native/ag_mm                regression     regression  0.397586  0.397586  0.397586           1           0        0
+      REG_TEXT_ROTTEN_TOMATOES                        native/contexttab                regression     regression  0.458673  0.458673  0.458673           1           0        0
+      REG_TEXT_ROTTEN_TOMATOES                           native/tabstar                regression     regression  0.409186  0.409186  0.409186           1           0        0
+      REG_TEXT_ROTTEN_TOMATOES             probe/e5_small_v2/per_column                regression     regression  0.376170  0.345105  0.445456           4           0        0
+      REG_TEXT_ROTTEN_TOMATOES         tar/e5_small_v2_tar/per_column32                regression     regression  0.420741  0.390013  0.507323           4           0        0
+     REG_TEXT_SCIMAGOJR_IMPACT              decision+frozen/both/median                regression     regression  0.671690  0.640395  0.686496           4           0        0
+     REG_TEXT_SCIMAGOJR_IMPACT                 decision+tar/both/median                regression     regression  0.673912  0.659975  0.695690           4           0        0
+     REG_TEXT_SCIMAGOJR_IMPACT                     decision/both/median                regression     regression  0.644964  0.640572  0.652847           4           0        0
+     REG_TEXT_SCIMAGOJR_IMPACT                    decision/joint/median                regression     regression  0.450764  0.410357  0.511379           4           0        0
+     REG_TEXT_SCIMAGOJR_IMPACT               decision/per_column/median                regression     regression  0.625102  0.567868  0.648613           4           0        0
+     REG_TEXT_SCIMAGOJR_IMPACT          frozen/e5_large_v2/per_column32                regression     regression  0.531889  0.371270  0.572631           4           0        0
+     REG_TEXT_SCIMAGOJR_IMPACT          frozen/e5_small_v2/per_column32                regression     regression  0.529212  0.360786  0.569726           4           0        0
+     REG_TEXT_SCIMAGOJR_IMPACT frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.547240  0.361132  0.587152           4           0        0
+     REG_TEXT_SCIMAGOJR_IMPACT                             native/ag_mm                regression     regression  0.137351  0.137351  0.137351           1           0        0
+     REG_TEXT_SCIMAGOJR_IMPACT                        native/contexttab                regression     regression  0.264832  0.264832  0.264832           1           0        0
+     REG_TEXT_SCIMAGOJR_IMPACT                           native/tabstar                regression     regression  0.501871  0.501871  0.501871           1           0        0
+     REG_TEXT_SCIMAGOJR_IMPACT             probe/e5_small_v2/per_column                regression     regression  0.500091  0.417412  0.521092           4           0        0
+     REG_TEXT_SCIMAGOJR_IMPACT         tar/e5_small_v2_tar/per_column32                regression     regression  0.554232  0.444340  0.583513           4           0        0
+   REG_TEXT_VANCOUVER_SALARIES              decision+frozen/both/median                regression     regression  0.757192  0.487950  0.830889           4           0        0
+   REG_TEXT_VANCOUVER_SALARIES                 decision+tar/both/median                regression     regression  0.768830  0.585298  0.831916           4           0        0
+   REG_TEXT_VANCOUVER_SALARIES                     decision/both/median                regression     regression  0.727579  0.416552  0.806233           4           0        0
+   REG_TEXT_VANCOUVER_SALARIES                    decision/joint/median                regression     regression  0.673293  0.382882  0.762789           4           0        0
+   REG_TEXT_VANCOUVER_SALARIES               decision/per_column/median                regression     regression  0.732597  0.359528  0.811425           4           0        0
+   REG_TEXT_VANCOUVER_SALARIES          frozen/e5_large_v2/per_column32                regression     regression  0.760399  0.371648  0.830143           4           0        0
+   REG_TEXT_VANCOUVER_SALARIES          frozen/e5_small_v2/per_column32                regression     regression  0.750349  0.340316  0.827992           4           0        0
+   REG_TEXT_VANCOUVER_SALARIES frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.725356  0.308615  0.823707           4           0        0
+   REG_TEXT_VANCOUVER_SALARIES                             native/ag_mm                regression     regression  0.622928  0.622928  0.622928           1           0        0
+   REG_TEXT_VANCOUVER_SALARIES                        native/contexttab                regression     regression  0.696351  0.696351  0.696351           1           0        0
+   REG_TEXT_VANCOUVER_SALARIES                           native/tabstar                regression     regression  0.731222  0.731222  0.731222           1           0        0
+   REG_TEXT_VANCOUVER_SALARIES             probe/e5_small_v2/per_column                regression     regression  0.708824  0.537452  0.753238           4           0        0
+   REG_TEXT_VANCOUVER_SALARIES         tar/e5_small_v2_tar/per_column32                regression     regression  0.774951  0.534266  0.831836           4           0        0
+    REG_TEXT_VIDEO_GAMES_SALES              decision+frozen/both/median                regression     regression  0.587379  0.348162  0.676786           4           0        0
+    REG_TEXT_VIDEO_GAMES_SALES                 decision+tar/both/median                regression     regression  0.589735  0.351906  0.677997           4           0        0
+    REG_TEXT_VIDEO_GAMES_SALES                     decision/both/median                regression     regression  0.565045  0.328139  0.641515           4           0        0
+    REG_TEXT_VIDEO_GAMES_SALES                    decision/joint/median                regression     regression  0.502143  0.327539  0.599315           4           0        0
+    REG_TEXT_VIDEO_GAMES_SALES               decision/per_column/median                regression     regression  0.572637  0.345121  0.641979           4           0        0
+    REG_TEXT_VIDEO_GAMES_SALES          frozen/e5_large_v2/per_column32                regression     regression  0.441444  0.152389  0.564829           4           0        0
+    REG_TEXT_VIDEO_GAMES_SALES          frozen/e5_small_v2/per_column32                regression     regression  0.460383  0.140019  0.576206           4           0        0
+    REG_TEXT_VIDEO_GAMES_SALES frozen/qwen3_embedding_0_6b/per_column32                regression     regression  0.465158  0.133611  0.568563           4           0        0
+    REG_TEXT_VIDEO_GAMES_SALES                             native/ag_mm                regression     regression  0.073722  0.073722  0.073722           1           0        0
+    REG_TEXT_VIDEO_GAMES_SALES                        native/contexttab                regression     regression  0.308766  0.308766  0.308766           1           0        0
+    REG_TEXT_VIDEO_GAMES_SALES                           native/tabstar                regression     regression  0.397092  0.397092  0.397092           1           0        0
+    REG_TEXT_VIDEO_GAMES_SALES             probe/e5_small_v2/per_column                regression     regression  0.399719  0.215746  0.477384           4           0        0
+    REG_TEXT_VIDEO_GAMES_SALES         tar/e5_small_v2_tar/per_column32                regression     regression  0.487826  0.184979  0.592063           4           0        0
 
 
 ========================================================================================
@@ -93611,81 +93671,24 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW         tar/e5_small_v2_tar/per_column32 multicla
 ========================================================================================
 
 
-Extraction accounting evidence
-{
-  "status": "recorded_exact_counts_for_current_inputs",
-  "audits": {
-    "cloudflare": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ],
-    "liquid": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ],
-    "perplexity": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ],
-    "strands": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ],
-    "intern": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ],
-    "liquid_lfm3": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ],
-    "h2o": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ],
-    "sii": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ],
-    "decision3": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ],
-    "nimble": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ],
-    "kev": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ],
-    "drex_max": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ],
-    "mammoth": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ],
-    "glide": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ],
-    "sieve": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ],
-    "knowline": [
-      ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
-    ]
-  },
-  "compute_ledger": "compute_ledger.json"
-}
-
-
-GPU-hours per 1,000 distinct requests
-   provider  successful_gpu_hours  distinct_requests  successful_datasets  audited_datasets                                                 request_audit_id  gpu_hours_per_1000_requests compute_status
-     liquid             11.840556            1698127                   18                18 e8d24fe8bcd5d4561df57abf3c49992a6ea1cea5091431a5c18ddd39399f352d                     0.006973       measured
-liquid_lfm3             24.134167            1698127                   18                18 b1b8530aa3b2535781d9e505e2a882f414a0888266011b87356d8fe717e5336a                     0.014212       measured
- perplexity             32.080000            1698127                   18                18 7ba012fb09b3191e6866a88815bf6f1ba6e96c60bb3525a345b3778ab6a9fb5a                     0.018891       measured
- cloudflare             25.298056            1698127                   18                18 d4aefbf84bcf0b8330ec51b217fa304eccd2fc5544e86c2d48634536dfa649aa                     0.014898       measured
-    strands             22.313333            1698127                   18                18 0c71f153834c5a90c536da238b3e3fc01f524a4451eae604827a5c5ed80481bd                     0.013140       measured
-     intern             32.651111            1698127                   18                18 1ca57b4e0754286d553a78d6b93b1a3351eddecd48fbb1267f2c5d1cfa880ece                     0.019228       measured
-        h2o             30.443611            1698127                   18                18 ca21f695e5c96ab01ce15023820ae0a725a0013374cf1654bfe5a9ef86821883                     0.017928       measured
-        sii             57.017500            1698127                   18                18 262966ac50fca3ce59f808153466997fb7c0b39197bbb431ccd9e0d54b8f4dba                     0.033577       measured
-        kev             51.259722            1698127                   18                18 8e53d0ce092482081588e50506a3d5d13075cb369c461248c383f02d3bcd90b2                     0.030186       measured
-  decision3             48.785556            1698127                   18                18 0ebf38be28e054643993dd10ef8808e00236c8f720bc0bc22e1cf5b26eb3aa97                     0.028729       measured
-     nimble             44.409444            1698127                   18                18 244e0e94fcada8ec0d9e071033f7d47d9d8058579223502ce9801a55ff3c9f80                     0.026152       measured
-      glide             45.618611            1698127                   18                18 cf6cd17d6ef0f2268817cfbcf25feeb2850b358fcd1efdfd8c2f3e054920ea4d                     0.026864       measured
-    mammoth             68.279167            1698127                   18                18 a3d96a0c250932ca0e09d44887b232a996ff17fcbb8844098a52718f2f1cdbac                     0.040209       measured
-   drex_max             29.128889            1698127                   18                18 142be1d8c37216aa2e2b9c53a82dc885dc68ab005b81ce58dbd20f2a5faec6fa                     0.017154       measured
-   knowline             57.999444            1698127                   18                18 5fe97afda91762ba6a7617db156a439a66522c4421e689b26237c4e9cf0917c1                     0.034155       measured
-      sieve             52.045278            1698127                   18                18 e8a040c6c9c3317f8e4ac2ae4d8b77a104396df26df6c48585f38d1f137cec3f                     0.030649       measured
+Reviewed GPU-hours per 1,000 distinct requests and allocation breakdown
+   provider  distinct_requests hardware  successful_gpu_seconds  interrupted_gpu_seconds  gpu_hours_per_1000_requests                                          compute_status
+ cloudflare            1698127     b200                   91073                        0                     0.014898 reviewed extraction allocations including interruptions
+  decision3            1698127     b200                  175628                    45236                     0.036129 reviewed extraction allocations including interruptions
+   drex_max            1698127     b200                  104864                    58799                     0.026772 reviewed extraction allocations including interruptions
+      glide            1698127     b200                  164227                     9393                     0.028401 reviewed extraction allocations including interruptions
+        h2o            1698127     b200                  109597                        0                     0.017928 reviewed extraction allocations including interruptions
+     intern            1698127     b200                  117544                        0                     0.019228 reviewed extraction allocations including interruptions
+        kev            1698127     b200                  184535                    33182                     0.035614 reviewed extraction allocations including interruptions
+   knowline            1698127     b200                  208798                    50537                     0.042422 reviewed extraction allocations including interruptions
+     liquid            1698127     b200                   42626                     2631                     0.007403 reviewed extraction allocations including interruptions
+liquid_lfm3            1698127     b200                   86883                        0                     0.014212 reviewed extraction allocations including interruptions
+    mammoth            1698127     b200                  245805                    26264                     0.044505 reviewed extraction allocations including interruptions
+     nimble            1698127     b200                  159874                    27154                     0.030594 reviewed extraction allocations including interruptions
+ perplexity            1698127     b200                  115488                      324                     0.018944 reviewed extraction allocations including interruptions
+      sieve            1698127     b200                  187363                    58265                     0.040180 reviewed extraction allocations including interruptions
+        sii            1698127     b200                  205263                        0                     0.033577 reviewed extraction allocations including interruptions
+    strands            1698127     b200                   80328                     2695                     0.013581 reviewed extraction allocations including interruptions
 
 
 Figure: b_quality_vs_compute_fits
@@ -94218,22 +94221,22 @@ Measured costs and gains by input
              decision+frozen/both/median  0.598601  0.520086  0.653610                 0.000037                          NaN      NaN                NaN
                 decision+tar/both/median  0.609402  0.569285  0.653338                 0.000054                          NaN      NaN                NaN
                 decision/both/cloudflare  0.505407  0.397139  0.553557                 0.000023                     0.014898 0.490378               18.0
-                 decision/both/decision3  0.556356  0.448541  0.599899                 0.000020                     0.028729 0.540288               18.0
-                  decision/both/drex_max  0.555070  0.456109  0.597259                 0.000024                     0.017154 0.540877               18.0
-                     decision/both/glide  0.564013  0.471167  0.605848                 0.000022                     0.026864 0.551260               18.0
+                 decision/both/decision3  0.556356  0.448541  0.599899                 0.000020                     0.036129 0.540288               18.0
+                  decision/both/drex_max  0.555070  0.456109  0.597259                 0.000024                     0.026772 0.540877               18.0
+                     decision/both/glide  0.564013  0.471167  0.605848                 0.000022                     0.028401 0.551260               18.0
                        decision/both/h2o  0.473562  0.310894  0.527894                 0.000023                     0.017928 0.446478               18.0
                     decision/both/intern  0.462713 -0.572009  0.512818                 0.000022                     0.019228 0.216559               18.0
-                       decision/both/kev  0.537611  0.438810  0.586981                 0.000021                     0.030186 0.525253               18.0
-                  decision/both/knowline  0.571820  0.496837  0.611090                 0.000020                     0.034155 0.562892               18.0
-                    decision/both/liquid  0.449895  0.302282  0.509722                 0.000023                     0.006973 0.427949               18.0
+                       decision/both/kev  0.537611  0.438810  0.586981                 0.000021                     0.035614 0.525253               18.0
+                  decision/both/knowline  0.571820  0.496837  0.611090                 0.000020                     0.042422 0.562892               18.0
+                    decision/both/liquid  0.449895  0.302282  0.509722                 0.000023                     0.007403 0.427949               18.0
                decision/both/liquid_lfm3  0.427386  0.270732  0.491863                 0.000023                     0.014212 0.404342               18.0
-                   decision/both/mammoth  0.565776  0.457658  0.608752                 0.000024                     0.040209 0.549490               18.0
-                    decision/both/median  0.532377  0.423002  0.577597                 0.000022                     0.022690      NaN                NaN
-                    decision/both/nimble  0.492051  0.369074  0.539553                 0.000022                     0.026152 0.473182               18.0
-                decision/both/perplexity  0.553857  0.458966  0.594644                 0.000023                     0.018891 0.540331               18.0
-                     decision/both/sieve  0.571659  0.481159  0.611971                 0.000019                     0.030649 0.559112               18.0
+                   decision/both/mammoth  0.565776  0.457658  0.608752                 0.000024                     0.044505 0.549490               18.0
+                    decision/both/median  0.532377  0.423002  0.577597                 0.000022                     0.027586      NaN                NaN
+                    decision/both/nimble  0.492051  0.369074  0.539553                 0.000022                     0.030594 0.473182               18.0
+                decision/both/perplexity  0.553857  0.458966  0.594644                 0.000023                     0.018944 0.540331               18.0
+                     decision/both/sieve  0.571659  0.481159  0.611971                 0.000019                     0.040180 0.559112               18.0
                        decision/both/sii  0.520878  0.399134  0.564525                 0.000022                     0.033577 0.501354               18.0
-                   decision/both/strands  0.438124  0.283043  0.503544                 0.000021                     0.013140 0.415709               18.0
+                   decision/both/strands  0.438124  0.283043  0.503544                 0.000021                     0.013581 0.415709               18.0
                    decision/joint/median  0.464373  0.383554  0.502670                 0.000021                          NaN      NaN                NaN
               decision/per_column/median  0.522709  0.396017  0.566034                 0.000023                          NaN      NaN                NaN
               frozen/e5_large_v2/joint64  0.516526  0.399588  0.582640                 0.000040                          NaN      NaN                NaN
@@ -94332,6 +94335,28 @@ classification joint uncertainty         9 0.052660    0.014463  0.038197     0.
 ========================================================================================
 6. Labelled data (B5)
 ========================================================================================
+
+
+Reading the comparison
+**Classification stability.** In 1,297 of 160,020 fits, mean log loss exceeds 5. This flags very confident errors. With few labels, scaling a nearly constant feature can amplify small differences. The flag is descriptive and all scores remain in the comparison.
+
+
+Large log losses with counts and denominators by predictor, dataset, input and budget
+model_id                     dataset_id                    feature_set  training_size  fits  flagged  median_loss  maximum_loss
+  linear      BIN_TEXT_FAKE_JOB_POSTING        non_text_plus_frozen_e5             32   150       26     0.232831     21.116499
+  linear MUL_TEXT_DATA_SCIENTIST_SALARY        non_text_plus_frozen_e5             32   150      150    20.971091     31.429146
+  linear MUL_TEXT_DATA_SCIENTIST_SALARY        non_text_plus_frozen_e5             64   150      129    10.944487     17.864312
+  linear  MUL_TEXT_MICHELIN_RESTAURANTS        non_text_plus_frozen_e5             32   150      150    24.665115     29.645914
+  linear  MUL_TEXT_MICHELIN_RESTAURANTS        non_text_plus_frozen_e5             64   150       12     1.372498     13.339334
+  linear          MUL_TEXT_US_ACCIDENTS        non_text_plus_frozen_e5             32   150      150    23.410076     27.815912
+  linear           MUL_TEXT_WINE_REVIEW             non_text_plus_both             32   800      318     4.536271     11.124564
+  linear           MUL_TEXT_WINE_REVIEW             non_text_plus_both             64   800       51     3.259545      7.676553
+  linear           MUL_TEXT_WINE_REVIEW        non_text_plus_frozen_e5             32   150      150    12.794165     17.276337
+  linear           MUL_TEXT_WINE_REVIEW        non_text_plus_frozen_e5             64   150      135     9.152509     11.770843
+  linear           MUL_TEXT_WINE_REVIEW        non_text_plus_frozen_e5            128    75        3     2.147113      9.443779
+  linear           MUL_TEXT_WINE_REVIEW non_text_plus_supervised_probe             32    50       11     3.836263      8.637543
+  linear           MUL_TEXT_WINE_REVIEW non_text_plus_supervised_probe             64    50        6     4.189837      6.570768
+  linear MUL_TEXT_WOMEN_CLOTHING_REVIEW        non_text_plus_frozen_e5             32   150        6     1.095392     26.296578
 
 
 Share of the gap closed at the common training budgets (%)
@@ -95044,7 +95069,7 @@ B/B_synthesis: 3 figures -> .\output\figures\B\B_synthesis
   01  b_ladder_headline
       Adding decisions to tabular predictors. Each column keeps the tabular predictor fixed. Dots show mean gains divided within each dataset by the gap between the structured baseline and 1. Lines give 95% bootstrap intervals across datasets. Green rows use decision features, with the median over all decision models computed separately for each dataset and predictor. Grey rows use other representations. Every positive gap counts. A perfect baseline leaves only the raw change.
   02  b_dataset_arm_heatmap
-      Input choice by dataset. Each cell gives the median share of the gap to a perfect score closed across eligible tabular predictors. Teal shows gains and brown shows losses. Decision inputs use the median over the full model cohort within each predictor. An asterisk marks reduced coverage and a cross marks missing data. Compare cells within the same row to hold the dataset fixed.
+      Input choice by dataset. Each cell gives the median share of the gap to a perfect score closed across eligible tabular predictors. Teal shows gains and brown shows losses. Decision inputs use the median over the full model cohort within each predictor. A star marks a perfect baseline excluded from that cell. A cross means a missing fit or no positive gap. Compare cells within a row.
   03  b_quality_vs_compute_fits
       Time and predictive gain. The left panel shows the median across predictors of their mean gain as a share of the gap to a perfect score. Green indicates decision features. The right panel shows median time to fit the predictor per 1,000 training rows. Whole systems include their native text processing in the measured fit and use the median structured baseline as a reference.
 This report reuses saved fold scores and recomputes the leave-one-dataset-out analysis when needed.
@@ -95077,13 +95102,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -98376,13 +98401,13 @@ Execution provenance
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -107197,13 +107222,13 @@ Execution provenance
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -107320,7 +107345,27 @@ Extraction timing evidence
 }
 
 
-Extraction accounting evidence
+Reviewed model allocations · successful and interrupted GPU seconds
+   provider  distinct_requests hardware  successful_gpu_seconds  interrupted_gpu_seconds  gpu_hours_per_1000_requests                                          compute_status
+ cloudflare            1698127     b200                   91073                        0                     0.014898 reviewed extraction allocations including interruptions
+  decision3            1698127     b200                  175628                    45236                     0.036129 reviewed extraction allocations including interruptions
+   drex_max            1698127     b200                  104864                    58799                     0.026772 reviewed extraction allocations including interruptions
+      glide            1698127     b200                  164227                     9393                     0.028401 reviewed extraction allocations including interruptions
+        h2o            1698127     b200                  109597                        0                     0.017928 reviewed extraction allocations including interruptions
+     intern            1698127     b200                  117544                        0                     0.019228 reviewed extraction allocations including interruptions
+        kev            1698127     b200                  184535                    33182                     0.035614 reviewed extraction allocations including interruptions
+   knowline            1698127     b200                  208798                    50537                     0.042422 reviewed extraction allocations including interruptions
+     liquid            1698127     b200                   42626                     2631                     0.007403 reviewed extraction allocations including interruptions
+liquid_lfm3            1698127     b200                   86883                        0                     0.014212 reviewed extraction allocations including interruptions
+    mammoth            1698127     b200                  245805                    26264                     0.044505 reviewed extraction allocations including interruptions
+     nimble            1698127     b200                  159874                    27154                     0.030594 reviewed extraction allocations including interruptions
+ perplexity            1698127     b200                  115488                      324                     0.018944 reviewed extraction allocations including interruptions
+      sieve            1698127     b200                  187363                    58265                     0.040180 reviewed extraction allocations including interruptions
+        sii            1698127     b200                  205263                        0                     0.033577 reviewed extraction allocations including interruptions
+    strands            1698127     b200                   80328                     2695                     0.013581 reviewed extraction allocations including interruptions
+
+
+Request counts
 {
   "status": "recorded_exact_counts_for_current_inputs",
   "audits": {
@@ -107372,33 +107417,32 @@ Extraction accounting evidence
     "knowline": [
       ".\\output\\general\\0\\manifests\\before_extraction\\token_audit.json"
     ]
-  },
-  "compute_ledger": ".\\output\\compute_ledger.json"
+  }
 }
 
 
 Successful inference and all measured attempts by extractor
-            model_id     kind  distinct_requests  timed_requests  timed_datasets  inference_gpu_hours  inference_gpu_hours_per_1000  ledger_gpu_hours_per_1000                       ledger_status  attempted_items  attempted_inference_gpu_hours  failed_batches
-                 jev   hosted                NaN             NaN               0                  NaN                           NaN                        NaN no successful GPU job in the ledger              NaN                            NaN             NaN
-              liquid decision          1698127.0       1697677.0              18              4.07326                       0.00240                    0.00697                            measured        1697677.0                        4.07326             0.0
-         liquid_lfm3 decision          1698127.0       1698127.0              18              5.01654                       0.00295                    0.01421                            measured        1698127.0                        5.01654             0.0
-          perplexity decision          1698127.0       1698127.0              18             21.19270                       0.01248                    0.01889                            measured        1698127.0                       21.19270             0.0
-          cloudflare decision          1698127.0       1698127.0              18             15.74026                       0.00927                    0.01490                            measured        1698127.0                       15.74026             0.0
-             strands decision          1698127.0       1697620.0              18             12.73735                       0.00750                    0.01314                            measured        1697620.0                       12.73735             0.0
-              intern decision          1698127.0       1698127.0              18             18.52811                       0.01091                    0.01923                            measured        1698127.0                       18.52811             0.0
-                 h2o decision          1698127.0       1698127.0              18             18.19118                       0.01071                    0.01793                            measured        1698127.0                       18.19118             0.0
-                 sii decision          1698127.0       1698127.0              18             42.40876                       0.02497                    0.03358                            measured        1698127.0                       42.40876             0.0
-                 kev decision          1698127.0       1698034.0              18             39.18061                       0.02307                    0.03019                            measured        1698034.0                       39.18061             0.0
-           decision3 decision          1698127.0       1698038.0              18             42.72470                       0.02516                    0.02873                            measured        1698038.0                       42.72470             0.0
-              nimble decision          1698127.0       1698127.0              18             27.32288                       0.01609                    0.02615                            measured        1698127.0                       27.32288             0.0
-               glide decision          1698127.0       1697537.0              18             28.23822                       0.01663                    0.02686                            measured        1697537.0                       28.23822             0.0
-             mammoth decision          1698127.0       1697677.0              18             47.85373                       0.02819                    0.04021                            measured        1697677.0                       47.85373             0.0
-            drex_max decision          1698127.0       1697677.0              18             25.69339                       0.01513                    0.01715                            measured        1697677.0                       25.69339             0.0
-            knowline decision          1698127.0       1697600.0              18             51.20848                       0.03017                    0.03415                            measured        1697600.0                       51.20848             0.0
-               sieve decision          1698127.0       1697631.0              18             46.66566                       0.02749                    0.03065                            measured        1697631.0                       46.66566             0.0
-         e5_small_v2  encoder          1181154.0       1181154.0              18              0.16262                       0.00014                        NaN          not a decision-feature job        1181154.0                        0.16262             0.0
-         e5_large_v2  encoder          1181154.0       1181154.0              18              0.56789                       0.00048                        NaN          not a decision-feature job        1181154.0                        0.56789             0.0
-qwen3_embedding_0_6b  encoder          1181154.0       1181154.0              18              1.75179                       0.00148                        NaN          not a decision-feature job        1181154.0                        1.75179             0.0
+            model_id     kind  distinct_requests  timed_requests  timed_datasets  inference_gpu_hours  inference_gpu_hours_per_1000  ledger_gpu_hours_per_1000                                           ledger_status  attempted_items  attempted_inference_gpu_hours  failed_batches
+                 jev   hosted                NaN             NaN               0                  NaN                           NaN                        NaN                              not a decision-feature job              NaN                            NaN             NaN
+              liquid decision          1698127.0       1697677.0              18              4.07326                       0.00240                    0.00740 reviewed extraction allocations including interruptions        1697677.0                        4.07326             0.0
+         liquid_lfm3 decision          1698127.0       1698127.0              18              5.01654                       0.00295                    0.01421 reviewed extraction allocations including interruptions        1698127.0                        5.01654             0.0
+          perplexity decision          1698127.0       1698127.0              18             21.19270                       0.01248                    0.01894 reviewed extraction allocations including interruptions        1698127.0                       21.19270             0.0
+          cloudflare decision          1698127.0       1698127.0              18             15.74026                       0.00927                    0.01490 reviewed extraction allocations including interruptions        1698127.0                       15.74026             0.0
+             strands decision          1698127.0       1697620.0              18             12.73735                       0.00750                    0.01358 reviewed extraction allocations including interruptions        1697620.0                       12.73735             0.0
+              intern decision          1698127.0       1698127.0              18             18.52811                       0.01091                    0.01923 reviewed extraction allocations including interruptions        1698127.0                       18.52811             0.0
+                 h2o decision          1698127.0       1698127.0              18             18.19118                       0.01071                    0.01793 reviewed extraction allocations including interruptions        1698127.0                       18.19118             0.0
+                 sii decision          1698127.0       1698127.0              18             42.40876                       0.02497                    0.03358 reviewed extraction allocations including interruptions        1698127.0                       42.40876             0.0
+                 kev decision          1698127.0       1698034.0              18             39.18061                       0.02307                    0.03561 reviewed extraction allocations including interruptions        1698034.0                       39.18061             0.0
+           decision3 decision          1698127.0       1698038.0              18             42.72470                       0.02516                    0.03613 reviewed extraction allocations including interruptions        1698038.0                       42.72470             0.0
+              nimble decision          1698127.0       1698127.0              18             27.32288                       0.01609                    0.03059 reviewed extraction allocations including interruptions        1698127.0                       27.32288             0.0
+               glide decision          1698127.0       1697537.0              18             28.23822                       0.01663                    0.02840 reviewed extraction allocations including interruptions        1697537.0                       28.23822             0.0
+             mammoth decision          1698127.0       1697677.0              18             47.85373                       0.02819                    0.04450 reviewed extraction allocations including interruptions        1697677.0                       47.85373             0.0
+            drex_max decision          1698127.0       1697677.0              18             25.69339                       0.01513                    0.02677 reviewed extraction allocations including interruptions        1697677.0                       25.69339             0.0
+            knowline decision          1698127.0       1697600.0              18             51.20848                       0.03017                    0.04242 reviewed extraction allocations including interruptions        1697600.0                       51.20848             0.0
+               sieve decision          1698127.0       1697631.0              18             46.66566                       0.02749                    0.04018 reviewed extraction allocations including interruptions        1697631.0                       46.66566             0.0
+         e5_small_v2  encoder          1181154.0       1181154.0              18              0.16262                       0.00014                        NaN                              not a decision-feature job        1181154.0                        0.16262             0.0
+         e5_large_v2  encoder          1181154.0       1181154.0              18              0.56789                       0.00048                        NaN                              not a decision-feature job        1181154.0                        0.56789             0.0
+qwen3_embedding_0_6b  encoder          1181154.0       1181154.0              18              1.75179                       0.00148                        NaN                              not a decision-feature job        1181154.0                        1.75179             0.0
 
 
 Jev recorded charges against the ceiling
@@ -107786,7 +107830,7 @@ qwen3_embedding_0_6b     REG_TEXT_VIDEO_GAMES_SALES     12071         75.8      
 
 Figure: extraction_compute
 {
-  "caption": "Recorded extraction cost for the decision models (blue, ordered by pooled cost) and frozen encoders (grey). (a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides total recorded inference time by the pooled input count. Open circles divide successful job time, including setup and publication, by the audited workload in thousands of inputs. (b) Total recorded inference GPU-hours, labelled with successful timed input executions as a percentage of the audited number of distinct inputs. (c) Feature views (per-column and joint, per dataset) with a complete published feature block (green, count at right) or with recorded requests but no complete block (amber). Encoder vectors have a separate store. 375 verified native run journals supply these measurements, including 11 without a final summary. Repeated successful executions count each time they consumed compute. The decision-model workload is 1,698,127 distinct requests per model. The encoder workload is 1,181,154 distinct texts per encoder. Hosted model charges are recorded separately in USD.",
+  "caption": "Recorded extraction cost for the decision models (blue, ordered by pooled cost) and frozen encoders (grey). (a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides total recorded inference time by the pooled input count. Open circles divide all reviewed job time, including interrupted attempts by the audited workload in thousands of inputs. (b) Total recorded inference GPU-hours, labelled with successful timed input executions as a percentage of the audited number of distinct inputs. (c) Feature views (per-column and joint, per dataset) with a complete published feature block (green, count at right) or with recorded requests but no complete block (amber). Encoder vectors have a separate store. 375 verified native run journals supply these measurements, including 11 without a final summary. Repeated successful executions count each time they consumed compute. The decision-model workload is 1,698,127 distinct requests per model. The encoder workload is 1,181,154 distinct texts per encoder. Hosted model charges are recorded separately in USD.",
   "figure_labels": [],
   "axes": [
     {
@@ -109387,7 +109431,7 @@ Figure: extraction_compute
         {
           "offsets": [
             [
-              0.0069727149709977836,
+              0.007403091105016814,
               0.0
             ],
             [
@@ -109395,15 +109439,15 @@ Figure: extraction_compute
               1.0
             ],
             [
-              0.01313996734833928,
+              0.013580812533128822,
               2.0
             ],
             [
-              0.014897622825357325,
+              0.014897622825357323,
               3.0
             ],
             [
-              0.017927758707747488,
+              0.017927758707747484,
               4.0
             ],
             [
@@ -109411,43 +109455,43 @@ Figure: extraction_compute
               5.0
             ],
             [
-              0.018891402115389484,
+              0.018944401684915204,
               6.0
             ],
             [
-              0.01715353968748444,
+              0.02677181650397435,
               7.0
             ],
             [
-              0.026152015982576358,
+              0.03059383792980279,
               8.0
             ],
             [
-              0.02686407501388948,
+              0.028400571793380458,
               9.0
             ],
             [
-              0.03018603568650768,
+              0.03561391135318174,
               10.0
             ],
             [
-              0.033576699504807364,
+              0.03357669950480736,
               11.0
             ],
             [
-              0.028729038261305285,
+              0.03612869420903802,
               12.0
             ],
             [
-              0.03064863686742969,
+              0.04017956254155314,
               13.0
             ],
             [
-              0.040208516010090324,
+              0.04450475272003933,
               14.0
             ],
             [
-              0.03415495098095987,
+              0.04242173877454395,
               15.0
             ]
           ]
@@ -110921,7 +110965,7 @@ Locations
 
 general/2_feature_creation: 2 figures -> .\output\figures\general\2_feature_creation
   01  extraction_compute
-      Recorded extraction cost for the decision models (blue, ordered by pooled cost) and frozen encoders (grey). (a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides total recorded inference time by the pooled input count. Open circles divide successful job time, including setup and publication, by the audited workload in thousands of inputs. (b) Total recorded inference GPU-hours, labelled with successful timed input executions as a percentage of the audited number of distinct inputs. (c) Feature views (per-column and joint, per dataset) with a complete published feature block (green, count at right) or with recorded requests but no complete block (amber). Encoder vectors have a separate store. 375 verified native run journals supply these measurements, including 11 without a final summary. Repeated successful executions count each time they consumed compute. The decision-model workload is 1,698,127 distinct requests per model. The encoder workload is 1,181,154 distinct texts per encoder. Hosted model charges are recorded separately in USD.
+      Recorded extraction cost for the decision models (blue, ordered by pooled cost) and frozen encoders (grey). (a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides total recorded inference time by the pooled input count. Open circles divide all reviewed job time, including interrupted attempts by the audited workload in thousands of inputs. (b) Total recorded inference GPU-hours, labelled with successful timed input executions as a percentage of the audited number of distinct inputs. (c) Feature views (per-column and joint, per dataset) with a complete published feature block (green, count at right) or with recorded requests but no complete block (amber). Encoder vectors have a separate store. 375 verified native run journals supply these measurements, including 11 without a final summary. Repeated successful executions count each time they consumed compute. The decision-model workload is 1,698,127 distinct requests per model. The encoder workload is 1,181,154 distinct texts per encoder. Hosted model charges are recorded separately in USD.
   02  predictor_input_widths
       Planned number of predictor input columns for each B1 (decision features) and B2 (frozen embedding) arm, per dataset. Symbols are staggered vertically to show equal widths. Joint, per-column and combined decision inputs have the same width on single-text-column datasets. Every arm includes one missing-text flag per text column. Decision widths are the same for the 16 selected decision models (1 feature per request for binary, 9 for regression, K for multiclass) and embedding widths the same for all three encoders. Per-column PCA adds 32 coordinates per text column and joint PCA adds 64 in total. The label-trained classifier has the corresponding joint or per-column decision width and TAR the corresponding embedding width. All arms are planned for the four paper predictors; no predictor in the paper roster has a column limit below these widths.
 Only local stores, manifests and configuration were read; no inference, model training or live VSC changes were performed.
@@ -110954,13 +110998,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -111079,7 +111123,7 @@ frozen_embedding_creation    FAILED     1   0.000000        0.024444
                     other    FAILED    51   0.249722       17.406111
                     other   TIMEOUT     2   0.000000        0.665278
             qualification CANCELLED    49   2.369444     1968.506111
-            qualification COMPLETED  1566 103.175278     2440.625556
+            qualification COMPLETED  1569 103.524444     2443.418889
             qualification    FAILED    90  16.354167      206.377222
             qualification   TIMEOUT    19   8.002222      263.236111
             result_export COMPLETED   145   0.000000       57.600556
@@ -111100,7 +111144,7 @@ Figure: failure_register
       "y_scale": "linear",
       "x_limits": [
         1.0,
-        13792.0
+        13816.0
       ],
       "y_limits": [
         10.5,
@@ -111130,9 +111174,9 @@ Figure: failure_register
       ],
       "annotations": [
         {
-          "text": "1,724",
+          "text": "1,727",
           "position": [
-            2241.2000000000003,
+            2245.1,
             0
           ]
         },
@@ -111218,7 +111262,7 @@ Figure: failure_register
                 0.0
               ],
               [
-                1724.0,
+                1727.0,
                 0.0
               ]
             ],
@@ -111327,7 +111371,7 @@ Figure: failure_register
         {
           "offsets": [
             [
-              1724.0,
+              1727.0,
               0.0
             ],
             [
@@ -111482,7 +111526,7 @@ Figure: failure_register
         {
           "x": 0.0,
           "y": -0.31,
-          "width": 90.83526682134571,
+          "width": 90.85118702953098,
           "height": 0.62
         },
         {
@@ -111546,9 +111590,9 @@ Figure: failure_register
           "height": 0.62
         },
         {
-          "x": 90.83526682134571,
+          "x": 90.85118702953098,
           "y": -0.31,
-          "width": 5.220417633410676,
+          "width": 5.211349160393752,
           "height": 0.62
         },
         {
@@ -111612,9 +111656,9 @@ Figure: failure_register
           "height": 0.62
         },
         {
-          "x": 96.05568445475639,
+          "x": 96.06253618992473,
           "y": -0.31,
-          "width": 1.1020881670533669,
+          "width": 1.100173711638675,
           "height": 0.62
         },
         {
@@ -111678,9 +111722,9 @@ Figure: failure_register
           "height": 0.62
         },
         {
-          "x": 97.15777262180976,
+          "x": 97.1627099015634,
           "y": -0.31,
-          "width": 2.842227378190259,
+          "width": 2.837290098436597,
           "height": 0.62
         },
         {
@@ -111802,7 +111846,7 @@ causilo_1_5 structured only   18.0   0.998771   0.142550  0.878823   0.927997   
 
 Figure: fit_runtime
 {
-  "caption": "Mean outer-fold fit wall time against the number of predictor input columns for every complete exported arm (11904 arms), one panel per predictor; colour is the arm family. Times below 0.01 s are drawn at 0.01 s. Extraction and PCA preparation are recorded separately and are not part of the fit time.",
+  "caption": "Mean fit time for observed outer folds against predictor input width (11904 arms) for the study predictors. Colour identifies the input family. Times below 0.01 s are drawn at 0.01 s. Extraction and PCA preparation are recorded separately and are not part of the fit time.",
   "figure_labels": [],
   "axes": [
     {
@@ -111812,14 +111856,15 @@ Figure: fit_runtime
       "x_scale": "log",
       "y_scale": "log",
       "x_limits": [
-        1.5093457481926165,
-        738.0681340468026
+        0.72896594554375,
+        764.0960505837118
       ],
       "y_limits": [
-        0.009991459039369642,
-        1102.109322016502
+        0.005743599572385304,
+        1140.5983933840575
       ],
       "x_tick_labels": [
+        "$\\mathdefault{10^{-1}}$",
         "$\\mathdefault{10^{0}}$",
         "$\\mathdefault{10^{1}}$",
         "$\\mathdefault{10^{2}}$",
@@ -111839,6 +111884,82 @@ Figure: fit_runtime
       "lines": [],
       "patches": [],
       "collections": [
+        {
+          "offsets": [
+            [
+              2.0,
+              0.04992442420334555
+            ],
+            [
+              30.0,
+              0.19077550219371914
+            ],
+            [
+              6.0,
+              0.3460113917913986
+            ],
+            [
+              1.0,
+              0.13095888639800252
+            ],
+            [
+              5.0,
+              0.2037048171972856
+            ],
+            [
+              1.0,
+              0.013602532600634732
+            ],
+            [
+              38.0,
+              2.526641557403491
+            ],
+            [
+              3.0,
+              2.60660777699959
+            ],
+            [
+              8.0,
+              0.2178730814019218
+            ],
+            [
+              8.0,
+              0.0901258810015861
+            ],
+            [
+              3.0,
+              0.01276584300067043
+            ],
+            [
+              24.0,
+              0.03982832560141105
+            ],
+            [
+              3.0,
+              0.08582511940039694
+            ],
+            [
+              8.0,
+              0.06981537199753803
+            ],
+            [
+              2.0,
+              0.01
+            ],
+            [
+              12.0,
+              0.09456982599804178
+            ],
+            [
+              3.0,
+              0.05518746819871012
+            ],
+            [
+              3.0,
+              0.03887241560150869
+            ]
+          ]
+        },
         {
           "offsets": [
             [
@@ -116528,6 +116649,1162 @@ Figure: fit_runtime
             [
               96.0,
               0.27213783460611013
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              105.0,
+              0.7857958626002073
+            ],
+            [
+              105.0,
+              0.6935062101983931
+            ],
+            [
+              105.0,
+              0.6829117811983452
+            ],
+            [
+              105.0,
+              0.7053766132012242
+            ],
+            [
+              105.0,
+              0.6918138807959622
+            ],
+            [
+              105.0,
+              0.7692635081999469
+            ],
+            [
+              105.0,
+              0.7092631959996651
+            ],
+            [
+              105.0,
+              0.6620823744044173
+            ],
+            [
+              105.0,
+              0.9126719894033158
+            ],
+            [
+              105.0,
+              0.8807453900022665
+            ],
+            [
+              105.0,
+              0.7001631149993045
+            ],
+            [
+              105.0,
+              0.7134846520057181
+            ],
+            [
+              105.0,
+              0.8576011320023099
+            ],
+            [
+              105.0,
+              0.6559760707983514
+            ],
+            [
+              105.0,
+              0.6797621751989936
+            ],
+            [
+              105.0,
+              0.8234016881993739
+            ],
+            [
+              64.0,
+              1.5206892732006962
+            ],
+            [
+              64.0,
+              1.4661674267990747
+            ],
+            [
+              64.0,
+              1.4109642401977909
+            ],
+            [
+              64.0,
+              1.8149744349939283
+            ],
+            [
+              64.0,
+              1.7675117954029702
+            ],
+            [
+              64.0,
+              1.4489863218012033
+            ],
+            [
+              64.0,
+              1.8524085181968986
+            ],
+            [
+              64.0,
+              1.39229476620676
+            ],
+            [
+              64.0,
+              1.4801095030008582
+            ],
+            [
+              64.0,
+              1.4635316136031178
+            ],
+            [
+              64.0,
+              1.8129671322007197
+            ],
+            [
+              64.0,
+              1.856751902998076
+            ],
+            [
+              64.0,
+              1.5275527383986627
+            ],
+            [
+              64.0,
+              1.3822389713983285
+            ],
+            [
+              64.0,
+              1.4296056397986832
+            ],
+            [
+              64.0,
+              1.4967994221980916
+            ],
+            [
+              109.0,
+              4.312215750399628
+            ],
+            [
+              109.0,
+              4.076933632601867
+            ],
+            [
+              109.0,
+              4.060095193001326
+            ],
+            [
+              109.0,
+              3.958676704001846
+            ],
+            [
+              109.0,
+              3.9406474735995287
+            ],
+            [
+              109.0,
+              4.549616019800306
+            ],
+            [
+              109.0,
+              4.080916620994685
+            ],
+            [
+              109.0,
+              3.911355197400553
+            ],
+            [
+              109.0,
+              4.453755361397635
+            ],
+            [
+              109.0,
+              4.719809036399238
+            ],
+            [
+              109.0,
+              3.9317937541985883
+            ],
+            [
+              109.0,
+              4.109380100396811
+            ],
+            [
+              109.0,
+              4.741700955203851
+            ],
+            [
+              109.0,
+              3.9168317394010956
+            ],
+            [
+              109.0,
+              4.067507522000232
+            ],
+            [
+              109.0,
+              4.7556766089983284
+            ],
+            [
+              202.0,
+              1.8044750531989848
+            ],
+            [
+              202.0,
+              1.556820769800106
+            ],
+            [
+              202.0,
+              1.5805567105970113
+            ],
+            [
+              202.0,
+              1.5673570840008324
+            ],
+            [
+              202.0,
+              1.6486962439958006
+            ],
+            [
+              202.0,
+              1.9132237182056997
+            ],
+            [
+              202.0,
+              1.7420955514011438
+            ],
+            [
+              202.0,
+              1.6034439707960702
+            ],
+            [
+              202.0,
+              2.14404997319798
+            ],
+            [
+              202.0,
+              1.9747488819994032
+            ],
+            [
+              202.0,
+              1.5365011087968015
+            ],
+            [
+              202.0,
+              1.5098374843975761
+            ],
+            [
+              202.0,
+              2.065481017596903
+            ],
+            [
+              202.0,
+              1.5894025355984922
+            ],
+            [
+              202.0,
+              1.7054081293987111
+            ],
+            [
+              202.0,
+              1.98996498620254
+            ],
+            [
+              238.0,
+              2.981720101600513
+            ],
+            [
+              238.0,
+              2.0502806408010654
+            ],
+            [
+              238.0,
+              2.0841245849995174
+            ],
+            [
+              238.0,
+              2.1609101635986008
+            ],
+            [
+              238.0,
+              2.0408670870005152
+            ],
+            [
+              238.0,
+              2.7786125826009083
+            ],
+            [
+              238.0,
+              2.1059003714006392
+            ],
+            [
+              238.0,
+              2.035346078797011
+            ],
+            [
+              238.0,
+              2.822375981800724
+            ],
+            [
+              238.0,
+              2.6672864251973807
+            ],
+            [
+              238.0,
+              2.0678094734001204
+            ],
+            [
+              238.0,
+              2.1321061661990823
+            ],
+            [
+              238.0,
+              2.8728959311993094
+            ],
+            [
+              238.0,
+              2.1161173559958115
+            ],
+            [
+              238.0,
+              2.1267566737980816
+            ],
+            [
+              238.0,
+              2.6117190310003933
+            ],
+            [
+              38.0,
+              0.17725963539851364
+            ],
+            [
+              38.0,
+              0.18423902659851593
+            ],
+            [
+              38.0,
+              0.17141336640052032
+            ],
+            [
+              38.0,
+              0.17824765680124982
+            ],
+            [
+              38.0,
+              0.1613363323966041
+            ],
+            [
+              38.0,
+              0.16497298979957123
+            ],
+            [
+              38.0,
+              0.17872015940083658
+            ],
+            [
+              38.0,
+              0.15922732419567182
+            ],
+            [
+              38.0,
+              0.16818012459552847
+            ],
+            [
+              38.0,
+              0.17095777600188738
+            ],
+            [
+              38.0,
+              0.1570535812032176
+            ],
+            [
+              38.0,
+              0.17562135919579305
+            ],
+            [
+              38.0,
+              0.16347519799892324
+            ],
+            [
+              38.0,
+              0.15332511400047225
+            ],
+            [
+              38.0,
+              0.16012496939802076
+            ],
+            [
+              38.0,
+              0.16261340359924362
+            ],
+            [
+              264.0,
+              14.289513931798865
+            ],
+            [
+              264.0,
+              13.858252654399257
+            ],
+            [
+              264.0,
+              12.977524149004603
+            ],
+            [
+              264.0,
+              12.537979701400037
+            ],
+            [
+              264.0,
+              12.369824143394363
+            ],
+            [
+              264.0,
+              14.509205122597631
+            ],
+            [
+              264.0,
+              13.200584266800433
+            ],
+            [
+              264.0,
+              11.862841473997104
+            ],
+            [
+              264.0,
+              13.475565635599196
+            ],
+            [
+              264.0,
+              14.984408784197877
+            ],
+            [
+              264.0,
+              13.292719674794352
+            ],
+            [
+              264.0,
+              13.703510344799724
+            ],
+            [
+              264.0,
+              15.376720490196021
+            ],
+            [
+              264.0,
+              12.061660636001033
+            ],
+            [
+              264.0,
+              13.259268602597876
+            ],
+            [
+              264.0,
+              15.567129317199578
+            ],
+            [
+              159.0,
+              7.592847416398581
+            ],
+            [
+              159.0,
+              6.056353575599497
+            ],
+            [
+              159.0,
+              5.973370021398296
+            ],
+            [
+              159.0,
+              6.303602757203043
+            ],
+            [
+              159.0,
+              6.050730767601635
+            ],
+            [
+              159.0,
+              8.194144010395394
+            ],
+            [
+              159.0,
+              6.063159034796991
+            ],
+            [
+              159.0,
+              7.175394893999328
+            ],
+            [
+              159.0,
+              8.289213805200415
+            ],
+            [
+              159.0,
+              8.509922188002383
+            ],
+            [
+              159.0,
+              5.977941292800824
+            ],
+            [
+              159.0,
+              6.155483990602079
+            ],
+            [
+              159.0,
+              7.489177504199324
+            ],
+            [
+              159.0,
+              6.742038931397838
+            ],
+            [
+              159.0,
+              6.350488192998455
+            ],
+            [
+              159.0,
+              9.133755808798014
+            ],
+            [
+              89.0,
+              1.4297135081986199
+            ],
+            [
+              89.0,
+              0.9666492883960018
+            ],
+            [
+              89.0,
+              0.8537041937961476
+            ],
+            [
+              89.0,
+              0.8894422273995588
+            ],
+            [
+              89.0,
+              0.9449692795984447
+            ],
+            [
+              89.0,
+              1.4763044005987467
+            ],
+            [
+              89.0,
+              0.9229352417984046
+            ],
+            [
+              89.0,
+              0.8592003441997804
+            ],
+            [
+              89.0,
+              1.5904555241984781
+            ],
+            [
+              89.0,
+              1.5866241294017527
+            ],
+            [
+              89.0,
+              0.9100101207994158
+            ],
+            [
+              89.0,
+              0.9280322856036947
+            ],
+            [
+              89.0,
+              1.4716680875979364
+            ],
+            [
+              89.0,
+              0.9220676790020661
+            ],
+            [
+              89.0,
+              0.9566332198010059
+            ],
+            [
+              89.0,
+              1.2365652091946686
+            ],
+            [
+              185.0,
+              0.7499443846027134
+            ],
+            [
+              185.0,
+              0.7558094301988604
+            ],
+            [
+              185.0,
+              0.7113580040022498
+            ],
+            [
+              185.0,
+              0.7296845786040649
+            ],
+            [
+              185.0,
+              0.7467342012008885
+            ],
+            [
+              185.0,
+              0.7307963950006524
+            ],
+            [
+              185.0,
+              0.7512516315997345
+            ],
+            [
+              185.0,
+              0.7531453497998882
+            ],
+            [
+              185.0,
+              0.7600615544011816
+            ],
+            [
+              185.0,
+              0.7672010949987452
+            ],
+            [
+              185.0,
+              0.7059745850012404
+            ],
+            [
+              185.0,
+              0.754024429799756
+            ],
+            [
+              185.0,
+              0.751869407799677
+            ],
+            [
+              185.0,
+              0.7510131703980732
+            ],
+            [
+              185.0,
+              0.7585960742057068
+            ],
+            [
+              185.0,
+              0.7130169189971639
+            ],
+            [
+              222.0,
+              0.7570092262001709
+            ],
+            [
+              222.0,
+              0.7129621130006853
+            ],
+            [
+              222.0,
+              0.7208960168005433
+            ],
+            [
+              222.0,
+              0.7266804982005851
+            ],
+            [
+              222.0,
+              0.7172934432019247
+            ],
+            [
+              222.0,
+              0.755809158005286
+            ],
+            [
+              222.0,
+              0.710053100794903
+            ],
+            [
+              222.0,
+              0.7105903529998614
+            ],
+            [
+              222.0,
+              0.7565133475989569
+            ],
+            [
+              222.0,
+              0.7345637911988888
+            ],
+            [
+              222.0,
+              0.7268287112005055
+            ],
+            [
+              222.0,
+              0.724323262803955
+            ],
+            [
+              222.0,
+              0.7546828395978082
+            ],
+            [
+              222.0,
+              0.7140397264010971
+            ],
+            [
+              222.0,
+              0.7198510443995474
+            ],
+            [
+              222.0,
+              0.7521211544022662
+            ],
+            [
+              285.0,
+              0.9564305414067349
+            ],
+            [
+              285.0,
+              0.9257063113996992
+            ],
+            [
+              285.0,
+              0.9375373534014215
+            ],
+            [
+              285.0,
+              0.9376477424055338
+            ],
+            [
+              285.0,
+              0.9340717626007973
+            ],
+            [
+              285.0,
+              0.9682578299980378
+            ],
+            [
+              285.0,
+              0.9355517515970859
+            ],
+            [
+              285.0,
+              0.9277845948003233
+            ],
+            [
+              285.0,
+              0.9516599751979811
+            ],
+            [
+              285.0,
+              0.9390055230032885
+            ],
+            [
+              285.0,
+              0.9202038353978423
+            ],
+            [
+              285.0,
+              0.9446580830001039
+            ],
+            [
+              285.0,
+              0.9723291352012893
+            ],
+            [
+              285.0,
+              0.9383613897953182
+            ],
+            [
+              285.0,
+              0.9329989480000223
+            ],
+            [
+              285.0,
+              0.9371517795982072
+            ],
+            [
+              264.0,
+              9.78085416579852
+            ],
+            [
+              264.0,
+              9.585211104998598
+            ],
+            [
+              264.0,
+              9.6007970812032
+            ],
+            [
+              264.0,
+              9.566138606201275
+            ],
+            [
+              264.0,
+              9.409174805801012
+            ],
+            [
+              264.0,
+              9.597699739199015
+            ],
+            [
+              264.0,
+              9.582839822597453
+            ],
+            [
+              264.0,
+              9.234723125200253
+            ],
+            [
+              264.0,
+              9.555029699596343
+            ],
+            [
+              264.0,
+              9.67241840660281
+            ],
+            [
+              264.0,
+              9.60633320180059
+            ],
+            [
+              264.0,
+              9.441481789000681
+            ],
+            [
+              264.0,
+              9.596791193800163
+            ],
+            [
+              264.0,
+              9.197709250400658
+            ],
+            [
+              264.0,
+              9.322294592799153
+            ],
+            [
+              264.0,
+              9.526503543002764
+            ],
+            [
+              143.0,
+              0.7156234563997714
+            ],
+            [
+              143.0,
+              0.6829436464002356
+            ],
+            [
+              143.0,
+              0.673468055401463
+            ],
+            [
+              143.0,
+              0.6766628621990094
+            ],
+            [
+              143.0,
+              0.6763468233984895
+            ],
+            [
+              143.0,
+              0.7192111365991878
+            ],
+            [
+              143.0,
+              0.6720256692002294
+            ],
+            [
+              143.0,
+              0.6785134758014465
+            ],
+            [
+              143.0,
+              0.6844515373959439
+            ],
+            [
+              143.0,
+              0.708859259201563
+            ],
+            [
+              143.0,
+              0.6682234447973314
+            ],
+            [
+              143.0,
+              0.6734251015994233
+            ],
+            [
+              143.0,
+              0.6951068097958342
+            ],
+            [
+              143.0,
+              0.6595133917959174
+            ],
+            [
+              143.0,
+              0.6618488372012508
+            ],
+            [
+              143.0,
+              0.691177811200032
+            ],
+            [
+              557.0,
+              2.3106212009937734
+            ],
+            [
+              557.0,
+              2.2005218347971094
+            ],
+            [
+              557.0,
+              2.2353065067960416
+            ],
+            [
+              557.0,
+              2.207751416004612
+            ],
+            [
+              557.0,
+              2.2128869774052875
+            ],
+            [
+              557.0,
+              2.2835030796035425
+            ],
+            [
+              557.0,
+              2.1845078754005955
+            ],
+            [
+              557.0,
+              2.188976585204364
+            ],
+            [
+              557.0,
+              2.2799979102012005
+            ],
+            [
+              557.0,
+              2.284852722598589
+            ],
+            [
+              557.0,
+              2.212887498998316
+            ],
+            [
+              557.0,
+              2.214748476797831
+            ],
+            [
+              557.0,
+              2.2982247440028005
+            ],
+            [
+              557.0,
+              2.1684287695999958
+            ],
+            [
+              557.0,
+              2.2127136480034095
+            ],
+            [
+              557.0,
+              2.3065598222019617
+            ],
+            [
+              441.0,
+              4.780955027395976
+            ],
+            [
+              441.0,
+              4.889182712801267
+            ],
+            [
+              441.0,
+              4.937901048202184
+            ],
+            [
+              441.0,
+              4.780387801202596
+            ],
+            [
+              441.0,
+              4.8599495418078735
+            ],
+            [
+              441.0,
+              4.936899036998511
+            ],
+            [
+              441.0,
+              4.70187293359777
+            ],
+            [
+              441.0,
+              4.670557609800016
+            ],
+            [
+              441.0,
+              4.84457345539704
+            ],
+            [
+              441.0,
+              4.894607087396435
+            ],
+            [
+              441.0,
+              4.8142345590051265
+            ],
+            [
+              441.0,
+              4.909619880400714
+            ],
+            [
+              441.0,
+              4.968662349603255
+            ],
+            [
+              441.0,
+              4.726918401601142
+            ],
+            [
+              441.0,
+              4.81666661100171
+            ],
+            [
+              441.0,
+              4.923081478601671
+            ],
+            [
+              96.0,
+              1.297302550400491
+            ],
+            [
+              96.0,
+              1.2304674961953423
+            ],
+            [
+              96.0,
+              1.2194778634002432
+            ],
+            [
+              96.0,
+              1.255943636401207
+            ],
+            [
+              96.0,
+              1.2715955403982662
+            ],
+            [
+              96.0,
+              1.2710030303976965
+            ],
+            [
+              96.0,
+              1.2431406137970042
+            ],
+            [
+              96.0,
+              1.227625393800554
+            ],
+            [
+              96.0,
+              1.2807511269988026
+            ],
+            [
+              96.0,
+              1.2806840144010494
+            ],
+            [
+              96.0,
+              1.2004663116007577
+            ],
+            [
+              96.0,
+              1.2444148201990175
+            ],
+            [
+              96.0,
+              1.287000885803718
+            ],
+            [
+              96.0,
+              1.2294364946021232
+            ],
+            [
+              96.0,
+              1.2497283132048325
+            ],
+            [
+              96.0,
+              1.2375767333986005
+            ],
+            [
+              96.0,
+              0.6012693348049651
+            ],
+            [
+              96.0,
+              0.5702329248015303
+            ],
+            [
+              96.0,
+              0.5882160663953983
+            ],
+            [
+              96.0,
+              0.5857461412000703
+            ],
+            [
+              96.0,
+              0.6043914188019699
+            ],
+            [
+              96.0,
+              0.6075727312010712
+            ],
+            [
+              96.0,
+              0.5804249490000075
+            ],
+            [
+              96.0,
+              0.5587074036011472
+            ],
+            [
+              96.0,
+              0.6023617469996679
+            ],
+            [
+              96.0,
+              0.6002131908055162
+            ],
+            [
+              96.0,
+              0.5775938487960957
+            ],
+            [
+              96.0,
+              0.5964180470036808
+            ],
+            [
+              96.0,
+              0.6144955259980633
+            ],
+            [
+              96.0,
+              0.5649625176010886
+            ],
+            [
+              96.0,
+              0.593353276400012
+            ],
+            [
+              96.0,
+              0.5914151194010628
             ]
           ]
         },
@@ -122558,14 +123835,15 @@ Figure: fit_runtime
       "x_scale": "log",
       "y_scale": "log",
       "x_limits": [
-        1.5093457481926165,
-        738.0681340468026
+        0.72896594554375,
+        764.0960505837118
       ],
       "y_limits": [
-        0.009991459039369642,
-        1102.109322016502
+        0.005743599572385304,
+        1140.5983933840575
       ],
       "x_tick_labels": [
+        "$\\mathdefault{10^{-1}}$",
         "$\\mathdefault{10^{0}}$",
         "$\\mathdefault{10^{1}}$",
         "$\\mathdefault{10^{2}}$",
@@ -122576,6 +123854,82 @@ Figure: fit_runtime
       "lines": [],
       "patches": [],
       "collections": [
+        {
+          "offsets": [
+            [
+              2.0,
+              3.3505690951977156
+            ],
+            [
+              30.0,
+              4.057990358804818
+            ],
+            [
+              6.0,
+              10.725340903596953
+            ],
+            [
+              1.0,
+              4.674648415198317
+            ],
+            [
+              5.0,
+              6.212778698198963
+            ],
+            [
+              1.0,
+              0.791006284795003
+            ],
+            [
+              38.0,
+              96.41920038060053
+            ],
+            [
+              3.0,
+              330.5736364942044
+            ],
+            [
+              8.0,
+              11.435851830997853
+            ],
+            [
+              8.0,
+              1.7678443312004675
+            ],
+            [
+              3.0,
+              0.8101443666033447
+            ],
+            [
+              24.0,
+              1.811492908600485
+            ],
+            [
+              3.0,
+              3.0028277695993895
+            ],
+            [
+              8.0,
+              1.8435051613982067
+            ],
+            [
+              2.0,
+              0.6114069623959949
+            ],
+            [
+              12.0,
+              3.4827944246004336
+            ],
+            [
+              3.0,
+              2.508975159598049
+            ],
+            [
+              3.0,
+              1.5008852871949785
+            ]
+          ]
+        },
         {
           "offsets": [
             [
@@ -127265,6 +128619,1162 @@ Figure: fit_runtime
             [
               96.0,
               4.301942380800028
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              105.0,
+              6.931067614399945
+            ],
+            [
+              105.0,
+              6.892508188198553
+            ],
+            [
+              105.0,
+              6.896337512601167
+            ],
+            [
+              105.0,
+              6.813615060597658
+            ],
+            [
+              105.0,
+              6.9303064923995406
+            ],
+            [
+              105.0,
+              6.890474431600888
+            ],
+            [
+              105.0,
+              6.981115117002628
+            ],
+            [
+              105.0,
+              6.775096295398543
+            ],
+            [
+              105.0,
+              6.934114428798784
+            ],
+            [
+              105.0,
+              6.852524453803198
+            ],
+            [
+              105.0,
+              6.884043232601835
+            ],
+            [
+              105.0,
+              6.852533944800962
+            ],
+            [
+              105.0,
+              6.897709551802836
+            ],
+            [
+              105.0,
+              6.775730680197012
+            ],
+            [
+              105.0,
+              6.79083856040088
+            ],
+            [
+              105.0,
+              6.9386054660019
+            ],
+            [
+              64.0,
+              6.643886041804217
+            ],
+            [
+              64.0,
+              6.510874079394853
+            ],
+            [
+              64.0,
+              9.619975121994504
+            ],
+            [
+              64.0,
+              6.586248646205059
+            ],
+            [
+              64.0,
+              6.386350643204059
+            ],
+            [
+              64.0,
+              9.432170043396763
+            ],
+            [
+              64.0,
+              6.428785980195971
+            ],
+            [
+              64.0,
+              6.338220191199798
+            ],
+            [
+              64.0,
+              6.4548863435979005
+            ],
+            [
+              64.0,
+              6.539201668807072
+            ],
+            [
+              64.0,
+              8.184807781799464
+            ],
+            [
+              64.0,
+              6.5436715218005705
+            ],
+            [
+              64.0,
+              6.6078638464096
+            ],
+            [
+              64.0,
+              6.350136799796019
+            ],
+            [
+              64.0,
+              6.34243984100176
+            ],
+            [
+              64.0,
+              8.080709981394467
+            ],
+            [
+              109.0,
+              18.040496289398288
+            ],
+            [
+              109.0,
+              18.07983014360652
+            ],
+            [
+              109.0,
+              19.85787199520855
+            ],
+            [
+              109.0,
+              18.028924785001436
+            ],
+            [
+              109.0,
+              18.022381054394646
+            ],
+            [
+              109.0,
+              19.57091288199881
+            ],
+            [
+              109.0,
+              17.8664522841922
+            ],
+            [
+              109.0,
+              17.673872119397856
+            ],
+            [
+              109.0,
+              17.925682868005243
+            ],
+            [
+              109.0,
+              18.01377871839795
+            ],
+            [
+              109.0,
+              17.238897171005373
+            ],
+            [
+              109.0,
+              18.01989039219916
+            ],
+            [
+              109.0,
+              18.210485000599874
+            ],
+            [
+              109.0,
+              17.681795051199153
+            ],
+            [
+              109.0,
+              17.73573896660819
+            ],
+            [
+              109.0,
+              17.336365783197106
+            ],
+            [
+              202.0,
+              43.80967832579627
+            ],
+            [
+              202.0,
+              43.21802406820061
+            ],
+            [
+              202.0,
+              43.83661081239988
+            ],
+            [
+              202.0,
+              43.734338244600806
+            ],
+            [
+              202.0,
+              43.36417171799985
+            ],
+            [
+              202.0,
+              43.89302438960003
+            ],
+            [
+              202.0,
+              43.21121333520277
+            ],
+            [
+              202.0,
+              35.437767541396894
+            ],
+            [
+              202.0,
+              41.766615101200294
+            ],
+            [
+              202.0,
+              41.714561246999075
+            ],
+            [
+              202.0,
+              43.784621162796974
+            ],
+            [
+              202.0,
+              43.83144289899501
+            ],
+            [
+              202.0,
+              43.90202128599922
+            ],
+            [
+              202.0,
+              39.13213046719902
+            ],
+            [
+              202.0,
+              42.73558464759553
+            ],
+            [
+              202.0,
+              43.84204364400066
+            ],
+            [
+              238.0,
+              38.66247247620195
+            ],
+            [
+              238.0,
+              45.77604157300084
+            ],
+            [
+              238.0,
+              35.38383485839586
+            ],
+            [
+              238.0,
+              38.58709181160084
+            ],
+            [
+              238.0,
+              45.48858545000549
+            ],
+            [
+              238.0,
+              35.69411882899876
+            ],
+            [
+              238.0,
+              45.767003592997206
+            ],
+            [
+              238.0,
+              35.63803285479953
+            ],
+            [
+              238.0,
+              44.26437860059959
+            ],
+            [
+              238.0,
+              44.32921166539891
+            ],
+            [
+              238.0,
+              37.012535744995695
+            ],
+            [
+              238.0,
+              38.78994769620185
+            ],
+            [
+              238.0,
+              38.81434040019813
+            ],
+            [
+              238.0,
+              41.89073686460033
+            ],
+            [
+              238.0,
+              45.42999393680075
+            ],
+            [
+              238.0,
+              37.37950603839708
+            ],
+            [
+              38.0,
+              3.4423187776003035
+            ],
+            [
+              38.0,
+              3.4308015919988977
+            ],
+            [
+              38.0,
+              3.3778505441994637
+            ],
+            [
+              38.0,
+              3.3957855771994216
+            ],
+            [
+              38.0,
+              3.469779915601248
+            ],
+            [
+              38.0,
+              3.4138821039989127
+            ],
+            [
+              38.0,
+              3.4067522611992898
+            ],
+            [
+              38.0,
+              3.3208623717946466
+            ],
+            [
+              38.0,
+              3.443873167800484
+            ],
+            [
+              38.0,
+              3.4655187066004145
+            ],
+            [
+              38.0,
+              3.386219512001844
+            ],
+            [
+              38.0,
+              3.370416109400685
+            ],
+            [
+              38.0,
+              3.3973971389990765
+            ],
+            [
+              38.0,
+              3.2865463325957536
+            ],
+            [
+              38.0,
+              3.305041850398993
+            ],
+            [
+              38.0,
+              3.4061353039985987
+            ],
+            [
+              264.0,
+              151.57940050321048
+            ],
+            [
+              264.0,
+              162.51207282340619
+            ],
+            [
+              264.0,
+              149.9878911239968
+            ],
+            [
+              264.0,
+              151.12953997059958
+            ],
+            [
+              264.0,
+              148.62279706720147
+            ],
+            [
+              264.0,
+              152.5164601950033
+            ],
+            [
+              264.0,
+              148.45166586759734
+            ],
+            [
+              264.0,
+              146.6955290508049
+            ],
+            [
+              264.0,
+              148.13970030920464
+            ],
+            [
+              264.0,
+              164.88085621360224
+            ],
+            [
+              264.0,
+              151.13593271560384
+            ],
+            [
+              264.0,
+              149.54143774260302
+            ],
+            [
+              264.0,
+              151.34579884099657
+            ],
+            [
+              264.0,
+              147.95093082599342
+            ],
+            [
+              264.0,
+              148.41136626600638
+            ],
+            [
+              264.0,
+              150.99083590459776
+            ],
+            [
+              159.0,
+              647.874237992795
+            ],
+            [
+              159.0,
+              647.4938051581964
+            ],
+            [
+              159.0,
+              639.2257733570004
+            ],
+            [
+              159.0,
+              645.5562320650031
+            ],
+            [
+              159.0,
+              642.613798729406
+            ],
+            [
+              159.0,
+              639.6988555938005
+            ],
+            [
+              159.0,
+              642.0399588897999
+            ],
+            [
+              159.0,
+              643.2541908472078
+            ],
+            [
+              159.0,
+              651.0748791309946
+            ],
+            [
+              159.0,
+              648.8229733907967
+            ],
+            [
+              159.0,
+              654.6968991614063
+            ],
+            [
+              159.0,
+              644.3692303220101
+            ],
+            [
+              159.0,
+              646.6065547644044
+            ],
+            [
+              159.0,
+              643.7985183536075
+            ],
+            [
+              159.0,
+              641.8566573425953
+            ],
+            [
+              159.0,
+              655.1140444504039
+            ],
+            [
+              89.0,
+              21.122563018399525
+            ],
+            [
+              89.0,
+              22.812085312997805
+            ],
+            [
+              89.0,
+              20.78546897220367
+            ],
+            [
+              89.0,
+              21.84392802339862
+            ],
+            [
+              89.0,
+              22.982464138398065
+            ],
+            [
+              89.0,
+              21.132989517401437
+            ],
+            [
+              89.0,
+              23.070826802399825
+            ],
+            [
+              89.0,
+              21.743754081003136
+            ],
+            [
+              89.0,
+              22.83944705419999
+            ],
+            [
+              89.0,
+              22.856527081198873
+            ],
+            [
+              89.0,
+              22.130695141799514
+            ],
+            [
+              89.0,
+              21.609800456397352
+            ],
+            [
+              89.0,
+              21.354704938398207
+            ],
+            [
+              89.0,
+              21.75600767779688
+            ],
+            [
+              89.0,
+              23.21200172259996
+            ],
+            [
+              89.0,
+              22.025498961799894
+            ],
+            [
+              185.0,
+              5.828701245394768
+            ],
+            [
+              185.0,
+              6.029861906601582
+            ],
+            [
+              185.0,
+              5.964844469801756
+            ],
+            [
+              185.0,
+              5.989441971600172
+            ],
+            [
+              185.0,
+              5.991087390799658
+            ],
+            [
+              185.0,
+              5.884997333600768
+            ],
+            [
+              185.0,
+              6.1585453532024985
+            ],
+            [
+              185.0,
+              5.8996574673976285
+            ],
+            [
+              185.0,
+              5.934433847398031
+            ],
+            [
+              185.0,
+              5.858371869198163
+            ],
+            [
+              185.0,
+              6.087654028396355
+            ],
+            [
+              185.0,
+              6.0072607913985845
+            ],
+            [
+              185.0,
+              5.984711106002214
+            ],
+            [
+              185.0,
+              6.018017338399659
+            ],
+            [
+              185.0,
+              6.103049869806273
+            ],
+            [
+              185.0,
+              5.88211693240446
+            ],
+            [
+              222.0,
+              6.57829058880161
+            ],
+            [
+              222.0,
+              6.414834260198404
+            ],
+            [
+              222.0,
+              6.422133117800695
+            ],
+            [
+              222.0,
+              6.493775750798522
+            ],
+            [
+              222.0,
+              6.470913392596413
+            ],
+            [
+              222.0,
+              6.497553072008304
+            ],
+            [
+              222.0,
+              6.485040614998434
+            ],
+            [
+              222.0,
+              6.1320370315981565
+            ],
+            [
+              222.0,
+              6.44647109239595
+            ],
+            [
+              222.0,
+              6.42524245060049
+            ],
+            [
+              222.0,
+              6.462008955999044
+            ],
+            [
+              222.0,
+              6.479937623202568
+            ],
+            [
+              222.0,
+              6.545542620599735
+            ],
+            [
+              222.0,
+              6.173424022801919
+            ],
+            [
+              222.0,
+              6.36388153040316
+            ],
+            [
+              222.0,
+              6.388823289598804
+            ],
+            [
+              285.0,
+              8.126782104198355
+            ],
+            [
+              285.0,
+              8.405101395398379
+            ],
+            [
+              285.0,
+              7.8335522742010655
+            ],
+            [
+              285.0,
+              8.093393331798143
+            ],
+            [
+              285.0,
+              8.32471890260058
+            ],
+            [
+              285.0,
+              8.055255822199978
+            ],
+            [
+              285.0,
+              8.369640667198109
+            ],
+            [
+              285.0,
+              7.6760581924027065
+            ],
+            [
+              285.0,
+              8.19359015240334
+            ],
+            [
+              285.0,
+              8.129807814597735
+            ],
+            [
+              285.0,
+              8.1787451058015
+            ],
+            [
+              285.0,
+              8.23128062299802
+            ],
+            [
+              285.0,
+              8.179617143198266
+            ],
+            [
+              285.0,
+              8.072847690799971
+            ],
+            [
+              285.0,
+              8.066553377598757
+            ],
+            [
+              285.0,
+              8.507818399800453
+            ],
+            [
+              264.0,
+              24.335233554401203
+            ],
+            [
+              264.0,
+              24.286797668004873
+            ],
+            [
+              264.0,
+              28.627031775197246
+            ],
+            [
+              264.0,
+              24.27270530759124
+            ],
+            [
+              264.0,
+              24.255902366596274
+            ],
+            [
+              264.0,
+              40.43981631480274
+            ],
+            [
+              264.0,
+              24.533459182991646
+            ],
+            [
+              264.0,
+              24.07912099119276
+            ],
+            [
+              264.0,
+              24.04229674540111
+            ],
+            [
+              264.0,
+              23.87033154439996
+            ],
+            [
+              264.0,
+              29.47487008799799
+            ],
+            [
+              264.0,
+              24.20779488160042
+            ],
+            [
+              264.0,
+              24.075001840404003
+            ],
+            [
+              264.0,
+              24.2146109075984
+            ],
+            [
+              264.0,
+              24.499847912800032
+            ],
+            [
+              264.0,
+              32.092421297408876
+            ],
+            [
+              143.0,
+              5.51784665939922
+            ],
+            [
+              143.0,
+              5.5425113846024034
+            ],
+            [
+              143.0,
+              5.500603622803465
+            ],
+            [
+              143.0,
+              5.460767813798157
+            ],
+            [
+              143.0,
+              5.50212457079615
+            ],
+            [
+              143.0,
+              5.511612450602115
+            ],
+            [
+              143.0,
+              5.58062208580086
+            ],
+            [
+              143.0,
+              5.422876803996042
+            ],
+            [
+              143.0,
+              5.593591977201868
+            ],
+            [
+              143.0,
+              5.524175801797537
+            ],
+            [
+              143.0,
+              5.44521624680201
+            ],
+            [
+              143.0,
+              5.502563514202484
+            ],
+            [
+              143.0,
+              5.559573930004262
+            ],
+            [
+              143.0,
+              5.472539632202825
+            ],
+            [
+              143.0,
+              5.538469967796118
+            ],
+            [
+              143.0,
+              5.416996283002663
+            ],
+            [
+              557.0,
+              15.424976778798737
+            ],
+            [
+              557.0,
+              16.3306390705955
+            ],
+            [
+              557.0,
+              15.113584608194651
+            ],
+            [
+              557.0,
+              15.564704262200394
+            ],
+            [
+              557.0,
+              16.35791421760223
+            ],
+            [
+              557.0,
+              15.103692799000418
+            ],
+            [
+              557.0,
+              16.177434573398205
+            ],
+            [
+              557.0,
+              14.756200327997794
+            ],
+            [
+              557.0,
+              16.22840901159507
+            ],
+            [
+              557.0,
+              15.915237448798143
+            ],
+            [
+              557.0,
+              15.474696372795734
+            ],
+            [
+              557.0,
+              15.593947078401106
+            ],
+            [
+              557.0,
+              15.418652228600696
+            ],
+            [
+              557.0,
+              15.748527424398343
+            ],
+            [
+              557.0,
+              15.949046859596274
+            ],
+            [
+              557.0,
+              15.389930703799473
+            ],
+            [
+              441.0,
+              20.277996913198148
+            ],
+            [
+              441.0,
+              24.90141632540035
+            ],
+            [
+              441.0,
+              19.270996978203765
+            ],
+            [
+              441.0,
+              20.319915955804753
+            ],
+            [
+              441.0,
+              19.369722279405686
+            ],
+            [
+              441.0,
+              19.27648928919807
+            ],
+            [
+              441.0,
+              18.63625043819193
+            ],
+            [
+              441.0,
+              19.256227868999122
+            ],
+            [
+              441.0,
+              18.721378404408462
+            ],
+            [
+              441.0,
+              25.035003950598185
+            ],
+            [
+              441.0,
+              19.337386939203135
+            ],
+            [
+              441.0,
+              19.56563159439829
+            ],
+            [
+              441.0,
+              19.868666183797178
+            ],
+            [
+              441.0,
+              18.72296399479965
+            ],
+            [
+              441.0,
+              19.335718198795803
+            ],
+            [
+              441.0,
+              19.16424129619845
+            ],
+            [
+              96.0,
+              8.72807782580494
+            ],
+            [
+              96.0,
+              6.749917458207347
+            ],
+            [
+              96.0,
+              7.036591561196838
+            ],
+            [
+              96.0,
+              8.692954306397587
+            ],
+            [
+              96.0,
+              6.821145104797324
+            ],
+            [
+              96.0,
+              7.202779013803228
+            ],
+            [
+              96.0,
+              6.705119648610707
+            ],
+            [
+              96.0,
+              6.7571912082086785
+            ],
+            [
+              96.0,
+              6.749231437389971
+            ],
+            [
+              96.0,
+              6.780613005592022
+            ],
+            [
+              96.0,
+              7.0535360473964825
+            ],
+            [
+              96.0,
+              7.334847436001292
+            ],
+            [
+              96.0,
+              7.526839457597816
+            ],
+            [
+              96.0,
+              6.705507134401705
+            ],
+            [
+              96.0,
+              6.735222872195299
+            ],
+            [
+              96.0,
+              7.135315308801364
+            ],
+            [
+              96.0,
+              4.717609047199948
+            ],
+            [
+              96.0,
+              4.6940844859957
+            ],
+            [
+              96.0,
+              4.7352534712088525
+            ],
+            [
+              96.0,
+              4.684657945195795
+            ],
+            [
+              96.0,
+              4.707699387395405
+            ],
+            [
+              96.0,
+              4.792050827198546
+            ],
+            [
+              96.0,
+              4.675922118403832
+            ],
+            [
+              96.0,
+              4.625553740598844
+            ],
+            [
+              96.0,
+              4.736767175397835
+            ],
+            [
+              96.0,
+              4.710823084998992
+            ],
+            [
+              96.0,
+              4.709059458796401
+            ],
+            [
+              96.0,
+              4.695517284600646
+            ],
+            [
+              96.0,
+              4.782399651003653
+            ],
+            [
+              96.0,
+              4.612308098995709
+            ],
+            [
+              96.0,
+              4.641769426802057
+            ],
+            [
+              96.0,
+              4.657210776998545
             ]
           ]
         },
@@ -133295,14 +135805,15 @@ Figure: fit_runtime
       "x_scale": "log",
       "y_scale": "log",
       "x_limits": [
-        1.5093457481926165,
-        738.0681340468026
+        0.72896594554375,
+        764.0960505837118
       ],
       "y_limits": [
-        0.009991459039369642,
-        1102.109322016502
+        0.005743599572385304,
+        1140.5983933840575
       ],
       "x_tick_labels": [
+        "$\\mathdefault{10^{-1}}$",
         "$\\mathdefault{10^{0}}$",
         "$\\mathdefault{10^{1}}$",
         "$\\mathdefault{10^{2}}$",
@@ -133313,6 +135824,82 @@ Figure: fit_runtime
       "lines": [],
       "patches": [],
       "collections": [
+        {
+          "offsets": [
+            [
+              2.0,
+              0.9124998112005415
+            ],
+            [
+              30.0,
+              1.1078084825974657
+            ],
+            [
+              6.0,
+              1.1068712537991814
+            ],
+            [
+              1.0,
+              0.9297163108014501
+            ],
+            [
+              5.0,
+              0.9274244493950391
+            ],
+            [
+              1.0,
+              0.8788230459962506
+            ],
+            [
+              38.0,
+              1.505563324400282
+            ],
+            [
+              3.0,
+              0.9944267735991161
+            ],
+            [
+              8.0,
+              0.9550045468029567
+            ],
+            [
+              8.0,
+              0.9314490441989619
+            ],
+            [
+              3.0,
+              0.9210264415974961
+            ],
+            [
+              24.0,
+              0.9689514187979512
+            ],
+            [
+              3.0,
+              1.0650090948009165
+            ],
+            [
+              8.0,
+              0.9710081821976928
+            ],
+            [
+              2.0,
+              0.8923941375949653
+            ],
+            [
+              12.0,
+              0.9922966864018236
+            ],
+            [
+              3.0,
+              0.9479225961957127
+            ],
+            [
+              3.0,
+              0.9696883814001922
+            ]
+          ]
+        },
         {
           "offsets": [
             [
@@ -138002,6 +140589,1162 @@ Figure: fit_runtime
             [
               96.0,
               1.2253384846029802
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              105.0,
+              1.3105164712033002
+            ],
+            [
+              105.0,
+              1.2657875194010557
+            ],
+            [
+              105.0,
+              1.2375090411951533
+            ],
+            [
+              105.0,
+              1.291523684799904
+            ],
+            [
+              105.0,
+              1.287120578403119
+            ],
+            [
+              105.0,
+              1.2694711112009827
+            ],
+            [
+              105.0,
+              1.282270498201251
+            ],
+            [
+              105.0,
+              1.262534376999247
+            ],
+            [
+              105.0,
+              1.2954074854031206
+            ],
+            [
+              105.0,
+              1.2527554177999263
+            ],
+            [
+              105.0,
+              1.257193963395548
+            ],
+            [
+              105.0,
+              1.2955091442010598
+            ],
+            [
+              105.0,
+              1.268180076603312
+            ],
+            [
+              105.0,
+              1.2566283703956287
+            ],
+            [
+              105.0,
+              1.2912486247980268
+            ],
+            [
+              105.0,
+              1.2558917823975206
+            ],
+            [
+              64.0,
+              1.627642205997836
+            ],
+            [
+              64.0,
+              1.7361212804040407
+            ],
+            [
+              64.0,
+              1.6064911448105703
+            ],
+            [
+              64.0,
+              1.6387299699883442
+            ],
+            [
+              64.0,
+              1.6422410071885678
+            ],
+            [
+              64.0,
+              1.6338409609976225
+            ],
+            [
+              64.0,
+              1.729244083398953
+            ],
+            [
+              64.0,
+              1.635596552194329
+            ],
+            [
+              64.0,
+              1.6255679679976311
+            ],
+            [
+              64.0,
+              1.621402080799453
+            ],
+            [
+              64.0,
+              1.6384346864011605
+            ],
+            [
+              64.0,
+              1.6350283929903526
+            ],
+            [
+              64.0,
+              1.6258774410001933
+            ],
+            [
+              64.0,
+              1.6288067120010965
+            ],
+            [
+              64.0,
+              1.6466065895860083
+            ],
+            [
+              64.0,
+              1.6397239745943808
+            ],
+            [
+              109.0,
+              2.380979909206508
+            ],
+            [
+              109.0,
+              2.3820812865975314
+            ],
+            [
+              109.0,
+              2.3913579941960053
+            ],
+            [
+              109.0,
+              2.389453631208744
+            ],
+            [
+              109.0,
+              2.6475776823994237
+            ],
+            [
+              109.0,
+              2.6337598195998
+            ],
+            [
+              109.0,
+              2.4259620388038456
+            ],
+            [
+              109.0,
+              2.889209090406075
+            ],
+            [
+              109.0,
+              2.3795953489956445
+            ],
+            [
+              109.0,
+              2.3792650368006436
+            ],
+            [
+              109.0,
+              2.392130726808682
+            ],
+            [
+              109.0,
+              2.3868805208010597
+            ],
+            [
+              109.0,
+              2.3510543407988735
+            ],
+            [
+              109.0,
+              2.4694818435993513
+            ],
+            [
+              109.0,
+              2.6231429217965343
+            ],
+            [
+              109.0,
+              2.638302755204495
+            ],
+            [
+              202.0,
+              1.6031263705983292
+            ],
+            [
+              202.0,
+              1.6441241593973246
+            ],
+            [
+              202.0,
+              1.674080089997733
+            ],
+            [
+              202.0,
+              1.7271500824019312
+            ],
+            [
+              202.0,
+              1.599819543599733
+            ],
+            [
+              202.0,
+              1.6040450682048686
+            ],
+            [
+              202.0,
+              1.6081052739988082
+            ],
+            [
+              202.0,
+              1.6612876132014207
+            ],
+            [
+              202.0,
+              1.5718864931928693
+            ],
+            [
+              202.0,
+              1.6174056720017689
+            ],
+            [
+              202.0,
+              1.670442780002486
+            ],
+            [
+              202.0,
+              1.5962009748007404
+            ],
+            [
+              202.0,
+              1.619053322801483
+            ],
+            [
+              202.0,
+              1.6961057881970192
+            ],
+            [
+              202.0,
+              1.6021545180003158
+            ],
+            [
+              202.0,
+              1.6217157579958439
+            ],
+            [
+              238.0,
+              1.7855825051985448
+            ],
+            [
+              238.0,
+              1.791902369799209
+            ],
+            [
+              238.0,
+              1.7612523136020173
+            ],
+            [
+              238.0,
+              1.8960977969982196
+            ],
+            [
+              238.0,
+              1.7898985830019227
+            ],
+            [
+              238.0,
+              1.9888828517956427
+            ],
+            [
+              238.0,
+              1.7865866300009656
+            ],
+            [
+              238.0,
+              1.7961838927993086
+            ],
+            [
+              238.0,
+              1.8151846243970795
+            ],
+            [
+              238.0,
+              1.7882969369995407
+            ],
+            [
+              238.0,
+              1.8012112802040066
+            ],
+            [
+              238.0,
+              1.7760765440005344
+            ],
+            [
+              238.0,
+              1.7843471628031693
+            ],
+            [
+              238.0,
+              1.7994098982017022
+            ],
+            [
+              238.0,
+              1.7877228778001153
+            ],
+            [
+              238.0,
+              1.8027046345960116
+            ],
+            [
+              38.0,
+              1.060519734598347
+            ],
+            [
+              38.0,
+              1.0865616194001633
+            ],
+            [
+              38.0,
+              1.092373204199248
+            ],
+            [
+              38.0,
+              1.098634054797003
+            ],
+            [
+              38.0,
+              1.058852005400695
+            ],
+            [
+              38.0,
+              1.0451124099985463
+            ],
+            [
+              38.0,
+              1.0971717011998408
+            ],
+            [
+              38.0,
+              1.0895594129950041
+            ],
+            [
+              38.0,
+              1.1027127256005769
+            ],
+            [
+              38.0,
+              1.1413190456019948
+            ],
+            [
+              38.0,
+              1.0778578517987625
+            ],
+            [
+              38.0,
+              1.0602976803987985
+            ],
+            [
+              38.0,
+              1.0573516555974494
+            ],
+            [
+              38.0,
+              1.092867584200576
+            ],
+            [
+              38.0,
+              1.0594458150007995
+            ],
+            [
+              38.0,
+              1.077903322200291
+            ],
+            [
+              264.0,
+              5.869687933800742
+            ],
+            [
+              264.0,
+              5.9318210372002795
+            ],
+            [
+              264.0,
+              5.4953484216021025
+            ],
+            [
+              264.0,
+              5.773454191401834
+            ],
+            [
+              264.0,
+              5.8584658230014615
+            ],
+            [
+              264.0,
+              5.849032490399258
+            ],
+            [
+              264.0,
+              5.162435383400589
+            ],
+            [
+              264.0,
+              5.797252832597588
+            ],
+            [
+              264.0,
+              5.007390131001012
+            ],
+            [
+              264.0,
+              5.90397048980085
+            ],
+            [
+              264.0,
+              5.661401839200698
+            ],
+            [
+              264.0,
+              5.948006808001082
+            ],
+            [
+              264.0,
+              6.041662226799235
+            ],
+            [
+              264.0,
+              4.940024184800859
+            ],
+            [
+              264.0,
+              5.670616593401064
+            ],
+            [
+              264.0,
+              5.142234210199968
+            ],
+            [
+              159.0,
+              2.0235371878021398
+            ],
+            [
+              159.0,
+              1.926636484998744
+            ],
+            [
+              159.0,
+              1.8881083849992137
+            ],
+            [
+              159.0,
+              2.20375052060117
+            ],
+            [
+              159.0,
+              2.2721995142055675
+            ],
+            [
+              159.0,
+              1.9454152648046148
+            ],
+            [
+              159.0,
+              1.9801513164071367
+            ],
+            [
+              159.0,
+              2.332554969401099
+            ],
+            [
+              159.0,
+              2.1392545946058816
+            ],
+            [
+              159.0,
+              2.083529439003905
+            ],
+            [
+              159.0,
+              1.9742196600011084
+            ],
+            [
+              159.0,
+              2.2727359978016466
+            ],
+            [
+              159.0,
+              2.2082855783985
+            ],
+            [
+              159.0,
+              2.20600884599844
+            ],
+            [
+              159.0,
+              2.300810956791975
+            ],
+            [
+              159.0,
+              1.9156477406038903
+            ],
+            [
+              89.0,
+              1.2222172208043047
+            ],
+            [
+              89.0,
+              1.2265795334009453
+            ],
+            [
+              89.0,
+              1.2264275505993283
+            ],
+            [
+              89.0,
+              1.2540503416006685
+            ],
+            [
+              89.0,
+              1.2516460503975395
+            ],
+            [
+              89.0,
+              1.223747072397964
+            ],
+            [
+              89.0,
+              1.2662218208017293
+            ],
+            [
+              89.0,
+              1.2300300168048124
+            ],
+            [
+              89.0,
+              1.192332821400487
+            ],
+            [
+              89.0,
+              1.2304725683963624
+            ],
+            [
+              89.0,
+              1.2660320932016476
+            ],
+            [
+              89.0,
+              1.2218863949994556
+            ],
+            [
+              89.0,
+              1.249792822395102
+            ],
+            [
+              89.0,
+              1.1997385690017837
+            ],
+            [
+              89.0,
+              1.22296157660312
+            ],
+            [
+              89.0,
+              1.2547740160021932
+            ],
+            [
+              185.0,
+              1.3477373325964437
+            ],
+            [
+              185.0,
+              1.3453834609972546
+            ],
+            [
+              185.0,
+              1.3751509313966381
+            ],
+            [
+              185.0,
+              1.272497000999283
+            ],
+            [
+              185.0,
+              1.366612383798929
+            ],
+            [
+              185.0,
+              1.3138591362017906
+            ],
+            [
+              185.0,
+              1.3696954781975363
+            ],
+            [
+              185.0,
+              1.3435144873976241
+            ],
+            [
+              185.0,
+              1.3131174643960548
+            ],
+            [
+              185.0,
+              1.28522498679813
+            ],
+            [
+              185.0,
+              1.2814415551983984
+            ],
+            [
+              185.0,
+              1.2781211476016323
+            ],
+            [
+              185.0,
+              1.3208778509986587
+            ],
+            [
+              185.0,
+              1.2779559433984105
+            ],
+            [
+              185.0,
+              1.3342367384000682
+            ],
+            [
+              185.0,
+              1.3525633228040532
+            ],
+            [
+              222.0,
+              1.4279678635997697
+            ],
+            [
+              222.0,
+              1.425199143801001
+            ],
+            [
+              222.0,
+              1.5005760564003139
+            ],
+            [
+              222.0,
+              1.4485880117979832
+            ],
+            [
+              222.0,
+              1.390484770393232
+            ],
+            [
+              222.0,
+              1.3944662359979703
+            ],
+            [
+              222.0,
+              1.415642793799634
+            ],
+            [
+              222.0,
+              1.4063628704025177
+            ],
+            [
+              222.0,
+              1.4191048719949322
+            ],
+            [
+              222.0,
+              1.412303518000408
+            ],
+            [
+              222.0,
+              1.480404809198808
+            ],
+            [
+              222.0,
+              1.4521080234029795
+            ],
+            [
+              222.0,
+              1.398620695999125
+            ],
+            [
+              222.0,
+              1.4048561873933068
+            ],
+            [
+              222.0,
+              1.3937130292033544
+            ],
+            [
+              222.0,
+              1.4554828543972689
+            ],
+            [
+              285.0,
+              1.5755086260003737
+            ],
+            [
+              285.0,
+              1.5477930702036247
+            ],
+            [
+              285.0,
+              1.598657609798829
+            ],
+            [
+              285.0,
+              1.60533612940053
+            ],
+            [
+              285.0,
+              1.5979631209978833
+            ],
+            [
+              285.0,
+              1.6253074529988225
+            ],
+            [
+              285.0,
+              1.5922255717974623
+            ],
+            [
+              285.0,
+              1.6677900952054188
+            ],
+            [
+              285.0,
+              1.5747348001983483
+            ],
+            [
+              285.0,
+              1.5800279532006243
+            ],
+            [
+              285.0,
+              1.5699117299984209
+            ],
+            [
+              285.0,
+              1.576510080200387
+            ],
+            [
+              285.0,
+              1.5763233864010544
+            ],
+            [
+              285.0,
+              1.5067571288003818
+            ],
+            [
+              285.0,
+              1.6285923190007452
+            ],
+            [
+              285.0,
+              1.5679004464007449
+            ],
+            [
+              264.0,
+              7.789839085802669
+            ],
+            [
+              264.0,
+              7.394145665003452
+            ],
+            [
+              264.0,
+              7.038638577790698
+            ],
+            [
+              264.0,
+              7.376153435994638
+            ],
+            [
+              264.0,
+              6.920879405201413
+            ],
+            [
+              264.0,
+              7.672682288603392
+            ],
+            [
+              264.0,
+              6.921913065592525
+            ],
+            [
+              264.0,
+              7.6573026561934965
+            ],
+            [
+              264.0,
+              6.816348475398263
+            ],
+            [
+              264.0,
+              7.4634626670042055
+            ],
+            [
+              264.0,
+              7.253215809998801
+            ],
+            [
+              264.0,
+              7.156608262797818
+            ],
+            [
+              264.0,
+              6.807430773798842
+            ],
+            [
+              264.0,
+              6.897360380605096
+            ],
+            [
+              264.0,
+              7.5732735667959785
+            ],
+            [
+              264.0,
+              6.6173707823967565
+            ],
+            [
+              143.0,
+              1.3362509547965602
+            ],
+            [
+              143.0,
+              1.3521299158019247
+            ],
+            [
+              143.0,
+              1.3598073818022385
+            ],
+            [
+              143.0,
+              1.3647215910023078
+            ],
+            [
+              143.0,
+              1.337667492197943
+            ],
+            [
+              143.0,
+              1.3621789738012011
+            ],
+            [
+              143.0,
+              1.3349169381981483
+            ],
+            [
+              143.0,
+              1.3311379947961541
+            ],
+            [
+              143.0,
+              1.3514587562007363
+            ],
+            [
+              143.0,
+              1.3361852822010405
+            ],
+            [
+              143.0,
+              1.335349765396677
+            ],
+            [
+              143.0,
+              1.3654524124023737
+            ],
+            [
+              143.0,
+              1.3323081714013825
+            ],
+            [
+              143.0,
+              1.3611923898017266
+            ],
+            [
+              143.0,
+              1.3650196352013153
+            ],
+            [
+              143.0,
+              1.3616035523999017
+            ],
+            [
+              557.0,
+              2.420422411002801
+            ],
+            [
+              557.0,
+              2.4226487061998343
+            ],
+            [
+              557.0,
+              2.448912680798094
+            ],
+            [
+              557.0,
+              2.525264835599228
+            ],
+            [
+              557.0,
+              2.6288570294011153
+            ],
+            [
+              557.0,
+              2.6288648767978886
+            ],
+            [
+              557.0,
+              2.4607267699961084
+            ],
+            [
+              557.0,
+              2.456820892202086
+            ],
+            [
+              557.0,
+              2.4197326754016104
+            ],
+            [
+              557.0,
+              2.4182627797999885
+            ],
+            [
+              557.0,
+              2.4561066516005665
+            ],
+            [
+              557.0,
+              2.5825314975954825
+            ],
+            [
+              557.0,
+              2.395236536199809
+            ],
+            [
+              557.0,
+              2.4440129352035003
+            ],
+            [
+              557.0,
+              2.4533830999949715
+            ],
+            [
+              557.0,
+              2.5560108748002675
+            ],
+            [
+              441.0,
+              4.162081879001926
+            ],
+            [
+              441.0,
+              4.678163897802006
+            ],
+            [
+              441.0,
+              3.982590093597537
+            ],
+            [
+              441.0,
+              4.69386548960465
+            ],
+            [
+              441.0,
+              5.4774853565992085
+            ],
+            [
+              441.0,
+              3.9599712980067125
+            ],
+            [
+              441.0,
+              4.2518482657964345
+            ],
+            [
+              441.0,
+              4.6297831658012
+            ],
+            [
+              441.0,
+              4.152750263601774
+            ],
+            [
+              441.0,
+              4.805076796800131
+            ],
+            [
+              441.0,
+              4.272617744997842
+            ],
+            [
+              441.0,
+              4.715357253397815
+            ],
+            [
+              441.0,
+              4.700104583401116
+            ],
+            [
+              441.0,
+              4.542358926602174
+            ],
+            [
+              441.0,
+              4.33363979899732
+            ],
+            [
+              441.0,
+              3.9023951722017953
+            ],
+            [
+              96.0,
+              1.90334809840424
+            ],
+            [
+              96.0,
+              1.8434924971981672
+            ],
+            [
+              96.0,
+              1.8592191011994146
+            ],
+            [
+              96.0,
+              1.8644242227979704
+            ],
+            [
+              96.0,
+              2.1620373501966244
+            ],
+            [
+              96.0,
+              1.9988496947975363
+            ],
+            [
+              96.0,
+              1.902650079797604
+            ],
+            [
+              96.0,
+              1.8559513426065677
+            ],
+            [
+              96.0,
+              1.8529095822013915
+            ],
+            [
+              96.0,
+              1.8256173001980642
+            ],
+            [
+              96.0,
+              1.845351851201849
+            ],
+            [
+              96.0,
+              1.855418299799203
+            ],
+            [
+              96.0,
+              1.870670034000068
+            ],
+            [
+              96.0,
+              1.8902690134040312
+            ],
+            [
+              96.0,
+              1.891406260797521
+            ],
+            [
+              96.0,
+              1.852595603602822
+            ],
+            [
+              96.0,
+              1.377587234400562
+            ],
+            [
+              96.0,
+              1.335299990803469
+            ],
+            [
+              96.0,
+              1.3334121432009851
+            ],
+            [
+              96.0,
+              1.3823634898028103
+            ],
+            [
+              96.0,
+              1.3715289744053734
+            ],
+            [
+              96.0,
+              1.337028239198844
+            ],
+            [
+              96.0,
+              1.3900477055984084
+            ],
+            [
+              96.0,
+              1.3224016191990813
+            ],
+            [
+              96.0,
+              1.4413983659993392
+            ],
+            [
+              96.0,
+              1.3595103249972453
+            ],
+            [
+              96.0,
+              1.362600552200456
+            ],
+            [
+              96.0,
+              1.344325262797065
+            ],
+            [
+              96.0,
+              1.3909997121954802
+            ],
+            [
+              96.0,
+              1.3418969352002024
+            ],
+            [
+              96.0,
+              1.3447632837982382
+            ],
+            [
+              96.0,
+              1.338358428401989
             ]
           ]
         },
@@ -144032,14 +147775,15 @@ Figure: fit_runtime
       "x_scale": "log",
       "y_scale": "log",
       "x_limits": [
-        1.5093457481926165,
-        738.0681340468026
+        0.72896594554375,
+        764.0960505837118
       ],
       "y_limits": [
-        0.009991459039369642,
-        1102.109322016502
+        0.005743599572385304,
+        1140.5983933840575
       ],
       "x_tick_labels": [
+        "$\\mathdefault{10^{-1}}$",
         "$\\mathdefault{10^{0}}$",
         "$\\mathdefault{10^{1}}$",
         "$\\mathdefault{10^{2}}$",
@@ -144050,6 +147794,82 @@ Figure: fit_runtime
       "lines": [],
       "patches": [],
       "collections": [
+        {
+          "offsets": [
+            [
+              2.0,
+              0.8942161256039981
+            ],
+            [
+              30.0,
+              1.438669137598481
+            ],
+            [
+              6.0,
+              1.5680661675985903
+            ],
+            [
+              1.0,
+              1.2974889871955384
+            ],
+            [
+              5.0,
+              1.2887865573982709
+            ],
+            [
+              1.0,
+              0.7480001011987042
+            ],
+            [
+              38.0,
+              3.5168984941905364
+            ],
+            [
+              3.0,
+              2.2963276862050406
+            ],
+            [
+              8.0,
+              1.2355874066008254
+            ],
+            [
+              8.0,
+              0.9571472184034064
+            ],
+            [
+              3.0,
+              1.06026971579995
+            ],
+            [
+              24.0,
+              1.0407680689997505
+            ],
+            [
+              3.0,
+              2.20737595440587
+            ],
+            [
+              8.0,
+              1.223667129999376
+            ],
+            [
+              2.0,
+              1.6144470678060316
+            ],
+            [
+              12.0,
+              2.0746022019942756
+            ],
+            [
+              3.0,
+              1.4417733073991257
+            ],
+            [
+              3.0,
+              1.252300444606226
+            ]
+          ]
+        },
         {
           "offsets": [
             [
@@ -148739,6 +152559,1162 @@ Figure: fit_runtime
             [
               96.0,
               2.451667072402779
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              105.0,
+              1.965722473396454
+            ],
+            [
+              105.0,
+              1.53631925379741
+            ],
+            [
+              105.0,
+              1.9506177329982166
+            ],
+            [
+              105.0,
+              2.370436257007532
+            ],
+            [
+              105.0,
+              2.0159624111955052
+            ],
+            [
+              105.0,
+              3.0461885744007304
+            ],
+            [
+              105.0,
+              2.950747529399814
+            ],
+            [
+              105.0,
+              1.9663920137973037
+            ],
+            [
+              105.0,
+              2.473054617404705
+            ],
+            [
+              105.0,
+              1.89478082319838
+            ],
+            [
+              105.0,
+              2.9087299803970383
+            ],
+            [
+              105.0,
+              1.9320758005953393
+            ],
+            [
+              105.0,
+              2.4652671792020557
+            ],
+            [
+              105.0,
+              2.6439115256012884
+            ],
+            [
+              105.0,
+              1.5965524574043228
+            ],
+            [
+              105.0,
+              1.8128269903943874
+            ],
+            [
+              64.0,
+              3.4707462390011643
+            ],
+            [
+              64.0,
+              3.1176605384011054
+            ],
+            [
+              64.0,
+              2.8136477347987237
+            ],
+            [
+              64.0,
+              3.538388252002187
+            ],
+            [
+              64.0,
+              2.7522542325983523
+            ],
+            [
+              64.0,
+              3.327138496999396
+            ],
+            [
+              64.0,
+              3.48693236260151
+            ],
+            [
+              64.0,
+              2.624414459403488
+            ],
+            [
+              64.0,
+              3.9800186717970063
+            ],
+            [
+              64.0,
+              2.4950636588037014
+            ],
+            [
+              64.0,
+              2.8452985023963264
+            ],
+            [
+              64.0,
+              3.3078877176041717
+            ],
+            [
+              64.0,
+              2.4109569699969144
+            ],
+            [
+              64.0,
+              3.2351361089968123
+            ],
+            [
+              64.0,
+              2.650180133403046
+            ],
+            [
+              64.0,
+              2.9110647794004763
+            ],
+            [
+              109.0,
+              5.9658446486020695
+            ],
+            [
+              109.0,
+              5.8290765462006675
+            ],
+            [
+              109.0,
+              5.6160380583984075
+            ],
+            [
+              109.0,
+              5.947975405998295
+            ],
+            [
+              109.0,
+              5.841752106801141
+            ],
+            [
+              109.0,
+              5.841846101399279
+            ],
+            [
+              109.0,
+              6.069408325801487
+            ],
+            [
+              109.0,
+              6.039129092800431
+            ],
+            [
+              109.0,
+              5.964971661800519
+            ],
+            [
+              109.0,
+              4.964542022201931
+            ],
+            [
+              109.0,
+              5.87655501459667
+            ],
+            [
+              109.0,
+              5.742260498800897
+            ],
+            [
+              109.0,
+              5.576536979203229
+            ],
+            [
+              109.0,
+              5.703586166002788
+            ],
+            [
+              109.0,
+              5.720986482204171
+            ],
+            [
+              109.0,
+              5.542318566000904
+            ],
+            [
+              202.0,
+              3.2761263308057096
+            ],
+            [
+              202.0,
+              3.7817421074025335
+            ],
+            [
+              202.0,
+              2.889872265193844
+            ],
+            [
+              202.0,
+              3.5332113496086093
+            ],
+            [
+              202.0,
+              3.669446033402346
+            ],
+            [
+              202.0,
+              3.8209646325965876
+            ],
+            [
+              202.0,
+              3.654459239996504
+            ],
+            [
+              202.0,
+              3.7512687662034296
+            ],
+            [
+              202.0,
+              3.362016335799126
+            ],
+            [
+              202.0,
+              3.825542894809041
+            ],
+            [
+              202.0,
+              3.7856671582034322
+            ],
+            [
+              202.0,
+              2.8138502066081856
+            ],
+            [
+              202.0,
+              3.1940258994000033
+            ],
+            [
+              202.0,
+              3.553857242199592
+            ],
+            [
+              202.0,
+              2.7943950513901656
+            ],
+            [
+              202.0,
+              3.032933893002337
+            ],
+            [
+              238.0,
+              4.277818090000073
+            ],
+            [
+              238.0,
+              4.1195367909997005
+            ],
+            [
+              238.0,
+              4.095338305801851
+            ],
+            [
+              238.0,
+              4.2431200961989815
+            ],
+            [
+              238.0,
+              4.253178197602392
+            ],
+            [
+              238.0,
+              4.26928220600239
+            ],
+            [
+              238.0,
+              4.191777407200425
+            ],
+            [
+              238.0,
+              4.705076921998989
+            ],
+            [
+              238.0,
+              4.519268420405569
+            ],
+            [
+              238.0,
+              4.145321255995077
+            ],
+            [
+              238.0,
+              4.411473507198389
+            ],
+            [
+              238.0,
+              4.564209604999633
+            ],
+            [
+              238.0,
+              4.399509441602277
+            ],
+            [
+              238.0,
+              3.9636852247960634
+            ],
+            [
+              238.0,
+              4.116626202399493
+            ],
+            [
+              238.0,
+              4.2380470943986435
+            ],
+            [
+              38.0,
+              1.1214741393952863
+            ],
+            [
+              38.0,
+              1.259257850801805
+            ],
+            [
+              38.0,
+              1.2151761569984956
+            ],
+            [
+              38.0,
+              1.2812093258020467
+            ],
+            [
+              38.0,
+              1.3349610715988092
+            ],
+            [
+              38.0,
+              1.3948122110014083
+            ],
+            [
+              38.0,
+              1.2081127779994858
+            ],
+            [
+              38.0,
+              1.2657058450015028
+            ],
+            [
+              38.0,
+              2.0400627007998993
+            ],
+            [
+              38.0,
+              1.0939286658016498
+            ],
+            [
+              38.0,
+              1.1970996774005471
+            ],
+            [
+              38.0,
+              1.2859281920013017
+            ],
+            [
+              38.0,
+              1.303794163398561
+            ],
+            [
+              38.0,
+              1.267584639802226
+            ],
+            [
+              38.0,
+              1.2566814845980843
+            ],
+            [
+              38.0,
+              1.2063866487966153
+            ],
+            [
+              264.0,
+              11.598993669202901
+            ],
+            [
+              264.0,
+              12.496730117400876
+            ],
+            [
+              264.0,
+              12.084654603002127
+            ],
+            [
+              264.0,
+              12.167883221199736
+            ],
+            [
+              264.0,
+              11.690858212998137
+            ],
+            [
+              264.0,
+              13.122619070200017
+            ],
+            [
+              264.0,
+              12.509231853001983
+            ],
+            [
+              264.0,
+              12.415423443799956
+            ],
+            [
+              264.0,
+              11.919325145598851
+            ],
+            [
+              264.0,
+              12.935770155399222
+            ],
+            [
+              264.0,
+              11.121614213404246
+            ],
+            [
+              264.0,
+              12.214816920203157
+            ],
+            [
+              264.0,
+              12.377379152795765
+            ],
+            [
+              264.0,
+              11.518592614799854
+            ],
+            [
+              264.0,
+              13.032249891004176
+            ],
+            [
+              264.0,
+              11.82875525119889
+            ],
+            [
+              159.0,
+              6.040906330003054
+            ],
+            [
+              159.0,
+              6.162115064397222
+            ],
+            [
+              159.0,
+              5.477641620996292
+            ],
+            [
+              159.0,
+              5.374994122804492
+            ],
+            [
+              159.0,
+              5.2694164087995885
+            ],
+            [
+              159.0,
+              5.61409152779961
+            ],
+            [
+              159.0,
+              5.5950321257987525
+            ],
+            [
+              159.0,
+              5.54182493800472
+            ],
+            [
+              159.0,
+              6.858589167200262
+            ],
+            [
+              159.0,
+              4.9788517267967105
+            ],
+            [
+              159.0,
+              5.556439187601791
+            ],
+            [
+              159.0,
+              5.120531687600305
+            ],
+            [
+              159.0,
+              5.044455323996954
+            ],
+            [
+              159.0,
+              6.354188773603528
+            ],
+            [
+              159.0,
+              5.71559918760031
+            ],
+            [
+              159.0,
+              5.478583466200507
+            ],
+            [
+              89.0,
+              2.9310304993996397
+            ],
+            [
+              89.0,
+              2.7886220132000745
+            ],
+            [
+              89.0,
+              2.1794139923993496
+            ],
+            [
+              89.0,
+              3.2109564746031536
+            ],
+            [
+              89.0,
+              2.8319539082032863
+            ],
+            [
+              89.0,
+              2.6832602690061322
+            ],
+            [
+              89.0,
+              2.5564184861985266
+            ],
+            [
+              89.0,
+              1.9682841687987094
+            ],
+            [
+              89.0,
+              3.003259041599813
+            ],
+            [
+              89.0,
+              2.238032393800677
+            ],
+            [
+              89.0,
+              2.9244865657994525
+            ],
+            [
+              89.0,
+              2.015428837799118
+            ],
+            [
+              89.0,
+              3.114632080803858
+            ],
+            [
+              89.0,
+              2.8416552288021193
+            ],
+            [
+              89.0,
+              2.727809765204438
+            ],
+            [
+              89.0,
+              2.6459281885967356
+            ],
+            [
+              185.0,
+              2.3291622806049417
+            ],
+            [
+              185.0,
+              2.2699366651999298
+            ],
+            [
+              185.0,
+              2.2258412527997278
+            ],
+            [
+              185.0,
+              2.3259832201962127
+            ],
+            [
+              185.0,
+              2.237282240798231
+            ],
+            [
+              185.0,
+              2.3328102622006552
+            ],
+            [
+              185.0,
+              2.3310888590000105
+            ],
+            [
+              185.0,
+              2.2321195146039825
+            ],
+            [
+              185.0,
+              3.4903559261991175
+            ],
+            [
+              185.0,
+              2.3315779104013927
+            ],
+            [
+              185.0,
+              2.27218284640112
+            ],
+            [
+              185.0,
+              2.319801157602342
+            ],
+            [
+              185.0,
+              2.3829189629963365
+            ],
+            [
+              185.0,
+              1.9823880342039046
+            ],
+            [
+              185.0,
+              2.2993012029997772
+            ],
+            [
+              185.0,
+              2.336889483794221
+            ],
+            [
+              222.0,
+              3.1068773822014917
+            ],
+            [
+              222.0,
+              2.6047808833944144
+            ],
+            [
+              222.0,
+              1.7458489684009693
+            ],
+            [
+              222.0,
+              2.354668975601089
+            ],
+            [
+              222.0,
+              2.834467362004216
+            ],
+            [
+              222.0,
+              2.334425937398919
+            ],
+            [
+              222.0,
+              2.559693758800859
+            ],
+            [
+              222.0,
+              1.583830676402431
+            ],
+            [
+              222.0,
+              4.064527846599231
+            ],
+            [
+              222.0,
+              1.7452392749983119
+            ],
+            [
+              222.0,
+              2.6459230483975262
+            ],
+            [
+              222.0,
+              2.321842833404662
+            ],
+            [
+              222.0,
+              1.8772735326027032
+            ],
+            [
+              222.0,
+              3.2069143566011915
+            ],
+            [
+              222.0,
+              2.5980932571954325
+            ],
+            [
+              222.0,
+              2.4227966178004863
+            ],
+            [
+              285.0,
+              2.329999614600092
+            ],
+            [
+              285.0,
+              2.8446910546015713
+            ],
+            [
+              285.0,
+              3.059801754396176
+            ],
+            [
+              285.0,
+              2.8322093341965227
+            ],
+            [
+              285.0,
+              1.9650587120035197
+            ],
+            [
+              285.0,
+              3.380021459198906
+            ],
+            [
+              285.0,
+              3.2634645112004366
+            ],
+            [
+              285.0,
+              2.927945197201916
+            ],
+            [
+              285.0,
+              4.207303900193073
+            ],
+            [
+              285.0,
+              2.0436787618033123
+            ],
+            [
+              285.0,
+              2.9846191935939714
+            ],
+            [
+              285.0,
+              2.9219153665937485
+            ],
+            [
+              285.0,
+              2.2774232099938674
+            ],
+            [
+              285.0,
+              2.6772335212037435
+            ],
+            [
+              285.0,
+              2.5764232707966586
+            ],
+            [
+              285.0,
+              1.6327326816011918
+            ],
+            [
+              264.0,
+              11.924718189399574
+            ],
+            [
+              264.0,
+              11.888689872203395
+            ],
+            [
+              264.0,
+              12.294046163797612
+            ],
+            [
+              264.0,
+              11.964371282799402
+            ],
+            [
+              264.0,
+              11.46966290260607
+            ],
+            [
+              264.0,
+              12.775828748795902
+            ],
+            [
+              264.0,
+              12.542484156801947
+            ],
+            [
+              264.0,
+              11.979439699006615
+            ],
+            [
+              264.0,
+              12.411844133600244
+            ],
+            [
+              264.0,
+              12.215608825394884
+            ],
+            [
+              264.0,
+              12.00913606939721
+            ],
+            [
+              264.0,
+              11.992549373398651
+            ],
+            [
+              264.0,
+              11.851209918397945
+            ],
+            [
+              264.0,
+              12.366179225599627
+            ],
+            [
+              264.0,
+              11.945722956198733
+            ],
+            [
+              264.0,
+              12.479675963002956
+            ],
+            [
+              143.0,
+              2.8789063532080035
+            ],
+            [
+              143.0,
+              2.8428140024072492
+            ],
+            [
+              143.0,
+              2.766736001195386
+            ],
+            [
+              143.0,
+              2.84001230080612
+            ],
+            [
+              143.0,
+              2.9749104679969607
+            ],
+            [
+              143.0,
+              2.6922126960067545
+            ],
+            [
+              143.0,
+              2.833391300600488
+            ],
+            [
+              143.0,
+              2.794063763797749
+            ],
+            [
+              143.0,
+              3.8259714136016556
+            ],
+            [
+              143.0,
+              2.863719298411161
+            ],
+            [
+              143.0,
+              2.8483625766006297
+            ],
+            [
+              143.0,
+              2.7451351297961084
+            ],
+            [
+              143.0,
+              2.958929929800797
+            ],
+            [
+              143.0,
+              2.5955098838021513
+            ],
+            [
+              143.0,
+              2.8380311608081685
+            ],
+            [
+              143.0,
+              2.859643819608027
+            ],
+            [
+              557.0,
+              4.02357590739557
+            ],
+            [
+              557.0,
+              2.741642948196386
+            ],
+            [
+              557.0,
+              3.81195414159738
+            ],
+            [
+              557.0,
+              2.540040930203395
+            ],
+            [
+              557.0,
+              3.953744885197375
+            ],
+            [
+              557.0,
+              3.995997751998948
+            ],
+            [
+              557.0,
+              3.750512875997811
+            ],
+            [
+              557.0,
+              3.2213810855988414
+            ],
+            [
+              557.0,
+              4.90601369140204
+            ],
+            [
+              557.0,
+              3.7450837413984117
+            ],
+            [
+              557.0,
+              2.5480463591986338
+            ],
+            [
+              557.0,
+              4.070313303600415
+            ],
+            [
+              557.0,
+              3.6407828440045704
+            ],
+            [
+              557.0,
+              2.597234063202632
+            ],
+            [
+              557.0,
+              4.057510384797934
+            ],
+            [
+              557.0,
+              3.958205012397957
+            ],
+            [
+              441.0,
+              7.029333860400948
+            ],
+            [
+              441.0,
+              7.583969556397642
+            ],
+            [
+              441.0,
+              7.585341965802945
+            ],
+            [
+              441.0,
+              7.751286795796477
+            ],
+            [
+              441.0,
+              7.63133409100119
+            ],
+            [
+              441.0,
+              7.656767395397765
+            ],
+            [
+              441.0,
+              7.629786246598814
+            ],
+            [
+              441.0,
+              7.628847287798999
+            ],
+            [
+              441.0,
+              8.484040283397189
+            ],
+            [
+              441.0,
+              7.686302280204837
+            ],
+            [
+              441.0,
+              7.568564693801454
+            ],
+            [
+              441.0,
+              7.5790943586005595
+            ],
+            [
+              441.0,
+              7.510653808200732
+            ],
+            [
+              441.0,
+              6.926002481603064
+            ],
+            [
+              441.0,
+              7.817134374400484
+            ],
+            [
+              441.0,
+              7.483952129399404
+            ],
+            [
+              96.0,
+              3.5247030572005316
+            ],
+            [
+              96.0,
+              2.895868162397528
+            ],
+            [
+              96.0,
+              3.881390636001015
+            ],
+            [
+              96.0,
+              3.935588701002416
+            ],
+            [
+              96.0,
+              3.3216784704010935
+            ],
+            [
+              96.0,
+              2.7411211352038665
+            ],
+            [
+              96.0,
+              3.478596740597277
+            ],
+            [
+              96.0,
+              3.919824733998394
+            ],
+            [
+              96.0,
+              5.283378987002652
+            ],
+            [
+              96.0,
+              2.504601145800552
+            ],
+            [
+              96.0,
+              3.5445166207995498
+            ],
+            [
+              96.0,
+              4.023913864599308
+            ],
+            [
+              96.0,
+              2.5483473151980434
+            ],
+            [
+              96.0,
+              3.490932916599559
+            ],
+            [
+              96.0,
+              2.9551729006023377
+            ],
+            [
+              96.0,
+              2.2275472081964836
+            ],
+            [
+              96.0,
+              2.995032165199518
+            ],
+            [
+              96.0,
+              3.007567685795948
+            ],
+            [
+              96.0,
+              2.7334227657993324
+            ],
+            [
+              96.0,
+              3.0146455036010593
+            ],
+            [
+              96.0,
+              3.024238634604262
+            ],
+            [
+              96.0,
+              2.925225265993504
+            ],
+            [
+              96.0,
+              3.0922372422006448
+            ],
+            [
+              96.0,
+              2.961429672205122
+            ],
+            [
+              96.0,
+              4.190695769991725
+            ],
+            [
+              96.0,
+              2.0670892728085164
+            ],
+            [
+              96.0,
+              3.045722433004994
+            ],
+            [
+              96.0,
+              2.994601494795643
+            ],
+            [
+              96.0,
+              2.246067231008783
+            ],
+            [
+              96.0,
+              2.991454971797066
+            ],
+            [
+              96.0,
+              3.103275971597759
+            ],
+            [
+              96.0,
+              2.8918119476002175
             ]
           ]
         },
@@ -154810,7 +159786,7 @@ MUL_TEXT_WOMEN_CLOTHING_REVIEW  9084       9083           1   0.284291      0.00
 
 Compute per study
                       study  jobs  successful_jobs  gpu_hours  successful_gpu_hours  cpu_core_hours  successful_cpu_core_hours
-     0 and B0 qualification  1724             1566     129.90                103.18         4878.74                    2440.63
+     0 and B0 qualification  1727             1569     130.25                103.52         4881.54                    2443.42
        B2 frozen embeddings   108              108       0.00                  0.00           34.74                      34.74
                      B3 TAR    92               91       0.32                  0.31           10.74                      10.64
 B3 label-trained classifier   270              255       0.00                  0.00        22277.84                   16516.95
@@ -154818,7 +159794,7 @@ B3 label-trained classifier   270              255       0.00                  0
                     Group A   303              285      59.96                 59.74         1346.22                     928.94
      Group B benchmark fits   504              498     237.11                237.11         7137.94                    6834.83
              Infrastructure    86               58       0.95                  0.95           64.46                      46.99
-                      Other   334              265       2.33                  2.08          141.44                     105.75
+                      Other   331              262       1.98                  1.73          138.65                     102.96
              Result exports   145              145       0.00                  0.00           57.60                      57.60
 
 
@@ -154896,9 +159872,9 @@ Figure: compute_and_spending
           ]
         },
         {
-          "text": "2.3 · 89%",
+          "text": "2.0 · 87%",
           "position": [
-            16.914361111111113,
+            16.565194444444444,
             5
           ]
         },
@@ -154912,7 +159888,7 @@ Figure: compute_and_spending
         {
           "text": "130 · 79%",
           "position": [
-            144.4893611111111,
+            144.83852777777776,
             7
           ]
         },
@@ -154966,7 +159942,7 @@ Figure: compute_and_spending
         {
           "x": 0,
           "y": 4.69,
-          "width": 2.326111111111111,
+          "width": 1.9769444444444444,
           "height": 0.62
         },
         {
@@ -154978,7 +159954,7 @@ Figure: compute_and_spending
         {
           "x": 0,
           "y": 6.69,
-          "width": 129.9011111111111,
+          "width": 130.25027777777777,
           "height": 0.62
         },
         {
@@ -155026,7 +160002,7 @@ Figure: compute_and_spending
         {
           "x": 0,
           "y": 4.69,
-          "width": 2.076388888888889,
+          "width": 1.7272222222222222,
           "height": 0.62
         },
         {
@@ -155038,7 +160014,7 @@ Figure: compute_and_spending
         {
           "x": 0,
           "y": 6.69,
-          "width": 103.17527777777778,
+          "width": 103.52444444444444,
           "height": 0.62
         },
         {
@@ -155126,9 +160102,9 @@ Figure: compute_and_spending
           ]
         },
         {
-          "text": "141 · 75%",
+          "text": "139 · 74%",
           "position": [
-            586.9967111111112,
+            584.2033777777777,
             5
           ]
         },
@@ -155140,9 +160116,9 @@ Figure: compute_and_spending
           ]
         },
         {
-          "text": "4,879 · 50%",
+          "text": "4,882 · 50%",
           "position": [
-            5324.301711111111,
+            5327.095044444444,
             7
           ]
         },
@@ -155196,7 +160172,7 @@ Figure: compute_and_spending
         {
           "x": 0,
           "y": 4.69,
-          "width": 141.44,
+          "width": 138.64666666666668,
           "height": 0.62
         },
         {
@@ -155208,7 +160184,7 @@ Figure: compute_and_spending
         {
           "x": 0,
           "y": 6.69,
-          "width": 4878.745,
+          "width": 4881.538333333333,
           "height": 0.62
         },
         {
@@ -155256,7 +160232,7 @@ Figure: compute_and_spending
         {
           "x": 0,
           "y": 4.69,
-          "width": 105.75361111111111,
+          "width": 102.96027777777778,
           "height": 0.62
         },
         {
@@ -155268,7 +160244,7 @@ Figure: compute_and_spending
         {
           "x": 0,
           "y": 6.69,
-          "width": 2440.6255555555554,
+          "width": 2443.418888888889,
           "height": 0.62
         },
         {
@@ -155768,7 +160744,7 @@ general/3_study_audit: 3 figures -> .\output\figures\general\3_study_audit
   01  failure_register
       Terminal Slurm job attempts per pipeline stage from the compute ledger, ordered by the number of attempts. (a) Finished attempts, log scale. (b) Share of a stage's attempts by final state; the label gives the share not completed. “Cancelled” includes deliberate stops at handovers; failed attempts remain part of the record.
   02  fit_runtime
-      Mean outer-fold fit wall time against the number of predictor input columns for every complete exported arm (11904 arms), one panel per predictor; colour is the arm family. Times below 0.01 s are drawn at 0.01 s. Extraction and PCA preparation are recorded separately and are not part of the fit time.
+      Mean fit time for observed outer folds against predictor input width (11904 arms) for the study predictors. Colour identifies the input family. Times below 0.01 s are drawn at 0.01 s. Extraction and PCA preparation are recorded separately and are not part of the fit time.
   03  compute_and_spending
       (a) GPU-hours (elapsed time × allocated GPUs) and (b) CPU core-hours per study from the Slurm compute ledger, in the same study order. Filled bars are hours of successful jobs; outlines include every finished attempt, also failed, cancelled and timed-out jobs. Labels give the total hours and the share used by successful jobs. (c) recorded Jev charges and open reservations per dataset from the stored job ledgers (one record per request), with the fixed per-dataset allocation as a vertical tick; the title gives committed spending against the cumulative ceiling.
 Only verified exports, local ledgers and stores were read; no inference, model training or live VSC changes were performed.
@@ -155801,13 +160777,13 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "be5e5e46dc4e584128884573d57db901a9db418d",
+  "git_head": "e142eebc9f5b011efeb6fc1cf72f3548d2634411",
   "git_dirty": true,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
     " 5be7d8a119b0f617de839194a50e680d9e499927 tfm-library (remotes/origin/HEAD)",
-    " 1b05f50b803ed57b1e311d2426a7acf0e8fac9f8 vsc-library (heads/main-27-g1b05f50)"
+    " 9f38d7d69e4eaafa107b127d3672832ad66015d2 vsc-library (remotes/origin/HEAD)"
   ],
   "environment": {
     "python": "3.12.10",
@@ -158841,7 +163817,7 @@ Figure: leaderboard
       "y_scale": "linear",
       "x_limits": [
         0.0,
-        212.78346672539803
+        235.5191513944481
       ],
       "y_limits": [
         -0.5,
@@ -158858,112 +163834,112 @@ Figure: leaderboard
         {
           "text": "69.2",
           "position": [
-            75.00981964246492,
+            75.62847772869756,
             0
           ]
         },
         {
           "text": "51.2",
           "position": [
-            56.95404407326424,
+            57.5727021594969,
             1
           ]
         },
         {
-          "text": "47.3",
+          "text": "48.9",
           "position": [
-            53.09390875947442,
+            55.299609510949416,
             2
           ]
         },
         {
-          "text": "25.1",
+          "text": "26.7",
           "position": [
-            30.891800201045033,
+            33.0598123697462,
             3
           ]
         },
         {
           "text": "64.5",
           "position": [
-            70.32995765334395,
+            70.94861573957661,
             4
           ]
         },
         {
-          "text": "94.1",
+          "text": "110.1",
           "position": [
-            99.93728384272791,
+            116.54650093897571,
             5
           ]
         },
         {
           "text": "53.6",
           "position": [
-            59.42146847673938,
+            60.04012656297203,
             6
           ]
         },
         {
           "text": "120.9",
           "position": [
-            126.6661445227595,
+            127.28480260899215,
             7
           ]
         },
         {
-          "text": "108.7",
+          "text": "128.2",
           "position": [
-            114.45975477688066,
+            134.61876526313992,
             8
           ]
         },
         {
-          "text": "103.4",
+          "text": "130.1",
           "position": [
-            109.21456404615202,
+            136.47198354422252,
             9
           ]
         },
         {
-          "text": "68.0",
+          "text": "68.2",
           "position": [
-            73.79907392085515,
+            74.6085304573804,
             10
           ]
         },
         {
-          "text": "61.8",
+          "text": "96.4",
           "position": [
-            67.54276918039699,
+            102.78722380599332,
             11
           ]
         },
         {
-          "text": "144.8",
+          "text": "160.2",
           "position": [
-            150.5406839417782,
+            166.62579418382722,
             12
           ]
         },
         {
-          "text": "96.7",
+          "text": "102.2",
           "position": [
-            102.50069635545516,
+            108.65074284785531,
             13
           ]
         },
         {
-          "text": "110.3",
+          "text": "144.6",
           "position": [
-            116.12511902819989,
+            151.05510954127695,
             14
           ]
         },
         {
-          "text": "123.0",
+          "text": "152.7",
           "position": [
-            128.74784983690856,
+            159.12694398004388,
             15
           ]
         }
@@ -159021,7 +163997,7 @@ Figure: leaderboard
         {
           "x": 0,
           "y": -0.21,
-          "width": 69.21979333701191,
+          "width": 69.2197933370119,
           "height": 0.42
         },
         {
@@ -159033,13 +164009,13 @@ Figure: leaderboard
         {
           "x": 0,
           "y": 1.79,
-          "width": 47.303882454021405,
+          "width": 48.890925119263756,
           "height": 0.42
         },
         {
           "x": 0,
           "y": 2.79,
-          "width": 25.101773895592025,
+          "width": 26.651127978060533,
           "height": 0.42
         },
         {
@@ -159051,13 +164027,13 @@ Figure: leaderboard
         {
           "x": 0,
           "y": 4.79,
-          "width": 94.1472575372749,
+          "width": 110.13781654729004,
           "height": 0.42
         },
         {
           "x": 0,
           "y": 5.79,
-          "width": 53.63144217128637,
+          "width": 53.631442171286366,
           "height": 0.42
         },
         {
@@ -159069,49 +164045,49 @@ Figure: leaderboard
         {
           "x": 0,
           "y": 7.79,
-          "width": 108.66972847142765,
+          "width": 128.21008087145427,
           "height": 0.42
         },
         {
           "x": 0,
           "y": 8.79,
-          "width": 103.42453774069901,
+          "width": 130.06329915253687,
           "height": 0.42
         },
         {
           "x": 0,
           "y": 9.79,
-          "width": 68.00904761540214,
+          "width": 68.19984606569473,
           "height": 0.42
         },
         {
           "x": 0,
           "y": 10.79,
-          "width": 61.75274287494398,
+          "width": 96.37853941430765,
           "height": 0.42
         },
         {
           "x": 0,
           "y": 11.79,
-          "width": 144.7506576363252,
+          "width": 160.21710979214157,
           "height": 0.42
         },
         {
           "x": 0,
           "y": 12.79,
-          "width": 96.71067005000215,
+          "width": 102.24205845616964,
           "height": 0.42
         },
         {
           "x": 0,
           "y": 13.79,
-          "width": 110.33509272274688,
+          "width": 144.6464251495913,
           "height": 0.42
         },
         {
           "x": 0,
           "y": 14.79,
-          "width": 122.95782353145555,
+          "width": 152.71825958835822,
           "height": 0.42
         }
       ],
@@ -159135,8 +164111,8 @@ Figure: extraction_frontier
       "x_scale": "linear",
       "y_scale": "linear",
       "x_limits": [
-        17.324596452444368,
-        152.52783507947285
+        17.969339160145267,
+        168.89889861005685
       ],
       "y_limits": [
         0.18538879075074552,
@@ -159151,7 +164127,8 @@ Figure: extraction_frontier
         "100",
         "120",
         "140",
-        "160"
+        "160",
+        "180"
       ],
       "y_tick_labels": [
         "10%",
@@ -159166,16 +164143,18 @@ Figure: extraction_frontier
         {
           "label": "_child0",
           "x": [
-            25.101773895592025,
-            53.63144217128637,
-            61.75274287494398,
-            96.71067005000215,
-            110.33509272274688,
-            122.95782353145555
+            26.651127978060533,
+            53.631442171286366,
+            68.19984606569473,
+            96.37853941430765,
+            102.24205845616964,
+            144.6464251495913,
+            152.71825958835822
           ],
           "y": [
             0.42794872680289986,
             0.49037757506085583,
+            0.5403311194230144,
             0.5408774114259953,
             0.5512599763451611,
             0.55911210976466,
@@ -159188,35 +164167,35 @@ Figure: extraction_frontier
         {
           "offsets": [
             [
-              122.95782353145555,
+              152.71825958835822,
               0.5628917547501977
             ],
             [
-              110.33509272274688,
+              144.6464251495913,
               0.55911210976466
             ],
             [
-              96.71067005000215,
+              102.24205845616964,
               0.5512599763451611
             ],
             [
-              144.7506576363252,
+              160.21710979214157,
               0.5494903052428728
             ],
             [
-              61.75274287494398,
+              96.37853941430765,
               0.5408774114259953
             ],
             [
-              68.00904761540214,
+              68.19984606569473,
               0.5403311194230144
             ],
             [
-              103.42453774069901,
+              130.06329915253687,
               0.5402880241032464
             ],
             [
-              108.66972847142765,
+              128.21008087145427,
               0.5252532010359713
             ],
             [
@@ -159224,11 +164203,11 @@ Figure: extraction_frontier
               0.5013536443743015
             ],
             [
-              53.63144217128637,
+              53.631442171286366,
               0.49037757506085583
             ],
             [
-              94.1472575372749,
+              110.13781654729004,
               0.4731823811320065
             ],
             [
@@ -159236,11 +164215,11 @@ Figure: extraction_frontier
               0.4464781394627141
             ],
             [
-              25.101773895592025,
+              26.651127978060533,
               0.42794872680289986
             ],
             [
-              47.303882454021405,
+              48.890925119263756,
               0.41570858360783486
             ],
             [
@@ -159248,7 +164227,7 @@ Figure: extraction_frontier
               0.4043415597723862
             ],
             [
-              69.21979333701191,
+              69.2197933370119,
               0.21655876025528745
             ]
           ]
@@ -159256,27 +164235,31 @@ Figure: extraction_frontier
         {
           "offsets": [
             [
-              25.101773895592025,
+              26.651127978060533,
               0.42794872680289986
             ],
             [
-              53.63144217128637,
+              53.631442171286366,
               0.49037757506085583
             ],
             [
-              61.75274287494398,
+              68.19984606569473,
+              0.5403311194230144
+            ],
+            [
+              96.37853941430765,
               0.5408774114259953
             ],
             [
-              96.71067005000215,
+              102.24205845616964,
               0.5512599763451611
             ],
             [
-              110.33509272274688,
+              144.6464251495913,
               0.55911210976466
             ],
             [
-              122.95782353145555,
+              152.71825958835822,
               0.5628917547501977
             ]
           ]
@@ -159343,126 +164326,147 @@ Figure: extraction_frontier
           "text": "Liquid d1-3B",
           "position": [
             0.062,
-            0.8117647058823529
+            0.8358974358974359
           ]
         },
         {
-          "text": "25.1",
+          "text": "26.7",
           "position": [
             0.75,
-            0.8117647058823529
+            0.8358974358974359
           ]
         },
         {
           "text": "42.8%",
           "position": [
             1,
-            0.8117647058823529
+            0.8358974358974359
           ]
         },
         {
           "text": "Clef-flash",
           "position": [
             0.062,
-            0.6647058823529411
+            0.7076923076923076
           ]
         },
         {
           "text": "53.6",
           "position": [
             0.75,
-            0.6647058823529411
+            0.7076923076923076
           ]
         },
         {
           "text": "49.0%",
           "position": [
             1,
-            0.6647058823529411
+            0.7076923076923076
+          ]
+        },
+        {
+          "text": "Perplexity 27B",
+          "position": [
+            0.062,
+            0.5794871794871794
+          ]
+        },
+        {
+          "text": "68.2",
+          "position": [
+            0.75,
+            0.5794871794871794
+          ]
+        },
+        {
+          "text": "54.0%",
+          "position": [
+            1,
+            0.5794871794871794
           ]
         },
         {
           "text": "Drex Max 27B",
           "position": [
             0.062,
-            0.5176470588235293
+            0.45128205128205123
           ]
         },
         {
-          "text": "61.8",
+          "text": "96.4",
           "position": [
             0.75,
-            0.5176470588235293
+            0.45128205128205123
           ]
         },
         {
           "text": "54.1%",
           "position": [
             1,
-            0.5176470588235293
+            0.45128205128205123
           ]
         },
         {
           "text": "GLiDE 27B",
           "position": [
             0.062,
-            0.37058823529411755
+            0.32307692307692304
           ]
         },
         {
-          "text": "96.7",
+          "text": "102.2",
           "position": [
             0.75,
-            0.37058823529411755
+            0.32307692307692304
           ]
         },
         {
           "text": "55.1%",
           "position": [
             1,
-            0.37058823529411755
+            0.32307692307692304
           ]
         },
         {
           "text": "Sieve 31B v3",
           "position": [
             0.062,
-            0.22352941176470587
+            0.19487179487179485
           ]
         },
         {
-          "text": "110.3",
+          "text": "144.6",
           "position": [
             0.75,
-            0.22352941176470587
+            0.19487179487179485
           ]
         },
         {
           "text": "55.9%",
           "position": [
             1,
-            0.22352941176470587
+            0.19487179487179485
           ]
         },
         {
           "text": "KnowLine 31B",
           "position": [
             0.062,
-            0.07647058823529407
+            0.06666666666666665
           ]
         },
         {
-          "text": "123.0",
+          "text": "152.7",
           "position": [
             0.75,
-            0.07647058823529407
+            0.06666666666666665
           ]
         },
         {
           "text": "56.3%",
           "position": [
             1,
-            0.07647058823529407
+            0.06666666666666665
           ]
         }
       ],
@@ -159473,7 +164477,7 @@ Figure: extraction_frontier
           "offsets": [
             [
               0.016,
-              0.8117647058823529
+              0.8358974358974359
             ]
           ]
         },
@@ -159481,7 +164485,7 @@ Figure: extraction_frontier
           "offsets": [
             [
               0.016,
-              0.6647058823529411
+              0.7076923076923076
             ]
           ]
         },
@@ -159489,7 +164493,7 @@ Figure: extraction_frontier
           "offsets": [
             [
               0.016,
-              0.5176470588235293
+              0.5794871794871794
             ]
           ]
         },
@@ -159497,7 +164501,7 @@ Figure: extraction_frontier
           "offsets": [
             [
               0.016,
-              0.37058823529411755
+              0.45128205128205123
             ]
           ]
         },
@@ -159505,7 +164509,7 @@ Figure: extraction_frontier
           "offsets": [
             [
               0.016,
-              0.22352941176470587
+              0.32307692307692304
             ]
           ]
         },
@@ -159513,7 +164517,15 @@ Figure: extraction_frontier
           "offsets": [
             [
               0.016,
-              0.07647058823529407
+              0.19487179487179485
+            ]
+          ]
+        },
+        {
+          "offsets": [
+            [
+              0.016,
+              0.06666666666666665
             ]
           ]
         }
@@ -160630,29 +165642,49 @@ Behaviour stability (Wording excess change over replay (A2), lower is better): 1
 Behaviour field_order (Field order excess change over replay (A2), lower is better): 16 models, best Mammoth 27B 0.0401, median 0.0613.
 Behaviour option_order (Option order excess change over replay (A2), lower is better): 16 models, best GLiDE 27B 0.0398, median 0.0772.
 Behaviour calibration (Expected calibration error (A1), lower is better): 16 models, best GLiDE 27B 0.1249, median 0.1486.
-Cost (gpu_seconds_per_1000_requests): 16 models, median 81.7, range 25.1-144.8 on B200.
+Cost (gpu_seconds_per_1000_requests): 16 models, median 99.3, range 26.7-160.2 on B200.
 Robustness: predictor matrix available; mean Kendall tau 0.9166666666666666.
 Gate 0: {'accepted': 16, 'no_record': 8, 'self_reported': 3, 'not_accepted': 1}.
 
 
 Model scores, fixed-roster sensitivity and uncertainty
   component  utility  binary_auc  multiclass_auc  regression_rho  calibration  validity  stability  field_order  option_order  a3_similarity  gpu_seconds_per_1000_requests  a1_relative  a2_relative  a1_a2_relative    ci_low  ci_high  datasets                 strong_predictors_used  eligible_datasets  observed_utility coverage_status  beats_best_structured_rate  gain_over_frozen_embeddings  tar_gain_share qualification score_review hardware  relative_score    status  relative_binary_auc  relative_multiclass_auc  relative_regression_rho  relative_calibration  relative_validity  relative_stability  relative_field_order  relative_option_order
-   knowline 0.562892    0.812097        0.801936        0.686587     0.133887  0.935562   0.046727     0.066335      0.069553       0.144763                     122.957824    90.419290    71.634344       81.026817  0.470009 0.651275      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.562892        complete                         1.0                    -0.010961        1.044182      verified     verified     b200        0.916231 confirmed            90.906764                98.356085                98.945330             73.468982          92.585455           54.588554             57.900866              81.462499
-      sieve 0.559112    0.808946        0.788914        0.658209     0.137844  0.988928   0.041045     0.060153      0.049865       0.138695                     110.335093    87.234045    78.730540       82.982293  0.465173 0.649025      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.559112        complete                         1.0                    -0.002296        1.035198      verified     verified     b200        0.896190 confirmed            92.852355                90.479235                94.375856             71.228735          98.882877           60.644245             63.491938              91.903101
-      glide 0.551260    0.810228        0.786759        0.625781     0.124936  0.996512   0.027793     0.058869      0.039840       0.135460                      96.710670    86.441831    85.658400       86.050116  0.455421 0.646364      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.551260        complete                         1.0                    -0.021003        1.026699      verified     verified     b200        0.854695 confirmed            94.463857                87.531558                88.681619             75.090291          99.707226           78.504876             67.264915              97.156584
-    mammoth 0.549490    0.803410        0.788823        0.583839     0.141254  0.931176   0.032433     0.040111      0.042722       0.131752                     144.750658    82.945477    86.766909       84.856193  0.449678 0.647969      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.549490        complete                         1.0                    -0.005987        1.023656      verified     verified     b200        0.827180 confirmed            91.643249                88.508788                80.652492             70.977379          91.661122           77.011400             82.591460              95.803653
-   drex_max 0.540877    0.796618        0.789872        0.580754     0.129070  0.904569   0.035152     0.055481      0.072921       0.133974                      61.752743    82.473395    76.180391       79.326893  0.445057 0.636237      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.540877        complete                         1.0                    -0.047058        1.011796      verified     verified     b200        0.791252 confirmed            88.763148                88.919711                79.251230             72.959492          87.516547           69.629569             66.653117              80.922329
- perplexity 0.540331    0.791744        0.780785        0.602114     0.187632  0.979556   0.034335     0.057171      0.061862       0.136589                      68.009048    81.026453    78.898611       79.962532  0.442150 0.636348      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.540331        complete                         1.0                    -0.064001        1.009786      verified     verified     b200        0.797123 confirmed            86.462810                82.957223                83.312158             71.373620          97.163390           66.506046             66.673601              85.251406
-  decision3 0.540288    0.800401        0.792164        0.580021     0.127057  0.979033   0.028527     0.074593      0.057373       0.125938                     103.424538    83.409733    78.790937       81.100335  0.440252 0.637412      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.540288        complete                         1.0                    -0.023182        1.008569      verified     verified     b200        0.794422 confirmed            88.418118                90.954930                79.594915             74.670970          97.552179           78.790967             50.859194              87.961407
-        kev 0.525253    0.764856        0.788424        0.592193     0.141166  0.921937   0.026563     0.051714      0.098248       0.137721                     108.669728    75.914403    76.614037       76.264220  0.431085 0.615979      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.525253        complete                         1.0                    -0.085354        0.975454      verified     verified     b200        0.734926 confirmed            64.882536                88.414512                80.594873             69.765692          91.303389           76.904575             70.720129              67.528055
+   knowline 0.562892    0.812097        0.801936        0.686587     0.133887  0.935562   0.046727     0.066335      0.069553       0.144763                     152.718260    90.419290    71.634344       81.026817  0.470009 0.651275      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.562892        complete                         1.0                    -0.010961        1.044182      verified     verified     b200        0.916231 confirmed            90.906764                98.356085                98.945330             73.468982          92.585455           54.588554             57.900866              81.462499
+      sieve 0.559112    0.808946        0.788914        0.658209     0.137844  0.988928   0.041045     0.060153      0.049865       0.138695                     144.646425    87.234045    78.730540       82.982293  0.465173 0.649025      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.559112        complete                         1.0                    -0.002296        1.035198      verified     verified     b200        0.896190 confirmed            92.852355                90.479235                94.375856             71.228735          98.882877           60.644245             63.491938              91.903101
+      glide 0.551260    0.810228        0.786759        0.625781     0.124936  0.996512   0.027793     0.058869      0.039840       0.135460                     102.242058    86.441831    85.658400       86.050116  0.455421 0.646364      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.551260        complete                         1.0                    -0.021003        1.026699      verified     verified     b200        0.854695 confirmed            94.463857                87.531558                88.681619             75.090291          99.707226           78.504876             67.264915              97.156584
+    mammoth 0.549490    0.803410        0.788823        0.583839     0.141254  0.931176   0.032433     0.040111      0.042722       0.131752                     160.217110    82.945477    86.766909       84.856193  0.449678 0.647969      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.549490        complete                         1.0                    -0.005987        1.023656      verified     verified     b200        0.827180 confirmed            91.643249                88.508788                80.652492             70.977379          91.661122           77.011400             82.591460              95.803653
+   drex_max 0.540877    0.796618        0.789872        0.580754     0.129070  0.904569   0.035152     0.055481      0.072921       0.133974                      96.378539    82.473395    76.180391       79.326893  0.445057 0.636237      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.540877        complete                         1.0                    -0.047058        1.011796      verified     verified     b200        0.791252 confirmed            88.763148                88.919711                79.251230             72.959492          87.516547           69.629569             66.653117              80.922329
+ perplexity 0.540331    0.791744        0.780785        0.602114     0.187632  0.979556   0.034335     0.057171      0.061862       0.136589                      68.199846    81.026453    78.898611       79.962532  0.442150 0.636348      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.540331        complete                         1.0                    -0.064001        1.009786      verified     verified     b200        0.797123 confirmed            86.462810                82.957223                83.312158             71.373620          97.163390           66.506046             66.673601              85.251406
+  decision3 0.540288    0.800401        0.792164        0.580021     0.127057  0.979033   0.028527     0.074593      0.057373       0.125938                     130.063299    83.409733    78.790937       81.100335  0.440252 0.637412      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.540288        complete                         1.0                    -0.023182        1.008569      verified     verified     b200        0.794422 confirmed            88.418118                90.954930                79.594915             74.670970          97.552179           78.790967             50.859194              87.961407
+        kev 0.525253    0.764856        0.788424        0.592193     0.141166  0.921937   0.026563     0.051714      0.098248       0.137721                     128.210081    75.914403    76.614037       76.264220  0.431085 0.615979      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.525253        complete                         1.0                    -0.085354        0.975454      verified     verified     b200        0.734926 confirmed            64.882536                88.414512                80.594873             69.765692          91.303389           76.904575             70.720129              67.528055
         sii 0.501354    0.729174        0.777285        0.542021     0.197098  0.852976   0.054382     0.091112      0.090892       0.125904                     120.876118    59.946599    57.323443       58.635021  0.402823 0.596138      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.501354        complete                         1.0                    -0.154794        0.922155      verified     verified     b200        0.640032 confirmed            47.888360                78.585601                71.628633             41.683802          81.557293           40.422700             35.401204              71.912573
  cloudflare 0.490378    0.764467        0.763845        0.560364     0.169922  0.916213   0.032471     0.062406      0.059805       0.136398                      53.631442    69.121334    77.249977       73.185655  0.387681 0.596374      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.490378        complete                         1.0                    -0.158501        0.902637      verified     verified     b200        0.526626 confirmed            74.296253                68.773261                74.857701             58.558121          86.901624           74.391112             59.845014              87.862158
-     nimble 0.473182    0.722395        0.770165        0.460553     0.162461  0.879617   0.032243     0.069005      0.214136       0.124528                      94.147258    56.289473    52.013888       54.151680  0.376218 0.569040      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.473182        complete                         1.0                    -0.223984        0.869674      verified     verified     b200        0.476675 confirmed            38.522987                74.754222                56.008993             55.871689          84.123074           65.833440             50.672375               7.426662
+     nimble 0.473182    0.722395        0.770165        0.460553     0.162461  0.879617   0.032243     0.069005      0.214136       0.124528                     110.137817    56.289473    52.013888       54.151680  0.376218 0.569040      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.473182        complete                         1.0                    -0.223984        0.869674      verified     verified     b200        0.476675 confirmed            38.522987                74.754222                56.008993             55.871689          84.123074           65.833440             50.672375               7.426662
         h2o 0.446478    0.719697        0.740526        0.389332     0.200446       NaN   0.038472     0.049378      0.112190       0.117536                      64.539931    47.625251          NaN             NaN  0.341086 0.558370      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.446478        complete                         1.0                    -0.277932        0.793915      verified     verified     b200        0.394715 confirmed            50.355359                52.062136                47.943756             40.139753                NaN           57.262836             68.696146              59.996421
-     liquid 0.427949    0.685333        0.703349        0.232214     0.131012  0.351977   0.045157     0.094877      0.081406       0.096681                      25.101774    37.818804    44.873073       41.345938  0.321863 0.540101      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.427949        complete                         1.0                    -0.331080        0.753706      verified     verified     b200        0.243959 confirmed            37.426816                23.355337                17.903339             72.589724          18.810855           51.820111             33.355986              75.505339
-    strands 0.415709    0.646293        0.708936        0.273947     0.181622       NaN   0.018768     0.044896      0.119800       0.169869                      47.303882    30.117514          NaN             NaN  0.315542 0.520440      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.415709        complete                         1.0                    -0.336935        0.729880      verified     verified     b200        0.207072 confirmed            13.097279                26.750353                26.850124             53.772300                NaN           79.958448             74.327307              53.374467
+     liquid 0.427949    0.685333        0.703349        0.232214     0.131012  0.351977   0.045157     0.094877      0.081406       0.096681                      26.651128    37.818804    44.873073       41.345938  0.321863 0.540101      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.427949        complete                         1.0                    -0.331080        0.753706      verified     verified     b200        0.243959 confirmed            37.426816                23.355337                17.903339             72.589724          18.810855           51.820111             33.355986              75.505339
+    strands 0.415709    0.646293        0.708936        0.273947     0.181622       NaN   0.018768     0.044896      0.119800       0.169869                      48.890925    30.117514          NaN             NaN  0.315542 0.520440      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.415709        complete                         1.0                    -0.336935        0.729880      verified     verified     b200        0.207072 confirmed            13.097279                26.750353                26.850124             53.772300                NaN           79.958448             74.327307              53.374467
 liquid_lfm3 0.404342    0.677090        0.677302        0.211852     0.156019       NaN   0.030621     0.068478      0.099791       0.114776                      51.164018    30.764091          NaN             NaN  0.298559 0.516336      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.404342        complete                         1.0                    -0.372695        0.699033      verified     verified     b200        0.115235 confirmed            29.752949                 7.298994                15.300906             70.703517                NaN           61.219549             62.936816              64.602736
      intern 0.216559    0.665716        0.747503        0.379903     0.179755       NaN   0.038511     0.063608      0.185385       0.123437                      69.219793    42.408492          NaN             NaN -0.263654 0.515316      18.0 linear,catboost,causilo_1_5,tabpfn_3_5               18.0          0.216559        complete                         1.0                    -0.550402       -0.156905      verified     verified     b200        0.314069 confirmed            16.160995                52.651829                45.767683             55.053460                NaN           51.656688             55.480132              23.869458
+
+
+Allocated extraction time, interrupted jobs and timed inference
+  component     kind  gpu_seconds  requests tokens hardware  gpu_seconds_per_1000_requests  successful_gpu_seconds  interrupted_gpu_seconds  timed_requests  inference_gpu_seconds
+ cloudflare decision        91073   1698127   None     b200                      53.631442                   91073                        0         1698127           56664.938093
+  decision3 decision       220864   1698127   None     b200                     130.063299                  175628                    45236         1698038          153808.936595
+   drex_max decision       163663   1698127   None     b200                      96.378539                  104864                    58799         1697677           92496.213788
+      glide decision       173620   1698127   None     b200                     102.242058                  164227                     9393         1697537          101657.598717
+        h2o decision       109597   1698127   None     b200                      64.539931                  109597                        0         1698127           65488.241492
+     intern decision       117544   1698127   None     b200                      69.219793                  117544                        0         1698127           66701.212729
+        kev decision       217717   1698127   None     b200                     128.210081                  184535                    33182         1698034          141050.202007
+   knowline decision       259335   1698127   None     b200                     152.718260                  208798                    50537         1697600          184350.511122
+     liquid decision        45257   1698127   None     b200                      26.651128                   42626                     2631         1697677           14663.751839
+liquid_lfm3 decision        86883   1698127   None     b200                      51.164018                   86883                        0         1698127           18059.557388
+    mammoth decision       272069   1698127   None     b200                     160.217110                  245805                    26264         1697677          172273.421569
+     nimble decision       187028   1698127   None     b200                     110.137817                  159874                    27154         1698127           98362.385619
+ perplexity decision       115812   1698127   None     b200                      68.199846                  115488                      324         1698127           76293.720252
+      sieve decision       245628   1698127   None     b200                     144.646425                  187363                    58265         1697631          167996.363665
+        sii decision       205263   1698127   None     b200                     120.876118                  205263                        0         1698127          152671.552140
+    strands decision        83023   1698127   None     b200                      48.890925                   80328                     2695         1697620           45854.468819
 
 
 B3 gains by decision model beyond fine-tuned E5-small

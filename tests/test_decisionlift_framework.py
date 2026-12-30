@@ -83,6 +83,8 @@ MODEL = ToyDecisionModel()
 TOY_EMBEDDER = '''
 class ToyEmbedder:
     name = "toy_embedder"
+    settings = {"prefix": "", "pooling": "mean", "max_tokens": 64, "batch_size": 2,
+                "long_text": "chunks", "normalization": "l2"}
     model = "tests/toy-embedder"
     revision = "0" * 40
     dimension = 8
@@ -177,6 +179,20 @@ def test_predictor_qualification_accepts_a_legacy_version_and_rejects_an_empty_p
     assert not checks.conformance("predictors", [SimpleNamespace(**fields, version="v1")])
     problems = checks.conformance("predictors", [SimpleNamespace(**fields, revision="")])
     assert len(problems) == 1 and "non-empty component revision" in problems[0]
+
+
+def test_static_checks_reject_missing_external_execution_settings():
+    from decisionlift.models.embedders import EmbedderPlugin
+    from decisionlift.models.predictors import PredictorPlugin
+
+    p = PredictorPlugin(name="unconfigured", family="main", cpu_only=True, order=100,
+                        categories=None, builder=lambda *a: None, release_revision="v1")
+    e = EmbedderPlugin("unconfigured_text", "publisher/model", "a" * 40, 4, "mean", 100)
+    problems = checks.run(("predictors", "embedders"), plugins={"predictors": [p], "embedders": [e]})
+    assert any("unconfigured" in msg and "runtime_settings" in msg for msg in problems)
+    assert any("unconfigured_text" in msg and "long-text settings" in msg for msg in problems)
+    with pytest.raises(ValueError, match="device"):
+        interfaces.validate_predictor_settings(p.name, {"threads": 1, "packages": {"p": "1"}})
 
 
 def test_the_release_registries():
@@ -336,7 +352,8 @@ def test_b0_uses_an_external_native_predictors_own_runtime_and_raw_text_contract
 from types import SimpleNamespace
 SYSTEM = SimpleNamespace(name="new_native", family="text", categories=None, cpu_only=True,
                          order=201, access="open_weight", training="label_trained",
-                         runtime_settings={"threads": 2, "packages": {"example": "1.0"}},
+                         revision="fixture-v1", runtime_settings={"device": "cpu", "threads": 2,
+                                                                  "packages": {"example": "1.0"}},
                          build=lambda task, settings, encoder, n_train: None)
 """)
     settings = predictors.predictor_runtime_settings("new_native")

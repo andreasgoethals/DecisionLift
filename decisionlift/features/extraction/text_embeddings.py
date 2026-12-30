@@ -57,10 +57,10 @@ def encoder_config(encoder_id="e5_small_v2"):
     catalog = load_yaml("feature_creation/embedding_models")["models"]
     settings = catalog.get(encoder_id)
     if settings is None:
+        from decisionlift.core.interfaces import validate_embedding_settings
+
         settings = getattr(plugin, "settings", None)
-        if not isinstance(settings, dict) or not {"max_tokens", "batch_size", "prefix", "pooling",
-                                                  "long_text", "normalization"} <= settings.keys():
-            raise ValueError(f"{encoder_id} must declare its embedding and long-text settings")
+        validate_embedding_settings(encoder_id, settings)
     pins = {"model": plugin.model, "revision": plugin.revision, "dimensions": plugin.dimension}
     if any(key in settings and settings[key] != value for key, value in pins.items()):
         raise ValueError(f"Embedding settings disagree with the registered checkpoint for {encoder_id}")

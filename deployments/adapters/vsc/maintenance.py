@@ -9,6 +9,15 @@ from decisionlift.core.utils import paths
 from decisionlift.platform.vsc.preflight import storage_policy_failures
 
 
+def project_consumer(name, directory):
+    """Recognise long and abbreviated launchers, including frozen working trees."""
+    return (
+        name.strip().casefold().startswith(("jevpfn", "decisionlift-", "dl-"))
+        or any(part.casefold() in {"decisionlift", "5. decisionlift", "jevpfn", "5. jevpfn"}
+               for part in Path(directory).parts)
+    )
+
+
 def require_idle_vsc(*, allow_current=False):
     if not paths.on_cluster() or (os.environ.get("SLURM_JOB_ID") and not allow_current):
         raise RuntimeError("Run maintenance in the VSC login shell, outside a Slurm job")
@@ -55,12 +64,8 @@ def _check_queues(checkout, allow_current, *, timeout):
                 continue  # Only the exact maintenance allocation is exempt.
             # Maintenance may itself run from a frozen worktree. A main-checkout
             # or sibling job can still own the same stores, even with a custom name.
-            work = Path(directory)
-            in_project = directory.startswith("/") and (
-                work.resolve().is_relative_to(checkout)
-                or any(part.casefold() in {"decisionlift", "5. decisionlift", "jevpfn", "5. jevpfn"} for part in work.parts)
-            )
-            if name.lower().startswith(("jevpfn", "decisionlift-")) or in_project:
+            in_checkout = directory.startswith("/") and Path(directory).resolve().is_relative_to(checkout)
+            if project_consumer(name, directory) or in_checkout:
                 active.append(cluster + ":" + job)
     if active:
         raise RuntimeError(

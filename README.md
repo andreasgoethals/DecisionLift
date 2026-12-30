@@ -1,6 +1,6 @@
 # DecisionLift
 
-Which parts of a text matter for predicting a particular outcome? A generic embedding represents the passage without knowing the target. Fine-tuning teaches an encoder what matters using labelled rows. A **decision model** takes a third route. It reads a question and the row’s text, then assigns probabilities to fixed answer options. The question makes the representation target-aware without training the model on task labels.
+When does asking about the target make text more useful to a tabular predictor? A generic embedding represents the passage without knowing the target. Fine-tuning teaches an encoder what matters using labelled rows. A **decision model** takes a third route. It reads a question and the row’s text, then assigns probabilities to fixed answer options. The question makes the representation target-aware without training the model on task labels.
 
 **DecisionLift** is an open evaluation framework and [live leaderboard](https://huggingface.co/spaces/AndreasG2001/DecisionLift). One set of answers supports two investigations.
 
@@ -29,7 +29,7 @@ The [extractor registry](config/general/2_feature_creation/extractors.yaml) free
 
 Use the [locked analysis environment](documentation/README.md) for checkout development. One [`run_all()` call](documentation/README.md#run-the-notebooks) schedules the study notebooks, saves the outputs and rebuilds the combined reports. The [utility reference](documentation/UTILITIES.md) lists the evidence each operation needs.
 
-Use Python 3.12. This version has not been published to PyPI. Run `python -m pip install .` from the checkout for the standalone package. It includes the plug-in interfaces, registered suite, result readers and reporting commands. The paper's study configuration and native runtime setup stay in the checkout. Run `decisionlift init-model my_decider --access open_weight` to start a local adapter, or use `--access api` for a hosted model. Follow [the contribution guide](CONTRIBUTING.md) to propose and check it.
+Use Python 3.12. This version has not been published to PyPI. Run `python -m pip install .` from the checkout for the standalone package. This includes the plug-in interfaces, suite, result readers, site builder and `verify --records-only`. To recompute predictive scores or rebuild summaries with `collect`, install `python -m pip install '.[evaluation]'` for scikit-learn and SciPy. The paper's study configuration and native runtime setup stay in the checkout. Run `decisionlift init-model my_decider --access open_weight` to start a local adapter, or use `--access api` for a hosted model. Follow [the contribution guide](CONTRIBUTING.md) to propose and check it.
 
 The [MulTaBench collection](https://huggingface.co/collections/multabench/multabench-6ad47e4de18e12fe3931a551) publishes one dataset per repository. DecisionLift pins those files and verifies the study representation against the [partition index](decisionlift/suites/partitions/decisionlift-v1.parquet). Each dataset retains its original terms, listed alongside its [source](decisionlift/suites/redistribution/decisionlift-v1.json). The MIT licence covers the code.
 

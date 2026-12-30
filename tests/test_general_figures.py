@@ -70,6 +70,11 @@ def test_front_page_explains_large_observed_losses_without_replacing_them():
     note = _large_loss_note(release, {"example": "Model X"})
     assert "Model X" in note and "table" in note and "0.500 to -0.500" in note
     assert scores.gain.iloc[0] == -2
+    release["paired_gains"] = pd.concat([scores, scores.assign(component="partial", gain=-9., score=-4.)])
+    release["leaderboard"] = pd.DataFrame({"component": ["example", "partial"], "utility": [0.2, np.nan]})
+    release["predictor_matrix"] = scores
+    for matrix in (False, True):
+        assert "Model X" in _large_loss_note(release, {"example": "Model X"}, matrix=matrix)
     release["_sources"]["headline"]["strong_predictors"] = []
     assert _large_loss_note(release, {}) == ""
 
@@ -371,9 +376,24 @@ def test_arm_completeness_separates_roster_gaps_missing_and_excluded():
     assert duplicated["duplicate_records"] == 3
     from study.notebook_views.audit import completeness_figure
 
-    fig, name, _ = completeness_figure(table)
+    extra = table.iloc[:1].assign(family="decision+TAR", study="B3", status="missing")
+    fig, name, _ = completeness_figure(pd.concat([table, extra], ignore_index=True))
     assert name == "arm_completeness"
+    assert "B3 · decision+TAR" in [t.get_text() for t in fig.axes[0].get_xticklabels()]
     plt.close(fig)
+
+
+def test_ledger_views_keep_resolved_aliases_and_unclassified_attempts():
+    sample = fixture_ledger()["jobs"][0]
+    rows = [dict(sample, job_name="DL-p28-gpu", stage="decision_feature_creation", state="TIMEOUT"),
+            dict(sample, job_name="dl-b0-add-preflight", stage="qualification", job_id="1"),
+            dict(sample, job_name="unknown", job_id="2")]
+    jobs, by_study = study_audit.ledger_tables({"jobs": rows})
+    assert jobs.stage.tolist() == ["decision_feature_creation", "qualification", "other"]
+    assert set(by_study.study) == {"Feature creation", "0 and B0 qualification", "Other"}
+    register = study_audit.failure_register(jobs)
+    assert register.jobs.sum() == 3
+    assert register.loc[register.state.eq("TIMEOUT"), "gpu_hours"].item() == sample["gpu_hours"]
 
 
 def test_ledger_views_classify_group_b_jobs_and_draw():
@@ -400,9 +420,17 @@ def test_runtime_table_and_figure_from_export_folds():
     assert set(fits.family) >= {"no text", "decision", "frozen", "decision+frozen"}
     from study.notebook_views.audit import runtime_figure
 
-    fig, name, _ = runtime_figure(fits)
-    assert name == "fit_runtime"
+    families = sorted(set(study_audit.FEATURE_FAMILY.values()))
+    planned = fits[fits.model_id.isin(paper.MAIN_PREDICTORS)]
+    cases = pd.concat([planned.iloc[:1].assign(family=f) for f in families], ignore_index=True)
+    plotted = pd.concat([planned, cases], ignore_index=True)
+    fig, name, caption = runtime_figure(plotted)
+    assert name == "fit_runtime" and f"({len(plotted)} arms)" in caption
+    assert sum(len(c.get_offsets()) for ax in fig.axes for c in ax.collections) == len(plotted)
+    assert {t.get_text() for t in fig.legends[0].get_texts()} == set(families)
     plt.close(fig)
+    with pytest.raises(ValueError, match="Unmapped audit"):
+        runtime_figure(fits.assign(family="new"))
 
 
 def test_fit_seconds_pairs_width_and_time_within_observed_folds():

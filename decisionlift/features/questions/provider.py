@@ -33,6 +33,15 @@ def _hosted_backend(provider):
     return discover("hosted").get(provider)
 
 
+def expected_reply_model(provider: str, requested: str) -> str:
+    """A pinned hosted deployment can return a more specific ID than its request route."""
+    model = _decision_model(provider)
+    reported = getattr(model, "reported_model", None)
+    if getattr(model, "model", None) == requested and isinstance(reported, str) and reported:
+        return reported
+    return requested
+
+
 def probability_decimals(provider: str) -> int | None:
     """The provider's documented output precision. Unspecified providers use strict validation."""
     return getattr(_decision_model(provider), "probability_decimals", None)
@@ -100,6 +109,10 @@ def probability_distribution(values, provider):
     }
 
 
+class ScoreRoundingConflict(ValueError):
+    """The reported score lies just outside the bounds implied by rounded probabilities."""
+
+
 def score_consistency(score, values, provider):
     """Keep full-precision runtimes strict; allow bounded provider score rounding.
 
@@ -113,6 +126,7 @@ def score_consistency(score, values, provider):
     values = [_number(v, 0, 1) for v in values]
     expected = sum(i * p for i, p in enumerate(values))
     lower = upper = expected
+    score_step = None
     exact = math.isclose(score, expected, abs_tol=1e-4)
     if not math.isclose(math.fsum(values), 1, rel_tol=0, abs_tol=1e-5):
         half_step = _rounding_half_step(values, provider)
@@ -144,7 +158,13 @@ def score_consistency(score, values, provider):
         lower = extreme(range(len(values))) - score_step
         upper = extreme(reversed(range(len(values)))) + score_step
     if not exact and not lower - 1e-8 <= score <= upper + 1e-8:
-        raise ValueError("Regression score is inconsistent with its probabilities.")
+        # Both outcomes are invalid. Distinguish an isolated one-unit conflict
+        # from a broken scale only for a caller that can quarantine paid replies.
+        message = "Regression score is inconsistent with its probabilities."
+        if (score_step and probability_decimals(provider) is not None
+                and max(lower - score, score - upper) <= 2 * score_step + 1e-8):
+            raise ScoreRoundingConflict(message)
+        raise ValueError(message)
     return {
         "policy": getattr(_decision_model(provider), "score_policy", SCORE_VALIDATION_VERSION),
         "reported_score": score,

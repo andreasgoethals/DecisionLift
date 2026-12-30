@@ -101,6 +101,31 @@ def test_an_entry_point_can_register_an_external_platform(monkeypatch):
     assert registry.selected().__name__ == "decisionlift.platform.local"
 
 
+def test_relative_plugin_environment_survives_cell_submission(tmp_path, monkeypatch, capsys):
+    import json
+    import os
+
+    from decisionlift.core import registry
+    from decisionlift.platform import executors
+
+    plugin = tmp_path / "plugins"
+    plugin.mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(registry, "_INCLUDE", [])
+    monkeypatch.setenv(registry.INCLUDE_ENV, "plugins")
+    monkeypatch.setenv("DECISIONLIFT_PLATFORM", "local")
+    monkeypatch.setattr(cli, "plan_cells", lambda *a, **k: [
+        {"evaluation": "B1", "component": "example", "dataset": "example", "present": False}])
+    assert cli.main(["run", "--component", "example", "--plan"]) == 0
+    command = json.loads(capsys.readouterr().out)["missing"][0]["submission"]
+    assert command[command.index("--include") + 1] == str(plugin.resolve())
+    captured = {}
+    monkeypatch.setattr(executors.subprocess, "run", lambda *a, **kw: captured.update(kw))
+    executors.LocalExecutor().submit(command)
+    assert captured["env"][registry.INCLUDE_ENV] == str(plugin.resolve())
+    assert os.environ[registry.INCLUDE_ENV] == "plugins"
+
+
 def test_the_generic_slurm_executor_wraps_the_cell_command(monkeypatch, tmp_path):
     from decisionlift.platform import slurm
 

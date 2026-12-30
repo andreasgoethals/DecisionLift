@@ -288,6 +288,9 @@ def test_contributing_examples_register_as_their_access_route(tmp_path):
         routes = {r["name"]: r["route"] for r in listing("decision")}
         assert (routes["acme_api"], routes["example_decider"]) == ("API", "open weights")
         assert registry.discover("hosted")["acme_api"] is api.backend
+        assert api.backend.campaign([]) == 0
+        with pytest.raises(NotImplementedError, match="reviewed campaign"):
+            api.backend.campaign(["--execute"])
         request = SimpleNamespace(settings_json=json.dumps({"model": api.model, "version": api.revision}))
         reply = {"model": api.model, "version": api.revision, "answer": {}, "usage": {}}
         assert api.backend.decode_response(request, reply)["version"] == api.revision

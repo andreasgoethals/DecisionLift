@@ -34,7 +34,12 @@ function marketNote(box){
   }
   note.append(". We divide multi-GPU prices by device count. Bundled CPU and memory vary. Allocated GPU seconds × hourly rate ÷ 3,600 estimates the rental price of whole extraction jobs. It excludes training, idle capacity, storage and discounts. Hosted APIs need separate billing records.");
 }
+function frontierDevices(measure){
+  const paired=costRows.filter(r=>baseOrder.includes(r.component)&&r[D.cost_metric]>0&&finite(val(r.component,measure)));
+  return [...new Set(paired.map(r=>deviceName(r.hardware)))];
+}
 function costScores(measure,usd=false,price=0){
+  const hardware=frontierDevices(measure);
   const rows=[];
   if(!D.cost_metric||hardware.length!==1||!hardware[0])return rows;
   if(usd&&(!gpuTime||hardware[0]!=="B200"))return rows;
@@ -48,14 +53,12 @@ function costScores(measure,usd=false,price=0){
 }
 function frontier(){
   banner("Efficiency frontier    /    Extraction cost","What fits your compute budget?",
-    "The steps trace the highest observed score at each budget. Time covers the entire feature extraction job, including model loading and I/O. Select a point to inspect it.");
-  if(hardware.length!==1||!hardware[0]){
-    html("p","The frontier needs measurements on a common hardware platform.",root,"note");return;
-  }
+    "The steps show the highest observed score within each budget. Time includes setup, inference, I/O and interrupted allocations in the reviewed campaign. Select a point to inspect it.");
   const measures=["utility",...tuningKeys,"binary_auc","multiclass_auc","regression_rho","validity"].filter(k=>scoreKeys.includes(k)||tuningKeys.includes(k));
   if(!measures.length){html("p","This release has no eligible performance measurements.",root,"note");return;}
+  const measure=loadLabel("measure",measures),hardware=frontierDevices(measure);
   const market=gpuTime&&hardware[0]==="B200";
-  const measure=loadLabel("measure",measures),units=market?loadLabel("units",["gpu","usd"]):"gpu";
+  const units=market?loadLabel("units",["gpu","usd"]):"gpu";
   const usd=units==="usd",rate=Number(state.rate);
   const price=rate>=.01&&rate<=999&&Math.abs(rate*100-Math.round(rate*100))<1e-8?rate:8.5;
   const axis=loadLabel("scale",["linear","log"]),names=loadLabel("marks",["frontier","all","focus"]);
@@ -67,6 +70,9 @@ function frontier(){
   const card=node(root,"card budget");
   const controls=node(card,"front-controls");
   choose(controls,"front-score","Outcome",entries(measures,description),measure,measure=>setState({measure,zoom:""}));
+  if(hardware.length!==1||!hardware[0]){
+    html("p",hardware.length?"This outcome needs a common, recorded device.":"No paired cost and score measurements.",card,"note");return;
+  }
   if(market)choose(controls,"front-cost","Cost per 1,000 requests",[["gpu","B200 time"],["usd","Market estimate · USD"]],units,units=>setState({units}));
   if(usd)priceScenario(controls,price);
   choose(controls,"front-scale","Cost scale",[["linear","Linear"],["log","Logarithmic"]],axis,scale=>setState({scale}));

@@ -66,14 +66,14 @@ python -m decisionlift verify --suite decisionlift-v1 --responses results/decisi
 
 The exporter matches the recorded artifact ID and checksums. It refuses to overwrite a changed block. If neither source blocks nor a portable copy are available, the index alone cannot reconstruct probabilities. A changed input, question, model revision or inference setting requires its own compatible response.
 
-### Store a complete model in one file
+### Convert older expanded blocks
 
-The command above writes a ZIP per model into a new destination. For a single block download, keep the expanded block. If all datasets and both views of a model are available, the same readers accept `artifacts/responses/<component>.zip`. It stores each Parquet file, identity and manifest byte for byte. The release index remains at the suite root. Raw provider logs and checkpoints are separate.
+The export command above already writes one `<component>.zip` per model. Verify those ZIPs directly. A single downloaded block can stay expanded. Both layouts keep the index at the suite root. Each archive preserves the Parquet files, identities and manifests byte for byte. Raw provider logs and checkpoints stay separate.
 
-Build one model at a time into a separate directory. For example, with `STAGING` set to an unused, private directory outside the checkout, run
+Only use the converter for an existing **expanded** collection with every indexed block of the selected model. Point `EXPANDED` to the root containing `<component>/<dataset>/<view>__<id prefix>/`. Choose a separate, unused private directory outside the checkout for `STAGING`. For example, to pack Cloudflare, run
 
 ```sh
-python -m decisionlift.results.response_packs results/decisionlift-v1/response-index.json results/decisionlift-v1/artifacts/responses "$STAGING" cloudflare
+python -m decisionlift.results.response_packs results/decisionlift-v1/response-index.json "$EXPANDED" "$STAGING" cloudflare
 ```
 
 Repeat for every indexed component before verifying the complete set with `python -m decisionlift verify --suite decisionlift-v1 --responses "$STAGING"`. A retry checks the existing archive against the original. Preserve the previous generation and its recovery copy. Use a separate, inactive release root. Switch new readers to the verified release with writers stopped. Keep the previous root intact until every old reader has finished. Mixing an archive and an expanded copy of the same block in a single directory is ambiguous and fails validation. The download protocol still supports one block at a time.
@@ -182,10 +182,9 @@ order.
 
 ## Summaries
 
-`decisionlift collect --suite <suite>` rebuilds every table from the records only.
-`MANIFEST.json` checksums the tables and `sources.json` lists the SHA-256 of every record
-read. The tables are described in `decisionlift/results/summaries.py`, including the paired
-model-versus-model differences in `model_differences`.
+Install `python -m pip install '.[evaluation]'` and run `decisionlift collect --suite <suite>`. This rebuilds the tables from the score records and the suite's pinned inputs. `sources.json` identifies the records and allocation review by SHA-256. `MANIFEST.json` checksums the outputs. See [the table builder](../decisionlift/results/summaries.py) for paired comparisons in `model_differences` and the other tables.
+
+For the original 16 models, [the allocation review](../decisionlift/suites/decisionlift-v1.allocations.json) binds each correction to the exact compute record. In `cost`, `gpu_seconds` adds successful and interrupted extraction allocations. The rate divides that total by distinct requests and multiplies by 1,000. It includes startup and I/O while the GPU was allocated. `inference_gpu_seconds` covers only the `timed_requests` captured by the journals. Use the separate columns to check coverage. The historical records and their per-dataset metrics retain the original successful-job accounting.
 
 ## Artifacts
 
@@ -197,7 +196,7 @@ model-versus-model differences in `model_differences`.
 
 ### Restore and verify a local evidence bundle
 
-A clean checkout can verify record structure with `python -m decisionlift verify --suite decisionlift-v1 --records-only`. Full verification also needs the files that support the numbers. If you have the original exports, restore the missing files from their exact bytes. For the open-weight release, run this from the checkout root.
+A clean checkout can verify record structure with `python -m decisionlift verify --suite decisionlift-v1 --records-only`. Full verification also needs the files that support the numbers. If you have the original exports, restore the missing files from their exact bytes. For the open-weight release, the command below restores the Group A exports and other checksummed evidence. Full verification also reads the original labels and [private prediction files](#reusing-held-out-predictions) for Group B. Keep the compact index and its backing store together. A missing prediction directory fails the affected records as a group. Use `--records-only` for a portable score release.
 
 ```bash
 python -m decisionlift restore-evidence --suite decisionlift-v1 \
@@ -318,7 +317,7 @@ The [builder](../decisionlift/reporting/site.py) assembles the [page assets](../
 - **Findings** starts with the gain from adding decision features to three different sets of inputs. Within each dataset and predictor, the default is the median change across the fixed roster of decision models. Switch to the mean to see how individual models affect the result. Average across predictors within each dataset, then across datasets of the same task type. AUC and R² stay separate. Counts use dataset–predictor pairs, with changes within ±0.001 counted as ties.
 - **Prediction gains (Group B)** compares the same predictor on the same held-out rows. The three baselines are structured inputs with text availability (B1), the same inputs with frozen E5-small (B2) and the same inputs with fine-tuned E5-small (B3). B3 replaces the frozen embeddings. Systems that read text directly use their own predictors (B4). In B5, the study takes the median across models within each matched training draw before averaging draws. A single-model curve uses only that model. B6 compares text fields. Follow its notebook link to the held-out call allocation study.
 - **Answer diagnostics (Group A)** asks what answers reveal about outcomes (A1), which interventions change them (A2) and whether nearby texts receive similar answers (A3). In A2, inspect rewording, field order, option order and changes in meaning separately. A model without enough informative reversals has coverage in place of a rank. In A3, choose a reference encoder to compare pairwise distances and nearest neighbours.
-- **Models & cost** groups the leaderboard, efficiency frontier and head-to-head comparison. B1 uses the share of the remaining gap to one. A perfect baseline leaves only the raw change defined. Even a small gain can close a large share of a small gap. B3 uses raw gains within each task type. The frontier shows the best observed value at or below each time budget. The optional market estimate multiplies B200 seconds per 1,000 distinct requests by an adjustable hourly USD rate and divides by 3,600. It excludes training and idle capacity. Hosted inference needs its own metered prices.
+- **Models & cost** groups the leaderboard, efficiency frontier and head-to-head comparison. B1 uses the share of the remaining gap to one. A perfect baseline leaves only the raw change defined. Even a small gain can close a large share of a small gap. B3 uses raw gains within each task type. The frontier shows the best observed value at or below each time budget. The optional market estimate multiplies B200 seconds per 1,000 distinct requests by an adjustable hourly USD rate and divides by 3,600. It includes all reviewed feature extraction attempts and excludes downstream training. Use the provider's metered price for hosted inference.
 - **Datasets & reuse** lists targets, text fields and upstream sources. Use the filters to find tasks with a particular outcome type or number of fields.
 
 The exploratory rank correlations compare decision models within each task and predictor. They require a complete reference panel and use raw gains. Average across predictors first and then datasets. A diagnostic that requires outcomes can help interpret a result but cannot select a model before seeing those outcomes.
@@ -382,7 +381,7 @@ The [results workflow](../.github/workflows/results.yml) checks schemas, source 
 Before accepting independent submissions, enforce these rules on `main` through GitHub repository settings.
 
 1. Limit writes and merges to the owner. Block branch deletion, force pushes and bypasses. Require review of externally submitted changes and dismiss stale reviews. Contributors use forks and provide references to reviewable evidence. They need no write permission on the project or either Hub repository.
-2. Require `quality`, `verify` and the `decisionlift/ownership` commit status from GitHub Actions. The trusted `pull_request_target` workflow evaluates base-branch code. A second job has only status-write permission, reads no repository files and posts the outcome to the candidate commit. Test this on a genuine fork PR before making the rules mandatory. Never give the contributor's runner private credentials.
+2. Require `quality`, `installation (ubuntu-latest)`, `installation (windows-latest)`, `verify` and the `decisionlift/ownership` commit status from GitHub Actions. The trusted `pull_request_target` workflow evaluates base-branch code. A second job has only status-write permission, reads no repository files and posts the outcome to the candidate commit. Test this on a genuine fork PR before making the rules mandatory. Never give the contributor's runner private credentials.
 3. Rehearse a new component, an existing component without a grant and a changed summary. Only the first should pass the ownership check. For restricted evidence, a maintainer independently reproduces the score and records the reviewed digest on the trusted base. Recheck the contributor change against that base.
 4. Use the submitted records as input to a maintainer release PR. Regenerate the summaries using `decisionlift collect --suite decisionlift-v1`, verify the release and include both records and tables together. Close the original proposal after incorporating it. Publishing to the Hub is a separate, reviewed step.
 

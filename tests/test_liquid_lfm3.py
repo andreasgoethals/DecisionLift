@@ -44,9 +44,15 @@ def test_new_cpu_audit_waits_for_its_matching_container(reuse):
 
 def test_catalog_keeps_old_counter_dispatch_unchanged(monkeypatch):
     called = []
-    monkeypatch.setattr(registry, "ExactCounter", lambda p: called.append(p) or p)
+    from unittest.mock import Mock
+
+    def opened(provider):
+        called.append(provider)
+        return Mock(identity={"counter_id": provider}, limit=catalog.checkpoint_settings(provider)["context_tokens"])
+
+    monkeypatch.setattr(registry, "ExactCounter", opened)
     for provider in registry.SELF_HOSTED:
-        assert catalog.ExactCounter(provider) == provider
+        assert catalog.ExactCounter(provider).identity["counter_id"] == provider
     assert called == list(registry.SELF_HOSTED)
 
 

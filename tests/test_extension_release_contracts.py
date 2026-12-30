@@ -106,6 +106,15 @@ def test_response_release_extends_one_model_without_rewriting_the_first(tmp_path
                 manifest = {"status": "complete", "identity": identity, "artifact_id": key,
                             "row_count": 1, "feature_columns": ["p"], "sha256": hashes}
                 db.execute("INSERT INTO feature_artifacts VALUES (?,?,?,?)", (key, json.dumps(manifest), features, links))
+        # Validation prefixes and superseded releases must never be published.
+        for marker in ("validation_only", "superseded"):
+            row = {**manifest, "artifact_id": artifacts.sha256_bytes(marker.encode())}
+            if marker == "validation_only":
+                row["purpose"] = marker
+            else:
+                row["identity"] = {**identity, "version": "old"}
+            db.execute("INSERT INTO feature_artifacts VALUES (?,?,?,?)",
+                       (row["artifact_id"], json.dumps(row), features, links))
     records = [(None, SimpleNamespace(component=SimpleNamespace(kind="decision", name=name, revision="v1"),
                                       dataset=SimpleNamespace(name="dataset"))) for name in ("first", "extra")]
     monkeypatch.setattr(store, "iter_records", lambda *a, **k: iter(records))
@@ -572,6 +581,25 @@ def test_external_predictor_identity_covers_builder_and_runtime():
     assert replace(plugin, runtime_settings={"threads": 2}).revision != plugin.revision
     assert replace(plugin, builder=lambda *a: None).revision == ""
     assert replace(plugin, release_revision="publisher-pin").revision == "publisher-pin"
+
+
+def test_predictor_revisions_invalidate_external_fold_recipes_only(monkeypatch):
+    from types import SimpleNamespace
+
+    from decisionlift.evaluations.common import predictors
+
+    runtime = {"packages": {"sklearn": "fixture"}, "threads": 1, "device": "cpu"}
+    plugin = SimpleNamespace(name="new", revision="v1", runtime_settings=runtime)
+    monkeypatch.setattr(predictors.registry, "predictor", lambda name: plugin)
+    assert predictors.predictor_runtime_settings("linear", {"linear": {"runtime": runtime}}) == runtime
+    before = predictors.predictor_runtime_settings("new", {})
+    assert before["predictor_revision"] == "v1" and "predictor_revision" not in runtime
+    plugin.revision = "v2"
+    after = predictors.predictor_runtime_settings("new", {})
+    assert predictors.predictor_settings_identity(before) != predictors.predictor_settings_identity(after)
+    plugin.revision = ""
+    with pytest.raises(ValueError, match="non-empty component revision"):
+        predictors.predictor_runtime_settings("new", {})
 
 
 def test_external_evaluation_without_yaml_has_an_unversioned_preview():

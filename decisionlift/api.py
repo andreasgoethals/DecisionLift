@@ -29,6 +29,7 @@ from decisionlift.core.interfaces import (
     ReexecutableEvaluation,
     ReexecutionUnavailable,
     Resources,
+    TokenCounter,
     check_decision_model,
     native_response,
 )
@@ -64,6 +65,9 @@ def _late(module: str, name: str):
     return call
 
 
+cost_table = _late("decisionlift.results.summaries", "cost_table")
+gate_digest = _late("decisionlift.results.summaries", "gate_digest")
+load_suite = _late("decisionlift.suites", "load")
 run_identity = _late("decisionlift.core.provenance", "run_identity")
 version_label = _late("decisionlift.core.provenance", "version_label")
 versions = _late("decisionlift.core.provenance", "versions")
@@ -161,6 +165,15 @@ def plan(evaluation: str, **options) -> dict:
     return registry.evaluation(evaluation).plan(**options)
 
 
+def aggregate_records(suite: str, evaluation: str, *, root: Path | None = None):
+    """Yield the aggregate score for each measured component, without its per-dataset rows."""
+    from decisionlift.results import store
+
+    for _, record in store.iter_records(suite, root, evaluation=evaluation):
+        if record.dataset.name == store.ALL_DATASETS:
+            yield record
+
+
 def collect(suite: str, *, root: Path | None = None) -> Path:
     """Build the published tables from the records in this release."""
     from decisionlift import suites
@@ -189,6 +202,7 @@ def publish_evidence(source, *, root, suite: str, name: str | None = None) -> di
 __all__ = [
     "BatchCellExecutor", "CellEvaluation", "ClassMeaning", "CommandEvaluation", "Component", "Configuration",
     "Cost", "CredentialSpec", "Dataset", "DatasetMeta", "DatasetRef", "DecisionModel", "Embedder",
+    "TokenCounter", "aggregate_records", "cost_table", "gate_digest", "load_suite",
     "EmbeddingRuntime", "Evaluation", "EvaluationSpec", "Selection", "Executor", "HiddenStates", "HostedBackend", "HostedDecisionModel", "Intervention",
     "LabelTrainedEncoder", "Loaded", "LoadedDataset", "TaskMetadata", "NativeTextSystem", "OpenWeightDecisionModel", "Predictor", "Pricing", "Provenance", "RateLimits",
     "ReexecutableEvaluation", "ReexecutionUnavailable", "Resources", "ScoreRecord",

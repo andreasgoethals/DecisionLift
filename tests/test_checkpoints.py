@@ -38,6 +38,16 @@ def test_staging_keeps_absolute_transfer_cache(isolated_output, monkeypatch, tmp
     _stage_synthetic_liquid(monkeypatch, xet=private)
 
 
+def test_missing_audited_tokenizer_fails_before_download(isolated_output, monkeypatch):
+    paths.tokenizer_dir("liquid").mkdir(parents=True)
+    monkeypatch.delenv("SLURM_JOB_ID", raising=False)
+    monkeypatch.setattr(checkpoints, "stage_tokenizers", lambda _: None)
+    monkeypatch.setitem(sys.modules, "huggingface_hub", SimpleNamespace(
+        snapshot_download=lambda *a, **k: pytest.fail("downloaded before checking required files")))
+    with pytest.raises(ValueError, match="missing audited files before checkpoint download"):
+        checkpoints.stage("liquid")
+
+
 def _stage_synthetic_liquid(monkeypatch, *, xet=None):
     assets = ("tokenizer.json", "tokenizer_config.json", "chat_template.jinja")
     tokenizer = paths.tokenizer_dir("liquid")

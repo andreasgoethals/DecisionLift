@@ -15,11 +15,15 @@ class Adapter(OpenWeightDecisionModel):
     provider = ""
     revision = ""  # Immutable 40-character checkpoint commit
     resources = Resources(gpu="cuda", max_batch=1)
+    checkpoint_settings = {{"context_tokens": 0}}  # Replace with the exact positive limit.
+    # Set required_tokenizer_files to the files your counter and checkpoint share.
 
     def counter(self):
-        raise NotImplementedError("Count the exact token sequence without truncation")
+        raise NotImplementedError("Return an offline TokenCounter with count_many, limit and identity")
 
-    # Override asset_urls() and stage_tokenizer() for separately staged assets.
+    def stage_tokenizer(self):
+        raise NotImplementedError("Stage pinned tokenizer files independently before downloading weights")
+
     def load(self, folder, counter, candidate, torch) -> Loaded:
         raise NotImplementedError("Return Loaded with runtime and versioned settings")
 

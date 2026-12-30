@@ -57,7 +57,8 @@ def test_missing_native_scratch_never_falls_back_to_data_or_project(tmp_path, mo
         cache.create()
 
 
-@pytest.mark.parametrize("protected", ["HOME", "VSC_HOME", "VSC_DATA", "VSC_PROJECT_ROOT", "DECISIONLIFT_DURABLE_ROOT"])
+@pytest.mark.parametrize("protected", ["HOME", "VSC_HOME", "VSC_DATA", "VSC_PROJECT_ROOT", "DECISIONLIFT_DURABLE_ROOT",
+                                       "DECISIONLIFT_PROJECT_ROOT"])
 def test_misconfigured_node_scratch_never_touches_protected_storage(tmp_path, monkeypatch, protected):
     setup(tmp_path, monkeypatch)
     blocked = tmp_path / "forbidden"

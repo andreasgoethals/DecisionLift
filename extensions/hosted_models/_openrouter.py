@@ -28,6 +28,12 @@ class OpenRouterRoute(Route):
             body["provider"]["zdr"] = True
         return body
 
+    def validate_reviewed_route(self, raw):
+        # A reviewed cost cannot turn a bring-your-own-key route into the pinned deployment.
+        usage = raw.get("usage")
+        if isinstance(usage, dict) and usage.get("is_byok", False) is not False:
+            raise ValueError("Unexpected OpenRouter billing route")
+
     def decode(self, payload, reply):
         if reply.get("provider") != self.upstream_label:
             raise ValueError("Missing or unexpected OpenRouter provider")

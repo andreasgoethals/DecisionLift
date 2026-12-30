@@ -245,7 +245,7 @@ def _resolve_one(db, approval, recovery_id, apply, *, campaign=False):
         if not row or digest(policy := json.loads(row[0])) != before.get("policy_sha256"):
             raise ValueError("Restore the admission policy for this hosted request")
         check_token_charge(approval["input_tokens"], policy["price"], approval["charged_usd"])
-        if approval.get("release_saved_answer") and approval["input_tokens"] > policy["token_bound"]:
+        if approval["input_tokens"] > policy["token_bound"]:
             raise ValueError("Held answer exceeds the approved input token bound")
     if apply:
         record = {

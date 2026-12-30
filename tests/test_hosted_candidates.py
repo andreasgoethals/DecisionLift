@@ -545,12 +545,17 @@ def test_only_documented_rejections_use_bounded_backoff(plugins, name, status):
     if status == 529:
         from decisionlift.api import is_gateway_error
 
-        for response in (b"", b"gateway error", b"{}"):
+        for response in (b"", b"gateway error", b"{}", b'{"detail":"Server overloaded. Please retry."}'):
             with pytest.raises(HostedAPIError) as interrupted:
                 client.raise_for_status(status, {}, response)
             assert not is_gateway_error(interrupted.value)
             assert is_gateway_error(interrupted.value, include_overload=True)
-        for response in (b'{"answers":[]}', b'{"usage":{}}', b'{"error":"limit","cost":1}'):
+        for response in (
+            b'{"answers":[]}', b'{"usage":{}}', b'{"error":"limit","cost":1}',
+            b'{"detail":"overload","usage":{}}', b'{"detail":"Account overloaded"}',
+            b'{"detail":"overloaded but charged"}', b'{"detail":{"error":"overload"}}',
+            b'{"detail":"unauthorized"}', b'{"detail":"overload","answers":[]}',
+        ):
             with pytest.raises(HostedAPIError) as unexpected:
                 client.raise_for_status(status, {}, response)
             assert not is_gateway_error(unexpected.value, include_overload=True)
@@ -640,6 +645,8 @@ def test_decider_free_route_requires_explicit_free_and_private_routing(plugins):
 
 @pytest.mark.parametrize(("name", "case"), [
     ("luna", "conflict"), ("gemini_decision_2", "conflict"), ("sage", "conflict"),
+    ("pplx_decider_13_free", "price"), ("gemini_decision_1_openrouter", "price"),
+    ("gemini_decision_2_openrouter", "price"),
     *[(provider, case) for provider in ("sage", "gemini_decision_1", "heygen_decision_1")
       for case in ("missing_versioned", "invalid_input")],
 ])
@@ -658,7 +665,11 @@ def test_reviewed_usage_only_release_is_offline_and_keeps_the_native_answer(
     req = replace(bind(model, "choice"), provenance_json='{"dataset_id":"test"}')
     settings = json.loads(req.settings_json)
     raw = sample(model, "choice", req)
-    if case == "missing_versioned":
+    if case == "price":
+        raw["usage"]["cost"] = 1.0
+        with pytest.raises(ValueError, match="billing route"):
+            model.spec.validate_reviewed_route({"usage": {"is_byok": True}})
+    elif case == "missing_versioned":
         raw.get("data", raw).update(version=model.revision, usage=None)
     elif case == "invalid_input":
         raw.get("data", raw)["usage"] = {"input_tokens": True}
@@ -679,7 +690,8 @@ def test_reviewed_usage_only_release_is_offline_and_keeps_the_native_answer(
     client.authorize(api_key="fixture-secret")
     db_path = tmp_path / ("c" * 64) / "stores" / "test.sqlite3"
     cache = ResponseCache(db_path, "test")
-    limits = ExtractionLimits(1, .042, 64000, 1, 100000)
+    rate = getattr(model.spec, "max_input_rate", None) or .042  # Free routes reserve a list-price equivalent.
+    limits = ExtractionLimits(1, rate, 64000, 1, 100000)
 
     def evaluate():
         return DatasetExtractor(cache, client, limits, validate_context=model.body_limit(8192)).evaluate(req)
@@ -698,7 +710,7 @@ def test_reviewed_usage_only_release_is_offline_and_keeps_the_native_answer(
         "evidence": [{"path": str(evidence), "sha256": file_sha256(evidence)}],
         "request_key": job["request_key"], "expected_job_sha256": job["expected_job_sha256"],
         "dataset_id": "test", "action": "reconcile_billing", "release_saved_answer": True,
-        "charged_usd": 23 * .042 / 1e6, "input_tokens": 23, "retry_if_response_missing": False,
+        "charged_usd": 23 * rate / 1e6, "input_tokens": 23, "retry_if_response_missing": False,
     })
     recovery.resolve(db_path, review, apply=True, writers_stopped=True)
     assert evaluate() == "recovered_response"

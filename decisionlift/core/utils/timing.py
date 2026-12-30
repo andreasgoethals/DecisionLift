@@ -206,4 +206,7 @@ class TimingJournal:
         if self._after is None:
             return report
         current = self.summary(after_id=self._after) if self._after else report
-        return dict(current, after_measurement_id=self._after)
+        # A replay can dispatch several batches through the same journal.
+        previous = self._after
+        self._after += sum(stage["observations"] for stage in current["stages"])
+        return dict(current, after_measurement_id=previous)

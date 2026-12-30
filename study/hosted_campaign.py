@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import math
 import re
 import sqlite3
 from contextlib import ExitStack, closing, contextmanager
@@ -423,6 +424,54 @@ class Campaign:
         return timing_journal(self.model.name, phase=phase, run_id=digest(scope)[:32], context=scope,
                               resume=True, workspace=self.timings, recover=recover)
 
+    def finalize_received(self, dataset_id):
+        """Finish saved primary replies offline, including alongside unrelated unresolved charges."""
+        if (self._route_identity(self.model) != self._route or digest(self.review) != self._binding
+                or self._pacing is not None or self._continuation_digest or self.holds is not None):
+            raise ValueError("Use the original reviewed plan without pacing or continuations")
+        item = next((i for i in self.panel if i["dataset_id"] == dataset_id), None)
+        if item is None:
+            raise ValueError("Select one reviewed dataset")
+        with self.locked():
+            path = self._review_path()
+            if not path.is_file() or path.is_symlink() or json.loads(path.read_bytes()) != self.review:
+                raise ValueError("Restore the original reviewed plan and prepared inputs")
+            self._recover_ledgers()
+            before = self.report()
+            store = self.store(item)
+            with closing(sqlite3.connect(store.as_uri() + "?mode=ro", uri=True)) as db:
+                pending = {key for key, in db.execute(
+                    "SELECT request_key FROM extraction_jobs WHERE status='received' "
+                    "AND raw_response_json IS NOT NULL AND reserved_usd=0"
+                )}
+            if not pending:
+                return before
+            # Reconstruct the exact paid inputs. No client, no API credentials and no available budget.
+            saved = {}
+            with closing(_requests(item, self.settings, first_only=False)) as requests:
+                for req in requests:
+                    if req.cache_key in pending:
+                        saved[req.cache_key] = req
+                        if len(saved) == len(pending):
+                            break
+            if saved.keys() != pending:
+                raise ValueError("A received reply is outside the reviewed inputs")
+            worker = self._extractor(None, item, 0)
+            try:
+                for req in saved.values():
+                    if worker.evaluate(req) not in {"cache_hit", "recovered_response"}:
+                        raise ValueError("Saved reply failed offline validation")
+            finally:
+                worker.timings.write_summary()
+            report = self.report()
+            counts = dict(before["totals"])
+            counts["completed"] += len(saved)
+            if any(not math.isclose(report["totals"][k], value, rel_tol=1e-12, abs_tol=1e-12)
+                   for k, value in counts.items()):
+                raise ValueError("Recheck recovered replies against the original metering")
+            write_json(self.root / "usage.json", report)
+            return report
+
     def _refresh_receipts(self):
         """Finish interrupted local bookkeeping without opening a client, even after expiry."""
         with self.locked():
@@ -448,6 +497,7 @@ class Campaign:
             cache, client, self.limits, gate=self.gate, validate_context=self.validate,
             campaign_available_usd=available, phase=phase,
             defer_missing=holds.defer if holds else None, defer_refusal=holds.refusal if holds else None,
+            defer_score_conflict=holds.score_conflict if holds else None,
             timings=self.journal(group, item, recover=True),
             log=self.root / "dispatch.log", fast_admission=True,
         )
@@ -470,7 +520,7 @@ class Campaign:
                 counts = extractor.run(stream if first_n is None else islice(stream, first_n))
         expected = min(1, item["unique_inputs"]) if pilot else (first_n or item["unique_inputs"])
         # A non-contiguous resume is checked by total completed, below, after draining workers.
-        allowed = _OK | {"unavailable_held", "refusal_held"} if isolate else _OK
+        allowed = _OK | {"unavailable_held", "refusal_held", "score_held"} if isolate else _OK
         if counts.keys() - allowed or (through is None and sum(counts.values()) != expected):
             raise RuntimeError(f"Stopped on {dataset}. Check usage and reservations before retrying: {counts}")
 
@@ -544,8 +594,10 @@ class Campaign:
                     held = self.holds.verify(self.store(item), dataset, rows[dataset], self.limits, previous)
                     missing = self.holds.missing(dataset)
                     if missing:
+                        excluded = self.holds.excluded(dataset)
                         append_event(self.root / "dispatch.log", "deferred_unavailable", dataset_id=dataset,
-                                     held=held, refused=missing - held, held_usd=rows[dataset]["held_usd"],
+                                     held=held, refused=missing - held - excluded, excluded_scores=excluded,
+                                     held_usd=rows[dataset]["held_usd"],
                                      approval=self._scope(dataset)[1])
                 if through is not None and rows[dataset]["completed"] + missing != through:
                     raise RuntimeError("The number of completed requests differs from the reviewed target")

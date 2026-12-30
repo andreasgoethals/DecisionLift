@@ -76,6 +76,9 @@ jobs:
           assert suites.load().behaviour["reporting"]["version"] == 3
           PY
   verify:
+    # Only the unprivileged result checker imports reviewed adapters from this checkout.
+    env:
+      DECISIONLIFT_PLUGINS: ${{ github.workspace }}/extensions/decision_models
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -114,7 +117,9 @@ jobs:
               from decisionlift.core.registry import evaluation
               if callable(getattr(evaluation(record.evaluation), "test_folds", None)) and any(
                       c.status == "ok" for c in record.configurations):
-                  subprocess.run(["git", "cat-file", "-e", record.provenance.commit + "^{commit}"], check=True)
+                  if subprocess.run(["git", "cat-file", "-e", record.provenance.commit + "^{commit}"]).returncode:
+                      raise SystemExit(f"{p}: measured commit {record.provenance.commit} is absent from the checkout. "
+                                       "Merge the adapter first and measure at a reachable commit.")
           PY
       - name: Verify and reproduce every published suite
         run: |

@@ -12,7 +12,7 @@ def extraction_figure(workload, rates, *, charges_usd=None, labels=None, store=N
     """Measured extraction cost per decision model and frozen encoder, with feature completeness.
 
     (a) Inference GPU-hours per 1,000 timed inputs: one light dot per dataset, a diamond for the
-    pooled rate and an open circle for the whole-job job ledger when available. (b) Total
+    pooled rate and an open circle for whole-job time when available. (b) Total
     recorded inference GPU-hours, labelled with timed inputs as a share of the audited workload.
     (c) With ``store`` (`study_audit.feature_store_status`): complete and partial feature views.
     Decision models are ordered by pooled rate (cheapest first) within their model type.
@@ -126,8 +126,9 @@ def extraction_figure(workload, rates, *, charges_usd=None, labels=None, store=N
         "total recorded inference time by the pooled input count.",
     ]
     if ledger.any():
-        caption.append("Open circles divide successful job time, including setup and publication, by the "
-                       "audited workload in thousands of inputs.")
+        basis = "all reviewed job time, including interrupted attempts" if workload.attrs.get(
+            "allocation_review") else "successful job time for complete single-pass runs"
+        caption.append(f"Open circles divide {basis} by the audited workload in thousands of inputs.")
     caption.append("(b) Total recorded inference GPU-hours, labelled with successful timed input executions "
                    "as a percentage of the audited number of distinct inputs.")
     if store is not None:

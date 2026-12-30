@@ -436,7 +436,8 @@ def run(provider, *, execute=False, full=False, continue_on_error=False, retry_f
     if not execute or cfg["enabled"] is not True:
         raise RuntimeError("GPU pilot is disabled; explicitly enable its config and pass --execute")
     if provider not in cfg["providers"]:
-        raise ValueError("Provider is not selected for this pilot")
+        raise ValueError(f"Provider is not selected for this pilot: review {provider} in "
+                         "config/general/0/self_hosted.yaml under providers")
     batch_size = batch_size_for(provider)
     if not paths.on_cluster() or not _platform.job_context()["job_id"]:
         raise RuntimeError("GPU extraction must run in a cluster compute allocation")

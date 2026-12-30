@@ -27,8 +27,16 @@ STATUS_LABELS = {
     "unknown": "no local evidence", "complete": "complete (five defined folds)",
     "roster_gap": "decision models missing", "missing": "incomplete", "excluded": "not planned (by design)",
 }
-FAMILY_ORDER = ("no text", "decision", "decision+frozen", "frozen", "classifier", "TAR", "column refit",
-                "native", "native+decision")
+FAMILY_ORDER = ("structured only", "no text", "decision", "decision+frozen", "decision+TAR",
+                "frozen", "classifier", "TAR", "column refit", "native", "native+decision")
+
+
+def _families(frame):
+    present = set(frame.family)
+    unknown = present.difference(FAMILY_ORDER)
+    if unknown:
+        raise ValueError(f"Unmapped audit families: {sorted(map(str, unknown))}")
+    return [f for f in FAMILY_ORDER if f in present]
 
 
 def _status_image(codes, palette):
@@ -93,7 +101,7 @@ def completeness_figure(table, studies=None):
     columns = []
     for study in studies:
         part = table[table.study.eq(study)]
-        families = [f for f in FAMILY_ORDER if f in set(part.family)]
+        families = _families(part)
         columns += [(study, f) for f in families]
     predictors = [m for m in (*paper.MAIN_PREDICTORS, *style.NATIVE_COLORS) if m in set(table.model_id)]
     lookup = {(r.study, r.family, r.model_id, r.dataset_id): r.status for r in table.itertuples()}
@@ -269,7 +277,10 @@ def runtime_figure(fits):
     predictors = [m for m in paper.MAIN_PREDICTORS if m in set(fits.model_id)]
     if not predictors:
         return None
-    family_colors = {"no text": style.NON_TEXT_COLOR, "decision": style.MODE_COLORS["both"],
+    plotted = fits[fits.model_id.isin(predictors)]
+    shown = _families(plotted)
+    family_colors = {"structured only": style.CD_BAR_COLOR, "decision+TAR": style.DECISION_TAR_COLOR,
+                     "no text": style.NON_TEXT_COLOR, "decision": style.MODE_COLORS["both"],
                      "decision+frozen": style.MODE_COLORS["per_column"],
                      "frozen": style.EMBEDDING_COLORS["e5_small_v2"], "classifier": style.PROBE_COLOR,
                      "TAR": style.TAR_COLOR, "column refit": style.MODE_COLORS["joint"]}
@@ -279,7 +290,7 @@ def runtime_figure(fits):
                              sharex=True, sharey=True, squeeze=False)
     for ax, model in zip(axes.flat, predictors):
         part = fits[fits.model_id.eq(model)]
-        for family in FAMILY_ORDER:
+        for family in shown:
             sub = part[part.family.eq(family)]
             if not sub.empty:
                 ax.scatter(sub["columns"], sub.fit_seconds.clip(lower=1e-2), s=5, alpha=0.6, linewidths=0,
@@ -294,14 +305,12 @@ def runtime_figure(fits):
         ax.set_xlabel("input columns (log)", fontsize=7)
     for ax in axes[:, 0]:
         ax.set_ylabel("fit seconds (log)", fontsize=7)
-    plotted = fits[fits.model_id.isin(predictors)]
-    shown = [f for f in FAMILY_ORDER if f in set(plotted.family)]
     fig.legend(handles=[Line2D([], [], linestyle="none", marker="o", markersize=4,
                                color=family_colors.get(f, style.P95_COLOR), label=f) for f in shown],
-               loc="outside lower center", ncols=min(len(shown), 6), fontsize=7, frameon=False)
+               loc="outside lower center", ncols=min(len(shown), 5), fontsize=7, frameon=False)
     return fig, "fit_runtime", (
-        "Mean outer-fold fit wall time against the number of predictor input columns for every "
-        f"complete exported arm ({len(plotted)} arms), one panel per predictor; colour is the arm family. "
+        "Mean fit time for observed outer folds against predictor input width "
+        f"({len(plotted)} arms) for the study predictors. Colour identifies the input family. "
         "Times below 0.01 s are drawn at 0.01 s. Extraction and PCA preparation are recorded "
         "separately and are not part of the fit time."
     )

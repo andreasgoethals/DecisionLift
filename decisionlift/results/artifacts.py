@@ -630,15 +630,22 @@ def export_responses(store: Path, out_dir: Path, *, components=None, limit: int 
         for artifact_id, manifest in rows:
             if pinned is not None and artifact_id not in pinned:
                 continue
-            identity = json.loads(manifest).get("identity", {})
+            source = json.loads(manifest)
+            identity = source.get("identity", {})
             provider = identity.get("provider")
             if wanted is not None and provider not in wanted:
                 continue
+            if release is not None and pinned is None:
+                # A pilot or a different pinned model revision may coexist with
+                # this release. Never relax validation of a matching candidate.
+                other_revision = (identity.get("version") and provider in release["revisions"]
+                                  and identity["version"] != release["revisions"][provider])
+                if source.get("purpose") == "validation_only" or other_revision:
+                    continue
             if limit is not None and len(exported) >= limit:
                 break
             features, requests = db.execute("SELECT features_parquet, requests_parquet FROM feature_artifacts "
                                             "WHERE artifact_id = ?", (artifact_id,)).fetchone()
-            source = json.loads(manifest)
             if source.get("artifact_id") != artifact_id:
                 raise ValueError(f"Stored response artifact has a different identity: {artifact_id}")
             tables = {"features.parquet": features, "requests.parquet": requests}

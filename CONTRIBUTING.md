@@ -11,7 +11,7 @@ Choose [a decision model](https://github.com/andreasgoethals/DecisionLift/issues
 ## A contribution in five steps
 
 1. Choose a suite and pin its snapshot. Inspect the roster and available measurements.
-2. Register one stable component name and revision. Add the adapter and its tests in a code change if needed.
+2. Register one stable component name and revision. Have the adapter and its tests merged first. Measure from a clean, reachable commit so that the results check can find the exact implementation.
 3. Preview the missing cells. Complete the applicable qualification checks and run only the new measurements. Reuse matching feature blocks when evaluating a new predictor.
 4. Verify the records locally. Submit the score records in a separate pull request with reproduction instructions and a reference to the reviewable evidence. Keep credentials, inputs, weights and private logs out of the request.
 5. The maintainer checks ownership and evidence, records an independent review when applicable and rebuilds the [next snapshot](results/README.md#release-policy). Review and inclusion in a ranking are separate decisions.
@@ -22,7 +22,7 @@ An installed `decisionlift` carries the framework without this paper's `config/`
 
 For directory discovery, put the export in a public Python file as a top-level declaration, for example `MODEL = ExampleDecider()`. A named `from … import MODEL` also works. The scanner reads these declarations before importing a file. It skips conditional assignments, tuple unpacking and files or folders whose names start with `_` or `.`.
 
-A frozen text encoder supplies `open_encoder(settings)`. The returned runtime implements `embed(texts)` and records its checkpoint identity. For a Transformer with mean or last-token pooling, the bundled encoder checks the declared width and token limit against the pinned checkpoint. A model with a different pooling procedure can implement its own runtime.
+Import `EmbedderPlugin` from `decisionlift.models.embedders`. An external encoder supplies `open_encoder(settings)`. Include `batch_size`, `max_tokens`, `pooling`, `prefix`, `normalization` and `long_text` in its `settings`. Both sizes must be positive integers. The returned runtime implements `embed(texts)` and records its checkpoint identity. For a Transformer with mean or last-token pooling, the bundled encoder checks the declared width and token limit against the pinned checkpoint. A model with a different pooling procedure can implement its own runtime.
 
 For a decision model, start with `decisionlift init-model my_decider --access open_weight` or `decisionlift init-model my_decider --access api`. Both routes create a single `my_plugins/my_decider.py` without overwriting existing files. Set the publisher ID and revision, implement the marked methods and test them. Use a distinct identifier for each route. An unfinished starter fails registration until its identifiers are supplied. Offline checks validate declarations and call signatures only.
 
@@ -34,7 +34,9 @@ decisionlift --include ./my_plugins check-model my_decider
 decisionlift --include ./my_plugins run --component my_decider --suite decisionlift-v1 --evaluation B1 --plan -- --cohort registered
 ```
 
-Cohorts come from the suite. `--cohort paper` (the default, recorded as `open_weight`) is the paper's 16 decision models, and `--cohort registered` selects every installed model by capability. Use `decisionlift run B1 --plan` to preview all installed predictors. With `--suite decisionlift-v1`, the paper grid uses linear/logistic regression, CatBoost, Causilo 1.5 and TabPFN-3.5. B4 compares three systems that read the raw text. Pairing each of them with decision features is an optional extension outside the study. Other predictors, including KumoTabular, LightGBM, TabICL and LimiX, remain available in the registered cohort. A new structured predictor supplies a builder, a reproducible revision and its class/column limits. It can participate in another suite independently of the paper. A model listed only for future implementation cannot produce a score. A dataset declares its task, source, revision, text fields and class meanings through `DatasetMeta`. Supply row counts and structured column names when requesting cluster sizing.
+Cohorts come from the suite. `--cohort paper` (the default, recorded as `open_weight`) is the paper's 16 decision models, and `--cohort registered` selects every installed model by capability. Use `decisionlift run B1 --plan` to preview all installed predictors. With `--suite decisionlift-v1`, the paper grid uses linear/logistic regression, CatBoost, Causilo 1.5 and TabPFN-3.5. B4 compares three systems that read the raw text. Pairing each of them with decision features is an optional extension outside the study. Other predictors, including KumoTabular, LightGBM, TabICL and LimiX, remain available in the registered cohort. A new `PredictorPlugin` from `decisionlift.models.predictors` supplies a builder and any `max_classes` limit. It can participate in another suite independently of the paper. A model listed only for future implementation cannot produce a score. A dataset declares its task, source, revision, text fields and class meanings through `DatasetMeta`. Supply row counts and structured column names when requesting cluster sizing.
+
+For a predictor outside the catalogue, set `runtime_settings` with a positive thread count, device and pinned packages. For example, `{"threads": 2, "device": "cpu", "packages": {"scikit-learn": "1.9.1"}}`. The fold runner records the plug-in revision. Set `release_revision` explicitly if the builder is dynamic or relies on code in other files. Update the revision whenever that implementation changes.
 
 For a benchmark addition, tell the reviewers which existing edition your results extend. The [worked example](study/README.md#adding-models-to-the-study) shows how the study runs new fits once and updates comparisons that depend on the full model list. Contributors need no write access to the leaderboard or the shared Dataset.
 
@@ -91,12 +93,18 @@ def decode(request, reply):
             "usage": reply["usage"]}
 
 
+def campaign(argv):
+    if argv:
+        raise NotImplementedError("Connect the reviewed campaign runner before using this adapter")
+    return 0  # Offline discovery only.
+
+
 class AcmeDecide(HostedDecisionModel):
     name = "acme_api"
     model = "acme/decide-1"
     revision = "2026-12-01"
     provider = "Acme"
-    backend = HostedBackend("acme_api", AcmeClient, lambda argv: 0, decode_response=decode,
+    backend = HostedBackend("acme_api", AcmeClient, campaign, decode_response=decode,
                             api_mapping_version="acme-decide-v1", request_body=body)
     credentials = CREDENTIALS
     pricing = Pricing(input_per_million_usd=0.1, output_per_million_usd=0.0)
@@ -139,9 +147,16 @@ class ExampleDecider(OpenWeightDecisionModel):
     revision = "0123456789abcdef0123456789abcdef01234567"  # Immutable checkpoint commit.
     provider = "Example Lab"
     resources = Resources(gpu="cuda", cpus=4, torch="2.14.0", max_batch=1)  # No verified batch adapter.
+    required_tokenizer_files = ("tokenizer.json", "tokenizer_config.json")
     checkpoint_settings = {"model": "example/decider-1b",
                            "revision": "0123456789abcdef0123456789abcdef01234567",
                            "context_tokens": 8192, "license": "Apache-2.0"}
+
+    def stage_tokenizer(self):
+        from decisionlift.api import paths
+        from example_decider.tokens import stage
+
+        stage(self.model, self.revision, paths.tokenizer_dir(self.name))
 
     def counter(self):
         from example_decider.tokens import Counter  # Lazy: the runtime is imported only on use.
@@ -161,11 +176,13 @@ class ExampleDecider(OpenWeightDecisionModel):
 MODEL = ExampleDecider()
 ```
 
-The example sketches a plug-in. Replace its placeholder imports with the publisher's runtime. Implement `asset_urls()` and `stage_tokenizer()` when the model needs audited assets. The weight loader receives the verified directory. It must not change any pinned runtime identity. Keep `resources.max_batch=1` until `predict_many` has been checked against the single-request path.
+Replace the placeholder imports with the publisher's runtime. The returned `TokenCounter` must be callable on a single payload, implement `count_many(payloads)`, expose a stable `identity["counter_id"]` and set `limit` to the checkpoint's `context_tokens`. Its counts must match the exact inputs the model sees.
+
+Stage the tokenizer independently of the weights. The default `required_tokenizer_files` also includes `chat_template.jinja`. List the files your release actually uses. Supply `asset_urls()` for additional source files. The loader receives a verified directory with the audited assets. Keep `resources.max_batch=1` until `predict_many` has been checked against the single-request path.
 
 The execution environment is separate from the model API. For a sealed image built by the included [VSC adapter](decisionlift/platform/README.md), declare a reviewed PyTorch release in `resources.torch`. Add the pinned dependencies to a project extra named after the adapter with underscores replaced by hyphens, for example `example-decider`. Make the plug-in discoverable in the controller and image. The builder checks the extra before installation. New models run the offline token counter and inference in that same image. Shared environments for the original token audits keep their historical versions.
 
-For the built-in study only, [the frozen extraction configuration](config/general/2_feature_creation/extractors.yaml) records the release pins. Tests compare them with the declarations in the plug-ins. External models need no change to the paper roster or the framework. See the [weight and feature storage contract](results/README.md#weights-and-working-stores).
+For the built-in study only, [the frozen extraction configuration](config/general/2_feature_creation/extractors.yaml) records the release pins. Tests compare them with the declarations in the plug-ins. To run a new model with this study, add its name to `providers` in [self_hosted.yaml](config/general/0/self_hosted.yaml), run the native qualification and bind its signed review in `accepted_before_extraction_manifests`. Enable full extraction only for approved releases. Leave the per-provider batch override unset until the native batch test passes. An independent plug-in can use its own suite without changing the paper roster. See the [weight and feature storage contract](results/README.md#weights-and-working-stores).
 
 ## Publish and verify
 
@@ -173,10 +190,12 @@ A custom evaluation exports an `EvaluationSpec` and declares a `Selection`. Set 
 
 Use `decisionlift.api.publish_evidence(path, root=results_root, suite=suite_name)` to install a portable, content-addressed copy of a measurement (`results/<suite>/artifacts/evidence/sha256/<digest>`) and obtain the mapping for `Provenance.artifact_checksums`. Its key is relative to the suite bundle. Distribute the suite's `artifacts/` with the records; [results/README.md](results/README.md) describes the bundle layout, the published dataset and `decisionlift fetch`. A native record names its 40-hex source commit with `dirty: false`; a rerun at a new commit replaces the stored record only with `--supersede`. For a prediction task, publish the label-free, row-keyed out-of-fold predictions for all prescribed folds. An evaluation supplies `test_folds(dataset)`, mapping each fold number to its held-out row IDs. The scorer joins the labels and checks every prediction against this independent split. Share raw or derived data only under the applicable source terms.
 
+Install `python -m pip install '.[evaluation]'` to recompute scores and rebuild tables. Use the same plug-ins for measurement and verification. Pass `--include` before each command or set `DECISIONLIFT_PLUGINS` to an absolute directory. The repository's unprivileged result checker loads [the study's decision adapters](extensions/decision_models/). Arrange discovery of any additional package in that check before submitting results.
+
 ```sh
-decisionlift verify --suite decisionlift-v1 --component my_decider
-decisionlift collect --suite decisionlift-v1
-decisionlift report --suite decisionlift-v1 --site output/site
+decisionlift --include ./my_plugins verify --suite decisionlift-v1 --component my_decider
+decisionlift --include ./my_plugins collect --suite decisionlift-v1
+decisionlift --include ./my_plugins report --suite decisionlift-v1 --site output/site
 ```
 
 Use `decisionlift verify --suite decisionlift-v1 --records-only` to check record structure without installing evidence. The full verifier needs the evidence on your machine. Predictive records need a clean source commit and traceable test folds. A maintainer can reproduce restricted evidence privately and attest to the exact record. Keep the originals available for that review.

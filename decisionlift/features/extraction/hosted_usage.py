@@ -50,30 +50,42 @@ def read_usage(path, dataset_id, limits, *, releases=None):
             result["group_input_tokens"] += tokens
             result["group_billed_requests"] += count
             result["spent_usd"] += charge
-        if releases is not None:
-            # Keep an absent observed version distinct from the version requested.
-            # Older ledgers without this column still support cost reconciliation.
-            columns = {r[1] for r in db.execute("PRAGMA table_info(extraction_jobs)")}
-            if "release_evidence_json" in columns:
-                for model, version, n in db.execute("""
-                    SELECT json_extract(release_evidence_json,'$.reported_model'),
-                           json_extract(release_evidence_json,'$.reported_version'), COUNT(*)
-                    FROM extraction_jobs WHERE raw_response_json IS NOT NULL GROUP BY 1, 2
-                """):
+        # Project the two small release fields and token counts before grouping.
+        # Sorting entire provider replies here would spill them to SQLite scratch.
+        releases_available = releases is not None and any(
+            row[1] == "release_evidence_json" for row in db.execute("PRAGMA table_info(extraction_jobs)")
+        )
+        evidence = "release_evidence_json" if releases_available else "NULL"
+        # LIMIT/OFFSET keeps SQLite from flattening this projection and sorting the
+        # large JSON replies. Group costs by status only, even when a release changes.
+        query = f"""
+            WITH entries AS (
+                SELECT status, attempts, input_tokens, spent_usd, reserved_usd,
+                       raw_response_json IS NOT NULL AS received,
+                       CASE WHEN raw_response_json IS NOT NULL
+                            THEN json_extract({evidence}, '$.reported_model') END AS model,
+                       CASE WHEN raw_response_json IS NOT NULL
+                            THEN json_extract({evidence}, '$.reported_version') END AS version,
+                       CASE WHEN json_type(raw_response_json, '$.usage.output_tokens')='integer'
+                             AND json_extract(raw_response_json, '$.usage.output_tokens')>=0
+                            THEN json_extract(raw_response_json, '$.usage.output_tokens') END AS outputs
+                FROM extraction_jobs
+                LIMIT -1 OFFSET 0
+            )
+            SELECT status, COUNT(*), SUM(attempts), SUM(COALESCE(input_tokens, 0)),
+                   SUM(spent_usd), SUM(reserved_usd), SUM(COALESCE(outputs, 0)),
+                   SUM(received AND outputs IS NULL), 0, NULL, NULL
+            FROM entries GROUP BY status
+            UNION ALL
+            SELECT NULL, COUNT(*), NULL, NULL, NULL, NULL, NULL, NULL, 1, model, version
+            FROM entries WHERE received GROUP BY model, version
+        """
+        for status, n, attempts, inputs, spent, held, outputs, missing, identity, model, version in db.execute(query):
+            if identity:
+                if releases_available:
                     key = (model, version)
                     releases[key] = releases.get(key, 0) + n
-        query = """
-            SELECT status,COUNT(*),SUM(attempts),SUM(COALESCE(input_tokens,0)),
-                   SUM(spent_usd),SUM(reserved_usd),
-                   SUM(CASE WHEN json_type(raw_response_json,'$.usage.output_tokens')='integer'
-                         AND json_extract(raw_response_json,'$.usage.output_tokens')>=0
-                         THEN json_extract(raw_response_json,'$.usage.output_tokens') ELSE 0 END),
-                   SUM(CASE WHEN raw_response_json IS NULL THEN 0
-                         WHEN json_type(raw_response_json,'$.usage.output_tokens')='integer'
-                         AND json_extract(raw_response_json,'$.usage.output_tokens')>=0 THEN 0 ELSE 1 END)
-            FROM extraction_jobs GROUP BY status
-        """
-        for status, n, attempts, inputs, spent, held, outputs, missing in db.execute(query):
+                continue
             if status == "completed":
                 result["completed"] += n
             if held or status not in {"pending", "received", "completed", "invalid_response", "resolved_no_response"}:

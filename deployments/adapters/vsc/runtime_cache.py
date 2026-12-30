@@ -24,7 +24,8 @@ def _scratch_roots():
     node = os.environ.get("VSC_SCRATCH_NODE")
     native = os.environ.get("VSC_SCRATCH_GPFS1" if current["cluster"] == "mindwell" else "VSC_SCRATCH_LUSTRE1")
     protected = [Path(os.environ[key]).resolve() for key in
-                 ("HOME", "VSC_HOME", "VSC_DATA", "VSC_PROJECT_ROOT", "DECISIONLIFT_DURABLE_ROOT")
+                 ("HOME", "VSC_HOME", "VSC_DATA", "VSC_PROJECT_ROOT", "DECISIONLIFT_DURABLE_ROOT",
+                  "DECISIONLIFT_PROJECT_ROOT")
                  if os.environ.get(key)]
     for value in (node, native):
         if not value or not Path(value).is_absolute():

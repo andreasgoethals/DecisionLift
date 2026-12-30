@@ -235,6 +235,13 @@ def match_artifact_pins(inventory, pins):
     return inventory.loc[inventory.artifact_id.eq(inventory.representation.map(pins))]
 
 
+def match_feature_selector(inventory, selector):
+    """Match the exact recipe, including intentionally unset optional fields."""
+    for key, value in selector.items():
+        inventory = inventory.loc[inventory[key].isna() if value is None else inventory[key].eq(value)]
+    return inventory
+
+
 def load_feature_selection(path, selector, representations=("per_column", "joint"), *, artifact_pins=None):
     """Load only selected artifacts from one dataset file, rejecting missing/ambiguous matches."""
     from decisionlift.features.stores.features import feature_inventory, load_block
@@ -248,10 +255,7 @@ def load_feature_selection(path, selector, representations=("per_column", "joint
     ):
         raise ValueError("Invalid requested representations")
     inventory = match_artifact_pins(feature_inventory(path), artifact_pins)
-    for key, value in selector.items():
-        inventory = inventory.loc[
-            inventory[key].isna() if value is None else inventory[key].eq(value)
-        ]
+    inventory = match_feature_selector(inventory, selector)
     inventory = inventory.loc[inventory.representation.isin(representations)]
     if sorted(inventory.representation) != sorted(representations):
         raise ValueError(

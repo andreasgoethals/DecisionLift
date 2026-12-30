@@ -262,9 +262,9 @@ def _build(source, dest, expand, *, repack=False, share_inputs=False):
             if not sql.upper().startswith("CREATE TABLE "):
                 raise ValueError("Unexpected cache object")
             db.execute(sql)
-            db.execute(f"INSERT INTO main.{table} SELECT * FROM old.{table} ORDER BY rowid"
-                       if any(c[2].upper() == "INTEGER" and c[5] for c in db.execute(f"PRAGMA old.table_info({table})"))
-                       else f"INSERT INTO main.{table}(rowid,{_names(db,table)}) SELECT rowid,* FROM old.{table}")
+            # Preserve gaps even for composite keys with an INTEGER member. For
+            # an INTEGER PRIMARY KEY alias, both supplied values are identical.
+            db.execute(f"INSERT INTO main.{table}(rowid,{_names(db,table)}) SELECT rowid,* FROM old.{table}")
         if repack:
             _repack(db, share_inputs=share_inputs)
         elif expand:

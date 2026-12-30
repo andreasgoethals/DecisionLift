@@ -650,8 +650,9 @@ def artifact_matches(inventory, dataset_id, provider, representation, options):
 
             registered, = decision_versions([provider])
             selector = {"model": registered["model"], "version": registered["version"]}
-        for key, value in selector.items():
-            matches = matches[matches[key].isna() if value is None else matches[key].eq(value)]
+        from decisionlift.evaluations.common.features import match_feature_selector
+
+        matches = match_feature_selector(matches, selector)
     pinned = options.get("artifacts", {}).get(dataset_id, {}).get(provider, {}).get(representation)
     if pinned and not matches.empty:
         matches = matches[matches.artifact_id.eq(pinned)]

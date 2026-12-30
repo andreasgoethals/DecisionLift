@@ -108,20 +108,60 @@ function familySummary(rows){
   const avg=field=>mean(n.map(id=>mean(rows.filter(r=>r.dataset===id).map(r=>r[field]))));
   return {datasets:n.length,baseline:avg("baseline"),augmented:avg("augmented"),change:avg("change")};
 }
+// Compare exactly the same dataset, task, predictor and model panel in every arm.
+function matchedTextArms(rows,phases){
+  const pairs=new Map();
+  for(const row of rows){
+    if(!phases.includes(row.evaluation))continue;
+    const key=JSON.stringify([row.dataset,row.metric,row.predictor,row.models,row.aggregate]);
+    if(!pairs.has(key))pairs.set(key,{});
+    const pair=pairs.get(key);
+    if(pair[row.evaluation]||!finite(row.change))return [];
+    pair[row.evaluation]=row;
+  }
+  const arms=[...pairs.values()];
+  return arms.every(p=>phases.every(k=>p[k]))?arms:[];
+}
+function replaceOrAdd(rows){
+  const arms=matchedTextArms(rows,["B1","B3"]);
+  if(arms.some(p=>!finite(p.B1.augmented)||!finite(p.B3.baseline)))return [];
+  return distinct(arms.map(p=>p.B3.dataset)).map(dataset=>{
+    const matched=arms.filter(p=>p.B3.dataset===dataset);
+    const {metric,aggregate,models}=matched[0].B3;
+    const replace=mean(matched.map(p=>p.B1.augmented-p.B3.baseline));
+    const add=mean(matched.map(p=>p.B3.change));
+    return {dataset,metric,aggregate,models,predictors:matched.map(p=>p.B3.predictor).join(" "),
+      replace,add};
+  });
+}
+function replaceDetail(card,rows){
+  const matched=replaceOrAdd(rows);
+  if(!matched.length)return;
+  const hits=edge=>matched.filter(r=>r.replace < -edge&&r.add>edge).length;
+  const block=more(card,"Decision features helped alongside tuned E5 but scored lower in its place on "+
+    hits(0)+" of "+count(matched.length,"dataset")+".");
+  html("p","Both changes start from the same predictor with structured inputs and fine-tuned E5. "+
+    "Replace switches from E5 to decision features. Add keeps E5 and includes the same decision features. "+
+    "We average the selected predictors within each dataset. The drop and the gain both exceeded 0.001 on "+count(hits(.001),"dataset")+".",block);
+  exportRows(block,matched,"replace-or-add");
+  table(block,["Dataset","Metric","Replace","Add"],matched,r=>[dataName(r.dataset),
+    r.metric==="r2"?"R²":"AUC",delta(r.replace,5),delta(r.add,5)],"replace-add");
+}
 function gainHeadline(rows){
   const families=[false,true].map(reg=>rows.filter(r=>(r.metric==="r2")===reg)).filter(a=>a.length);
   const diminishing=families.length&&families.every(group=>{
-    const [structured,frozen,tuned]=["B1","B2","B3"].map(k=>familySummary(group.filter(r=>r.evaluation===k)));
-    return structured.datasets===frozen.datasets&&structured.datasets===tuned.datasets&&
-      structured.change>frozen.change&&frozen.change>tuned.change&&tuned.change>0;
+    const stages=["B1","B2","B3"],arms=matchedTextArms(group,stages);
+    if(!arms.length)return false;
+    const [structured,frozen,tuned]=stages.map(k=>familySummary(arms.map(p=>p[k])));
+    return structured.change>frozen.change&&frozen.change>tuned.change&&tuned.change>0;
   });
   return diminishing?"Average gains shrink but remain positive after fine-tuning":
     "What changes when we add decision features?";
 }
-function tailMessage(box,values){
-  const low=values.filter(r=>finite(r.score)&&r.score<0&&finite(r.raw_gain))
-    .sort((a,b)=>a.score-b.score)[0];
-  if(!low||meta.get(low.dataset)?.task!=="regression")return;
+function tailMessage(box,values,roster){
+  const low=values.filter(r=>roster.includes(r.component)&&meta.get(r.dataset)?.task==="regression"&&
+      finite(r.score)&&r.score<0&&finite(r.raw_gain)).sort((a,b)=>a.score-b.score)[0];
+  if(!low)return;
   html("p","A negative R² can strongly affect a mean. "+label(low.component)+" with "+learner(low.predictor)+
     " scored "+fmt(low.score,2)+" on "+dataName(low.dataset)+" in B1. This result is retained.",box,"tail-note");
 }
@@ -185,6 +225,7 @@ function complementSummary(card){
     choose(key,"compare-counts","Count pairs for",all.map(k=>[k,k+" · "+labels[k]]),outcome,outcome=>setState({outcome}));
   }
   html("small","A pair is one dataset and predictor. Similar means within ±0.001. Bar lengths compare changes within each task family. Select a row to see the individual pairs.",key);
+  replaceDetail(card,rows);
   const about=more(card,"How to read these gains");
   html("p","We average five folds before comparing inputs. Within each dataset and predictor, take the "+stat+" change over "+
     rosterRange(rows.map(r=>r.models))+" fixed decision models. Then average predictors within each dataset and give every dataset equal weight. "+
@@ -192,7 +233,7 @@ function complementSummary(card){
   html("p","B2 adds a frozen E5-small embedding to B1. B3 uses E5-small fine-tuned on the training labels instead. Each uses 32 components per text field. The second score in each row includes decision probabilities from joint and per-field requests. A gain can mean that the predictor found existing information easier to use.",about);
   html("p","Classification uses ROC AUC, averaged equally over one-vs-rest classes for multiclass tasks. Regression uses R². Higher is better for both. The pair counts describe direction and size, without testing significance.",about);
   if(scope!=="classification"&&all.includes("B1"))tailMessage(stat==="mean"?card:about,
-    D.paired_gains.filter(r=>predictor==="all"||r.predictor===predictor));
+    D.paired_gains.filter(r=>rows.some(c=>c.evaluation==="B1"&&c.dataset===r.dataset&&c.predictor===r.predictor)),fixedModels);
 }
 function modelChoice(){
   const n=scoreByModel.get(ranked[0])?.datasets;
@@ -218,7 +259,7 @@ function modelChoice(){
   if(best.length){
     const card=node(pair,"card choice");
     heading(card,"B1   /   Extraction cost","What does a larger compute budget buy?");
-    html("p","Choose a time budget to find the largest share of the gap closed among "+count(timed.length,"model")+". "+hardware[0]+" time includes model loading and batch overhead. Choices use point estimates.",card);
+    html("p","Choose a time budget to find the largest share of the gap closed among "+count(timed.length,"model")+". "+frontierDevices("utility")[0]+" time includes loading, batch overhead and recorded interruptions. Choices use point estimates.",card);
     const group=node(card,"cost-choice");
     const selected=best.find(p=>p.id===state.spending)||best.at(-1);
     choose(group,"find-cost","Allocated GPU seconds per 1,000 requests",best.map(r=>[r.id,fmt(Math.ceil(r.x*10)/10,1)+" s"]),selected.id,spending=>setState({spending}));
@@ -230,7 +271,7 @@ function modelChoice(){
 }
 function findings(){
   const lead=banner("Open evaluation framework   /   First benchmark",
-    "Can a question turn text into useful tabular features?",
+    "When does asking about the target make text more useful?",
     "A decision model reads a row’s text and a question about the target. It sees no training labels. Its answer probabilities become extra inputs for the tabular predictor.");
   scopeLinks(lead);
   if(!models.length){html("p","This release contains no measured decision models.",root,"note");return;}

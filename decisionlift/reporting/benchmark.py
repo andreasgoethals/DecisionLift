@@ -786,13 +786,21 @@ def behaviour_utility_figure(board: pd.DataFrame, behaviour: pd.DataFrame, names
     return fig, "behaviour_vs_utility", "Primary utility against each measured behaviour axis, one dot per decision model."
 
 
-def _large_loss_note(summaries: dict, names: dict) -> str:
+def _large_loss_note(summaries: dict, names: dict, *, matrix=False) -> str:
     """Identify a loss larger than the entire remaining gap without changing the mean."""
     pairs = summaries.get("paired_gains")
     if pairs is None or pairs.empty:
         return ""
     headline = summaries["_sources"]["headline"]
-    losses = pairs[pairs.component.isin(summaries["leaderboard"].component)
+    if matrix:
+        shown = summaries["predictor_matrix"].dropna(subset=["gain"])
+        pairs = pairs.merge(shown[["component", "predictor"]].drop_duplicates(), on=["component", "predictor"])
+    else:
+        board = summaries["leaderboard"]
+        if "utility" in board:
+            board = board.dropna(subset=["utility"])
+        pairs = pairs[pairs.component.isin(board.component)]
+    losses = pairs[np.isfinite(pairs.score)
                    & pairs.predictor.isin(headline.get("strong_predictors", []))
                    & np.isfinite(pairs.gain) & pairs.gain.lt(-1)]
     if losses.empty:
@@ -815,8 +823,6 @@ def figures(summaries: dict, section=None):
     levels = summaries["_sources"].get("confidence_levels", {})
     metric = cost_metric(summaries)
     inline_cost = have["utility"] and have["cost"] and metric in board and board[metric].notna().any()
-    if section in (None, "gain"):
-        loss_note = _large_loss_note(summaries, names)
     if section in (None, "gain") and have["utility"]:
         changes = matched_changes(summaries)
         if not changes.empty:
@@ -825,7 +831,7 @@ def figures(summaries: dict, section=None):
             board, names, status, level=levels.get("utility", .95),
             metric=metric if inline_cost else None, after_tuning=gain_after_tuning(summaries),
         )
-        yield fig, name, caption + loss_note
+        yield fig, name, caption + _large_loss_note(summaries, names)
         if inline_cost:
             frontier = efficiency_figure(board, names, metric)
             if frontier is not None:
@@ -834,7 +840,7 @@ def figures(summaries: dict, section=None):
         fig, name, caption = matrix_figure(
             summaries["predictor_matrix"], names, summaries["_sources"]["headline"]["strong_predictors"]
         )
-        yield fig, name, caption + loss_note
+        yield fig, name, caption + _large_loss_note(summaries, names, matrix=True)
     if section in (None, "gain"):
         gains = matched_text_gains(summaries)
         if not gains.empty:

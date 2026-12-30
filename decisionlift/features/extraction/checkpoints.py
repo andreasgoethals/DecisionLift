@@ -52,7 +52,7 @@ def _validate_checkpoint(provider, folder, manifest, actual):
         mismatches = [{"file": k, "missing": k not in actual, "extra": k not in manifest["files"]}
                       for k in sorted(set(actual) | set(manifest["files"])) if actual.get(k) != manifest["files"].get(k)]
         raise ValueError("Checkpoint files differ from their staged immutable identity: " + json.dumps(mismatches))
-    for name in getattr(model, "required_tokenizer_files", ("tokenizer.json", "tokenizer_config.json", "chat_template.jinja")):
+    for name in model.required_tokenizer_files:
         if file_sha256(folder / name) != file_sha256(paths.tokenizer_dir(provider) / name):
             raise ValueError("Inference checkpoint and audited tokenizer differ")
     if "base" in manifest and not candidate.get("base_model"):
@@ -70,7 +70,7 @@ def _validate_checkpoint(provider, folder, manifest, actual):
             or checkpoint_files(base) != expected["files"]
         ):
             raise ValueError("Separate base checkpoint differs from the staged identity")
-    if getattr(model, "audit_runtime_assets", True):
+    if model.audit_runtime_assets:
         for name in asset_urls(provider):
             if file_sha256(folder / name) != file_sha256(paths.tokenizer_dir(provider) / name):
                 raise ValueError("Runtime source differs from the audited provider assets")
@@ -153,11 +153,19 @@ def _download(provider, candidate, folder):
 
     started = datetime.now(UTC).isoformat()
     stage_tokenizers([provider])
+    model = registry.decision_model(provider)
+    required = list(model.required_tokenizer_files)
+    if model.audit_runtime_assets:
+        required.extend(asset_urls(provider))
+    missing = [name for name in dict.fromkeys(required) if not (paths.tokenizer_dir(provider) / name).is_file()]
+    if missing:
+        raise ValueError(f"{provider}: missing audited files before checkpoint download: {missing}. "
+                         "Check stage_tokenizer() and required_tokenizer_files.")
     cache = paths.checkpoints_dir("huggingface", "hub")
     snapshot_download(
         candidate["model"], revision=candidate["revision"], local_dir=folder, cache_dir=cache
     )
-    if getattr(registry.decision_model(provider), "audit_runtime_assets", True):
+    if model.audit_runtime_assets:
         import shutil
         for name in asset_urls(provider):
             target = folder / name

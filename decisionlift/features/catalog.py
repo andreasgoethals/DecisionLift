@@ -70,4 +70,15 @@ def stage_tokenizers(providers=None):
 
 
 def ExactCounter(provider):
-    return registry.decision_model(provider).counter()
+    """Open and validate the counter once, before an audit or loading weights."""
+    counter = registry.decision_model(provider).counter()
+    identity = getattr(counter, "identity", None)
+    if not callable(counter) or not callable(getattr(counter, "count_many", None)):
+        raise ValueError(f"{provider}: counter must be callable and implement count_many(payloads)")
+    if (not isinstance(identity, dict) or not isinstance(identity.get("counter_id"), str)
+            or not identity["counter_id"].strip()):
+        raise ValueError(f"{provider}: counter.identity needs a non-empty counter_id")
+    limit = checkpoint_settings(provider).get("context_tokens")
+    if type(limit) is not int or limit < 1 or type(getattr(counter, "limit", None)) is not int or counter.limit != limit:
+        raise ValueError(f"{provider}: counter.limit must match the pinned context_tokens")
+    return counter

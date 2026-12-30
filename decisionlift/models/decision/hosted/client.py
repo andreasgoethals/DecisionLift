@@ -52,6 +52,18 @@ class HostedAPIError(RuntimeError):
         self.code = code if isinstance(code, str) and code.isidentifier() else None
 
 
+def _incomplete_overload(body) -> bool:
+    """A missing or detail-only overload can be held, never treated as a free retry."""
+    if body is None or body == {}:
+        return True
+    if not isinstance(body, dict) or set(body) != {"detail"} or not isinstance(body["detail"], str):
+        return False
+    detail = body["detail"].casefold()
+    return "overload" in detail and not any(word in detail for word in (
+        "usage", "answer", "token", "charg", "cost", "bill", "payment", "quota", "credit", "account",
+    ))
+
+
 def is_gateway_error(error: BaseException, *, include_overload=False) -> bool:
     """Identify an interrupted response without assuming the request was free."""
     return type(error) is HostedAPIError and (
@@ -203,7 +215,7 @@ class HostedClient:
             if status >= 500 and (not isinstance(body, dict) or not body.get("error")):
                 # A known overload status without the provider's error envelope
                 # is never proof of a free rejection. Keep the whole reservation.
-                interrupted = status in self.retryable_statuses and (body is None or body == {})
+                interrupted = status in self.retryable_statuses and _incomplete_overload(body)
                 raise HostedAPIError(
                     status, code, self.provider_label, incomplete_overload=interrupted
                 )

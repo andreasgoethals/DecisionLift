@@ -41,8 +41,8 @@ class Provider:
 
 
 @pytest.fixture
-def local(isolated_output, monkeypatch):
-    dataset = next(synthetic_datasets())
+def local(isolated_output, monkeypatch, request):
+    dataset = next(d for i, d in enumerate(synthetic_datasets()) if i == getattr(request, "param", 0))
     key = dataset.metadata.dataset_id
     monkeypatch.setattr(paths, "on_cluster", lambda: False)
     monkeypatch.setattr(paths, "jev_cache_path", lambda name="jev_cache": isolated_output / name)
@@ -372,6 +372,116 @@ def test_reviewed_charge_retains_attempts_and_recovers_without_rebilling(local, 
         assert len(api.calls) == 1
 
 
+def test_confirmed_input_bound_is_per_attempt_when_the_retry_lacks_usage(local, tmp_path):
+    class TwoAttempts(Provider):
+        def request(self, method, url, headers, body):
+            if not self.calls:
+                self.calls.append(body)
+                raise TimeoutError("interrupted")
+            return super().request(method, url, headers, body)
+
+    api = TwoAttempts()
+    api.usage = {}
+    evidence = write_json(tmp_path / "receipt.json", {"billed": True})
+    with runner(local, workers=1) as c:
+        approval = c.preview()["approval"]
+        ledger = c.store(local[0])
+        for attempt in (1, 2):
+            with pytest.raises(RuntimeError, match="Stopped"):
+                c.execute("pilot", approval=approval, http=api)
+            job, = inspect(ledger)
+            review = {
+                "stage": "jev_request_recovery", "accepted": True, "reviewed_by": "test reviewer",
+                "evidence": [{"path": str(evidence), "sha256": file_sha256(evidence)}],
+                "request_key": job["request_key"], "expected_job_sha256": job["expected_job_sha256"],
+                "dataset_id": local[0]["dataset_id"], "action": "reconcile_billing",
+                "charged_usd": 60e-6, "input_tokens": 60, "retry_if_response_missing": attempt == 1,
+            }
+            excessive = write_json(tmp_path / "excess.json", dict(review, input_tokens=101, charged_usd=101e-6))
+            with pytest.raises(ValueError, match="token bound"):
+                resolve(ledger, excessive, apply=True, writers_stopped=True)
+            signed = write_json(tmp_path / f"confirmed-{attempt}.json", review)
+            resolve(ledger, signed, apply=True, writers_stopped=True)
+        total = c.execute("pilot", approval=approval, http=api)["totals"]
+        assert total["completed"] == 1 and total["input_tokens"] == 120
+        assert total["attempts"] == len(api.calls) == 2
+
+
+def test_saved_answer_can_finish_offline_alongside_a_separate_held_request(local, monkeypatch):
+    from decisionlift.features.extraction.extraction import DatasetExtractor
+    from study.hosted_continuation import reservation_snapshot
+
+    api = Provider()
+    with runner(local, review_scope="dataset", workers=1) as c:
+        name = local[0]["dataset_id"]
+        approval = c.preview(name)["approval"]
+        receipt = c.execute("pilot", approval=approval, dataset_id=name, http=api)["pilot_receipt"]
+        original = DatasetExtractor._update
+
+        def pause(self, request, status, **changes):
+            if status == "completed":
+                raise OSError("interrupted")
+            return original(self, request, status, **changes)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(DatasetExtractor, "_update", pause)
+            with pytest.raises(OSError, match="interrupted"):
+                c.execute("extract", approval=approval, dataset_id=name, pilot_receipt=receipt, http=api)
+        store = c.store(local[0])
+        with closing(sqlite3.connect(store)) as db:
+            db.execute("INSERT INTO extraction_jobs (request_key,request_json,status,attempts,reserved_usd,error_type) "
+                       "VALUES ('timeout','{}','ambiguous',1,0.0001,'HostedAPIError')")
+            db.commit()
+        calls = len(api.calls)
+        held = c.report()["datasets"][name]
+        with pytest.raises(ValueError, match="fully reserved"):
+            reservation_snapshot(store, held, c.limits)
+        monkeypatch.delenv("SUBQ_API_KEY")
+        monkeypatch.setattr(DatasetExtractor, "_reserve", Mock(side_effect=AssertionError))
+        recovered = c.finalize_received(name)
+        assert recovered == c.finalize_received(name)
+        row = recovered["datasets"][name]
+        assert row["completed"] == calls == len(api.calls) == 2
+        assert row["spent_usd"] == held["spent_usd"]
+        assert row["held_usd"] == held["held_usd"] == .0001
+        assert reservation_snapshot(store, row, c.limits, expected={"timeout"})["count"] == 1
+
+
+def test_usage_projection_preserves_missing_explicit_and_unobserved_releases(local):
+    from decisionlift.features.extraction.hosted_usage import read_usage
+
+    with runner(local) as c:
+        with c.locked():
+            c._bind()
+        item = local[0]
+        store = c.store(item)
+        rows = [("0", "pending", None, "malformed-but-unused")]
+        outputs = (0, 3, 5, None, False, -1, 0.1, "7")
+        for i, count in enumerate(outputs, 1):
+            evidence = json.dumps(dict(reported_model="a", reported_version=str(i % 2))) if i <= 6 else None
+            rows.append((str(i), "completed", json.dumps({"usage": {"output_tokens": count}}), evidence))
+        with closing(sqlite3.connect(store)) as db:
+            db.executemany("INSERT INTO extraction_jobs (request_key, request_json, status, raw_response_json, "
+                           "release_evidence_json) VALUES (?, '{}', ?, ?, ?)", rows)
+            db.commit()
+            versions = {}
+            totals = read_usage(store, item["dataset_id"], c.limits, releases=versions)
+            assert read_usage(store, item["dataset_id"], c.limits) == totals
+            assert versions == {("a", "1"): 3, ("a", "0"): 3, (None, None): 2}
+            assert totals["completed"] == 8 and totals["output_tokens"] == 8
+            assert totals["missing_output_counts"] == 5
+            if sqlite3.sqlite_version_info >= (3, 35, 0):
+                db.execute("ALTER TABLE extraction_jobs DROP COLUMN release_evidence_json")
+                db.commit()
+                versions.clear()
+                assert read_usage(store, item["dataset_id"], c.limits, releases=versions) == totals
+                assert not versions
+            db.execute("UPDATE extraction_jobs SET raw_response_json='invalid' WHERE request_key='3'")
+            db.commit()
+            with pytest.raises(sqlite3.OperationalError, match="malformed"):
+                read_usage(store, item["dataset_id"], c.limits)
+
+
 def test_crash_after_cache_write_finishes_without_resending(local, monkeypatch):
     from decisionlift.features.extraction.extraction import DatasetExtractor
 
@@ -525,9 +635,19 @@ def test_hosted_repeats_and_reversals_use_separate_paid_keys(local, monkeypatch)
         assert len(api.calls) == before + 6
 
 
-def test_meaning_pilot_charges_two_fresh_variants_once_and_verifies_wire_inputs(local, monkeypatch):
+@pytest.mark.parametrize("reported", [None, "dated-snapshot"])
+def test_meaning_pilot_charges_two_fresh_variants_once_and_verifies_wire_inputs(local, monkeypatch, reported):
     api, key, swap, _, _ = _hosted_probe(local, monkeypatch)
-    with runner(local, review_scope="dataset") as c:
+    pin = dict(release="1.3", checked_on="2026-01-01", reported_model=reported)
+    if reported:
+        original = api.request
+
+        def dated(*args):
+            code, headers, raw = original(*args)
+            return code, headers, json.dumps(dict(json.loads(raw), model=reported)).encode()
+
+        api.request = dated
+    with runner(local, review_scope="dataset", pin=pin) as c:
         receipt = c.execute("pilot", approval=c.preview(key)["approval"], dataset_id=key, http=api)["pilot_receipt"]
         args = dict(approval=c.preview(key)["approval"], dataset_id=key, pilot_receipt=receipt, http=api)
         with pytest.raises(ValueError, match="Complete the selected"):
@@ -1521,7 +1641,10 @@ def _continuation(tmp_path, c, *, reserved=None, amount=1):
     return path
 
 
-@pytest.mark.parametrize("event", ["disconnect", "read_timeout", "read_error", "refused", "gateway", "overload"])
+@pytest.mark.parametrize("event", [
+    "disconnect", "connect_error", "connect_timeout", "timeout", "read_timeout", "read_error",
+    "refused", "gateway", "overload",
+])
 def test_continue_other_rows_does_not_buy_an_interrupted_or_refused_request_twice(
     local, tmp_path, monkeypatch, event
 ):
@@ -1529,7 +1652,7 @@ def test_continue_other_rows_does_not_buy_an_interrupted_or_refused_request_twic
     from study.hosted_queue import DatasetApproval, run_to_completion
 
     monkeypatch.setenv("DECISIONLIFT_LUNA_API_KEY", "fixture-key")
-    if event in {"disconnect", "read_timeout", "read_error"}:
+    if event in {"disconnect", "connect_error", "connect_timeout", "read_timeout", "read_error"}:
         httpx = pytest.importorskip("httpx")
     dataset = local[0]["dataset_id"]
     api, sent = Provider(), []
@@ -1541,6 +1664,12 @@ def test_continue_other_rows_does_not_buy_an_interrupted_or_refused_request_twic
         sent.append(body)
         ans = {"name": QUESTION_ID, "type": "predicate", "probability": .81}
         if len(sent) == 2:
+            if event == "connect_error":
+                raise httpx.ConnectError("no connection")
+            if event == "connect_timeout":
+                raise httpx.ConnectTimeout("connection timed out")
+            if event == "timeout":
+                raise TimeoutError("no response")
             if event == "disconnect":
                 raise httpx.RemoteProtocolError("server disconnected")
             if event == "read_timeout":
@@ -1601,6 +1730,65 @@ def test_continue_other_rows_does_not_buy_an_interrupted_or_refused_request_twic
         with pytest.raises(ValueError, match="since review"):
             run(Campaign(*args, continuation=path, holds=UnavailableHolds(1, continue_unaffected=True)))
         assert len(sent) == count
+
+
+@pytest.mark.parametrize("local", [2], indirect=True)
+@pytest.mark.parametrize("isolate, conflict, stop", [
+    (True, .81, False), (False, .81, True), (True, 3.99, True),
+])
+def test_score_isolation_requires_approval_metering_and_a_bounded_conflict(local, monkeypatch, isolate, conflict, stop):
+    from study.hosted_continuation import UnavailableHolds, reservation_snapshot
+    from study.hosted_queue import DatasetApproval, run_to_completion
+
+    monkeypatch.setenv("TYPESAFE_API_KEY", "fixture-key")
+    api = Provider()
+
+    def request(method, url, headers, body):
+        api.calls.append(body)
+        wire = body if isinstance(body, dict) else json.loads(body)
+        keys = [str(x) for x in range(9)]
+        probabilities = [.49, .35, .13, .03, 0., 0., 0., 0., 0.]
+        ans = dict(type="score", score=conflict if len(api.calls) == 2 else .70, confidence=.61,
+                   legend=dict(zip(keys, wire["questions"][QUESTION_ID]["criteria"])),
+                   probabilities=dict(zip(keys, probabilities)))
+        reply = dict(model="jev-1.16.0", answers={QUESTION_ID: ans}, usage=dict(input_tokens=50, output_tokens=17))
+        return 200, {}, json.dumps(reply).encode()
+
+    api.request = request
+    name = local[0]["dataset_id"]
+    pin = dict(release="1.16.0", checked_on="2026-12-28")
+    with runner(local, provider="jev_116", pin=pin, workers=1, review_scope="dataset") as base:
+        with pytest.raises(ValueError, match="explicit continuation"):
+            UnavailableHolds(1, isolate_score_conflicts=True)
+        policy = UnavailableHolds(1, continue_unaffected=True, isolate_score_conflicts=isolate)
+        args = (base.review["plan"], base.model, base.limits, local)
+        c = Campaign(*args, holds=policy)
+        approval = c.preview(name)["approval"]
+        default = Campaign(*args, holds=UnavailableHolds(1, continue_unaffected=True))
+        assert (default.preview(name)["approval"] != approval) == isolate
+        scope = DatasetApproval(name, approval, approval)
+        if stop:
+            with pytest.raises(RuntimeError, match="invalid_response"):
+                run_to_completion(c, c, [scope], transport=lambda: api)
+            assert len(api.calls) == 2
+            return
+        out = run_to_completion(c, c, [scope], transport=lambda: api)
+        count = local[0]["unique_inputs"]
+        assert not out["complete"] and out["new"] == count - 1
+        assert out["totals"]["spent_usd"] == pytest.approx(.00005 * count)
+        assert not out["totals"]["unresolved"] and len(api.calls) == count
+        assert policy.missing(name) == policy.excluded(name) == 1
+        snap = policy.review(None)["reserved_datasets"][name]
+        assert list(snap["excluded_scores"].values()) == ["jev-1.16.0"]
+        store, usage = c.store(local[0]), c.report()["datasets"][name]
+        with pytest.raises(ValueError, match="metered refusals"):
+            reservation_snapshot(store, usage, c.limits)
+        assert reservation_snapshot(store, usage, c.limits, excluded_scores=snap["excluded_scores"]) == snap
+        with closing(sqlite3.connect(store)) as db:
+            db.execute("UPDATE extraction_jobs SET input_tokens=49 WHERE status='invalid_response'")
+            db.commit()
+        with pytest.raises(ValueError, match="metered refusals"):
+            reservation_snapshot(store, usage, c.limits, excluded_scores=snap["excluded_scores"])
 
 
 def test_new_metered_refusal_stays_invalid_when_other_rows_are_processed(local, monkeypatch):
@@ -1730,6 +1918,64 @@ def test_offline_views_require_exact_review_of_holds_on_other_tables(local, tmp_
         with pytest.raises(ValueError, match="changed since review"):
             reviewed.execute("materialize-dataset", **args)
         assert not (c.root / "transfer.json").exists()
+
+
+def test_only_a_reviewed_and_fully_paid_bad_score_can_be_excluded(local, tmp_path):
+    import hashlib
+
+    from study.hosted_continuation import (
+        UnavailableHolds,
+        check_reservations,
+        reservation_snapshot,
+    )
+
+    with runner(local, review_scope="dataset") as c:
+        with c.locked():
+            c._bind()
+        dataset = local[0]["dataset_id"]
+        store = c.store(local[0])
+        usage = dict(unresolved=0, held_usd=0.0)
+        model = c.model.reported_model
+        bad = dict(model=model, answers={"semantic": {"type": "score", "score": 1, "probabilities": {"0": 1}}},
+                   usage=dict(input_tokens=50, output_tokens=5))
+        raw = json.dumps(bad)
+        sha = hashlib.sha256(raw.encode()).hexdigest()
+
+        def snapshot(allowed):
+            return reservation_snapshot(store, usage, c.limits, excluded_scores=allowed)
+
+        with closing(sqlite3.connect(store)) as db:
+            db.execute(
+                "INSERT INTO extraction_jobs (request_key,request_json,status,attempts,spent_usd,error_type,"
+                "raw_response_json,input_tokens,policy_sha256) "
+                "VALUES ('bad','{}','invalid_response',1,0.00005,'ValueError',?,50,'policy')", (raw,),
+            )
+            db.commit()
+            for unreviewed in [None, {"other": model}, {sha: "wrong"}]:
+                with pytest.raises(ValueError, match="metered refusals"):
+                    snapshot(unreviewed)
+            with pytest.raises(ValueError, match="missing"):
+                snapshot({sha: model, "extra": model})
+            snap = snapshot({sha: model})
+            assert not snap["count"] and snap["excluded_scores"] == {sha: model}
+            path = _continuation(tmp_path, c, reserved={dataset: snap})
+            holds = UnavailableHolds(1, continue_unaffected=True)
+            served = Campaign(c.review["plan"], c.model, c.limits, local, continuation=path, holds=holds)
+            holds.bind(served)
+            prior = check_reservations(served, served.report(), dataset, served._continuation, resume=True)
+            assert prior.keys == {"bad"} and not prior.refused
+            assert holds.verify(store, dataset, usage, served.limits, prior) == 0
+            assert holds.missing(dataset) == holds.excluded(dataset) == 1
+            assert served.report()["datasets"][dataset]["completed"] == 0
+            for field, altered in (("input_tokens", 51), ("spent_usd", 0), ("attempts", 2),
+                                   ("raw_response_json", raw + " ")):
+                db.execute(f"UPDATE extraction_jobs SET {field}=?", (altered,))
+                db.commit()
+                with pytest.raises(ValueError, match="metered refusals"):
+                    snapshot({sha: model})
+                db.execute("UPDATE extraction_jobs SET input_tokens=50, spent_usd=.00005, attempts=1, "
+                           "raw_response_json=?", (raw,))
+                db.commit()
 
 
 def test_review_may_isolate_a_timeout_and_a_separate_paid_refusal(local):
@@ -2040,6 +2286,20 @@ def test_window_counts_gaps_before_a_later_paid_reply(local, monkeypatch):
         with pytest.raises(ValueError, match="without a prefix"):
             c.execute("extract", dataset_id=name, approval=signature, first_n=1, through=2, http=api)
         assert len(api.calls) == 4
+
+
+def test_handoff_inherits_a_server_backoff_in_either_direction(local):
+    from study.hosted_queue import _handoff
+
+    with runner(local, review_scope="dataset") as pilot:
+        fast = Campaign(pilot.review["plan"], pilot.model, pilot.limits, local)
+        pilot.gate.clock, fast.gate.clock = lambda: 10, lambda: 100
+        fast.gate.defer(60)
+        _handoff(fast, pilot)
+        assert pilot.gate.next_start == 70
+        pilot.gate.defer(90)
+        _handoff(pilot, fast)
+        assert fast.gate.next_start == 190
 
 
 def test_window_paces_the_first_request_after_a_separate_pilot(local, monkeypatch):

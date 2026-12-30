@@ -107,6 +107,7 @@ class SlurmExecutor:
         return [*flags, *command]
 
     def submit(self, command, *, resources=None, dependencies=None):
+        from decisionlift.core.registry import child_environment
         from decisionlift.core.utils import paths
 
         for key in ("output", "error"):
@@ -114,7 +115,7 @@ class SlurmExecutor:
                 (paths.REPO_ROOT / Path(value)).parent.mkdir(parents=True, exist_ok=True)
         result = subprocess.run(self.command(command, resources=resources, dependencies=dependencies),
                                 cwd=paths.REPO_ROOT, capture_output=True, text=True, check=False,
-                                env={k: v for k, v in os.environ.items()
+                                env={k: v for k, v in child_environment().items()
                                      if k not in {"SLURM_EXPORT_ENV", "SLURM_GET_USER_ENV"}})
         receipt = result.stdout.strip()
         if result.returncode != 0 or not re.fullmatch(r"\d+(;[A-Za-z0-9_-]+)?", receipt):

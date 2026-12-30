@@ -23,7 +23,7 @@ def test_frontier_respects_release_cost_and_hardware():
     render = site.PAGE.split("function costScores(", 1)[1].split("function frontier()", 1)[0]
     result = _javascript("""
 const D={cost_metric:'elapsed',cost:[{kind:'decision',hardware:'h100',component:'x',elapsed:2}]};
-const finite=Number.isFinite,baseOrder=['x'],val=()=>.4,hardware=['H100'];
+const finite=Number.isFinite,baseOrder=['x'],val=()=>.4,hardware=['H100'],frontierDevices=()=>hardware;
 let gpuTime=false;
 function costScores(""" + render + """
 const raw=costScores("utility"), denied=costScores("utility",true,8);
@@ -159,7 +159,7 @@ const document={documentElement:new Node(),getElementById:get,createElement:()=>
 const matchMedia=()=>({matches:false});
 function start(D){
 """ + init + """
-  return {drawProfile,scoreKeys,models,ranking};
+  return {drawProfile,scoreKeys,models,ranking,costScores,frontierDevices,tailMessage,ranked,fixedModels};
 }
 const base={suite:"test",snapshot:"abc",datasets:[{id:"b",name:"B"},{id:"a",name:"A"}],labels:{},
   leaderboard:[],behaviour:[],cost:[],models:[],paired_gains:[],headline:{},predictor_labels:{}};
@@ -193,6 +193,25 @@ console.log(JSON.stringify(reports));
     assert all("unranked" in line and " · rank " not in line and "No measurement" not in line for line in out)
     assert "25.0%" in out[0] and "review" in out[0]
     assert "1 of 2" in out[1] and "gate" in out[2]
+
+
+def test_frontier_hardware_and_tail_warning_follow_the_plotted_cohort():
+    out = _run_page_startup("""
+const cost_metric="gpu_seconds_per_1000_requests";
+const cost=["B200","H100"].map((hardware,i)=>({kind:"decision",component:["a","b"][i],hardware,[cost_metric]:i+1}));
+const models=["a","b"].map(component=>({component,kind:"decision",revision:"v1"}));
+const leaderboard=[{component:"a",utility:.1},{component:"b",utility:null}];
+const page=start({...base,models,cost_metric,cost,leaderboard,labels:{a:"Shown",b:"Outside"},
+  datasets:[{id:"r",name:"R",task:"regression"}],answer_reporting:{reference:{a:"v1"}}});
+const values=["a","b"].map((component,i)=>({component,dataset:"r",predictor:"p",score:-1-i,raw_gain:-1-i}));
+const notes=[page.ranked,page.fixedModels].map(list=>{
+  const box=new Node(); page.tailMessage(box,values,list);
+  return box.children.map(t=>t.textContent).join(" ");
+});
+console.log(JSON.stringify([page.frontierDevices("utility"),page.costScores("utility").map(r=>r.id),notes]));
+""")
+    assert out[:2] == [["B200"], ["a"]]
+    assert all("Shown" in note and "Outside" not in note for note in out[2])
 
 
 def test_cross_hardware_time_is_not_a_leaderboard_axis():

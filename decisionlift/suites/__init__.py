@@ -8,6 +8,7 @@ unregistered dataset or evaluation fails before anything runs.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
@@ -115,4 +116,13 @@ def load(name: str = DEFAULT) -> Suite:
         raise ValueError(f"Suite {name} declares unregistered strong-predictor candidates: {unknown}")
     if suite.headline and suite.headline.get("evaluation") not in suite.evaluations:
         raise ValueError(f"Suite {name} takes its headline from an evaluation it does not include")
+    if expected := suite.cost.get("allocation_review_sha256"):
+        # Like gate attestations, corrections to a sealed record belong to the suite owner.
+        path = SUITES_DIR / (name + ".allocations.json")
+        if not path.is_file():
+            raise ValueError(f"{name} requires its installed allocation review")
+        data = path.read_bytes().replace(b"\r\n", b"\n")
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError(f"{name} allocation review differs from the suite")
+        suite.cost["allocation_review"] = json.loads(data)
     return suite

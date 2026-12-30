@@ -184,6 +184,25 @@ def validate_cache(source: Path) -> str:
     return dataset_id
 
 
+def _prepare_ledger_index(db):
+    # A disk-backed temporary index bounds Python memory and leaves
+    # the persistent cache schema unchanged. Never delete old history.
+    db.execute("PRAGMA temp_store=FILE")
+    db.execute("PRAGMA temp.cache_size=-2048")
+    db.execute(
+        "CREATE TEMP TABLE mirror_ledger_seen ("
+        "table_name TEXT, record_key TEXT, record_hash TEXT, "
+        "PRIMARY KEY(table_name,record_key,record_hash)) WITHOUT ROWID"
+    )
+    for table, key, encoded in db.execute(
+        "SELECT table_name,record_key,record_json FROM imported_extraction_records"
+    ):
+        db.execute(
+            "INSERT OR IGNORE INTO temp.mirror_ledger_seen VALUES (?,?,?)",
+            (table, key, digest(json.loads(encoded))),
+        )
+
+
 def merge_cache(
     source: Path,
     destination: Path,
@@ -265,25 +284,10 @@ def merge_cache(
             db.execute("BEGIN IMMEDIATE")
             db.execute(ARTIFACT_SQL)
             db.execute(LEDGER_SQL)
-            if deduplicate_ledger:
-                # A disk-backed temporary index bounds Python memory and leaves
-                # the persistent cache schema unchanged. Never delete old history.
-                db.execute("PRAGMA temp_store=FILE")
-                db.execute("PRAGMA temp.cache_size=-2048")
-                db.execute(
-                    "CREATE TEMP TABLE mirror_ledger_seen ("
-                    "table_name TEXT, record_key TEXT, record_hash TEXT, "
-                    "PRIMARY KEY(table_name,record_key,record_hash)) WITHOUT ROWID"
-                )
-                for table, key, encoded in db.execute(
-                    "SELECT table_name,record_key,record_json FROM imported_extraction_records"
-                ):
-                    db.execute(
-                        "INSERT OR IGNORE INTO temp.mirror_ledger_seen VALUES (?,?,?)",
-                        (table, key, digest(json.loads(encoded))),
-                    )
+            ledger_index_ready = False
 
             def append_ledger(row):
+                nonlocal ledger_index_ready
                 prior = db.execute(
                     "SELECT record_json FROM imported_extraction_records "
                     "WHERE snapshot_sha256=? AND table_name=? AND record_key=?",
@@ -294,6 +298,11 @@ def merge_cache(
                     if json.loads(prior[0]) != record:
                         raise ValueError("Conflicting imported extraction record; no rows merged")
                     return 0
+                # Append-only publications usually contain no charges. Build the
+                # index only for a new ledger row that actually needs it.
+                if deduplicate_ledger and not ledger_index_ready:
+                    _prepare_ledger_index(db)
+                    ledger_index_ready = True
                 if (
                     deduplicate_ledger
                     and not db.execute(

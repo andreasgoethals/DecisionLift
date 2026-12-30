@@ -55,6 +55,7 @@ from decisionlift.core.utils.config import identity_view, load_yaml
 from decisionlift.core.utils.serialization import digest, file_sha256
 from decisionlift.evaluations.common import study_export
 from decisionlift.evaluations.common.decision_comparison import earth_movers
+from decisionlift.features.questions.provider import expected_reply_model
 
 SCHEMA = "decisionlift.a2.robustness.v5"
 #: Ordered regression levels (lowest first) that the decision answers distribute over.
@@ -495,13 +496,15 @@ def collect(root: Path, cfg: dict, *, roster=None, load_targets=None, question_p
             raise ValueError("Selected A2 campaigns use different questions, samples or study configurations")
         base = {"dataset": dataset, "provider": provider}
         trials = stored_results(store)
+        reply_model = (expected_reply_model(provider, pin["model"]) if pin.get("delivery") == "hosted"
+                       else pin["model"])
         reported = set()
         for variants in trials.values():
             for trial in variants.values():
                 if trial.get("status") != "measured":
                     continue
                 model, version = trial.get("reported_model"), trial.get("reported_version")
-                if ((model is not None and model != pin["model"]) or (version is not None and version != pin["version"])
+                if ((model is not None and model != reply_model) or (version is not None and version != pin["version"])
                         or (release_status in {"recorded_settings", "reviewed_replay_parity", "verified_within_run"} and
                             (not model or (pin.get("delivery") == "self_hosted" and not version)))):
                     raise ValueError(f"{dataset}/{provider}: stored reply differs from its requested decision release")

@@ -149,6 +149,20 @@ def geometry_config(cohort=None):
     return {**cfg, "encoders": frozen_encoders(cfg["encoders"], cohort)}
 
 
+def _geometry_artifact(selected, provider, protocol):
+    """Use exactly the identities that the pilot and full run agree on."""
+    from decisionlift.evaluations.common.features import match_artifact_pins, match_feature_selector
+
+    selector, pins = protocol["providers"][provider]
+    if selector is None:
+        registered, = (r for r in protocol["decision_model_versions"] if r["provider"] == provider)
+        selector = {k: registered[k] for k in ("model", "version")}
+    selected = match_feature_selector(match_artifact_pins(selected, pins), selector)
+    if len(selected) != 1:
+        raise ValueError(f"Expected one reviewed {provider} artifact matching the A3 protocol")
+    return selected.iloc[0]
+
+
 def run(dataset_id, *, pilot=False, cohort=None):
     from decisionlift.evaluations.common.cohorts import cohort_key, cohort_record
 
@@ -158,10 +172,6 @@ def run(dataset_id, *, pilot=False, cohort=None):
     folder = cohort_key(cohort, main=main)
     entry = next(e for e in selected_entries(load_catalog(), main) if e["id"] == dataset_id)
     dataset = load_dataset(entry, allow_download=False)
-    from decisionlift.evaluations.common.qualification import (
-        decision_artifact_pins,
-        decision_selector,
-    )
     protocol = geometry_protocol(dataset_id, dataset.source["data_identity"], cfg, main, members)
     pilot_path = paths.results_dir("geometry_pilots", phase="A0") / folder / (dataset_id + ".json")
     if not pilot:
@@ -222,8 +232,6 @@ def run(dataset_id, *, pilot=False, cohort=None):
         for s in samples if len(s["rows"]) >= 2 for a, b in combinations(cfg["encoders"], 2)
     ]
     rows, missing, signatures = [], [], {}
-    from decisionlift.evaluations.common.features import match_artifact_pins
-
     for provider in members:
         selected = inventory[
             inventory.provider.eq(provider) & inventory.representation.eq("per_column")
@@ -231,13 +239,7 @@ def run(dataset_id, *, pilot=False, cohort=None):
         if selected.empty:
             missing.append(provider)
             continue
-        selected = match_artifact_pins(selected, decision_artifact_pins(main, dataset_id, provider))
-        pinned = decision_selector(main, provider, dataset_id)
-        for key, value in pinned.items():
-            selected = selected.loc[selected[key] == value]
-        if len(selected) != 1:
-            raise ValueError(f"Expected one reviewed {provider} artifact matching the RQ2 selector")
-        item = selected.iloc[0]
+        item = _geometry_artifact(selected, provider, protocol)
         path = Path(item.feature_store)
         block = load_block(path, artifact_id=item.artifact_id)
         if (

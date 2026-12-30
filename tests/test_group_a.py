@@ -321,6 +321,70 @@ def test_standalone_analysis_moved_from_b1_to_a1():
 
 # ---------------------------------------------------------------- A1: model profile
 
+def test_resumed_feature_groups_keep_observed_hours_without_understating_the_rate():
+    audit = {"dataset_ids": ["one"], "self_hosted": [{"provider": "p", "unique_inputs": 1000}]}
+    retry = dict(stage="decision_feature_creation", decision_model="p", state="COMPLETED", gpu_hours=1.,
+                 plan_sha256="b" * 64, group=0, dataset_id=None, dataset_ids=["one"], end="2026-03-02")
+    previous = dict(retry, state="TIMEOUT", gpu_hours=10., start="2026-03-01")
+
+    def read(*jobs):
+        return compute_per_thousand({"jobs": jobs}, audit, ["p"]).iloc[0]
+
+    for attempts in ((previous, retry), (dict(retry, reused_requests=15),)):
+        profile = read(*attempts)
+        assert profile.successful_gpu_hours == 1 and profile.successful_datasets == 1
+        assert profile.compute_status.startswith("resumed feature work")
+        assert pd.isna(profile.gpu_hours_per_1000_requests)
+    assert read(previous, dict(retry, reused_requests=0)).gpu_hours_per_1000_requests == 1.
+    for change in (dict(group=1), dict(plan_sha256="f" * 64), dict(decision_model="q"),
+                   dict(start="2026-03-03"), dict(gpu_hours=0)):
+        assert read(dict(previous, **change), retry).compute_status == "measured"
+    outside = dict(retry, dataset_ids=["other"], reused_requests=1)
+    assert read(outside, retry).compute_status == "measured"
+
+
+def test_whole_panel_cost_excludes_overlap_resumes_and_mixed_hardware():
+    from decisionlift.evaluations.A.score_exports import _panel_cost
+
+    audit = {"dataset_ids": ["a", "b"], "self_hosted": [{"provider": "p", "unique_inputs": 1000}]}
+    job = dict(stage="decision_feature_creation", decision_model="p", gpu_hours=1., hardware="b200",
+               state="COMPLETED", dataset_id="a", end="2026-03-02")
+    other = dict(job, dataset_id="b")
+    prior = dict(job, state="FAILED", start="2026-03-01")
+
+    def read(*jobs):
+        return compute_per_thousand({"jobs": jobs}, audit, ["p"]).iloc[0].to_dict()
+
+    for jobs in ((job, other, job), (dict(job, dataset_id=None), other),
+                 (job, other, prior), (job, other, dict(prior, dataset_id=None)),
+                 (job, dict(other, hardware="h100"))):
+        row = read(*jobs)
+        assert row["successful_gpu_hours"] == len([j for j in jobs if j["state"] == "COMPLETED"])
+        assert pd.isna(row["gpu_hours_per_1000_requests"])
+        assert _panel_cost(row) == dict(gpu_seconds=None, hardware=None, requests=1000, tokens=None)
+    assert _panel_cost(read())["hardware"] is None
+    for extra in (dict(prior, dataset_id="c"), dict(prior, start="2026-03-03")):
+        row = read(job, other, extra)
+        assert _panel_cost(row) == dict(gpu_seconds=7200., hardware="b200", requests=1000, tokens=None)
+    assert read(dict(job, reused_requests=0), other, prior)["compute_status"] == "measured"
+
+
+def test_historical_feature_hardware_is_bound_to_the_export_and_its_origin():
+    from decisionlift.evaluations.A.score_exports import _panel_cost, _source_evidence
+
+    receipt = {"sha256": "dc3d372c1f809bb45d56b9795a5bc788b58581f5bc30535f897e193ddcce893b",
+               "origin": "mindwell:11924008"}
+    hardware = _source_evidence("A1", receipt)["feature_hardware"]
+    row = dict(successful_gpu_hours=1, gpu_hours_per_1000_requests=1, distinct_requests=1000)
+    assert _panel_cost(row)["hardware"] is None
+    assert _panel_cost(row, historical_hardware=hardware)["hardware"] == "b200"
+    assert _panel_cost(dict(row, hardware="h100"), historical_hardware=hardware)["hardware"] == "h100"
+    assert _panel_cost(dict(row, gpu_hours_per_1000_requests=None), historical_hardware=hardware)["hardware"] is None
+    assert not _source_evidence("A1", dict(receipt, sha256="e" * 64))
+    with pytest.raises(ValueError, match="different export"):
+        _source_evidence("A1", dict(receipt, origin="another-job"))
+
+
 def test_compute_per_thousand_is_compute_only_and_never_invented():
     legacy = {"summary": [
         {"stage": "decision_feature_creation", "decision_model": "kev", "successful_jobs": 2, "successful_gpu_hours": 10.0},

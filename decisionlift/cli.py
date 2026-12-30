@@ -1,27 +1,10 @@
-"""`python -m decisionlift {list,run,cell,score,collect,verify,report,export}`.
+"""DecisionLift evaluates decision models as sources of features for tabular prediction.
 
-    list [KIND] [--json]                registered datasets, models, evaluations and suites
-    init-model NAME --access ROUTE     create an open_weight or api plug-in starter
-    check-model NAME                   validate a decision adapter without inference
-    run EVALUATION [--plan] [-- ARGS]   print the registry plan, or run the evaluation's entry
-                                        point (arguments after `--` pass to it unchanged)
-    run --component X [--suite S] [--evaluation E] [--submit] [--artifacts DIR]
-                                        plan the missing score records (cells) of one component
-                                        and print them with the active platform's submission;
-                                        `--submit` hands them to the platform executor
-    cell --suite S --evaluation E --component X --dataset D [--artifacts DIR]
-                                        compute one cell with the evaluation's local cell runner
-    score --suite S --evaluation E [--artifacts DIR]
-                                        score records from out-of-fold prediction artifacts
-    collect [--suite S]                 rebuild the summary tables from the score records
-    verify [ROOT] [--suite S] [--component X] [--artifacts DIR] [--reexecute]
-                                        schema, version and checksum checks; recompute every
-                                        score from its stored predictions; non-zero on mismatch
-    report [--suite S] [--site DIR]     standard figures and tables from the summaries only;
-                                        `--site` writes the static results page
-    report --notebooks [-- ARGS]        execute the notebooks (`decisionlift.reporting.run_notebooks`)
-    export responses --dataset D --out DIR [--component X] [--limit N] [--store PATH]
-                                        Parquet export of a response store (read-only)
+Use `decisionlift COMMAND --help` for current options. Start with `list` and
+`check-model`. To inspect new cells use `run --component NAME --plan`. To rebuild
+a reviewed release use `verify --records-only`, `collect` and `report`.
+`export responses --suite SUITE` produces indexed model archives. Use
+`export responses --dataset DATASET` for individual blocks.
 
 `--include DIR` (repeatable, before the subcommand) loads external plug-ins from a directory,
 like `DECISIONLIFT_PLUGINS`; installed `decisionlift.plugins` entry points load automatically.
@@ -337,8 +320,9 @@ def _run_cells(args) -> int:
     cells = plan_cells(suite_name, args.component, root, args.evaluation, cohort=cohort, unavailable=unavailable)
     missing = [c for c in cells if not c["present"]]
     planned = []
+    includes = registry.include_paths()
     for cell in missing:
-        command = cell_command(cell, suite_name, root, args.include, getattr(args, "artifacts", None))
+        command = cell_command(cell, suite_name, root, includes, getattr(args, "artifacts", None))
         executor, argv, resources = submission(command, cell, suite_name)
         shown = executor.command(argv, resources=resources) if resources is not None else argv
         planned.append({**cell, "platform": executor.name, "submission": shown})
@@ -376,7 +360,7 @@ def _run_cells(args) -> int:
                 continue
             _write_scores(records, evaluation, suite, owners, dataset, root)
             continue
-        command = cell_command(cell, suite_name, root, args.include, getattr(args, "artifacts", None))
+        command = cell_command(cell, suite_name, root, includes, getattr(args, "artifacts", None))
         executor, argv, resources = submission(command, cell, suite_name)
         receipt = executor.submit(argv, resources=resources)
         print(f"submitted {name}/{args.component}/{dataset}: {receipt}")

@@ -82,6 +82,27 @@ def test_geometry_export_requires_every_declared_dataset_field_and_comparison():
         check_export_coverage({**tables, "comparisons": repeated}, fields, cfg, ["p"])
 
 
+def test_geometry_uses_the_registered_model_when_a_plugin_omits_a_selector():
+    from decisionlift.evaluations.A.geometry_study import _geometry_artifact
+
+    version = dict(provider="plugin", model="m", version="new")
+    protocol = {"decision_model_versions": [version], "providers": {"plugin": [None, None]}}
+    current = dict(version, representation="per_column", field=None, artifact_id="current")
+    old = dict(current, version="old", artifact_id="prior")
+    other = dict(current, model="other", artifact_id="other")
+    inventory = pd.DataFrame([old, other, current])
+    assert _geometry_artifact(inventory, "plugin", protocol).artifact_id == "current"
+    for subset in (inventory.iloc[:2], pd.DataFrame([current, current])):
+        with pytest.raises(ValueError, match="A3 protocol"):
+            _geometry_artifact(subset, "plugin", protocol)
+    protocol["providers"]["plugin"] = [dict(version, field=None), {"per_column": "current"}]
+    assert _geometry_artifact(inventory, "plugin", protocol).artifact_id == "current"
+    with pytest.raises(ValueError, match="A3 protocol"):
+        _geometry_artifact(inventory.fillna("other"), "plugin", protocol)
+    with pytest.raises(ValueError, match="A3 protocol"):
+        _geometry_artifact(inventory.assign(artifact_id="wrong"), "plugin", protocol)
+
+
 def test_only_the_verified_source_checksum_can_reuse_a_v1_geometry_protocol():
     from decisionlift.evaluations.A.geometry_study import matches_geometry_protocol
 

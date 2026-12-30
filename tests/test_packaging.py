@@ -61,6 +61,7 @@ def test_the_built_wheel_contains_no_study_configuration(built_package):
     assert "decisionlift/results/score.schema.json" in files
     assert "decisionlift/suites/weights.json" in files
     assert "decisionlift/suites/reference.json" in files
+    assert "decisionlift/suites/decisionlift-v1.allocations.json" in files
     assert not [f for f in files if "/vsc/" in f or f.endswith(".slurm")]
     assert "decisionlift/evaluations/B/group_b_views.py" not in files
     assert not [f for f in files if f.startswith("decisionlift/study") or "/study/" in f]
@@ -97,7 +98,12 @@ def test_the_installed_framework_lists_and_verifies_without_the_study(built_pack
     found = json.loads(listed.stdout)
     assert {"decisionlift-v1"} <= {row["name"] for row in found["suites"]}
     assert not [row for rows in found.values() for row in rows if "needs_study_configuration" in row]
-    verified = run("verify", "--suite", "decisionlift-v1", "--records-only", str(ROOT / "results"))
+    checks = ["verify", "--suite", "decisionlift-v1", "--records-only", str(ROOT / "results")]
+    # The wheel alone must verify the built-in reference. An extended release also
+    # requires the corresponding reviewed adapters, outside the installed package.
+    baseline = run(*checks, "--component", "strands")
+    assert baseline.returncode == 0, baseline.stdout[-2000:] + baseline.stderr[-2000:]
+    verified = run("--include", str(ROOT / "extensions" / "decision_models"), *checks)
     assert verified.returncode == 0, verified.stdout[-2000:] + verified.stderr[-2000:]
     assert " 0 verification failures" in verified.stdout
 
@@ -185,7 +191,7 @@ def test_an_external_predictor_needs_no_study_catalogue(monkeypatch):
 
     plugin = PredictorPlugin(name="external_predictor", family="main", categories="strings",
                              cpu_only=True, order=999, builder=_external_builder,
-                             runtime_settings={"threads": 2, "packages": {"numpy": "1"}})
+                             runtime_settings={"device": "cpu", "threads": 2, "packages": {"numpy": "1"}})
     monkeypatch.setattr(structure, "INSTALLED", True)
     monkeypatch.setattr(structure, "REGISTRY", Path("absent") / "structure.yaml")
     builtin = predictors.registry.predictor

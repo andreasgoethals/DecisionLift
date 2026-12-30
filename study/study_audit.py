@@ -213,18 +213,22 @@ from decisionlift.evaluations.A.comparison_report import read_compute_ledger  # 
 
 def extraction_workload(timings: pd.DataFrame, *, token_audit=None, ledger=None,
                         models=None, encoders=("e5_small_v2", "e5_large_v2", "qwen3_embedding_0_6b"),
-                        distinct_texts=None) -> pd.DataFrame:
+                        distinct_texts=None, reviewed=None) -> pd.DataFrame:
     """Per decision model and encoder: distinct requests and GPU-hours per 1,000 requests.
 
     ``inference`` rates come from the timing manifests (inference only); ``ledger`` rates
-    from successful Slurm jobs on the full audited dataset selection (all job time).
+    use reviewed extraction allocations where supplied. Without a review, only a
+    complete single-pass workload can use the successful-job ledger.
     """
     from decisionlift.evaluations.A.model_properties import compute_per_thousand
 
     models = list(models if models is not None else _roster()[1])
     audit = {r["provider"]: r["unique_inputs"] for r in (token_audit or {}).get("self_hosted", [])}
-    ledger_rates = (compute_per_thousand(ledger, token_audit, models).set_index("provider")
-                    if models else pd.DataFrame())
+    if reviewed is not None:
+        ledger_rates = reviewed.set_index("provider", verify_integrity=True)
+    else:
+        ledger_rates = (compute_per_thousand(ledger, token_audit, models).set_index("provider")
+                        if models else pd.DataFrame())
     rows = []
     for model in [*models, *encoders]:
         part = timings[timings.model_id.eq(model) & timings.gpu_seconds.notna()]
@@ -243,6 +247,8 @@ def extraction_workload(timings: pd.DataFrame, *, token_audit=None, ledger=None,
             row["failed_batches"] = attempts.failed_batches.sum(min_count=1)
         if model in ledger_rates.index:
             rate = ledger_rates.loc[model]
+            if reviewed is not None and distinct is not None and distinct != rate.distinct_requests:
+                raise ValueError(f"{model}: the allocation review and request audit cover different workloads")
             row.update(ledger_gpu_hours_per_1000=rate.gpu_hours_per_1000_requests,
                        ledger_status=rate.compute_status)
         rows.append(row)
@@ -251,6 +257,7 @@ def extraction_workload(timings: pd.DataFrame, *, token_audit=None, ledger=None,
                    "inference_gpu_hours_per_1000", "ledger_gpu_hours_per_1000"):
         frame[column] = pd.to_numeric(frame[column], errors="coerce")
     frame.attrs.update(timings.attrs)
+    frame.attrs["allocation_review"] = reviewed is not None
     return frame
 
 
@@ -330,8 +337,11 @@ def ledger_tables(ledger: dict | None):
     jobs = pd.DataFrame(ledger.get("jobs", []))
     if jobs.empty:
         return jobs, pd.DataFrame()
-    # Re-derive the stage so jobs from before a STAGES addition are classified the same way.
-    jobs["stage"] = jobs.job_name.map(stage_of)
+    # Upgrade legacy names, keeping the launcher's evidence for abbreviated job names.
+    stage = jobs.job_name.map(stage_of)
+    if "stage" in jobs:
+        stage = stage.fillna(jobs.stage)
+    jobs["stage"] = stage.fillna("other")
     jobs["study"] = jobs.stage.map(STAGE_STUDY).fillna("Other")
     jobs["successful"] = jobs.state.eq("COMPLETED")
     by_study = jobs.assign(

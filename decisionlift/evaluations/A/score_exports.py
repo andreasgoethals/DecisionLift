@@ -103,14 +103,20 @@ def _sort(frame: pd.DataFrame) -> pd.DataFrame:
     return frame.sort_index() if not isinstance(frame.index, pd.RangeIndex) else frame
 
 
-def export_provenance(evaluation: str, receipt: dict, versions: dict) -> Provenance:
-    """Provenance of records converted from one verified export (never an unknown commit)."""
+def _source_evidence(evaluation: str, receipt: dict) -> dict:
+    """Only attach audited facts to the original archive and its producing job."""
     from decisionlift.core.utils.config import load_yaml
 
-    run = receipt.get("run") or {}
     evidence = load_yaml("historical_sources")["exports"].get(receipt["sha256"], {})
     if evidence and (evidence["evaluation"], evidence["origin"]) != (evaluation, receipt.get("origin")):
         raise ValueError("Historical source evidence belongs to a different export job")
+    return evidence
+
+
+def export_provenance(evaluation: str, receipt: dict, versions: dict) -> Provenance:
+    """Provenance of records converted from one verified export (never an unknown commit)."""
+    run = receipt.get("run") or {}
+    evidence = _source_evidence(evaluation, receipt)
     known_commit = evidence.get("export_commit") or evidence.get("dataset_compute_commit")
     if known_commit and run.get("commit") not in (None, known_commit):
         raise ValueError("Recorded Git revision differs from the native export evidence")
@@ -199,6 +205,18 @@ def _stored(records, arm, feature_set=None, prefix=False):
         value=lambda t: pd.to_numeric(t.value))
 
 
+def _panel_cost(row, *, historical_hardware=None):
+    """Keep observed hours in the arm, but only pair verified whole-panel times with requests."""
+    hours = _num(row.get("successful_gpu_hours"))
+    rate = _num(row.get("gpu_hours_per_1000_requests"))
+    count = _num(row.get("distinct_requests"))
+    hardware = row.get("hardware", historical_hardware)
+    measured = hours is not None and rate is not None and count is not None and count > 0
+    return {"gpu_seconds": hours * 3600.0 if measured else None,
+            "requests": None if count is None else int(count), "tokens": None,
+            "hardware": hardware if measured and isinstance(hardware, str) else None}
+
+
 def convert_a1(suite, checks: list) -> list[ScoreRecord]:
     from decisionlift.evaluations.A import comparison_report as report
     from decisionlift.evaluations.A import group_a
@@ -234,9 +252,9 @@ def convert_a1(suite, checks: list) -> list[ScoreRecord]:
     if scored.duplicated(["provider", "dataset_id", "metric"]).any():
         raise ValueError("A1 quality has several values for one model, dataset and metric")
     _metric_configs(builder, scored, "quality", "joint")
+    historical_hardware = _source_evidence("A1", receipt).get("feature_hardware")
     cost = {}
     for row in profile.to_dict("records"):
-        hours = _num(row.get("successful_gpu_hours"))
         per_1000 = _num(row.get("gpu_hours_per_1000_requests"))
         metrics = {k: _num(row.get(k)) for k in ("successful_gpu_hours", "distinct_requests", "gpu_hours_per_1000_requests",
                                                   "parameters_billion", "successful_datasets", "audited_datasets")}
@@ -244,12 +262,7 @@ def convert_a1(suite, checks: list) -> list[ScoreRecord]:
         builder.add("decision", row["provider"], store.ALL_DATASETS,
                     Configuration(arm="compute", predictor=None, feature_set=None, status="ok", metrics=metrics,
                                   per_fold=[], ci={}))
-        cost[row["provider"]] = {"gpu_seconds": None if hours is None else hours * 3600.0,
-                                 "requests": None if _num(row.get("distinct_requests")) is None
-                                 else int(row["distinct_requests"]),
-                                 # The archived A1 cost table measured the Mindwell B200 campaign.
-                                 # Later exports can record hardware in the measurement itself.
-                                 "tokens": None, "hardware": row.get("hardware", "b200")}
+        cost[row["provider"]] = _panel_cost(row, historical_hardware=historical_hardware)
     records = builder.records(cost)
 
     # -- recompute every A1 headline number from the stored summaries ---------------------

@@ -173,6 +173,17 @@ def test_three_task_metric_sets_are_retained_in_prediction_store(isolated_output
     pd.testing.assert_frame_equal(read_predictions(ref), table)
 
 
+def test_repeated_replay_dispatches_report_disjoint_timing_slices(isolated_output):
+    journal = TimingJournal("metered", run_id="a" * 32, resume=True)
+    for i, size in enumerate([3, 5]):
+        journal.record("api_request", seconds=0.25, items=size, item_keys=[str(n) for n in range(size)])
+        report = journal.write_summary()
+        assert report["after_measurement_id"] == i
+        assert report["stages"][0]["items"] == size
+    assert journal.write_summary()["stages"] == []
+    assert journal.summary()["stages"][0]["items"] == 8
+
+
 def test_resumed_journal_rejects_mixed_identity_and_missing_or_older_evidence(isolated_output):
     with pytest.raises(ValueError, match="fixed run ID"):
         TimingJournal("metered", resume=True)

@@ -574,6 +574,11 @@ def _verified_pairs(store, sample, settings, kind, contexts, controls=None, *, j
             rows.setdefault(n, {})[variant] = json.loads(raw)
     if rows.keys() != sample.keys():
         raise ValueError("Meaning-swap store differs from the registered sample")
+    reply_model = settings["model"]
+    if proof:
+        from decisionlift.features.questions.provider import expected_reply_model
+
+        reply_model = expected_reply_model(settings["provider"], reply_model)
     effects = []
     for n, pair in rows.items():
         if set(pair) != {"original", STUDY}:
@@ -584,7 +589,7 @@ def _verified_pairs(store, sample, settings, kind, contexts, controls=None, *, j
             if proof and (result["native"] != wire[n][variant] or result.get("batch_context_sha256") is not None
                           or "archive_max_abs_difference" in result or type(result.get("input_tokens")) is not int):
                 raise ValueError("Hosted pair differs from the frozen outbound request or token receipt")
-            if (result["status"] != "measured" or result["reported_model"] != settings["model"]
+            if (result["status"] != "measured" or result["reported_model"] != reply_model
                     or (result["reported_version"] != settings["version"]
                         and not (proof and result["reported_version"] is None)) or result["input_tokens"] < 1
                     or result.get("batch_context_sha256") != contexts.get(n)
@@ -651,11 +656,12 @@ def _measure_pair(db, n, payloads, native, client, batch, context, archive, reco
                 response = client.evaluate_trial(request, variant)
             else:
                 response = batch.evaluate(client, request, None) if batch else client.evaluate(request)
+            request, receipt = robustness.trial_evidence(client, request, variant, response)
             probs = robustness.readout(request, response, "original")
             result = dict(status="measured", native=native[variant], probabilities=probs,
                           payload_sha256=digest(payload), response_sha256=digest(response),
-                          reported_model=response["model"], reported_version=response.get("version"),
-                          input_tokens=response["usage"]["input_tokens"], execution=execution,
+                          reported_model=receipt["model"], reported_version=receipt.get("version"),
+                          input_tokens=receipt["usage"]["input_tokens"], execution=execution,
                           batch_context_sha256=context)
             if variant == "original":
                 deviation = archive.compare(record, result) if archive is not None else None
@@ -701,7 +707,7 @@ def run(dataset, provider, *, pilot, client=None, cohort="open_weight"):
     kind = first["payload"]["question"]["kind"]
     client = client or SelfHostedClient(provider, allow_model_runs=True)
     native_signature = (
-        client.input_signature if hosted else lambda payload: robustness.model_input(client.counter, payload)
+        client.input_signature if hosted else lambda payload: robustness.model_input(client.counter, payload, provider=provider)
     )
     design = dict(
         study=STUDY,

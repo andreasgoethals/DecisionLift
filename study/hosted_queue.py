@@ -75,6 +75,18 @@ def _pilot_receipt(pilot, key):
     return digest(body)
 
 
+def _handoff(source, target):
+    """Carry outstanding Retry-After delays between separately paced clients sharing one quota."""
+    if source.gate is target.gate:
+        return
+    gate = source.gate
+    with gate.lock:
+        if not gate.next_start:
+            return
+        delay = max(gate.interval, gate.next_start - gate.clock())
+    target.gate.defer(delay)
+
+
 def _run(pilot, extraction, approvals, max_new, transport):
     steps, targets = _checked_steps(pilot, extraction, approvals, allow_holds=max_new is None)
     # A finite upper bound derived solely from verified dataset sizes. Completed
@@ -102,13 +114,11 @@ def _run(pilot, extraction, approvals, max_new, transport):
                 proof = _pilot_receipt(pilot, key)
             else:
                 # The two campaign objects have distinct clocks but share one quota.
-                if pilot is not extraction and extraction.gate.next_start:
-                    pilot.gate.defer(extraction.gate.interval)
+                _handoff(extraction, pilot)
                 with closing(transport()) as http:
                     receipt = pilot.execute("pilot", dataset_id=key, approval=step.pilot, http=http)
                 proof = receipt["pilot_receipt"]
-                if pilot is not extraction:
-                    extraction.gate.defer(pilot.gate.interval)
+                _handoff(pilot, extraction)
             target = min(before + remaining, targets[key])
             if target > max(before, 1):
                 with closing(transport()) as http:
@@ -174,8 +184,7 @@ def run_replays(pilot, extraction, approvals, *, cohort, acceptance, transport):
         def run(action, datasets, **kwargs):
             client = pilot if action.endswith("-pilot") else extraction
             other = extraction if client is pilot else pilot
-            if other is not client and other.gate.next_start:
-                client.gate.defer(other.gate.interval)
+            _handoff(other, client)
             with closing(transport()) as http:
                 for key in datasets:
                     step = by_dataset[key]

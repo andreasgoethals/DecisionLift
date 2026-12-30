@@ -138,6 +138,30 @@ def test_b2_b3_and_b4_figures_render(exports):
     np.testing.assert_allclose(shade[:, 2:], contrasts.to_numpy())
 
 
+def test_native_scores_never_compare_different_tabular_rosters(exports):
+    head = views.fold_long(exports["B4"]["folds"])
+    row = head[head.representation.str.startswith("decision/both/")].iloc[0]
+    scores = views.native_scores(head.drop(index=row.name), roster=ROSTER)
+    shown = scores[scores.dataset_id.eq(row.dataset_id)]
+    assert len(shown) and shown.representation.str.startswith("native/").all()
+    assert {"baseline", "decision/both/median"} <= set(scores.representation)
+
+
+def test_heatmap_separates_missing_fits_and_perfect_baselines():
+    arm = "decision/both/median"
+    first, second = list(views.text_column_counts())[:2]
+    frame = pd.DataFrame([dict(dataset_id=d, task_type="binary_classification", model_id=m,
+                               representation=arm, headroom_share=.1, raw_gain=.02, baseline=.8)
+                          for d in (first, second) for m in paper.MAIN_PREDICTORS])
+    frame.loc[0, ["baseline", "headroom_share"]] = (1., np.nan)
+    matrix = views.dataset_arm_matrix(frame.iloc[:-1], [arm])
+    clean = matrix.set_index("dataset_id")
+    assert clean.loc[first, "value"] == .1 and clean.loc[first, "at_ceiling"] == 1
+    assert np.isnan(clean.loc[second, "value"]) and clean.loc[second, "missing"] == 1
+    (fig, _, _), = _check(synthesis.dataset_arm_heatmap(matrix, [arm], name="x", what="Test"))
+    assert {t.get_text() for t in fig.axes[0].texts} == {"10%*", "×"}
+
+
 def test_synthesis_ladder_win_matrix_and_compute(exports):
     b1, b4 = exports["B1"], exports["B4"]
     b2 = views.representations(exports["B2"], exports["B3"])
