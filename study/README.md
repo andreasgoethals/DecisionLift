@@ -100,7 +100,7 @@ A named addition keeps earlier comparisons reproducible. Starlord is the first e
 | `starlord_added` | Starlord alone | Qualify new inputs and run only new model-dependent fits. |
 | `starlord` | Original 16 and Starlord | Recompute comparisons whose values depend on the other models, including peer agreement. |
 
-Karpo (`karpo`), Strands Decider v2 31B (`strands31`) and Bison 1 (`bison`) each extend the same 16-model reference independently. Use `karpo_added`, `strands31_added` or `bison_added` for the new model alone. These names select verified inputs. Check the release manifest for completed comparisons.
+Karpo (`karpo`), Strands Decider v2 31B (`strands31`), Bison 1 (`bison`) and KnowLine 31B Gen2 (`knowline2`) each extend the original 16-model reference independently. Append `_added` to a cohort name to select just the new model. The scope `knowline2_added` selects Gen2 alone. The reference panel still includes the original KnowLine. These names select verified inputs. Check the release manifest for completed comparisons.
 
 For a further addition, record its parent and new plug-in names in `decision_extensions`, mark the entry with `plugins: true`, and pin its selector and both feature IDs per dataset in [B1](../config/B/B1.yaml). Include those names in the [A1 allowlist](../config/A/A1.yaml). With a required plug-in absent, the new cohort and its descendants are unavailable. Existing cohorts stay unchanged. These declarations select inputs. A release still needs complete measurements and review.
 

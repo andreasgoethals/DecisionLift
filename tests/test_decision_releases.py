@@ -90,6 +90,7 @@ def test_an_extension_cannot_redefine_its_parent_or_add_unregistered_work(change
     ("karpo", "karpo_31b"),
     ("strands31", "strands_decider_31b"),
     ("bison", "bison_1"),
+    ("knowline2", "knowline_gen2"),
 ])
 def test_opt_in_release_verifies_pins_and_preserves_every_original_cohort(monkeypatch, scope, provider):
     from decisionlift.core import registry
