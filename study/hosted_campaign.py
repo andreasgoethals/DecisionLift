@@ -181,6 +181,19 @@ def _reviewed_pacing(limits, plan, pacing):
     return replace(limits, workers=pacing["workers"], requests_per_second=pacing["requests_per_second"])
 
 
+def _check_saved_answers(path, expected):
+    """Match every cached answer to its paid ledger row before building either view."""
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        total, matched = db.execute(
+            "SELECT count(*), count(CASE WHEN j.status='completed' AND j.reserved_usd=0 "
+            "AND r.response_json=j.raw_response_json THEN 1 END) "
+            "FROM responses AS r LEFT JOIN extraction_jobs AS j USING (request_key) "
+            "WHERE r.kind='verified_response'"
+        ).fetchone()
+    if total != expected or matched != total:
+        raise ValueError(f"{path.stem}: missing verified response or mismatch with the original hosted reply")
+
+
 class Campaign:
     """One local ledger per dataset and paid request identity. Never spend on a cluster."""
 
@@ -604,20 +617,78 @@ class Campaign:
                 if rows[dataset]["unresolved"] != held:
                     raise ValueError("Unresolved charge after extraction")
 
+    def _check_binding(self):
+        if self._route_identity(self.model) != self._route or digest(self.review) != self._binding:
+            raise ValueError("The reviewed plan or route changed, reload the campaign")
+
+    def _open_ledgers(self, *, pilot=False):
+        if not pilot and not (self.root / "review.json").is_file():
+            raise ValueError("Start with a reviewed pilot")
+        self._bind()
+        self._recover_ledgers()
+
+    def _pilot(self, selected, signature, *, creating=False):
+        path = (self.root / "pilots" / (paths.output_component(selected) + ".json")
+                if selected is not None else self.root / "pilot.json")
+        if path.is_symlink() or path.resolve() != path:
+            raise ValueError("Restore the original pilot receipt")
+        receipt = json.loads(path.read_bytes()) if path.is_file() else {}
+        if receipt and (receipt.get("dataset_id") != selected or receipt.get("approval") != digest(self.review)):
+            raise ValueError("Review the matching dataset pilot")
+        if not creating and (
+            not receipt or signature != digest(receipt)
+            or receipt["datasets"].keys() != {item["dataset_id"] for item in self.panel}
+        ):
+            raise ValueError("Review and confirm this release's pilot before full dispatch")
+        return path, receipt
+
+    def materialize_datasets(self, *, approvals: dict[str, str], pilot_receipts: dict[str, str]):
+        """Build private views for completed tables in one locked, offline pass.
+
+        Each mapping is keyed by dataset ID. This validates every pilot and the
+        shared usage report before writing any view. Only a separate, complete
+        panel review can authorize transfer.
+        """
+        self._check_binding()
+        if (self.review["plan"].get("review_scope") != "dataset" or self.model.request_only
+                or self.holds is not None or self._pacing is not None):
+            raise ValueError("Use an identified, dataset-scoped campaign without dispatch options")
+        if (not isinstance(approvals, dict) or not approvals or not isinstance(pilot_receipts, dict)
+                or approvals.keys() != pilot_receipts.keys()):
+            raise ValueError("Match each selected approval to its pilot receipt")
+        items = []
+        for key, approval in approvals.items():
+            (item,), expected = self._scope(key)
+            if approval != expected:
+                raise ValueError("Local execution requires the exact approval from inspect")
+            items.append(item)
+        with self.locked():
+            self._open_ledgers()
+            for item in items:
+                key = item["dataset_id"]
+                self._pilot(key, pilot_receipts[key])
+                self.preview(key)
+            return self._views(items)
+
     def _views(self, items, *, for_transfer=False):
         """Persist only complete answer sets in their existing, private ledgers."""
         report = self.report()
         rows = report["datasets"]
-        if not for_transfer and len(items) == 1 and self._continuation_digest:
-            # This offline check cannot dispatch a request or sign a transfer.
-            # Only exact, reviewed gaps on other datasets may remain open.
-            check_reservations(self, report, items[0]["dataset_id"], self._checked_continuation())
+        if not for_transfer and self._continuation_digest:
+            review = self._checked_continuation()
+            # A single check verifies the entire set of reserved datasets. None
+            # of the other selected datasets may belong to that set either.
+            check_reservations(self, report, items[0]["dataset_id"], review)
+            if any(item["dataset_id"] in review["reserved_datasets"] for item in items[1:]):
+                raise ValueError("Reconcile all outstanding charges for the selected dataset and replays")
         elif report["totals"]["unresolved"] or report["totals"]["held_usd"]:
             raise ValueError("Resolve outstanding charges before building features")
         if any(rows[i["dataset_id"]]["completed"] != i["unique_inputs"] for i in items):
             if for_transfer:
                 raise ValueError("Complete the full panel before building a transfer")
             raise ValueError("Complete the reviewed dataset before building its features")
+        for item in items:
+            _check_saved_answers(self.store(item), item["unique_inputs"])
         views = {}
         for item in items:
             key = item["dataset_id"]
@@ -635,8 +706,7 @@ class Campaign:
         """
         if type(return_report) is not bool or (return_report and action != "extract"):
             raise ValueError("Only extraction can return the full final usage report")
-        if self._route_identity(self.model) != self._route or digest(self.review) != self._binding:
-            raise ValueError("The reviewed plan or route changed, reload the campaign")
+        self._check_binding()
         if first_n is not None and (action != "extract" or type(first_n) is not int or first_n <= 0):
             raise ValueError("Only extraction supports a positive prefix length")
         if through is not None and (
@@ -693,36 +763,23 @@ class Campaign:
                 raise ValueError("A full replay requires the study acceptance")
         elif (not scoped and dataset_id is not None) or acceptance is not None:
             raise ValueError("Dataset selection and study acceptance apply only to replays")
-        if action not in {"materialize", "materialize-dataset"}:
+        if action == "materialize-dataset":
+            views = self.materialize_datasets(approvals={selected: approval}, pilot_receipts={selected: pilot_receipt})
+            return {"dataset_id": selected, "views": views[selected]}
+        if action != "materialize":
             self._verify_grant()
         with self.locked():
-            if action != "pilot" and not (self.root / "review.json").is_file():
-                raise ValueError("Start with a reviewed pilot")
-            self._bind()
-            self._recover_ledgers()
-            pilot_path = (self.root / "pilots" / (paths.output_component(selected) + ".json")
-                          if scoped else self.root / "pilot.json")
+            self._open_ledgers(pilot=action == "pilot")
             if action == "materialize":
                 views = self._views(self.panel, for_transfer=True)
                 write_json(self.root / "transfer.json", dict(**self.pin, datasets=views))
                 return {"transfer": str(self.root / "transfer.json")}
-            receipt = json.loads(pilot_path.read_bytes()) if pilot_path.is_file() else {}
-            if receipt and (receipt.get("dataset_id") != selected
-                            or receipt.get("approval") != digest(self.review)):
-                raise ValueError("Review the matching dataset pilot")
+            pilot_path, receipt = self._pilot(selected, pilot_receipt, creating=action == "pilot")
             if action == "pilot" and receipt:
                 # The approved pilot is immutable even after the campaign grows.
                 self.report()
                 return dict(totals=receipt["totals"], pilot_receipt=digest(receipt))
-            if action != "pilot" and (
-                not receipt or pilot_receipt != digest(receipt)
-                or receipt["datasets"].keys() != {item["dataset_id"] for item in self.panel}
-            ):
-                raise ValueError("Review and confirm this release's pilot before full dispatch")
             self.preview(selected)
-            if action == "materialize-dataset":
-                # A private dataset check never creates a study transfer receipt.
-                return {"dataset_id": selected, "views": self._views(items)[selected]}
             try:
                 self._run(action, http, dataset_id, acceptance, first_n, through, cohort)
             finally:

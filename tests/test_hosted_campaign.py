@@ -243,6 +243,68 @@ def test_complete_dataset_views_are_local_reusable_and_cannot_release_a_partial_
             c.execute("materialize", approval=info["campaign_approval"])
 
 
+def test_private_views_scan_once_and_check_all_dataset_pilots(local, monkeypatch):
+    from study import hosted_campaign
+
+    api = Provider()
+    panel = [*local, dict(local[0], dataset_id="second")]
+    with runner(panel, review_scope="dataset") as c:
+        approvals, pilots = {}, {}
+        for item in panel:
+            name = item["dataset_id"]
+            approvals[name] = c.preview(name)["approval"]
+            args = dict(approval=approvals[name], dataset_id=name, http=api)
+            pilots[name] = c.execute("pilot", **args)["pilot_receipt"]
+            c.execute("extract", pilot_receipt=pilots[name], **args)
+        monkeypatch.setattr(c, "_verify_grant", Mock(side_effect=AssertionError("offline only")))
+        make = Mock(return_value={"joint": "one", "per_column": "two"})
+        monkeypatch.setattr(hosted_campaign, "materialize_views", make)
+        with pytest.raises(ValueError, match="Match each"):
+            c.materialize_datasets(approvals=approvals, pilot_receipts={})
+        with pytest.raises(ValueError, match="exact approval"):
+            c.materialize_datasets(approvals=dict(approvals, second="wrong"), pilot_receipts=pilots)
+        with pytest.raises(ValueError, match="pilot"):
+            c.materialize_datasets(approvals=approvals, pilot_receipts=dict(pilots, second="wrong"))
+        make.assert_not_called()
+        report = Mock(wraps=c.report)
+        monkeypatch.setattr(c, "report", report)
+        assert c.materialize_datasets(approvals=approvals, pilot_receipts=pilots) == dict.fromkeys(
+            approvals, make.return_value
+        )
+        report.assert_called_once_with()
+        assert make.call_count == len(panel)
+        assert len(api.calls) == sum(row["unique_inputs"] for row in panel)
+        assert not (c.root / "transfer.json").exists()
+        make.reset_mock()
+        with closing(sqlite3.connect(c.store(panel[1]))) as db, db:
+            db.execute("UPDATE responses SET response_json='{}'")
+        with pytest.raises(ValueError, match="original hosted reply"):
+            c.materialize_datasets(approvals=approvals, pilot_receipts=pilots)
+        make.assert_not_called()
+
+
+@pytest.mark.parametrize("full", [True, False])
+def test_hosted_views_reject_changed_cached_answers(local, full):
+    api = Provider()
+    with runner(local, review_scope="dataset") as c:
+        name = local[0]["dataset_id"]
+        info = c.preview(name)
+        args = dict(approval=info["approval"], dataset_id=name)
+        args["pilot_receipt"] = c.execute("pilot", http=api, **args)["pilot_receipt"]
+        c.execute("extract", http=api, **args)
+        with closing(sqlite3.connect(c.store(local[0]))) as db, db:
+            key, raw = db.execute("SELECT request_key,response_json FROM responses LIMIT 1").fetchone()
+            reply = json.loads(raw)
+            reply["answers"][QUESTION_ID]["noul"] = 0.17  # Still admissible on its own.
+            db.execute("UPDATE responses SET response_json=? WHERE request_key=?", (json.dumps(reply), key))
+        with pytest.raises(ValueError, match="original hosted reply"):
+            if full:
+                c.execute("materialize", approval=info["campaign_approval"])
+            else:
+                c.execute("materialize-dataset", **args)
+        assert not (c.root / "transfer.json").exists()
+
+
 def test_pilot_reuse_accounting_and_transfer(local, tmp_path, monkeypatch):
     api = Provider()
     with runner(local) as c:
@@ -959,6 +1021,74 @@ def test_resuming_a_completed_prefix_checks_cached_replies_together(local, monke
         with pytest.raises(ValueError, match="original hosted reply"):
             c.execute("extract", **kwargs, first_n=4, pilot_receipt=proof)
         assert len(api.calls) == 4
+
+
+@pytest.mark.parametrize("damage", ["none", "after_gap", "after_new"])
+def test_sparse_resume_rechecks_cached_tail_before_retry(local, tmp_path, monkeypatch, damage):
+    """Only the cleared request is sent again. Later replies still have to match the ledger."""
+    import hashlib
+
+    from decisionlift.features.extraction.extraction import DatasetExtractor
+    from study import hosted_campaign
+
+    class Disconnect(Provider):
+        def request(self, *args, **kwargs):
+            raise TimeoutError
+
+    api = Provider()
+    with runner(local, review_scope="dataset", workers=1) as c:
+        name = local[0]["dataset_id"]
+        args = dict(dataset_id=name, approval=c.preview(name)["approval"])
+        args["pilot_receipt"] = c.execute("pilot", http=api, **args)["pilot_receipt"]
+        requests = list(hosted_campaign._requests(local[0], c.settings, first_only=False))[:4]
+        keys = [r.cache_key for r in requests]
+        # Reproduce two replies arriving after an earlier missing request.
+        with monkeypatch.context() as patch:
+            def saved(item, settings, *, first_only):
+                yield requests[0]
+                if not first_only:
+                    yield from requests[2:]
+
+            patch.setattr(hosted_campaign, "_requests", saved)
+            c.execute("extract", http=api, first_n=3, **args)
+        path = c.store(local[0])
+        if damage != "after_new":
+            with pytest.raises(RuntimeError, match="Stopped"):
+                c.execute("extract", http=Disconnect(), first_n=2, **args)
+            job, = inspect(path)
+            assert job["request_key"] == keys[1]
+            evidence = write_json(tmp_path / "report.json", dict(charged=False))
+            review = write_json(tmp_path / "review.json", dict(
+                stage="jev_request_recovery", accepted=True, reviewed_by="test reviewer",
+                evidence=[dict(path=str(evidence), sha256=file_sha256(evidence))],
+                dataset_id=name, request_key=keys[1], expected_job_sha256=job["expected_job_sha256"],
+                action="reconcile_billing", charged_usd=0, input_tokens=0, retry_if_response_missing=True,
+            ))
+            resolve(path, review, apply=True, writers_stopped=True)
+
+        original = DatasetExtractor.evaluate
+        singles = []
+
+        def observed(self, request, **opts):
+            singles.append(request.cache_key)
+            return original(self, request, **opts)
+
+        monkeypatch.setattr(DatasetExtractor, "evaluate", observed)
+        if damage != "none":
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE extraction_jobs SET raw_response_json='{}' WHERE request_key=?", (keys[-1],))
+            with pytest.raises(ValueError, match="original hosted reply"):
+                c.execute("extract", http=api, first_n=4, **args)
+            if damage == "after_gap":
+                assert len(api.calls) == 3
+            return
+        c.execute("extract", http=api, first_n=4, **args)
+        assert singles == [keys[1]]
+        assert len(api.calls) == c.report()["totals"]["completed"] == 4
+        events = (c.root / "dispatch.log").read_text().splitlines()
+        hits = [e for line in events if (e := json.loads(line))["event"] == "cache_reuse"]
+        assert hits[-1]["items"] == 3 and hits[-1]["pending_offsets"] == [1]
+        assert hits[-1]["reused_keys_sha256"] == hashlib.sha256((keys[0] + keys[2] + keys[3]).encode()).hexdigest()
 
 
 def test_prefix_restarts_reuse_one_journal_and_keep_exact_dispatch_counts(local):

@@ -520,12 +520,19 @@ class DatasetExtractor:
         needs_catalog = catalog_matches is not None
         cached = self.cache.get(request, kind="verified_response")
         if cached is not None:
-            if needs_catalog:
+            if needs_catalog or self._commitment is running_commitment:
                 with self.cache._connect() as db:
-                    row = db.execute("SELECT release_evidence_json FROM extraction_jobs WHERE request_key=?",
-                                     (request.cache_key,)).fetchone()
-                if not catalog_matches(settings, json.loads(row[0]) if row and row[0] else None):
+                    row = db.execute(
+                        "SELECT release_evidence_json,raw_response_json,status,reserved_usd "
+                        "FROM extraction_jobs WHERE request_key=?", (request.cache_key,),
+                    ).fetchone()
+                if needs_catalog and not catalog_matches(settings, json.loads(row[0]) if row and row[0] else None):
                     return "release_unverified"
+                if self._commitment is running_commitment and (
+                    not row or row[2] not in {"completed", "received", "invalid_response"}
+                    or row[3] or row[1] != canonical_json(cached)
+                ):
+                    raise ValueError("Verified response differs from the original hosted reply")
             self._verify_saved_review(request, cached)
             self._observe_model("cache_hit", cached)
             response_features(request, cached)
@@ -737,12 +744,13 @@ class DatasetExtractor:
             stop.set(status)
         return status
 
-    def _reuse_completed_prefix(self, iterator):
+    def _reuse_completed(self, iterator):
         """Check already published answers in bounded batches on a locked campaign ledger.
 
-        Stop at the first gap. The regular path still handles all recoveries, catalog
-        checks, reservations and retries. No database or paid client is shared between
-        running workers and this read phase.
+        Buffer a few settled requests awaiting retry in input order. This keeps
+        later cache hits on the same batched integrity check. Stop at new work,
+        unresolved charges, provider-specific checks or the buffer limit. Only
+        the usual dispatch path can reserve, recover or retry an answer.
         """
         from itertools import chain
 
@@ -751,9 +759,10 @@ class DatasetExtractor:
                 "SELECT COUNT(*) FROM extraction_jobs WHERE status='completed'"
             ).fetchone()[0]
         # Repeatedly writing every key at each restart can dwarf the actual jobs.
-        # The approved input order plus this digest identifies the verified prefix.
+        # The digest and any pending offsets identify the exact reused inputs.
         sequence = hashlib.sha256()
-        reused = 0
+        pending, offsets = [], []
+        pending_size = reused = 0
         while remaining:
             batch = []
             size = 0
@@ -768,7 +777,8 @@ class DatasetExtractor:
             with self.cache._connect() as db:
                 records = dict(db.execute(
                     "SELECT request_key,raw_response_json FROM extraction_jobs "
-                    "WHERE status='completed' AND reserved_usd=0 AND raw_response_json IS NOT NULL "
+                    "WHERE reserved_usd=0 AND ((status='completed' AND raw_response_json IS NOT NULL) "
+                    "OR (status='pending' AND attempts=0 AND raw_response_json IS NULL)) "
                     f"AND request_key IN ({marks})", [r.cache_key for r in batch],
                 ))
             prefix = []
@@ -777,10 +787,19 @@ class DatasetExtractor:
                     break
                 prefix.append(request)
             keys = []
+            prior_pending = len(pending)
             if prefix:
-                replies = self.cache.get_many(prefix, record_origins=True)
+                hits = [r for r in prefix if records[r.cache_key] is not None]
+                replies = self.cache.get_many(hits, record_origins=True) if hits else {}
                 for request in prefix:
                     key = request.cache_key
+                    if records[key] is None:  # Pending, unreserved and never reused as an answer.
+                        if len(pending) >= 64 or pending_size + len(request.payload_json) > 1_000_000:
+                            break
+                        offsets.append(reused + len(keys) + len(pending))
+                        pending.append(request)
+                        pending_size += len(request.payload_json)
+                        continue
                     if key not in replies:
                         break  # Replay the stored raw response through the normal recovery path.
                     answer = replies[key]
@@ -793,14 +812,16 @@ class DatasetExtractor:
                 sequence.update("".join(keys).encode("ascii"))
                 reused += len(keys)
                 remaining -= len(keys)
-            if len(keys) < len(batch):
-                iterator = chain(batch[len(keys):], iterator)
+            consumed = len(keys) + len(pending) - prior_pending
+            if consumed < len(batch):
+                iterator = chain(batch[consumed:], iterator)
                 break
         if reused:
-            append_event(self.log, "cache_reuse", dataset_id=self.cache.dataset_id,
-                         items=reused, prefix_keys_sha256=sequence.hexdigest())
+            evidence = (dict(reused_keys_sha256=sequence.hexdigest(), pending_offsets=offsets)
+                        if offsets else dict(prefix_keys_sha256=sequence.hexdigest()))
+            append_event(self.log, "cache_reuse", dataset_id=self.cache.dataset_id, items=reused, **evidence)
             self.timings.record("cache_reuse", dataset_id=self.cache.dataset_id, items=reused)
-        return reused, iterator
+        return reused, chain(pending, iterator) if pending else iterator
 
     def run(self, requests):
         """Bound queued futures by worker count; accept a streaming request iterator."""
@@ -824,7 +845,7 @@ class DatasetExtractor:
             with self.cache._connect() as db:
                 self._limit_pending(self.available_usd - self._commitment(db))
         if self._commitment is running_commitment:
-            reused, iterator = self._reuse_completed_prefix(iterator)
+            reused, iterator = self._reuse_completed(iterator)
             if reused:
                 counts["cache_hit"] = reused
         with ThreadPoolExecutor(max_workers=self.limits.workers) as pool:
