@@ -15,7 +15,10 @@ probabilities to follow it:
   position is already A2's option-order study.
 
 Every reversed request is paired with a fresh execution of the unchanged original in the
-same run (and, for batch-sensitive models, in the same historical batch). This module
+same run (and, for batch-sensitive models, in the same historical batch). For hosted
+models the observable input is the outbound request body. Each pair belongs to one
+reviewed replay design. The service's internal token IDs and batch are unobserved.
+This module
 reuses the A2 sampler and runtime helpers without changing them, and its settings live in
 the `A2/meaning_swap` section, so the published A2 identities and export stay valid.
 """
@@ -35,7 +38,7 @@ from decisionlift.core.provenance import run_identity, version_label
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import identity_view, load_yaml
 from decisionlift.core.utils.locking import file_lock
-from decisionlift.core.utils.serialization import canonical_json, digest, file_sha256, write_json
+from decisionlift.core.utils.serialization import canonical_json, digest, file_sha256
 from decisionlift.evaluations.A import replay_batches, replay_evidence, robustness
 from decisionlift.evaluations.common.research_questions import random_probe_requests
 from decisionlift.features.questions.requests import IntendedRequest
@@ -245,6 +248,26 @@ def _result_root(cohort):
     return root if name == "open_weight" else root / cohort_key(name)
 
 
+_HOSTED = "outbound_request_body"
+
+
+def _hosted_model(provider):
+    from decisionlift.core import registry
+    from decisionlift.core.interfaces import HostedDecisionModel
+
+    model = registry.discover("decision").get(provider)
+    return isinstance(model, HostedDecisionModel) and not getattr(model, "request_only", False)
+
+
+def _hosted_proof(design):
+    """The paid ledger uses this design digest for both variants, distinct from ordinary extraction."""
+    if design.get("observability") == _HOSTED:
+        if not _hosted_model(design["provider"]):
+            raise ValueError("Require the registered hosted release to verify the meaning reversal")
+        return {"observability": _HOSTED, "design_sha256": digest(design)}
+    return None
+
+
 def _raw_receipts(roster, datasets=None, *, cohort="open_weight"):
     """Find current individual full-run receipts before native export."""
     cfg = config()
@@ -260,7 +283,7 @@ def _raw_receipts(roster, datasets=None, *, cohort="open_weight"):
         if (body.get("completed") is not True or design.get("pilot") is not False
                 or design.get("config") != expected_config or design.get("experiment_code") != experiment_code()):
             continue
-        if (design.get("study") != STUDY or design.get("observability") != "tokenizer_input"
+        if (design.get("study") != STUDY or design.get("observability") not in {"tokenizer_input", _HOSTED}
                 or (design.get("dataset"), design.get("provider")) != (dataset, provider)
                 or path.stem != digest(design) or design.get("settings") != digest(body["decision_settings"])
                 or not design.get("source") or not design.get("a2_receipt")
@@ -447,7 +470,7 @@ def _a2_controls(store, old, sample):
     return controls
 
 
-def _expected_swaps(dataset, source, sample, kind):
+def _expected_swaps(dataset, source, sample, kind, *, wire=None, settings=None):
     """Rebuild the registered reversal from each immutable bank row for an independent readback."""
     bank = paths.dataset_question_path(dataset)
     original_text = robustness.catalogue()[dataset]["original"]
@@ -459,7 +482,13 @@ def _expected_swaps(dataset, source, sample, kind):
             if (row["payload_sha256"] != sample[n]["key"] or payload["question"]["text"] != original_text
                     or payload["question"]["kind"] != kind):
                 raise ValueError("Meaning-swap source differs from the frozen request bank")
-            expected[n] = digest(swap(payload))
+            changed = swap(payload)
+            expected[n] = digest(changed)
+            if wire is not None:
+                from decisionlift.features.questions.provider import api_preview
+
+                wire[n] = {v: digest(api_preview(IntendedRequest(canonical_json(p), canonical_json(settings), "{}")))
+                           for v, p in (("original", payload), (STUDY, changed))}
     if expected.keys() != sample.keys():
         raise ValueError("Missing selected meaning-swap request from the frozen bank")
     return expected
@@ -473,8 +502,20 @@ def _archive_summary(deviations, settings, design):
                     not replay_evidence.within_tolerance(d, tolerance, design) for d in deviations))
 
 
+def _check_delivery(body, prior):
+    """Prevent API-only evidence from qualifying a native job or vice versa."""
+    design = body["design"]
+    mode = design["observability"]
+    if (mode != prior["design"]["observability"] or mode not in {"tokenizer_input", _HOSTED}
+            or (mode == _HOSTED and (body.get("batch_contexts") != {} or body.get("native_jobs") != []
+                                    or body.get("extraction_comparison") is not None
+                                    or prior.get("extraction_comparison") is not None))):
+        raise ValueError("Meaning reversal and its primary A2 source differ in observable controls")
+    return _hosted_proof(design)
+
+
 def _qualifying_pilots(cfg, provider, design, sources):
-    """Bind the two native pilot databases, including their input, runtime and paired witnesses."""
+    """Bind both pilots, including their input, runtime and paired witnesses."""
     passed = {}
     for dataset in cfg["qualifying_datasets"]:
         prior, old_store, _ = _admitted_a2_run(sources, dataset, provider, design["settings"])
@@ -489,7 +530,7 @@ def _qualifying_pilots(cfg, provider, design, sources):
                     or tested.get("source") != prior["design"]["source"] or tested.get("dataset") != dataset):
                 continue
             if (file.stem != digest(tested) or tested.get("study") != STUDY
-                    or tested.get("observability") != "tokenizer_input"
+                    or tested.get("observability") != design.get("observability", "tokenizer_input")
                     or tested.get("sample") != digest(expected)
                     or {int(n): t for n, t in body["sample"].items()} != expected
                     or digest(body["decision_settings"]) != tested["settings"]
@@ -499,27 +540,33 @@ def _qualifying_pilots(cfg, provider, design, sources):
             if file_sha256(store) != body["store_sha256"]:
                 raise ValueError(f"{dataset}: A0 meaning-swap measurements differ from receipt")
             contexts = replay_batches.verify_receipt(body)
+            proof = _check_delivery(body, prior)
             comparison = body["extraction_comparison"]
-            if (comparison["checked"] != len(expected)
-                    or comparison["extraction_settings"] != prior["extraction_comparison"]["extraction_settings"]):
+            if not proof and (comparison["checked"] != len(expected)
+                              or comparison["extraction_settings"] != prior["extraction_comparison"]["extraction_settings"]):
                 raise ValueError(f"{dataset}: incomplete frozen extraction control")
             original_inputs = {n: (native, None) for n, (native, _) in _a2_controls(old_store, prior, expected).items()}
-            swaps = _expected_swaps(dataset, tested["source"], expected, body["question_kind"])
-            jobs, deviations = set(), []
+            wire = {} if proof else None
+            swaps = _expected_swaps(dataset, tested["source"], expected, body["question_kind"],
+                                    wire=wire, settings=body["decision_settings"])
+            jobs, deviations = set(), [] if not proof else None
             observed = _verified_pairs(store, expected, body["decision_settings"], body["question_kind"],
-                                       contexts, original_inputs, jobs=jobs, swaps=swaps, deviations=deviations)
-            if (summarize(observed) != body["summary"] or sorted(jobs) != body["native_jobs"]
-                    or comparison != _archive_summary(deviations, comparison["extraction_settings"], tested)):
-                raise ValueError(f"{dataset}: native pilot summary differs from its paired measurements")
+                                       contexts, original_inputs, jobs=jobs, swaps=swaps, deviations=deviations,
+                                       proof=proof, wire=wire)
+            if (summarize(observed) != body["summary"] or sorted(jobs) != body["native_jobs"] or
+                    (not proof and comparison != _archive_summary(deviations, comparison["extraction_settings"], tested))):
+                raise ValueError(f"{dataset}: pilot summary differs from its paired measurements")
             if dataset in passed:
                 raise ValueError(f"{dataset}: multiple eligible meaning-swap pilots")
             passed[dataset] = file_sha256(file)
     if passed.keys() != set(cfg["qualifying_datasets"]):
-        raise ValueError("Require matching native meaning-reversal pilots on both registered datasets")
+        mode = "hosted" if design.get("observability") == _HOSTED else "native"
+        raise ValueError(f"Require matching {mode} meaning-reversal pilots on both registered datasets")
     return passed
 
 
-def _verified_pairs(store, sample, settings, kind, contexts, controls=None, *, jobs=None, swaps=None, deviations=None):
+def _verified_pairs(store, sample, settings, kind, contexts, controls=None, *, jobs=None, swaps=None, deviations=None,
+                    proof=None, wire=None):
     """Recompute every contrast from the saved paired probabilities and native input witnesses."""
     with closing(sqlite3.connect(store.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         rows = {}
@@ -532,10 +579,14 @@ def _verified_pairs(store, sample, settings, kind, contexts, controls=None, *, j
         if set(pair) != {"original", STUDY}:
             raise ValueError("Incomplete meaning-swap pair")
         original, changed = pair["original"], pair[STUDY]
-        for result in (original, changed):
+        for variant, result in pair.items():
             probs = np.asarray(result["probabilities"], float)
+            if proof and (result["native"] != wire[n][variant] or result.get("batch_context_sha256") is not None
+                          or "archive_max_abs_difference" in result or type(result.get("input_tokens")) is not int):
+                raise ValueError("Hosted pair differs from the frozen outbound request or token receipt")
             if (result["status"] != "measured" or result["reported_model"] != settings["model"]
-                    or result["reported_version"] != settings["version"] or result["input_tokens"] < 1
+                    or (result["reported_version"] != settings["version"]
+                        and not (proof and result["reported_version"] is None)) or result["input_tokens"] < 1
                     or result.get("batch_context_sha256") != contexts.get(n)
                     or any(len(result[key]) != 64 for key in ("native", "response_sha256", "payload_sha256"))
                     or len(probs) != (2 if kind == "binary_probability" else 9)
@@ -543,11 +594,12 @@ def _verified_pairs(store, sample, settings, kind, contexts, controls=None, *, j
                     or not np.isclose(probs.sum(), 1, atol=1e-5, rtol=0)):
                 raise ValueError("Invalid native meaning-swap readout")
         job = original["execution"]
-        if (job != changed["execution"] or not _platform.reviewed_execution("meaning_swap", job)
+        accepted = job == proof if proof else _platform.reviewed_execution("meaning_swap", job)
+        if (job != changed["execution"] or not accepted
                 or original["payload_sha256"] != sample[n]["key"]
                 or original["payload_sha256"] == changed["payload_sha256"] or original["native"] == changed["native"]):
             raise ValueError("Meaning-swap pair lacks a shared native execution or changed input")
-        if jobs is not None:
+        if jobs is not None and not proof:
             jobs.add(job["job_id"])
         if swaps is not None and changed["payload_sha256"] != swaps[n]:
             raise ValueError("Measured meaning-swap payload differs from the registered reversal")
@@ -583,6 +635,10 @@ def _measure_pair(db, n, payloads, native, client, batch, context, archive, reco
         if (set(saved) != set(payloads) or any(saved[v]["native"] != native[v]
                 or saved[v].get("batch_context_sha256") != context for v in payloads)):
             raise ValueError("Saved meaning-swap pair has a different native input or batch context")
+        if archive is None:
+            if any(row["execution"] != execution for row in saved.values()):
+                raise ValueError("Saved hosted pair belongs to another paid replay design")
+            return None
         deviation = archive.compare(record, saved["original"])
         if saved["original"]["archive_max_abs_difference"] != deviation:
             raise ValueError("Saved original differs from its archived extraction control")
@@ -591,16 +647,20 @@ def _measure_pair(db, n, payloads, native, client, batch, context, archive, reco
     for variant, payload in payloads.items():
         request = IntendedRequest(json.dumps(payload, ensure_ascii=False), canonical_json(client.settings), "{}")
         try:
-            response = batch.evaluate(client, request, None) if batch else client.evaluate(request)
+            if archive is None:
+                response = client.evaluate_trial(request, variant)
+            else:
+                response = batch.evaluate(client, request, None) if batch else client.evaluate(request)
             probs = robustness.readout(request, response, "original")
             result = dict(status="measured", native=native[variant], probabilities=probs,
                           payload_sha256=digest(payload), response_sha256=digest(response),
-                          reported_model=response["model"], reported_version=response["version"],
+                          reported_model=response["model"], reported_version=response.get("version"),
                           input_tokens=response["usage"]["input_tokens"], execution=execution,
                           batch_context_sha256=context)
             if variant == "original":
-                deviation = archive.compare(record, result)
-                result["archive_max_abs_difference"] = deviation
+                deviation = archive.compare(record, result) if archive is not None else None
+                if deviation is not None:
+                    result["archive_max_abs_difference"] = deviation
             else:
                 result["effect"] = effect(pair["original"]["probabilities"], probs, kind, noise)
         except Exception as exc:
@@ -620,13 +680,17 @@ def run(dataset, provider, *, pilot, client=None, cohort="open_weight"):
     from decisionlift.features.catalog import SELF_HOSTED
     from decisionlift.features.extraction.self_hosted import SelfHostedClient
 
-    if provider not in SELF_HOSTED:
-        raise ValueError("The meaning reversal covers the self-hosted cohort; hosted Jev needs its own budget")
+    hosted = provider not in SELF_HOSTED
+    if hosted and not (_hosted_model(provider) and getattr(client, "hosted_replay", False) is True
+                       and getattr(client, "meaning_replay", False) is True):
+        raise ValueError("A hosted meaning reversal requires a qualified, budgeted replay client")
     if not pilot:
         roster, eligible = _scope(cohort)
         if provider not in roster or dataset not in eligible:
             raise ValueError("Meaning reversal outside the selected A2 cohort or dataset panel")
     cfg = config()
+    if hosted and pilot and dataset not in cfg["qualifying_datasets"]:
+        raise ValueError("Use a registered dataset for a hosted meaning-reversal pilot")
     path = paths.dataset_question_path(dataset)
     limit = min(cfg["pilot_requests"], cfg["requests_per_dataset"]) if pilot else cfg["requests_per_dataset"]
     identity, wording, trials = trials_for(path, dataset, limit)
@@ -636,26 +700,30 @@ def run(dataset, provider, *, pilot, client=None, cohort="open_weight"):
     swap(first["payload"])  # Resolve documentary codes and eligibility before loading the model.
     kind = first["payload"]["question"]["kind"]
     client = client or SelfHostedClient(provider, allow_model_runs=True)
-    native_signature = lambda payload: robustness.model_input(client.counter, payload)  # noqa: E731
+    native_signature = (
+        client.input_signature if hosted else lambda payload: robustness.model_input(client.counter, payload)
+    )
     design = dict(
         study=STUDY,
-        observability="tokenizer_input",
+        observability=_HOSTED if hosted else "tokenizer_input",
         dataset=dataset,
         provider=provider,
         settings=digest(client.settings),
         source=identity,
         experiment_code=experiment_code(),
-        parity_rule=replay_evidence.PARITY_RULE,
-        parity_tolerance=load_yaml("0/gpu_contracts")["batch_probability_tolerance"],
         sample=digest(trials),
         pilot=pilot,
         config=digest(identity_view(cfg)),
     )
+    if not hosted:
+        design.update(parity_rule=replay_evidence.PARITY_RULE,
+                      parity_tolerance=load_yaml("0/gpu_contracts")["batch_probability_tolerance"])
     controls = None
     if not pilot:
         sources, checksum = _prior_export(cohort)
         prior, old_store, evidence = _admitted_a2_run(sources, dataset, provider, design["settings"])
-        if (prior["design"]["source"] != identity or _wording_sample(prior["sample"]) != trials
+        if (prior["design"]["observability"] != design["observability"]
+                or prior["design"]["source"] != identity or _wording_sample(prior["sample"]) != trials
                 or prior["design"]["wording"] != digest(wording)):
             raise ValueError("Different frozen A2 bank, wording or sampled requests")
         controls = _a2_controls(old_store, prior, trials)
@@ -664,35 +732,46 @@ def run(dataset, provider, *, pilot, client=None, cohort="open_weight"):
               _result_root(cohort) / paths.output_component(dataset) / paths.output_component(provider))
     folder.mkdir(parents=True, exist_ok=True)
     store = folder / (digest(design) + ".sqlite3")
-    execution = _platform.allocation_receipt()
+    proof = _hosted_proof(design)
+    if hosted:
+        client.start(design)
+    execution = proof or _platform.allocation_receipt()
     with file_lock(store.with_suffix(".lock"), timeout=1), closing(sqlite3.connect(store)) as db, \
             ExitStack() as stack:
-        archive = replay_evidence.Archive(stack, dataset, identity, client.settings)
+        archive = None if hosted else replay_evidence.Archive(stack, dataset, identity, client.settings)
         deviations, expected_swaps = [], {}
+        wire = {} if hosted else None
         batches = (replay_batches.recover(archive, path, identity, dataset, trials, client.settings)
-                   if provider in replay_batches.PROVIDERS else {})
+                   if not hosted and provider in replay_batches.PROVIDERS else {})
         db.execute("CREATE TABLE IF NOT EXISTS attempts (input_no INTEGER, variant TEXT, status TEXT, detail TEXT)")
         db.execute("CREATE TABLE IF NOT EXISTS results (input_no INTEGER, variant TEXT, data TEXT, "
                    "PRIMARY KEY(input_no,variant))")
         db.commit()
         numbers = sorted(trials)
+
+        def transform(original, variant, n):
+            if original["question"]["text"] != wording["original"] or original["question"]["kind"] != kind:
+                raise ValueError("Reference question differs from the frozen bank")
+            if controls is not None and native_signature(original) != controls[n][0]:
+                raise ValueError("Original differs from the selected A2 input")
+            return swap(original) if variant == STUDY else original
+
         for start in range(0, len(numbers), 500):
-            for record in iter_prepared_inputs(path, input_set_id=identity, input_numbers=numbers[start:start + 500]):
+            records = iter_prepared_inputs(path, input_set_id=identity, input_numbers=numbers[start:start + 500])
+            if hosted and callable(getattr(client, "prepare_trials", None)):
+                records = robustness.prepare_hosted(records, db, client, trials, transform)
+            for record in records:
                 n = record["input_no"]
                 if record["payload_sha256"] != trials[n]["key"]:
                     raise ValueError("Sample fingerprint changed")
                 original = json.loads(canonical_json(record["payload"]))
-                if original["question"]["text"] != wording["original"]:
-                    raise ValueError("Reference sentence differs from its reviewed original")
-                if original["question"]["kind"] != kind:
-                    raise ValueError("Question kind changed within the frozen bank")
-                payloads = {"original": original, STUDY: swap(original)}
+                payloads = {"original": original, STUDY: transform(original, STUDY, n)}
                 expected_swaps[n] = digest(payloads[STUDY])
                 native = {v: native_signature(p) for v, p in payloads.items()}
                 if native[STUDY] == native["original"]:
-                    raise ValueError("Meaning reversal did not reach the tokenizer")
-                if controls is not None and native["original"] != controls[n][0]:
-                    raise ValueError("Original differs from the selected A2 tokenizer input")
+                    raise ValueError("The model input did not change under meaning reversal")
+                if hosted:
+                    wire[n] = native
                 batch = batches.get(n)
                 if batch:
                     batch.bind(client)
@@ -705,7 +784,7 @@ def run(dataset, provider, *, pilot, client=None, cohort="open_weight"):
         receipt = store.with_suffix(".json")
         if pilot:
             receipt = paths.manifests_dir("A0") / RESULT_KIND / dataset / provider / receipt.name
-        comparison = _archive_summary(deviations, archive.fingerprint, design)
+        comparison = None if hosted else _archive_summary(deviations, archive.fingerprint, design)
         body = dict(
             design=design,
             decision_settings=client.settings,
@@ -720,9 +799,9 @@ def run(dataset, provider, *, pilot, client=None, cohort="open_weight"):
         contexts = replay_batches.verify_receipt(body)
         jobs = set()
         body["summary"] = summarize(_verified_pairs(store, trials, client.settings, kind, contexts, controls,
-                                                  jobs=jobs, swaps=expected_swaps))
+                                                  jobs=jobs, swaps=expected_swaps, proof=proof, wire=wire))
         body["native_jobs"] = sorted(jobs)
-        return write_json(receipt, body)
+        return robustness.write_trial_receipt(receipt, body)
 
 
 def _validate_scientific(path, body, old_sources, old_checksum, pilots, frozen):
@@ -732,7 +811,7 @@ def _validate_scientific(path, body, old_sources, old_checksum, pilots, frozen):
     prior, old_store, evidence = _admitted_a2_run(old_sources, dataset, provider, design["settings"])
     sample = {int(n): t for n, t in body["sample"].items()}
     key = (provider, design["settings"], design.get("parity_rule"), design.get("parity_tolerance", 0.001),
-           design["experiment_code"], design["config"])
+           design["experiment_code"], design["config"], design.get("observability"))
     if key not in pilots:
         pilots[key] = _qualifying_pilots(config(), provider, design, old_sources)
     store = path.with_suffix(".sqlite3")
@@ -740,20 +819,28 @@ def _validate_scientific(path, body, old_sources, old_checksum, pilots, frozen):
     if (sample != _wording_sample(prior["sample"]) or design["source"] != prior["design"]["source"]
             or any(design.get(k) != v for k, v in evidence.items()) or design.get("a2_export_sha256") != old_checksum
             or design.get("a0_pilots") != pilots[key] or file_sha256(store) != body["store_sha256"]
-            or archive["checked"] != len(sample)
-            or archive["extraction_settings"] != prior["extraction_comparison"]["extraction_settings"]):
+            or (design.get("observability") != _HOSTED and (
+                archive["checked"] != len(sample)
+                or archive["extraction_settings"] != prior["extraction_comparison"]["extraction_settings"]))):
         raise ValueError(f"{provider}/{dataset}: meaning-swap source, native store or qualification differs")
+    proof = _check_delivery(body, prior)
     contexts = replay_batches.verify_receipt(body)
     sample_identity = (dataset, design["source"], design["sample"], body["question_kind"])
+    if proof:
+        sample_identity += (design["settings"],)
     if sample_identity not in frozen:
-        frozen[sample_identity] = _expected_swaps(dataset, design["source"], sample, body["question_kind"])
-    jobs, deviations = set(), []
+        wire = {} if proof else None
+        swaps = _expected_swaps(dataset, design["source"], sample, body["question_kind"],
+                                wire=wire, settings=body["decision_settings"])
+        frozen[sample_identity] = swaps, wire
+    swaps, wire = frozen[sample_identity]
+    jobs, deviations = set(), [] if not proof else None
     effects = _verified_pairs(store, sample, body["decision_settings"], body["question_kind"], contexts,
-                              _a2_controls(old_store, prior, sample), jobs=jobs, swaps=frozen[sample_identity],
-                              deviations=deviations)
+                              _a2_controls(old_store, prior, sample), jobs=jobs, swaps=swaps,
+                              deviations=deviations, proof=proof, wire=wire)
     if (summarize(effects) != body["summary"] or sorted(jobs) != body["native_jobs"]
-            or archive != _archive_summary(deviations, archive["extraction_settings"], design)):
-        raise ValueError(f"{provider}/{dataset}: summary or job IDs differ from native measurements")
+            or (not proof and archive != _archive_summary(deviations, archive["extraction_settings"], design))):
+        raise ValueError(f"{provider}/{dataset}: summary or job IDs differ from paired measurements")
 
 
 def build_export(*, cohort="open_weight"):

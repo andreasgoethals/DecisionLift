@@ -294,6 +294,7 @@ class DatasetExtractor:
         policy_revision_manifest=None,
         campaign_available_usd=None,
         fast_admission=False,
+        defer_missing=None,
         timings=None,
         log=None,
     ):
@@ -306,6 +307,7 @@ class DatasetExtractor:
                               min(limits.dataset_budget_usd, campaign_available_usd))
         self.gate = gate or RateGate(limits)
         self.validate_context = validate_context
+        self.defer_missing = defer_missing
         self.sleep = sleep
         self.account_stopped = Event()
         self.stop_details = None
@@ -319,6 +321,7 @@ class DatasetExtractor:
         self.policy_sha256 = register_policy(
             cache, limits, revision_manifest=policy_revision_manifest, stage=phase
         )
+        self._max_pending = limits.workers
         self._commitment = committed_for_admission
         if fast_admission:
             prepare_running_balance(cache)
@@ -367,10 +370,20 @@ class DatasetExtractor:
         append_event(self.log, reason + "_before_dispatch", request_key=request.cache_key)
         return reason
 
+    @property
+    def _reservation(self):
+        return self.limits.max_billed_input_tokens * self.limits.input_price_per_million / 1e6
+
+    def _limit_pending(self, remaining):
+        """Narrow the queue as a grant runs out. Only _reserve can admit a call."""
+        # In-flight requests can tie up much more credit than they ultimately
+        # cost. Let them finish before a temporary shortage stops the queue.
+        # Updates run under the ledger's writer lock or before workers start.
+        if self._max_pending > 1 and self._reservation > 0 and remaining < self._max_pending * self._reservation:
+            self._max_pending = max(1, math.floor(max(0, remaining) / self._reservation))
+
     def _reserve(self, request):
-        reservation = (
-            self.limits.max_billed_input_tokens * self.limits.input_price_per_million / 1e6
-        )
+        reservation = self._reservation
         with self.cache._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             active = db.execute("SELECT settings_json FROM extraction_policy WHERE id=1").fetchone()
@@ -391,8 +404,10 @@ class DatasetExtractor:
                 return status
             if attempts >= self.limits.max_attempts:
                 return "attempt_limit"
-            if self._commitment(db) + reservation > self.available_usd + 1e-12:
+            committed = self._commitment(db)
+            if committed + reservation > self.available_usd + 1e-12:
                 return "budget_stop"
+            self._limit_pending(self.available_usd - committed - reservation)
             db.execute(
                 "UPDATE extraction_jobs SET status='sending',attempts=attempts+1,reserved_usd=?,owner_session=?,policy_sha256=? WHERE request_key=?",
                 (reservation, self.session_id, self.policy_sha256, request.cache_key),
@@ -612,7 +627,9 @@ class DatasetExtractor:
                         self.sleep(delay)
                 continue
             except Exception as exc:
-                if dispatch_stop is not None:
+                # The optional study policy may isolate a missing service reply.
+                # It cannot release the reservation or make this key retryable.
+                if dispatch_stop is not None and (self.defer_missing is None or started is None):
                     dispatch_stop.set()
                 if started is None:
                     self._release_unsent(request, "failed")
@@ -628,6 +645,13 @@ class DatasetExtractor:
                         item_keys=[request.cache_key], seconds=time.perf_counter() - started,
                         error_type=type(exc).__name__,
                     )
+                if self.defer_missing is not None and self.defer_missing(request.cache_key, exc):
+                    if status != "ambiguous":
+                        raise RuntimeError("Only a missing response can remain on hold") from None
+                    self.gate.defer(10)
+                    return "unavailable_held"
+                if dispatch_stop is not None:
+                    dispatch_stop.set()
                 return status
             release_evidence = getattr(response, "release_evidence", None)
             status = "release_unverified" if needs_catalog and not catalog_matches(settings, release_evidence) else "received"
@@ -763,6 +787,9 @@ class DatasetExtractor:
         iterator = iter(requests)
         stop = _DispatchStop()
         counts = {}
+        if self._max_pending > 1:
+            with self.cache._connect() as db:
+                self._limit_pending(self.available_usd - self._commitment(db))
         if self._commitment is running_commitment:
             reused, iterator = self._reuse_completed_prefix(iterator)
             if reused:
@@ -772,7 +799,7 @@ class DatasetExtractor:
             exhausted = False
             try:
                 while pending or not exhausted:
-                    while not exhausted and stop.reason() is None and len(pending) < self.limits.workers:
+                    while not exhausted and stop.reason() is None and len(pending) < self._max_pending:
                         try:
                             pending.add(pool.submit(self._dispatch, next(iterator), stop))
                         except StopIteration:

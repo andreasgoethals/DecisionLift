@@ -427,6 +427,24 @@ def test_only_confirmed_non_expiring_grant_bypasses_date_check(local):
     assert len(api.calls) == 1
 
 
+@pytest.mark.parametrize("workers", [1, 3, 12])
+def test_parallel_tail_uses_remaining_grant_without_gambling_on_a_refund(local, workers):
+    # A reservation is twice the measured charge. Six replies fit safely and the
+    # last half-reservation must never start another HTTP request.
+    api = Provider()
+    with runner(local, credit_limit_usd=0.00035, workers=workers) as campaign:
+        assert local[0]["unique_inputs"] > 6
+        approval = campaign.preview()["approval"]
+        receipt = campaign.execute("pilot", approval=approval, http=api)["pilot_receipt"]
+        for _ in range(2):
+            with pytest.raises(RuntimeError, match="budget_stop"):
+                campaign.execute("extract", approval=approval, pilot_receipt=receipt, http=api)
+            totals = campaign.report()["totals"]
+            assert totals["completed"] == len(api.calls) == 6
+            assert totals["held_usd"] == totals["unresolved"] == 0
+            assert totals["spent_usd"] == pytest.approx(0.0003)
+
+
 def test_bad_cap_or_missing_review_cannot_charge(local):
     api = Provider()
     with runner(local, credit_limit_usd=0.000099) as c, pytest.raises(RuntimeError, match="budget_stop"):
@@ -449,6 +467,194 @@ def test_missing_store_never_reissues_a_paid_request(local):
         with pytest.raises(ValueError, match="missing campaign ledger"):
             c.execute("pilot", approval=approval, http=api)
     assert len(api.calls) == 1
+
+
+def _hosted_probe(local, monkeypatch):
+    from decisionlift.evaluations.A import meaning_swap as swap
+
+    api = Provider()
+    key = local[0]["dataset_id"]
+    cfg = dict(swap.config(), qualifying_datasets=[key])
+    monkeypatch.setattr(swap, "config", lambda: cfg)
+    payload = {
+        "state": {"text": {"text_a": "synthetic note"}, "task": {"class_labels": ["no", "yes"]}},
+        "question": {"kind": "binary_probability", "positive_class": "yes", "other_class": "no",
+                     "text": 'Does this support "yes" rather than "no"?'},
+    }
+    word = {"original": payload["question"]["text"]}
+    frozen = {"input_no": 1, "payload_sha256": digest(payload), "payload": payload}
+    sample = {1: {"key": digest(payload), "variants": ["original", "paraphrase_1"]}}
+    monkeypatch.setattr(swap.robustness, "sample", lambda *args: (local[0]["input_set_id"], word, sample))
+    monkeypatch.setattr(swap.robustness, "catalogue", lambda: {key: word})
+    monkeypatch.setattr(swap, "iter_prepared_inputs", lambda *a, **k: iter([frozen]))
+    monkeypatch.setattr(swap.robustness, "iter_prepared_inputs", lambda *a, **k: iter([frozen]))
+    return api, key, swap, word, sample
+
+
+def test_hosted_repeats_and_reversals_use_separate_paid_keys(local, monkeypatch):
+    api, key, swap, word, sample = _hosted_probe(local, monkeypatch)
+    word["paraphrase_1"] = "Are the facts consistent with a positive outcome?"
+    sample[1]["variants"] = ["original", "repeat_1", "repeat_2", "paraphrase_1"]
+    with runner(local, review_scope="dataset") as c:
+        receipt = c.execute("pilot", approval=c.preview(key)["approval"], dataset_id=key, http=api)["pilot_receipt"]
+        args = dict(approval=c.preview(key)["approval"], dataset_id=key, pilot_receipt=receipt, http=api)
+        c.execute("extract", **args)
+        before = len(api.calls)
+        for attempt in range(2):
+            c.execute("replay-pilot", **args)
+            c.execute("meaning-pilot", **args)
+            proofs = {p: file_sha256(p) for p in paths.manifests_dir("A0").rglob("*.json")}
+            if not attempt:
+                initial = proofs
+            assert proofs == initial and len(proofs) >= 2
+        assert len(api.calls) == before + 6
+        assert len(set(api.calls[before:])) == 3
+        assert c.report()["replays"][key]["completed"] == 6
+        assert c.report()["totals"]["input_tokens"] == (before + 6) * 50
+        ledgers = c.root / "trials" / key
+        assert {file.name for file in ledgers.glob("*.json")} == {"pilot.json", "meaning_swap.pilot.json"}
+        # A saved scientific result must still have its exact paid answer.
+        store, = paths.results_dir("robustness", key, c.model.name, phase="A0").glob("*.sqlite3")
+        with closing(sqlite3.connect(store)) as db:
+            data, = db.execute("SELECT data FROM results WHERE variant='original'").fetchone()
+            db.execute("UPDATE results SET data=? WHERE variant='original'",
+                       (json.dumps(dict(json.loads(data), response_sha256="0" * 64)),))
+            db.commit()
+        with pytest.raises(ValueError, match="Restore the paid reply"):
+            c.execute("replay-pilot", **args)
+        assert len(api.calls) == before + 6
+
+
+def test_meaning_pilot_charges_two_fresh_variants_once_and_verifies_wire_inputs(local, monkeypatch):
+    api, key, swap, _, _ = _hosted_probe(local, monkeypatch)
+    with runner(local, review_scope="dataset") as c:
+        receipt = c.execute("pilot", approval=c.preview(key)["approval"], dataset_id=key, http=api)["pilot_receipt"]
+        args = dict(approval=c.preview(key)["approval"], dataset_id=key, pilot_receipt=receipt, http=api)
+        with pytest.raises(ValueError, match="Complete the selected"):
+            c.execute("meaning-pilot", **args)
+        c.execute("extract", **args)
+        before = len(api.calls)
+        with pytest.raises(ValueError, match="cohort"):
+            c.execute("meaning", **args)
+        for _ in range(2):
+            c.execute("meaning-pilot", **args)
+        assert len(api.calls) == before + 2 and api.calls[-1] != api.calls[-2]
+        usage = c.report()
+        assert usage["replays"][key]["input_tokens"] == 100
+        assert usage["totals"]["input_tokens"] == before * 50 + 100
+        design = json.loads((c.root / "trials" / key / "meaning_swap.pilot.json").read_bytes())
+        assert design["study"] == "meaning_swap" and design["observability"] == "outbound_request_body"
+        folder = paths.manifests_dir("A0") / swap.RESULT_KIND / key / c.model.name
+        body = json.loads((folder / (digest(design) + ".json")).read_bytes())
+        assert body["native_jobs"] == [] and body["extraction_comparison"] is None
+        prior = {"design": {"observability": "outbound_request_body"}}
+        proof = swap._check_delivery(body, prior)
+        rows = {int(n): t for n, t in body["sample"].items()}
+        wire = {}
+        kind = body["question_kind"]
+        expected = swap._expected_swaps(key, design["source"], rows, kind, wire=wire, settings=c.settings)
+        db = paths.results_dir(swap.RESULT_KIND, key, c.model.name, phase="A0") / (digest(design) + ".sqlite3")
+        assert len(swap._verified_pairs(db, rows, c.settings, kind, {}, proof=proof, wire=wire, swaps=expected)) == 1
+        wire[1]["meaning_swap"] = wire[1]["original"]
+        with pytest.raises(ValueError, match="outbound request"):
+            swap._verified_pairs(db, rows, c.settings, kind, {}, proof=proof, wire=wire, swaps=expected)
+        with pytest.raises(ValueError, match="observable controls"):
+            swap._check_delivery(body, {"design": {"observability": "tokenizer_input"}})
+
+
+def test_reviewed_hosted_queue_runs_primary_and_reversal_once(local, monkeypatch, tmp_path):
+    """Real signed ledgers and A2 pairing, with a tiny synthetic roster and stand-in publication."""
+    import pandas as pd
+
+    from decisionlift.core.utils import config
+    from decisionlift.evaluations.A import robustness_export
+    from decisionlift.evaluations.common import components, qualification, study_export
+    from study.hosted_queue import DatasetApproval, run_replays
+
+    api, key, swap, word, sample = _hosted_probe(local, monkeypatch)
+    word["paraphrase_1"] = "Are the facts consistent with a positive outcome?"
+    sample[1]["variants"] = ["original", "repeat_1", "repeat_2", "paraphrase_1"]
+    cfg = dict(load_yaml("A2"), qualifying_datasets=[key])
+
+    def configuration(name, **kwargs):
+        return cfg if name == "A2" else load_yaml(name, **kwargs)
+
+    monkeypatch.setattr(config, "load_yaml", configuration)
+    monkeypatch.setattr(swap.robustness, "load_yaml", configuration)
+    monkeypatch.setattr(components, "dataset_scope", lambda cohort: [key])
+    monkeypatch.setattr(study_export, "require_export_allocation", lambda phase: None)
+    monkeypatch.setattr(swap, "_scope", lambda cohort: (["subq_snap"], [key]))
+    monkeypatch.setattr(swap, "_result_root", lambda cohort: tmp_path / "paired-measurements")
+    primary, reversal = tmp_path / "paired.zip", tmp_path / "meaning.zip"
+    monkeypatch.setattr(robustness_export, "export_path", lambda cohort: primary)
+    monkeypatch.setattr(swap, "export_path", lambda cohort: reversal)
+    monkeypatch.setattr(swap, "build_export", lambda *, cohort: reversal.touch(exist_ok=False))
+    monkeypatch.setattr(swap, "read_export", lambda *, cohort: (
+        {}, {"status": "verified_export", "sha256": file_sha256(reversal)}))
+    with runner(local, review_scope="dataset") as c:
+        approved = c.preview(key)["approval"]
+        steps = [DatasetApproval(key, approved, approved)]
+        settings = digest(c.settings)
+        monkeypatch.setattr(qualification, "decision_selector", lambda *a: {"settings_sha256": settings})
+
+        def seal(*, cohort):
+            receipt, = paths.results_dir("robustness", key, c.model.name, phase="A2").glob("*.json")
+            primary.write_text(json.dumps(dict(dataset=key, provider=c.model.name, file=receipt.name,
+                                               json_sha256=file_sha256(receipt), design_sha256=receipt.stem,
+                                               settings_sha256=settings, release_evidence="recorded_settings")))
+
+        monkeypatch.setattr(robustness_export, "build", seal)
+        monkeypatch.setattr(swap, "_prior_export", lambda _: (
+            pd.DataFrame([json.loads(primary.read_text())]), file_sha256(primary)))
+        args = dict(transport=lambda: api, cohort="example_added", acceptance=tmp_path / "approval")
+        pilot = c.execute("pilot", approval=approved, dataset_id=key, http=api)["pilot_receipt"]
+        with pytest.raises(ValueError, match="complete panel"):
+            run_replays(c, c, steps, **args)
+        c.execute("extract", approval=approved, dataset_id=key, http=api, pilot_receipt=pilot)
+        before = len(api.calls)
+        denied = Mock(side_effect=ValueError("not qualified"))
+        monkeypatch.setattr(qualification, "benchmark_evidence", denied)
+        with pytest.raises(ValueError, match="not qualified"):
+            run_replays(c, c, steps, **args)
+        assert len(api.calls) == before
+        monkeypatch.setattr(qualification, "benchmark_evidence", Mock())
+        first = run_replays(c, c, steps, **args)
+        assert first["new"] == 2 * (4 + 2)
+        second = run_replays(c, c, steps, **args)
+        assert second == dict(first, new=0)
+        assert len(api.calls) == before + 12
+
+
+def test_hosted_replay_workspace_is_local_and_scoped(local, hosted_work):
+    from study.hosted_workspace import activate
+
+    with runner(local) as c:
+        c.execute("pilot", approval=c.preview()["approval"], http=Provider())
+    activate()
+    normal = paths.results_dir("robustness", phase="A2")
+    rest = paths.results_dir("metrics", phase="B1")
+    with paths.hosted_replay_workspace() as root:
+        assert root == hosted_work / "campaigns" / "replay-output"
+        assert paths.manifests_dir("A0").is_relative_to(root)
+        assert paths.results_dir("robustness", phase="A2").is_relative_to(root)
+        assert paths.results_dir("metrics", phase="B1") == rest
+        with pytest.raises(ValueError, match="workspace"):
+            paths.results_dir("../outside", phase="A2")
+    assert paths.results_dir("robustness", phase="A2") == normal
+
+
+def test_provenance_never_forwards_the_inference_key(monkeypatch):
+    from decisionlift.core import provenance
+
+    def fake_git(*args, env, **kwargs):
+        assert "DECISIONLIFT_FIXTURE_API_KEY" not in env and "CUSTOM_SECRET" not in env
+        assert "PATH" in env
+        return SimpleNamespace(returncode=0, stdout="revision")
+
+    monkeypatch.setenv("DECISIONLIFT_FIXTURE_API_KEY", "fixture-key")
+    monkeypatch.setenv("CUSTOM_SECRET", "test-token")
+    monkeypatch.setattr(provenance.subprocess, "run", fake_git)
+    assert provenance._git("rev-parse", "HEAD") == "revision"
 
 
 def test_replays_have_distinct_keys_and_share_the_grant(local, monkeypatch):
@@ -1435,6 +1641,36 @@ def test_luna_refusal_stays_charged_without_creating_a_feature_or_buying_it_twic
         assert not (c.root / "transfer.json").exists()
 
 
+def test_explicit_free_rate_rejections_back_off_without_charging_twice(local, monkeypatch):
+    from dataclasses import replace
+
+    from extensions.hosted_models import subq_snap
+
+    # Synthetic route with the documented rate refusal, no network or sleeps.
+    monkeypatch.setattr(subq_snap, "SPEC", replace(subq_snap.SPEC, retryable_statuses=frozenset({429})))
+    api = Provider()
+    received = []
+    accepted = api.request
+
+    def request(method, url, headers, body):
+        received.append(body)
+        if len(received) <= 3:
+            return 429, {"retry-after": "5"}, b'{"error":{"code":"rate_limit_error"}}'
+        return accepted(method, url, headers, body)
+
+    api.request = request
+    with runner(local) as c:
+        delays = []
+        monkeypatch.setattr(c.gate, "defer", delays.append)
+        receipt = c.execute("pilot", approval=c.preview()["approval"], http=api)
+        assert len(received) == 4 and len(set(received)) == 1
+        assert delays == [5, 8, 16]
+        assert receipt["totals"]["attempts"] == 4
+        assert receipt["totals"]["input_tokens"] == 50 and receipt["totals"]["completed"] == 1
+        assert receipt["totals"]["held_usd"] == 0
+        assert receipt["totals"]["spent_usd"] == pytest.approx(.00005)
+
+
 def test_window_uses_one_pilot_and_resumes_without_duplicate_calls(local):
     from study.hosted_queue import DatasetApproval, run_window
 
@@ -1456,6 +1692,89 @@ def test_window_uses_one_pilot_and_resumes_without_duplicate_calls(local):
         assert result["complete"] and result["new"] == n - 2
         last = run_window(c, c, [scope], max_new=1, transport=lambda: api)
         assert last["complete"] and not last["new"] and len(api.calls) == n
+
+
+@pytest.mark.parametrize("unavailable", [502, 503, 504])
+def test_single_unavailable_reply_preserves_charge_and_continues_other_inputs(local, monkeypatch, unavailable):
+    from study.hosted_continuation import UnavailableHolds
+    from study.hosted_queue import DatasetApproval, run_to_completion, run_window
+
+    api = Provider()
+    calls = []
+    accepted = api.request
+
+    def request(method, url, headers, body):
+        calls.append(body)
+        if len(calls) == 2:
+            return unavailable, {}, b'{"error":{"code":"service_unavailable"}}'
+        return accepted(method, url, headers, body)
+
+    api.request = request
+    one = local[0]["dataset_id"]
+    panel = [*local, dict(local[0], dataset_id="second")]
+    with runner(panel, review_scope="dataset", workers=1) as base:
+        holds = UnavailableHolds(1)
+        plan = base.review["plan"]
+        c = Campaign(plan, base.model, base.limits, panel, holds=holds)
+        delays = []
+        monkeypatch.setattr(c.gate, "defer", delays.append)
+        steps = []
+        for dataset in (one, "second"):
+            approval = c.preview(dataset)["approval"]
+            assert approval != base.preview(dataset)["approval"]
+            steps.append(DatasetApproval(dataset, approval, approval))
+        with pytest.raises(ValueError, match="outage policy"):
+            run_window(c, c, steps, max_new=2, transport=lambda: api)
+        receipt = run_to_completion(c, c, steps, transport=lambda: api)
+        assert not receipt["complete"] and receipt["new"] == len(calls) - 1
+        assert delays == [10]
+        assert len(calls) == local[0]["unique_inputs"] * 2
+        report = c.report()
+        assert report["totals"]["held_usd"] == pytest.approx(.0001)
+        assert report["totals"]["spent_usd"] == pytest.approx(.00005 * (len(calls) - 1))
+        assert report["datasets"][one]["unresolved"] == 1
+        assert report["datasets"]["second"]["completed"] == local[0]["unique_inputs"]
+        with pytest.raises(ValueError, match="selected dataset"):
+            run_to_completion(c, c, steps, transport=lambda: api)
+        with pytest.raises(ValueError, match="outstanding"):
+            proof = digest(json.loads((c.root / "pilots" / "second.json").read_bytes()))
+            base.execute("extract", dataset_id="second", approval=base.preview("second")["approval"],
+                         pilot_receipt=proof, http=api)
+        assert len(calls) == local[0]["unique_inputs"] * 2
+
+
+@pytest.mark.parametrize("event", ["pilot", "other_status", "too_many", "wrong_hash"])
+def test_holds_never_clear_unreviewed_or_excess_failures(local, event, monkeypatch):
+    from study.hosted_continuation import UnavailableHolds
+    from study.hosted_queue import DatasetApproval, run_to_completion
+
+    api = Provider()
+    calls = []
+    accepted = api.request
+
+    def request(method, url, headers, body):
+        calls.append(body)
+        if len(calls) == 1 and event != "pilot":
+            return accepted(method, url, headers, body)
+        return (500 if event == "other_status" else 503), {}, b"{}"
+
+    api.request = request
+    with runner(local, review_scope="dataset", workers=1) as base:
+        holds = UnavailableHolds(1)
+        c = Campaign(base.review["plan"], base.model, base.limits, local, holds=holds)
+        monkeypatch.setattr(c.gate, "defer", lambda n: None)
+        approval = c.preview(local[0]["dataset_id"])["approval"]
+        scope = DatasetApproval(local[0]["dataset_id"], approval, approval)
+        if event == "wrong_hash":
+            scope = DatasetApproval(scope.dataset_id, base.preview(scope.dataset_id)["approval"], approval)
+            with pytest.raises(ValueError, match="approvals"):
+                run_to_completion(c, c, [scope], transport=lambda: api)
+            assert not calls
+            return
+        with pytest.raises(RuntimeError, match="ambiguous"):
+            run_to_completion(c, c, [scope], transport=lambda: api)
+        assert len(calls) == {"pilot": 1, "other_status": 2, "too_many": 3}[event]
+        assert c.report()["totals"]["unresolved"] == (2 if event == "too_many" else 1)
 
 
 def test_continuous_queue_resumes_one_signed_panel_and_stops_at_its_end(local):

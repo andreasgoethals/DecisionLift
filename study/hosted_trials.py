@@ -13,11 +13,15 @@ class HostedTrials:
 
     hosted_replay = True
 
-    def __init__(self, campaign, item, pilot, worker):
+    def __init__(self, campaign, item, pilot, worker, *, meaning=False):
         self.settings = campaign.settings
         self.item, self.pilot, self.worker = item, pilot, worker
         self.design = None
+        self._prepared = None
+        self.meaning_replay = meaning
         name = "pilot" if pilot else "full"
+        if meaning:
+            name = "meaning_swap." + name
         self.path = campaign.root / "trials" / item["dataset_id"] / (name + ".json")
 
     def input_signature(self, payload):
@@ -26,6 +30,8 @@ class HostedTrials:
         return digest(api_preview(request))
 
     def start(self, design):
+        if self.meaning_replay != (design.get("study") == "meaning_swap"):
+            raise ValueError("Use separate paid designs for ordinary replays and meaning reversals")
         if (design["provider"] != self.settings["provider"] or design["settings"] != digest(self.settings)
                 or design["pilot"] is not self.pilot or design["source"] != self.item["input_set_id"]
                 or design["dataset"] != self.item["dataset_id"]):
@@ -35,15 +41,45 @@ class HostedTrials:
         write_json(self.path, design)
         self.design = digest(design)
 
-    def evaluate_trial(self, request, variant):
+    def _tag(self, request, variant):
         if not self.design or json.loads(request.settings_json) != self.settings:
             raise ValueError("Verify the trial design and settings first")
         trace = dict(dataset_id=self.item["dataset_id"], variant=variant, design=self.design)
         # Paid identity includes trial and variant. They are never added to the
         # publisher payload. The same key also scopes Sqwish idempotency.
-        tagged = replace(request, provenance_json=canonical_json(trace),
-                         settings_json=canonical_json(dict(self.settings, replay=trace)))
-        status = self.worker.evaluate(tagged)
+        return replace(request, provenance_json=canonical_json(trace),
+                       settings_json=canonical_json(dict(self.settings, replay=trace)))
+
+    def prepare_trials(self, calls):
+        """Use the ordinary bounded worker pool and quota for the exact paid variants."""
+        fresh = []
+        known = set()
+        for request, variant, previous in calls:
+            tagged = self._tag(request, variant)
+            if tagged.cache_key in known:
+                raise ValueError("Duplicate paid trial in an A2 batch")
+            known.add(tagged.cache_key)
+            if previous is None:
+                fresh.append(tagged)
+            else:
+                saved = self.worker.cache.get(tagged, kind="verified_response")
+                if saved is None or digest(saved) != previous:
+                    raise ValueError("Restore the paid reply matching the existing A2 result")
+        if fresh:
+            counts = self.worker.run(fresh)
+            if (counts.keys() - {"completed", "cache_hit", "recovered_response"}
+                    or sum(counts.values()) != len(fresh)):
+                raise RuntimeError(f"Replay interrupted. Check the paid ledger before resuming: {counts}")
+        self._prepared = known
+
+    def evaluate_trial(self, request, variant):
+        tagged = self._tag(request, variant)
+        if self._prepared is None:
+            status = self.worker.evaluate(tagged)
+        elif tagged.cache_key not in self._prepared:
+            raise ValueError("The requested trial differs from its signed replay batch")
+        else:
+            status = "missing prepared reply"
         raw = self.worker.cache.get(tagged, kind="verified_response")
         if raw is None:
             raise RuntimeError(f"Replay stopped with ledger status {status}")

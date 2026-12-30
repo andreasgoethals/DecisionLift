@@ -64,6 +64,8 @@ decision_extensions:
   with_jev: {parent: open_weight, add: [jev]}
   # Install the named plug-in to enable these cohorts. The first release remains fixed.
   starlord: {parent: open_weight, add: [starlord_27b], plugins: true}
+  karpo: {parent: open_weight, add: [karpo_31b], plugins: true}
+  strands31: {parent: open_weight, add: [strands_decider_31b], plugins: true}
 non_text_columns: all_original_numerical_and_categorical_features
 # Two publications of this dataset have identical features and request bytes.
 # The completed recovery job 11794789 wrote the selected revision.
@@ -75,74 +77,182 @@ dataset_feature_artifacts:
     starlord_27b:
       per_column: d24a53060d6422b12250674bed70cb72dc634cd45cff8d1b8ec13267be0492d6
       joint: 9498422dc1906ed7b1d894d577788aa1b0bc23c41c2bf6f62b7e7598b44726b1
+    karpo_31b:
+      per_column: 45040029b524af415656db26a01bbf109c273efedc4d9c56fbcfd61c891ddc60
+      joint: c228f6cbd75372d4c62c622c00f9777a4ae09a9051e48d656ec0f681f5788567
+    strands_decider_31b:
+      per_column: be22a1ba94d0aa16b846ab316db5ffa89eb6322e59fb082c1d3faa1e4c82ff7a
+      joint: 82df283470cb9690d67328e4b85ce06e83ed02e0e28fac75436752b75a850bcf
   BIN_TEXT_FAKE_JOB_POSTING:
     starlord_27b:
       per_column: e42f34f9ce968edca9dfb9cdbd51f5d876e9cd116efbb086987dba806e1a55a9
       joint: 50d54b7c624fb89b41d9c89ad827ac67602eae3bfa82ebabab683ae6ad44b0c2
+    karpo_31b:
+      per_column: a7826e5132450fabdd8a45e1a00e4888e344cab1f8274c8a42976fe9e0beb7ff
+      joint: e6ced0bc87b553ebf552d5e99bb407294a341fa634c2c5d4114f0c24147dba9d
+    strands_decider_31b:
+      per_column: 7cc30bd444addcb44dfb54b3dc20a538a95bbd88df05b2eedb92f71d7b25c42a
+      joint: 8d7e20e236671324fad2ec73cd703ff0402b3e8f47560de2603deda3c0def663
   BIN_TEXT_JIGSAW_TOXICITY:
     starlord_27b:
       per_column: 6fd9b2c5d43cf0b3f07dbcbf2825e11693a20fc5bbaec6941f30eae29cdf3c0f
       joint: e62e779cbb8e62bdd6dedd9aea7f85550b7ba880df8212bc731f04cf2660c920
+    karpo_31b:
+      per_column: eae3b9f8f44e0c0df62a8935b5855df9c97291ec627484e3cf9a92b15bdbf7f6
+      joint: 1d05c47d4119a753f1f24eb34d69b187b95878d4db777ec4914b9f96833c3f3a
+    strands_decider_31b:
+      per_column: aecaadfabceb5bab8b9683c1b83e9bc7c20b3b23a6cc41ee72ce308968536cf8
+      joint: 78144800367df4e7214d5806a630a393b9899288b674ccbc66668e90e20ab2c0
   BIN_TEXT_KICKSTARTER_FUNDING:
     starlord_27b:
       per_column: 264edd03ef1a4a838afd9d200ee478b41fe527e7386a1ce8f87d7f8a070c7d92
       joint: 3aee8b465ba524552ed830f8d05c3d771f9cd209ae8a3a2c9a2a39a4021a6ecb
+    karpo_31b:
+      per_column: aa7f2c2007f2bf46edf0290a788115e85e4e77d7796decf0d3494dfb73aa2618
+      joint: f656b083ee4cf46b3412e477b0a899f35adfbe0ce03b0bdee441d5b624c06c8b
+    strands_decider_31b:
+      per_column: c9dc45458a3868cfa7a97914014c14f58cef89c2369e876ca3513662704e0ff0
+      joint: ca27a7540ac063fd6a581dd9c78ab57a3b0ea662889e976cef1df7573487784f
   MUL_TEXT_DATA_SCIENTIST_SALARY:
     starlord_27b:
       per_column: 89a87a94ab6d35336f54385ac51aa5e4aaccc050fca87eb5cde16d82ec530f61
       joint: 02f1e415f0a019050bbb0225cc143a7cb584cfe9ee65ef1cea9bf81d12419b2b
+    karpo_31b:
+      per_column: 0241b0c0576c24891f26f2d66605383b3432c39c4e220af63bfb6af94c6cfbb5
+      joint: 53e73db1929524a690b5eb9bb58704e3c3f553e93c7b243f0ac03b343153ac47
+    strands_decider_31b:
+      per_column: c21432ddb7c48dbc8c8ef29f9b5ac2fcc9f26de8859a18404e36ae63e8bb8479
+      joint: eaa23c790a2a4b5e39775f40a07af7dc2d48f7bb6c917aa9a1a261939f12c2ea
   MUL_TEXT_MICHELIN_RESTAURANTS:
     starlord_27b:
       per_column: 5d13ca66341900cd7d87e2e7d37fbdba0fcbb588a22d45f51fc12de3e1ecba67
       joint: 00d8929a79deeb2dffc63eaeeeedf397ace83b3a3bd8d46205d136761e89bdd5
+    karpo_31b:
+      per_column: dada00a7ce3b1ff75cbb575f7417e379487f662243d241e7462ff35a670524e7
+      joint: 012d44643a251f429f91c7b51a70fccebd61e2a88942c61e426b662eb04483cd
+    strands_decider_31b:
+      per_column: 7e83e5da9636d76a8e5d17b04e4f43af5164f1aad2be04ef069b9647fbc066c1
+      joint: 8601206c6863e89f106a0c5b049083917b7092a68e7fb658c15c2b78021cdd60
   MUL_TEXT_PRODUCT_SENTIMENT:
     starlord_27b:
       per_column: fa38d42519caf8e3b85c2511fd391c8abfdd7100357b3f8ce90064903581c068
       joint: 02477fb92a5d4d67f56dadc9e8748be76bf8d8fb05f65d13b7816631b2ccd04e
+    karpo_31b:
+      per_column: 1aaa7e32385cef3849e01dbb62b574419a86ccefb75091ef2819d8777c7a3403
+      joint: 90fdd74de215bd9d588e00c1d5c142f09e3f2809c09d53e766c7f78af57b0652
+    strands_decider_31b:
+      per_column: fb6ea37ecea1b19ee17967aa2ba3bf65885033c18ffe77a30706fc04043f76f0
+      joint: e9a288de77beeb0a964004646be13abacde7e78683bdb45dbc9adad1d083b730
   MUL_TEXT_WINE_REVIEW:
     starlord_27b:
       per_column: b6b7f7616ef80826b27e3230c41d254c2600253b7d3dba2846e17ea2f9974b81
       joint: d2b8abfd9f4b6fb3aef31b4990228f57e117bda9347e5bd189673f8fa30d4abd
+    karpo_31b:
+      per_column: 53948aa11556ba871bc24a004e2e70a5377832d3aa08bbfa6b612daeca877f83
+      joint: 0c55c2dae2349b165d8ba4b79128287dfc0d944fc8d2dd8e75f82381b4007b6d
+    strands_decider_31b:
+      per_column: 1b4f8eb580d6bcc4e527b34ffe9eae980c00719df2151b897da4d01e397d54ac
+      joint: c154abb701aaeb4db079a8c851c6095215e79c68a4da2559fc4d80de2bb08d48
   MUL_TEXT_WOMEN_CLOTHING_REVIEW:
     starlord_27b:
       per_column: c5cda0235d1bda85403a2fa98a727e797b8574aa6345d2a09ef30e0668bb266e
       joint: fea346d830c2ba228a8172bd00d29e9c8c69f3a6b373e7bf6f66ada7bfa6a9c1
+    karpo_31b:
+      per_column: c2ab4765b43839757cdae9f21a79e20090b96335cc9a6753f5a7d10984a0108f
+      joint: 611cda10129ead55eb6de89cecca2c4f4fa194f3be2f8056cfb287fa998930a2
+    strands_decider_31b:
+      per_column: 8be47a9cd320840319a7656bd28fc480014ed9e24a13e32cad25d40bf085c495
+      joint: 81cd3f0658ac59510453ec9446e47a757a59cb8825e73c3a837f17cf8088d9a9
   REG_TEXT_BABIES_PRICES:
     starlord_27b:
       per_column: 135371426bf1c7350e7d176df39320a04029e4b51021b4796cc6e38dd5f45b7f
       joint: 2b3d51954e68e1699303b2b509dd90f0845ebffb7871ed5ca79165a735ea6058
+    karpo_31b:
+      per_column: 574559cd76d6ab57521a8e478976f9e2369de69ba3cd18ebbe09da25f55ab244
+      joint: 4e31240e82b37438717f1e78f254a34933403f09c22b051b3f0e79e61144fd70
+    strands_decider_31b:
+      per_column: 6f378f87ec7982dead6f13760a84b7f912ff9ce0edef5c222c21f24030ca6a63
+      joint: b1e9488cc06fbf48473fe95e52b59a1c2881396a49666424fad64d24012245d3
   REG_TEXT_BOOK_PRICE:
     starlord_27b:
       per_column: f2aa2c1f27dd41b2ac7f436597abbeba79a210a4a4d4167edcf4bfad28a285a2
       joint: efd16a65754d2885544bc3743ce39e6b924b2c2218a1b3d8eb7c4f29da7b1d58
+    karpo_31b:
+      per_column: a7b2feff44ab59a3b29344135c480683218a4dea3883f06f8d21a69a83b6b5e6
+      joint: ea15d49f91a26bc5f6df7fe06a2b3f50fa2e6db39d23b3fad1161a8ee773377a
+    strands_decider_31b:
+      per_column: a70c4c9826a72ce1aea6925fec71e37b5654f1138e5c989756fb30e055cd351e
+      joint: 1f0903d87ddd173bb32dc0895deb5761191731a229c18a5b5eceeb48ace30ace
   REG_TEXT_BOOK_READABILITY:
     starlord_27b:
       per_column: 410760c3f6e0a72787fb5eec4d6dd386db202cad5038bcaa15e506be87a12ed9
       joint: 96232d1fb9811e0e9e6e0c868dfd63504ff16974ee510f9baa1420afacdc9ce8
+    karpo_31b:
+      per_column: 942c639f4e36f5d0d00f271b5882ee1182ebfd6086986b0f2ee0f0a03c0c9e3e
+      joint: d5cd4f66d066721dace6d648259ce419d02780c31e980ec9e45546898cc13612
+    strands_decider_31b:
+      per_column: 1d231438efc226903c0d52552d186591effdb3195fb1110ea0de9cba9fadc42e
+      joint: 7f83324cd60962a2bfd599a14e7e7a4aa9d54e22529ff95f2adb2b565837ba48
   REG_TEXT_MERCARI_MARKETPLACE:
     starlord_27b:
       per_column: 807875738e571c733db88bfc92ac1f6a576cdc85378f3e6ef56bec19da7896e2
       joint: cd7fe06a8888303a4900cef6a4d6d85d2272290a06a2ef00cc39dcc5720f3fbd
+    karpo_31b:
+      per_column: aa64e8a21884becfcc880e4f9e4904db1ed57aaaccd10af34bdde13654cb46fb
+      joint: 5c50ae66a0a2849417ab086869a4d58d03a294c55835e28bd03e8136631bea86
+    strands_decider_31b:
+      per_column: 0ced91ee6c5edc550e6b810f89168a59fbd9c737f646127a56df3ba7ad6b3189
+      joint: 0bb11c26cde39b65107a2c7e40d07103382ba79f760aa676867e9ea9d7a99074
   REG_TEXT_MONTGOMERY_SALARIES:
     starlord_27b:
       per_column: c5ed613a5809129f344972c9ba27df33547ce27f6f2c5e3ed5e7c8f1cda3db99
       joint: a1abb0f7af8ac816895495274444ee9ccb54b36eec4e1adf317c7badeade9121
+    karpo_31b:
+      per_column: dc6301a15f4b5e020552d5e9612b2303526553f99261184af546298b7cf9ec57
+      joint: 52592da9c75830b0d8b3b2358383c95460a66dd2bd8cc03c3a9d5b6ae332a62f
+    strands_decider_31b:
+      per_column: b2370ffa604451d676b0226113329c14c10bfdd55b4d816110160a2edd19ec30
+      joint: b43f171ad691012dc2e3669e305b782a0cf150f2644101a7f4ad91715eaea2dd
   REG_TEXT_ROTTEN_TOMATOES:
     starlord_27b:
       per_column: 7e5615fd1d83d620524d952da0814f836ac779e8c744ee71119e56f38d34919d
       joint: 570de7ab4d3b75724df59a65cb672a5b9975a4a42a6b436063c6cc62aeb3c6d9
+    karpo_31b:
+      per_column: ec6d9df84f469d6f241e664b81897d204c922e2e13b23ac17441b7fc6adb9c70
+      joint: 1b68e8265184f4d52f89b96e96ed489acf544907649a3c70f59680bf44f1b27d
+    strands_decider_31b:
+      per_column: a9421ded5c3909c8a2b997c819ed8282643e45ae870c33fa647937be6c3f1868
+      joint: 8ce24c44ae0427f5940e15968e13b1ec48539debf398fb7deb90f994f14a3f85
   REG_TEXT_SCIMAGOJR_IMPACT:
     starlord_27b:
       per_column: 12dc333b2027367a209607ea6d8a1c99615417eb869b26cf8cfdfdeac7af8092
       joint: 9efade5f6cd73763b09c4104371f14c4ade7d35e26d1c7dff68155e2a377a700
+    karpo_31b:
+      per_column: eeabd70affec518fc6dfc47a8203881d495c4b507c6f2a839fe76d50287ae493
+      joint: 3f86c0bb328ececea0580627310881abb49edfa9eaaa4746ebff3239971fa9c8
+    strands_decider_31b:
+      per_column: f81643f4ddbba9a103b1f336841b6cdfb2184c626b01762bfcf0dbf78a5a3a38
+      joint: 4f83e34aa93a151c4036f80a8e8f04e9826edc925886b36a6fe787a92033ff81
   REG_TEXT_VANCOUVER_SALARIES:
     starlord_27b:
       per_column: 8cf30fd366c60adb5a79c7eb5bb5e44b454f41c4199cfaeb875d97c77dde7125
       joint: d0b026c2eedaebbf73fc5d5398b981290936b480ef560f05ab52425dfa8b4710
+    karpo_31b:
+      per_column: 7ccabaacc20a440ab12c86856a76a4abceb65b778aedaa63dd11a21e50a2d0d7
+      joint: 74dec3eca35648b0124430ec16dd6dc34e08b0d75aa1ca503f2be9f0d015bbe5
+    strands_decider_31b:
+      per_column: 435bfa928387154ac9da9f462dae8d1aa9a211a454b7a3c6d75627bc7801df00
+      joint: 598f07cd756d11d6df5594b4cc340fa18c15a3b3250a34718dbf9de8f38146a8
   REG_TEXT_VIDEO_GAMES_SALES:
     starlord_27b:
       per_column: cf4718a6eb7fd664377dcdd3e483d3b5f650ae8790827274daa36453a9dfc760
       joint: 1ce301fef0e2084b01478c03207eb521c23a8818acaeec3537894a04b90902a8
+    karpo_31b:
+      per_column: 8f36441607605427453eec39e61c34e929d37e3f8d5d0d7e3668a95ab931d193
+      joint: 6c61ebbab5439a726b871365cb449b07c6f6cbd28956533851899780bf067e01
+    strands_decider_31b:
+      per_column: 0070365712b38154ee461ed9ca7bfb0903eee451abfe9848e02a3061a107124d
+      joint: d57dd245451a8459d0b84a61512fea8aab5acfdc73e7a1e417651ac05899f022
 feature_selectors:
   starlord_27b:
     provider: starlord_27b
@@ -151,6 +261,20 @@ feature_selectors:
     question_bank_id: a81d6e9c60687b64530924c4c429909423941e5ca363b5f2fb4bae0465df2ed5
     question_variant: documented
     settings_sha256: 0a527ae5a0f1888e67f27e5d0d2fb09c9fa7c3aa7824afa55046c0d701666f04
+  karpo_31b:
+    provider: karpo_31b
+    model: MachinePulseAI/karpo-decision-31B
+    version: 1058445af377a288a9f0100adae06bd577ef9ce2
+    question_bank_id: a81d6e9c60687b64530924c4c429909423941e5ca363b5f2fb4bae0465df2ed5
+    question_variant: documented
+    settings_sha256: 83bce01ed72993f9059245a462a94f7cffcfa81f83da4e90e07dd5ce1e078cde
+  strands_decider_31b:
+    provider: strands_decider_31b
+    model: StrandsAgents/strands-decider-31B-gemma4-v2-2611
+    version: ddaf9e068f5277e17a3e1d7ae7ffdecbd67fbebb
+    question_bank_id: a81d6e9c60687b64530924c4c429909423941e5ca363b5f2fb4bae0465df2ed5
+    question_variant: documented
+    settings_sha256: 90db46d28ee3fc8dc77edd0017042386c5779529c3a704b24e90163d361c0c03
   jev: null
   liquid:
     provider: liquid

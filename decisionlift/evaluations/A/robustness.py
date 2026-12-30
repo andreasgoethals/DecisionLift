@@ -256,6 +256,63 @@ def effect(reference, result, regression):
     return out
 
 
+def write_trial_receipt(path, body):
+    """Preserve the proof cited by downstream exports when a paid run resumes."""
+    if body["design"].get("observability") == "outbound_request_body" and path.exists():
+        saved = json.loads(path.read_bytes())
+        # Starting a fresh process changes the run timestamp, not the experiment.
+        def scientific(record):
+            # SQLite sample numbers are integers in memory and JSON keys on disk.
+            return json.loads(canonical_json({k: v for k, v in record.items() if k != "run"}))
+
+        if (path.is_symlink() or not saved.get("run") or saved.get("completed") is not True
+                or scientific(saved) != scientific(body)):
+            raise ValueError("The completed hosted trial differs from its existing receipt")
+        return path
+    return write_json(path, body)
+
+
+def prepare_hosted(records, db, client, trials, transform):
+    """Warm a bounded group of independent API calls, then score in the frozen order.
+
+    This hook is optional. Native providers retain the original batch composition.
+    Rebuild the same intervention the sequential readout will see. Never purchase
+    a field-order variant when the wire format canonicalises the two orders.
+    """
+    from itertools import islice
+
+    iterator = iter(records)
+    settings = canonical_json(client.settings)
+    while batch := list(islice(iterator, 32)):
+        calls = []
+        for record in batch:
+            n = record["input_no"]
+            if record["payload_sha256"] != trials[n]["key"]:
+                raise ValueError("Sample fingerprint changed")
+            original = json.loads(canonical_json(record["payload"]))
+            reference = client.input_signature(original)
+            saved = {v: json.loads(raw) for v, raw in db.execute(
+                "SELECT variant,data FROM results WHERE input_no=?", (n,))}
+            for variant in trials[n]["variants"]:
+                payload = transform(original, variant, n)
+                signature = client.input_signature(payload)
+                last = saved.get(variant)
+                if variant == "field_order" and signature == reference:
+                    if last is not None and (last["status"] != "canonicalized_by_runtime"
+                                             or last["native"] != signature):
+                        raise ValueError("Saved field order differs from the current API representation")
+                    continue
+                if variant != "original" and not replay_names([variant]) and signature == reference:
+                    raise ValueError("The intervention did not change the outbound request")
+                if last is not None and (last["status"] != "measured" or last["native"] != signature
+                                         or not last.get("response_sha256")):
+                    raise ValueError("Saved replay differs from the current API representation")
+                request = IntendedRequest(json.dumps(payload, ensure_ascii=False), settings, "{}")
+                calls.append((request, variant, last["response_sha256"] if last else None))
+        client.prepare_trials(calls)
+        yield from batch
+
+
 def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=False):
     from decisionlift.core import registry
     from decisionlift.core.interfaces import HostedDecisionModel
@@ -393,6 +450,11 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
             records = iter_prepared_inputs(
                 path, input_set_id=identity, input_numbers=numbers[start : start + 500]
             )
+            if hosted and callable(getattr(client, "prepare_trials", None)):
+                def transform(original, variant, _n):
+                    return intervene(original, variant, wording, studies=cfg["studies"])
+
+                records = prepare_hosted(records, db, client, trials, transform)
             for record in records:
                 n = record["input_no"]
                 if record["payload_sha256"] != trials[n]["key"]:
@@ -539,7 +601,7 @@ def run(dataset, provider, *, pilot, acceptance, client=None, archive_audit=Fals
             comparison["above_tolerance"] = sum(
                 not replay_evidence.within_tolerance(d, design["parity_tolerance"], design) for d in deviations
             )
-        return write_json(
+        return write_trial_receipt(
             receipt,
             dict(
                 design=design,

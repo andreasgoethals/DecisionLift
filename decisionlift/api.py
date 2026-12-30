@@ -74,6 +74,8 @@ selected_entries = _late("decisionlift.core.registry", "selected_entries")
 observed_log_losses = _late("decisionlift.evaluations.common.metrics", "observed_log_losses")
 shared_splits = _late("decisionlift.evaluations.common.protocol", "shared_splits")
 analysis_entries = _late("decisionlift.evaluations.common.components", "analysis_entries")
+dataset_scope = _late("decisionlift.evaluations.common.components", "dataset_scope")
+is_gateway_error = _late("decisionlift.models.decision.hosted.client", "is_gateway_error")
 semantics_catalog = _late("decisionlift.core.registry", "semantics_catalog")
 evidence_path = _late("decisionlift.core.utils.acceptance", "evidence_path")
 reviewed_acceptance = _late("decisionlift.core.utils.acceptance", "reviewed_acceptance")
@@ -195,7 +197,8 @@ __all__ = [
     "hosted_release", "hosted_transport", "hosted_usage", "materialize_views",
     "pooled_hosted_transport", "timing_journal",
     # Study-facing utilities.
-    "analysis_entries", "canonical_json", "dataset", "digest", "evidence_path", "file_lock", "file_sha256", "recover_rollback", "identity_view", "load_catalog",
+    "analysis_entries", "canonical_json", "dataset", "dataset_scope", "digest", "is_gateway_error",
+    "evidence_path", "file_lock", "file_sha256", "recover_rollback", "identity_view", "load_catalog",
     "load_config", "load_dataset", "load_yaml", "observed_log_losses", "shared_splits", "paths", "reviewed_acceptance", "run_identity",
     "selected_entries", "semantics_catalog", "structure", "text_value", "version_label", "versions",
     "write_json",

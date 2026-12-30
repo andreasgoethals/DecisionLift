@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import sqlite3
 from contextlib import closing
+from threading import Lock
 
 from decisionlift.api import digest, reviewed_acceptance
 
@@ -36,7 +37,7 @@ def read_continuation(path, review):
     return body
 
 
-def reservation_snapshot(path, usage, limits):
+def reservation_snapshot(path, usage, limits, *, expected=None):
     """Bind the exact set of unanswered requests without exposing their text."""
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         rows = db.execute(
@@ -45,6 +46,8 @@ def reservation_snapshot(path, usage, limits):
             "WHERE reserved_usd != 0 OR status NOT IN ('completed','pending') ORDER BY request_key"
         ).fetchall()
     bound = limits.max_billed_input_tokens * limits.input_price_per_million / 1e6
+    if expected is not None and {row[0] for row in rows} != expected:
+        raise ValueError("Unresolved keys differ from the deferred requests")
     if not rows or len(rows) != usage["unresolved"] or not math.isclose(
         usage["held_usd"], len(rows) * bound, rel_tol=1e-12
     ):
@@ -72,3 +75,70 @@ def check_reservations(campaign, report, selected, review):
             actual[name] = reservation_snapshot(campaign.store(item), usage, campaign.limits)
     if actual != allowed:
         raise ValueError("Reserved requests have changed since review")
+
+
+class UnavailableHolds:
+    """Bounded, process-local permission to defer missing HTTP 502, 503 or 504 replies.
+
+    No automatic retry or write-off. A restart needs a fresh review of each
+    outstanding reservation. A pilot always stops immediately on an error.
+    """
+
+    def __init__(self, maximum):
+        if type(maximum) is not int or maximum < 1:
+            raise ValueError("Choose a positive number of unavailable requests to hold")
+        self._maximum = maximum
+        self._owner = None
+        self._pending = set()
+        self._sealed = {}
+        self._lock = Lock()
+
+    @property
+    def maximum(self):
+        return self._maximum
+
+    def bind(self, campaign):
+        plan = campaign.review["plan"]
+        if (plan.get("review_scope") != "dataset" or plan.get("free_tier")
+                or plan.get("provider_hard_stop") is not True or campaign.model.request_only):
+            raise ValueError("Service holds require a reviewed, funded dataset queue")
+        owner = (digest(campaign.review), campaign.root, campaign._continuation_digest)
+        if self._owner is not None and owner != self._owner:
+            raise ValueError("Use separate outage limits for different campaigns")
+        self._owner = owner
+
+    def defer(self, key, error):
+        """Keep the original reservation in place and never requeue this request."""
+        from decisionlift.api import is_gateway_error
+
+        if not is_gateway_error(error):
+            return False
+        with self._lock:
+            used = sum(row["count"] for row in self._sealed.values())
+            if key in self._pending or used + len(self._pending) >= self.maximum:
+                return False
+            self._pending.add(key)
+            return True
+
+    def verify(self, path, dataset, usage, limits):
+        """Bind every unresolved charge to an exact missing reply before moving on."""
+        with self._lock:
+            if not self._pending:
+                return 0
+            saved = reservation_snapshot(path, usage, limits, expected=self._pending)
+            if dataset in self._sealed:
+                raise ValueError("Do not revisit an interrupted dataset before reconciliation")
+            self._sealed[dataset] = saved
+            self._pending.clear()
+            return saved["count"]
+
+    def review(self, prior):
+        if self._pending:
+            raise ValueError("Review interrupted requests from the previous dispatch first")
+        original = prior["reserved_datasets"] if prior else {}
+        if original.keys() & self._sealed.keys():
+            raise ValueError("A prior reservation cannot be replaced")
+        return {"reserved_datasets": {**original, **self._sealed}}
+
+    def count(self, dataset):
+        return self._sealed.get(dataset, {}).get("count", 0)

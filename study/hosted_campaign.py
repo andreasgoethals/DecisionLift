@@ -34,10 +34,12 @@ from decisionlift.features.extraction.spending import policy_settings, register_
 from decisionlift.features.extraction.token_audit import selected_inputs
 from decisionlift.features.questions.templates import TEMPLATE_VERSION
 from decisionlift.features.stores.cache import ResponseCache
-from study.hosted_continuation import check_reservations, read_continuation
+from study.hosted_continuation import UnavailableHolds, check_reservations, read_continuation
 from study.hosted_workspace import archive_path, archived_usage
 
 _OK = {"completed", "cache_hit", "recovered_response"}
+_REPLAYS = ("replay-pilot", "replay", "meaning-pilot", "meaning")
+_MEANING = ("meaning-pilot", "meaning")
 _FIELDS = {
     "provider", "pin", "price_checked_on", "price_source", "input_usd_per_million",
     "output_usd_per_million", "credit_limit_usd", "max_billed_input_tokens",
@@ -98,6 +100,12 @@ def read_plan(plan):
     limits = ExtractionLimits(plan["credit_limit_usd"], plan["input_usd_per_million"],
                               plan["max_billed_input_tokens"], plan["requests_per_second"],
                               plan["tokens_per_second"], workers=plan["workers"])
+    # Retry only explicit, unbilled rate/capacity refusals identified by the route.
+    # Short bursts on shared endpoints can last longer than three rapid attempts.
+    # The ledger counts attempts across restarts. A quota pause, billing conflict
+    # or missing reply still stops immediately.
+    if getattr(spec, "retryable_statuses", None):
+        limits = replace(limits, max_attempts=8, backoff_initial_seconds=4.0)
     model.body_limit(plan["max_request_bytes"])
     return model, limits
 
@@ -170,7 +178,7 @@ def _reviewed_pacing(limits, plan, pacing):
 class Campaign:
     """One local ledger per dataset and paid request identity. Never spend on a cluster."""
 
-    def __init__(self, plan, model, limits, panel, *, pacing=None, continuation=None):
+    def __init__(self, plan, model, limits, panel, *, pacing=None, continuation=None, holds=None):
         plan, panel = deepcopy(plan), deepcopy(panel)
         expected, reviewed_limits = read_plan(plan)
         self._route = self._route_identity(expected)
@@ -205,6 +213,11 @@ class Campaign:
         self.root = paths.require_project_output(expected)
         if self.root != expected:
             raise ValueError("Hosted campaign storage must not use links")
+        self.holds = holds
+        if holds is not None:
+            if type(holds) is not UnavailableHolds:
+                raise ValueError("Use a bounded service hold policy")
+            holds.bind(self)
         self.validate = model.body_limit(plan["max_request_bytes"])
         self.gate = GrantGate(limits, plan["expires_on"],
                               provider_enforced_tokens=plan.get("provider_enforced_tokens", False))
@@ -243,6 +256,8 @@ class Campaign:
             scope["pacing"] = self._pacing
         if self._continuation_digest:
             scope["continuation"] = self._continuation_digest
+        if self.holds is not None:
+            scope["max_gateway_holds"] = self.holds.maximum
         return selected, digest(scope)
 
     def preview(self, dataset_id=None):
@@ -256,6 +271,8 @@ class Campaign:
         options = {"pacing": dict(self._pacing)} if self._pacing is not None else {}
         if self._continuation_digest:
             options.update(continuation=self._continuation_digest, panel_limit_usd=self.panel_limit)
+        if self.holds is not None:
+            options["max_gateway_holds"] = self.holds.maximum
         return dict(**self.pin, **self.account_basis, **options, root=str(self.root), approval=approval,
                     dataset_id=dataset_id, minimum_interval_seconds=self.gate.interval,
                     campaign_approval=digest(self.review), datasets=len(scope),
@@ -410,20 +427,21 @@ class Campaign:
             write_json(self.root / "usage.json", report)
             return report
 
-    def _extractor(self, client, item, available, *, replay=False):
+    def _extractor(self, client, item, available, *, replay=False, defer_missing=None):
         group = "replays" if replay else "stores"
         cache = ResponseCache(self.store(item, group), item["dataset_id"])
         phase = "A2" if replay else "feature_creation"
         return DatasetExtractor(
             cache, client, self.limits, gate=self.gate, validate_context=self.validate,
-            campaign_available_usd=available, phase=phase,
+            campaign_available_usd=available, phase=phase, defer_missing=defer_missing,
             timings=self.journal(group, item, recover=True),
             log=self.root / "dispatch.log", fast_admission=True,
         )
 
     def _dispatch(self, client, item, *, pilot, available, first_n, through):
         dataset = item["dataset_id"]
-        extractor = self._extractor(client, item, available)
+        isolate = self.holds is not None and not pilot
+        extractor = self._extractor(client, item, available, defer_missing=self.holds.defer if isolate else None)
         # This extractor is local to the dispatch. run() joins the workers even on errors.
         with (
             extractor.cache.threaded_session() as cache,
@@ -436,7 +454,8 @@ class Campaign:
                 counts = extractor.run(stream if first_n is None else islice(stream, first_n))
         expected = min(1, item["unique_inputs"]) if pilot else (first_n or item["unique_inputs"])
         # A non-contiguous resume is checked by total completed, below, after draining workers.
-        if counts.keys() - _OK or (through is None and sum(counts.values()) != expected):
+        allowed = _OK | {"unavailable_held"} if isolate else _OK
+        if counts.keys() - allowed or (through is None and sum(counts.values()) != expected):
             raise RuntimeError(f"Stopped on {dataset}. Check usage and reservations before retrying: {counts}")
 
     def _verify_grant(self):
@@ -445,20 +464,29 @@ class Campaign:
                 or self.gate.expired()):
             raise ValueError("Verify input permissions, grant expiry and provider hard stop before dispatch")
 
-    def _run(self, action, http, dataset_id, acceptance, first_n, through):
-        replay = action in {"replay-pilot", "replay"}
-        pilot = action in {"pilot", "replay-pilot"}
+    def _run(self, action, http, dataset_id, acceptance, first_n, through, cohort=None):
+        replay = action in _REPLAYS
+        pilot = action in {"pilot", "replay-pilot", "meaning-pilot"}
         report = self.report()
+        if action in _MEANING:
+            item = next(i for i in self.panel if i["dataset_id"] == dataset_id)
+            if report["datasets"][dataset_id]["completed"] != item["unique_inputs"]:
+                raise ValueError("Complete the selected feature set before running meaning reversals")
         rows = report["replays" if replay else "datasets"]
         fixed = totals(report["datasets" if replay else "replays"].values())
+        review = None
         if self._continuation_digest:
             review = self._read_continuation()
             if digest(review) != self._continuation_digest or self._continuation != review:
                 raise ValueError("Continuation changed since review")
-            check_reservations(self, report, dataset_id, review)
             append_event(self.root / "dispatch.log", "reviewed_continuation", dataset_id=dataset_id,
                          continuation=self._continuation_digest, panel_limit_usd=self.panel_limit,
                          held_usd=report["totals"]["held_usd"])
+        if self.holds is not None:
+            self.holds.bind(self)
+            review = self.holds.review(review)
+        if review is not None:
+            check_reservations(self, report, dataset_id, review)
         elif report["totals"]["unresolved"] or report["totals"]["held_usd"]:
             raise ValueError("Reconcile all outstanding charges before sending more requests")
         with closing(self.model.backend.open_client(
@@ -473,13 +501,20 @@ class Campaign:
                 available = (self.panel_limit - fixed["spent_usd"] - fixed["held_usd"]
                              - other.get("spent_usd", 0) - other.get("held_usd", 0))
                 if replay:
-                    from decisionlift.evaluations.A.robustness import run
+                    from decisionlift.evaluations.A import meaning_swap, robustness
                     from study.hosted_trials import HostedTrials
 
                     worker = self._extractor(client, item, available, replay=True)
-                    trials = HostedTrials(self, item, pilot, worker)
+                    trials = HostedTrials(self, item, pilot, worker, meaning=action in _MEANING)
                     try:
-                        run(dataset, self.model.name, pilot=pilot, acceptance=acceptance, client=trials)
+                        with paths.hosted_replay_workspace(), worker.cache.threaded_session() as cache:
+                            worker.cache = cache
+                            if action in _MEANING:
+                                meaning_swap.run(dataset, self.model.name, pilot=pilot, client=trials,
+                                                 cohort=cohort)
+                            else:
+                                robustness.run(dataset, self.model.name, pilot=pilot, client=trials,
+                                               acceptance=acceptance)
                     finally:
                         worker.timings.write_summary()
                     return
@@ -488,9 +523,15 @@ class Campaign:
                                  approval=self._scope(dataset)[1], pacing=self._pacing, first_n=first_n, through=through)
                 self._dispatch(client, item, pilot=pilot, available=available, first_n=first_n, through=through)
                 rows[dataset] = hosted_usage(self.store(item), dataset, self.limits)
-                if through is not None and rows[dataset]["completed"] != through:
+                held = 0
+                if self.holds is not None and not pilot:
+                    held = self.holds.verify(self.store(item), dataset, rows[dataset], self.limits)
+                    if held:
+                        append_event(self.root / "dispatch.log", "deferred_unavailable", dataset_id=dataset,
+                                     held=held, held_usd=rows[dataset]["held_usd"], approval=self._scope(dataset)[1])
+                if through is not None and rows[dataset]["completed"] + held != through:
                     raise RuntimeError("The number of completed requests differs from the reviewed target")
-                if rows[dataset]["unresolved"]:
+                if rows[dataset]["unresolved"] != held:
                     raise ValueError("Unresolved charge after extraction")
 
     def _views(self, items, *, for_transfer=False):
@@ -512,7 +553,7 @@ class Campaign:
         return views
 
     def execute(self, action, *, approval=None, pilot_receipt=None, dataset_id=None, acceptance=None,
-                http=None, first_n=None, through=None):
+                http=None, first_n=None, through=None, cohort=None):
         if self._route_identity(self.model) != self._route or digest(self.review) != self._binding:
             raise ValueError("The reviewed plan or route changed, reload the campaign")
         if first_n is not None and (action != "extract" or type(first_n) is not int or first_n <= 0):
@@ -521,8 +562,15 @@ class Campaign:
             action != "extract" or type(through) is not int or through <= 0 or first_n is not None
         ):
             raise ValueError("Use a positive completion target for extraction without a prefix")
-        if self._continuation_digest and action not in {"inspect", "usage", "pilot", "extract"}:
-            raise ValueError("Continuations apply only to dataset pilots and extraction")
+        if (action == "meaning" and (not isinstance(cohort, str) or not cohort.strip())) or (
+            action != "meaning" and cohort is not None
+        ):
+            raise ValueError("Name the exact primary A2 cohort for a full meaning reversal only")
+        if self.holds is not None and (action not in {"inspect", "usage", "pilot", "extract"}
+                or action == "extract" and (first_n is not None or through is None)):
+            raise ValueError("Use bounded service holds only with a full signed dataset queue")
+        if self._continuation_digest and action not in {"inspect", "usage", "pilot", "extract", *_REPLAYS}:
+            raise ValueError("Continuations apply only to pilots, extraction and reviewed replays")
         if action == "refresh-receipts":
             if self._pacing is not None or any(x is not None for x in
                                                (http, approval, dataset_id, pilot_receipt, acceptance)):
@@ -530,12 +578,12 @@ class Campaign:
             return self._refresh_receipts()
         if action == "inspect":
             return self.preview(dataset_id)
-        if action not in {"usage", "pilot", "extract", "materialize", "materialize-dataset", "replay-pilot", "replay"}:
+        if action not in {"usage", "pilot", "extract", "materialize", "materialize-dataset", *_REPLAYS}:
             raise ValueError("Unknown action")
         if action == "usage":
             return self.report()
-        if self._pacing is not None and action != "extract":
-            raise ValueError("A reviewed pacing change is for extraction after a standard pilot only")
+        if self._pacing is not None and action not in {"extract", "replay", "meaning"}:
+            raise ValueError("Use reviewed pacing only for full extraction or replays after a standard pilot")
         if self.model.request_only and action not in {"pilot", "extract"}:
             raise ValueError("Request-only observations cannot enter feature views, a study replay or a transfer")
         scoped = self.review["plan"].get("review_scope") == "dataset" and action != "materialize"
@@ -547,11 +595,15 @@ class Campaign:
         items, expected = self._scope(selected) if scoped else (self.panel, digest(self.review))
         if through is not None and (not scoped or through > items[0]["unique_inputs"]):
             raise ValueError("Use a completion target within one reviewed dataset")
+        if self.holds is not None and through is not None and through != items[0]["unique_inputs"]:
+            raise ValueError("Do not defer requests in a partial window")
         if first_n is not None and (not scoped or first_n > items[0]["unique_inputs"]):
             raise ValueError("Use a prefix within one reviewed dataset")
         if paths.on_cluster() or approval != expected:
             raise ValueError("Local execution requires the exact approval from inspect")
-        if action in {"replay-pilot", "replay"}:
+        if action in _REPLAYS:
+            if action in _MEANING and (not scoped or acceptance is not None):
+                raise ValueError("Meaning reversals use dataset approval and the verified primary A2 evidence")
             if dataset_id not in {i["dataset_id"] for i in self.panel}:
                 raise ValueError("Select exactly one reviewed replay dataset")
             if action == "replay" and acceptance is None:
@@ -589,7 +641,7 @@ class Campaign:
                 # A private dataset check never creates a study transfer receipt.
                 return {"dataset_id": selected, "views": self._views(items)[selected]}
             try:
-                self._run(action, http, dataset_id, acceptance, first_n, through)
+                self._run(action, http, dataset_id, acceptance, first_n, through, cohort)
             finally:
                 report = self.report()
                 write_json(self.root / "usage.json", report)
@@ -606,7 +658,7 @@ def main():
     parser.add_argument("plan", type=Path)
     parser.add_argument(
         "action", choices=["inspect", "pilot", "extract", "usage", "refresh-receipts", "materialize-dataset", "materialize",
-                           "replay-pilot", "replay"], default="inspect", nargs="?",
+                           *_REPLAYS], default="inspect", nargs="?",
     )
     parser.add_argument("--pacing", type=Path, help="Reviewed JSON rate change for a dataset after its pilot")
     parser.add_argument("--continuation", type=Path, help="Checksummed grant or reservation review")
@@ -617,10 +669,11 @@ def main():
     parser.add_argument("--dataset")
     parser.add_argument("--first-n", type=int, help="Stop at this cumulative prefix, including cached replies")
     parser.add_argument("--acceptance", type=Path)
+    parser.add_argument("--cohort", help="Verified primary A2 roster for the full meaning reversal")
     args = parser.parse_args()
     transport = None
     if args.ipv4 or args.pool:
-        if args.action not in {"pilot", "extract", "replay-pilot", "replay"}:
+        if args.action not in {"pilot", "extract", *_REPLAYS}:
             parser.error("Transport options only apply to actions that contact the provider")
         if args.pool:
             transport = pooled_hosted_transport(ipv4=args.ipv4)
@@ -635,7 +688,8 @@ def main():
         campaign = Campaign(plan, model, limits, selected_inputs(), pacing=pacing,
                             continuation=args.continuation)
         result = campaign.execute(args.action, http=transport, approval=args.approval, pilot_receipt=args.pilot_receipt,
-                                  dataset_id=args.dataset, acceptance=args.acceptance, first_n=args.first_n)
+                                  dataset_id=args.dataset, acceptance=args.acceptance, first_n=args.first_n,
+                                  cohort=args.cohort)
         print(json.dumps(result, indent=2))
 
 

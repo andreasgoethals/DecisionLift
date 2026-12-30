@@ -85,7 +85,12 @@ def test_an_extension_cannot_redefine_its_parent_or_add_unregistered_work(change
         design.decision_scopes(main)
 
 
-def test_opt_in_release_verifies_pins_and_preserves_every_original_cohort(monkeypatch):
+@pytest.mark.parametrize(("scope", "provider"), [
+    ("starlord", "starlord_27b"),
+    ("karpo", "karpo_31b"),
+    ("strands31", "strands_decider_31b"),
+])
+def test_opt_in_release_verifies_pins_and_preserves_every_original_cohort(monkeypatch, scope, provider):
     from decisionlift.core import registry
     from decisionlift.core.utils import paths
     from decisionlift.evaluations.A import comparison_report
@@ -97,22 +102,24 @@ def test_opt_in_release_verifies_pins_and_preserves_every_original_cohort(monkey
                 for name in ("open_weight", "with_jev", "all")}
 
     original = identities()
-    assert "starlord" not in design.decision_scopes()
+    assert scope not in design.decision_scopes()
     with monkeypatch.context() as environment:
         environment.setenv("DECISIONLIFT_PLUGINS", str(paths.REPO_ROOT / "extensions/decision_models"))
         registry.refresh()
         try:
             assert identities() == original
-            assert design.decision_providers("starlord_added") == ("starlord_27b",)
-            assert design.decision_providers("starlord") == (*design.decision_providers("open_weight"), "starlord_27b")
+            assert design.decision_providers(f"{scope}_added") == (provider,)
+            assert design.decision_providers(scope) == (*design.decision_providers("open_weight"), provider)
             main = load_yaml("B1")
-            recipe = qualification.decision_selector(main, "starlord_27b")
-            cfg = comparison_report.report_config("starlord")["comparison"]
-            assert cfg["feature_selectors"]["starlord_27b"] == recipe
+            recipe = qualification.decision_selector(main, provider)
+            component = registry.decision_model(provider)
+            assert recipe["model"] == component.model and recipe["version"] == component.revision
+            cfg = comparison_report.report_config(scope)["comparison"]
+            assert cfg["feature_selectors"][provider] == recipe
             assert len(cfg["artifacts"]) == 18
             for dataset, pins in cfg["artifacts"].items():
-                assert set(pins["starlord_27b"]) == {"per_column", "joint"}
-                assert pins["starlord_27b"] == qualification.decision_artifact_pins(main, dataset, "starlord_27b")
+                assert set(pins[provider]) == {"per_column", "joint"}
+                assert pins[provider] == qualification.decision_artifact_pins(main, dataset, provider)
         finally:
             registry.refresh()
-    assert "starlord" not in design.decision_scopes()
+    assert scope not in design.decision_scopes()

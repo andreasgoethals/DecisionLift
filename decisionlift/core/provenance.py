@@ -131,8 +131,12 @@ def version_label(*names: str) -> str:
 
 
 def _git(*args):
+    # Git only reads provenance. Do not pass an inference process's credentials to it.
+    keep = {"PATH", "SYSTEMROOT", "WINDIR", "PATHEXT", "COMSPEC", "TEMP", "TMP", "TMPDIR",
+            "HOME", "USERPROFILE", "LANG", "LC_ALL", "GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE"}
+    env = {k: v for k, v in os.environ.items() if k.upper() in keep}
     try:
-        result = subprocess.run(["git", *args], cwd=paths.REPO_ROOT, text=True,
+        result = subprocess.run(["git", *args], cwd=paths.REPO_ROOT, text=True, env=env,
                                 capture_output=True, check=False, timeout=60)
     except (OSError, subprocess.SubprocessError):
         return None

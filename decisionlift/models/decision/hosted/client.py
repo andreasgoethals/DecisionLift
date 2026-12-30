@@ -51,6 +51,11 @@ class HostedAPIError(RuntimeError):
         self.code = code if isinstance(code, str) and code.isidentifier() else None
 
 
+def is_gateway_error(error: BaseException) -> bool:
+    """Identify an interrupted upstream response without assuming it was free."""
+    return type(error) is HostedAPIError and error.status in (502, 503, 504)
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None

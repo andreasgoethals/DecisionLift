@@ -11,6 +11,8 @@ from __future__ import annotations
 import os
 import re
 import tempfile
+from contextlib import contextmanager
+from contextvars import ContextVar
 from importlib import import_module
 from pathlib import Path
 
@@ -255,10 +257,40 @@ def phase_path(phase: str, *parts: str) -> Path:
     return base(selected).joinpath(*rest) if base else phase_dir(selected).joinpath(*parts)
 
 
+_REPLAY_OUTPUT: ContextVar[Path | None] = ContextVar("replay_output", default=None)
+
+
+@contextmanager
+def hosted_replay_workspace():
+    """Route only temporary A0 and A2 evidence to the activated local campaign workspace.
+
+    Use the same context for paired export and verification. The released bundles,
+    prepared inputs, notebook results and native cluster jobs retain their paths.
+    """
+    if on_cluster():
+        raise ValueError("Hosted replay workspaces are local")
+    _, timings = hosted_paths()
+    root = timings.parent / "replay-output" if timings else None
+    token = _REPLAY_OUTPUT.set(root)
+    try:
+        yield root
+    finally:
+        _REPLAY_OUTPUT.reset(token)
+
+
+def _replay_path(root: Path, *parts: str) -> Path:
+    folder = root.joinpath(*parts)
+    if not folder.is_relative_to(root) or ".." in folder.parts or folder.resolve() != folder:
+        raise ValueError("Replay evidence must stay inside the active campaign workspace")
+    return folder
+
+
 def results_dir(*parts: str, phase: str | None = None) -> Path:
     selected = phase_name(phase)
     if selected in {"exploration", "feature_creation"}:
         return notebook_cache_dir(selected, "results", *parts)
+    if (root := _REPLAY_OUTPUT.get()) is not None and selected in {"A0", "A2"}:
+        return _replay_path(root, str(result_relative(selected, *parts)), *parts)
     if selected in {"A0", "A1", "A2", "A3", "B6"} and on_cluster():
         durable = durable_project_override()
         if durable is None:
@@ -314,6 +346,8 @@ def logs_dir(phase: str | None = None) -> Path:
 
 
 def manifests_dir(phase: str | None = None) -> Path:
+    if (root := _REPLAY_OUTPUT.get()) is not None and (selected := phase_name(phase)) in {"A0", "A2"}:
+        return _replay_path(root, phase_folder(selected), "manifests")
     return phase_dir(phase) / "manifests"
 
 
