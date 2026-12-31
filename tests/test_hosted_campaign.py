@@ -12,6 +12,7 @@ import pytest
 from decisionlift.core import registry
 from decisionlift.core.utils import paths
 from decisionlift.core.utils.config import load_yaml
+from decisionlift.core.utils.files import atomic_replace
 from decisionlift.core.utils.serialization import digest, file_sha256, write_json
 from decisionlift.features.extraction.recovery import inspect, resolve
 from decisionlift.features.extraction.spending import committed_for_admission, running_commitment
@@ -1479,7 +1480,7 @@ def test_lost_release_never_restarts_billing(local, hosted_work, witness):
         if witness == "migration":
             activate()
     with runner(local) as c:
-        c.root.rename(hosted_work / "missing")
+        atomic_replace(c.root, hosted_work / "missing", fresh_directory=True)
         with pytest.raises(ValueError, match="missing release"):
             c.report()
         with pytest.raises(ValueError, match="missing release"):
@@ -1563,8 +1564,8 @@ def test_full_rollback_cannot_repeat_calls_after_newer_checkpoint(local, hosted_
         c.execute("extract", approval=approval, pilot_receipt=receipt, http=api)
         publish(c)
         sent = len(api.calls)
-        c.root.rename(hosted_work / "latest")
-        prior.rename(c.root)
+        atomic_replace(c.root, hosted_work / "latest", fresh_directory=True)
+        atomic_replace(prior, c.root, fresh_directory=True)
         with pytest.raises(ValueError, match="latest usage receipt"):
             c.execute("refresh-receipts")
         with pytest.raises(ValueError, match="latest usage receipt"):
@@ -1589,7 +1590,7 @@ def test_checkpoint_blocks_fallback_without_binding_or_active_environment(local,
 
     sent = len(api.calls)
     (paths.REPO_ROOT / "data" / ".hosted-workspace").unlink()
-    (hosted_work / "campaigns").rename(hosted_work / "offline")
+    atomic_replace(hosted_work / "campaigns", hosted_work / "offline", fresh_directory=True)
     assert original.is_dir()
     with monkeypatch.context() as sandbox:
         sandbox.delenv("PROJECT_WORK_DIR")

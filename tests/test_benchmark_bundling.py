@@ -145,6 +145,104 @@ def test_linear_covers_logistic_regression_on_cpu():
     assert study == {"catboost", "linear", "lightgbm"}
 
 
+@pytest.mark.parametrize(("model", "profile"), [("catboost", True), ("tabpfn_3_5", False)])
+def test_array_pins_optional_inputs_across_submission_shells(two_datasets, tmp_path, monkeypatch, model, profile):
+    import json
+    import shlex
+    from pathlib import Path
+
+    from decisionlift.core import registry
+    from decisionlift.evaluations.common import qualification
+    from decisionlift.platform.vsc import freeze, scheduling
+
+    monkeypatch.setattr(benchmark_jobs, "benchmark_plan",
+                        lambda **kw: [dict(a, model=model) for a in two_datasets])
+    monkeypatch.setattr(qualification, "acceptance_for", lambda *args: "approved")
+    monkeypatch.setattr(qualification, "benchmark_evidence", lambda *args: (None, {}))
+    body = benchmark_jobs.plan("B1", model)
+    body["profile_fold"] = profile
+    body["route"]["durable_root"] = "/gpfs1/project/owner"
+    monkeypatch.setattr(freeze, "check_if_present", lambda: {"frozen": True})
+    plugins = tmp_path / "optional, models"
+    overlay = tmp_path / "new features"
+    plugins.mkdir()
+    overlay.mkdir()
+    monkeypatch.setenv(registry.INCLUDE_ENV, str(plugins))
+    monkeypatch.setenv("DECISIONLIFT_FEATURE_STORE", str(overlay))
+    monkeypatch.setenv("APPTAINERENV_DECISIONLIFT_FEATURE_STORE", "old-overlay")
+    monkeypatch.setenv("UNRELATED_API_KEY", "synthetic-only")
+    with monkeypatch.context() as baseline:
+        baseline.delenv(registry.INCLUDE_ENV)
+        baseline.delenv("DECISIONLIFT_FEATURE_STORE")
+        standard = benchmark_jobs.write_plan(body)["submissions"][0]
+    unit = benchmark_jobs.write_plan(body)["submissions"][0]
+    argv = shlex.split(unit["submission_command"])
+    expected = {registry.INCLUDE_ENV: str(plugins), "DECISIONLIFT_FEATURE_STORE": str(overlay)}
+    for key, value in expected.items():
+        assert f"{key}={value}" in argv and f"APPTAINERENV_{key}={value}" in argv
+    assert "--export=ALL" in argv and "old-overlay" not in unit["submission_command"]
+    assert "synthetic-only" not in unit["submission_command"]
+    assert scheduling.recorded_sbatch(argv, array_inputs=expected) == argv[argv.index("sbatch"):]
+    drift = argv.copy()
+    key = "APPTAINERENV_DECISIONLIFT_FEATURE_STORE"
+    drift[drift.index(f"{key}={overlay}")] = f"{key}={plugins}"
+    with pytest.raises(ValueError, match="submission environment"):
+        scheduling.recorded_sbatch(drift, array_inputs=expected)
+    with pytest.raises(ValueError, match="submission environment"):
+        scheduling.recorded_sbatch(argv)
+    path, checksum = argv[-5:-3]
+    assert json.loads(Path(path).read_bytes())["array_inputs"] == expected
+    monkeypatch.setattr(benchmark_jobs.paths, "on_cluster", lambda: True)
+    monkeypatch.setenv("SLURM_JOB_ID", "301")
+    monkeypatch.setenv("SLURM_CLUSTER_NAME", "mindwell")
+    benchmark_jobs.array_item(path, checksum, 0)
+    # Submitting a reference plan from an expansion shell must not introduce an overlay.
+    bare = shlex.split(standard["submission_command"])
+    with pytest.raises(ValueError, match="array input"):
+        benchmark_jobs.array_item(*bare[-5:-3], 0)
+    assert scheduling.recorded_sbatch(bare, array_inputs={}) == bare[bare.index("sbatch"):]
+    for name in expected:
+        for variable in (name, f"APPTAINERENV_{name}"):
+            assert bare[bare.index(variable) - 1] == "-u"
+    for name in expected:
+        with monkeypatch.context() as environment:
+            environment.delenv(name)
+            with pytest.raises(ValueError, match="array input"):
+                benchmark_jobs.array_item(path, checksum, 0)
+
+
+def test_array_detects_missing_optional_provider_before_dispatch(two_datasets, monkeypatch):
+    from decisionlift.core import registry
+    from decisionlift.core.utils import paths
+    from decisionlift.evaluations.common.design import cohort_record
+    from decisionlift.platform.vsc import freeze
+
+    monkeypatch.setenv(registry.INCLUDE_ENV, str(paths.REPO_ROOT / "extensions/decision_models"))
+    registry.refresh()
+    try:
+        roster = cohort_record("knowline2_added")
+    finally:
+        monkeypatch.delenv(registry.INCLUDE_ENV)
+        registry.refresh()
+    body = benchmark_jobs.plan("B1", "catboost")
+    body.update(cohort="knowline2_added", roster_sha256=roster["roster_sha256"],
+                decision_model_versions=roster["decision_model_versions"], profile_fold=True)
+    body["route"]["staging_root"] = "/gpfs1/project/owner"
+
+    monkeypatch.setattr(freeze, "check_if_present", lambda: {"frozen": True})
+    with pytest.raises(ValueError, match="Unknown decision-model cohort"):
+        benchmark_jobs.write_plan(body)
+
+
+def test_array_rejects_missing_or_relative_feature_directory(monkeypatch, tmp_path):
+    from decisionlift.platform.vsc import scheduling
+
+    for folder in ("relative", str(tmp_path / "missing")):
+        monkeypatch.setenv("DECISIONLIFT_FEATURE_STORE", folder)
+        with pytest.raises(ValueError, match="feature directory"):
+            scheduling.array_input_paths()
+
+
 def test_linear_array_uses_the_qualified_sealed_image(two_datasets, tmp_path, monkeypatch):
     import json
     import shlex

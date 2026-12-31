@@ -254,11 +254,27 @@ def _check_feature_scope(body):
         raise ValueError("Array arms differ from the selected production feature set")
 
 
+def _check_roster(body):
+    """Catch missing plug-ins or changed model versions before fitting any arm."""
+    from decisionlift.evaluations.common.design import cohort_record
+
+    if "roster_sha256" in body:
+        actual = cohort_record(body["cohort"])
+        if any(body[key] != actual[key] for key in ("decision_model_versions", "roster_sha256")):
+            raise ValueError("The installed decision models differ from the planned cohort")
+
+
 def write_plan(body, *, walltime=None):
     from decisionlift.platform.vsc.freeze import check_if_present
-    from decisionlift.platform.vsc.scheduling import project_export, submission_command
+    from decisionlift.platform.vsc.scheduling import (
+        array_input_paths,
+        project_export,
+        submission_command,
+    )
 
     _check_feature_scope(body)
+    _check_roster(body)
+    inputs = array_input_paths()
     frozen = check_if_present()
     if not frozen["frozen"]:
         raise ValueError("Freeze the reviewed source before creating execution manifests")
@@ -317,7 +333,7 @@ def write_plan(body, *, walltime=None):
     )
     submissions = []
     for tier in _tiers(body["tasks"]):
-        manifest = {**body, "tasks": tier, "frozen": frozen}
+        manifest = {**body, "tasks": tier, "frozen": frozen, "array_inputs": inputs}
         if walltime is not None:
             from decisionlift.platform.vsc.b5_walltime import retime_tier
 
@@ -363,13 +379,14 @@ def write_plan(body, *, walltime=None):
             "arms": sum(len(t["arms"]) for t in tier),
             "workers_per_task": sorted({t["workers"] for t in tier}),
             "resources": {**request, "cpus": cpus},
-            "submission_command": shlex.join(submission_command(command)),
+            "submission_command": shlex.join(submission_command(command, array_inputs=inputs)),
         })
     return {"submissions": submissions, "excluded_arms": body["excluded_arms"], "submitted": False}
 
 
 def array_item(path, expected, index):
     from decisionlift.platform.vsc.freeze import check_if_present
+    from decisionlift.platform.vsc.scheduling import array_input_paths
 
     if not paths.on_cluster() or not os.environ.get("SLURM_JOB_ID"):
         raise RuntimeError("Benchmark arrays require a compute allocation")
@@ -377,6 +394,9 @@ def array_item(path, expected, index):
     if digest(body) != expected or body["frozen"] != check_if_present():
         raise ValueError("Array manifest or frozen source changed")
     _check_feature_scope(body)
+    if "array_inputs" in body and array_input_paths() != body["array_inputs"]:
+        raise ValueError("Wrong array input paths. Use the complete reviewed submission command including env.")
+    _check_roster(body)
     if "b0_release" in body:
         _review(body)
     if os.environ.get("SLURM_CLUSTER_NAME") != body["route"]["cluster"]:

@@ -94,6 +94,8 @@ Torchcast is excluded from expansion because some intact requests exceed its con
 
 A named addition keeps earlier comparisons reproducible. Starlord is the first example. Enable the [decision-model plug-ins](../extensions/decision_models) with `--include ./extensions/decision_models` or set `DECISIONLIFT_PLUGINS` to that directory’s absolute path. Set `DECISIONLIFT_FEATURE_STORE` to the verified folder containing the new provider’s dataset stores.
 
+The Group B planner records the optional plug-in directories and staged feature directory with each new array. Submit the full `submission_command` from the plan, including its `env` prefix. It passes the same locations to Slurm and the predictor container. If the plan used no additional features, the command clears any feature override inherited from the submitting shell. At startup the worker checks the input paths and the model versions before fitting a fold.
+
 | Cohort | What it selects | When to use it |
 | --- | --- | --- |
 | `open_weight` | Original 16 models | Reproduce the reference edition. |

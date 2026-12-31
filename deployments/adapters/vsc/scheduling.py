@@ -2,7 +2,7 @@
 
 import os
 import re
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from decisionlift.core.utils.config import load_yaml
 
@@ -17,7 +17,40 @@ def project_export(root):
     return f"--export=ALL,DECISIONLIFT_DURABLE_ROOT={root}"
 
 
-def submission_command(command):
+_INPUT_NAMES = ("DECISIONLIFT_PLUGINS", "DECISIONLIFT_FEATURE_STORE")
+_INPUT_EXPORTS = tuple(name for key in _INPUT_NAMES for name in (key, f"APPTAINERENV_{key}"))
+
+
+def array_input_paths():
+    """Capture only the model and feature directories used while planning the array."""
+    from decisionlift.core.registry import INCLUDE_ENV, include_paths
+
+    inputs = {}
+    folders = [str(path) for path in include_paths()]
+    if folders:
+        if any(os.pathsep in path for path in folders):
+            raise ValueError("A plug-in directory contains the path separator")
+        inputs[INCLUDE_ENV] = os.pathsep.join(folders)
+    if root := os.environ.get("DECISIONLIFT_FEATURE_STORE"):
+        folder = Path(root)
+        if not folder.is_absolute() or folder.resolve() != folder or not folder.is_dir():
+            raise ValueError("Expected an absolute staged feature directory")
+        inputs["DECISIONLIFT_FEATURE_STORE"] = str(folder)
+    return inputs
+
+
+def _array_exports(inputs):
+    """Use the same paths on the host and in the predictor container."""
+    exports = {}
+    for key, value in (inputs or {}).items():
+        if (key not in _INPUT_NAMES
+                or not value or any(c in value for c in ("\r", "\n", "\0"))):
+            raise ValueError("Unexpected array input")
+        exports[key] = exports[f"APPTAINERENV_{key}"] = value
+    return exports
+
+
+def submission_command(command, *, array_inputs=None):
     """Turn a reviewed plan into an argv with explicit process overrides.
 
     The site can try to reload the login environment for a comma-separated
@@ -42,22 +75,29 @@ def submission_command(command):
                 raise ValueError(f"Unexpected or repeated submission variable {key!r}")
             values[key] = value
         flags[i] = "--export=ALL"
-    if not values:
+    if not values and array_inputs is None:
         return command
     if paths.on_cluster():
         checkout = str(paths.REPO_ROOT.resolve())
         if values.setdefault("DECISIONLIFT_EXECUTION_ROOT", checkout) != checkout:
             raise ValueError("Submission and reviewed execution checkout differ")
+    values.update(_array_exports(array_inputs))
     clear = [key for key in keys if key not in values]
+    if array_inputs is not None:
+        clear.extend(key for key in _INPUT_EXPORTS if key not in values)
     clear.extend(key for key in ("SLURM_GET_USER_ENV", "SLURM_EXPORT_ENV") if key in os.environ)
     unset = [item for key in clear for item in ("-u", key)]
     return ["env", *unset, *(f"{key}={value}" for key, value in values.items()), *flags]
 
 
-def recorded_sbatch(command):
+def recorded_sbatch(command, *, array_inputs=None):
     """Compare Slurm's SubmitLine with the sbatch portion of our recorded env wrapper."""
     allowed = {"DECISIONLIFT_DURABLE_ROOT", "DECISIONLIFT_EXECUTION_ROOT", "DECISIONLIFT_PUBLISH_DATASET"}
     clear = allowed | {"SLURM_GET_USER_ENV", "SLURM_EXPORT_ENV"}
+    expected = _array_exports(array_inputs)
+    if array_inputs is not None:
+        clear.update(set(_INPUT_EXPORTS) - expected.keys())
+        allowed.update(_INPUT_EXPORTS)
     i = 1
     seen = set()
     while command[i:i+1] == ["-u"] and i + 1 < len(command):
@@ -68,7 +108,8 @@ def recorded_sbatch(command):
         i += 2
     while i < len(command) and "=" in command[i]:
         key, value = command[i].split("=", 1)
-        if key not in allowed or key in seen or not value:
+        if (key not in allowed or key in seen or not value
+                or key in _INPUT_EXPORTS and value != expected.get(key)):
             raise ValueError("Unexpected submission environment")
         seen.add(key)
         i += 1
