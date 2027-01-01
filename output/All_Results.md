@@ -31,8 +31,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -727,8 +727,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -7905,8 +7905,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -18169,8 +18169,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -20544,8 +20544,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -20806,8 +20806,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -20987,8 +20987,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -22978,8 +22978,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -27361,8 +27361,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -30464,8 +30464,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -31267,8 +31267,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -40237,8 +40237,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -45066,8 +45066,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -46805,8 +46805,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -47421,8 +47421,8 @@ Execution provenance
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -48896,8 +48896,8 @@ Execution provenance
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -49648,8 +49648,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -49929,8 +49929,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "6aa19b25eb73f8b439235f1234e0a55f074d7c06",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
@@ -50298,8 +50298,8 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "300960f500e08ffa74b273c3e44d055d8e9ab4e7",
-  "git_dirty": true,
+  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
     "20cecb655273a9e527c98e4b57b6da2edd5ce854 dm-library (remotes/origin/HEAD)",
