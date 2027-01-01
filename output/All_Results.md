@@ -7905,7 +7905,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_head": "41230ddc977aed98596fcfdf5e29f5daa1b27cf6",
   "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
@@ -7961,7 +7961,7 @@ Export identity
 }
 
 
-Strands agreement with the extraction archive by dataset
+Strands 2B agreement with the extraction archive by dataset
                             dataset  archive_checked  archive_exact  archive_above_tolerance  archive_max_difference  archive_tolerance
 270       BIN_TEXT_FAKE_JOB_POSTING              994              6                    795.0                 0.01920              0.001
 271        BIN_TEXT_JIGSAW_TOXICITY              500            500                      0.0                 0.00000              0.001
@@ -13097,7 +13097,7 @@ Matched joint requests and linked rows per presentation factor
 
 
 Figure: presentation_and_meaning
-The first three panels give the total variation distance between the answers to an original joint request and to a version with the same meaning, less the distance between unchanged repeats. They use three other wordings, reversed field order where at least two fields contain text and reversed options on multiclass tasks. In the last panel the option meanings are reversed on binary and regression tasks. It gives the share of answers that move with the meaning, where a tie counts as half and the dotted line marks no preference. A request is tested only if a reversal would move at least 0.10 of its probability. The right-hand column gives the share tested over both request types. Datasets count equally and lines show 95% intervals from resampling datasets. Open points lack a tested request on at least one dataset. Every unchanged replay reproduced the original probabilities exactly (replay distance 0 for every model and dataset), so the excess equals the raw change.
+The first three panels show the total variation distance from the original joint answer, minus the mean distance of two unchanged repeats from that answer. We test three other wordings, reversed field order where at least two fields contain text and reversed options on multiclass tasks. In the last panel the option meanings are reversed on binary and regression tasks. It gives the share of answers that move with the meaning, where a tie counts as half and the dotted line marks no preference. A request is tested only if a reversal would move at least 0.10 of its probability. The right-hand column gives the share tested over both request types. Datasets count equally and lines show 95% intervals from resampling datasets. Open points lack a tested request on at least one dataset. Unchanged requests had zero distance from their within-run controls. Agreement with the extraction archive is checked separately.
 
 Axis 1 · {"title":"New wording\n18 datasets","x_label":"Probability moved","y_label":"","x_scale":"linear","y_scale":"linear","x_limits":[0.0,0.24142534621210585],"y_limits":[15.5,-0.5],"x_tick_labels":["0%","10%","20%","30%"],"y_tick_labels":["SII 27B","KnowLine 31B","Liquid d1-3B","Sieve 31B v3","Intern 4B","H2O 4B","Drex Max 27B","Perplexity 27B","Clef-flash","Mammoth 27B","Nimble 9B","Liquid d1-2B","D3-turbo","GLiDE 27B","Kev 27B","Strands 2B"],"annotations":[{"text":"Same meaning","position":[0,25]}],"lines":[],"patches":[{"x":0,"y":-0.5,"width":1,"height":1.0},{"x":0,"y":1.5,"width":1,"height":1.0},{"x":0,"y":3.5,"width":1,"height":1.0},{"x":0,"y":5.5,"width":1,"height":1.0},{"x":0,"y":7.5,"width":1,"height":1.0},{"x":0,"y":9.5,"width":1,"height":1.0},{"x":0,"y":11.5,"width":1,"height":1.0},{"x":0,"y":13.5,"width":1,"height":1.0}],"collections":[{"segments":[[[0.0408486942617755,0.0],[0.0676788488484921,0.0]],[[0.031647652647889185,1.0],[0.06344279902359981,1.0]],[[0.03119047399348319,2.0],[0.06080446126979999,2.0]],[[0.02838998047722724,3.0],[0.05551699572508671,3.0]],[[0.026595345944691463,4.0],[0.05227743383511699,4.0]],[[0.020020039482601046,5.0],[0.0639401794665825,5.0]],[[0.024463679383875347,6.0],[0.0467972385731068,6.0]],[[0.026522050048977626,7.0],[0.04249502182651681,7.0]],[[0.02219547358393591,8.0],[0.04310805338107906,8.0]],[[0.02057276521397735,9.0],[0.04539674477954434,9.0]],[[0.023114759991695415,10.0],[0.04411021685092486,10.0]],[[0.023835969892508788,11.0],[0.038620878948113425,11.0]],[[0.01997736972359995,12.0],[0.03769358383034439,12.0]],[[0.019423974496786837,13.0],[0.03718333512825982,13.0]],[[0.021189478043380994,14.0],[0.03336401006957378,14.0]],[[0.01602008779000399,15.0],[0.02193556222650972,15.0]]]},{"offsets":[[0.05438244521440765,0.0],[0.04672721707141116,1.0],[0.04515660372572772,2.0],[0.04104460100304372,3.0],[0.03851119809669197,4.0],[0.0384723490568787,5.0],[0.035152027937029706,6.0],[0.03433459035786335,7.0],[0.0324713611892756,8.0],[0.03243300510288345,9.0],[0.032243375282926576,10.0],[0.03062127916386019,11.0],[0.02852691141818146,12.0],[0.02779262309052335,13.0],[0.026562955443220196,14.0],[0.018767743968687932,15.0]]}],"images":[],"tables":[]}
 
@@ -18007,7 +18007,7 @@ Framework application A2_stability
 
 A/A2: 1 figures -> .\output\figures\A\A2
   01  presentation_and_meaning
-      The first three panels give the total variation distance between the answers to an original joint request and to a version with the same meaning, less the distance between unchanged repeats. They use three other wordings, reversed field order where at least two fields contain text and reversed options on multiclass tasks. In the last panel the option meanings are reversed on binary and regression tasks. It gives the share of answers that move with the meaning, where a tie counts as half and the dotted line marks no preference. A request is tested only if a reversal would move at least 0.10 of its probability. The right-hand column gives the share tested over both request types. Datasets count equally and lines show 95% intervals from resampling datasets. Open points lack a tested request on at least one dataset. Every unchanged replay reproduced the original probabilities exactly (replay distance 0 for every model and dataset), so the excess equals the raw change.
+      The first three panels show the total variation distance from the original joint answer, minus the mean distance of two unchanged repeats from that answer. We test three other wordings, reversed field order where at least two fields contain text and reversed options on multiclass tasks. In the last panel the option meanings are reversed on binary and regression tasks. It gives the share of answers that move with the meaning, where a tie counts as half and the dotted line marks no preference. A request is tested only if a reversal would move at least 0.10 of its probability. The right-hand column gives the share tested over both request types. Datasets count equally and lines show 95% intervals from resampling datasets. Open points lack a tested request on at least one dataset. Unchanged requests had zero distance from their within-run controls. Agreement with the extraction archive is checked separately.
 This notebook reads verified compact scientific exports and component metadata.
 ```
 
@@ -40237,7 +40237,7 @@ Notebook execution identity
     "B5": 3,
     "B6": 1
   },
-  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_head": "41230ddc977aed98596fcfdf5e29f5daa1b27cf6",
   "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
@@ -42188,384 +42188,6 @@ classification       validity    B3  0.629138  0.575000  0.688794         3     
     regression       validity    B3  0.425294  0.225581  0.611375         4         4
 
 
-Within-dataset and pooled associations, with dataset intervals and adjusted tests
-   model_id           diagnostic        outcome  datasets  cells  mean_within_rho  within_ci_low  within_ci_high  p_value  pooled_rho  pooled_ci_low  pooled_ci_high    status  q_value_bh  reject_bh
-   catboost mean_top_probability headroom_share        18    288        -0.077288      -0.279424        0.134677 0.202559   -0.016719      -0.346414        0.303449 estimated    0.216063      False
-   catboost   consensus_distance headroom_share        18    288        -0.376634      -0.490580       -0.249502 0.000200   -0.208853      -0.568305        0.194129 estimated    0.000400       True
-   catboost  stability_excess_tv headroom_share        18    288        -0.175980      -0.404759        0.047063 0.004399    0.023561      -0.307274        0.295801 estimated    0.006399       True
-   catboost    meaning_following headroom_share        12    192         0.728922       0.654161        0.806391 0.000200    0.336721       0.118589        0.643235 estimated    0.000400       True
-causilo_1_5 mean_top_probability headroom_share        18    288        -0.074837      -0.259477        0.124383 0.224555    0.021555      -0.289045        0.310180 estimated    0.224555      False
-causilo_1_5   consensus_distance headroom_share        18    288        -0.374837      -0.517655       -0.223509 0.000200   -0.110525      -0.501783        0.295416 estimated    0.000400       True
-causilo_1_5  stability_excess_tv headroom_share        18    288        -0.182680      -0.396467        0.019289 0.002599    0.021139      -0.306947        0.289392 estimated    0.004621       True
-causilo_1_5    meaning_following headroom_share        12    192         0.673529       0.576452        0.766176 0.000200    0.273581       0.041005        0.610790 estimated    0.000400       True
-     linear mean_top_probability headroom_share        18    288        -0.095915      -0.306716        0.124359 0.117177   -0.021059      -0.378198        0.316100 estimated    0.144217      False
-     linear   consensus_distance headroom_share        18    288        -0.394608      -0.531062       -0.241144 0.000200   -0.405853      -0.685043       -0.081188 estimated    0.000400       True
-     linear  stability_excess_tv headroom_share        18    288        -0.178105      -0.406221        0.037259 0.004199    0.017638      -0.330014        0.301045 estimated    0.006399       True
-     linear    meaning_following headroom_share        12    192         0.713725       0.588468        0.816918 0.000200    0.503471       0.307268        0.741604 estimated    0.000400       True
- tabpfn_3_5 mean_top_probability headroom_share        18    288        -0.092810      -0.276981        0.104105 0.129374    0.024675      -0.288103        0.312819 estimated    0.147856      False
- tabpfn_3_5   consensus_distance headroom_share        18    288        -0.424020      -0.541193       -0.293435 0.000200   -0.164377      -0.544182        0.218689 estimated    0.000400       True
- tabpfn_3_5  stability_excess_tv headroom_share        18    288        -0.159967      -0.389085        0.050139 0.008398    0.012662      -0.304897        0.273098 estimated    0.011198       True
- tabpfn_3_5    meaning_following headroom_share        12    192         0.728431       0.675239        0.785049 0.000200    0.284296       0.059951        0.610813 estimated    0.000400       True
-
-
-Per decision model, usefulness and Group A diagnostics
-   provider  usefulness       low     high  eligible_datasets  standalone_classification_auc  standalone_regression_spearman  calibration_ece  consensus_distance  stability_excess_tv
- cloudflare    0.490378  0.397139 0.553557                 18                       0.764052                        0.560364         0.169922            0.288491             0.047346
-  decision3    0.540288  0.448541 0.599899                 18                       0.794910                        0.580021         0.127057            0.273923             0.051065
-   drex_max    0.540877  0.456109 0.597259                 18                       0.792120                        0.580754         0.129070            0.282717             0.047793
-      glide    0.551260  0.471167 0.605848                 18                       0.794582                        0.625781         0.124936            0.341490             0.042205
-        h2o    0.446478  0.310894 0.527894                 18                       0.733583                        0.389332         0.200446            0.572719             0.048949
-     intern    0.216559 -0.572009 0.512818                 18                       0.720240                        0.379903         0.179755            0.489907             0.063851
-        kev    0.525253  0.438810 0.586981                 18                       0.780568                        0.592193         0.141166            0.310112             0.045028
-   knowline    0.562892  0.496837 0.611090                 18                       0.805323                        0.686587         0.133887            0.501829             0.057859
-     liquid    0.427949  0.302282 0.509722                 18                       0.697344                        0.232214         0.131012            0.464631             0.068186
-liquid_lfm3    0.404342  0.270732 0.491863                 18                       0.677232                        0.211852         0.156019            0.549118             0.053312
-    mammoth    0.549490  0.457658 0.608752                 18                       0.793685                        0.583839         0.141254            0.305370             0.036936
-     nimble    0.473182  0.369074 0.539553                 18                       0.754242                        0.460553         0.162461            0.447231             0.068015
- perplexity    0.540331  0.458966 0.594644                 18                       0.784438                        0.602114         0.187632            0.341632             0.047082
-      sieve    0.559112  0.481159 0.611971                 18                       0.795591                        0.658209         0.137844            0.441747             0.050318
-        sii    0.501354  0.399134 0.564525                 18                       0.761248                        0.542021         0.197098            0.552361             0.074076
-    strands    0.415709  0.283043 0.503544                 18                       0.688055                        0.273947         0.181622            0.566160             0.038253
-
-
-Rank correlations and adjusted tests across models
- group                       property  units  spearman_rho  ci_low  ci_high  p_value  q_value_bh
-models  standalone_classification_auc     16      0.950000     NaN      NaN 0.000200    0.000500
-models standalone_regression_spearman     16      0.944118     NaN      NaN 0.000200    0.000500
-models                calibration_ece     16     -0.508824     NaN      NaN 0.046391    0.077318
-models             consensus_distance     16     -0.479412     NaN      NaN 0.066987    0.083733
-models            stability_excess_tv     16     -0.305882     NaN      NaN 0.251350    0.251350
-
-
-Exported model relationships by task family
-[tab-separated]
-model_id	mode	task_family	property	units	spearman_rho	ci_low	ci_high	p_value	q_value_bh	outcome	reject_bh
-catboost	both	classification	standalone_classification_auc	16	0.9794117647058823	0.7647058823529411	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	both	classification	standalone_regression_spearman	16	0.9323529411764706	0.6350735294117646	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	both	classification	calibration_ece	16	-0.5441176470588235	-0.7558823529411764	0.16470588235294117	0.03159368126374725	0.06690426620558242	raw_gain	True
-catboost	both	classification	mean_top_probability	16	-0.40294117647058825	-0.5	-0.038161764705882756	0.12077584483103379	0.15652549490101977	raw_gain	False
-catboost	both	classification	consensus_distance	16	-0.5470588235294118	-0.6705882352941176	-0.34411764705882353	0.03439312137572485	0.06964607078584283	raw_gain	True
-catboost	both	classification	consensus_agreement	16	-0.2823529411764706	-0.7706617647058824	0.28823529411764703	0.2979404119176165	0.3151292071682751	raw_gain	False
-catboost	both	classification	stability_excess_tv	16	-0.2735294117647059	-0.7647058823529411	0.37941176470588234	0.3095380923815237	0.32247698370293787	raw_gain	False
-catboost	both	classification	meaning_following	16	0.9558823529411765	0.7176470588235294	0.9441176470588235	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	both	classification	log10_parameters_billion	10	0.9756278933105668	0.6463534793182505	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	both	regression	standalone_classification_auc	16	0.9794117647058823	0.8529411764705882	0.9794117647058823	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	both	regression	standalone_regression_spearman	16	0.95	0.75	0.9823529411764705	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	both	regression	calibration_ece	16	-0.48823529411764705	-0.711764705882353	0.17948529411764666	0.05798840231953609	0.09768409012498018	raw_gain	True
-catboost	both	regression	mean_top_probability	16	-0.4117647058823529	-0.5029411764705882	-0.0499264705882357	0.11117776444711058	0.1464292507352188	raw_gain	False
-catboost	both	regression	consensus_distance	16	-0.4823529411764706	-0.6941176470588235	-0.3588235294117647	0.06418716256748651	0.10398320335932815	raw_gain	False
-catboost	both	regression	consensus_agreement	16	-0.36764705882352944	-0.7824264705882353	0.34419117647058783	0.16536692661467706	0.20295031902710364	raw_gain	False
-catboost	both	regression	stability_excess_tv	16	-0.2323529411764706	-0.7236029411764706	0.3208088235294106	0.38972205558888223	0.38972205558888223	raw_gain	False
-catboost	both	regression	meaning_following	16	0.9235294117647059	0.7970588235294118	0.9382352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	both	regression	log10_parameters_billion	10	0.9451395216446115	0.6829395253173967	0.9817255676437577	0.0003999200159968006	0.0009527506263453191	raw_gain	True
-catboost	joint	classification	standalone_classification_auc	16	0.9823529411764705	0.7969852941176471	0.9883088235294114	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	joint	classification	standalone_regression_spearman	16	0.9352941176470588	0.6588235294117647	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	joint	classification	calibration_ece	16	-0.5470588235294118	-0.7470588235294118	0.19419117647058784	0.03259348130373925	0.0680882931693916	raw_gain	True
-catboost	joint	classification	mean_top_probability	16	-0.4	-0.4970588235294118	-0.038161764705882756	0.1235752849430114	0.15951550725711433	raw_gain	False
-catboost	joint	classification	consensus_distance	16	-0.5352941176470588	-0.6617647058823529	-0.3382352941176471	0.03659268146370726	0.07273637297080462	raw_gain	True
-catboost	joint	classification	consensus_agreement	16	-0.2852941176470588	-0.7736029411764707	0.28823529411764703	0.29454109178164367	0.3128895532368936	raw_gain	False
-catboost	joint	classification	stability_excess_tv	16	-0.2647058823529412	-0.7470588235294118	0.36772058823529374	0.32833433313337335	0.33348063929533844	raw_gain	False
-catboost	joint	classification	meaning_following	16	0.95	0.746985294117647	0.95	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	joint	classification	log10_parameters_billion	10	0.9756278933105668	0.6768418509842057	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	joint	regression	standalone_classification_auc	16	0.9794117647058823	0.8529411764705882	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	joint	regression	standalone_regression_spearman	16	0.95	0.7823529411764706	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	joint	regression	calibration_ece	16	-0.5147058823529411	-0.7323529411764705	0.21477941176470547	0.04379124175164967	0.07970990071648591	raw_gain	True
-catboost	joint	regression	mean_top_probability	16	-0.4235294117647059	-0.4852941176470588	-0.06470588235294118	0.10317936412717456	0.13871416588051683	raw_gain	False
-catboost	joint	regression	consensus_distance	16	-0.5117647058823529	-0.6794117647058824	-0.36470588235294116	0.04839032193561288	0.08614540828098116	raw_gain	True
-catboost	joint	regression	consensus_agreement	16	-0.32941176470588235	-0.7764705882352941	0.32948529411764665	0.21855628874225155	0.2527154143639357	raw_gain	False
-catboost	joint	regression	stability_excess_tv	16	-0.25882352941176473	-0.7147794117647059	0.3559558823529408	0.33893221355728853	0.3410373825855947	raw_gain	False
-catboost	joint	regression	meaning_following	16	0.9147058823529411	0.788235294117647	0.9382352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	joint	regression	log10_parameters_billion	10	0.9939209163101398	0.7254708037914043	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	per_column	classification	standalone_classification_auc	16	0.9529411764705882	0.7647058823529411	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	per_column	classification	standalone_regression_spearman	16	0.9058823529411765	0.6205147058823529	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	per_column	classification	calibration_ece	16	-0.5588235294117647	-0.7618382352941176	0.1824999999999992	0.027594481103779243	0.060004106561238085	raw_gain	True
-catboost	per_column	classification	mean_top_probability	16	-0.39705882352941174	-0.5	-0.07345588235294158	0.124375124975005	0.15991087496786358	raw_gain	False
-catboost	per_column	classification	consensus_distance	16	-0.5294117647058824	-0.6794117647058824	-0.37058823529411766	0.04059188162367527	0.07558488302339532	raw_gain	True
-catboost	per_column	classification	consensus_agreement	16	-0.2911764705882353	-0.7441176470588236	0.29705882352941176	0.28074385122975404	0.304217417386088	raw_gain	False
-catboost	per_column	classification	stability_excess_tv	16	-0.27058823529411763	-0.7618382352941176	0.3588235294117647	0.3189362127574485	0.32909341698539274	raw_gain	False
-catboost	per_column	classification	meaning_following	16	0.9352941176470588	0.7028676470588234	0.9411764705882353	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	per_column	classification	log10_parameters_billion	10	0.9817255676437577	0.6219627819854863	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	per_column	regression	standalone_classification_auc	16	0.9382352941176471	0.8323529411764706	0.9705882352941176	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	per_column	regression	standalone_regression_spearman	16	0.9558823529411765	0.7529411764705882	0.9852941176470589	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	per_column	regression	calibration_ece	16	-0.4470588235294118	-0.7147058823529412	0.23529411764705882	0.08998200359928014	0.12732062283195536	raw_gain	False
-catboost	per_column	regression	mean_top_probability	16	-0.43823529411764706	-0.5352941176470588	-0.0587500000000004	0.09038192361527694	0.12732062283195536	raw_gain	False
-catboost	per_column	regression	consensus_distance	16	-0.4823529411764706	-0.6353676470588235	-0.3558088235294122	0.0673865226954609	0.10734323723490596	raw_gain	False
-catboost	per_column	regression	consensus_agreement	16	-0.36764705882352944	-0.7941176470588235	0.31470588235294117	0.16236752649470107	0.20079037627588986	raw_gain	False
-catboost	per_column	regression	stability_excess_tv	16	-0.34705882352941175	-0.7147058823529412	0.3558823529411765	0.18496300739852028	0.22278072266587573	raw_gain	False
-catboost	per_column	regression	meaning_following	16	0.9176470588235294	0.7852941176470588	0.9264705882352942	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-catboost	per_column	regression	log10_parameters_billion	10	0.9512371959778025	0.7558067335990297	0.9817255676437577	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	both	classification	standalone_classification_auc	16	0.9411764705882353	0.7382352941176471	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	both	classification	standalone_regression_spearman	16	0.8852941176470588	0.5941176470588235	0.9676470588235294	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	both	classification	calibration_ece	16	-0.538235294117647	-0.7588970588235294	0.1413235294117639	0.032993401319736056	0.0680882931693916	raw_gain	True
-causilo_1_5	both	classification	mean_top_probability	16	-0.43529411764705883	-0.5705882352941176	-0.13227941176470628	0.08718256348730254	0.1258638140213367	raw_gain	False
-causilo_1_5	both	classification	consensus_distance	16	-0.5558823529411765	-0.7058823529411765	-0.3558823529411765	0.02979404119176165	0.06350835096138667	raw_gain	True
-causilo_1_5	both	classification	consensus_agreement	16	-0.28823529411764703	-0.7618382352941176	0.31176470588235294	0.2907418516296741	0.31089227699014654	raw_gain	False
-causilo_1_5	both	classification	stability_excess_tv	16	-0.34705882352941175	-0.8148529411764706	0.29705882352941176	0.1917616476704659	0.22842196266629028	raw_gain	False
-causilo_1_5	both	classification	meaning_following	16	0.9323529411764706	0.6794117647058824	0.9294117647058824	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	both	classification	log10_parameters_billion	10	0.9512371959778025	0.6402558049850594	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	both	regression	standalone_classification_auc	16	0.9441176470588235	0.8205882352941176	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	both	regression	standalone_regression_spearman	16	0.9411764705882353	0.7411029411764706	0.9823529411764705	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	both	regression	calibration_ece	16	-0.47352941176470587	-0.7059558823529413	0.17654411764705844	0.06758648270345931	0.10734323723490596	raw_gain	False
-causilo_1_5	both	regression	mean_top_probability	16	-0.38529411764705884	-0.48823529411764705	-0.047058823529411764	0.13817236552689463	0.1755601820812308	raw_gain	False
-causilo_1_5	both	regression	consensus_distance	16	-0.5	-0.7118382352941177	-0.3558823529411765	0.05718856228754249	0.09701096429928674	raw_gain	True
-causilo_1_5	both	regression	consensus_agreement	16	-0.3382352941176471	-0.7764705882352941	0.38536764705882315	0.1983603279344131	0.23370453182090853	raw_gain	False
-causilo_1_5	both	regression	stability_excess_tv	16	-0.31470588235294117	-0.7236029411764706	0.2853676470588231	0.23435312937412517	0.26456590215058035	raw_gain	False
-causilo_1_5	both	regression	meaning_following	16	0.9176470588235294	0.7941176470588235	0.9294852941176467	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	both	regression	log10_parameters_billion	10	0.9085534756454653	0.5731813873199579	0.9817255676437577	0.0007998400319936012	0.0018379302862831688	raw_gain	True
-causilo_1_5	joint	classification	standalone_classification_auc	16	0.9411764705882353	0.7647058823529411	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	joint	classification	standalone_regression_spearman	16	0.9264705882352942	0.6411764705882353	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	joint	classification	calibration_ece	16	-0.5323529411764706	-0.7470588235294118	0.20294117647058824	0.033393321335732855	0.06847744375175599	raw_gain	True
-causilo_1_5	joint	classification	mean_top_probability	16	-0.4323529411764706	-0.5058823529411764	-0.07058823529411765	0.09198160367926415	0.128736321701177	raw_gain	False
-causilo_1_5	joint	classification	consensus_distance	16	-0.5176470588235295	-0.6529411764705882	-0.34411764705882353	0.04619076184763048	0.08314337132573485	raw_gain	True
-causilo_1_5	joint	classification	consensus_agreement	16	-0.31176470588235294	-0.7676470588235295	0.308897058823529	0.2455508898220356	0.27528888685930636	raw_gain	False
-causilo_1_5	joint	classification	stability_excess_tv	16	-0.3	-0.7794117647058824	0.3383088235294114	0.26374725054989	0.2916522497548272	raw_gain	False
-causilo_1_5	joint	classification	meaning_following	16	0.9382352941176471	0.7176470588235294	0.9411764705882353	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	joint	classification	log10_parameters_billion	10	0.9817255676437577	0.6707441766510146	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	joint	regression	standalone_classification_auc	16	0.9647058823529412	0.8147058823529412	0.9823529411764705	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	joint	regression	standalone_regression_spearman	16	0.9705882352941176	0.7735294117647059	0.9911764705882353	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	joint	regression	calibration_ece	16	-0.4470588235294118	-0.7235294117647059	0.21764705882352942	0.08818236352729454	0.1258638140213367	raw_gain	False
-causilo_1_5	joint	regression	mean_top_probability	16	-0.4441176470588235	-0.49411764705882355	-0.07352941176470588	0.08458308338332333	0.12571063768897597	raw_gain	False
-causilo_1_5	joint	regression	consensus_distance	16	-0.47941176470588237	-0.7058823529411765	-0.37058823529411766	0.07018596280743851	0.10985628961164288	raw_gain	False
-causilo_1_5	joint	regression	consensus_agreement	16	-0.3764705882352941	-0.7823529411764706	0.3736764705882345	0.15376924615076984	0.19162013751095933	raw_gain	False
-causilo_1_5	joint	regression	stability_excess_tv	16	-0.27941176470588236	-0.7353676470588236	0.3058823529411765	0.3005398920215957	0.3151292071682751	raw_gain	False
-causilo_1_5	joint	regression	meaning_following	16	0.9147058823529411	0.7969852941176471	0.9382352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	joint	regression	log10_parameters_billion	10	0.9512371959778025	0.5061069696548565	0.9817255676437577	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	per_column	classification	standalone_classification_auc	16	0.9264705882352942	0.7381617647058824	0.9705882352941176	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	per_column	classification	standalone_regression_spearman	16	0.8705882352941177	0.5852205882352941	0.9705882352941176	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	per_column	classification	calibration_ece	16	-0.5411764705882353	-0.7676470588235295	0.15	0.03279344131173765	0.0680882931693916	raw_gain	True
-causilo_1_5	per_column	classification	mean_top_probability	16	-0.4411764705882353	-0.5735294117647058	-0.1352205882352945	0.08338332333533294	0.12565672911929243	raw_gain	False
-causilo_1_5	per_column	classification	consensus_distance	16	-0.5441176470588235	-0.7176470588235294	-0.37051470588235336	0.033993201359728054	0.06926916503491755	raw_gain	True
-causilo_1_5	per_column	classification	consensus_agreement	16	-0.3088235294117647	-0.7353676470588236	0.3235294117647059	0.2525494901019796	0.28215874066565994	raw_gain	False
-causilo_1_5	per_column	classification	stability_excess_tv	16	-0.3558823529411765	-0.8090441176470589	0.2647058823529412	0.1819636072785443	0.21998585357555356	raw_gain	False
-causilo_1_5	per_column	classification	meaning_following	16	0.9294117647058824	0.6735294117647059	0.9323529411764706	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	per_column	classification	log10_parameters_billion	10	0.9512371959778025	0.6218103401271565	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	per_column	regression	standalone_classification_auc	16	0.9294117647058824	0.8175735294117646	0.9705882352941176	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	per_column	regression	standalone_regression_spearman	16	0.9382352941176471	0.7439705882352942	0.9823529411764705	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	per_column	regression	calibration_ece	16	-0.4647058823529412	-0.7205882352941176	0.17948529411764666	0.07218556288742252	0.11190489174892296	raw_gain	False
-causilo_1_5	per_column	regression	mean_top_probability	16	-0.3941176470588235	-0.5294117647058824	-0.05580882352941217	0.1305738852229554	0.16721714945548438	raw_gain	False
-causilo_1_5	per_column	regression	consensus_distance	16	-0.5205882352941177	-0.7205882352941176	-0.38235294117647056	0.04359128174365127	0.07970990071648591	raw_gain	True
-causilo_1_5	per_column	regression	consensus_agreement	16	-0.3264705882352941	-0.7764705882352941	0.39720588235294035	0.21715656868626274	0.2527154143639357	raw_gain	False
-causilo_1_5	per_column	regression	stability_excess_tv	16	-0.3411764705882353	-0.7265441176470588	0.28830882352941134	0.1951609678064387	0.23161961014390528	raw_gain	False
-causilo_1_5	per_column	regression	meaning_following	16	0.9176470588235294	0.7941176470588235	0.9324264705882349	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-causilo_1_5	per_column	regression	log10_parameters_billion	10	0.9268464986450383	0.6219627819854863	0.9512371959778025	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	both	classification	standalone_classification_auc	16	0.9676470588235294	0.8029411764705883	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	both	classification	standalone_regression_spearman	16	0.9558823529411765	0.6970588235294117	0.9794117647058823	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	both	classification	calibration_ece	16	-0.47941176470588237	-0.7352941176470589	0.18838235294117567	0.0629874025194961	0.10307029503190271	raw_gain	False
-linear	both	classification	mean_top_probability	16	-0.42058823529411765	-0.5058823529411764	-0.08227941176470628	0.10457908418316336	0.14001497221216913	raw_gain	False
-linear	both	classification	consensus_distance	16	-0.5029411764705882	-0.6470588235294118	-0.35	0.05438912217556489	0.09474234185420981	raw_gain	True
-linear	both	classification	consensus_agreement	16	-0.3323529411764706	-0.7647058823529411	0.2854411764705874	0.21255748850229955	0.2486231995478161	raw_gain	False
-linear	both	classification	stability_excess_tv	16	-0.2852941176470588	-0.75	0.3559558823529408	0.2933413317336533	0.31264010355823574	raw_gain	False
-linear	both	classification	meaning_following	16	0.95	0.7705147058823529	0.9558823529411765	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	both	classification	log10_parameters_billion	10	0.9329441729782294	0.7498615011241684	0.9634325446441846	0.0003999200159968006	0.0009527506263453191	raw_gain	True
-linear	both	regression	standalone_classification_auc	16	0.9411764705882353	0.8176470588235294	0.9647058823529412	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	both	regression	standalone_regression_spearman	16	0.9470588235294117	0.7588235294117647	0.9823529411764705	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	both	regression	calibration_ece	16	-0.5058823529411764	-0.75	0.20588235294117646	0.047190561887622474	0.08447371299220818	raw_gain	True
-linear	both	regression	mean_top_probability	16	-0.5176470588235295	-0.6235294117647059	-0.14705882352941177	0.03999200159968006	0.07489831513466093	raw_gain	True
-linear	both	regression	consensus_distance	16	-0.4764705882352941	-0.6735294117647059	-0.35	0.07178564287142572	0.11181994370356699	raw_gain	False
-linear	both	regression	consensus_agreement	16	-0.37058823529411766	-0.8059558823529412	0.29705882352941176	0.16516696660667868	0.20295031902710364	raw_gain	False
-linear	both	regression	stability_excess_tv	16	-0.27647058823529413	-0.7088235294117647	0.37066176470588197	0.30553889222155567	0.31933742283801303	raw_gain	False
-linear	both	regression	meaning_following	16	0.9147058823529411	0.7441176470588236	0.9117647058823529	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	both	regression	log10_parameters_billion	10	0.9512371959778025	0.6951348739837788	0.9817255676437577	0.0003999200159968006	0.0009527506263453191	raw_gain	True
-linear	joint	classification	standalone_classification_auc	16	0.9705882352941176	0.8235294117647058	0.9911764705882353	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	joint	classification	standalone_regression_spearman	16	0.9588235294117647	0.7116911764705882	0.9794852941176466	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	joint	classification	calibration_ece	16	-0.4970588235294118	-0.7352941176470589	0.19411764705882353	0.05318936212757448	0.09365952896377246	raw_gain	True
-linear	joint	classification	mean_top_probability	16	-0.4235294117647059	-0.4970588235294118	-0.07345588235294158	0.10097980403919216	0.13746830465839602	raw_gain	False
-linear	joint	classification	consensus_distance	16	-0.5235294117647059	-0.6558823529411765	-0.35294117647058826	0.04479104179164167	0.08107428793570895	raw_gain	True
-linear	joint	classification	consensus_agreement	16	-0.3411764705882353	-0.7705882352941177	0.3000735294117643	0.19816036792641473	0.23370453182090853	raw_gain	False
-linear	joint	classification	stability_excess_tv	16	-0.2676470588235294	-0.7500735294117648	0.3559558823529408	0.3217356528694261	0.32988085927118377	raw_gain	False
-linear	joint	classification	meaning_following	16	0.9441176470588235	0.7764705882352941	0.9558823529411765	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	joint	classification	log10_parameters_billion	10	0.9329441729782294	0.6951348739837788	0.9756278933105668	0.0003999200159968006	0.0009527506263453191	raw_gain	True
-linear	joint	regression	standalone_classification_auc	16	0.9264705882352942	0.8323529411764706	0.9676470588235294	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	joint	regression	standalone_regression_spearman	16	0.9676470588235294	0.8352941176470589	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	joint	regression	calibration_ece	16	-0.4441176470588235	-0.7294852941176471	0.23830882352941135	0.09038192361527694	0.12732062283195536	raw_gain	False
-linear	joint	regression	mean_top_probability	16	-0.5294117647058824	-0.5705882352941176	-0.12933823529411806	0.03479304139172166	0.07001829447775042	raw_gain	True
-linear	joint	regression	consensus_distance	16	-0.4441176470588235	-0.6294117647058823	-0.3176470588235294	0.09358128374325135	0.13013019713653837	raw_gain	False
-linear	joint	regression	consensus_agreement	16	-0.39705882352941174	-0.803014705882353	0.2911764705882353	0.13177364527094582	0.16808921680230882	raw_gain	False
-linear	joint	regression	stability_excess_tv	16	-0.3176470588235294	-0.7205882352941176	0.3735294117647059	0.23235352929414116	0.26322567654301304	raw_gain	False
-linear	joint	regression	meaning_following	16	0.9088235294117647	0.7852941176470588	0.9205882352941176	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	joint	regression	log10_parameters_billion	10	0.8963581269790831	0.7742521984569326	0.9573348703109936	0.0013997200559888023	0.003149370125974805	raw_gain	True
-linear	per_column	classification	standalone_classification_auc	16	0.95	0.7970588235294118	0.9852941176470589	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	per_column	classification	standalone_regression_spearman	16	0.95	0.6852205882352941	0.9794117647058823	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	per_column	classification	calibration_ece	16	-0.4852941176470588	-0.7470588235294118	0.1912499999999996	0.05878824235152969	0.09818242537059599	raw_gain	True
-linear	per_column	classification	mean_top_probability	16	-0.4264705882352941	-0.5147058823529411	-0.07933823529411804	0.09858028394321136	0.1347679831122383	raw_gain	False
-linear	per_column	classification	consensus_distance	16	-0.49411764705882355	-0.6588235294117647	-0.36764705882352944	0.060787842431513694	0.10081657137960165	raw_gain	False
-linear	per_column	classification	consensus_agreement	16	-0.3352941176470588	-0.7441176470588236	0.3000735294117643	0.20895820835832835	0.2452987663336898	raw_gain	False
-linear	per_column	classification	stability_excess_tv	16	-0.3	-0.7529411764705882	0.34433823529411645	0.2663467306538692	0.2934084369566765	raw_gain	False
-linear	per_column	classification	meaning_following	16	0.9441176470588235	0.7558823529411764	0.9441176470588235	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	per_column	classification	log10_parameters_billion	10	0.9512371959778025	0.688884757792258	0.9817255676437577	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	per_column	regression	standalone_classification_auc	16	0.9147058823529411	0.8175735294117646	0.9529411764705882	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	per_column	regression	standalone_regression_spearman	16	0.9235294117647059	0.8117647058823529	0.9647058823529412	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	per_column	regression	calibration_ece	16	-0.5823529411764706	-0.7971323529411766	0.17058823529411765	0.01999600079984003	0.044072818089443334	raw_gain	True
-linear	per_column	regression	mean_top_probability	16	-0.6	-0.6470588235294118	-0.21176470588235294	0.017196560687862426	0.03842541836460294	raw_gain	True
-linear	per_column	regression	consensus_distance	16	-0.538235294117647	-0.65	-0.39698529411764744	0.03839232153569286	0.07489831513466093	raw_gain	True
-linear	per_column	regression	consensus_agreement	16	-0.4264705882352941	-0.8000735294117648	0.25595588235294076	0.10297940411917617	0.13871416588051683	raw_gain	False
-linear	per_column	regression	stability_excess_tv	16	-0.2911764705882353	-0.6971323529411765	0.40007352941176433	0.27654469106178764	0.30168511752195015	raw_gain	False
-linear	per_column	regression	meaning_following	16	0.9	0.7705882352941177	0.9176470588235294	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-linear	per_column	regression	log10_parameters_billion	10	0.8902604526458922	0.7500139429824981	0.9512371959778025	0.0011997600479904018	0.0027183374513908404	raw_gain	True
-tabpfn_3_5	both	classification	standalone_classification_auc	16	0.9411764705882353	0.7382352941176471	0.9852941176470589	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	both	classification	standalone_regression_spearman	16	0.8852941176470588	0.5823529411764706	0.9705882352941176	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	both	classification	calibration_ece	16	-0.538235294117647	-0.7588235294117647	0.1501470588235286	0.032993401319736056	0.0680882931693916	raw_gain	True
-tabpfn_3_5	both	classification	mean_top_probability	16	-0.43529411764705883	-0.5177205882352942	-0.09705882352941177	0.08718256348730254	0.1258638140213367	raw_gain	False
-tabpfn_3_5	both	classification	consensus_distance	16	-0.5558823529411765	-0.7235294117647059	-0.36463235294117685	0.02979404119176165	0.06350835096138667	raw_gain	True
-tabpfn_3_5	both	classification	consensus_agreement	16	-0.28823529411764703	-0.7617647058823529	0.3205882352941177	0.2907418516296741	0.31089227699014654	raw_gain	False
-tabpfn_3_5	both	classification	stability_excess_tv	16	-0.34705882352941175	-0.8176470588235294	0.3000735294117643	0.1917616476704659	0.22842196266629028	raw_gain	False
-tabpfn_3_5	both	classification	meaning_following	16	0.9323529411764706	0.6763970588235294	0.9323529411764706	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	both	classification	log10_parameters_billion	10	0.9512371959778025	0.5975720846527222	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	both	regression	standalone_classification_auc	16	0.9558823529411765	0.8116911764705882	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	both	regression	standalone_regression_spearman	16	0.9147058823529411	0.7	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	both	regression	calibration_ece	16	-0.45294117647058824	-0.7205882352941176	0.17352941176470588	0.08198360327934413	0.12470745287562206	raw_gain	False
-tabpfn_3_5	both	regression	mean_top_probability	16	-0.3735294117647059	-0.4823529411764706	-0.04397058823529492	0.15576884623075385	0.19336822290714273	raw_gain	False
-tabpfn_3_5	both	regression	consensus_distance	16	-0.5235294117647059	-0.7559558823529412	-0.37941176470588234	0.04359128174365127	0.07970990071648591	raw_gain	True
-tabpfn_3_5	both	regression	consensus_agreement	16	-0.3264705882352941	-0.7764705882352941	0.42066176470588196	0.21955608878224356	0.2527154143639357	raw_gain	False
-tabpfn_3_5	both	regression	stability_excess_tv	16	-0.29411764705882354	-0.7205882352941176	0.32941176470588235	0.27374525094981006	0.2996400719856029	raw_gain	False
-tabpfn_3_5	both	regression	meaning_following	16	0.8911764705882353	0.7676470588235295	0.9205882352941176	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	both	regression	log10_parameters_billion	10	0.8963581269790831	0.5000092953216655	0.9817255676437577	0.0011997600479904018	0.0027183374513908404	raw_gain	True
-tabpfn_3_5	joint	classification	standalone_classification_auc	16	0.9529411764705882	0.7676470588235295	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	joint	classification	standalone_regression_spearman	16	0.9147058823529411	0.6352941176470588	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	joint	classification	calibration_ece	16	-0.5676470588235294	-0.75	0.20301470588235254	0.023595280943811237	0.05165453395807325	raw_gain	True
-tabpfn_3_5	joint	classification	mean_top_probability	16	-0.42058823529411765	-0.5029411764705882	-0.07345588235294158	0.09858028394321136	0.1347679831122383	raw_gain	False
-tabpfn_3_5	joint	classification	consensus_distance	16	-0.5352941176470588	-0.6529411764705882	-0.34705882352941175	0.039192161567686463	0.07489831513466093	raw_gain	True
-tabpfn_3_5	joint	classification	consensus_agreement	16	-0.2911764705882353	-0.7676470588235295	0.31183823529411725	0.28014397120575885	0.304217417386088	raw_gain	False
-tabpfn_3_5	joint	classification	stability_excess_tv	16	-0.2852941176470588	-0.7794117647058824	0.3383088235294114	0.28694261147770445	0.3088684588663662	raw_gain	False
-tabpfn_3_5	joint	classification	meaning_following	16	0.9441176470588235	0.7146323529411764	0.9441176470588235	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	joint	classification	log10_parameters_billion	10	0.9939209163101398	0.6463534793182505	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	joint	regression	standalone_classification_auc	16	0.9676470588235294	0.8323529411764706	0.9852941176470589	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	joint	regression	standalone_regression_spearman	16	0.961764705882353	0.7676470588235295	0.9911764705882353	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	joint	regression	calibration_ece	16	-0.47941176470588237	-0.7294852941176471	0.23838235294117566	0.0633873225354929	0.10320347990703366	raw_gain	False
-tabpfn_3_5	joint	regression	mean_top_probability	16	-0.43529411764705883	-0.4970588235294118	-0.05588235294117647	0.09218156368726255	0.128736321701177	raw_gain	False
-tabpfn_3_5	joint	regression	consensus_distance	16	-0.49411764705882355	-0.7205882352941176	-0.37058823529411766	0.05718856228754249	0.09701096429928674	raw_gain	True
-tabpfn_3_5	joint	regression	consensus_agreement	16	-0.35	-0.7794117647058824	0.3735294117647059	0.1899620075984803	0.22795440911817638	raw_gain	False
-tabpfn_3_5	joint	regression	stability_excess_tv	16	-0.2735294117647059	-0.7323529411764705	0.34713235294117606	0.3141371725654869	0.3262193715103133	raw_gain	False
-tabpfn_3_5	joint	regression	meaning_following	16	0.9088235294117647	0.8	0.9470588235294117	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	joint	regression	log10_parameters_billion	10	0.9817255676437577	0.5609860386535759	0.9817255676437577	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	per_column	classification	standalone_classification_auc	16	0.9147058823529411	0.7382352941176471	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	per_column	classification	standalone_regression_spearman	16	0.861764705882353	0.5705147058823529	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	per_column	classification	calibration_ece	16	-0.5264705882352941	-0.7676470588235295	0.14705882352941177	0.03779244151169766	0.07466311615725635	raw_gain	True
-tabpfn_3_5	per_column	classification	mean_top_probability	16	-0.4235294117647059	-0.5117647058823529	-0.09705882352941177	0.10157968406318736	0.13770634994340045	raw_gain	False
-tabpfn_3_5	per_column	classification	consensus_distance	16	-0.5470588235294118	-0.7147794117647059	-0.37058823529411766	0.036192761447710456	0.07238552289542091	raw_gain	True
-tabpfn_3_5	per_column	classification	consensus_agreement	16	-0.3	-0.7471323529411765	0.320661764705882	0.26714657068586284	0.2934084369566765	raw_gain	False
-tabpfn_3_5	per_column	classification	stability_excess_tv	16	-0.3588235294117647	-0.8205882352941176	0.2735294117647059	0.17796440711857628	0.21595680863827235	raw_gain	False
-tabpfn_3_5	per_column	classification	meaning_following	16	0.9147058823529411	0.6705147058823528	0.9323529411764706	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	per_column	classification	log10_parameters_billion	10	0.9573348703109936	0.5731813873199579	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	per_column	regression	standalone_classification_auc	16	0.9382352941176471	0.8088235294117647	0.9676470588235294	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	per_column	regression	standalone_regression_spearman	16	0.9588235294117647	0.7411029411764706	0.9823529411764705	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	per_column	regression	calibration_ece	16	-0.45588235294117646	-0.7352941176470589	0.2237499999999988	0.08278344331133773	0.12533568052744593	raw_gain	False
-tabpfn_3_5	per_column	regression	mean_top_probability	16	-0.45294117647058824	-0.5205882352941177	-0.04985294117647139	0.07758448310337933	0.11970177393092811	raw_gain	False
-tabpfn_3_5	per_column	regression	consensus_distance	16	-0.48823529411764705	-0.7118382352941177	-0.3764705882352941	0.0609878024395121	0.10081657137960165	raw_gain	False
-tabpfn_3_5	per_column	regression	consensus_agreement	16	-0.36470588235294116	-0.788235294117647	0.40301470588235255	0.16916616676664667	0.20682957748073028	raw_gain	False
-tabpfn_3_5	per_column	regression	stability_excess_tv	16	-0.26176470588235295	-0.7147058823529412	0.3352941176470588	0.3311337732453509	0.33527294541091784	raw_gain	False
-tabpfn_3_5	per_column	regression	meaning_following	16	0.9205882352941176	0.7763970588235294	0.9352941176470588	0.0001999600079984003	0.0004983618660883208	raw_gain	True
-tabpfn_3_5	per_column	regression	log10_parameters_billion	10	0.9207488243118473	0.5974196427943924	0.9817255676437577	0.0005998800239952009	0.0014186943633171174	raw_gain	True
-catboost	both	all	standalone_classification_auc	16	0.9852941176470589	0.8676470588235294	0.9911764705882353	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-catboost	both	all	standalone_regression_spearman	16	0.9558823529411765	0.8294117647058824	0.9852941176470589	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-catboost	both	all	calibration_ece	16	-0.4852941176470588	-0.7294117647058823	0.21779411764705803	0.0619876024795041	0.1019491533165448	headroom_share	False
-catboost	both	all	mean_top_probability	16	-0.4294117647058823	-0.49124999999999996	-0.041176470588235294	0.09578084383123375	0.13261962992016982	headroom_share	False
-catboost	both	all	consensus_distance	16	-0.5	-0.6411764705882353	-0.3440441176470592	0.054989002199560086	0.0952750626345319	headroom_share	True
-catboost	both	all	consensus_agreement	16	-0.36176470588235293	-0.7911764705882353	0.29426470588235215	0.17236552689462106	0.20994898764607978	headroom_share	False
-catboost	both	all	stability_excess_tv	16	-0.25588235294117645	-0.7176470588235294	0.3558823529411765	0.34713057388522295	0.3482052815443103	headroom_share	False
-catboost	both	all	meaning_following	16	0.9323529411764706	0.8116911764705882	0.9382352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-catboost	both	all	log10_parameters_billion	10	0.9451395216446115	0.8658697553131279	0.9939209163101398	0.0003999200159968006	0.0009527506263453191	headroom_share	True
-catboost	joint	all	standalone_classification_auc	16	0.9735294117647059	0.8646323529411765	0.9911764705882353	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-catboost	joint	all	standalone_regression_spearman	16	0.9676470588235294	0.8705882352941177	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-catboost	joint	all	calibration_ece	16	-0.45	-0.7382352941176471	0.2472058823529404	0.08638272345530894	0.1258638140213367	headroom_share	False
-catboost	joint	all	mean_top_probability	16	-0.4411764705882353	-0.5029411764705882	-0.058823529411764705	0.08698260347930414	0.1258638140213367	headroom_share	False
-catboost	joint	all	consensus_distance	16	-0.4823529411764706	-0.6265441176470589	-0.3264705882352941	0.0673865226954609	0.10734323723490596	headroom_share	False
-catboost	joint	all	consensus_agreement	16	-0.38235294117647056	-0.7941176470588235	0.28823529411764703	0.14777044591081784	0.18629425865799604	headroom_share	False
-catboost	joint	all	stability_excess_tv	16	-0.27058823529411763	-0.7029411764705882	0.41191176470588153	0.3189362127574485	0.32909341698539274	headroom_share	False
-catboost	joint	all	meaning_following	16	0.9264705882352942	0.8205882352941176	0.9441176470588235	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-catboost	joint	all	log10_parameters_billion	10	0.9329441729782294	0.8841627783127011	0.9939209163101398	0.0003999200159968006	0.0009527506263453191	headroom_share	True
-catboost	per_column	all	standalone_classification_auc	16	0.9647058823529412	0.8588235294117647	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-catboost	per_column	all	standalone_regression_spearman	16	0.9705882352941176	0.8411764705882353	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-catboost	per_column	all	calibration_ece	16	-0.4470588235294118	-0.7441176470588236	0.24419117647058783	0.08818236352729454	0.1258638140213367	headroom_share	False
-catboost	per_column	all	mean_top_probability	16	-0.4441176470588235	-0.5088235294117647	-0.05580882352941217	0.08458308338332333	0.12571063768897597	headroom_share	False
-catboost	per_column	all	consensus_distance	16	-0.47941176470588237	-0.6441176470588236	-0.32941176470588235	0.07018596280743851	0.10985628961164288	headroom_share	False
-catboost	per_column	all	consensus_agreement	16	-0.3764705882352941	-0.8	0.2912499999999996	0.15376924615076984	0.19162013751095933	headroom_share	False
-catboost	per_column	all	stability_excess_tv	16	-0.27941176470588236	-0.7206617647058824	0.37058823529411766	0.3005398920215957	0.3151292071682751	headroom_share	False
-catboost	per_column	all	meaning_following	16	0.9147058823529411	0.8205147058823529	0.9411764705882353	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-catboost	per_column	all	log10_parameters_billion	10	0.9512371959778025	0.8475767323135548	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-causilo_1_5	both	all	standalone_classification_auc	16	0.9823529411764705	0.8676470588235294	0.9911764705882353	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-causilo_1_5	both	all	standalone_regression_spearman	16	0.9352941176470588	0.7793382352941176	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-causilo_1_5	both	all	calibration_ece	16	-0.49411764705882355	-0.7382352941176471	0.20602941176470507	0.05578884223155369	0.09563801525409205	headroom_share	True
-causilo_1_5	both	all	mean_top_probability	16	-0.4176470588235294	-0.4970588235294118	-0.05279411764705962	0.10757848430313938	0.14226705679272308	headroom_share	False
-causilo_1_5	both	all	consensus_distance	16	-0.5323529411764706	-0.6970588235294117	-0.35294117647058826	0.03999200159968006	0.07489831513466093	headroom_share	True
-causilo_1_5	both	all	consensus_agreement	16	-0.32941176470588235	-0.7794117647058824	0.32941176470588235	0.21995600879824034	0.2527154143639357	headroom_share	False
-causilo_1_5	both	all	stability_excess_tv	16	-0.2647058823529412	-0.75	0.3205882352941177	0.32573485302939414	0.33188079365259027	headroom_share	False
-causilo_1_5	both	all	meaning_following	16	0.9176470588235294	0.8088235294117647	0.9294117647058824	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-causilo_1_5	both	all	log10_parameters_billion	10	0.9756278933105668	0.8048930119812175	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-causilo_1_5	joint	all	standalone_classification_auc	16	0.9647058823529412	0.861764705882353	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-causilo_1_5	joint	all	standalone_regression_spearman	16	0.9705882352941176	0.8647058823529412	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-causilo_1_5	joint	all	calibration_ece	16	-0.4470588235294118	-0.7294117647058823	0.2413235294117639	0.08818236352729454	0.1258638140213367	headroom_share	False
-causilo_1_5	joint	all	mean_top_probability	16	-0.4441176470588235	-0.5058823529411764	-0.07051470588235334	0.08458308338332333	0.12571063768897597	headroom_share	False
-causilo_1_5	joint	all	consensus_distance	16	-0.47941176470588237	-0.6235294117647059	-0.31169117647058864	0.07018596280743851	0.10985628961164288	headroom_share	False
-causilo_1_5	joint	all	consensus_agreement	16	-0.3764705882352941	-0.7941176470588235	0.28823529411764703	0.15376924615076984	0.19162013751095933	headroom_share	False
-causilo_1_5	joint	all	stability_excess_tv	16	-0.27941176470588236	-0.7264705882352941	0.36772058823529374	0.3005398920215957	0.3151292071682751	headroom_share	False
-causilo_1_5	joint	all	meaning_following	16	0.9147058823529411	0.8264705882352941	0.9470588235294117	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-causilo_1_5	joint	all	log10_parameters_billion	10	0.9512371959778025	0.8658697553131279	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-causilo_1_5	per_column	all	standalone_classification_auc	16	0.9794117647058823	0.8647058823529412	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-causilo_1_5	per_column	all	standalone_regression_spearman	16	0.9294117647058824	0.7647058823529411	0.9794117647058823	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-causilo_1_5	per_column	all	calibration_ece	16	-0.5176470588235295	-0.7353676470588236	0.1736764705882345	0.041191761647670466	0.07626360442197275	headroom_share	True
-causilo_1_5	per_column	all	mean_top_probability	16	-0.4264705882352941	-0.5	-0.0587500000000004	0.09838032393521295	0.1347679831122383	headroom_share	False
-causilo_1_5	per_column	all	consensus_distance	16	-0.5352941176470588	-0.7	-0.36463235294117685	0.038992201559688064	0.07489831513466093	headroom_share	True
-causilo_1_5	per_column	all	consensus_agreement	16	-0.3235294117647059	-0.7764705882352941	0.35294117647058826	0.22775444911017798	0.25892084740946547	headroom_share	False
-causilo_1_5	per_column	all	stability_excess_tv	16	-0.25882352941176473	-0.753014705882353	0.3147794117647055	0.33633273345330933	0.3394760300276393	headroom_share	False
-causilo_1_5	per_column	all	meaning_following	16	0.9205882352941176	0.8147058823529412	0.9264705882352942	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-causilo_1_5	per_column	all	log10_parameters_billion	10	0.9756278933105668	0.7865999889816444	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-linear	both	all	standalone_classification_auc	16	0.9411764705882353	0.8411764705882353	0.9794117647058823	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-linear	both	all	standalone_regression_spearman	16	0.9588235294117647	0.8588235294117647	0.9852941176470589	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-linear	both	all	calibration_ece	16	-0.4588235294117647	-0.7618382352941176	0.24411764705882352	0.08118376324735053	0.12407329854783761	headroom_share	False
-linear	both	all	mean_top_probability	16	-0.5147058823529411	-0.5941911764705883	-0.11169117647058864	0.03939212157568486	0.07489831513466093	headroom_share	True
-linear	both	all	consensus_distance	16	-0.45588235294117646	-0.6323529411764706	-0.33227941176470627	0.08638272345530894	0.1258638140213367	headroom_share	False
-linear	both	all	consensus_agreement	16	-0.4088235294117647	-0.8029411764705883	0.25889705882352904	0.11977604479104179	0.15585316671605437	headroom_share	False
-linear	both	all	stability_excess_tv	16	-0.3	-0.7235294117647059	0.38544117647058745	0.2615476904619076	0.29021045106047283	headroom_share	False
-linear	both	all	meaning_following	16	0.9235294117647059	0.8117647058823529	0.9264705882352942	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-linear	both	all	log10_parameters_billion	10	0.9207488243118473	0.8841627783127011	0.9939209163101398	0.0007998400319936012	0.0018379302862831688	headroom_share	True
-linear	joint	all	standalone_classification_auc	16	0.9411764705882353	0.8441176470588235	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-linear	joint	all	standalone_regression_spearman	16	0.9588235294117647	0.885220588235294	0.9883088235294114	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-linear	joint	all	calibration_ece	16	-0.4588235294117647	-0.7471323529411765	0.25897058823529334	0.08118376324735053	0.12407329854783761	headroom_share	False
-linear	joint	all	mean_top_probability	16	-0.5147058823529411	-0.5735294117647058	-0.10294117647058823	0.03939212157568486	0.07489831513466093	headroom_share	True
-linear	joint	all	consensus_distance	16	-0.45588235294117646	-0.6205882352941177	-0.3175735294117651	0.08638272345530894	0.1258638140213367	headroom_share	False
-linear	joint	all	consensus_agreement	16	-0.4088235294117647	-0.8058823529411765	0.27948529411764667	0.11977604479104179	0.15585316671605437	headroom_share	False
-linear	joint	all	stability_excess_tv	16	-0.3	-0.7236029411764706	0.37066176470588197	0.2615476904619076	0.29021045106047283	headroom_share	False
-linear	joint	all	meaning_following	16	0.9235294117647059	0.8235294117647058	0.9382352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-linear	joint	all	log10_parameters_billion	10	0.9207488243118473	0.8414790579803638	0.9512371959778025	0.0007998400319936012	0.0018379302862831688	headroom_share	True
-linear	per_column	all	standalone_classification_auc	16	0.9264705882352942	0.8235294117647058	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-linear	per_column	all	standalone_regression_spearman	16	0.9441176470588235	0.8528676470588235	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-linear	per_column	all	calibration_ece	16	-0.5294117647058824	-0.7971323529411766	0.21176470588235294	0.039192161567686463	0.07489831513466093	headroom_share	True
-linear	per_column	all	mean_top_probability	16	-0.5941176470588235	-0.638235294117647	-0.1499264705882357	0.01739652069586083	0.03860597743465006	headroom_share	True
-linear	per_column	all	consensus_distance	16	-0.5147058823529411	-0.6471323529411765	-0.37941176470588234	0.05138972205558888	0.09098508167219016	headroom_share	True
-linear	per_column	all	consensus_agreement	16	-0.4176470588235294	-0.7941176470588235	0.27058823529411763	0.11197760447910418	0.14688560263655773	headroom_share	False
-linear	per_column	all	stability_excess_tv	16	-0.3088235294117647	-0.7176470588235294	0.39713235294117605	0.2451509698060388	0.27528888685930636	headroom_share	False
-linear	per_column	all	meaning_following	16	0.8970588235294118	0.8058823529411765	0.9264705882352942	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-linear	per_column	all	log10_parameters_billion	10	0.9085534756454653	0.8414790579803638	0.9817255676437577	0.0007998400319936012	0.0018379302862831688	headroom_share	True
-tabpfn_3_5	both	all	standalone_classification_auc	16	0.9823529411764705	0.861764705882353	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-tabpfn_3_5	both	all	standalone_regression_spearman	16	0.9352941176470588	0.7794117647058824	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-tabpfn_3_5	both	all	calibration_ece	16	-0.49411764705882355	-0.7323529411764705	0.20595588235294077	0.05578884223155369	0.09563801525409205	headroom_share	True
-tabpfn_3_5	both	all	mean_top_probability	16	-0.4176470588235294	-0.49411764705882355	-0.029411764705882353	0.10757848430313938	0.14226705679272308	headroom_share	False
-tabpfn_3_5	both	all	consensus_distance	16	-0.5323529411764706	-0.7147058823529412	-0.36176470588235293	0.03999200159968006	0.07489831513466093	headroom_share	True
-tabpfn_3_5	both	all	consensus_agreement	16	-0.32941176470588235	-0.7705882352941177	0.34705882352941175	0.21995600879824034	0.2527154143639357	headroom_share	False
-tabpfn_3_5	both	all	stability_excess_tv	16	-0.2647058823529412	-0.753014705882353	0.3353676470588231	0.32573485302939414	0.33188079365259027	headroom_share	False
-tabpfn_3_5	both	all	meaning_following	16	0.9176470588235294	0.8	0.9235294117647059	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-tabpfn_3_5	both	all	log10_parameters_billion	10	0.9756278933105668	0.7926976633148355	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-tabpfn_3_5	joint	all	standalone_classification_auc	16	0.9852941176470589	0.861764705882353	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-tabpfn_3_5	joint	all	standalone_regression_spearman	16	0.9441176470588235	0.8588235294117647	0.9852941176470589	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-tabpfn_3_5	joint	all	calibration_ece	16	-0.5	-0.7382352941176471	0.2647794117647055	0.05358928214357129	0.09385366170009242	headroom_share	True
-tabpfn_3_5	joint	all	mean_top_probability	16	-0.4176470588235294	-0.5294117647058824	-0.052941176470588235	0.10737852429514097	0.14226705679272308	headroom_share	False
-tabpfn_3_5	joint	all	consensus_distance	16	-0.49411764705882355	-0.6411764705882353	-0.32933823529411804	0.05818836232753449	0.09768409012498018	headroom_share	True
-tabpfn_3_5	joint	all	consensus_agreement	16	-0.3264705882352941	-0.7883088235294118	0.3059558823529408	0.22435512897420515	0.2568588755747084	headroom_share	False
-tabpfn_3_5	joint	all	stability_excess_tv	16	-0.2676470588235294	-0.7235294117647059	0.37948529411764664	0.3209358128374325	0.32988085927118377	headroom_share	False
-tabpfn_3_5	joint	all	meaning_following	16	0.9323529411764706	0.8235294117647058	0.9441176470588235	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-tabpfn_3_5	joint	all	log10_parameters_billion	10	0.9756278933105668	0.859772080979937	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-tabpfn_3_5	per_column	all	standalone_classification_auc	16	0.961764705882353	0.8558823529411764	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-tabpfn_3_5	per_column	all	standalone_regression_spearman	16	0.9088235294117647	0.7411764705882353	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-tabpfn_3_5	per_column	all	calibration_ece	16	-0.47941176470588237	-0.7294117647058823	0.20022058823529293	0.0651869626074785	0.1050774919642937	headroom_share	False
-tabpfn_3_5	per_column	all	mean_top_probability	16	-0.38529411764705884	-0.48823529411764705	-0.03514705882353021	0.14137172565486902	0.1789235902819436	headroom_share	False
-tabpfn_3_5	per_column	all	consensus_distance	16	-0.5676470588235294	-0.7147058823529412	-0.3911764705882353	0.027994401119776045	0.060467906418716265	headroom_share	True
-tabpfn_3_5	per_column	all	consensus_agreement	16	-0.2911764705882353	-0.7677205882352942	0.36176470588235293	0.28214357128574286	0.3047150569886023	headroom_share	False
-tabpfn_3_5	per_column	all	stability_excess_tv	16	-0.3205882352941177	-0.7647058823529411	0.2852941176470588	0.22755448910217957	0.25892084740946547	headroom_share	False
-tabpfn_3_5	per_column	all	meaning_following	16	0.9	0.8088235294117647	0.9235294117647059	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-tabpfn_3_5	per_column	all	log10_parameters_billion	10	0.9268464986450383	0.7193731294582132	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	headroom_share	True
-
-
 ========================================================================================
 4. Text columns: refits without one column
 ========================================================================================
@@ -44396,6 +44018,384 @@ REG_TEXT_VIDEO_GAMES_SALES	regression	joint	ridge_rank	5	-0.31322414572827034
 ========================================================================================
 8. Reference analyses and statistics
 ========================================================================================
+
+
+Earlier analysis over structured inputs · pooled factors and the reversal ratio
+   model_id           diagnostic        outcome  datasets  cells  mean_within_rho  within_ci_low  within_ci_high  p_value  pooled_rho  pooled_ci_low  pooled_ci_high    status  q_value_bh  reject_bh
+   catboost mean_top_probability headroom_share        18    288        -0.077288      -0.279424        0.134677 0.202559   -0.016719      -0.346414        0.303449 estimated    0.216063      False
+   catboost   consensus_distance headroom_share        18    288        -0.376634      -0.490580       -0.249502 0.000200   -0.208853      -0.568305        0.194129 estimated    0.000400       True
+   catboost  stability_excess_tv headroom_share        18    288        -0.175980      -0.404759        0.047063 0.004399    0.023561      -0.307274        0.295801 estimated    0.006399       True
+   catboost    meaning_following headroom_share        12    192         0.728922       0.654161        0.806391 0.000200    0.336721       0.118589        0.643235 estimated    0.000400       True
+causilo_1_5 mean_top_probability headroom_share        18    288        -0.074837      -0.259477        0.124383 0.224555    0.021555      -0.289045        0.310180 estimated    0.224555      False
+causilo_1_5   consensus_distance headroom_share        18    288        -0.374837      -0.517655       -0.223509 0.000200   -0.110525      -0.501783        0.295416 estimated    0.000400       True
+causilo_1_5  stability_excess_tv headroom_share        18    288        -0.182680      -0.396467        0.019289 0.002599    0.021139      -0.306947        0.289392 estimated    0.004621       True
+causilo_1_5    meaning_following headroom_share        12    192         0.673529       0.576452        0.766176 0.000200    0.273581       0.041005        0.610790 estimated    0.000400       True
+     linear mean_top_probability headroom_share        18    288        -0.095915      -0.306716        0.124359 0.117177   -0.021059      -0.378198        0.316100 estimated    0.144217      False
+     linear   consensus_distance headroom_share        18    288        -0.394608      -0.531062       -0.241144 0.000200   -0.405853      -0.685043       -0.081188 estimated    0.000400       True
+     linear  stability_excess_tv headroom_share        18    288        -0.178105      -0.406221        0.037259 0.004199    0.017638      -0.330014        0.301045 estimated    0.006399       True
+     linear    meaning_following headroom_share        12    192         0.713725       0.588468        0.816918 0.000200    0.503471       0.307268        0.741604 estimated    0.000400       True
+ tabpfn_3_5 mean_top_probability headroom_share        18    288        -0.092810      -0.276981        0.104105 0.129374    0.024675      -0.288103        0.312819 estimated    0.147856      False
+ tabpfn_3_5   consensus_distance headroom_share        18    288        -0.424020      -0.541193       -0.293435 0.000200   -0.164377      -0.544182        0.218689 estimated    0.000400       True
+ tabpfn_3_5  stability_excess_tv headroom_share        18    288        -0.159967      -0.389085        0.050139 0.008398    0.012662      -0.304897        0.273098 estimated    0.011198       True
+ tabpfn_3_5    meaning_following headroom_share        12    192         0.728431       0.675239        0.785049 0.000200    0.284296       0.059951        0.610813 estimated    0.000400       True
+
+
+Per decision model, usefulness and Group A diagnostics
+   provider  usefulness       low     high  eligible_datasets  standalone_classification_auc  standalone_regression_spearman  calibration_ece  consensus_distance  stability_excess_tv
+ cloudflare    0.490378  0.397139 0.553557                 18                       0.764052                        0.560364         0.169922            0.288491             0.047346
+  decision3    0.540288  0.448541 0.599899                 18                       0.794910                        0.580021         0.127057            0.273923             0.051065
+   drex_max    0.540877  0.456109 0.597259                 18                       0.792120                        0.580754         0.129070            0.282717             0.047793
+      glide    0.551260  0.471167 0.605848                 18                       0.794582                        0.625781         0.124936            0.341490             0.042205
+        h2o    0.446478  0.310894 0.527894                 18                       0.733583                        0.389332         0.200446            0.572719             0.048949
+     intern    0.216559 -0.572009 0.512818                 18                       0.720240                        0.379903         0.179755            0.489907             0.063851
+        kev    0.525253  0.438810 0.586981                 18                       0.780568                        0.592193         0.141166            0.310112             0.045028
+   knowline    0.562892  0.496837 0.611090                 18                       0.805323                        0.686587         0.133887            0.501829             0.057859
+     liquid    0.427949  0.302282 0.509722                 18                       0.697344                        0.232214         0.131012            0.464631             0.068186
+liquid_lfm3    0.404342  0.270732 0.491863                 18                       0.677232                        0.211852         0.156019            0.549118             0.053312
+    mammoth    0.549490  0.457658 0.608752                 18                       0.793685                        0.583839         0.141254            0.305370             0.036936
+     nimble    0.473182  0.369074 0.539553                 18                       0.754242                        0.460553         0.162461            0.447231             0.068015
+ perplexity    0.540331  0.458966 0.594644                 18                       0.784438                        0.602114         0.187632            0.341632             0.047082
+      sieve    0.559112  0.481159 0.611971                 18                       0.795591                        0.658209         0.137844            0.441747             0.050318
+        sii    0.501354  0.399134 0.564525                 18                       0.761248                        0.542021         0.197098            0.552361             0.074076
+    strands    0.415709  0.283043 0.503544                 18                       0.688055                        0.273947         0.181622            0.566160             0.038253
+
+
+Rank correlations and adjusted tests across models
+ group                       property  units  spearman_rho  ci_low  ci_high  p_value  q_value_bh
+models  standalone_classification_auc     16      0.950000     NaN      NaN 0.000200    0.000500
+models standalone_regression_spearman     16      0.944118     NaN      NaN 0.000200    0.000500
+models                calibration_ece     16     -0.508824     NaN      NaN 0.046391    0.077318
+models             consensus_distance     16     -0.479412     NaN      NaN 0.066987    0.083733
+models            stability_excess_tv     16     -0.305882     NaN      NaN 0.251350    0.251350
+
+
+Exported model relationships by task family
+[tab-separated]
+model_id	mode	task_family	property	units	spearman_rho	ci_low	ci_high	p_value	q_value_bh	outcome	reject_bh
+catboost	both	classification	standalone_classification_auc	16	0.9794117647058823	0.7647058823529411	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	both	classification	standalone_regression_spearman	16	0.9323529411764706	0.6350735294117646	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	both	classification	calibration_ece	16	-0.5441176470588235	-0.7558823529411764	0.16470588235294117	0.03159368126374725	0.06690426620558242	raw_gain	True
+catboost	both	classification	mean_top_probability	16	-0.40294117647058825	-0.5	-0.038161764705882756	0.12077584483103379	0.15652549490101977	raw_gain	False
+catboost	both	classification	consensus_distance	16	-0.5470588235294118	-0.6705882352941176	-0.34411764705882353	0.03439312137572485	0.06964607078584283	raw_gain	True
+catboost	both	classification	consensus_agreement	16	-0.2823529411764706	-0.7706617647058824	0.28823529411764703	0.2979404119176165	0.3151292071682751	raw_gain	False
+catboost	both	classification	stability_excess_tv	16	-0.2735294117647059	-0.7647058823529411	0.37941176470588234	0.3095380923815237	0.32247698370293787	raw_gain	False
+catboost	both	classification	meaning_following	16	0.9558823529411765	0.7176470588235294	0.9441176470588235	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	both	classification	log10_parameters_billion	10	0.9756278933105668	0.6463534793182505	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	both	regression	standalone_classification_auc	16	0.9794117647058823	0.8529411764705882	0.9794117647058823	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	both	regression	standalone_regression_spearman	16	0.95	0.75	0.9823529411764705	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	both	regression	calibration_ece	16	-0.48823529411764705	-0.711764705882353	0.17948529411764666	0.05798840231953609	0.09768409012498018	raw_gain	True
+catboost	both	regression	mean_top_probability	16	-0.4117647058823529	-0.5029411764705882	-0.0499264705882357	0.11117776444711058	0.1464292507352188	raw_gain	False
+catboost	both	regression	consensus_distance	16	-0.4823529411764706	-0.6941176470588235	-0.3588235294117647	0.06418716256748651	0.10398320335932815	raw_gain	False
+catboost	both	regression	consensus_agreement	16	-0.36764705882352944	-0.7824264705882353	0.34419117647058783	0.16536692661467706	0.20295031902710364	raw_gain	False
+catboost	both	regression	stability_excess_tv	16	-0.2323529411764706	-0.7236029411764706	0.3208088235294106	0.38972205558888223	0.38972205558888223	raw_gain	False
+catboost	both	regression	meaning_following	16	0.9235294117647059	0.7970588235294118	0.9382352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	both	regression	log10_parameters_billion	10	0.9451395216446115	0.6829395253173967	0.9817255676437577	0.0003999200159968006	0.0009527506263453191	raw_gain	True
+catboost	joint	classification	standalone_classification_auc	16	0.9823529411764705	0.7969852941176471	0.9883088235294114	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	joint	classification	standalone_regression_spearman	16	0.9352941176470588	0.6588235294117647	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	joint	classification	calibration_ece	16	-0.5470588235294118	-0.7470588235294118	0.19419117647058784	0.03259348130373925	0.0680882931693916	raw_gain	True
+catboost	joint	classification	mean_top_probability	16	-0.4	-0.4970588235294118	-0.038161764705882756	0.1235752849430114	0.15951550725711433	raw_gain	False
+catboost	joint	classification	consensus_distance	16	-0.5352941176470588	-0.6617647058823529	-0.3382352941176471	0.03659268146370726	0.07273637297080462	raw_gain	True
+catboost	joint	classification	consensus_agreement	16	-0.2852941176470588	-0.7736029411764707	0.28823529411764703	0.29454109178164367	0.3128895532368936	raw_gain	False
+catboost	joint	classification	stability_excess_tv	16	-0.2647058823529412	-0.7470588235294118	0.36772058823529374	0.32833433313337335	0.33348063929533844	raw_gain	False
+catboost	joint	classification	meaning_following	16	0.95	0.746985294117647	0.95	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	joint	classification	log10_parameters_billion	10	0.9756278933105668	0.6768418509842057	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	joint	regression	standalone_classification_auc	16	0.9794117647058823	0.8529411764705882	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	joint	regression	standalone_regression_spearman	16	0.95	0.7823529411764706	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	joint	regression	calibration_ece	16	-0.5147058823529411	-0.7323529411764705	0.21477941176470547	0.04379124175164967	0.07970990071648591	raw_gain	True
+catboost	joint	regression	mean_top_probability	16	-0.4235294117647059	-0.4852941176470588	-0.06470588235294118	0.10317936412717456	0.13871416588051683	raw_gain	False
+catboost	joint	regression	consensus_distance	16	-0.5117647058823529	-0.6794117647058824	-0.36470588235294116	0.04839032193561288	0.08614540828098116	raw_gain	True
+catboost	joint	regression	consensus_agreement	16	-0.32941176470588235	-0.7764705882352941	0.32948529411764665	0.21855628874225155	0.2527154143639357	raw_gain	False
+catboost	joint	regression	stability_excess_tv	16	-0.25882352941176473	-0.7147794117647059	0.3559558823529408	0.33893221355728853	0.3410373825855947	raw_gain	False
+catboost	joint	regression	meaning_following	16	0.9147058823529411	0.788235294117647	0.9382352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	joint	regression	log10_parameters_billion	10	0.9939209163101398	0.7254708037914043	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	per_column	classification	standalone_classification_auc	16	0.9529411764705882	0.7647058823529411	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	per_column	classification	standalone_regression_spearman	16	0.9058823529411765	0.6205147058823529	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	per_column	classification	calibration_ece	16	-0.5588235294117647	-0.7618382352941176	0.1824999999999992	0.027594481103779243	0.060004106561238085	raw_gain	True
+catboost	per_column	classification	mean_top_probability	16	-0.39705882352941174	-0.5	-0.07345588235294158	0.124375124975005	0.15991087496786358	raw_gain	False
+catboost	per_column	classification	consensus_distance	16	-0.5294117647058824	-0.6794117647058824	-0.37058823529411766	0.04059188162367527	0.07558488302339532	raw_gain	True
+catboost	per_column	classification	consensus_agreement	16	-0.2911764705882353	-0.7441176470588236	0.29705882352941176	0.28074385122975404	0.304217417386088	raw_gain	False
+catboost	per_column	classification	stability_excess_tv	16	-0.27058823529411763	-0.7618382352941176	0.3588235294117647	0.3189362127574485	0.32909341698539274	raw_gain	False
+catboost	per_column	classification	meaning_following	16	0.9352941176470588	0.7028676470588234	0.9411764705882353	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	per_column	classification	log10_parameters_billion	10	0.9817255676437577	0.6219627819854863	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	per_column	regression	standalone_classification_auc	16	0.9382352941176471	0.8323529411764706	0.9705882352941176	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	per_column	regression	standalone_regression_spearman	16	0.9558823529411765	0.7529411764705882	0.9852941176470589	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	per_column	regression	calibration_ece	16	-0.4470588235294118	-0.7147058823529412	0.23529411764705882	0.08998200359928014	0.12732062283195536	raw_gain	False
+catboost	per_column	regression	mean_top_probability	16	-0.43823529411764706	-0.5352941176470588	-0.0587500000000004	0.09038192361527694	0.12732062283195536	raw_gain	False
+catboost	per_column	regression	consensus_distance	16	-0.4823529411764706	-0.6353676470588235	-0.3558088235294122	0.0673865226954609	0.10734323723490596	raw_gain	False
+catboost	per_column	regression	consensus_agreement	16	-0.36764705882352944	-0.7941176470588235	0.31470588235294117	0.16236752649470107	0.20079037627588986	raw_gain	False
+catboost	per_column	regression	stability_excess_tv	16	-0.34705882352941175	-0.7147058823529412	0.3558823529411765	0.18496300739852028	0.22278072266587573	raw_gain	False
+catboost	per_column	regression	meaning_following	16	0.9176470588235294	0.7852941176470588	0.9264705882352942	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+catboost	per_column	regression	log10_parameters_billion	10	0.9512371959778025	0.7558067335990297	0.9817255676437577	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	both	classification	standalone_classification_auc	16	0.9411764705882353	0.7382352941176471	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	both	classification	standalone_regression_spearman	16	0.8852941176470588	0.5941176470588235	0.9676470588235294	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	both	classification	calibration_ece	16	-0.538235294117647	-0.7588970588235294	0.1413235294117639	0.032993401319736056	0.0680882931693916	raw_gain	True
+causilo_1_5	both	classification	mean_top_probability	16	-0.43529411764705883	-0.5705882352941176	-0.13227941176470628	0.08718256348730254	0.1258638140213367	raw_gain	False
+causilo_1_5	both	classification	consensus_distance	16	-0.5558823529411765	-0.7058823529411765	-0.3558823529411765	0.02979404119176165	0.06350835096138667	raw_gain	True
+causilo_1_5	both	classification	consensus_agreement	16	-0.28823529411764703	-0.7618382352941176	0.31176470588235294	0.2907418516296741	0.31089227699014654	raw_gain	False
+causilo_1_5	both	classification	stability_excess_tv	16	-0.34705882352941175	-0.8148529411764706	0.29705882352941176	0.1917616476704659	0.22842196266629028	raw_gain	False
+causilo_1_5	both	classification	meaning_following	16	0.9323529411764706	0.6794117647058824	0.9294117647058824	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	both	classification	log10_parameters_billion	10	0.9512371959778025	0.6402558049850594	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	both	regression	standalone_classification_auc	16	0.9441176470588235	0.8205882352941176	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	both	regression	standalone_regression_spearman	16	0.9411764705882353	0.7411029411764706	0.9823529411764705	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	both	regression	calibration_ece	16	-0.47352941176470587	-0.7059558823529413	0.17654411764705844	0.06758648270345931	0.10734323723490596	raw_gain	False
+causilo_1_5	both	regression	mean_top_probability	16	-0.38529411764705884	-0.48823529411764705	-0.047058823529411764	0.13817236552689463	0.1755601820812308	raw_gain	False
+causilo_1_5	both	regression	consensus_distance	16	-0.5	-0.7118382352941177	-0.3558823529411765	0.05718856228754249	0.09701096429928674	raw_gain	True
+causilo_1_5	both	regression	consensus_agreement	16	-0.3382352941176471	-0.7764705882352941	0.38536764705882315	0.1983603279344131	0.23370453182090853	raw_gain	False
+causilo_1_5	both	regression	stability_excess_tv	16	-0.31470588235294117	-0.7236029411764706	0.2853676470588231	0.23435312937412517	0.26456590215058035	raw_gain	False
+causilo_1_5	both	regression	meaning_following	16	0.9176470588235294	0.7941176470588235	0.9294852941176467	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	both	regression	log10_parameters_billion	10	0.9085534756454653	0.5731813873199579	0.9817255676437577	0.0007998400319936012	0.0018379302862831688	raw_gain	True
+causilo_1_5	joint	classification	standalone_classification_auc	16	0.9411764705882353	0.7647058823529411	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	joint	classification	standalone_regression_spearman	16	0.9264705882352942	0.6411764705882353	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	joint	classification	calibration_ece	16	-0.5323529411764706	-0.7470588235294118	0.20294117647058824	0.033393321335732855	0.06847744375175599	raw_gain	True
+causilo_1_5	joint	classification	mean_top_probability	16	-0.4323529411764706	-0.5058823529411764	-0.07058823529411765	0.09198160367926415	0.128736321701177	raw_gain	False
+causilo_1_5	joint	classification	consensus_distance	16	-0.5176470588235295	-0.6529411764705882	-0.34411764705882353	0.04619076184763048	0.08314337132573485	raw_gain	True
+causilo_1_5	joint	classification	consensus_agreement	16	-0.31176470588235294	-0.7676470588235295	0.308897058823529	0.2455508898220356	0.27528888685930636	raw_gain	False
+causilo_1_5	joint	classification	stability_excess_tv	16	-0.3	-0.7794117647058824	0.3383088235294114	0.26374725054989	0.2916522497548272	raw_gain	False
+causilo_1_5	joint	classification	meaning_following	16	0.9382352941176471	0.7176470588235294	0.9411764705882353	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	joint	classification	log10_parameters_billion	10	0.9817255676437577	0.6707441766510146	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	joint	regression	standalone_classification_auc	16	0.9647058823529412	0.8147058823529412	0.9823529411764705	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	joint	regression	standalone_regression_spearman	16	0.9705882352941176	0.7735294117647059	0.9911764705882353	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	joint	regression	calibration_ece	16	-0.4470588235294118	-0.7235294117647059	0.21764705882352942	0.08818236352729454	0.1258638140213367	raw_gain	False
+causilo_1_5	joint	regression	mean_top_probability	16	-0.4441176470588235	-0.49411764705882355	-0.07352941176470588	0.08458308338332333	0.12571063768897597	raw_gain	False
+causilo_1_5	joint	regression	consensus_distance	16	-0.47941176470588237	-0.7058823529411765	-0.37058823529411766	0.07018596280743851	0.10985628961164288	raw_gain	False
+causilo_1_5	joint	regression	consensus_agreement	16	-0.3764705882352941	-0.7823529411764706	0.3736764705882345	0.15376924615076984	0.19162013751095933	raw_gain	False
+causilo_1_5	joint	regression	stability_excess_tv	16	-0.27941176470588236	-0.7353676470588236	0.3058823529411765	0.3005398920215957	0.3151292071682751	raw_gain	False
+causilo_1_5	joint	regression	meaning_following	16	0.9147058823529411	0.7969852941176471	0.9382352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	joint	regression	log10_parameters_billion	10	0.9512371959778025	0.5061069696548565	0.9817255676437577	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	per_column	classification	standalone_classification_auc	16	0.9264705882352942	0.7381617647058824	0.9705882352941176	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	per_column	classification	standalone_regression_spearman	16	0.8705882352941177	0.5852205882352941	0.9705882352941176	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	per_column	classification	calibration_ece	16	-0.5411764705882353	-0.7676470588235295	0.15	0.03279344131173765	0.0680882931693916	raw_gain	True
+causilo_1_5	per_column	classification	mean_top_probability	16	-0.4411764705882353	-0.5735294117647058	-0.1352205882352945	0.08338332333533294	0.12565672911929243	raw_gain	False
+causilo_1_5	per_column	classification	consensus_distance	16	-0.5441176470588235	-0.7176470588235294	-0.37051470588235336	0.033993201359728054	0.06926916503491755	raw_gain	True
+causilo_1_5	per_column	classification	consensus_agreement	16	-0.3088235294117647	-0.7353676470588236	0.3235294117647059	0.2525494901019796	0.28215874066565994	raw_gain	False
+causilo_1_5	per_column	classification	stability_excess_tv	16	-0.3558823529411765	-0.8090441176470589	0.2647058823529412	0.1819636072785443	0.21998585357555356	raw_gain	False
+causilo_1_5	per_column	classification	meaning_following	16	0.9294117647058824	0.6735294117647059	0.9323529411764706	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	per_column	classification	log10_parameters_billion	10	0.9512371959778025	0.6218103401271565	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	per_column	regression	standalone_classification_auc	16	0.9294117647058824	0.8175735294117646	0.9705882352941176	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	per_column	regression	standalone_regression_spearman	16	0.9382352941176471	0.7439705882352942	0.9823529411764705	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	per_column	regression	calibration_ece	16	-0.4647058823529412	-0.7205882352941176	0.17948529411764666	0.07218556288742252	0.11190489174892296	raw_gain	False
+causilo_1_5	per_column	regression	mean_top_probability	16	-0.3941176470588235	-0.5294117647058824	-0.05580882352941217	0.1305738852229554	0.16721714945548438	raw_gain	False
+causilo_1_5	per_column	regression	consensus_distance	16	-0.5205882352941177	-0.7205882352941176	-0.38235294117647056	0.04359128174365127	0.07970990071648591	raw_gain	True
+causilo_1_5	per_column	regression	consensus_agreement	16	-0.3264705882352941	-0.7764705882352941	0.39720588235294035	0.21715656868626274	0.2527154143639357	raw_gain	False
+causilo_1_5	per_column	regression	stability_excess_tv	16	-0.3411764705882353	-0.7265441176470588	0.28830882352941134	0.1951609678064387	0.23161961014390528	raw_gain	False
+causilo_1_5	per_column	regression	meaning_following	16	0.9176470588235294	0.7941176470588235	0.9324264705882349	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+causilo_1_5	per_column	regression	log10_parameters_billion	10	0.9268464986450383	0.6219627819854863	0.9512371959778025	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	both	classification	standalone_classification_auc	16	0.9676470588235294	0.8029411764705883	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	both	classification	standalone_regression_spearman	16	0.9558823529411765	0.6970588235294117	0.9794117647058823	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	both	classification	calibration_ece	16	-0.47941176470588237	-0.7352941176470589	0.18838235294117567	0.0629874025194961	0.10307029503190271	raw_gain	False
+linear	both	classification	mean_top_probability	16	-0.42058823529411765	-0.5058823529411764	-0.08227941176470628	0.10457908418316336	0.14001497221216913	raw_gain	False
+linear	both	classification	consensus_distance	16	-0.5029411764705882	-0.6470588235294118	-0.35	0.05438912217556489	0.09474234185420981	raw_gain	True
+linear	both	classification	consensus_agreement	16	-0.3323529411764706	-0.7647058823529411	0.2854411764705874	0.21255748850229955	0.2486231995478161	raw_gain	False
+linear	both	classification	stability_excess_tv	16	-0.2852941176470588	-0.75	0.3559558823529408	0.2933413317336533	0.31264010355823574	raw_gain	False
+linear	both	classification	meaning_following	16	0.95	0.7705147058823529	0.9558823529411765	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	both	classification	log10_parameters_billion	10	0.9329441729782294	0.7498615011241684	0.9634325446441846	0.0003999200159968006	0.0009527506263453191	raw_gain	True
+linear	both	regression	standalone_classification_auc	16	0.9411764705882353	0.8176470588235294	0.9647058823529412	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	both	regression	standalone_regression_spearman	16	0.9470588235294117	0.7588235294117647	0.9823529411764705	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	both	regression	calibration_ece	16	-0.5058823529411764	-0.75	0.20588235294117646	0.047190561887622474	0.08447371299220818	raw_gain	True
+linear	both	regression	mean_top_probability	16	-0.5176470588235295	-0.6235294117647059	-0.14705882352941177	0.03999200159968006	0.07489831513466093	raw_gain	True
+linear	both	regression	consensus_distance	16	-0.4764705882352941	-0.6735294117647059	-0.35	0.07178564287142572	0.11181994370356699	raw_gain	False
+linear	both	regression	consensus_agreement	16	-0.37058823529411766	-0.8059558823529412	0.29705882352941176	0.16516696660667868	0.20295031902710364	raw_gain	False
+linear	both	regression	stability_excess_tv	16	-0.27647058823529413	-0.7088235294117647	0.37066176470588197	0.30553889222155567	0.31933742283801303	raw_gain	False
+linear	both	regression	meaning_following	16	0.9147058823529411	0.7441176470588236	0.9117647058823529	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	both	regression	log10_parameters_billion	10	0.9512371959778025	0.6951348739837788	0.9817255676437577	0.0003999200159968006	0.0009527506263453191	raw_gain	True
+linear	joint	classification	standalone_classification_auc	16	0.9705882352941176	0.8235294117647058	0.9911764705882353	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	joint	classification	standalone_regression_spearman	16	0.9588235294117647	0.7116911764705882	0.9794852941176466	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	joint	classification	calibration_ece	16	-0.4970588235294118	-0.7352941176470589	0.19411764705882353	0.05318936212757448	0.09365952896377246	raw_gain	True
+linear	joint	classification	mean_top_probability	16	-0.4235294117647059	-0.4970588235294118	-0.07345588235294158	0.10097980403919216	0.13746830465839602	raw_gain	False
+linear	joint	classification	consensus_distance	16	-0.5235294117647059	-0.6558823529411765	-0.35294117647058826	0.04479104179164167	0.08107428793570895	raw_gain	True
+linear	joint	classification	consensus_agreement	16	-0.3411764705882353	-0.7705882352941177	0.3000735294117643	0.19816036792641473	0.23370453182090853	raw_gain	False
+linear	joint	classification	stability_excess_tv	16	-0.2676470588235294	-0.7500735294117648	0.3559558823529408	0.3217356528694261	0.32988085927118377	raw_gain	False
+linear	joint	classification	meaning_following	16	0.9441176470588235	0.7764705882352941	0.9558823529411765	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	joint	classification	log10_parameters_billion	10	0.9329441729782294	0.6951348739837788	0.9756278933105668	0.0003999200159968006	0.0009527506263453191	raw_gain	True
+linear	joint	regression	standalone_classification_auc	16	0.9264705882352942	0.8323529411764706	0.9676470588235294	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	joint	regression	standalone_regression_spearman	16	0.9676470588235294	0.8352941176470589	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	joint	regression	calibration_ece	16	-0.4441176470588235	-0.7294852941176471	0.23830882352941135	0.09038192361527694	0.12732062283195536	raw_gain	False
+linear	joint	regression	mean_top_probability	16	-0.5294117647058824	-0.5705882352941176	-0.12933823529411806	0.03479304139172166	0.07001829447775042	raw_gain	True
+linear	joint	regression	consensus_distance	16	-0.4441176470588235	-0.6294117647058823	-0.3176470588235294	0.09358128374325135	0.13013019713653837	raw_gain	False
+linear	joint	regression	consensus_agreement	16	-0.39705882352941174	-0.803014705882353	0.2911764705882353	0.13177364527094582	0.16808921680230882	raw_gain	False
+linear	joint	regression	stability_excess_tv	16	-0.3176470588235294	-0.7205882352941176	0.3735294117647059	0.23235352929414116	0.26322567654301304	raw_gain	False
+linear	joint	regression	meaning_following	16	0.9088235294117647	0.7852941176470588	0.9205882352941176	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	joint	regression	log10_parameters_billion	10	0.8963581269790831	0.7742521984569326	0.9573348703109936	0.0013997200559888023	0.003149370125974805	raw_gain	True
+linear	per_column	classification	standalone_classification_auc	16	0.95	0.7970588235294118	0.9852941176470589	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	per_column	classification	standalone_regression_spearman	16	0.95	0.6852205882352941	0.9794117647058823	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	per_column	classification	calibration_ece	16	-0.4852941176470588	-0.7470588235294118	0.1912499999999996	0.05878824235152969	0.09818242537059599	raw_gain	True
+linear	per_column	classification	mean_top_probability	16	-0.4264705882352941	-0.5147058823529411	-0.07933823529411804	0.09858028394321136	0.1347679831122383	raw_gain	False
+linear	per_column	classification	consensus_distance	16	-0.49411764705882355	-0.6588235294117647	-0.36764705882352944	0.060787842431513694	0.10081657137960165	raw_gain	False
+linear	per_column	classification	consensus_agreement	16	-0.3352941176470588	-0.7441176470588236	0.3000735294117643	0.20895820835832835	0.2452987663336898	raw_gain	False
+linear	per_column	classification	stability_excess_tv	16	-0.3	-0.7529411764705882	0.34433823529411645	0.2663467306538692	0.2934084369566765	raw_gain	False
+linear	per_column	classification	meaning_following	16	0.9441176470588235	0.7558823529411764	0.9441176470588235	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	per_column	classification	log10_parameters_billion	10	0.9512371959778025	0.688884757792258	0.9817255676437577	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	per_column	regression	standalone_classification_auc	16	0.9147058823529411	0.8175735294117646	0.9529411764705882	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	per_column	regression	standalone_regression_spearman	16	0.9235294117647059	0.8117647058823529	0.9647058823529412	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	per_column	regression	calibration_ece	16	-0.5823529411764706	-0.7971323529411766	0.17058823529411765	0.01999600079984003	0.044072818089443334	raw_gain	True
+linear	per_column	regression	mean_top_probability	16	-0.6	-0.6470588235294118	-0.21176470588235294	0.017196560687862426	0.03842541836460294	raw_gain	True
+linear	per_column	regression	consensus_distance	16	-0.538235294117647	-0.65	-0.39698529411764744	0.03839232153569286	0.07489831513466093	raw_gain	True
+linear	per_column	regression	consensus_agreement	16	-0.4264705882352941	-0.8000735294117648	0.25595588235294076	0.10297940411917617	0.13871416588051683	raw_gain	False
+linear	per_column	regression	stability_excess_tv	16	-0.2911764705882353	-0.6971323529411765	0.40007352941176433	0.27654469106178764	0.30168511752195015	raw_gain	False
+linear	per_column	regression	meaning_following	16	0.9	0.7705882352941177	0.9176470588235294	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+linear	per_column	regression	log10_parameters_billion	10	0.8902604526458922	0.7500139429824981	0.9512371959778025	0.0011997600479904018	0.0027183374513908404	raw_gain	True
+tabpfn_3_5	both	classification	standalone_classification_auc	16	0.9411764705882353	0.7382352941176471	0.9852941176470589	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	both	classification	standalone_regression_spearman	16	0.8852941176470588	0.5823529411764706	0.9705882352941176	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	both	classification	calibration_ece	16	-0.538235294117647	-0.7588235294117647	0.1501470588235286	0.032993401319736056	0.0680882931693916	raw_gain	True
+tabpfn_3_5	both	classification	mean_top_probability	16	-0.43529411764705883	-0.5177205882352942	-0.09705882352941177	0.08718256348730254	0.1258638140213367	raw_gain	False
+tabpfn_3_5	both	classification	consensus_distance	16	-0.5558823529411765	-0.7235294117647059	-0.36463235294117685	0.02979404119176165	0.06350835096138667	raw_gain	True
+tabpfn_3_5	both	classification	consensus_agreement	16	-0.28823529411764703	-0.7617647058823529	0.3205882352941177	0.2907418516296741	0.31089227699014654	raw_gain	False
+tabpfn_3_5	both	classification	stability_excess_tv	16	-0.34705882352941175	-0.8176470588235294	0.3000735294117643	0.1917616476704659	0.22842196266629028	raw_gain	False
+tabpfn_3_5	both	classification	meaning_following	16	0.9323529411764706	0.6763970588235294	0.9323529411764706	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	both	classification	log10_parameters_billion	10	0.9512371959778025	0.5975720846527222	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	both	regression	standalone_classification_auc	16	0.9558823529411765	0.8116911764705882	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	both	regression	standalone_regression_spearman	16	0.9147058823529411	0.7	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	both	regression	calibration_ece	16	-0.45294117647058824	-0.7205882352941176	0.17352941176470588	0.08198360327934413	0.12470745287562206	raw_gain	False
+tabpfn_3_5	both	regression	mean_top_probability	16	-0.3735294117647059	-0.4823529411764706	-0.04397058823529492	0.15576884623075385	0.19336822290714273	raw_gain	False
+tabpfn_3_5	both	regression	consensus_distance	16	-0.5235294117647059	-0.7559558823529412	-0.37941176470588234	0.04359128174365127	0.07970990071648591	raw_gain	True
+tabpfn_3_5	both	regression	consensus_agreement	16	-0.3264705882352941	-0.7764705882352941	0.42066176470588196	0.21955608878224356	0.2527154143639357	raw_gain	False
+tabpfn_3_5	both	regression	stability_excess_tv	16	-0.29411764705882354	-0.7205882352941176	0.32941176470588235	0.27374525094981006	0.2996400719856029	raw_gain	False
+tabpfn_3_5	both	regression	meaning_following	16	0.8911764705882353	0.7676470588235295	0.9205882352941176	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	both	regression	log10_parameters_billion	10	0.8963581269790831	0.5000092953216655	0.9817255676437577	0.0011997600479904018	0.0027183374513908404	raw_gain	True
+tabpfn_3_5	joint	classification	standalone_classification_auc	16	0.9529411764705882	0.7676470588235295	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	joint	classification	standalone_regression_spearman	16	0.9147058823529411	0.6352941176470588	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	joint	classification	calibration_ece	16	-0.5676470588235294	-0.75	0.20301470588235254	0.023595280943811237	0.05165453395807325	raw_gain	True
+tabpfn_3_5	joint	classification	mean_top_probability	16	-0.42058823529411765	-0.5029411764705882	-0.07345588235294158	0.09858028394321136	0.1347679831122383	raw_gain	False
+tabpfn_3_5	joint	classification	consensus_distance	16	-0.5352941176470588	-0.6529411764705882	-0.34705882352941175	0.039192161567686463	0.07489831513466093	raw_gain	True
+tabpfn_3_5	joint	classification	consensus_agreement	16	-0.2911764705882353	-0.7676470588235295	0.31183823529411725	0.28014397120575885	0.304217417386088	raw_gain	False
+tabpfn_3_5	joint	classification	stability_excess_tv	16	-0.2852941176470588	-0.7794117647058824	0.3383088235294114	0.28694261147770445	0.3088684588663662	raw_gain	False
+tabpfn_3_5	joint	classification	meaning_following	16	0.9441176470588235	0.7146323529411764	0.9441176470588235	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	joint	classification	log10_parameters_billion	10	0.9939209163101398	0.6463534793182505	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	joint	regression	standalone_classification_auc	16	0.9676470588235294	0.8323529411764706	0.9852941176470589	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	joint	regression	standalone_regression_spearman	16	0.961764705882353	0.7676470588235295	0.9911764705882353	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	joint	regression	calibration_ece	16	-0.47941176470588237	-0.7294852941176471	0.23838235294117566	0.0633873225354929	0.10320347990703366	raw_gain	False
+tabpfn_3_5	joint	regression	mean_top_probability	16	-0.43529411764705883	-0.4970588235294118	-0.05588235294117647	0.09218156368726255	0.128736321701177	raw_gain	False
+tabpfn_3_5	joint	regression	consensus_distance	16	-0.49411764705882355	-0.7205882352941176	-0.37058823529411766	0.05718856228754249	0.09701096429928674	raw_gain	True
+tabpfn_3_5	joint	regression	consensus_agreement	16	-0.35	-0.7794117647058824	0.3735294117647059	0.1899620075984803	0.22795440911817638	raw_gain	False
+tabpfn_3_5	joint	regression	stability_excess_tv	16	-0.2735294117647059	-0.7323529411764705	0.34713235294117606	0.3141371725654869	0.3262193715103133	raw_gain	False
+tabpfn_3_5	joint	regression	meaning_following	16	0.9088235294117647	0.8	0.9470588235294117	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	joint	regression	log10_parameters_billion	10	0.9817255676437577	0.5609860386535759	0.9817255676437577	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	per_column	classification	standalone_classification_auc	16	0.9147058823529411	0.7382352941176471	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	per_column	classification	standalone_regression_spearman	16	0.861764705882353	0.5705147058823529	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	per_column	classification	calibration_ece	16	-0.5264705882352941	-0.7676470588235295	0.14705882352941177	0.03779244151169766	0.07466311615725635	raw_gain	True
+tabpfn_3_5	per_column	classification	mean_top_probability	16	-0.4235294117647059	-0.5117647058823529	-0.09705882352941177	0.10157968406318736	0.13770634994340045	raw_gain	False
+tabpfn_3_5	per_column	classification	consensus_distance	16	-0.5470588235294118	-0.7147794117647059	-0.37058823529411766	0.036192761447710456	0.07238552289542091	raw_gain	True
+tabpfn_3_5	per_column	classification	consensus_agreement	16	-0.3	-0.7471323529411765	0.320661764705882	0.26714657068586284	0.2934084369566765	raw_gain	False
+tabpfn_3_5	per_column	classification	stability_excess_tv	16	-0.3588235294117647	-0.8205882352941176	0.2735294117647059	0.17796440711857628	0.21595680863827235	raw_gain	False
+tabpfn_3_5	per_column	classification	meaning_following	16	0.9147058823529411	0.6705147058823528	0.9323529411764706	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	per_column	classification	log10_parameters_billion	10	0.9573348703109936	0.5731813873199579	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	per_column	regression	standalone_classification_auc	16	0.9382352941176471	0.8088235294117647	0.9676470588235294	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	per_column	regression	standalone_regression_spearman	16	0.9588235294117647	0.7411029411764706	0.9823529411764705	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	per_column	regression	calibration_ece	16	-0.45588235294117646	-0.7352941176470589	0.2237499999999988	0.08278344331133773	0.12533568052744593	raw_gain	False
+tabpfn_3_5	per_column	regression	mean_top_probability	16	-0.45294117647058824	-0.5205882352941177	-0.04985294117647139	0.07758448310337933	0.11970177393092811	raw_gain	False
+tabpfn_3_5	per_column	regression	consensus_distance	16	-0.48823529411764705	-0.7118382352941177	-0.3764705882352941	0.0609878024395121	0.10081657137960165	raw_gain	False
+tabpfn_3_5	per_column	regression	consensus_agreement	16	-0.36470588235294116	-0.788235294117647	0.40301470588235255	0.16916616676664667	0.20682957748073028	raw_gain	False
+tabpfn_3_5	per_column	regression	stability_excess_tv	16	-0.26176470588235295	-0.7147058823529412	0.3352941176470588	0.3311337732453509	0.33527294541091784	raw_gain	False
+tabpfn_3_5	per_column	regression	meaning_following	16	0.9205882352941176	0.7763970588235294	0.9352941176470588	0.0001999600079984003	0.0004983618660883208	raw_gain	True
+tabpfn_3_5	per_column	regression	log10_parameters_billion	10	0.9207488243118473	0.5974196427943924	0.9817255676437577	0.0005998800239952009	0.0014186943633171174	raw_gain	True
+catboost	both	all	standalone_classification_auc	16	0.9852941176470589	0.8676470588235294	0.9911764705882353	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+catboost	both	all	standalone_regression_spearman	16	0.9558823529411765	0.8294117647058824	0.9852941176470589	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+catboost	both	all	calibration_ece	16	-0.4852941176470588	-0.7294117647058823	0.21779411764705803	0.0619876024795041	0.1019491533165448	headroom_share	False
+catboost	both	all	mean_top_probability	16	-0.4294117647058823	-0.49124999999999996	-0.041176470588235294	0.09578084383123375	0.13261962992016982	headroom_share	False
+catboost	both	all	consensus_distance	16	-0.5	-0.6411764705882353	-0.3440441176470592	0.054989002199560086	0.0952750626345319	headroom_share	True
+catboost	both	all	consensus_agreement	16	-0.36176470588235293	-0.7911764705882353	0.29426470588235215	0.17236552689462106	0.20994898764607978	headroom_share	False
+catboost	both	all	stability_excess_tv	16	-0.25588235294117645	-0.7176470588235294	0.3558823529411765	0.34713057388522295	0.3482052815443103	headroom_share	False
+catboost	both	all	meaning_following	16	0.9323529411764706	0.8116911764705882	0.9382352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+catboost	both	all	log10_parameters_billion	10	0.9451395216446115	0.8658697553131279	0.9939209163101398	0.0003999200159968006	0.0009527506263453191	headroom_share	True
+catboost	joint	all	standalone_classification_auc	16	0.9735294117647059	0.8646323529411765	0.9911764705882353	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+catboost	joint	all	standalone_regression_spearman	16	0.9676470588235294	0.8705882352941177	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+catboost	joint	all	calibration_ece	16	-0.45	-0.7382352941176471	0.2472058823529404	0.08638272345530894	0.1258638140213367	headroom_share	False
+catboost	joint	all	mean_top_probability	16	-0.4411764705882353	-0.5029411764705882	-0.058823529411764705	0.08698260347930414	0.1258638140213367	headroom_share	False
+catboost	joint	all	consensus_distance	16	-0.4823529411764706	-0.6265441176470589	-0.3264705882352941	0.0673865226954609	0.10734323723490596	headroom_share	False
+catboost	joint	all	consensus_agreement	16	-0.38235294117647056	-0.7941176470588235	0.28823529411764703	0.14777044591081784	0.18629425865799604	headroom_share	False
+catboost	joint	all	stability_excess_tv	16	-0.27058823529411763	-0.7029411764705882	0.41191176470588153	0.3189362127574485	0.32909341698539274	headroom_share	False
+catboost	joint	all	meaning_following	16	0.9264705882352942	0.8205882352941176	0.9441176470588235	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+catboost	joint	all	log10_parameters_billion	10	0.9329441729782294	0.8841627783127011	0.9939209163101398	0.0003999200159968006	0.0009527506263453191	headroom_share	True
+catboost	per_column	all	standalone_classification_auc	16	0.9647058823529412	0.8588235294117647	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+catboost	per_column	all	standalone_regression_spearman	16	0.9705882352941176	0.8411764705882353	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+catboost	per_column	all	calibration_ece	16	-0.4470588235294118	-0.7441176470588236	0.24419117647058783	0.08818236352729454	0.1258638140213367	headroom_share	False
+catboost	per_column	all	mean_top_probability	16	-0.4441176470588235	-0.5088235294117647	-0.05580882352941217	0.08458308338332333	0.12571063768897597	headroom_share	False
+catboost	per_column	all	consensus_distance	16	-0.47941176470588237	-0.6441176470588236	-0.32941176470588235	0.07018596280743851	0.10985628961164288	headroom_share	False
+catboost	per_column	all	consensus_agreement	16	-0.3764705882352941	-0.8	0.2912499999999996	0.15376924615076984	0.19162013751095933	headroom_share	False
+catboost	per_column	all	stability_excess_tv	16	-0.27941176470588236	-0.7206617647058824	0.37058823529411766	0.3005398920215957	0.3151292071682751	headroom_share	False
+catboost	per_column	all	meaning_following	16	0.9147058823529411	0.8205147058823529	0.9411764705882353	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+catboost	per_column	all	log10_parameters_billion	10	0.9512371959778025	0.8475767323135548	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+causilo_1_5	both	all	standalone_classification_auc	16	0.9823529411764705	0.8676470588235294	0.9911764705882353	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+causilo_1_5	both	all	standalone_regression_spearman	16	0.9352941176470588	0.7793382352941176	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+causilo_1_5	both	all	calibration_ece	16	-0.49411764705882355	-0.7382352941176471	0.20602941176470507	0.05578884223155369	0.09563801525409205	headroom_share	True
+causilo_1_5	both	all	mean_top_probability	16	-0.4176470588235294	-0.4970588235294118	-0.05279411764705962	0.10757848430313938	0.14226705679272308	headroom_share	False
+causilo_1_5	both	all	consensus_distance	16	-0.5323529411764706	-0.6970588235294117	-0.35294117647058826	0.03999200159968006	0.07489831513466093	headroom_share	True
+causilo_1_5	both	all	consensus_agreement	16	-0.32941176470588235	-0.7794117647058824	0.32941176470588235	0.21995600879824034	0.2527154143639357	headroom_share	False
+causilo_1_5	both	all	stability_excess_tv	16	-0.2647058823529412	-0.75	0.3205882352941177	0.32573485302939414	0.33188079365259027	headroom_share	False
+causilo_1_5	both	all	meaning_following	16	0.9176470588235294	0.8088235294117647	0.9294117647058824	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+causilo_1_5	both	all	log10_parameters_billion	10	0.9756278933105668	0.8048930119812175	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+causilo_1_5	joint	all	standalone_classification_auc	16	0.9647058823529412	0.861764705882353	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+causilo_1_5	joint	all	standalone_regression_spearman	16	0.9705882352941176	0.8647058823529412	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+causilo_1_5	joint	all	calibration_ece	16	-0.4470588235294118	-0.7294117647058823	0.2413235294117639	0.08818236352729454	0.1258638140213367	headroom_share	False
+causilo_1_5	joint	all	mean_top_probability	16	-0.4441176470588235	-0.5058823529411764	-0.07051470588235334	0.08458308338332333	0.12571063768897597	headroom_share	False
+causilo_1_5	joint	all	consensus_distance	16	-0.47941176470588237	-0.6235294117647059	-0.31169117647058864	0.07018596280743851	0.10985628961164288	headroom_share	False
+causilo_1_5	joint	all	consensus_agreement	16	-0.3764705882352941	-0.7941176470588235	0.28823529411764703	0.15376924615076984	0.19162013751095933	headroom_share	False
+causilo_1_5	joint	all	stability_excess_tv	16	-0.27941176470588236	-0.7264705882352941	0.36772058823529374	0.3005398920215957	0.3151292071682751	headroom_share	False
+causilo_1_5	joint	all	meaning_following	16	0.9147058823529411	0.8264705882352941	0.9470588235294117	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+causilo_1_5	joint	all	log10_parameters_billion	10	0.9512371959778025	0.8658697553131279	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+causilo_1_5	per_column	all	standalone_classification_auc	16	0.9794117647058823	0.8647058823529412	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+causilo_1_5	per_column	all	standalone_regression_spearman	16	0.9294117647058824	0.7647058823529411	0.9794117647058823	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+causilo_1_5	per_column	all	calibration_ece	16	-0.5176470588235295	-0.7353676470588236	0.1736764705882345	0.041191761647670466	0.07626360442197275	headroom_share	True
+causilo_1_5	per_column	all	mean_top_probability	16	-0.4264705882352941	-0.5	-0.0587500000000004	0.09838032393521295	0.1347679831122383	headroom_share	False
+causilo_1_5	per_column	all	consensus_distance	16	-0.5352941176470588	-0.7	-0.36463235294117685	0.038992201559688064	0.07489831513466093	headroom_share	True
+causilo_1_5	per_column	all	consensus_agreement	16	-0.3235294117647059	-0.7764705882352941	0.35294117647058826	0.22775444911017798	0.25892084740946547	headroom_share	False
+causilo_1_5	per_column	all	stability_excess_tv	16	-0.25882352941176473	-0.753014705882353	0.3147794117647055	0.33633273345330933	0.3394760300276393	headroom_share	False
+causilo_1_5	per_column	all	meaning_following	16	0.9205882352941176	0.8147058823529412	0.9264705882352942	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+causilo_1_5	per_column	all	log10_parameters_billion	10	0.9756278933105668	0.7865999889816444	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+linear	both	all	standalone_classification_auc	16	0.9411764705882353	0.8411764705882353	0.9794117647058823	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+linear	both	all	standalone_regression_spearman	16	0.9588235294117647	0.8588235294117647	0.9852941176470589	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+linear	both	all	calibration_ece	16	-0.4588235294117647	-0.7618382352941176	0.24411764705882352	0.08118376324735053	0.12407329854783761	headroom_share	False
+linear	both	all	mean_top_probability	16	-0.5147058823529411	-0.5941911764705883	-0.11169117647058864	0.03939212157568486	0.07489831513466093	headroom_share	True
+linear	both	all	consensus_distance	16	-0.45588235294117646	-0.6323529411764706	-0.33227941176470627	0.08638272345530894	0.1258638140213367	headroom_share	False
+linear	both	all	consensus_agreement	16	-0.4088235294117647	-0.8029411764705883	0.25889705882352904	0.11977604479104179	0.15585316671605437	headroom_share	False
+linear	both	all	stability_excess_tv	16	-0.3	-0.7235294117647059	0.38544117647058745	0.2615476904619076	0.29021045106047283	headroom_share	False
+linear	both	all	meaning_following	16	0.9235294117647059	0.8117647058823529	0.9264705882352942	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+linear	both	all	log10_parameters_billion	10	0.9207488243118473	0.8841627783127011	0.9939209163101398	0.0007998400319936012	0.0018379302862831688	headroom_share	True
+linear	joint	all	standalone_classification_auc	16	0.9411764705882353	0.8441176470588235	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+linear	joint	all	standalone_regression_spearman	16	0.9588235294117647	0.885220588235294	0.9883088235294114	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+linear	joint	all	calibration_ece	16	-0.4588235294117647	-0.7471323529411765	0.25897058823529334	0.08118376324735053	0.12407329854783761	headroom_share	False
+linear	joint	all	mean_top_probability	16	-0.5147058823529411	-0.5735294117647058	-0.10294117647058823	0.03939212157568486	0.07489831513466093	headroom_share	True
+linear	joint	all	consensus_distance	16	-0.45588235294117646	-0.6205882352941177	-0.3175735294117651	0.08638272345530894	0.1258638140213367	headroom_share	False
+linear	joint	all	consensus_agreement	16	-0.4088235294117647	-0.8058823529411765	0.27948529411764667	0.11977604479104179	0.15585316671605437	headroom_share	False
+linear	joint	all	stability_excess_tv	16	-0.3	-0.7236029411764706	0.37066176470588197	0.2615476904619076	0.29021045106047283	headroom_share	False
+linear	joint	all	meaning_following	16	0.9235294117647059	0.8235294117647058	0.9382352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+linear	joint	all	log10_parameters_billion	10	0.9207488243118473	0.8414790579803638	0.9512371959778025	0.0007998400319936012	0.0018379302862831688	headroom_share	True
+linear	per_column	all	standalone_classification_auc	16	0.9264705882352942	0.8235294117647058	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+linear	per_column	all	standalone_regression_spearman	16	0.9441176470588235	0.8528676470588235	0.9735294117647059	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+linear	per_column	all	calibration_ece	16	-0.5294117647058824	-0.7971323529411766	0.21176470588235294	0.039192161567686463	0.07489831513466093	headroom_share	True
+linear	per_column	all	mean_top_probability	16	-0.5941176470588235	-0.638235294117647	-0.1499264705882357	0.01739652069586083	0.03860597743465006	headroom_share	True
+linear	per_column	all	consensus_distance	16	-0.5147058823529411	-0.6471323529411765	-0.37941176470588234	0.05138972205558888	0.09098508167219016	headroom_share	True
+linear	per_column	all	consensus_agreement	16	-0.4176470588235294	-0.7941176470588235	0.27058823529411763	0.11197760447910418	0.14688560263655773	headroom_share	False
+linear	per_column	all	stability_excess_tv	16	-0.3088235294117647	-0.7176470588235294	0.39713235294117605	0.2451509698060388	0.27528888685930636	headroom_share	False
+linear	per_column	all	meaning_following	16	0.8970588235294118	0.8058823529411765	0.9264705882352942	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+linear	per_column	all	log10_parameters_billion	10	0.9085534756454653	0.8414790579803638	0.9817255676437577	0.0007998400319936012	0.0018379302862831688	headroom_share	True
+tabpfn_3_5	both	all	standalone_classification_auc	16	0.9823529411764705	0.861764705882353	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+tabpfn_3_5	both	all	standalone_regression_spearman	16	0.9352941176470588	0.7794117647058824	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+tabpfn_3_5	both	all	calibration_ece	16	-0.49411764705882355	-0.7323529411764705	0.20595588235294077	0.05578884223155369	0.09563801525409205	headroom_share	True
+tabpfn_3_5	both	all	mean_top_probability	16	-0.4176470588235294	-0.49411764705882355	-0.029411764705882353	0.10757848430313938	0.14226705679272308	headroom_share	False
+tabpfn_3_5	both	all	consensus_distance	16	-0.5323529411764706	-0.7147058823529412	-0.36176470588235293	0.03999200159968006	0.07489831513466093	headroom_share	True
+tabpfn_3_5	both	all	consensus_agreement	16	-0.32941176470588235	-0.7705882352941177	0.34705882352941175	0.21995600879824034	0.2527154143639357	headroom_share	False
+tabpfn_3_5	both	all	stability_excess_tv	16	-0.2647058823529412	-0.753014705882353	0.3353676470588231	0.32573485302939414	0.33188079365259027	headroom_share	False
+tabpfn_3_5	both	all	meaning_following	16	0.9176470588235294	0.8	0.9235294117647059	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+tabpfn_3_5	both	all	log10_parameters_billion	10	0.9756278933105668	0.7926976633148355	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+tabpfn_3_5	joint	all	standalone_classification_auc	16	0.9852941176470589	0.861764705882353	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+tabpfn_3_5	joint	all	standalone_regression_spearman	16	0.9441176470588235	0.8588235294117647	0.9852941176470589	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+tabpfn_3_5	joint	all	calibration_ece	16	-0.5	-0.7382352941176471	0.2647794117647055	0.05358928214357129	0.09385366170009242	headroom_share	True
+tabpfn_3_5	joint	all	mean_top_probability	16	-0.4176470588235294	-0.5294117647058824	-0.052941176470588235	0.10737852429514097	0.14226705679272308	headroom_share	False
+tabpfn_3_5	joint	all	consensus_distance	16	-0.49411764705882355	-0.6411764705882353	-0.32933823529411804	0.05818836232753449	0.09768409012498018	headroom_share	True
+tabpfn_3_5	joint	all	consensus_agreement	16	-0.3264705882352941	-0.7883088235294118	0.3059558823529408	0.22435512897420515	0.2568588755747084	headroom_share	False
+tabpfn_3_5	joint	all	stability_excess_tv	16	-0.2676470588235294	-0.7235294117647059	0.37948529411764664	0.3209358128374325	0.32988085927118377	headroom_share	False
+tabpfn_3_5	joint	all	meaning_following	16	0.9323529411764706	0.8235294117647058	0.9441176470588235	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+tabpfn_3_5	joint	all	log10_parameters_billion	10	0.9756278933105668	0.859772080979937	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+tabpfn_3_5	per_column	all	standalone_classification_auc	16	0.961764705882353	0.8558823529411764	0.9882352941176471	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+tabpfn_3_5	per_column	all	standalone_regression_spearman	16	0.9088235294117647	0.7411764705882353	0.9764705882352941	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+tabpfn_3_5	per_column	all	calibration_ece	16	-0.47941176470588237	-0.7294117647058823	0.20022058823529293	0.0651869626074785	0.1050774919642937	headroom_share	False
+tabpfn_3_5	per_column	all	mean_top_probability	16	-0.38529411764705884	-0.48823529411764705	-0.03514705882353021	0.14137172565486902	0.1789235902819436	headroom_share	False
+tabpfn_3_5	per_column	all	consensus_distance	16	-0.5676470588235294	-0.7147058823529412	-0.3911764705882353	0.027994401119776045	0.060467906418716265	headroom_share	True
+tabpfn_3_5	per_column	all	consensus_agreement	16	-0.2911764705882353	-0.7677205882352942	0.36176470588235293	0.28214357128574286	0.3047150569886023	headroom_share	False
+tabpfn_3_5	per_column	all	stability_excess_tv	16	-0.3205882352941177	-0.7647058823529411	0.2852941176470588	0.22755448910217957	0.25892084740946547	headroom_share	False
+tabpfn_3_5	per_column	all	meaning_following	16	0.9	0.8088235294117647	0.9235294117647059	0.0001999600079984003	0.0004983618660883208	headroom_share	True
+tabpfn_3_5	per_column	all	log10_parameters_billion	10	0.9268464986450383	0.7193731294582132	0.9939209163101398	0.0001999600079984003	0.0004983618660883208	headroom_share	True
 
 
 Earlier dataset forecasts including properties available only after extraction
@@ -48896,7 +48896,7 @@ Execution provenance
     "B5": 3,
     "B6": 1
   },
-  "git_head": "a34b3453a55270a1a00aea24c737d2c8bc3c75dd",
+  "git_head": "41230ddc977aed98596fcfdf5e29f5daa1b27cf6",
   "git_dirty": false,
   "tfm_library_pin": "5be7d8a119b0f617de839194a50e680d9e499927",
   "submodule_status": [
