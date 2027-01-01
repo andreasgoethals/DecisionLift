@@ -70,9 +70,9 @@ def _replay_sentence(replay_max):
     if replay_max is None or not np.isfinite(replay_max):
         return ""
     if replay_max == 0:
-        return (" Every unchanged replay reproduced the original probabilities exactly (replay distance 0 for every "
-                "model and dataset), so the excess equals the raw change.")
-    return f" The largest mean replay distance of any model and dataset is {replay_max:.4f}."
+        return (" Unchanged requests had zero distance from their within-run controls. "
+                "Agreement with the extraction archive is checked separately.")
+    return f" The largest mean distance from a within-run control is {replay_max:.4g}."
 
 
 def stability_order(summary, factor="wording", mode="joint"):
@@ -132,8 +132,8 @@ def presentation_and_meaning(summary, profile, *, order=None, replay_max=None):
                     fontsize=8, color=style.TOTAL_COLOR, va="bottom")
     _model_axis(axes[0], names)
     yield fig, "presentation_and_meaning", (
-        "The first three panels give the total variation distance between the answers to an original joint "
-        "request and to a version with the same meaning, less the distance between unchanged repeats. They use "
+        "The first three panels show the total variation distance from the original joint answer, "
+        "minus the mean distance of two unchanged repeats from that answer. We test "
         "three other wordings, reversed field order where at least two fields contain text and reversed options "
         "on multiclass tasks. In the last panel the option meanings are reversed on binary and regression tasks. "
         "It gives the share of answers that move with the meaning, where a tie counts as half and the dotted "

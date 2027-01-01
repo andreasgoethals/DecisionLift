@@ -190,6 +190,10 @@ def test_a2_figure_keeps_stability_beside_meaning():
                             "following_n": 12, "following_total": 12, "informative": .5})
     profile.loc[0, "following_n"] = 11
     figures = list(stability.presentation_and_meaning(excess, profile, order=order, replay_max=0.0))
+    caption = figures[0][2]
+    assert "within-run controls" in caption and "archive is checked separately" in caption
+    assert "1e-05" in stability._replay_sentence(0.00001)
+    assert stability._replay_sentence(None) == stability._replay_sentence(np.nan) == ""
     points = figures[0][0].axes[-1].collections[-1].get_facecolors()
     assert not np.allclose(points[0], points[1])  # An incomplete meaning score is drawn open.
     _check(figures, ["presentation_and_meaning"])
