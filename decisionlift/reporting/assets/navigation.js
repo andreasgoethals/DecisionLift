@@ -1,7 +1,7 @@
 const pages={
   findings:["Findings",findings,"What do we learn across the benchmark?"],
-  gains:["Prediction gains",gains,"B · Changes by predictor, text representation and field"],
-  behaviour:["Answer diagnostics",answers,"A · Signal, sensitivity and text similarity"],
+  gains:["Prediction gains",gains,"Changes by predictor, text representation and field"],
+  behaviour:["Answer diagnostics",answers,"Signal, sensitivity and text similarity"],
   ranking:["Leaderboard",ranking,"Compare overall lift with behaviour and extraction time"],
   compare:["Head to head",comparePage,"Compare two models on the same tasks"],
   frontier:["Efficiency frontier",frontier,"Which models fit a time or cost budget?"],
@@ -32,8 +32,8 @@ function modelTabs(){
 function readingPath(){
   if(!D.repository||D.suite!=="decisionlift-v1")return;
   const book={
-    overview:["general/5_framework_results","Prediction gains, answer behaviour and extraction costs"],
-    study:["general/4_synthesis","Study design, evidence and statistical comparisons"],
+    overview:["general/5_framework_results","Which decision model adds most, and at what cost?"],
+    study:["general/4_synthesis","Replace or join an embedding, with the planned tests"],
     inputs:["general/1_data_and_questions","Datasets, questions and answer options"],
     activation:["general/2_feature_creation","Request counts, feature sizes and extraction time"],
     behaviours:["A/A_synthesis","How decision models respond to the same text"],
@@ -45,8 +45,8 @@ function readingPath(){
     B2:["B/B2","What changes beyond a frozen embedding?"],
     B3:["B/B3","What changes after fine-tuning?"],
     B4:["B/B4","Systems that read text directly"],
-    B5:["B/B5","How many labels achieve the same score?"],
-    B6:["B/B6","Can we choose fields and rows before spending calls?"]
+    B5:["B/B5","Do the answers matter more when labels are scarce?"],
+    B6:["B/B6","Which models, fields and rows are worth the calls?"]
   };
   let links;
   if(page==="gains"){
@@ -56,7 +56,7 @@ function readingPath(){
     else links=["B1","B2","B3"];
   }else if(page==="behaviour")links=["behaviours",loadLabel("phase",["A1","A2","A3"])];
   else if(page==="datasets")links=["inputs","activation"];
-  else if(page==="findings")links=["overview","study","B6"];
+  else if(page==="findings")links=["study","overview","B6"];
   else links=["overview","activation"];
   const group=node(root,"study-links");
   html("h2","Continue in the study notebooks",group);
@@ -151,7 +151,6 @@ for(const [id,[name,,description]] of Object.entries(pages)){
   const b=button(byId("sections"),undefined,()=>goTo(id));
   b.dataset.page=id;
   b.title=id==="ranking"?"Leaderboard, efficiency frontier and head to head":description;
-  if(id==="behaviour"||id==="gains")html("b",id==="behaviour"?"A":"B",b);
   html("span",id==="ranking"?"Models & cost":name,b);
   html("small",b.title,b);
 }

@@ -189,23 +189,23 @@ def _passing_profile_identities(folder, compatible):
     return evidence
 
 
-def recorded_campaign(*, cohort, plan):
-    """Report a reviewed frozen run without changing this checkout's admission."""
+def _frozen_review(archive, cohort, *, scope=None):
+    """Read one checksum-bound historical decision, without authorising execution."""
     from decisionlift.api import digest, file_sha256, reviewed_acceptance
 
-    folder = paths.phase_path("B0", "manifests")
-    latest = folder / "accepted" / f"{cohort}.json"
-    if not latest.is_file():
-        return None
-    receipt = file_sha256(latest)
-    archive = latest.with_name(f"{cohort}-{receipt}.json")
-    if not archive.is_file() or file_sha256(archive) != receipt:
+    folder = archive.parent.parent
+    if not archive.is_file() or file_sha256(archive) != archive.stem.rsplit("-", 1)[-1]:
         raise ValueError("Missing or changed archived B0 review")
-    body = reviewed_acceptance(archive, stage="B0", expected={"decision_cohort": cohort})
+    body = reviewed_acceptance(archive, stage="B0",
+                               expected={"decision_cohort": cohort, "profile_scope": scope})
+    phases = body["production_phases"]
+    if scope and phases != [scope]:
+        raise ValueError("Unexpected phase in scoped B0 review")
     frozen = body.get("frozen", {})
     if not frozen.get("frozen") or not frozen.get("git_head"):
         raise ValueError("B0 review does not name a frozen revision")
     profiles, contracts, preflight = set(), set(), 0
+    profiled = set()
     for item in body["evidence"]:
         target = (archive.parent / item["path"]).resolve()
         if target.parent != folder.resolve():
@@ -214,21 +214,48 @@ def recorded_campaign(*, cohort, plan):
         if doc.get("status") == "predictor_contracts_passed_requires_full_fold_profile":
             contracts.add(doc["model"])
         elif doc.get("status") == "full_fold_profile_passed":
-            profiles.add(digest(doc["arm"]))
+            arm = doc["arm"]
+            if arm["phase"] not in phases:
+                raise ValueError("B0 profile outside the reviewed phases")
+            profiled.add(arm["model"])
+            profiles.add(digest(arm))
         elif doc.get("status") == "preflight_passed":
             preflight += 1
         else:
             raise ValueError("Unexpected report in the frozen B0 acceptance")
     approved = set(body["qualified_predictors"])
-    if preflight != 1 or contracts != approved or len(body["evidence"]) != 1 + len(contracts) + len(profiles):
+    if (preflight != 1 or contracts != approved or profiled != approved or not approved
+            or len(body["evidence"]) != 1 + len(contracts) + len(profiles)):
         raise ValueError("B0 approval does not match the recorded evidence")
+    row = {"revision": frozen["git_head"][:12], "review_sha256": file_sha256(archive),
+           "verification_job": str(body["verification_job"]), "contracts": len(contracts),
+           "profiles": len(profiles), "models": sorted(approved), "preflight": "passed",
+           "reviewed_at": body["reviewed_at"], "phases": phases}
+    return row, profiles, body
+
+
+def recorded_campaign(*, cohort, plan):
+    """Show the original and scoped approvals separately. Their profiles can overlap."""
+    from decisionlift.api import digest, file_sha256
+
+    folder = paths.phase_path("B0", "manifests") / "accepted"
+    latest = folder / f"{cohort}.json"
+    if not latest.is_file():
+        return None
+    archive = folder / f"{cohort}-{file_sha256(latest)}.json"
+    row, profiles, body = _frozen_review(archive, cohort)
+    updates = []
+    for path in folder.glob(f"{cohort}-B5-*.json"):
+        extra, _, scoped = _frozen_review(path, cohort, scope="B5")
+        if (body.get("qualified_decision_providers") != scoped.get("qualified_decision_providers")
+                or body.get("decision_model_versions") != scoped.get("decision_model_versions")):
+            raise ValueError("Different decision cohort in the scoped B0 review")
+        updates.append(extra)
     expected = {digest(arm) for arm in plan}
-    return {"revision": frozen["git_head"][:12], "review_sha256": receipt,
-            "verification_job": str(body["verification_job"]), "contracts": len(contracts),
-            "profiles": len(profiles), "expected_profiles": len(expected),
+    return {**row, "pending": sorted(body.get("pending_qualification", [])), "expected_profiles": len(expected),
             "matches_plan": bool(expected) and profiles == expected and not body.get("pending_qualification")
-                            and contracts == {a["model"] for a in plan},
-            "models": sorted(approved), "preflight": "passed"}
+                            and set(row["models"]) == {a["model"] for a in plan},
+            "b5_reviews": sorted(updates, key=lambda report: report["reviewed_at"])}
 
 
 def predictor_evidence(*, cohort=None, plan=None):

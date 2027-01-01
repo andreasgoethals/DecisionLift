@@ -402,10 +402,7 @@ def _check(figures):
 def test_b3_figures_wait_on_empty_tables():
     """B3 figures now read the Group B export schema (tests/test_group_b_views.py renders them
     from realistic fixtures); empty tables give no figure."""
-    for function in (views.cohort_benefits, views.column_refits):
-        assert list(function(pd.DataFrame(), name="x", what="x")) == []
-    assert list(views.headroom_and_associations(pd.DataFrame(), None, name="x", what="x")) == []
-    assert list(views.diagnostics_vs_usefulness(pd.DataFrame(), None, name="x", what="x")) == []
+    assert list(views.column_refits(pd.DataFrame(), name="x", what="x")) == []
     assert list(views.lodo(pd.DataFrame(), None, name="x", what="x")) == []
 
 
@@ -415,17 +412,17 @@ def test_b3_figures_wait_on_empty_tables():
 def test_paper_figure_map_validates_and_resolves_saved_files(tmp_path):
     raw = paper_figures.load()
     ids = [f["id"] for f in raw["figures"]]
-    assert ids[:4] == ["fig1_headline_gain", "fig2_representation_ladder_and_compute",
-                       "fig3_dataset_and_model_explanations", "fig4_fields_and_prediction_in_advance"]
+    assert ids[:4] == ["fig1_replace_or_add", "fig2_representation_ladder", "fig3_label_budgets",
+                       "fig4_models_and_cost"]
     assert all(f["placement"] == "undecided" for f in raw["figures"])
-    folder = tmp_path / "B" / "B6"
+    folder = tmp_path / "B" / "B5"
     folder.mkdir(parents=True)
-    (folder / "03_b6_headroom_and_properties.pdf").write_bytes(b"%PDF")
-    (folder / "04_b6_model_diagnostics_vs_usefulness.pdf").write_bytes(b"%PDF")
+    (folder / "01_b5_learning_curves.pdf").write_bytes(b"%PDF")
+    (folder / "02_b5_advantage_by_dataset.pdf").write_bytes(b"%PDF")
     table = paper_figures.resolve(raw, figures_root=tmp_path).set_index("id")
-    assert table.loc["fig3_dataset_and_model_explanations", "saved_figures"] == (
-        "b6_headroom_and_properties, b6_model_diagnostics_vs_usefulness")
-    assert table.loc["fig4_fields_and_prediction_in_advance", "saved_figures"] == "pending"
+    assert table.loc["fig3_label_budgets", "saved_figures"] == (
+        "b5_advantage_by_dataset, b5_learning_curves")
+    assert table.loc["fig4_models_and_cost", "saved_figures"] == "pending"
     for mutate, message in [
         (lambda r: r["figures"][0].update(notebook="exp99_missing"), "unknown notebook"),
         (lambda r: r["figures"][0].update(placement="front"), "placement"),

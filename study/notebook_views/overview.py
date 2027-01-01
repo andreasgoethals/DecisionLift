@@ -4,130 +4,60 @@ from __future__ import annotations
 
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.patches import Patch
 
 from decisionlift.reporting import layout, style
 
-SHORT_ARMS = {
-    "Decision, median model (both)": "Decision features",
-    "Frozen E5-small, per-column PCA32": "Frozen E5",
-    "Decision + E5, median model": "Frozen E5 + answers",
-    "TAR E5-small, per-column PCA32": "Fine-tuned E5",
-    "Decision + fine-tuned E5, median model": "Fine-tuned E5 + answers",
-    "Label-trained classifier (E5-small)": "Probe on frozen E5",
+COMPARISON_TITLES = {
+    "decision vs no text": ("Answers vs no text", style.NON_TEXT_COLOR),
+    "decision vs frozen E5-small": ("Answers vs frozen E5", style.FROZEN_COLOR),
+    "decision vs fine-tuned E5-small": ("Answers vs tuned E5", style.TUNED_COLOR),
 }
 
 
-def study_at_a_glance(table):
-    """Keep AUC and R² apart. The pooled scales and medians remain in the report."""
-    part = table[table.statistic.eq("mean") & table.scope.isin(["classification", "regression"])]
-    if part.empty:
-        return None
-    arms = [key for key in SHORT_ARMS if key in set(part.arm)]
-    arms.extend(key for key in part.arm.unique() if key not in SHORT_ARMS)
-    scopes = [s for s in ("classification", "regression") if s in set(part.scope)]
-    fig, axes = plt.subplots(1, len(scopes), figsize=(style.PAPER_SPAN, 1.99),
-                             sharey=True, squeeze=False)
-    for ax, task in zip(axes[0], scopes):
-        rows = part[part.scope.eq(task)].set_index("arm").reindex(arms)
-        ax.axvline(0, color=style.PAPER_RULE, lw=.8)
-        for i, row in enumerate(rows.itertuples()):
-            if not np.isfinite(row.estimate):
-                continue
-            if arms[i].startswith(("Frozen", "TAR")) and i + 1 < len(arms) and arms[i + 1].startswith("Decision +"):
-                ax.axhspan(i - .48, i + 1.48, color=style.FAINT_COLOR, zorder=-2, lw=0)
-            main = arms[i].startswith("Decision")
-            ink = style.PAPER_ACCENT if main else style.PAPER_INK
-            if np.isfinite(row.low) and np.isfinite(row.high):
-                ax.hlines(i, row.low, row.high, color=ink, lw=1.05)
-            ax.scatter(row.estimate, i, marker="D" if main else "o", color=ink, s=18, edgecolors="white", lw=.4, zorder=3)
-            ax.text(.99, i, f"{row.estimate:+.3f}", va="center", ha="right", fontsize=7,
-                    transform=ax.get_yaxis_transform(), color=ink)
-        label, metric = ("Classification", "Change in AUC") if task == "classification" else ("Regression", "Change in R²")
-        low, high = ax.get_xlim()
-        ax.set_xlim(low, high + .4 * (high - low))
-        ax.set_title(f"{label}   ·   {metric}", loc="left", fontsize=8, weight="bold", color=style.PAPER_INK)
-        ax.locator_params(axis="x", nbins=4)
-        ax.tick_params(axis="both", length=0, labelsize=7)
-        layout.light_grid(ax)
-    axes[0, 0].set_yticks(range(len(arms)), [SHORT_ARMS.get(k, k) for k in arms])
-    axes[0, 0].set_ylim(len(arms) - .5, -.5)
-    return fig, "study_at_a_glance", (
-        "Change over the structured baseline, including indicators of text availability. Diamonds include "
-        "joint and per-field decision probabilities. Circles use other text features alone. Shading pairs "
-        "the same E5-small representation with and without answers. We take the median across decision "
-        "models for each dataset and predictor, then average the changes over predictors and datasets. "
-        "Lines show 95% dataset bootstrap intervals for individual points. ROC AUC (macro one-vs-rest for multiclass) and R² use separate scales."
-    )
-
-
 def confirmatory_forest(results):
-    """Declared confirmatory contrasts: estimate with 95% CI, Holm-adjusted p and the
-    Bayesian signed-rank posterior (left / ROPE / right) as a bar in the margin.
+    """The planned contrasts, one panel per comparison so each keeps a readable scale.
 
-    ``results`` columns: contrast, estimate, low, high, p_holm, p_left, p_rope, p_right.
+    ``results`` columns: contrast ("predictor: comparison"), estimate, low, high, p_holm.
     """
     if results is None or results.empty:
         return None
-    data = results.reset_index(drop=True)
-    y = np.arange(len(data))
-    fig, (ax, p_axis, bar) = plt.subplots(
-        1, 3, figsize=(style.PAPER_SPAN, min(style.MAX_HEIGHT, 1.1 + .21 * len(data))),
-        sharey=True, layout="constrained", gridspec_kw={"width_ratios": [2.2, 0.55, 1]})
-    p_axis.set_axis_off()
-    p_axis.set_title("Holm p", fontsize=7)
-    significant = data.p_holm.lt(0.05)
-    for i, row in data.iterrows():
-        color = style.CD_SIGNIFICANT_COLOR if significant[i] else style.MEDIAN_COLOR
-        ax.hlines(i, row.low, row.high, color=color, linewidth=1)
-        ax.scatter(row.estimate, i, s=18, color=color, marker="D" if significant[i] else "o", zorder=3)
-        if "mean_low" in data:
-            ax.hlines(i + 0.22, row.mean_low, row.mean_high, color=style.NON_TEXT_COLOR, linewidth=0.7)
-            ax.scatter(row["mean"], i + 0.22, s=13, edgecolors=style.NON_TEXT_COLOR, facecolors="none",
-                       linewidths=0.8, zorder=3)
-        label = "<0.001" if row.p_holm < .001 else f"{row.p_holm:.3f}"
-        p_axis.text(0.5, i, label, transform=p_axis.get_yaxis_transform(),
-                    fontsize=7, va="center", ha="center", color=color)
-    ax.axvline(0, color=style.NON_TEXT_COLOR, linewidth=0.8)
-    labels = []
-    for contrast in data.contrast:
-        predictor, sep, comparison = contrast.partition(": ")
-        labels.append(f"{style.PREDICTOR_LABELS.get(predictor, predictor)} · {comparison}" if sep else contrast)
-    ax.set_yticks(y, labels, fontsize=7)
-    ax.set_ylim(len(data) - 0.5, -0.5)
-    ax.tick_params(axis="y", length=0)
-    # Separate the three input comparisons, each repeated for the four predictors.
-    owners = [c.partition(": ")[2] for c in data.contrast]
-    for i in range(1, len(owners)):
-        if owners[i] != owners[i - 1]:
-            for axis in (ax, bar):
-                axis.axhline(i - 0.5, color=style.GRID_COLOR, linewidth=0.8)
+    parts = results.contrast.str.partition(": ")
+    data = results.assign(predictor=parts[0], comparison=parts[2].where(parts[2].ne(""), parts[0]))
+    comparisons = list(dict.fromkeys(data.comparison))
+    predictors = list(dict.fromkeys(data.predictor))
+    fig, axes = plt.subplots(1, len(comparisons), squeeze=False, sharey=True,
+                             figsize=(style.PAPER_SPAN, 1.05 + .27 * len(predictors)))
+    for ax, comparison in zip(axes[0], comparisons):
+        rows = data[data.comparison.eq(comparison)].set_index("predictor").reindex(predictors)
+        title, color = COMPARISON_TITLES.get(comparison, (comparison, style.MEDIAN_COLOR))
+        y = np.arange(len(predictors))
+        for i in y[::2]:
+            ax.axhspan(i - .5, i + .5, color=style.FAINT_COLOR, lw=0, zorder=-2)
+        ax.axvline(0, color=style.MEDIAN_COLOR, lw=.8, zorder=1)
+        ax.hlines(y, rows.low, rows.high, color=color, lw=1.5, zorder=2)
+        significant = rows.p_holm.lt(.05).to_numpy()
+        ax.scatter(rows.estimate, y, s=28, facecolors=np.where(significant, color, "white"), edgecolors=color,
+                   linewidths=1.2, zorder=3)
+        for i, p in enumerate(rows.p_holm):
+            label = "—" if not np.isfinite(p) else "p < 0.001" if p < .001 else f"p = {p:.2f}"
+            ax.text(1.02, i, label, transform=ax.get_yaxis_transform(), fontsize=7, va="center",
+                    color=style.MEDIAN_COLOR)
+        ax.set_title(title, fontsize=8.5)
+        ax.locator_params(axis="x", nbins=4)
+        ax.tick_params(axis="both", labelsize=7.5, length=0)
+        ax.spines["left"].set_visible(False)
+        layout.light_grid(ax)
+    axes[0, 0].set_yticks(range(len(predictors)), [style.PREDICTOR_LABELS.get(p, p) for p in predictors])
+    axes[0, 0].set_ylim(len(predictors) - .5, -.5)
     headroom = "score_type" in data and data.score_type.eq("headroom_normalised_gain").all()
-    ax.set_xlabel("Difference in share of gap closed" if headroom else "Paired effect", fontsize=7)
-    layout.light_grid(ax)
-    # The two ends of EFFECT_CMAP (BrBG): brown = second arm better, teal = first arm better.
-    colors = ("#A6611A", style.MISSING_COLOR, "#018571")
-    left = np.zeros(len(data))
-    for column, color in zip(("p_left", "p_rope", "p_right"), colors):
-        bar.barh(y, data[column], left=left, height=0.55, color=color)
-        left += data[column].to_numpy(float)
-    bar.set_xlim(0, 1)
-    bar.set_xlabel("Posterior probability", fontsize=7)
-    bar.tick_params(axis="y", length=0)
-    fig.legend(handles=[Patch(color=colors[0], label="second arm better"), Patch(color=colors[1], label="practically equivalent"),
-                        Patch(color=colors[2], label="first arm better")],
-               loc="outside lower center", ncols=3, fontsize=7, frameon=False)
-    ropes = data["rope"].dropna().unique() if "rope" in data else []
-    rope = f" (±{ropes[0]:g})" if len(ropes) == 1 else ""
+    fig.supxlabel("Difference in share of the gap to a perfect score closed" if headroom else "Paired effect",
+                  fontsize=8)
     count = f" across {int(data.datasets.iloc[0])} datasets" if "datasets" in data and data.datasets.nunique() == 1 else ""
-    amendment = " The reanalysis retains every positive baseline gap." if "headroom_rule" in data else ""
     return fig, "confirmatory_family", (
-        f"All {len(data)} planned comparisons{count}.{amendment} Filled markers give the median paired dataset "
-        "difference. Hollow circles give the paired mean where supplied. Positive values favour the first arm. Lines are 95% "
-        "dataset-bootstrap percentile intervals. Red diamonds mark two-sided Wilcoxon tests with "
-        "Holm-adjusted p < 0.05 across the full family. The bars give Bayesian signed-rank posterior "
-        f"probabilities below, within and above the region of practical equivalence{rope}."
-    )
+        f"All {len(data)} planned comparisons{count}. Points give the median paired difference over datasets and "
+        "lines 95% intervals from resampling datasets. Positive values favour the answers. Arms with answers use "
+        "the median over the 16 decision models. Labels give two-sided Wilcoxon p-values with a Holm correction "
+        "over the full family. Filled points have p < 0.05. Horizontal scales differ between panels.")
 
 
 # ------------------------------------------------------------------- study status (evidence map)
@@ -140,7 +70,8 @@ STAGES = (
     ("RQ1 · Group A", "A1", "Outputs, confidence and agreement", "A/A1"),
     ("RQ1 · Group A", "A2", "Presentation and answer meaning", "A/A2"),
     ("RQ1 · Group A", "A3", "Geometry against frozen encoders", "A/A3"),
-    ("RQ2 · Group B", "B0", "Gate: predictor contracts and full-fold profiles", "B/B0"),
+    ("RQ2 · Group B", "B0", "Eligibility recorded for the original runs", "B/B0"),
+    ("RQ2 · Group B", "B0 · next run", "Eligibility of this checkout for new fits", "B/B0"),
     ("RQ2 · Group B", "B1", "Decision features in fixed predictors", "B/B1"),
     ("RQ2 · Group B", "B2", "Against frozen embeddings", "B/B2"),
     ("RQ2 · Group B", "B3", "Against label-trained TAR and classifiers", "B/B3"),

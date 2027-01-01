@@ -16,6 +16,20 @@ def test_chart_names_match_the_source_revision():
     assert benchmark._dataset_names({"datasets": [row]})[key] == row["name"]
 
 
+def test_source_advisory_follows_exact_dataset_revision():
+    from decisionlift.core.registry import discover
+
+    key = "MUL_TEXT_PRODUCT_SENTIMENT"
+    plugin = discover("datasets")[key]
+    matching = {"id": key, "revision": plugin.meta.revision}
+    old = dict(matching, revision="earlier")
+    current, untouched = site._datasets({"datasets": [matching, old]})
+    assert "Positive" in current["interpretation_note"] and "No Sentiment" in current["interpretation_note"]
+    assert untouched == old
+    assert "interpretation_note" not in plugin.catalog_entry
+    assert "interpretation_note" not in plugin.semantics
+
+
 def test_additive_panel_tracks_paired_score_differences_and_fixed_reference():
     models = pd.DataFrame([{"component": name, "kind": "decision", "revision": name*40} for name in "abc"])
     sources = {"datasets": [{"id": "test"}], "headline": {"strong_predictors": ["p"]},
@@ -77,7 +91,7 @@ def test_gain_figure_requires_both_embeddings_and_keeps_raw_units_separate():
     assert benchmark.matched_text_gains(tables).empty
 
 
-def test_within_task_links_keep_raw_direction_and_require_the_fixed_model_roster():
+def _reference_comparisons():
     refs = {c: c*40 for c in "abcd"}
     rows = []
     for group, arm, base, encoder in [
@@ -97,12 +111,87 @@ def test_within_task_links_keep_raw_direction_and_require_the_fixed_model_roster
               "site_per_dataset": pd.DataFrame({"component": list(refs), "value": range(len(refs))})
                                  .assign(dataset="task", measure="stability"),
               "per_dataset": pd.DataFrame(rows)}
+    return tables
+
+
+def test_incremental_gains_use_each_baseline_and_keep_the_same_models():
+    tables = _reference_comparisons()
+    scores = tables["per_dataset"]
+    # The first model is tied. The next two decrease, but only one stays positive.
+    # The fourth switches order. All augmented scores increase in absolute terms.
+    for phase, base, gains in [
+        ("B1", .25, [.125, .375, .25, .250]),
+        ("B2", .50, [.125, .250, .125, .125]),
+        ("B3", .75, [.125, .125, 0., .250]),
+    ]:
+        scores.loc[scores.evaluation.eq(phase), "value"] = [base, *(base + v for v in gains)]
+    tables["per_dataset"] = scores.sample(frac=1., random_state=4)
+    check, = benchmark.gain_order_checks(tables).to_dict("records")
+    assert check == dict(dataset="task", predictor="tree", unit="AUC", models=4,
+                         both_decreases=2, both_and_positive=1, median_decreases=False)
+    assert benchmark.gain_order_checks(tables, margin=.125).both_decreases.item() == 0
+    with pytest.raises(ValueError, match="margin"):
+        benchmark.gain_order_checks(tables, margin=float("nan"))
+    assert benchmark.gain_order_checks(dict(tables, per_dataset=scores.iloc[1:])).empty
+
+
+def test_fixed_model_signs_keep_the_same_answer_source_and_exclude_ties():
+    tables = _reference_comparisons()
+    scores = tables["per_dataset"]
+    result = benchmark.fixed_model_comparisons(tables).set_index("evaluation")
+    assert result.loc["B3", ["comparisons", "worse_alone", "improves_together",
+                             "worse_alone_but_helps"]].tolist() == [4, 4, 1, 1]
+    assert result.loc["B3", "median_gain_in_these"] == pytest.approx(.001)
+    assert result.loc["B3", "beats_both_references"] == 1
+    assert pd.isna(result.loc["B2", "median_gain_in_these"])
+    by_predictor = benchmark.fixed_model_comparisons(tables, by_predictor=True).set_index("evaluation")
+    assert by_predictor.predictor.eq("tree").all()
+    pd.testing.assert_frame_equal(by_predictor.drop(columns="predictor"), result)
+    large = benchmark.fixed_model_comparisons(tables, margin=.001).set_index("evaluation")
+    assert large.loc["B3", "worse_alone_but_helps"] == 0
+    assert large.loc["B3", "improves_together"] == 0
+    with pytest.raises(ValueError, match="non-negative"):
+        benchmark.fixed_model_comparisons(tables, margin=-.1)
+    # The only model helping alongside E5 is now also a good substitute.
+    scores.loc[scores.evaluation.eq("B1") & scores.component.eq("d"), "value"] = .995
+    actual = benchmark.fixed_model_comparisons(tables).set_index("evaluation")
+    assert actual.loc["B3", "worse_alone_but_helps"] == 0
+    assert actual.loc["B3", "beats_both_references"] == 0
+    with pytest.raises(ValueError, match="Unknown predictor"):
+        benchmark.fixed_model_comparisons(tables, omit_predictor="missing")
+    assert benchmark.fixed_model_comparisons(dict(tables, per_dataset=scores.iloc[:-1])).empty
+
+
+def test_matched_relative_gains_scale_before_averaging_and_require_every_gap():
+    tables = _reference_comparisons()
+    tree = tables["per_dataset"]
+    second = tree.assign(predictor="ridge")
+    second.loc[second.arm.eq("non_text"), "component"] = "ridge"
+    extra = second.arm.eq("non_text_plus_tar")
+    second.loc[extra, "value"] = .9
+    tables["_sources"]["headline"]["strong_predictors"].append("ridge")
+    tables["per_dataset"] = pd.concat([tree, second], ignore_index=True)
+    paired = benchmark.matched_changes(tables).set_index("evaluation")
+    assert paired.loc["B3", "gap_fraction"] == pytest.approx((-.0005 / .008 + .0915 / .1) / 2)
+    full = tables["per_dataset"]
+    full.loc[full.predictor.eq("ridge") & full.arm.eq("non_text_plus_tar"), "value"] = 1.
+    paired = benchmark.matched_changes(tables).set_index("evaluation")
+    assert pd.isna(paired.loc["B3", "gap_fraction"])
+    assert paired.loc["B3", "change"] == pytest.approx((-.0005 - .0085) / 2)
+
+
+def test_within_task_links_keep_raw_direction_and_require_the_fixed_model_roster():
+    tables = _reference_comparisons()
     changes = benchmark.matched_changes(tables)
     assert changes.shape[0] == 3 and changes.family.eq("classification").all()
     assert benchmark.gain_overview(changes).set_index("evaluation").loc["B3", "delta"] == pytest.approx(-.0005)
     mixed = tables["per_dataset"].copy()
     mixed.loc[mixed.evaluation.eq("B3"), "metric"] = "r2"
     assert benchmark.matched_changes(dict(tables, per_dataset=mixed)).empty
+    assert benchmark.matched_scores(dict(tables, per_dataset=mixed)) == {}
+    assert benchmark.fixed_model_comparisons(dict(tables, per_dataset=mixed)).empty
+    assert benchmark.within_task_links(dict(tables, per_dataset=mixed)).empty
+    assert len(benchmark.matched_scores(tables)) == 3
     assert benchmark.matched_changes(dict(tables, per_dataset=mixed[mixed.evaluation != "B3"])).empty
     actual, = benchmark.within_task_links(tables).to_dict("records")
     assert [actual[k] for k in ("B1", "B2", "B3")] == pytest.approx([-1., -1., 1.])

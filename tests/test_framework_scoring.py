@@ -13,7 +13,19 @@ import pandas as pd
 import pytest
 
 from decisionlift.results import artifacts, headline, scoring, store
-from decisionlift.results.metrics import headroom_eligible, headroom_share, near_ceiling
+from decisionlift.results.metrics import (
+    headroom_eligible,
+    headroom_share,
+    near_ceiling,
+    range_problem,
+)
+
+
+def test_unbounded_metrics_still_require_finite_observations():
+    for metric, value in (("r2", -np.inf), ("log_loss", np.inf), ("custom", np.nan)):
+        assert "finite" in range_problem(metric, value)
+    assert range_problem("r2", -14.96) is None
+    assert range_problem("r2", None) is None
 
 
 def test_headroom_boundary_and_common_predictor_panel():
@@ -41,7 +53,7 @@ def test_scores_follow_class_identity(classes, values):
 
 
 @pytest.mark.parametrize("packed", [False, True])
-def test_concurrent_publication_resume_and_fail_closed_scoring(tmp_path, packed):
+def test_concurrent_publication_resume_and_fail_closed_scoring(tmp_path, packed, capsys):
     root, records = tmp_path / "pred", tmp_path / "scores"
     ids = [f"csv:{i}" for i in range(10)]
     labels = pd.Series(np.arange(10.), index=ids)
@@ -85,6 +97,20 @@ def test_concurrent_publication_resume_and_fail_closed_scoring(tmp_path, packed)
     plan = cli.reexecution_plan(records, "toy", "toy", root)
     assert type(plan["seed"]) is int and plan["request_ids"]
     assert cli.reexecution_plan(records, "toy", "toy", root, seed=plan["seed"]) == plan
+    args = SimpleNamespace(path=None, root=records, suite="toy", component="toy", reexecute=False,
+                           plan_reexecution=True, artifacts=root, seed=plan["seed"])
+    capsys.readouterr()
+    assert cli._verify(args) == 0
+    assert json.loads(capsys.readouterr().out) == plan
+    args.artifacts = tmp_path / "missing"
+    assert cli._verify(args) == 2
+    missing = json.loads(capsys.readouterr().out)
+    assert missing["plan"]["status"] == "missing_prediction_artifact"
+    assert missing["plan"]["seed"] == plan["seed"]
+    args.component = "absent"
+    assert cli._verify(args) == 2
+    assert json.loads(capsys.readouterr().out)["plan"]["status"] == "no_prediction_artifacts"
+
     def missing_raw(dataset):
         raise FileNotFoundError(dataset)
     assert "cannot load labels" in scoring.recompute(row, root, labels=missing_raw)[0]

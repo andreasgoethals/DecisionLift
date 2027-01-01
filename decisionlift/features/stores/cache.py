@@ -15,17 +15,10 @@ from copy import copy
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
-from typing import Protocol
 from uuid import uuid4
 
 from decisionlift.core.utils.serialization import canonical_json, digest
 from decisionlift.features.questions.requests import IntendedRequest
-
-
-class FutureJevClient(Protocol):
-    """Interface for guarded transports; actual live contracts still require a pilot."""
-
-    def evaluate(self, request: IntendedRequest) -> dict: ...
 
 
 class DisabledJevClient:

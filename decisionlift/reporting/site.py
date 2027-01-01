@@ -154,8 +154,12 @@ def _datasets(sources):
         plugin = plugins.get(item.get("id"))
         if plugin and plugin.meta.revision == item.get("revision"):
             meta = plugin.meta
-            summary = (getattr(plugin, "catalog_entry", None) or {}).get("paper_summary", {})
-            row.update(task=meta.task_type, target=meta.target, fields=list(meta.text_columns),
+            entry = getattr(plugin, "catalog_entry", None) or {}
+            summary = entry.get("paper_summary", {})
+            if note := getattr(plugin, "interpretation_note", None):
+                row["interpretation_note"] = note
+            row.update(short=entry.get("name"), task=meta.task_type, target=meta.target,
+                       fields=list(meta.text_columns),
                        rows=summary.get("rows", meta.rows), structured=summary.get("non_text_columns"))
         entries.append(row)
     return entries
@@ -187,7 +191,9 @@ def _measured_tables(summaries: dict) -> tuple[dict, list[str]]:
     if {"kind", "component"} <= set(models):
         unmeasured = set(models.loc[models.kind.eq("decision"), "component"]) - observed
         models = models.loc[models.kind.ne("decision") | models.component.isin(observed)]
-    summaries = {**summaries, "models": models,
+    from decisionlift.reporting.benchmark import leaderboard_view
+
+    summaries = {**summaries, "models": models, "leaderboard": leaderboard_view(summaries),
                  "behaviour": behaviour.loc[behaviour.component.isin(observed)]}
     # Never let an unscored registration enter a drill-down or CSV via a
     # secondary arm. Keep reference predictors and partial Group A evidence.
@@ -243,8 +249,8 @@ def _code_links(hub: dict | None) -> str:
     licence = f"([MIT licence]({repository}/blob/main/LICENSE))" if repository else "(MIT licence)"
     catalogue = (f"The [DecisionLift catalogue]({repository}/tree/main/decisionlift/datasets)" if repository
                  else "The DecisionLift catalogue (`decisionlift/datasets/`)")
-    return (f"The `license: mit` above covers the DecisionLift code and this page only {licence}; "
-            "the data are not relicensed. The dataset table below identifies the sources used by this suite. "
+    return (f"The `license: mit` above covers the DecisionLift code and this page only {licence}. "
+            "The data are not relicensed. The dataset table below identifies the sources used by this suite. "
             f"{catalogue} documents the bundled datasets. ")
 
 
@@ -314,7 +320,8 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
         "How can a tabular predictor use text? DecisionLift compares features from a fixed target "
         "question with generic and fine-tuned embeddings. The decision model assigns probabilities "
         "to the answer options using the row’s text. The tabular predictor uses those probabilities "
-        "alongside its other inputs.\n\n"
+        "alongside its other inputs. The same answers can help when added to an embedding even "
+        "on a dataset where they score worse as its replacement.\n\n"
         "Start with **Findings** for the paired gains. **Prediction gains** explores the effects of "
         "different inputs, predictors, training sizes and fields. **Answer diagnostics** checks "
         "what the probabilities capture and how they respond to changes in the question. "
@@ -328,26 +335,44 @@ def build(summaries: dict, out: Path, *, labels: dict | None = None, hub: dict |
         labels = dict(zip(models.component, models[field].fillna(models.component))) if field in models else {}
     attribution = ["", "## Dataset sources", "", "| Dataset | Pinned version | Source label at collection |",
                    "| --- | --- | --- |"]
+    upstream = (hub or {}).get("upstream_sources", {})
     for meta in summaries["_sources"].get("datasets", []):
         terms = meta.get("licence") or "Licence unverified"
         if meta.get("licence_source"):
             terms = f"[{terms}]({meta['licence_source']})"
         label = f"[{meta['name']}]({meta['source']})" if meta.get("source") else meta["name"]
+        mirror = upstream.get(meta["id"])
+        if mirror and mirror[0] == meta["revision"]:
+            label += f" · [MulTaBench copy]({mirror[1]})"
         attribution.append(f"| {label} | {meta['revision']} | {terms} |")
+    repository = ((hub or {}).get("repository") or "").rstrip("/")
+    if repository:
+        attribution.extend(["", f"[Cite the software]({repository}/blob/main/CITATION.cff). "
+                            "Record the snapshot identifier with any exported results."])
     attribution.extend(["", "These labels describe the study inputs. Check each original source before reuse. "
                         "Model weights keep their publishers' licences.",
                         "", "Use **Download** in the explorer for metric intervals, paired differences and "
                         "the catalogue. Each export identifies the snapshot in its file name."])
+    snapshot = _payload(summaries, components, labels or {})
+    for row in snapshot["datasets"]:
+        if note := row.get("interpretation_note"):
+            attribution.extend(["", f"**Interpretation.** {note}"])
     with card.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(attribution) + "\n")
-    snapshot = _payload(summaries, components, labels or {})
     from decisionlift.reporting.benchmark import (
+        fixed_model_comparisons,
         gain_after_tuning,
         matched_associations,
         verified_reference,
         within_task_links,
     )
 
+    # The chart reduces over models. Keep same-model counts separate, including tiny effects.
+    snapshot["fixed_model_checks"] = [
+        dict(row, margin=margin)
+        for margin in (0., .001, .01)
+        for row in _records(fixed_model_comparisons(summaries, margin=margin, by_predictor=True))
+    ]
     snapshot["matched_associations"] = _records(matched_associations(summaries))
     snapshot["within_task_links"] = _records(within_task_links(summaries))
     snapshot["after_tuning"] = _records(gain_after_tuning(summaries))

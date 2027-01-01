@@ -8,6 +8,11 @@ from decisionlift.platform.vsc import runtime_cache as cache
 
 
 def setup(tmp_path, monkeypatch, cluster="mindwell"):
+    # Git Bash and some CI runners put pytest's temporary tree under HOME.
+    # Simulate the allocation's actual roots without inheriting machine paths.
+    for key in ("HOME", "VSC_HOME", "VSC_DATA", "VSC_PROJECT_ROOT", "DECISIONLIFT_DURABLE_ROOT",
+                "DECISIONLIFT_PROJECT_ROOT", "VSC_SCRATCH_NODE"):
+        monkeypatch.delenv(key, raising=False)
     for name in ("node", "gpfs", "lustre"):
         (tmp_path / name).mkdir()
     monkeypatch.setenv("SLURM_JOB_ID", "123")

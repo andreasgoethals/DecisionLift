@@ -66,11 +66,8 @@ def test_no_local_receipt_is_unknown_not_provider_failure(isolated_output, monke
 
 
 def test_historical_jev_probes_keep_each_observed_release_and_do_not_qualify_a_new_one(isolated_output, monkeypatch):
-    import matplotlib.pyplot as plt
-
     from decisionlift.evaluations.A.robustness_export import historical_tables
     from decisionlift.features.extraction import token_audit
-    from study.notebook_views.research import robustness_matrix_figure
 
     monkeypatch.setattr(token_audit, "saved_exact_token_tables", lambda: ({}, pd.DataFrame()))
     folder = evidence.paths.manifests_dir("0") / "before_extraction"
@@ -92,12 +89,9 @@ def test_historical_jev_probes_keep_each_observed_release_and_do_not_qualify_a_n
         reports.append(dated)
 
     historical = historical_tables(evidence.prompt_evidence(reports))["historical_0a"]
-    fig, _, _ = next(robustness_matrix_figure(historical))
-    axis = fig.axes[0]
-    labels = [tick.get_text().split(" · ")[0] for tick in axis.get_yticklabels()]
-    values = dict(zip(labels, axis.images[0].get_array()[:, 0], strict=True))
-    assert values == pytest.approx({"Jev 1.13.0": 0.5, "Jev 1.14.0": 0.1, "Jev (release unknown)": 0.3})
-    plt.close(fig)
+    changed = historical[historical.variant.eq("paraphrase")]
+    assert sorted(changed.total_variation_from_base) == pytest.approx([0.1, 0.3, 0.5])
+    assert len(changed) == 3
 
 
 @pytest.mark.notebook

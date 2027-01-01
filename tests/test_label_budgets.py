@@ -87,10 +87,15 @@ def test_matched_advantage_uses_direct_pairs_equal_predictor_weights_and_all_dra
     assert lb.matched_advantage(rows.iloc[1:], predictors=("linear", "tree"), cfg=cfg).empty
     assert lb.matched_advantage(rows, predictors=("linear", "tree", "unseen"), cfg=cfg).empty
     assert lb.matched_advantage(rows, predictors=("tree",), cfg=cfg).advantage.tolist() == pytest.approx([.08] * 4)
-    other = rows.assign(dataset_id="y", task_type="binary_classification")
+    other = rows.assign(dataset_id="y", task_type="binary_classification", raw_gain=rows.raw_gain * 2)
     mixed = pd.concat([rows, other], ignore_index=True)
     full = lb.matched_advantage(mixed, predictors=("linear", "tree"), cfg=cfg)
-    check = lb.classification_sensitivity(mixed, full, predictors=("linear", "tree"), cfg=cfg)
-    assert len(check) == 4 and check.datasets.eq(1).all()
-    assert check.all_predictors.tolist() == pytest.approx([.05] * 4)
-    assert check.without_logistic.tolist() == pytest.approx([.08] * 4)
+    check = lb.predictor_sensitivity(mixed, full, predictors=("linear", "tree"), cfg=cfg)
+    assert len(check) == 8 and check.datasets.eq(1).all()
+    for family, scale in (("classification", 2), ("regression", 1)):
+        subset = check[check.task_family.eq(family)]
+        assert subset.all_predictors.tolist() == pytest.approx([scale * .05] * 4)
+        assert subset.without_linear.tolist() == pytest.approx([scale * .08] * 4)
+    assert lb.predictor_sensitivity(mixed, full, predictors=("tree",), cfg=cfg).empty
+    with pytest.raises(ValueError, match="same cells"):
+        lb.predictor_sensitivity(mixed, full.iloc[1:], predictors=("linear", "tree"), cfg=cfg)

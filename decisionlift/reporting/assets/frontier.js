@@ -19,18 +19,27 @@ function priceScenario(box,price){
   input.onchange=submit;
   input.onkeydown=e=>{if(e.key==="Enter")submit();};
 }
+// A dated, editable scenario. No live prices or cluster accounting enter the ranking.
+const b200Reference={
+  date:"21 Dec 2026",
+  offers:[
+    ["Hyperstack",7.00,"https://www.hyperstack.cloud/gpu-pricing","www.hyperstack.cloud"],
+    ["Lambda",7.99,"https://lambda.com/instances","lambda.com"],
+    ["Nebius",8.50,"https://nebius.com/prices","nebius.com"],
+    ["Crusoe",8.50,"https://www.crusoe.ai/cloud/pricing","www.crusoe.ai"],
+    ["Runpod",10.79,"https://www.runpod.io/pricing","www.runpod.io"],
+    ["CoreWeave",14.38,"https://www.coreweave.com/pricing","www.coreweave.com"],
+  ]
+};
+function referenceRate(){
+  return Math.round(100*median(b200Reference.offers.map(offer=>offer[1])))/100;
+}
 function marketNote(box){
-  const note=html("p","Reference on 21 Dec 2026 · $8.50 per B200 hour, the median of six on-demand list rates. ",box,"fine");
-  for(const [name,url,site] of [
-    ["Hyperstack $7.00","https://www.hyperstack.cloud/gpu-pricing","www.hyperstack.cloud"],
-    ["Lambda $7.99","https://lambda.com/instances","lambda.com"],
-    ["Nebius $8.50","https://nebius.com/prices","nebius.com"],
-    ["Crusoe $8.50","https://www.crusoe.ai/cloud/pricing","www.crusoe.ai"],
-    ["Runpod $10.79","https://www.runpod.io/pricing","www.runpod.io"],
-    ["CoreWeave $14.38","https://www.coreweave.com/pricing","www.coreweave.com"],
-  ]){
+  const note=html("p","Reference on "+b200Reference.date+" · $"+referenceRate().toFixed(2)+
+    " per B200 hour, the median of "+b200Reference.offers.length+" on-demand list rates. ",box,"fine");
+  for(const [name,rate,url,site] of b200Reference.offers){
     if(note.children.length)note.append(" · ");
-    linkOut(html("a",name+" ↗",note),url,site);
+    linkOut(html("a",name+" $"+rate.toFixed(2)+" ↗",note),url,site);
   }
   note.append(". We divide multi-GPU prices by device count. Bundled CPU and memory vary. Allocated GPU seconds × hourly rate ÷ 3,600 estimates the rental price of whole extraction jobs. It excludes training, idle capacity, storage and discounts. Hosted APIs need separate billing records.");
 }
@@ -60,12 +69,12 @@ function frontier(){
   const market=gpuTime&&hardware[0]==="B200";
   const units=market?loadLabel("units",["gpu","usd"]):"gpu";
   const usd=units==="usd",rate=Number(state.rate);
-  const price=rate>=.01&&rate<=999&&Math.abs(rate*100-Math.round(rate*100))<1e-8?rate:8.5;
+  const price=rate>=.01&&rate<=999&&Math.abs(rate*100-Math.round(rate*100))<1e-8?rate:referenceRate();
   const axis=loadLabel("scale",["linear","log"]),names=loadLabel("marks",["frontier","all","focus"]);
   const plotMode=loadLabel("view",["all","detail"]);
   const unit=usd?"Illustrative rental in USD":gpuTime?"Allocated "+hardware[0]+" seconds":costName;
   const priceOf=x=>usd?"$"+fmt(x,x<.01?5:3):gpuTime?fmt(x,1)+" s":fmt(x,4);
-  const description=k=>k==="utility"?"B1 · Gap closed":extraScores[k]?"B3 · "+titleOf(k)+" over fine-tuned E5":
+  const description=k=>k==="utility"?"Gap closed":extraScores[k]?titleOf(k)+" over fine-tuned E5":
     "A"+(k==="validity"?"2":"1")+" · "+titleOf(k);
   const card=node(root,"card budget");
   const controls=node(card,"front-controls");
@@ -107,7 +116,7 @@ function frontier(){
   if(measure==="utility"){
     const other=best.at(-1)===selected?best.at(-2):best.at(-1);
     const diff=other&&pairedGap(selected.id,other.id,measure);
-    if(diff)html("small","B1 vs "+label(other.id)+" · "+delta(100*diff[0],2)+" pp · paired "+conf(measure)+
+    if(diff)html("small","Gap closed vs "+label(other.id)+" · "+delta(100*diff[0],2)+" pp · paired "+conf(measure)+
       " interval ["+delta(100*diff[1],2)+", "+delta(100*diff[2],2)+"] pp."+
       (diff[1]<=0&&diff[2]>=0?" The interval includes zero.":""),facts);
   }

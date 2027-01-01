@@ -41,6 +41,30 @@ def test_complete_tables_json_and_plot_values_are_printed_and_saved(
     assert "Two plotted observations." in paths.captions_path().read_text(encoding="utf-8")
 
 
+def test_large_tables_keep_precise_values_and_row_identity_once(isolated_output, monkeypatch, capsys):
+    import io
+
+    import IPython
+    import IPython.display
+
+    from decisionlift.reporting.notebook_display import display_table
+
+    monkeypatch.setattr(run_notebooks, "discover", lambda: ("sample",))
+    shown = []
+    monkeypatch.setattr(IPython, "get_ipython", lambda: object())
+    monkeypatch.setattr(IPython.display, "display", lambda item: shown.append(item.data))
+    observations = pd.DataFrame({"value": [i / 9 for i in range(250)], "label": [f"case-{i}" for i in range(250)]})
+    observations.index.name = "row"
+    report.begin_report()
+    display_table("Example", observations, preview_rows=3)
+    report.finish_report("sample")
+    out = capsys.readouterr().out
+    assert "case-249" not in shown[0] and "case-2" in shown[0]
+    assert out.count("case-249") == 1
+    tab = out.split("[tab-separated]\n", 1)[1].strip()
+    pd.testing.assert_frame_equal(pd.read_csv(io.StringIO(tab), sep="\t", index_col="row"), observations)
+
+
 def test_runner_defers_aggregates_until_success(isolated_output, monkeypatch):
     monkeypatch.setenv("DECISIONLIFT_DEFER_SUMMARIES", "1")
     monkeypatch.setattr(run_notebooks, "discover", lambda: pytest.fail("premature aggregate"))

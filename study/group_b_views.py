@@ -37,10 +37,10 @@ def decision_rows(gains: pd.DataFrame, *, family="decision") -> pd.DataFrame:
     return data.assign(mode=parts.str[0].str.removeprefix(f"{family}/"), provider=parts.str[1])
 
 
-def _paper_predictors() -> tuple[str, ...]:
+def _paper_predictors(phase="B1") -> tuple[str, ...]:
     from decisionlift.api import load_yaml
 
-    return tuple(load_yaml("B1")["candidate_models"])
+    return tuple(load_yaml(phase)["candidate_models"])
 
 
 def text_column_counts() -> dict[str, int]:
@@ -74,13 +74,6 @@ def model_gains(gains: pd.DataFrame, *, roster, outcome="raw_gain", modes=MODES)
     data = decision_rows(gains)
     data = data[data.provider.isin(roster) & data["mode"].isin(modes)]
     return _spread(data, ["dataset_id", "provider", "mode"], outcome)
-
-
-def median_model_gains(medians: pd.DataFrame, *, outcome="raw_gain") -> pd.DataFrame:
-    """Per dataset x view: the median decision model's gain, median over predictors, range."""
-    data = medians[medians.representation.str.startswith("decision/")].copy()
-    data["mode"] = data.representation.str.split("/").str[1]
-    return _spread(data, ["dataset_id", "mode"], outcome)
 
 
 def _bootstrap(values, *, n_boot=N_BOOT, seed=SEED, statistic=np.mean):
@@ -157,21 +150,29 @@ def view_contrasts(gains: pd.DataFrame, *, roster, text_columns: dict) -> pd.Dat
     """Per dataset x decision model: joint - per column and both - per column (raw gain, median
     over predictors of the fold-mean difference). Only datasets with >= 2 text columns; with
     one text column the three views are the same block by construction."""
+    roster = set(roster)
+    predictors = _paper_predictors()
     data = decision_rows(gains)
-    data = data[data.provider.isin(roster)]
-    data = data[data.dataset_id.map(text_columns).fillna(0).ge(2)]
+    data = data[data.provider.isin(roster) & data.model_id.isin(predictors)
+                & data.dataset_id.map(text_columns).fillna(0).ge(2)]
     if data.empty:
         return pd.DataFrame()
-    wide = data.pivot_table(index=["dataset_id", "task_type", "model_id", "provider"], columns="mode",
-                            values="raw_gain").reset_index()
-    parts = []
-    for view in ("joint", "both"):
-        if view in wide and "per_column" in wide:
-            parts.append(wide.assign(contrast=f"{view}_minus_per_column",
-                                     difference=wide[view] - wide["per_column"]))
-    if not parts:
+    if data.groupby("dataset_id").task_type.nunique().gt(1).any():
+        raise ValueError("Answer views disagree on the task type")
+    keys = ["dataset_id", "task_type", "model_id", "provider"]
+    if data.groupby(keys).baseline.nunique(dropna=False).gt(1).any():
+        raise ValueError("Answer views use different structured baselines")
+    if data.duplicated([*keys, "mode"]).any():
+        raise ValueError("Duplicate score for one answer view")
+    wide = data.pivot(index=keys, columns="mode", values="raw_gain").reindex(columns=MODES)
+    wide = wide[np.isfinite(wide.to_numpy(float)).all(axis=1)].reset_index()
+    complete = wide.groupby("dataset_id").provider.transform("size").eq(len(roster) * len(predictors))
+    wide = wide[complete]
+    if wide.empty:
         return pd.DataFrame()
-    long = pd.concat(parts, ignore_index=True).dropna(subset=["difference"])
+    long = pd.concat([wide.assign(contrast=f"{view}_minus_per_column",
+                                  difference=wide[view] - wide["per_column"])
+                      for view in ("joint", "both")], ignore_index=True)
     return _spread(long, ["dataset_id", "provider", "contrast"], "difference")
 
 
@@ -660,14 +661,6 @@ def curves_from_draws(per_draw, *, curves, representations, outcome="raw_gain",
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
 
 
-def size_slopes(head: pd.DataFrame, *, roster, representations, max_size=2048, outcome="raw_gain", cfg=None,
-                predictors=None):
-    """Per dataset x arm: median predictor slope of the gain per doubling of
-    labelled rows over the main sizes (<= `max_size`), with the predictor range of slopes."""
-    return slopes_from_draws(size_draw_gains(head, roster=roster), representations=representations, max_size=max_size,
-                             outcome=outcome, cfg=cfg, predictors=predictors)
-
-
 def slopes_from_draws(per_draw, *, representations, max_size=2048, outcome="raw_gain", cfg=None, predictors=None):
     """Fit slopes using the same matched score reductions as the B5 curves."""
     from decisionlift.evaluations.common import data_efficiency
@@ -721,22 +714,59 @@ def native_answer_increments(gains: pd.DataFrame | None, *, roster) -> pd.DataFr
     return with_family(stats)
 
 
+NATIVE_REFERENCES = ("baseline", "decision/both/median", "tar/e5_small_v2_tar/per_column32",
+                     "decision+tar/both/median")
+
+
 def native_scores(head: pd.DataFrame, *, roster) -> pd.DataFrame:
-    """Per dataset: five-fold mean headline score of each native system, each predictor's
-    no-text baseline and each predictor's median decision model (both view, absolute score)."""
+    """Compare native systems with tabular scores, taking fold means before roster medians."""
     if head.empty:
         return pd.DataFrame()
     group_b.validate_fold_identities(head)
-    fold = pd.concat([head, median_fold_scores(head, roster=roster, modes=("both",))], ignore_index=True)
-    labels = ["baseline", "decision/both/median"]
+    if head.groupby("dataset_id").task_type.nunique().gt(1).any():
+        raise ValueError("Native systems and tabular predictors disagree on the task type")
     predictors = _paper_predictors()
-    keep = fold[fold.representation.str.startswith("native/")
-                | (fold.representation.isin(labels) & fold.model_id.isin(predictors))]
-    scores = _complete_headline_means(keep)
-    reference = scores.representation.isin(labels)
-    counts = scores[reference].groupby("dataset_id").size()
-    paired = counts[counts.eq(len(labels) * len(predictors))].index
-    return with_family(scores[~reference | scores.dataset_id.isin(paired)])
+    native = _complete_headline_means(head[head.representation.str.startswith("native/")])
+    tabular = head[head.model_id.isin(predictors)]
+    paired = group_b.dataset_gains(group_b.fold_gains(tabular))
+    summaries = group_b.median_over_decision_models(paired, roster=roster)
+    _, answers, tuned, combined = NATIVE_REFERENCES
+    panel = summaries[summaries.representation.isin([answers, combined])].copy()
+    panel["value"] = panel.baseline + panel.raw_gain
+    panel["folds"] = 5
+    # Pair all tabular references on the four predictors, even if an export is partial.
+    complete = panel.groupby(["dataset_id", "representation"]).model_id.transform("size").eq(len(predictors))
+    panel = panel[complete]
+    baseline = panel[panel.representation.eq(answers)].copy()
+    baseline["value"] = baseline.baseline
+    baseline["representation"] = "baseline"
+    panel = panel[panel.dataset_id.isin(baseline.dataset_id)]
+    context = paired[paired.representation.eq(tuned) & paired.dataset_id.isin(baseline.dataset_id)].copy()
+    context = context[context.groupby("dataset_id").model_id.transform("size").eq(len(predictors))]
+    context["value"] = context.augmented
+    references = (baseline, context, panel)
+    return with_family(pd.concat([native, *(part[native.columns] for part in references)], ignore_index=True))
+
+
+def native_reference_counts(scores: pd.DataFrame, *, systems=None) -> pd.DataFrame:
+    """Compare reference means with every named native system on the same complete datasets."""
+    references = list(NATIVE_REFERENCES)
+    if systems is None:
+        systems = [f"native/{name}" for name in _paper_predictors("B4")]
+    systems = list(dict.fromkeys(systems))
+    if scores.empty or not systems:
+        return pd.DataFrame()
+    native = scores[scores.representation.isin(systems)].pivot(
+        index="dataset_id", columns="representation", values="value").reindex(columns=systems)
+    panel = scores[scores.representation.isin(references)]
+    tabular = panel.groupby(["dataset_id", "representation"]).value.mean().unstack()
+    common = tabular.reindex(columns=references).join(native, how="inner").dropna()
+    if common.empty:
+        return pd.DataFrame()
+    best = common[systems].max(axis=1)
+    counts = {f"ahead by > {margin:g}": common[references].gt(best + margin, axis=0).sum()
+              for margin in (0, .001, .01)}
+    return pd.DataFrame({"datasets": len(common), **counts})
 
 
 # --------------------------------------------------------------------- B synthesis

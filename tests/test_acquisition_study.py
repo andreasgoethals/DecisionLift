@@ -143,30 +143,6 @@ def test_fully_cached_dataset_contributes_scores_without_inventing_rankings(tmp_
     assert data["budget_summary"].new_saving.eq(0).all()
 
 
-def test_allocation_includes_fully_cached_datasets_only_in_budget_panel():
-    import matplotlib.pyplot as plt
-
-    from study.notebook_views.acquisition import PERCENTAGES, allocation
-
-    families = ("classification", "regression")
-    summary = pd.DataFrame([dict(strategy="ridge", family=f, view="joint", budget=pct, datasets=2,
-                                 over_random=0., over_random_low=0., over_random_high=0.)
-                            for f in families for pct in PERCENTAGES])
-    curves = pd.DataFrame([dict(family=f, view="joint", dataset_id=i, full_requests=int(j and i))
-                           for j, f in enumerate(families) for i in range(2)])
-    bins = pd.DataFrame([dict(strategy="ridge", family="regression", view="joint", dataset_id=1,
-                              quintile=q, gain=0.) for q in range(1, 6)])
-    data = dict(budget_summary=summary, dataset_curves=curves, dataset_quintiles=bins)
-    try:
-        fig, *_ = next(allocation(data, view="joint"))
-        assert fig.axes[0].texts[0].get_text() == "All answers cached"
-        assert "1 of 2" in fig.axes[1].get_title(loc="left")
-        with pytest.raises(ValueError, match="Incomplete quintile"):
-            next(allocation(dict(data, dataset_quintiles=bins.assign(dataset_id=0)), view="joint"))
-    finally:
-        plt.close("all")
-
-
 def test_rank_control_removes_offsets_and_ignores_free_rows():
     from study.acquisition_policies import allocation_controls
 
@@ -273,42 +249,6 @@ def test_mismatched_folds_rejected():
     part.augmented = part.baseline
     with pytest.raises(ValueError, match="replay differs"):
         prepare_arrays(panel, IDS[0], [part])
-
-
-def test_replay_panels_show_paired_changes_and_exclude_other_views():
-    import matplotlib.pyplot as plt
-
-    from decisionlift.evaluations.common.acquisition_replay import PERCENTAGES
-    from study.notebook_views.acquisition import allocation
-
-    curves, groups = [], []
-    for family, effect in (("classification", .002), ("regression", -.027)):
-        for pct in PERCENTAGES:
-            delta = effect if pct == 25 else 0.
-            curves.append(dict(family=family, view="joint", strategy="ridge", budget=pct, datasets=2,
-                               over_random=delta, over_random_low=delta-.003, over_random_high=delta+.003,
-                               over_coverage=-delta, over_coverage_low=-delta-.004, over_coverage_high=-delta+.004))
-        for table in ("one", "two"):
-            for q in range(1, 6):
-                groups.append(dict(dataset_id=table, family=family, view="joint", strategy="ridge",
-                                   quintile=q, gain=effect*q))
-    data = {"budget_summary": pd.DataFrame([*curves, dict(curves[0], view="both", over_random=.5)]),
-            "dataset_quintiles": pd.DataFrame(groups)}
-    fig, name, caption = next(allocation(data, view="joint"))
-    try:
-        assert name == "b6_replay_joint" and "paired dataset" in caption
-        for ax, delta in zip(fig.axes[2:], (.002, -.027), strict=True):
-            for policy, value in (("Ridge − random", delta), ("Ridge − coverage", -delta)):
-                (line,) = [trace for trace in ax.get_lines() if trace.get_label() == policy]
-                assert dict(zip(line.get_xdata(), line.get_ydata()))[25] == value
-    finally:
-        plt.close(fig)
-    data["budget_summary"].loc[0, "over_random"] = .1
-    try:
-        with pytest.raises(ValueError, match="budget endpoints"):
-            next(allocation(data, view="joint"))
-    finally:
-        plt.close("all")
 
 
 def test_budget_comparison_preserves_uncertainty_and_total_cost_denominator():

@@ -30,7 +30,14 @@ def report_section(title: str) -> None:
 
 def record(value, title: str | None = None) -> None:
     if isinstance(value, pd.DataFrame):
-        text = value.to_string(index=False, max_rows=None, max_cols=None, max_colwidth=None)
+        # Wide text columns (e.g. experiment identities) can pad every row to
+        # several kilobytes. Delimited tables retain the values and named indexes.
+        index = any(name is not None for name in value.index.names) or not isinstance(value.index, pd.RangeIndex)
+        if value.size > 400:
+            text = "[tab-separated]\n" + value.to_csv(
+                sep="\t", index=index, na_rep="NaN", lineterminator="\n").removesuffix("\n")
+        else:
+            text = value.to_string(index=index, max_rows=None, max_cols=None, max_colwidth=None)
     elif isinstance(value, pd.Series):
         text = value.to_string(max_rows=None)
     elif isinstance(value, (dict, list, tuple)):
@@ -102,7 +109,13 @@ def record_figure(fig, name: str, caption: str) -> None:
         axes.append(item)
     # Matplotlib stores the shared title and axis labels on the figure.
     labels = [t.get_text() for t in fig.texts if t.get_visible() and t.get_text()]
-    record({"caption": caption, "figure_labels": labels, "axes": axes}, f"Figure: {name}")
+    # Preserve the numeric audit without printing a line for every coordinate.
+    record(caption, f"Figure: {name}")
+    if labels:
+        record(" · ".join(labels))
+    for i, axis in enumerate(axes, start=1):
+        packed = json.dumps(axis, ensure_ascii=False, separators=(",", ":"), default=_json_default)
+        record(f"Axis {i} · {packed}")
 
 
 def finish_report(notebook: str, summary: str = "") -> None:

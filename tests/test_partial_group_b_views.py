@@ -57,21 +57,6 @@ def test_combined_encoders_never_share_a_median(feature_set, family, default):
         assert costs.set_index("representation").loc[arm, "fit_hours_per_1000_rows"] == pytest.approx(value / 3600)
 
 
-@pytest.mark.parametrize("models", [1, 3, 4, 5])
-def test_small_predictor_panels_label_the_lowest_visible_axes(models):
-    predictors = [*group_b.PREDICTORS, "additional"][:models]
-    data = pd.DataFrame([dict(curve="main", task_family="regression", representation="decision/both/median",
-                              model_id=p, training_size=32, pooled=.2, ci_low=.1, ci_high=.3) for p in predictors])
-    fig, _, _ = next(group_b.size_curves_by_predictor(data, name="b", what="Test", family="regression"))
-    try:
-        fig.canvas.draw()
-        active = [ax for ax in fig.axes if ax.axison]
-        assert len(active) == models
-        assert all(ax.get_xlabel() and ax.get_xticklabels() for ax in active[-4:])
-    finally:
-        plt.close(fig)
-
-
 def test_synthesis_keeps_declared_moderators_and_distinguishes_test_label_use():
     shares = pd.DataFrame({"value": [.2]})
     properties = ["a1_consensus_agreement", "baseline_headroom", "decision_redundancy_r2", "log10_median_text_chars"]

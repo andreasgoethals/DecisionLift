@@ -19,6 +19,18 @@ def _javascript(source):
     return json.loads(result.stdout)
 
 
+def test_price_reference_is_the_median_of_the_displayed_rates():
+    rates = site.PAGE.split("const b200Reference=", 1)[1].split("function marketNote(", 1)[0]
+    median = site.PAGE.split("function median(values)", 1)[1].split("function strip(", 1)[0]
+    result = _javascript("const finite=Number.isFinite;function median(values)" + median +
+                         "const b200Reference=" + rates + """
+const current=referenceRate();
+b200Reference.offers=[["a",3],["b",11],["c",7],["d",5]];
+console.log(JSON.stringify([current, referenceRate()]));
+""")
+    assert result == [8.50, 6]
+
+
 def test_frontier_respects_release_cost_and_hardware():
     render = site.PAGE.split("function costScores(", 1)[1].split("function frontier()", 1)[0]
     result = _javascript("""

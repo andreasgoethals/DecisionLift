@@ -3,7 +3,7 @@ function rankAgreementPanel(){
   const data=D.within_task_links||[];
   if(!data.length)return;
   const card=node(root,"card association-card");
-  const head=heading(card,"Linking A and B   /   Exploratory","Which answer patterns track larger gains?",
+  const head=heading(card,"Answer behaviour and gains   /   Exploratory","Which answer patterns track larger gains?",
     "Within each dataset and predictor, we rank "+data[0].models+" models by each behaviour and by the gain from their features. Higher ranks on raw error or sensitivity mean more error or movement.");
   const filter=node(card,"controls");
   const choices=distinct(data.map(r=>r.predictor));
@@ -24,7 +24,7 @@ function rankAgreementPanel(){
   const rows=node(card,"association-grid");
   const grid=node(rows,"link-table");
   const hdr=node(grid,"link-band band-head");
-  for(const name of ["Measure · datasets","B1 · Structured","B2 · Generic E5","B3 · Fine-tuned E5"])html("span",name,hdr);
+  for(const name of ["Measure · datasets","Structured","+ Frozen E5","+ Fine-tuned E5"])html("span",name,hdr);
   let group;
   for(const axis of [...groups.A1.keys,...groups.A2.keys]){
     const ms=subset.filter(p=>p.axis===axis);
@@ -41,7 +41,7 @@ function rankAgreementPanel(){
       const cell=html("b",delta(rho,2),band);
       cell.style.background="color-mix(in srgb, "+(rho>=0?"var(--accent)":"var(--violet)")+" "+Math.abs(rho)*34+"%,var(--paper))";
     }
-    band.title=helpOf(axis)+" Open this measure in Group A.";
+    band.title=helpOf(axis)+" Open this measure.";
   }
   const read=node(rows,"read-link");
   const order=["binary_auc","multiclass_auc","regression_rho"];
@@ -61,13 +61,13 @@ function rankAgreementPanel(){
       return mean(distinct(part.map(r=>r.dataset)).map(d=>mean(part.filter(r=>r.dataset===d).map(r=>r.B3))));
     });
     if(byFamily.every(finite)&&byFamily[0]*byFamily[1]<0){
-      html("p","For rewording and B3, the average hides opposite signs. Classification gives "+delta(byFamily[0],2)+
+      html("p","For rewording and fine-tuned E5, the average hides opposite signs. Classification gives "+delta(byFamily[0],2)+
         " and regression "+delta(byFamily[1],2)+". Use the task filter to compare.",read,"family-note");
     }
   }
   html("p","Positive values pair higher measurements with larger gains. For AUC, higher means better discrimination.",read,"positive-link");
   html("p","Negative values pair lower measurements with larger gains. This can favour lower calibration error or sensitivity.",read,"negative-link");
-  html("p","Near zero means little average agreement. Choose a row to inspect the measure in Group A.",read);
+  html("p","Near zero means little average agreement. Choose a row to inspect the measure.",read);
   html("small","Each cell is mean Spearman ρ. We average over predictors first, then over datasets with complete scores for that measure. Dataset counts vary by row. These associations do not validate a rule for choosing models in advance.",card);
 }
 
@@ -126,7 +126,7 @@ function scopeLinks(box){
 }
 // Annotated strip plots. Each dot is a model, and every row has its own labelled units.
 function behaviourSummary(box,focus,peer){
-  const head=heading(box,"Group A   /   Model behaviour","What can we tell from the answers?");
+  const head=heading(box,"Model behaviour","What can we tell from the answers?");
   const pick=node(box,"controls comparePair");
   const pool=baseOrder.filter(id=>groups.A1.keys.some(k=>finite(val(id,k))));
   if(!pool.length){html("p","No complete answer quality measures.",box);return;}
@@ -145,7 +145,7 @@ function behaviourSummary(box,focus,peer){
     const axes=g.keys.filter(k=>scoreKeys.includes(k));
     if(!axes.length)continue;
     const sub=node(box,"diagnostic");
-    html("span",phase+"   "+g.name,sub);
+    html("span",g.name,sub);
     for(const k of axes){
       const values=models.map(id=>val(id,k)).filter(finite);
       const [lo,hi]=extent(values,.08);
@@ -188,7 +188,7 @@ function robustnessOverview(box,chosen){
   const rows=models.map(id=>({id,...Object.fromEntries(axes.map(k=>[k,val(id,k)]))}));
   const order=loadLabel("lens",axes,chosen);
   const controls=node(card,"controls matrix-sort");
-  const head=heading(card,"All datasets   /   A2","When should an answer change?",
+  const head=heading(card,"All datasets   /   Sensitivity","When should an answer change?",
     "Following a reversed meaning is desirable. Rewording or reordering the same information should move the probabilities as little as possible.");
   choose(controls,"order-tests","Sort by",entries(axes,titleOf),order,lens=>setState({lens}));
   const hdr=axes.map(k=>th=>{
@@ -213,7 +213,7 @@ function robustnessOverview(box,chosen){
 function geometryView(box,dataset){
   if(!geometry.length)return;
   const card=node(box,"card relation");
-  const head=heading(card,"A3   /   Two ways to compare texts","Do similar texts get similar answers?",
+  const head=heading(card,"Two ways to compare texts","Do similar texts get similar answers?",
     "An encoder represents what the text says. A decision model assigns probabilities to a specific question. We compare which texts each representation puts close together.");
   const controls=node(card,"controls"),encoders=geometry.map(p=>p.arm);
   const a=loadLabel("encoder",encoders);

@@ -22,7 +22,9 @@ from decisionlift.reporting import (
 )
 from study import group_b_export as benchmark_export  # noqa: E402
 from study import group_b_views as views  # noqa: E402
+from study import label_budgets, paired_effects  # noqa: E402
 from study import notebook_views as paper  # noqa: E402
+from study.notebook_views import findings  # noqa: E402
 from study.notebook_views import group_b as figures  # noqa: E402
 from study.notebook_views import group_b_synthesis as synthesis  # noqa: E402
 from study.notebook_views import when_text_helps as b3  # noqa: E402
@@ -93,23 +95,14 @@ def test_fold_win_rates_pool_predictors_as_cells_of_the_same_dataset(exports):
 
 def test_b1_figures_render(exports):
     b1 = exports["B1"]
-    gains, medians = b1["dataset_gains"], b1["median_gains"]
-    _check(figures.gain_landscape(views.model_gains(gains, roster=ROSTER), views.median_model_gains(medians),
-                                  name="a", what="Test"))
-    per, summary = views.model_ranks(gains, roster=ROSTER, n_boot=50)
-    head = views.fold_long(b1["folds"])
-    wins = views.fold_win_rates(head, [f"decision/both/{p}" for p in ROSTER], by_predictor=False, resamples=50)
-    _check(figures.model_rank_heatmap(per, summary, win_rates=wins, name="b", what="Test"))
+    gains, head = b1["dataset_gains"], views.fold_long(b1["folds"])
+    _check(findings.score_with_answers(b1["median_gains"]), width=style.PAPER_SPAN)
     texts = views.text_column_counts()
     _check(figures.view_contrast(views.view_contrasts(gains, roster=ROSTER, text_columns=texts), name="c",
                                  what="Test", single_text=["x"]))
     modes = ["decision/per_column/median", "decision/joint/median", "decision/both/median"]
-    family = views.family_summaries(medians, modes, n_boot=50)
-    _check(figures.gain_forest(family, modes, name="d", what="Test"))
-    _check(figures.gain_forest(family, modes, name="e", what="Test", share=True))
     head = pd.concat([head, views.median_fold_scores(head, roster=ROSTER)], ignore_index=True)
     _check(figures.fold_win_rate_forest(views.fold_win_rates(head, modes, resamples=50), modes, name="f", what="Test"))
-    _check(figures.model_by_predictor(gains, order=list(summary.provider), name="g", what="Test"))
     _check(figures.predictor_rank_agreement(views.predictor_rank_agreement(gains, roster=ROSTER), name="h",
                                             what="Test"), width=style.WIDTH_HALF)
 
@@ -119,23 +112,71 @@ def test_b2_b3_and_b4_figures_render(exports):
     gains = views.combined_gains(views.representations(b2, exports["B3"]))
     pair = views.paired_gains(gains, x="frozen/e5_small_v2/per_column32", y="decision/both/median")
     assert len(pair) == 18 and (pair.x_low <= pair.x).all() and (pair.x <= pair.x_high).all()
-    _check(figures.paired_scatter({"E5": pair}, name="a", what="Test"))
-    _check(figures.paired_scatter({"TAR": views.paired_gains(gains, x="tar/e5_small_v2_tar/per_column32",
-                                                             y="decision/both/median"), "Probe": pair},
-                                  name="b", what="Test"))
+    frozen, tuned = views.combined_gains(b2), views.combined_gains(exports["B3"])
+    _check(findings.frozen_embedding(frozen), width=style.PAPER_SPAN)
+    _check(findings.label_trained_text(tuned), width=style.PAPER_SPAN)
+    effects = paired_effects.replace_and_add(frozen, tuned)
+    assert effects.groupby("embedding").dataset_id.nunique().to_dict() == {"frozen": 18, "tuned": 18}
+    _check(findings.replace_versus_add(effects), width=style.PAPER_SPAN)
     widths = views.arm_widths(b2["folds"], roster=ROSTER)
     arms = ["decision/both/median", "decision+frozen/both/median", "frozen/e5_small_v2/per_column32"]
-    _check(figures.compactness(views.compactness(gains, widths, arms), name="c", what="Test"))
-    _check(representation_views.complementarity(b2["complementarity_summary"], name="d", what="Test"))
+    assert set(views.compactness(gains, widths, arms).representation) == set(arms)
     scores = views.native_scores(views.fold_long(exports["B4"]["folds"]), roster=ROSTER)
     assert {"native/tabstar", "baseline", "decision/both/median"} <= set(scores.representation)
     (native, _, _), = _check(figures.native_references(scores, name="e", what="Test"))
     shade = native.axes[0].images[0].get_array()
     assert np.ma.getmaskarray(shade)[:, :2].all()
     ids = figures.ordered_datasets(scores.dataset_id)[0]
-    panel = scores.groupby(["dataset_id", "representation"]).value.median().unstack().reindex(ids)
+    panel = scores.groupby(["dataset_id", "representation"]).value.mean().unstack().reindex(ids)
     contrasts = panel[sorted(c for c in panel if c.startswith("native/"))].sub(panel["decision/both/median"], axis=0)
     np.testing.assert_allclose(shade[:, 2:], contrasts.to_numpy())
+
+
+def test_view_contrasts_require_a_complete_panel_and_unique_views(exports):
+    gains = exports["B1"]["dataset_gains"]
+    counts = views.text_column_counts()
+    multi = gains.dataset_id.map(counts).ge(2)
+    row = gains[multi & gains.representation.str.startswith("decision/both/")].iloc[[0]]
+    with pytest.raises(ValueError, match="Duplicate score"):
+        views.view_contrasts(pd.concat([gains, row]), roster=ROSTER, text_columns=counts)
+    partial = views.view_contrasts(gains.drop(index=row.index), roster=ROSTER, text_columns=counts)
+    assert partial.dataset_id.nunique() == 15
+    assert row.dataset_id.iloc[0] not in set(partial.dataset_id)
+
+
+def test_native_scores_follow_the_main_fold_then_model_order(exports):
+    head = views.fold_long(exports["B4"]["folds"])
+    # The fold-wise medians are all zero. Each model scores 1 on one of the first three folds.
+    head = head[head.dataset_id.eq(head.iloc[0].dataset_id)]
+    head = head[~head.representation.str.startswith("decision/")].copy()
+    baseline = head[head.representation.eq("baseline")]
+    rows = [baseline.assign(representation=f"{family}/both/{provider}",
+                            value=baseline.outer_fold.eq(i).astype(float))
+            for family in ("decision", "decision+tar") for i, provider in enumerate(ROSTER[:3])]
+    scores = views.native_scores(pd.concat([head, *rows]), roster=ROSTER[:3])
+    medians = scores[scores.representation.str.endswith("/both/median")]
+    assert len(medians) == 8
+    np.testing.assert_allclose(medians.value, .2)
+    (native, _, _), = _check(figures.native_references(scores, name="e", what="Test"))
+    shade = native.axes[0].images[0].get_array()
+    assert np.ma.getmaskarray(shade)[:, :3].all()
+    assert np.isfinite(shade[:, 3:]).all()
+    assert "tuned E5" in native.axes[0].get_xticklabels()[2].get_text()
+
+
+def test_native_counts_require_every_system_and_reference():
+    references = views.NATIVE_REFERENCES
+    assert tuple(figures.NATIVE_INPUTS) == references
+    systems = ["native/first", "native/second"]
+    rows = [(d, arm, value) for d in ("a", "b")
+            for arm, value in zip([*references, *systems], [.7, .8005, .82, .81, .78, .8])]
+    scores = pd.DataFrame(rows[:-1], columns=["dataset_id", "representation", "value"])
+    comparison = views.native_reference_counts(scores, systems=systems)
+    assert comparison.datasets.tolist() == [1, 1, 1, 1]
+    assert comparison["ahead by > 0"].tolist() == [0, 1, 1, 1]
+    assert comparison["ahead by > 0.001"].tolist() == [0, 0, 1, 1]
+    assert comparison["ahead by > 0.01"].tolist() == [0, 0, 1, 0]
+    assert views.native_reference_counts(scores[scores.dataset_id.eq("b")], systems=systems).empty
 
 
 def test_native_scores_never_compare_different_tabular_rosters(exports):
@@ -147,7 +188,7 @@ def test_native_scores_never_compare_different_tabular_rosters(exports):
     assert {"baseline", "decision/both/median"} <= set(scores.representation)
 
 
-def test_heatmap_separates_missing_fits_and_perfect_baselines():
+def test_dataset_matrix_separates_missing_fits_and_perfect_baselines():
     arm = "decision/both/median"
     first, second = list(views.text_column_counts())[:2]
     frame = pd.DataFrame([dict(dataset_id=d, task_type="binary_classification", model_id=m,
@@ -158,8 +199,6 @@ def test_heatmap_separates_missing_fits_and_perfect_baselines():
     clean = matrix.set_index("dataset_id")
     assert clean.loc[first, "value"] == .1 and clean.loc[first, "at_ceiling"] == 1
     assert np.isnan(clean.loc[second, "value"]) and clean.loc[second, "missing"] == 1
-    (fig, _, _), = _check(synthesis.dataset_arm_heatmap(matrix, [arm], name="x", what="Test"))
-    assert {t.get_text() for t in fig.axes[0].texts} == {"10%*", "×"}
 
 
 def test_synthesis_ladder_win_matrix_and_compute(exports):
@@ -167,8 +206,6 @@ def test_synthesis_ladder_win_matrix_and_compute(exports):
     b2 = views.representations(exports["B2"], exports["B3"])
     ladder = views.ladder(b1, b2, b4, n_boot=50)
     assert set(ladder[ladder.representation.str.startswith("native/")].model_id) == {"native"}
-    _check(synthesis.representation_ladder(ladder, name="a", what="Test"))
-    _check(synthesis.representation_ladder(ladder, name="b", what="Test", share=True))
     scores = views.main_arm_fold_scores(b1, b2, roster=ROSTER)
     pairwise = views.pairwise_win_rates(scores, list(views.MAIN_ARMS), resamples=50)
     assert len(pairwise) == len(views.MAIN_ARMS) * (len(views.MAIN_ARMS) - 1)
@@ -181,8 +218,7 @@ def test_synthesis_ladder_win_matrix_and_compute(exports):
     costs = views.compute_costs(b1["folds"], rows=views.dataset_rows(), extraction=extraction, roster=ROSTER)
     single = b1["summary"][b1["summary"].representation.str.startswith("decision/both/")]
     measured = views.pareto_points([ladder, single], costs)
-    figures = _check(synthesis.quality_vs_compute(measured, name="d", what="Test"), count=2)
-    assert [entry[1] for entry in figures] == ["d", "d_fits"]
+    assert measured.gpu_hours_per_1000_requests.notna().any() and measured.fit_hours_per_1000_rows.notna().any()
     # A legacy summary does not distinguish an absent fold from a ceiling.
     # Recover the eligible rows from dataset pairs, as in the actual study.
     without_counts = {**b1, "summary": b1["summary"].drop(columns="eligible_headroom_datasets", errors="ignore")}
@@ -191,13 +227,9 @@ def test_synthesis_ladder_win_matrix_and_compute(exports):
     no_cost = views.compute_costs(b1["folds"], rows=views.dataset_rows(), roster=ROSTER)
     # Fit-time measurements remain useful without a GPU extraction ledger.
     fit_only = views.pareto_points([ladder], no_cost)
-    figures = _check(synthesis.quality_vs_compute(fit_only, name="x", what="x"))
-    assert [entry[1] for entry in figures] == ["x_fits"]
-    selected = _check(synthesis.quality_vs_compute(measured, name="y", what="y", show_extraction=False))
-    assert [entry[1] for entry in selected] == ["y_fits"]
+    assert fit_only.fit_hours_per_1000_rows.notna().any()
     # Without a training-row denominator, do not infer a rate from absolute fit times.
     assert points.fit_hours_per_1000_rows.isna().all()
-    _check(synthesis.quality_vs_compute(points, name="z", what="z", show_extraction=False), count=0)
 
 
 def test_synthesis_combines_every_experiment_on_the_headline_estimand(exports):
@@ -213,7 +245,6 @@ def test_synthesis_combines_every_experiment_on_the_headline_estimand(exports):
     assert matrix.dataset_id.nunique() == 18 and set(matrix.representation) == set(arms)
     native = matrix[matrix.representation.str.startswith("native/")]
     assert native.predictors.eq(1).all()  # natives keep their one comparison, never a median of medians
-    _check(synthesis.dataset_arm_heatmap(matrix, arms, name="b", what="Test"))
     counts = views.wtl_over_predictors(gains, arms)
     assert (counts.wins + counts.ties + counts.losses).eq(counts.datasets).all()
     assert set(counts[counts.representation.str.startswith("native/")].model_id) == {"median"}
@@ -242,7 +273,6 @@ def test_synthesis_summarises_b6_and_b5():
                                representations=figures.SIZE_ARMS, outcome="headroom_share", by_family=False)
     main = curves[curves.curve.eq("main") & curves.model_id.eq("all")]
     assert set(curves.task_family) == {"all"} and set(main.datasets) == {18}
-    _check(synthesis.labelled_data(curves, name="b", what="Test"))
 
 
 def test_extraction_and_fit_costs_preserve_their_units_and_roster():
@@ -265,11 +295,9 @@ def test_b3_tables_and_figures_render():
     medians = group_b.median_over_decision_models(tables["dataset_gains"], roster=ROSTER)
     headroom = views.headroom_table(medians)
     assert len(headroom) == 18 and (headroom.headroom > 0).all()
-    _check(b3.headroom_and_associations(headroom, tables["associations"], name="a", what="Test"))
     usefulness, relations = views.model_usefulness_relations(tables["dataset_gains"], tables["model_diagnostics"],
                                                             roster=ROSTER, n_permutations=50)
     assert len(usefulness) == len(ROSTER) and relations.q_value_bh.between(0, 1).all()
-    _check(b3.diagnostics_vs_usefulness(usefulness, relations, name="b", what="Test"))
     types = pd.DataFrame([{"dataset_id": d, "field": f"c{i}", "field_type": "short_text"}
                           for d, n in views.text_column_counts().items() for i in range(n)])
     columns = views.column_refits(tables["column_importance"], field_types=types, roster=ROSTER)
@@ -277,20 +305,9 @@ def test_b3_tables_and_figures_render():
     _check(b3.column_refits(columns, name="c", what="Test"))
     cohorts = views.cohort_benefits(tables["row_cohorts"])
     assert set(cohorts.axis) == set(views.COHORT_AXES)
-    _check(b3.cohort_benefits(cohorts, name="d", what="Test"))
     fig, _, _ = _check(b3.lodo(tables["lodo_predictions"], tables["lodo"], name="e", what="Test"))[0]
     assert len(fig.axes) == tables["lodo_predictions"].input_set.nunique() + 1
     assert "label_free" in b3.INPUT_SETS
-    stats = pd.DataFrame([
-        dict(model_id=model, diagnostic=diagnostic, status="estimated", outcome="headroom_share",
-             mean_within_rho=.25, within_ci_low=-.3, within_ci_high=.55, datasets=12)
-        for model in b3.PREDICTORS for diagnostic in b3.WITHIN
-    ])
-    stats.loc[0, "status"] = "too_few_datasets"
-    fig, _, _ = _check(b3.within_dataset_relations(stats))[0]
-    assert fig.axes[0].texts[0].get_text() == "unavailable"
-    with pytest.raises(ValueError, match="headroom"):
-        list(b3.within_dataset_relations(stats.assign(outcome="raw_gain")))
 
 
 def test_b5_curves_pool_per_task_family_with_fixed_cohorts():
@@ -304,12 +321,12 @@ def test_b5_curves_pool_per_task_family_with_fixed_cohorts():
     extended = curves[curves.curve.eq("extended") & curves.model_id.eq("all")]
     assert extended.groupby("task_family").datasets.max().to_dict() == {"classification": 4, "regression": 3}
     assert (main.ci_low <= main.pooled).all() and (main.pooled <= main.ci_high).all()
-    _check(figures.size_curves(curves, name="a", what="Test"), width=style.PAPER_SPAN)
-    _check(figures.size_curves(curves, name="b", what="Test", curve="extended"), width=style.PAPER_SPAN)
-    _check(figures.size_curves_by_predictor(curves, name="c", what="Test", family="regression"))
-    slopes = views.size_slopes(head, roster=ROSTER, representations=figures.SIZE_ARMS)
-    assert slopes.dataset_id.nunique() == 18
-    _check(figures.size_slopes(slopes, name="d", what="Test"))
+    cfg = data_efficiency.config()
+    draws = views.size_draw_gains(head, roster=ROSTER)
+    predictors = sorted(draws.model_id.unique())
+    scores = label_budgets.score_table(draws, predictors=predictors, cfg=cfg)
+    _check(findings.learning_curves(scores, cfg["curves"]["main"]["sizes"]), width=style.PAPER_SPAN)
+    _check(findings.advantage_by_dataset(scores), width=style.PAPER_SPAN)
 
 
 def test_pca_variance_figure_and_empty_states():
@@ -322,9 +339,7 @@ def test_pca_variance_figure_and_empty_states():
     _check(representation_views.pca_variance(pd.DataFrame(rows)))
     empty = pd.DataFrame()
     assert list(representation_views.pca_variance(empty)) == []
-    assert list(figures.gain_landscape(empty, empty, name="x", what="x")) == []
-    assert list(figures.size_curves(empty, name="x", what="x")) == []
-    assert list(synthesis.representation_ladder(empty, name="x", what="x")) == []
+    assert list(findings.learning_curves(empty, [32])) == [] == list(findings.advantage_by_dataset(empty))
     assert views.ladder({}, {}, {}).empty
 
 
@@ -353,18 +368,12 @@ def test_normalized_score_views_and_figures(exports):
 
 
 def test_glance_adds_the_normalized_scope_when_fold_tables_exist(exports):
-    from study.notebook_views.overview import study_at_a_glance
     from study.synthesis_overview import NO_TEXT, glance_table
 
     table = glance_table({"B1": exports["B1"], "B2": exports["B2"], "B3": exports["B3"]}, n_boot=50)
     normalized = table[table.scope.eq("normalized")]
     assert NO_TEXT in set(normalized.arm) and normalized.datasets.eq(18).all()
     assert normalized.estimate.between(0, 1).all()
-    fig, name, caption = study_at_a_glance(table)
-    assert name == "study_at_a_glance" and len(fig.axes) == 2 and "ROC AUC" in caption
-    assert [a.get_title(loc="left").split("·")[-1].strip() for a in fig.axes] == ["Change in AUC", "Change in R²"]
-    assert NO_TEXT not in [t.get_text() for t in fig.axes[0].get_yticklabels()]
-    plt.close(fig)
 
 
 def test_glance_rejects_incompatible_fold_sources(exports):

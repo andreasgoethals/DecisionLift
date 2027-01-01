@@ -24,30 +24,7 @@
 .lead-stat,.field-count{display:flex;align-items:center;gap:15px;font-size:14px;line-height:1.4;color:var(--ink)}
 .lead-stat{min-height:53px}
 .lead-stat b,.field-count strong{font-size:clamp(24px,2.05vw,33px);white-space:nowrap;color:var(--tone,var(--accent));letter-spacing:-.036em;font-weight:710}
-.metric-row{display:grid;grid-template-columns:minmax(108px,1.13fr) minmax(160px,2fr) 64px;gap:10px;
- width:100%;align-items:center;padding:8px 7px;font-size:13px;min-height:42px;font-weight:560}
-.metric-row+.metric-row{border-top:1px solid var(--faint)}
-.metric-row strong,.metric-row span:last-child{text-align:right}
-.metric-row>span:nth-child(2){text-align:center}
-.metric-hdr{font-size:12px;min-height:30px;color:var(--muted);font-weight:550;padding-top:1px;padding-bottom:5px}
-button.metric-row:hover{background:var(--wash);border-radius:6px}
-.metric-range{display:flex;align-items:center;gap:13px;font-size:12px;color:var(--muted)}
-.dot-track{flex:1;background:var(--rule);height:2px;position:relative}
-.dot-track i,.dot-track em{position:absolute;border-radius:50%;width:7px;height:7px;background:var(--blue);opacity:.5;transform:translate(-50%,-40%)}
-.dot-track em{width:3px;height:15px;opacity:1;border-radius:1px;transform:translate(-50%,-44%);box-shadow:0 0 0 1px var(--paper)}
-.evidence-a{--tone:var(--blue);display:grid;gap:12px}
-.evidence-a small{margin-top:4px}
-.evidence-a .metric-hdr{border-bottom:1px solid var(--ink)}
-.evidence-a .compare-picker{border-top:1px solid var(--rule);padding-top:12px}
-.evidence-a .metric-row{margin-block:-5px}
-.chart-tip{font-size:12px;line-height:1.45;margin:0}
-.dot-track i.marked{background:var(--blue);box-shadow:0 0 0 2px var(--paper);opacity:1;z-index:1;width:10px;height:10px}
 .higher{--fill:var(--accent)}.tied{--fill:var(--grey)}.lower{--fill:var(--rust)}
-.compare-picker,.compare-picker label{display:flex;align-items:center;gap:9px;font-size:13px}
-.compare-picker{justify-content:space-between;flex-wrap:wrap}
-.compare-picker label{min-width:0;max-width:100%}
-.compare-picker select{padding:4px 9px;min-height:33px;font-size:13px;max-width:198px}
-@media(max-width:415px){.compare-picker select{flex:1;max-width:100%;width:0}.compare-picker label{flex:1 1 200px}}
 .choice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(445px,100%),1fr));gap:16px;margin-top:18px}
 .choice{display:flex;flex-direction:column}
 .choice .link{margin-top:auto;padding-top:14px;align-self:start}
@@ -115,18 +92,11 @@ button.metric-row:hover{background:var(--wash);border-radius:6px}
   .brand svg{width:27px;height:27px}
   .brand{font-size:17px;gap:6px}
   .lead-stat,.field-count{font-size:13px;gap:12px}
-  .metric-row{grid-template-columns:1.1fr minmax(124px,1.3fr) 54px;font-size:12px;gap:7px;padding-left:1px;padding-right:1px}
-  .metric-range{font-size:11px;gap:8px}
-  .metric-hdr{font-size:11px}
-  .compare-picker,.compare-picker label,.compare-picker select{font-size:12px}
 }
 @media(max-width:440px){
   #repo{display:none}
 }
 @media(max-width:365px){
-  .metric-row{grid-template-columns:1fr 117px 43px;font-size:11px}
-  .metric-range{font-size:10.5px}
-  .metric-hdr{font-size:10px}
   .brand{font-size:15px;gap:4px}
   .tools{gap:6px}
   .tools #downloads{padding:7px 5px}
@@ -135,7 +105,9 @@ button.metric-row:hover{background:var(--wash);border-radius:6px}
 .paired-inputs>div{display:grid;grid-template-columns:1.55fr 1fr 1fr;gap:7px;align-items:center;font-size:13px;padding:5px 0}
 .paired-inputs b{text-align:right;overflow-wrap:anywhere}
 .pair-title{border-bottom:1px solid var(--rule);font-weight:680}
-#content[data-page=compare] .recipe-row.stack{--tint:var(--blue)}
+/* Head to head colours the two models, so both embeddings share the third colour. */
+#content[data-page=compare] :is(.recipe-row.answer,.recipe-row.stack){--tint:var(--blue)}
+#content[data-page=compare] .recipe-row.frozen{--tint:var(--violet)}
 #content[data-page=compare] .recipe-row.paired-second{--tint:var(--accent)}
 @media(max-width:600px){
   .paired-inputs>div{font-size:12px}

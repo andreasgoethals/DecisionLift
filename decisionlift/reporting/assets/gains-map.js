@@ -1,4 +1,4 @@
-// The same matched B1–B3 cells as Findings, without collapsing different tasks or predictors.
+// The same matched cells as Findings, without collapsing different tasks or predictors.
 function gainMap(box){
   const cells=selectedComplements(D.complements||[],state.aggregate);
   const presets=[
@@ -12,10 +12,12 @@ function gainMap(box){
   const predictor=loadLabel("predictor",options,"all");
   const rows=pool.filter(r=>(predictor==="all"||predictor===r.predictor)&&
     (subset==="all"||(subset==="regression")===(r.metric==="r2")));
-  const title=heading(box,"B1–B3   /   Matched comparisons","Where do the answers still improve the score?",
+  // Findings reuses this map when a release has no embedding baselines.
+  const follow=values=>page==="gains"?setState(values):goTo("gains",values);
+  const title=heading(box,"Matched comparisons","Where do the answers still improve the score?",
     "All baselines include structured columns and text availability. Select the text information the predictor already has. Each cell shows the change after adding decision features, taking the "+cells[0].aggregate+" across "+cells[0].models+" models.");
   const filter=node(box,"controls map-tools");
-  choose(filter,"gain-baseline","Baseline",presets.map(([k,t])=>[k,k+" · "+t]),key,outcome=>setState({outcome}));
+  choose(filter,"gain-baseline","Baseline",presets,key,outcome=>setState({outcome}));
   choose(filter,"gain-learner","Predictor",[["all","All predictors"],...entries(options,learner)],predictor,predictor=>setState({predictor}));
   choose(filter,"gain-sort","Order datasets by",[["gain","Largest mean gain"],["loss","Smallest mean gain"],["name","Dataset name"]],
     loadLabel("sort",["gain","loss","name"]),sort=>setState({sort}));
@@ -50,7 +52,7 @@ function gainMap(box){
         const point=item.points.find(r=>r.predictor===p);
         if(!point){html("span","—",row);continue;}
         const {baseline,change,augmented:score}=point;
-        const cell=button(row,undefined,()=>setState({data:item.id,mode:key==="B1"?"paired":"context",predictor:p,sort:""}),"gain-cell");
+        const cell=button(row,undefined,()=>follow({data:item.id,mode:key==="B1"?"paired":"context",predictor:p,sort:""}),"gain-cell");
         html("small",learner(p),cell);
         html("b",delta(change,4),cell);
         const summary=dataName(item.id)+" · "+learner(p)+" · "+taskMetric(meta.get(item.id)?.task)+" "+
@@ -66,5 +68,5 @@ function gainMap(box){
     html("span",scores.lower+" lower",note);
   }
   html("p","Teal means a gain and orange means a loss. Colour intensity scales separately for AUC and R². Each average weights predictors equally within a dataset and then datasets equally. Choose any value for individual models.",box,"fine");
-  button(box,"Compare inputs on the same predictor →",()=>setState({mode:"averages",family:subset,predictor}),"link");
+  button(box,"Compare inputs on the same predictor →",()=>follow({mode:"averages",family:subset,predictor}),"link");
 }

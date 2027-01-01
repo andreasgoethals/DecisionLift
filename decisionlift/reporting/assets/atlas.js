@@ -16,7 +16,7 @@ function cellsOf(p,c,d){
 function testsExplorer(box,phase,k,selected){
   const list=panels.filter(p=>p.evaluation===phase);
   if(!list.length)return;
-  const details=more(box,"Explore individual "+phase+" tests");
+  const details=more(box,"Explore the individual tests");
   html("p","These are the underlying measurements. Change the test and model to see the individual tasks.",details);
   const primary=D.answer_reporting?.axes?.[k],initial=list.find(p=>p.arm===primary?.arm&&p.metric===primary?.metric&&
     (!primary.feature_set||p.variant===primary.feature_set))||(phase==="A3"?geometry[0]:null)||list[0];
@@ -71,6 +71,7 @@ function datasets(){
   }
   html("div",taskLabel(focus.task)+" · "+taskMetric(focus.task),right,"kicker");
   html("h2",focus.name,right);
+  if(focus.interpretation_note)html("p",focus.interpretation_note,right,"note");
   const dl=html("dl",undefined,right);
   for(const [name,v] of [["Target",focus.target],["Rows",integer(focus.rows)],["Structured fields",integer(focus.structured)],["Text fields",focus.fields?.join(", ")]]){
     html("dt",name,dl);html("dd",v||"—",dl);

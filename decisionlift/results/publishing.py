@@ -153,6 +153,12 @@ def public_links(suite, *, verified=None):
     sources = distribution.register(suite)
     ids = sorted({entry["multabench"]["repo"] for entry in sources.values() if entry.get("multabench")})
     links = {"repository": (suite.hub or {}).get("repository"), "upstream_datasets": ids}
+    # Keep mirrors tied to the exact study input, even when the archive is private.
+    links["upstream_sources"] = {
+        dataset: (entry["revision"], f"https://huggingface.co/datasets/{ref['repo']}/tree/{ref['revision']}")
+        for dataset, entry in sources.items() if dataset in suite.datasets
+        and (ref := entry.get("multabench")) and ref.get("repo") and ref.get("revision")
+    }
     reviews = (verified or {}).get("source_reviews")
     if reviews:
         # Only the public fields of the revision-checked source catalogue.

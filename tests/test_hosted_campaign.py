@@ -1844,7 +1844,7 @@ def _continuation(tmp_path, c, *, reserved=None, amount=1):
 
 @pytest.mark.parametrize("event", [
     "disconnect", "connect_error", "connect_timeout", "timeout", "read_timeout", "read_error",
-    "refused", "gateway", "overload",
+    "refused", "gateway", "overload", "interrupted",
 ])
 def test_continue_other_rows_does_not_buy_an_interrupted_or_refused_request_twice(
     local, tmp_path, monkeypatch, event
@@ -1869,7 +1869,7 @@ def test_continue_other_rows_does_not_buy_an_interrupted_or_refused_request_twic
                 raise httpx.ConnectError("no connection")
             if event == "connect_timeout":
                 raise httpx.ConnectTimeout("connection timed out")
-            if event == "timeout":
+            if event in {"timeout", "interrupted"}:
                 raise TimeoutError("no response")
             if event == "disconnect":
                 raise httpx.RemoteProtocolError("server disconnected")
@@ -1909,7 +1909,19 @@ def test_continue_other_rows_does_not_buy_an_interrupted_or_refused_request_twic
         assert len(sent) == 2
         store = base.store(local[0])
         usage = base.report()["datasets"][dataset]
-        snap = reservation_snapshot(store, usage, base.limits)
+        if event == "interrupted":
+            with closing(sqlite3.connect(store)) as db:
+                # Simulate termination before the worker recorded the timeout.
+                db.execute("UPDATE extraction_jobs SET status='sending',error_type=NULL WHERE status='ambiguous'")
+                key, = db.execute("SELECT request_key FROM extraction_jobs WHERE status='sending'").fetchone()
+                db.commit()
+            with pytest.raises(ValueError, match="fully reserved"):
+                reservation_snapshot(store, usage, base.limits)
+            with pytest.raises(ValueError, match="exact reserved"):
+                reservation_snapshot(store, usage, base.limits, writers_stopped=True)
+            snap = reservation_snapshot(store, usage, base.limits, expected={key}, writers_stopped=True)
+        else:
+            snap = reservation_snapshot(store, usage, base.limits)
         path = _continuation(tmp_path, base, reserved={dataset: snap})
         args = (base.review["plan"], base.model, base.limits, local)
         limited = Campaign(*args, continuation=path, holds=UnavailableHolds(1))

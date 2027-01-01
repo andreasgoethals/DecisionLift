@@ -1,6 +1,8 @@
 """Shared numerical rules for DecisionLift's public scores and study analyses: metric ranges,
 the one bootstrap helper and the headroom rule."""
 
+import math
+
 import numpy as np
 
 # Strict lower bound. Keep the public constant for clients that describe the score.
@@ -28,9 +30,13 @@ METRIC_RANGES = {
 
 
 def range_problem(metric: str, value) -> str | None:
-    """Why a value lies outside its metric's declared range (None when admissible or unlisted)."""
+    """All scores must be finite or missing. Some metrics also have fixed bounds."""
+    if value is None:
+        return None
+    if not math.isfinite(value):
+        return f"Metric {metric} must be finite or null"
     bounds = METRIC_RANGES.get(metric)
-    if bounds is None or value is None:
+    if bounds is None:
         return None
     low, high = bounds
     return None if low <= value <= high else f"Metric {metric} must lie in [{low}, {high}]"

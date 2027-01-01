@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DecisionLift · Benchmark results</title>
+<meta name="description" content="How do decision models interpret text in tables? Compare answer behaviour, prediction gains and the cost of extracting probability features.">
+<meta property="og:title" content="DecisionLift · Benchmark results">
+<meta property="og:description" content="Explore what decision probabilities add to structured columns, frozen text embeddings and fine-tuned embeddings.">
+<meta property="og:type" content="website">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__HASH__'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <style>__STYLE__</style>
@@ -96,15 +100,15 @@
   <h3>What does a decision model see?</h3>
   <p>It reads a task description and the text in one row. It assigns probabilities to the possible answers without seeing the structured columns or the true outcome. The same probabilities let us study behaviour and build features.</p>
   <h3>What can the model infer?</h3>
-  <p>Group A checks whether answers distinguish outcomes, whether they change appropriately when the question changes and which texts get similar answers. These measurements describe different properties. The individual measures are the primary evidence.</p>
+  <p>We check whether answers distinguish outcomes, whether they change appropriately when the question changes and which texts get similar answers. These measurements describe different properties. The individual measures are the primary evidence.</p>
   <h3>What does it add?</h3>
-  <p>Group B compares the same tabular predictor on the same held-out rows. Both versions use structured inputs and text availability. One also gets the decision probabilities. The study uses five folds and combines answers from all fields together and from each field separately.</p>
+  <p>We compare the same tabular predictor on the same held-out rows. Both versions use structured inputs and text availability. One also gets the decision probabilities. The study uses five folds and combines answers from all fields together and from each field separately.</p>
   <h3>Why compare two kinds of embeddings?</h3>
   <p>A generic encoder summarises the text without the task. Fine-tuning uses training labels to adapt that encoder. A question specifies the target without using study labels. Its answers may make information easier for the predictor to use, even when the embedding already contains it.</p>
   <h3>Which comparison should I use?</h3>
-  <p><b>Findings</b> shows the change in prediction quality as you add decision features. In <b>Prediction gains</b>, vary the inputs, predictor, training size or text fields. Use <b>Answer diagnostics</b> to see what the answers capture. <b>Models &amp; cost</b> contains the leaderboard, efficiency frontier and head-to-head comparisons. <b>Datasets &amp; reuse</b> lists the tasks and links to the result tables and contribution guide.</p>
+  <p><b>Findings</b> compares replacing a text embedding by decision features with using both. In <b>Prediction gains</b>, vary the inputs, predictor, training size or text fields. Use <b>Answer diagnostics</b> to see what the answers capture. <b>Models &amp; cost</b> contains the leaderboard, efficiency frontier and head-to-head comparisons. <b>Datasets &amp; reuse</b> lists the tasks and links to the result tables and contribution guide.</p>
   <h3>How should I read the numbers?</h3>
-  <p>Raw changes use AUC for classification and R² for regression. The B1 leaderboard uses the fraction of the remaining gap closed when decision features are added to the structured baseline. A change from 0.80 to 0.85 closes 25% of the gap to 1. We average this fraction across the designated predictors, then weight each eligible dataset equally. __GAP_RULE__ Small gaps can magnify a tiny change, so read the raw scores alongside the percentage. A perfect baseline leaves no gap to divide by and contributes only to raw scores.</p>
+  <p>Raw changes use AUC for classification and R² for regression. The leaderboard uses the fraction of the remaining gap closed when decision features are added to the structured baseline. A change from 0.80 to 0.85 closes 25% of the gap to 1. We average this fraction across the designated predictors, then weight each eligible dataset equally. __GAP_RULE__ Small gaps can magnify a tiny change, so read the raw scores alongside the percentage. A perfect baseline leaves no gap to divide by and contributes only to raw scores.</p>
   <p>Dataset bootstrap intervals describe variability across tasks. Paired comparisons use the same tasks on both sides. They are descriptive and unadjusted for multiple comparisons.</p>
   <h3>Where do these findings apply?</h3>
   <p>MulTaBench selected tasks with informative text and a benefit from target-aware processing. This is a deliberate stress test. It cannot estimate how often text helps in arbitrary tables. GPU times measure extraction on the recorded hardware and exclude predictor fitting and API fees.</p>

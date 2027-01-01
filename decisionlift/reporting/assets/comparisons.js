@@ -1,5 +1,5 @@
 function gains(){
-  intro("Group B · Prediction gains","When does a tabular predictor benefit from the answers?",
+  intro("Prediction gains","When does a tabular predictor benefit from the answers?",
     "Keep the predictor and held-out rows fixed. Add decision probabilities to structured inputs and text availability, first alone and then alongside generic or fine-tuned text embeddings.");
   // Group by research question. The URL still selects one concrete comparison.
   const views=[
@@ -8,8 +8,8 @@ function gains(){
     ["matrix","Across predictors",ranked.length],
     ["paired","One predictor",sensitivity.length],
     ["context","One dataset · incl. native text",D.context_scores?.length],
-    ["budget","Training size · B5",D.label_budget?.length],
-    ["columns","Text fields · B6",fieldEffects.length]
+    ["budget","Training size",D.label_budget?.length],
+    ["columns","Text fields",fieldEffects.length]
   ];
   const available=views.filter(([, ,show])=>show);
   if(!available.length){html("p","No paired scores in this snapshot.",root,"note");return;}
@@ -44,7 +44,7 @@ function gains(){
   if(mode==="context"){contextPanel(card,controls,d,p,metric);return;}
   const all=sensitivity.filter(r=>r.dataset===d&&r.predictor===p),allRelative=all.some(r=>finite(r.relative));
   const rows=all.sort((a,b)=>b.raw_gain-a.raw_gain);
-  const title=heading(card,"B1   /   "+dataName(d),metric+" · "+learner(p),"Five-fold means. Each row compares the same predictor with and without that model’s decision features.");
+  const title=heading(card,dataName(d),metric+" · "+learner(p),"Five-fold means. Each row compares the same predictor with and without that model’s decision features.");
   exportRows(title,rows,"paired");
   const bound=Math.max(.001,...rows.map(r=>Math.abs(r.raw_gain)));
   const hasLoss=rows.some(r=>r.raw_gain<0);
@@ -61,9 +61,29 @@ function gains(){
 function matrix(card){
   const toolbar=node(card,"controls");
   const sort=loadLabel("sort",["utility",...preds]);
-  const unit=loadLabel("units",["raw","rank","paths","relative"]);
+  const checks=baseOrder.map(id=>scoreByModel.get(id)).filter(r=>finite(r?.utility)&&finite(r?.median_dataset_lift));
+  const options=[["raw","Gap closed"],["rank","Ranks"],["paths","Rank paths"],["relative","Normalised"]];
+  if(checks.length)options.push(["sensitivity","Sensitivity"]);
+  const unit=loadLabel("units",options.map(([id])=>id));
   const relative=unit==="relative";
-  segment(toolbar,"Matrix display",[["raw","Gap closed"],["rank","Ranks"],["paths","Rank paths"],["relative","Normalised"]],unit,units=>setState({units,sort:""}));
+  segment(toolbar,"Matrix display",options,unit,units=>setState({units,sort:""}));
+  if(unit==="sensitivity"){
+    const columns=[["utility","Overall"],["median_dataset_lift","Median dataset"]];
+    if(checks.some(r=>finite(r.lift_without_linear)))columns.push(["lift_without_linear","Without linear"]);
+    const title=heading(card,"","How much does the average depend on the predictor or dataset?",
+      "Overall averages the predictors within each dataset, then gives each dataset equal weight. The median shows the middle dataset instead."+
+      (columns.length>2?" The last column repeats the mean without linear or logistic regression, using exactly the same datasets.":"")+
+      " These checks leave the published ranks unchanged.");
+    const key=loadLabel("sort",columns.map(([k])=>k));
+    choose(toolbar,"order-check","Order by",columns,key,sort=>setState({sort}));
+    checks.sort((a,b)=>(b[key]??-Infinity)-(a[key]??-Infinity));
+    exportRows(title,checks.map(r=>({component:r.component,datasets:r.datasets,
+      ...Object.fromEntries(columns.map(([k])=>[k,r[k]]))})),"lift-sensitivity");
+    table(card,["Decision model","Datasets",...columns.map(([,t])=>t)],checks,
+      r=>[modelButton(r.component),r.datasets,...columns.map(([k])=>pct(r[k]))],"matrix sensitivity");
+    tailMessage(card,D.paired_gains.filter(r=>preds.includes(r.predictor)),checks.map(r=>r.component));
+    return;
+  }
   if(unit==="paths"){rankPaths(card);return;}
   if(!relative)choose(toolbar,"sort-gain","Order by",[["utility","Overall lift"],...entries(preds,learner)],sort,sort=>setState({sort}));
   const explanation=relative?
@@ -145,7 +165,7 @@ function contextPanel(card,controls,d,p,metric){
     const v=r.kind==="decision"||!r.variant?"":" · "+(r.variant.includes("joint")?"together":"per field");
     return (methods[r.arm]||asText(r.arm))+rep+v;
   };
-  const hdr=heading(card,"B1–B4   /   "+dataName(d),metric+" · "+(p?learner(p):"Native text systems"),"Compare different ways to encode the same text. Decision features combine answers for each field separately and for all fields together.");
+  const hdr=heading(card,dataName(d),metric+" · "+(p?learner(p):"Native text systems"),"Compare different ways to encode the same text. Decision features combine answers for each field separately and for all fields together.");
   exportRows(hdr,group,"context");
   if(id){
     const inputs=inputRows(scores,[meta.get(d)],p,id,"e5_small_v2",true);
@@ -172,7 +192,7 @@ function contextPanel(card,controls,d,p,metric){
   if(systems.length){
     const pairs=nativePairs(group,[meta.get(d)],id);
     const havePair=pairs.some(r=>finite(r.after));
-    html("h3","B4 · Predictors that read text directly",card);
+    html("h3","Predictors that read text directly",card);
     html("p",havePair?"Each change compares the same text-aware system with and without answers from "+label(id)+".":"These systems change the predictor as well as how it reads text. Their scores provide context for this task.",card);
     table(card,["System",metric,...(havePair?["With answers","Change"]:[])],pairs,r=>[learner(r.predictor),ordinary(r.before),
       ...(havePair?[ordinary(r.after),delta(r.change,4)]:[])]);

@@ -9,7 +9,6 @@ from decisionlift.evaluations.A import group_a, model_properties
 from decisionlift.evaluations.A import synthesis as a_synthesis
 from decisionlift.reporting import style
 from study.notebook_views import a_synthesis as figures
-from study.notebook_views import model_map
 from tests.group_a_fixtures import a1_tables, a2_tables, a3_tables
 
 
@@ -62,7 +61,6 @@ def test_missing_exports_stay_missing(inputs):
     waiting = a_synthesis.model_measures(values.iloc[:0], empty, empty, empty, properties)
     assert waiting.quality_percentile.isna().all()
     assert list(figures.model_fingerprint(waiting)) == []
-    assert list(model_map.decision_model_map(waiting)) == []
     assert a_synthesis.dataset_profile(values.iloc[:0], empty).empty
 
 
@@ -88,23 +86,17 @@ def test_correlations_and_cohort_position():
 def test_synthesis_figures_render(inputs, measures):
     a1, values, _ = inputs
     style.apply()
-    corr = a_synthesis.correlation_matrix(measures, figures.CORRELATION_KEYS, n_boot=100)
     profile = a_synthesis.dataset_profile(values, a2_tables()["mode_effects"],
                                           a_synthesis.dataset_names(a1["output_shape"]))
     assert len(profile) == 18 and profile.wording_excess.notna().all()
     matrix = a_synthesis.quality_matrix(values, profile, figures.model_order(measures))
     assert matrix.shape == (18, len(measures))
-    produced = [*figures.model_fingerprint(measures), *figures.measure_correlations(corr, measures),
-                *model_map.decision_model_map(measures), *figures.dataset_model_quality(matrix, profile)]
-    assert [name for _, name, _ in produced] == ["model_fingerprint", "measure_correlations",
-                                                 "decision_model_map", "dataset_model_quality"]
-    for fig, name, caption in produced:
-        fig.canvas.draw()
-        width, height = fig.get_size_inches()
-        expected = style.PAPER_SPAN if name == "model_fingerprint" else style.WIDTH_FULL
-        assert width == expected and height <= style.MAX_HEIGHT + 1e-9
-        assert caption and "significant" not in caption.lower()
-        plt.close(fig)
+    (fig, name, caption), = figures.model_fingerprint(measures)
+    fig.canvas.draw()
+    width, height = fig.get_size_inches()
+    assert name == "model_fingerprint" and width == style.PAPER_SPAN and height <= style.MAX_HEIGHT + 1e-9
+    assert caption and "significant" not in caption.lower()
+    plt.close(fig)
 
 
 def test_partial_results_remain_visible_but_unranked(inputs):

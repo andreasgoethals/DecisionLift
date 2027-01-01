@@ -275,6 +275,17 @@ def test_directory_rejects_mismatched_review_and_duplicate_archives(mirror):
         hub_catalogue.build(suite, folder, private_assets=True)
 
 
+@pytest.mark.parametrize("suffix", ["", " · "])
+def test_guide_separates_space_and_download_links(mirror, suffix):
+    from decisionlift.results import hub_card
+
+    suite, root, *_ = mirror
+    snapshot = json.loads((root / "release.json").read_bytes())
+    link = "[Explore](https://huggingface.co/spaces/owner/test)"
+    guide = hub_card.guide(suite, root, snapshot, repo="owner/test", space_link=link + suffix, private_assets=False)
+    assert link + " · [" in guide
+
+
 def test_empty_summary_tables_keep_schemas_but_never_appear_as_downloads(mirror):
     from decisionlift.results import hub_card, hub_catalogue
 

@@ -108,10 +108,12 @@ class MulTaBenchDataset:
     collection: Collection = field(repr=False)
     catalog_entry: dict = field(repr=False, hash=False, compare=False)
     semantics: dict | None = field(repr=False, hash=False, compare=False)
+    # Reporting only. A source advisory never changes a question, class order or dataset digest.
+    interpretation_note: str | None = field(default=None, compare=False)
 
     @classmethod
     def create(cls, *, collection, order, catalog_entry, semantics, task_type, target,
-               licence=None, licence_source=None):
+               licence=None, licence_source=None, interpretation_note=None):
         classes = tuple(ClassMeaning(c["value"], c["description"]) for c in (semantics or {}).get("classes", ()))
         meta = DatasetMeta(
             name=catalog_entry["id"],
@@ -128,7 +130,7 @@ class MulTaBenchDataset:
             split_protocol="shared_outer_folds (config/B/B1.yaml protocol: 5 outer folds)",
             selected=semantics is not None,
         )
-        return cls(meta, order, collection, catalog_entry, semantics)
+        return cls(meta, order, collection, catalog_entry, semantics, interpretation_note)
 
     @property
     def name(self) -> str:

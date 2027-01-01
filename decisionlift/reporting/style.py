@@ -25,7 +25,7 @@ import matplotlib as mpl
 PAPER_COLUMN = 3.25
 PAPER_SPAN = 6.75
 PAPER_INK = "#142D48"
-PAPER_ACCENT = "#007468"
+PAPER_ACCENT = "#00806A"
 PAPER_RULE = "#8498AB"
 PAPER_DOT = "#6486A5"
 WIDTH_FULL = 6.30  # 160 mm — the full A4 text width
@@ -54,11 +54,8 @@ def figsize(width: float = WIDTH_FULL, ratio: float = GOLDEN) -> tuple[float, fl
 # the same in every project.
 # ---------------------------------------------------------------------------
 
-#: Most preferred first. DejaVu Sans is LAST and is the one that matters: it ships with matplotlib,
-#: so it is the only face guaranteed present both locally and on a compute node. A missing face
-#: makes matplotlib fall back silently, which changes text metrics — moving every label and making
-#: a cluster-drawn figure differ from the local one for no visible reason.
-_FONT_STACK = ["Source Sans 3", "Segoe UI", "Helvetica", "Arial", "DejaVu Sans"]
+# Use Matplotlib's bundled font so wrapping and label positions survive a change of host.
+_FONT_STACK = ["DejaVu Sans"]
 
 _RC = {
     # A4 full text width by default, so a figure saved without thinking about it is already the
@@ -112,7 +109,7 @@ _PROJECT_RC: dict = {
     "axes.edgecolor": "#59636F",
     "axes.linewidth": 0.6,
     "axes.labelcolor": "#2B2F33",
-    "axes.titleweight": "semibold",
+    "axes.titleweight": "bold",
     "axes.titlelocation": "left",
     "axes.titlepad": 4.0,
     "axes.axisbelow": True,
@@ -144,7 +141,13 @@ MEDIAN_COLOR = "#3D4248"
 P95_COLOR = "#7C858E"
 TOTAL_COLOR = "#59636F"
 QUANTITY_COLOR = "#59636F"
-MODE_COLORS = {"per_column": "#2166AC", "joint": "#B35806", "both": "#1B7837"}
+# What the predictor receives. This set passes lightness, contrast and colour-vision checks on
+# white for every pair, so a colour can carry identity beside a marker or a direct label.
+ANSWER_COLOR = PAPER_ACCENT
+FROZEN_COLOR = "#4C8BD0"
+TUNED_COLOR = "#6B3FA0"
+PROBE_COLOR = "#D97706"  # The label-trained classifier on frozen E5-small.
+MODE_COLORS = {"per_column": "#2166AC", "joint": "#B35806", "both": ANSWER_COLOR}
 DIRECTION_COLORS = {"lower": "#3274A1", "higher": "#AC5353"}
 AUDIT_MARKER_SIZE = 18
 
@@ -182,17 +185,16 @@ NATIVE_COLORS = {"tabstar": "#473B78", "contexttab": "#26736C", "ag_mm": "#9B603
 NATIVE_MARKERS = {"tabstar": "o", "contexttab": "s", "ag_mm": "^"}
 FAMILY_COLORS = dict(zip(("B1", "B2", "B4"), METHOD_COLORS))
 FAMILY_COLORS.update(B3="#9467BD", B5="#A55B37", B6="#396A83")
-EMBEDDING_COLORS = {"e5_small_v2_tar": "#9467BD", "e5_small_v2": "#A64B72", "e5_large_v2": "#4E79A7",
-                    "qwen3_embedding_0_6b": "#558B2F"}
+EMBEDDING_COLORS = {"e5_small_v2_tar": TUNED_COLOR, "e5_small_v2": FROZEN_COLOR, "e5_large_v2": "#1F4E86",
+                    "qwen3_embedding_0_6b": "#7A8794"}
 EFFECT_CMAP = "BrBG"  # Positive effect means improvement in the explicitly named contrast.
 # Predictors are distinguished by MARKER SHAPE in one ink; colour is reserved for the
 # representation (decision view, encoder, label-trained route, native system).
 PREDICTOR_INK = "#3D4248"
-PROBE_COLOR = "#D6604D"  # The label-trained classifier on E5-small (B3, B5).
 TAR_COLOR = EMBEDDING_COLORS["e5_small_v2_tar"]
 NON_TEXT_COLOR = "#8A8F96"  # The same predictor without text: the reference of every gain.
 DECISION_POOL_COLOR = "#B4BAC1"  # One grey dot per decision model; never a provider colour.
-WTL_COLORS = {"win": "#1B7837", "tie": "#C9CDD2", "loss": "#B2182B"}
+WTL_COLORS = {"win": ANSWER_COLOR, "tie": "#C9CDD2", "loss": "#B2182B"}
 # Raw gains are never averaged across task families: AUC (binary and multiclass) and R^2.
 TASK_FAMILIES = ("classification", "regression")
 TASK_FAMILY_LABELS = {"classification": "Classification (ΔAUC, 9 datasets)",

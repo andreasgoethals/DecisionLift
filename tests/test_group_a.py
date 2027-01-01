@@ -202,11 +202,7 @@ def test_analyze_group_records_pairs_loo_consensus_and_level_histogram():
     assert "expected_level_difference" in result.table("loo_consensus")
 
 
-def test_output_figures_render_at_print_width():
-    from decisionlift.reporting import style
-    from study.notebook_views import outputs as plots
-
-    style.apply()
+def test_output_tables_keep_task_families_apart():
     rng = np.random.default_rng(1)
     result = Comparison()
     for dataset, task, k in (("Bin", "binary_classification", 2), ("Mul", "multiclass_classification", 3),
@@ -222,14 +218,8 @@ def test_output_figures_render_at_print_width():
     # Binary and multiclass pool into one classification family; regression stays apart.
     assert set(matrices) == {"classification", "regression"} and matrices["classification"][1] == 2
     assert matrices["regression"][0].equals(matrices["regression"][0].T)
-    figures = [*plots.confidence_map(shape), *plots.answer_preference_figure(preference),
-               *plots.agreement_figure(matrices)]
-    assert [name for _, name, _ in figures] == ["confidence_map", "answer_preference", "pairwise_agreement_joint"]
-    for fig, _, caption in figures:
-        assert fig.get_size_inches()[0] <= 6.31 and caption
-        plt.close(fig)
     assert set(preference.metric) == {"binary_p_positive", "regression_level", "regression_spread"}
-    assert not loo.empty and not hasattr(plots, "consensus_figure")  # Folded into the profile strip.
+    assert not loo.empty
     table = comparison_report.pairwise_table(pairs)
     assert {"top_agreement", "total_variation", "earth_movers"} <= set(table)
 
@@ -307,7 +297,7 @@ def test_standalone_analysis_moved_from_b1_to_a1():
     reliability = pd.DataFrame([{"dataset_id": "BIN_TEXT_FAKE_JOB_POSTING", "provider": "kev", "bin": 9, "lower": .9, "upper": 1.0,
                                  "count": 3, "mean_confidence": .95, "accuracy": .8}])
     figures = list(plots.direct_score_figures(scores, reliability))
-    assert [n for _, n, _ in figures] == ["standalone_quality_map", "calibration_map", "standalone_reliability"]
+    assert [n for _, n, _ in figures] == ["standalone_quality_map", "standalone_reliability"]
     from decisionlift.evaluations.A.group_a import overconfidence_by_dataset
 
     two_bins = pd.concat([reliability, reliability.assign(bin=5, lower=.5, upper=.6, count=1, mean_confidence=.55,
@@ -315,7 +305,7 @@ def test_standalone_analysis_moved_from_b1_to_a1():
     gap = overconfidence_by_dataset(two_bins).value.item()
     assert gap == pytest.approx((3 * (.95 - .8) + 1 * (.55 - 1.0)) / 4)  # Count-weighted confidence - accuracy.
     for fig, _, caption in figures:
-        assert z.REFERENCE_LABEL in fig._suptitle.get_text() and "Reference only" not in caption
+        assert fig._suptitle is None and "Reference only" not in caption
         plt.close(fig)
 
 
@@ -668,6 +658,43 @@ def test_robustness_export_collect_reads_completed_stores_only(tmp_path, monkeyp
     with pytest.raises(ValueError, match="frozen variants"):
         robustness_export.collect(tmp_path, cfg, roster=["kev"],
                                   load_targets=lambda *_: ("binary_classification", np.arange(6) % 2))
+
+
+def test_transferred_robustness_reviews_preserve_original_identity(tmp_path, monkeypatch):
+    from decisionlift.core.utils.serialization import digest, file_sha256, write_json
+    from decisionlift.evaluations.A import replay_evidence
+
+    pin = dict(provider="example", model="model", version="v1")
+    key = digest(pin)
+    review = tmp_path / "accepted.json"
+    write_json(review, {"accepted": True})
+    seal = file_sha256(review)
+    design = dict(dataset="D", provider="example", pilot=False, settings=key, extraction_settings=key,
+                  a0_review_sha256=seal, parity_tolerance=.001)
+    bridge = dict(extraction_settings=key, passed=True, checked=1, max_abs_difference=0)
+    original = tmp_path / "D/example/run.json"
+    write_json(original, dict(design=design, completed=True, decision_settings=pin, sample=[0],
+                              a0_review="/original/accepted.json", extraction_comparison=bridge))
+    before = file_sha256(original)
+    monkeypatch.setattr(robustness_export, "_release_selectors",
+                        lambda roster: {"example": dict(pin, settings_sha256=key)})
+    monkeypatch.setattr(replay_evidence, "qualifying_inputs", lambda provider: {})
+    calls = []
+    monkeypatch.setattr(replay_evidence, "approved_pilots", lambda *args: calls.append(args))
+
+    def select(files):
+        return list(robustness_export._selected_runs(
+            tmp_path, roster=["example"], release_evidence=None, transferred_reviews=files
+        ))
+
+    with pytest.raises(ValueError, match="Missing transferred"):
+        select({})
+    assert select({seal: review})[0][-1] == "reviewed_replay_parity"
+    assert calls == [(review, "example", design, {}, key)]
+    write_json(review, {"accepted": False})
+    with pytest.raises(ValueError, match="differs"):
+        select({seal: review})
+    assert len(calls) == 1 and file_sha256(original) == before
 
 
 def test_robustness_release_selection_preserves_older_and_unidentified_campaigns(tmp_path, monkeypatch):

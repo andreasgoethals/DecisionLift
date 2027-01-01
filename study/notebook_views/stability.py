@@ -5,22 +5,14 @@ from __future__ import annotations
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.lines import Line2D
 from matplotlib.ticker import PercentFormatter
 
 from decisionlift.reporting import layout, style
 from study.notebook_views.decision_diagnostics import (
     _models,
-    dataset_rows,
-    distribution,
-    distribution_key,
     model_ticks,
     row_guides,
 )
-
-FACTORS = (("wording", "Wording"), ("field_order", "Field order"), ("option_order", "Option order"))
-MODE_MARKERS = {"per_column": "o", "joint": "s"}
-MODE_NAMES = {"per_column": "Per-column requests", "joint": "Joint requests"}
 
 
 def _model_axis(ax, names):
@@ -74,57 +66,6 @@ def meaning_profile(tables, roster):
     return profile.sort_values("wording", ascending=False, kind="stable").reset_index()
 
 
-def meaning_figure(profile):
-    """Wording sensitivity, the fraction eligible for testing and conditional meaning following."""
-    if profile.empty:
-        return
-    names = profile.component.tolist()
-    n_word = int(profile.wording_total.iloc[0])
-    n_swap = int(profile.following_total.iloc[0])
-    fig, axes = plt.subplots(1, 3, sharey=True, figsize=(style.PAPER_SPAN, max(1.7, .85 + .169 * len(names))))
-    panels = [("wording", "a   Same meaning", "Rewording · excess TV × 100"),
-              ("informative", "b   Testable reversals", "Informative requests (%)"),
-              ("following", "c   Follows new meaning", "Conditional score (%)")]
-    for ax, (metric, title, xlabel), color in zip(axes, panels, style.A2_DIAGNOSTIC_COLORS, strict=True):
-        ax.set_title(title, fontsize=8.5, loc="left", fontweight="semibold")
-        for i, row in profile.reset_index(drop=True).iterrows():
-            if i % 2 == 0:
-                ax.axhspan(i - .5, i + .5, color=style.ROW_BAND, linewidth=0, zorder=-2)
-            value, lo, hi = (100 * row[metric + tail] for tail in ("", "_lo", "_hi"))
-            complete = row[metric + "_n"] == row[metric + "_total"]
-            if complete:
-                ax.hlines(i, lo, hi, color=color, lw=1.1)
-            if np.isfinite(value):
-                ax.scatter(value, i, s=17, facecolor=color if complete else "white",
-                           edgecolor=color, lw=.95, zorder=3)
-            if metric == "following" and not complete:
-                ax.text(1.02, i, f"{int(row.following_n)}/{n_swap}", fontsize=7, va="center",
-                        color=style.TEXT_COLOR, transform=ax.get_yaxis_transform())
-        if metric == "wording":
-            ax.set_xlim(min(0, 104 * profile.wording_lo.min()), max(.1, 104 * profile.wording_hi.max()))
-        else:
-            ax.set_xlim(-4, 104)
-            ax.set_xticks([0, 25, 50, 75, 100])
-        ax.set_xlabel(xlabel, fontsize=7.5)
-        ax.tick_params(axis="both", labelsize=7, length=0)
-        layout.light_grid(ax)
-    _model_axis(axes[0], names)
-    caption = (
-        f"Rewording changes are measured against unchanged replay for joint requests on {n_word} datasets. "
-        f"The reversal test uses both request types on {n_swap} binary and regression datasets. "
-        "It counts a request when reversing the original probabilities moves them by at least 0.10 in "
-        "total variation. A response closer to the reversed distribution earns one point and a tie earns "
-        "half. Points average datasets equally. Lines show 95% intervals from 2,000 dataset resamples. "
-        "Open points average only the indicated datasets with informative requests."
-    )
-    return fig, "wording_and_meaning", caption
-
-
-def _datasets_per_factor(summary):
-    return {f: int(summary.loc[summary.factor.eq(f), "datasets"].max()) if summary.factor.eq(f).any() else 0
-            for f, _ in FACTORS}
-
-
 def _replay_sentence(replay_max):
     if replay_max is None or not np.isfinite(replay_max):
         return ""
@@ -141,190 +82,65 @@ def stability_order(summary, factor="wording", mode="joint"):
     return [*rows.provider, *rest]
 
 
-def excess_change_figure(summary, *, order=None, replay_max=None):
-    """Compare equivalent changes within mode, including any effects below the replay baseline."""
-    if summary.empty:
+PANELS = {"wording": "New wording", "field_order": "New field order", "option_order": "New option order"}
+
+
+def presentation_and_meaning(summary, profile, *, order=None, replay_max=None):
+    """The three edits that keep the meaning beside the one that reverses it, for joint requests."""
+    if summary.empty or profile.empty:
         return
-    names = [p for p in (list(order) if order else stability_order(summary)) if p in set(summary.provider)]
-    counts = _datasets_per_factor(summary)
-    factors = [(f, label) for f, label in FACTORS if counts[f]]
-    fig, grid = plt.subplots(1, len(factors), sharey=True, squeeze=False, figsize=style.SYNTH_MAP_SIZE)
-    axes = grid[0]
-    fig.suptitle("How much probability moves when the meaning stays the same?", x=.01, ha="left")
-    for ax, (factor, label) in zip(axes, factors, strict=True):
-        frame = summary[summary.factor.eq(factor)]
-        modes = [m for m in ("per_column", "joint") if frame["mode"].eq(m).any()]
-        row_guides(ax, len(names))
-        for mode in modes:
-            rows = frame[frame["mode"].eq(mode)].set_index("provider").reindex(names)
-            offset = {"per_column": -0.17, "joint": 0.17}[mode] if len(modes) > 1 else 0
-            y = np.arange(len(names)) + offset
-            color = style.MODE_COLORS[mode]
-            ax.hlines(y, rows.ci_low, rows.ci_high, color=color, lw=1.0, alpha=0.8, zorder=2)
-            ax.scatter(rows["mean"], y, s=14, marker=MODE_MARKERS[mode], color=color, linewidths=0, zorder=3)
-        _effect_scale(ax, frame, asymmetric=True)
-        ax.axvline(0, color=style.MEDIAN_COLOR, lw=0.8)
-        ax.set_title(f"{label}\n{counts[factor]} datasets", fontsize=8.5)
-    _model_axis(axes[0], names)
-    for ax in axes:
-        ax.set_xlabel("TV above repeats", fontsize=8)
-    fig.legend(handles=[Line2D([], [], ls="-", marker=MODE_MARKERS[m], ms=4, lw=1.0, color=style.MODE_COLORS[m],
-                               label=MODE_NAMES[m]) for m in ("per_column", "joint")]
-               + [Line2D([], [], color=style.MEDIAN_COLOR, lw=0.8, label="Mean and 95% interval")],
-               loc="outside lower center", ncol=3, frameon=False, fontsize=8)
-    yield fig, "excess_change", (
-        "Each point gives the average total variation distance after a presentation change, less the mean "
-        "distance from the same original to its two unchanged repeats. The tests use three alternative wordings, "
-        "reversed field order where at least two fields contain text, and reversed options on multiclass tasks "
-        "with probabilities realigned to the original classes. Datasets count equally. Lines show 95% intervals "
-        "from 2,000 dataset resamples. The horizontal scales differ by factor." + _replay_sentence(replay_max)
-    )
-
-
-def _effect_scale(ax, rows, *, asymmetric):
-    """Show the whole interval, even if repeat noise exceeds the intervention effect."""
-    data = rows[["mean", "ci_low", "ci_high"]].to_numpy(float).ravel()
-    data = data[np.isfinite(data)]
-    if not len(data):
-        return
-    low, high = min(0, data.min()), max(0, data.max())
-    pad = max(high - low, .01) * .075
-    if asymmetric:
-        ax.set_xlim(low - pad, high + pad)
-    else:
-        bound = max(abs(low), high) + pad
-        ax.set_xlim(-bound, bound)
-    ax.locator_params(axis="x", nbins=4)
-    ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=1 if high - low <= .04 else 0))
-    ax.tick_params(axis="x", labelsize=7.5)
-
-
-def sensitivity_by_dataset(flips, *, mode="joint", replay_max=None):
-    """Show the range of top-answer changes without 16 overlapping dots per cell."""
-    from study.notebook_views.study import _ordered_datasets
-
-    if flips.empty:
-        return
-    factors = [(f, label) for f, label in FACTORS if flips.factor.eq(f).any()]
-    datasets, tasks, catalog = _ordered_datasets(flips.dataset.unique())
-    fig, grid = plt.subplots(1, len(factors), sharey=True, sharex=True, squeeze=False, figsize=style.SYNTH_DATASET_SIZE)
-    axes = grid[0]
-    fig.suptitle("How often does the top answer change?", x=.01, ha="left")
-    top = float(np.nanmax(flips.flip_rate)) if flips.flip_rate.notna().any() else 0.1
-    for ax, (factor, label) in zip(axes, factors, strict=True):
-        frame = flips[flips.factor.eq(factor)]
-        row_guides(ax, len(datasets))
-        for i, dataset in enumerate(datasets):
-            rows = frame[frame.dataset.eq(dataset)].dropna(subset=["flip_rate"])
-            if rows.empty:
-                ax.text(.5, i, "—", va="center", ha="center", fontsize=8,
-                        transform=ax.get_yaxis_transform(), color=style.REMOVED_COLOR)
-            else:
-                distribution(ax, i, rows.flip_rate)
-        n = frame.dropna(subset=["flip_rate"]).dataset.nunique()
-        ax.set_title(f"{label}  ·  {n} datasets", fontsize=8.5)
-        ax.set_xlim(-.03 * max(top, .01), max(.01, top * 1.05))
-        ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
-        ax.tick_params(axis="x", labelsize=7.5)
-        layout.task_rules(ax, tasks)
-    dataset_rows(axes[0], [catalog[d] for d in datasets], tasks)
-    for ax in axes:
-        ax.set_xlabel("Top answer changed", fontsize=8)
-    handles = distribution_key("models") + [Line2D([], [], color=style.REMOVED_COLOR, label="No estimate")]
-    fig.legend(handles=handles, loc="outside lower center", ncol=len(handles), fontsize=7.5)
-    yield fig, "sensitivity_by_dataset", (
-        f"Each row summarises {flips.provider.nunique()} models on {MODE_NAMES[mode].lower()}. A change means a different most likely class or "
-        "regression level on the same request. Wording averages three rephrasings. Field order requires "
-        "at least two nonempty fields. Option order applies only to multiclass tasks. A dash marks an "
-        "inapplicable or unavailable comparison."
-        + (" All unchanged repeats gave the same probabilities." if replay_max == 0 else "")
-    )
-
-
-def _margin(ax, rows, names):
-    """Keep the corrected p-values next to the relevant estimates and the posterior in the report."""
-    rows = rows.set_index("provider").reindex(names)
-    for i, value in enumerate(rows.p_holm):
-        if np.isfinite(value):
-            ax.text(.5, i, f"{value:.3f}" if value >= .001 else "<.001", va="center", ha="center",
-                    fontsize=7.5, color=style.MEDIAN_COLOR, transform=ax.get_yaxis_transform())
-    ax.set_title("Holm p", loc="center", fontsize=7.5)
-    ax.set_axis_off()
-
-
-def averaging_skill_forest(summary, by_dataset, *, order=None, tests=None):
-    """Equal-dataset reduction in loss, with the original presentation as the baseline."""
-    if summary.empty:
-        return
-    names = [n for n in (list(order) if order else _models(summary.provider)) if n in set(summary.provider)]
-    counts = _datasets_per_factor(summary)
-    factors = [(f, label) for f, label in FACTORS if counts[f]]
-    ratios = ([1, .30] if tests is not None else [1]) * len(factors)
-    fig, grid = plt.subplots(1, len(ratios), sharey=True, squeeze=False, figsize=style.SYNTH_MAP_SIZE,
-                             gridspec_kw={"width_ratios": ratios})
-    axes = grid[0]
-    panels = axes[::2] if tests is not None else axes
+    joint = summary[summary["mode"].eq("joint")]
+    names = [p for p in (list(order) if order is not None else stability_order(summary)) if p in set(joint.provider)]
+    counts = {f: int(joint.loc[joint.factor.eq(f), "datasets"].max()) for f in PANELS if joint.factor.eq(f).any()}
+    meaning = profile.set_index("component").loc[names]
+    fig, axes = plt.subplots(1, len(counts) + 1, sharey=True, figsize=(style.PAPER_SPAN, 1.25 + .175 * len(names)))
     y = np.arange(len(names))
-    fig.suptitle("Does averaging answers reduce loss on the same requests?", x=.01, ha="left")
-    for k, (ax, (factor, label)) in enumerate(zip(panels, factors, strict=True)):
-        rows = summary[summary.factor.eq(factor)].set_index("provider").reindex(names)
+    limit = joint.ci_high.max() * 1.04
+    for ax, factor in zip(axes, counts):
+        rows = joint[joint.factor.eq(factor)].set_index("provider").loc[names]
         row_guides(ax, len(names))
-        ax.hlines(y, rows.ci_low, rows.ci_high, color=style.MEDIAN_COLOR, lw=1.15, zorder=3)
-        ax.scatter(rows["mean"], y, s=18, marker="D", color=style.A2_DIAGNOSTIC_COLORS[0], linewidths=0, zorder=4)
-        ax.axvline(0, color=style.WINDOW_COLOR, ls="--", lw=.9, zorder=2)
-        _effect_scale(ax, rows, asymmetric=False)
-        ax.set_title(f"{label}\n{counts[factor]} datasets", fontsize=8.5)
-        if tests is not None:
-            _margin(axes[2 * k + 1], tests[tests.factor.eq(factor)], names)
-    _model_axis(axes[0], names)
-    fig.supxlabel("Mean relative loss reduction and 95% interval   ·   Positive values favour averaging", fontsize=8)
-    margin = (" Holm p adjusts paired Wilcoxon tests across models within each factor." if tests is not None else "")
-    yield fig, "averaging_skill", (
-        "For each dataset we divide the loss from the averaged probabilities by the loss from the original "
-        "presentation and subtract the ratio from one. Classification uses log loss and regression uses the "
-        "ranked probability score. We average four wordings or both orderings on matched joint requests. "
-        "Diamonds give the mean across datasets. Lines show 95% intervals from 2,000 dataset resamples." + margin
-    )
-
-
-WORDING_SERIES = (("single_tv", "Single wordings", style.TOTAL_COLOR, "s"),
-                  ("averaged_tv", "Pairs of wordings", style.A2_DIAGNOSTIC_COLORS[0], "D"))
-MODES = (("per_column", "Separate text fields"), ("joint", "All text fields together"))
-
-
-def wording_averaging_figure(summary, *, order=None):
-    """Per model: single-wording distance and the distance between averages of two wordings."""
-    if summary.empty:
-        return
-    names = list(order) if order else list(
-        summary[summary["mode"].eq("joint")].sort_values("single_tv", ascending=False).provider)
-    names = [n for n in names if n in set(summary.provider)]
-    names += [n for n in _models(summary.provider) if n not in names]
-    fig, axes = plt.subplots(1, 2, sharey=True, sharex=True,
-                             figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.3 + 0.2 * len(names))))
-    fig.suptitle("Does averaging reduce sensitivity to wording?", x=.01, ha="left")
-    for ax, (mode, title) in zip(axes, MODES, strict=True):
-        frame = summary[summary["mode"].eq(mode)].set_index("provider").reindex(names)
-        row_guides(ax, len(names))
-        ax.hlines(np.arange(len(names)), frame.averaged_tv, frame.single_tv, color=style.MISSING_COLOR, lw=1.2)
-        for column, _, color, marker in WORDING_SERIES:
-            ax.scatter(frame[column], np.arange(len(names)), s=15, color=color, marker=marker, zorder=3,
-                       linewidths=0)
-        ax.set_title(title, fontsize=8.5)
-        layout.light_grid(ax)
+        ax.hlines(y, rows.ci_low, rows.ci_high, color=style.WINDOW_COLOR, lw=1.1, alpha=.75, zorder=2)
+        ax.scatter(rows["mean"], y, s=18, color=style.WINDOW_COLOR, edgecolors="white", linewidths=.4, zorder=3)
+        ax.set_xlim(min(0, joint.ci_low.min() * 1.04), limit)
         ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
-        ax.set_xlabel("Mean total variation between answers", fontsize=8)
-    values = summary[["single_tv", "averaged_tv"]].to_numpy(float)
-    axes[0].set_xlim(0, max(.01, float(np.nanmax(values)) * 1.08) if np.isfinite(values).any() else 1)
+        ax.locator_params(axis="x", nbins=4)
+        ax.set_title(f"{PANELS[factor]}\n{counts[factor]} datasets", fontsize=8)
+        ax.set_xlabel("Probability moved", fontsize=7.5)
+    ax = axes[-1]
+    row_guides(ax, len(names))
+    total = int(meaning.following_total.iloc[0])
+    complete = meaning.following_n.eq(meaning.following_total).to_numpy()
+    ax.axvline(.5, color=style.MEDIAN_COLOR, lw=.8, ls=":", zorder=1)
+    ax.hlines(y[complete], meaning.following_lo[complete], meaning.following_hi[complete], color=style.ANSWER_COLOR,
+              lw=1.1, alpha=.75, zorder=2)
+    ax.scatter(meaning.following, y, s=18, zorder=3, linewidths=.9, edgecolors=style.ANSWER_COLOR,
+               facecolors=np.where(complete, style.ANSWER_COLOR, "white"))
+    for i, share in enumerate(meaning.informative):
+        ax.text(1.06, i, f"{share:.0%}", transform=ax.get_yaxis_transform(), fontsize=7, va="center",
+                color=style.TOTAL_COLOR)
+    ax.text(1.06, 1.01, "Tested", transform=ax.transAxes, fontsize=7, va="bottom", color=style.TOTAL_COLOR)
+    ax.set_xlim(0, 1.03)
+    ax.set_xticks([0, .5, 1])
+    ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.set_title(f"Reversed options\n{total} datasets", fontsize=8)
+    ax.set_xlabel("Answers that follow", fontsize=7.5)
+    for ax in axes:
+        ax.tick_params(axis="both", labelsize=7, length=0)
+        layout.light_grid(ax)
+    for ax, text in ((axes[0], "Same meaning"), (axes[-1], "Opposite meaning")):
+        ax.annotate(text, (0, 1), xycoords="axes fraction", xytext=(0, 25), textcoords="offset points",
+                    fontsize=8, color=style.TOTAL_COLOR, va="bottom")
     _model_axis(axes[0], names)
-    axes[1].tick_params(axis="y", length=0)
-    fig.legend(handles=[Line2D([], [], ls="none", marker=m, ms=4, color=c, label=label)
-                        for _, label, c, m in WORDING_SERIES],
-               loc="outside lower center", ncol=2, frameon=False, fontsize=7.5)
-    replay = summary["replay_tv"].max() if "replay_tv" in summary else np.nan
-    yield fig, "wording_averaging", (
-        "Squares give the mean distance between individual answers from two pairs of wordings. The first pair "
-        "contains the original question and the first paraphrase. The second contains the other two paraphrases. "
-        "Diamonds give the distance between the two pair averages. Datasets have equal weight."
-        + (" All unchanged repeats gave the same probabilities." if replay == 0 else "")
-    )
+    yield fig, "presentation_and_meaning", (
+        "The first three panels give the total variation distance between the answers to an original joint "
+        "request and to a version with the same meaning, less the distance between unchanged repeats. They use "
+        "three other wordings, reversed field order where at least two fields contain text and reversed options "
+        "on multiclass tasks. In the last panel the option meanings are reversed on binary and regression tasks. "
+        "It gives the share of answers that move with the meaning, where a tie counts as half and the dotted "
+        "line marks no preference. A request is tested only if a reversal would move at least 0.10 of its "
+        "probability. The right-hand column gives the share tested over both request types. Datasets count "
+        "equally and lines show 95% intervals from resampling datasets. Open points lack a tested request on "
+        "at least one dataset." + _replay_sentence(replay_max))
+
+
+MODES = (("per_column", "Separate text fields"), ("joint", "All text fields together"))

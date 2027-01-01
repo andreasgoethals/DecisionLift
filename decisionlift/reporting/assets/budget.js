@@ -170,12 +170,12 @@ function budgetPanel(box,short=false){
   const dataset=short?"":loadLabel("budgetdata",curve.ids,"");
   const encoder=short?"e5_small_v2":loadLabel("budgetencoder",encoders,encoders.includes("e5_small_v2")?"e5_small_v2":encoders[0]);
   const stat=loadLabel("stat",["mean","median"]);
-  const title=heading(box,"B5   /   Labelled training rows","Do decision features help more when labels are scarce?",
+  const title=heading(box,"Labelled training rows","Do decision features help more when labels are scarce?",
     "Start with the same structured inputs at each training size. Add one of three text representations and measure the change on fixed test rows. The supervised probe learns from the available labels using frozen E5-small embeddings.");
   if(D.budget_version===1)html("p",withdrawn?
-    "B5 starts at 128 labels. We withdrew the original linear regression fits because of numerical instability. The common panel uses CatBoost, Causilo and TabPFN. Select Linear/logistic to inspect classification alone.":
-    "Original B5 · Starts at 128 labels. Check individual predictors before interpreting the mean.",box,"fine");
-  if(D.budget_version===2)html("p","Revised B5 · Ten draws at 32 and 64 labels per split. All linear regression comparisons use the same regularisation.",box,"fine");
+    "The curve starts at 128 labels. We withdrew the original linear regression fits because of numerical instability. The common panel uses CatBoost, Causilo and TabPFN. Select Linear/logistic to inspect classification alone.":
+    "Original series · Starts at 128 labels. Check individual predictors before interpreting the mean.",box,"fine");
+  if(D.budget_version===2)html("p","Revised series · Ten draws at 32 and 64 labels per split. All linear regression comparisons use the same regularisation.",box,"fine");
   if(D.budget_version===3)html("p","Ten draws per split at 32 and 64 labels. In this experiment, ridge regression bounds each input by its range in the training sample.",box,"fine");
   const filter=node(box,"controls budget-filter");
   if(!short){
@@ -214,6 +214,6 @@ function budgetPanel(box,short=false){
   html("p","The horizontal axis doubles the number of labelled rows per training fold. We pair each draw before averaging the changes. Select a training size to compare both panels at that size."+
     (model?"":referenceRoster.length?" On each draw we take the median gain across "+count(roster.length,"decision model")+" before averaging draws.":
       " The decision curve takes a median across models after averaging draws.")+
-    " Each panel keeps the same datasets at every size. Paired differences subtract the alternative within each dataset and predictor first. The study also shows curves with random-effects pooling.",box,"fine");
+    " Each panel keeps the same datasets at every size. Paired differences subtract the alternative within each dataset and predictor first.",box,"fine");
   if(short)button(box,"Select a model, predictor or training range →",()=>goTo("gains",{mode:"budget",stat,training:state.training}),"link");
 }

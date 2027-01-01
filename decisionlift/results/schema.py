@@ -315,7 +315,6 @@ def validate(data: dict) -> None:
         _expect(configuration["status"] in STATUSES, f"Unknown status {configuration['status']!r}")
         for metric, value in configuration["metrics"].items():
             _expect(isinstance(value, NUMBER) and not isinstance(value, bool), f"Metric {metric} is not a number")
-            _expect(value is None or math.isfinite(value), f"Metric {metric} must be finite or null")
             problem = range_problem(metric, value)
             _expect(problem is None, problem or "")
         key = (configuration["arm"], configuration["predictor"], configuration["feature_set"])

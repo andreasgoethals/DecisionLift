@@ -187,14 +187,7 @@ def confirmatory_tests(datasets, plan):
                 "holm_family_size": len(plan["contrasts"]),
             }
         )
-    order = np.argsort([r["p_raw"] for r in results], kind="stable")
-    adjusted = 0.0
-    for rank, index in enumerate(order):
-        adjusted = min(1.0, max(adjusted, results[index]["p_raw"] * (len(results) - rank)))
-        results[index]["p_holm"] = adjusted
-        results[index]["holm_rank"] = rank + 1
-        results[index]["holm_step_threshold_at_0_05"] = 0.05 / (len(results) - rank)
-    return pd.DataFrame(results)
+    return _adjust_family(results, len(plan["contrasts"]))
 
 
 # ---------------------------------------------------------------------------
@@ -504,13 +497,21 @@ def pooled_confirmatory_tests(pooled, plan, *, datasets=None):
         for record in found.drop(columns=["p_holm", "holm_rank", "holm_step_threshold_at_0_05",
                                           "holm_family_size"]).to_dict("records"):
             results.append(record | {"contrast_type": "per_task"})
-    adjusted = holm([r["p_raw"] for r in results])
-    order = np.argsort([r["p_raw"] for r in results], kind="stable")
+    return _adjust_family(results, len(plan["contrasts"]))
+
+
+def _adjust_family(results, family_size):
+    """Apply one step-down correction to the complete family, retaining planned order."""
+    if len(results) != family_size:
+        raise ValueError("Holm requires the complete family of planned contrasts")
+    p_values = [r["p_raw"] for r in results]
+    adjusted = holm(p_values)
+    order = np.argsort(p_values, kind="stable")
     for rank, index in enumerate(order):
         results[index] |= {
             "p_holm": float(adjusted[index]),
             "holm_rank": rank + 1,
             "holm_step_threshold_at_0_05": 0.05 / (len(results) - rank),
-            "holm_family_size": len(plan["contrasts"]),
+            "holm_family_size": family_size,
         }
     return pd.DataFrame(results)

@@ -6,14 +6,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import Normalize, TwoSlopeNorm
 from matplotlib.lines import Line2D
-from matplotlib.patches import Patch
 
 from decisionlift.evaluations.A.zero_shot import (
     CLASSIFICATION_METRICS,
-    REFERENCE_LABEL,
     REGRESSION_METRIC,
 )
 from decisionlift.reporting import layout, style
+from study import sentiment_audit
 from study.notebook_views.decision_diagnostics import (
     _models,
     annotated_map,
@@ -24,7 +23,12 @@ from study.notebook_views.decision_diagnostics import (
 )
 from study.notebook_views.study import _ordered_datasets
 
-DOT_COLOR = style.A2_DIAGNOSTIC_COLORS[0]
+
+def _source_note(frame):
+    if frame.dataset_id.eq(sentiment_audit.DATASET).any():
+        return (" Product Sentiment uses the published labels. Two class names appear reversed "
+                "relative to earlier annotations.")
+    return ""
 
 
 def _map_with_median(ax, frame, datasets, tasks, labels, names, *, cmap, norm, fmt):
@@ -37,7 +41,7 @@ def _map_with_median(ax, frame, datasets, tasks, labels, names, *, cmap, norm, f
     image = annotated_map(ax, np.hstack([matrix, gap, median]), cmap=cmap, norm=norm, fmt=fmt)
     dataset_columns(ax, [*labels, "", "Median"], [*tasks, "regression", "regression"], rules=False)
     ax.get_xticklabels()[-1].set_color(style.TEXT_COLOR)
-    ax.get_xticklabels()[-1].set_fontweight("semibold")
+    ax.get_xticklabels()[-1].set_fontweight("bold")
     for k in range(1, len(tasks)):
         if tasks[k] != tasks[k - 1]:
             ax.axvline(k - 0.5, color="white", lw=2.0)
@@ -75,51 +79,24 @@ def standalone_quality_map(scores, order=None):
         bar.outline.set_visible(False)
     model_ticks(axes[0], names)
     axes[0].set_ylim(len(names) - 0.5, -0.5)
-    fig.suptitle(REFERENCE_LABEL, x=.01, ha="left", fontsize=8, color=style.TOTAL_COLOR)
     yield fig, "standalone_quality_map", (
-        "Each model reads the combined text fields. We score its answers against known outcomes on rows with "
+        "Each model answers one joint request over all text fields. We score its answers directly against known outcomes on rows with "
         "text. Classification uses binary or macro one-vs-rest ROC AUC. Values below chance (0.50) share "
         "the lightest shade. Regression uses the Spearman correlation between expected evidence level and "
-        "outcome. Each panel gives a separate median over datasets."
-    )
-
-
-def calibration_map(overconfidence, scores=None, order=None):
-    """Mean top-label confidence minus accuracy per model and classification dataset."""
-    if overconfidence.empty:
-        return
-    names = [p for p in (order or _models(overconfidence.provider)) if p in set(overconfidence.provider)]
-    datasets, tasks, catalog = _ordered_datasets(overconfidence.dataset_id.unique())
-    fig, ax = plt.subplots(figsize=(style.WIDTH_FULL, style.MAX_HEIGHT))
-    bound = max(25, np.ceil(np.nanmax(np.abs(overconfidence.value)) * 4) * 25)
-    gaps = overconfidence.assign(value=100 * overconfidence.value)
-    image = _map_with_median(ax, gaps, datasets, tasks, [catalog[d] for d in datasets], names,
-                             cmap=style.A_CALIBRATION_CMAP, norm=TwoSlopeNorm(0, -bound, bound),
-                             fmt=lambda v: f"{v:+.0f}" if abs(v) > .5 else "0")
-    model_ticks(ax, names)
-    ax.set_ylim(len(names) - 0.5, -0.5)
-    bar = fig.colorbar(image, ax=ax, shrink=0.65, pad=0.02)
-    bar.set_label("Gap in percentage points")
-    bar.ax.tick_params(labelsize=8)
-    fig.suptitle(REFERENCE_LABEL, x=.01, ha="left", fontsize=8, color=style.TOTAL_COLOR)
-    ax.set_title("Does confidence exceed accuracy?   ·   Joint classification answers")
-    yield fig, "calibration_map", (
-        "Each cell gives mean confidence in the top class minus accuracy on the same rows in percentage points. "
-        "Positive values (red) indicate overconfidence and negative values (blue) indicate underconfidence. "
-        "An exact tie shares credit. The final column is the median dataset gap per model. "
-        "Opposing errors can cancel, so the next plot also checks individual confidence bins."
+        "outcome. Each panel gives a separate median over datasets." + _source_note(scored)
     )
 
 
 #: A reliability bin enters the median curve only when this many models populate it.
 RELIABILITY_MIN_MODELS = 3
+RELIABILITY_MIN_ROWS = 20
 HIGHLIGHT_LIMIT = 3
 
 
 def reliability_figure(reliability, highlight=()):
-    """Top-label reliability per classification dataset: median over models, interquartile band.
+    """Top-label reliability per classification dataset: one line per model and their median.
 
-    Optional highlighted models use distinct colours in order of selection.
+    A model's bin needs `RELIABILITY_MIN_ROWS` rows. Highlighted models use distinct colours.
     """
     if reliability.empty:
         return
@@ -133,17 +110,19 @@ def reliability_figure(reliability, highlight=()):
                              sharex=True, sharey=True, squeeze=False)
     models = reliability.provider.nunique()
     for ax, dataset in zip(axes.flat, datasets):
-        frame = reliability[reliability.dataset_id.eq(dataset) & reliability["count"].gt(0)].copy()
+        frame = reliability[reliability.dataset_id.eq(dataset)
+                            & reliability["count"].ge(RELIABILITY_MIN_ROWS)].copy()
         frame["centre"] = (frame.lower + frame.upper) / 2
         ax.plot([0, 1], [0, 1], color=style.WINDOW_COLOR, lw=0.8, ls=":")
         bins = frame.groupby("centre").accuracy.agg(
-            models="count", median="median", q1=lambda v: v.quantile(0.25), q3=lambda v: v.quantile(0.75))
+            models="count", median="median")
         bins = bins[bins.models >= RELIABILITY_MIN_MODELS].reset_index()
-        ax.fill_between(bins.centre, bins.q1, bins.q3, color=DOT_COLOR, alpha=0.3, linewidth=0)
-        ax.plot(bins.centre, bins["median"], color=style.MEDIAN_COLOR, lw=1.2, marker="o", ms=2)
+        for _, curve in frame.sort_values("bin").groupby("provider"):
+            ax.plot(curve.centre, curve.accuracy, color=style.DECISION_POOL_COLOR, lw=0.7, zorder=1)
+        ax.plot(bins.centre, bins["median"], color=style.MEDIAN_COLOR, lw=1.6, marker="o", ms=2.5, zorder=3)
         for idx, provider in enumerate(highlight):
             curve = frame[frame.provider.eq(provider)].sort_values("bin")
-            ax.plot(curve.centre, curve.accuracy, lw=0.9, marker="o", ms=1.8,
+            ax.plot(curve.centre, curve.accuracy, lw=1.2, marker="o", ms=1.8, zorder=2,
                     color=style.METHOD_COLORS[idx])
         ax.set_title(names[dataset], loc="left", fontsize=8.5)
         ax.set_xlim(0, 1)
@@ -154,30 +133,27 @@ def reliability_figure(reliability, highlight=()):
         ax.set_visible(False)
     for ax in axes[-1]:
         if ax.get_visible():
-            ax.set_xlabel("Confidence (bin centre)", fontsize=7.5)
+            ax.set_xlabel("Probability of the top answer", fontsize=7.5)
     fig.supylabel("Share correct", fontsize=8)
-    fig.suptitle(REFERENCE_LABEL + "\nHow often is the top answer correct at each confidence level?",
-                 x=.01, ha="left", fontsize=9)
     handles = [Line2D([], [], color=style.MEDIAN_COLOR, lw=1.2, marker="o", ms=2, label="Median over models"),
-               Patch(color=DOT_COLOR, alpha=0.3, label="Interquartile range over models")]
+               Line2D([], [], color=style.DECISION_POOL_COLOR, lw=0.7, label="One decision model"),
+               Line2D([], [], color=style.WINDOW_COLOR, lw=0.8, ls=":", label="Perfect calibration")]
     handles += [Line2D([], [], color=style.METHOD_COLORS[idx], lw=0.9, label=short(p))
                 for idx, p in enumerate(highlight)]
-    fig.legend(handles=handles, loc="outside lower center", ncol=min(3, len(handles)), frameon=False, fontsize=7.5)
+    fig.legend(handles=handles, loc="outside lower center", ncol=min(5, len(handles)), frameon=False, fontsize=7.5)
     shown = (" Highlighted: " + ", ".join(short(p) for p in highlight)
              + " (own line at the same bin centres)." if highlight else "")
     yield fig, "standalone_reliability", (
-        f"Rows are grouped by confidence in ten bins for each of {models} models. Within a bin the line "
-        f"shows median accuracy over models and the band spans the middle 50%. At least {RELIABILITY_MIN_MODELS} "
-        "models must have observations in a bin. Points lie at bin centres. Below the diagonal the observed "
-        "accuracy falls short of that centre. The diagonal marks a one-to-one relationship." + shown
+        "Rows of each classification dataset are grouped into ten bins by the probability of the most likely "
+        f"answer to the joint request. Thin lines show the share correct for each of {models} decision models "
+        f"in bins with at least {RELIABILITY_MIN_ROWS} rows. The dark line gives the median where at least "
+        f"{RELIABILITY_MIN_MODELS} models have such a bin. Points lie at bin centres. Below the dotted "
+        "diagonal the answers are overconfident." + shown + _source_note(reliability)
     )
 
 
 def direct_score_figures(scores, reliability=None, highlight=(), order=None):
-    """Quality map, calibration map (from the reliability bins) and reliability diagrams."""
-    from decisionlift.evaluations.A.group_a import overconfidence_by_dataset
-
+    """How well the answers separate outcomes, and whether their probabilities match accuracy."""
     yield from standalone_quality_map(scores, order)
     if reliability is not None and not reliability.empty:
-        yield from calibration_map(overconfidence_by_dataset(reliability), scores, order)
         yield from reliability_figure(reliability, highlight)

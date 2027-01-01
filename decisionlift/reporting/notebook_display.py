@@ -51,15 +51,21 @@ def display_table(title: str, frame, *, preview_rows: int = 8) -> None:
         raise ValueError("preview_rows must be nonnegative")
     # Named indexes carry identity; convert them to ordinary columns instead of
     # silently removing them or displaying a meaningless DataFrame row number.
-    shown = frame.reset_index() if any(frame.index.names) else frame
+    shown = frame.reset_index() if any(name is not None for name in frame.index.names) else frame
     record(shown, title)
     if get_ipython() is None:
         return
-    preview = shown.head(preview_rows).to_html(index=False, escape=True)
-    complete = shown.to_html(index=False, max_rows=400, escape=True)
-    display(HTML(
-        f"<p><b>{html.escape(title)}</b> · {len(frame):,} rows</p>"
-        + (f'<div style="overflow-x:auto">{preview}</div>' if preview_rows else "")
-        + (f'<details><summary>Expand table (full values also in the final report)</summary>'
-           f'<div style="overflow-x:auto">{complete}</div></details>' if len(frame) > preview_rows else "")
-    ))
+    body = f"<p><b>{html.escape(title)}</b> · {len(frame):,} rows</p>"
+    if preview_rows:
+        preview = shown.head(preview_rows).to_html(index=False, escape=True)
+        body += f'<div style="overflow-x:auto">{preview}</div>'
+    # Do not embed hundreds of duplicate rows in HTML, or call a truncated
+    # table complete. Every observation remains in the notebook's last cell.
+    if len(frame) > preview_rows:
+        if len(frame) <= 80 and frame.size <= 400:
+            complete = shown.to_html(index=False, escape=True)
+            body += ('<details><summary>Expand table</summary>'
+                     f'<div style="overflow-x:auto">{complete}</div></details>')
+        else:
+            body += "<p>All rows are in the final report.</p>"
+    display(HTML(body))

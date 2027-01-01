@@ -263,6 +263,10 @@ def test_only_independently_reviewed_assets_are_distributed(reviewed, tmp_path, 
         pq.write_table(pa.table({"demo": [1]}), root / f"{name}.parquet")
     guide = hub_card.guide(suite, root, release, repo="owner/toy", space_link="", private_assets=False, selection=choice)
     assert "fixture terms" in guide and "fixture citation" in guide
+    snippet = guide.split("```python\n", 1)[1].split("```", 1)[0]
+    compile(snippet, "dataset-card", "exec")
+    assert "owner/toy" in snippet and hub_layout.PATHS["leaderboard.parquet"] in snippet
+    assert "revision=revision" in snippet
     assert "andreasgoethals" not in guide and "MulTaBench" not in guide and "Kickstarter" not in guide
     assert not hub_card.protocol_link(suite)
     for url in ("javascript:bad", "https://me:password@example.org/", "https://example.org/) extra"):

@@ -111,7 +111,7 @@ def completed_runs(root: Path, *, roster=None, release_evidence=None):
         yield file, body
 
 
-def _selected_runs(root, *, roster, release_evidence):
+def _selected_runs(root, *, roster, release_evidence, transferred_reviews=None):
     """Select one campaign for each exact release and retain the basis for selection."""
     expected = _release_selectors(roster)
     seen = set()
@@ -146,7 +146,14 @@ def _selected_runs(root, *, roster, release_evidence):
                         bridge["max_abs_difference"], design["parity_tolerance"], design)):
                 from decisionlift.core.utils.structure import recorded_output_path
 
-                approval = recorded_output_path(body["a0_review"])
+                # Imported receipts still point to the source machine. Resolve
+                # a supplied copy by digest without rewriting the signed run.
+                if transferred_reviews is None:
+                    approval = recorded_output_path(body["a0_review"])
+                else:
+                    approval = transferred_reviews.get(design["a0_review_sha256"])
+                    if approval is None:
+                        raise ValueError("Missing transferred A0 approval for this replay")
                 if file_sha256(approval) != design["a0_review_sha256"]:
                     raise ValueError("Scientific A2 review differs from the recorded approval")
                 replay_evidence.approved_pilots(approval, provider, design, replay_evidence.qualifying_inputs(provider),
@@ -469,8 +476,12 @@ def _mode_effects(trials, links, base):
 
 
 def collect(root: Path, cfg: dict, *, roster=None, load_targets=None, question_path=None,
-            within_run=None, selected_receipts=None) -> dict[str, pd.DataFrame]:
-    """All export tables from completed campaigns (labels only for the quality scores)."""
+            within_run=None, selected_receipts=None, transferred_reviews=None) -> dict[str, pd.DataFrame]:
+    """Collect completed trials, using labels only for quality scores.
+
+    For a transfer, supply a map of approved A0 digests to local receipt paths.
+    All referenced pilot reports must travel with their original approval.
+    """
     from decisionlift.evaluations.A.zero_shot import target_values
 
     load_targets = load_targets or _dataset_targets
@@ -481,7 +492,9 @@ def collect(root: Path, cfg: dict, *, roster=None, load_targets=None, question_p
     shared_designs = {}
     evidence = tables["release_evidence"]
     runs = ((f, f.with_suffix(".sqlite3"), body, pin, status)
-            for f, body, pin, status in _selected_runs(root, roster=roster, release_evidence=evidence))
+            for f, body, pin, status in _selected_runs(
+                root, roster=roster, release_evidence=evidence, transferred_reviews=transferred_reviews
+            ))
     if within_run:
         runs = chain(runs, _verified_paired_runs(**within_run, evidence=evidence))
     seen = set()

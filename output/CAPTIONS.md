@@ -11,334 +11,134 @@ or two columns (6.75 inches). Diagnostic panels use the study’s A4 layout.
 
 ## A/A0
 
-**01_replay_parity** — `replay_parity`
-
-For each of 16 models, we replay the original requests across 3 pilot datasets. Circles compare a fresh answer to the archived answer. For models with further checks, diamonds show the gap after restoring the original batch and crosses compare two identical singleton calls. The dashed line marks tolerance. Counts give exact matches to the archive when called alone and in the original batch. A dash means no additional check.
+_No figures produced._
 
 ## A/A1
 
-**01_model_profile_strip** — `model_profile_strip`
+**01_standalone_quality_map** — `standalone_quality_map`
 
-Each row summarises one model’s answers with all text fields together. ROC AUC measures class separation, using macro one-vs-rest AUC for multiclass tasks. Spearman ρ compares expected evidence levels with regression outcomes. The confidence gap compares mean top probability with classification accuracy in percentage points. Dashed lines mark chance ordering, zero correlation and zero gap, respectively. Each dataset contributes once. Bars show the middle half when at least four values are available.
+Each model answers one joint request over all text fields. We score its answers directly against known outcomes on rows with text. Classification uses binary or macro one-vs-rest ROC AUC. Values below chance (0.50) share the lightest shade. Regression uses the Spearman correlation between expected evidence level and outcome. Each panel gives a separate median over datasets. Product Sentiment uses the published labels. Two class names appear reversed relative to earlier annotations.
 
-**02_standalone_quality_map** — `standalone_quality_map`
+**02_standalone_reliability** — `standalone_reliability`
 
-Each model reads the combined text fields. We score its answers against known outcomes on rows with text. Classification uses binary or macro one-vs-rest ROC AUC. Values below chance (0.50) share the lightest shade. Regression uses the Spearman correlation between expected evidence level and outcome. Each panel gives a separate median over datasets.
-
-**03_calibration_map** — `calibration_map`
-
-Each cell gives mean confidence in the top class minus accuracy on the same rows in percentage points. Positive values (red) indicate overconfidence and negative values (blue) indicate underconfidence. An exact tie shares credit. The final column is the median dataset gap per model. Opposing errors can cancel, so the next plot also checks individual confidence bins.
-
-**04_standalone_reliability** — `standalone_reliability`
-
-Rows are grouped by confidence in ten bins for each of 16 models. Within a bin the line shows median accuracy over models and the band spans the middle 50%. At least 3 models must have observations in a bin. Points lie at bin centres. Below the diagonal the observed accuracy falls short of that centre. The diagonal marks a one-to-one relationship.
-
-**05_confidence_map** — `confidence_map`
-
-Each cell shows mean normalised entropy across distinct texts in a dataset. Darker cells indicate more concentrated answers. An answer can be concentrated and wrong. The right panel subtracts the mean entropy across separate field requests from the joint entropy on each dataset. A negative change means the joint answer is more concentrated.
-
-**06_answer_preference** — `answer_preference`
-
-The binary panel uses each dataset’s median probability for the positive class. For regression, an answer assigns probabilities to levels from −4 to +4. The middle panel uses the median expected level, the right panel the mean standard deviation within each distribution. Dashed lines mark equal binary probabilities and a neutral level. Each distinct joint request counts once within a dataset. The middle half is shown for four or more datasets.
-
-**07_pairwise_agreement_joint** — `pairwise_agreement_joint`
-
-Cells show the percentage of distinct joint requests where two models choose the same class (lower triangle) or the same most likely evidence level (upper triangle). Ties abstain. Each dataset counts equally. Average-linkage clustering places models with similar answers together using the mean of the two agreements. Agreement can reflect shared errors.
+Rows of each classification dataset are grouped into ten bins by the probability of the most likely answer to the joint request. Thin lines show the share correct for each of 16 decision models in bins with at least 20 rows. The dark line gives the median where at least 3 models have such a bin. Points lie at bin centres. Below the dotted diagonal the answers are overconfident. Product Sentiment uses the published labels. Two class names appear reversed relative to earlier annotations.
 
 ## A/A2
 
-**01_wording_and_meaning** — `wording_and_meaning`
+**01_presentation_and_meaning** — `presentation_and_meaning`
 
-Rewording changes are measured against unchanged replay for joint requests on 18 datasets. The reversal test uses both request types on 12 binary and regression datasets. It counts a request when reversing the original probabilities moves them by at least 0.10 in total variation. A response closer to the reversed distribution earns one point and a tie earns half. Points average datasets equally. Lines show 95% intervals from 2,000 dataset resamples. Open points average only the indicated datasets with informative requests.
-
-**02_excess_change** — `excess_change`
-
-Each point gives the average total variation distance after a presentation change, less the mean distance from the same original to its two unchanged repeats. The tests use three alternative wordings, reversed field order where at least two fields contain text, and reversed options on multiclass tasks with probabilities realigned to the original classes. Datasets count equally. Lines show 95% intervals from 2,000 dataset resamples. The horizontal scales differ by factor. Every unchanged replay reproduced the original probabilities exactly (replay distance 0 for every model and dataset), so the excess equals the raw change.
-
-**03_sensitivity_by_dataset** — `sensitivity_by_dataset`
-
-Each row summarises 16 models on joint requests. A change means a different most likely class or regression level on the same request. Wording averages three rephrasings. Field order requires at least two nonempty fields. Option order applies only to multiclass tasks. A dash marks an inapplicable or unavailable comparison. All unchanged repeats gave the same probabilities.
-
-**04_averaging_skill** — `averaging_skill`
-
-For each dataset we divide the loss from the averaged probabilities by the loss from the original presentation and subtract the ratio from one. Classification uses log loss and regression uses the ranked probability score. We average four wordings or both orderings on matched joint requests. Diamonds give the mean across datasets. Lines show 95% intervals from 2,000 dataset resamples. Holm p adjusts paired Wilcoxon tests across models within each factor.
-
-**05_wording_averaging** — `wording_averaging`
-
-Squares give the mean distance between individual answers from two pairs of wordings. The first pair contains the original question and the first paraphrase. The second contains the other two paraphrases. Diamonds give the distance between the two pair averages. Datasets have equal weight. All unchanged repeats gave the same probabilities.
+The first three panels give the total variation distance between the answers to an original joint request and to a version with the same meaning, less the distance between unchanged repeats. They use three other wordings, reversed field order where at least two fields contain text and reversed options on multiclass tasks. In the last panel the option meanings are reversed on binary and regression tasks. It gives the share of answers that move with the meaning, where a tie counts as half and the dotted line marks no preference. A request is tested only if a reversal would move at least 0.10 of its probability. The right-hand column gives the share tested over both request types. Datasets count equally and lines show 95% intervals from resampling datasets. Open points lack a tested request on at least one dataset. Every unchanged replay reproduced the original probabilities exactly (replay distance 0 for every model and dataset), so the excess equals the raw change.
 
 ## A/A3
 
-**01_global_and_local_geometry** — `global_and_local_geometry`
+**01_geometry_by_dataset** — `geometry_by_dataset`
 
-The left panel compares how decision probabilities and frozen embeddings rank distances between text pairs. The right panel measures the overlap of their nearest neighbours. Points average fields and encoders within datasets, then weight datasets equally. Lines show 95% intervals from 2,000 dataset resamples. Vertical ticks mark the permutation or chance reference. Purple lines mark pairs of frozen encoders compared to each other on the same texts.
-
-**02_geometry_by_dataset** — `geometry_by_dataset`
-
-Each model’s similarity to the encoders is averaged across text fields and then encoders. Dots and horizontal lines show the median and full range of these similarities across models. Diamonds give the mean similarity between pairs of frozen encoders. Vertical ticks show the mean permutation reference for distance ranks or chance overlap for neighbours.
+Agreement between two representations of the same texts, measured by the rank correlation of all pairwise distances (left) and the share of common nearest neighbours (right). Each model’s similarity to the encoders is averaged across text fields and then encoders. Dots and horizontal lines show the median and full range of these similarities across models. Diamonds give the mean similarity between pairs of frozen encoders. Vertical ticks show the mean permutation reference for distance ranks or chance overlap for neighbours.
 
 ## A/A_synthesis
 
 **01_model_fingerprint** — `model_fingerprint`
 
-Rows follow the mean within-dataset percentile for A1 discrimination. A1 columns report median classification AUC, regression rank correlation and classification calibration error. A2 shows mean total variation above unchanged repeats for joint requests. Reversal columns give the mean testable share and the conditional meaning score across eligible datasets. Counts replace partial scores and report coverage. A3 compares the ranking of text distances from individual fields with those from frozen encoders. Arrows mark the preferred direction. Shading compares positions within a column. Values retain their original units.
-
-**02_measure_correlations** — `measure_correlations`
-
-Each dot gives the Spearman correlation of a model property with mean within-dataset quality percentile. The analysis uses up to 16 models. Parentheses give smaller sample sizes. Lines span the middle 95% of bootstrap estimates over models. The two measures used to construct the quality percentile appear only in the accompanying correlation table.
-
-**03_decision_model_map** — `decision_model_map`
-
-Each point is a model. Mean quality percentile is compared with the median across datasets of the mean probability of the top answer and the frequency of matching the top answer of the other models’ average distribution. Labels identify unique extremes on the vertical axis. Each panel reports Spearman ρ and, where available, a descriptive 95% interval obtained by resampling models.
-
-**04_dataset_model_quality** — `dataset_model_quality`
-
-Each row shows model scores from the joint text. The dashed line marks chance class separation (AUC 0.5) on classification tasks and zero rank correlation on regression tasks. Rows are ordered within task by median score. Bars give the median change across models after rewording, measured in total variation above the change observed on unchanged repeats.
+Rows follow the mean within-dataset percentile for discrimination. The first block reports median classification AUC, regression rank correlation and classification calibration error. The second block shows mean total variation above unchanged repeats for joint requests. Reversal columns give the mean testable share and the conditional meaning score across eligible datasets. Counts replace partial scores and report coverage. The last column compares the ranking of text distances from individual fields with those from frozen encoders. Arrows mark the preferred direction. Shading compares positions within a column. Values retain their original units.
 
 ## B/B0
 
-**01_predictor_qualification** — `predictor_qualification`
-
-The first column shows whether each predictor passed its runtime checks. Green bars show the share of required one-fold runs with matching inputs and runtime. Earlier runs count only when the protocol and predictor still match. The line separates structured predictors from native-text systems. Formal approval also requires checking the stored predictions. These counts measure readiness for Group B.
+_No figures produced._
 
 ## B/B1
 
-**01_b1_gain_landscape** — `b1_gain_landscape`
+**01_b1_score_with_answers** — `b1_score_with_answers`
 
-Adding both decision views. Each row compares the same predictor with and without joint and per-field answers on five held-out folds. We take the median gain across all 16 decision models for each predictor. Dots and labels give the median of those gains. Lines span the predictors. Classification uses binary or macro one-vs-rest AUC. Regression uses R². Positive values favour the added features. Values within ±0.001 count as ties.
+Held-out score before and after adding the separate and joint answers to the structured columns and text availability flags. Dots average the four tabular predictors over five folds. Columns give the gain and the share of the distance to a perfect score of 1 that it closes, averaged over predictors. Arms with answers use the median score over the 16 decision models within each dataset and predictor. Classification uses binary or macro one-vs-rest ROC AUC and regression uses R². The classification axis starts at chance (0.5).
 
-**02_b1_model_ranks** — `b1_model_ranks`
-
-Consistency across datasets. Each column ranks the 16 models by gain from the both-view features. Ranks are calculated within each predictor on complete rosters, with ties sharing a rank, then averaged across predictors. The right panel averages the ranks across datasets. Lines show 95% bootstrap intervals from resampling whole datasets. Ranks describe ordering and give equal weight to small and large margins.
-
-**03_b1_models_by_predictor** — `b1_models_by_predictor`
-
-Gains by predictor. Each cell is the mean gain from the both-view features over the same predictor without text. Datasets have equal weight within each task family. Teal marks gains and brown marks losses. Each panel scales colour to its largest positive gain and saturates at the corresponding loss. Values retain the original scale. A cross marks an incomplete dataset panel.
-
-**04_b1_view_contrasts** — `b1_view_contrasts`
+**02_b1_view_contrasts** — `b1_view_contrasts`
 
 Decision views. On 16 datasets with several text fields, the left panel replaces separate answers with one joint answer. The right panel retains both. Each model contributes its median paired score difference over the predictors. Dots show medians across decision models and lines span the middle 50%. Green indicates gains above 0.001, brown losses below −0.001 and grey ties. Axis ranges differ by panel. Single-field datasets have identical inputs across views.
 
 ## B/B2
 
-**01_b2_added_to_e5** — `b2_added_to_e5`
+**01_b2_replace_or_add** — `b2_replace_or_add`
 
-Change in held-out score from adding answers. Each predictor retains its structured inputs and frozen E5-small, compressed to 32 components per field. Each cell subtracts the score without answers from the median score over the decision models using both separate and joint answers. Bars average across all predictors on the same dataset. Classification uses ROC AUC or macro one-vs-rest AUC. Regression uses R². Colour reflects the unrounded difference.
-
-**02_b2_decision_vs_e5_small** — `b2_decision_vs_e5_small`
-
-Decision features compared with frozen E5-small. Each row subtracts the reference gain from the gain with both decision views. Each gain is the median across the same tabular predictors on matched five-fold evaluations. Decision features use the median across the complete decision-model cohort within each predictor. Classification uses binary or macro one-vs-rest AUC. Regression uses R². Bar lengths are comparable within a panel.
-
-**03_b2_compactness** — `b2_compactness`
-
-Size and benefit. Each pair of panels compares the added columns and the change in held-out score. Dots mark dataset medians and lines span the middle 50% of datasets. Each dataset contributes its median over predictors. Green marks inputs that include decision features, with decision models summarised by their median. Width counts added features, independently of extraction time.
-
-**04_b2_complementarity** — `b2_complementarity`
-
-Decision and frozen-embedding row benefits. Each point compares the reductions in loss from two ways to use text on the same held-out rows of one predictor. The left panel shows Spearman correlations and 95% dataset bootstrap intervals. The right shows overlap among the most improved 10% of rows, measured by the Jaccard index minus its expectation for independent sets. We average over decision models and text recipes within each dataset, then equally over 18 datasets. Marker shapes identify predictors. Overlap alone cannot tell us whether combining the inputs improves scores.
+Left, score with answers minus score with a frozen embedding. Filled dots use E5-small and hollow markers use the two larger encoders. Right, score with E5-small and answers minus score with E5-small. Dots average the four tabular predictors and lines span them (E5-small only). Green marks a higher mean with answers and blue a lower one. Embeddings keep 32 principal components per text field. Arms with answers use the median score over the 16 decision models within each dataset and predictor. Classification uses binary or macro one-vs-rest ROC AUC and regression uses R². Panels in a row share the horizontal scale.
 
 ## B/B3
 
-**01_b3_added_to_e5** — `b3_added_to_e5`
+**01_b3_replace_or_add** — `b3_replace_or_add`
 
-Change in held-out score from adding answers. Each predictor retains its structured inputs and fine-tuned E5-small, compressed to 32 components per field. Each cell subtracts the score without answers from the median score over the decision models using both separate and joint answers. Bars average across all predictors on the same dataset. Classification uses ROC AUC or macro one-vs-rest AUC. Regression uses R². Colour reflects the unrounded difference.
-
-**02_b3_decision_vs_label_trained** — `b3_decision_vs_label_trained`
-
-Decision features versus label-trained representations. Each row subtracts the reference gain from the gain with both decision views. Each gain is the median across the same tabular predictors on matched five-fold evaluations. Decision features use the median across the complete decision-model cohort within each predictor. Classification uses binary or macro one-vs-rest AUC. Regression uses R². Bar lengths are comparable within a panel.
-
-**03_b3_arm_gains** — `b3_arm_gains`
-
-TAR and the label-trained classifier. Each predictor contributes the equal-dataset mean improvement over its structured baseline. Dots give the median across predictors and lines show the range. Green marks inputs that contain decision features, summarised within each dataset and predictor by the median over decision models. Classification uses binary or macro one-vs-rest AUC. Regression uses R². Gap closed divides each gain by one minus its baseline score on eligible datasets.
-
-**04_b3_complementarity** — `b3_complementarity`
-
-Decision and label-trained row benefits. Each point compares the reductions in loss from two ways to use text on the same held-out rows of one predictor. The left panel shows Spearman correlations and 95% dataset bootstrap intervals. The right shows overlap among the most improved 10% of rows, measured by the Jaccard index minus its expectation for independent sets. We average over decision models and text recipes within each dataset, then equally over 18 datasets. Marker shapes identify predictors. Overlap alone cannot tell us whether combining the inputs improves scores.
+Paired differences in held-out score. The probe is a cross-fitted classifier on frozen E5-small that returns as many columns per field as the answers. Fine-tuned E5-small learns from the training labels and keeps 32 principal components per field. Dots average the four tabular predictors and lines span them. Green marks a higher mean with answers. Orange and purple mark a lower mean than the probe or fine-tuned E5. Arms with answers use the median score over the 16 decision models within each dataset and predictor. Classification uses binary or macro one-vs-rest ROC AUC and regression uses R². Panels in a row share the horizontal scale.
 
 ## B/B4
 
 **01_b4_native_references** — `b4_native_references`
 
-Native-text systems. The first two columns show the median score across tabular predictors before and after adding both decision views. Both columns require the same full predictor panel. Each predictor uses the median over decision models. Other columns give whole-system scores on the same test folds. Numbers are absolute scores. Colour shows the difference between each native system and the second column on the same dataset. Missing comparisons have no shading. Green favours the native system and brown favours decision features. Differences beyond ±0.10 saturate the scale. AUC is macro one-vs-rest for multiclass tasks. A comparison between systems changes both the predictor and text processing.
+Native-text systems. Left of the line, each input includes the structured baseline. Scores average four predictors. For inputs with separate and joint answers, take the median across decision models after averaging folds within each model. Right of the line, text systems use the same test rows but change both predictor and text processing. Green favours the text system over column two, brown favours column two. Colour saturates at ±0.10. Numbers give absolute scores. Multiclass AUC is macro one-vs-rest.
 
 ## B/B5
 
-**01_b5_paired_advantage** — `b5_paired_advantage`
+**01_b5_learning_curves** — `b5_learning_curves`
 
-Score with decision probabilities minus the score with each alternative on the same training draws and test folds. Positive values favour the answers. Within each predictor and draw, we take the median five-fold score across decision models. We average the paired differences over draws, predictors and datasets, in that order. Lines show equal-weight means and vertical bars span the middle half of dataset differences. The series are offset horizontally. A k denotes 1,024 rows.
+Upper panels show the mean held-out score when the tabular predictor trains on a sample of the labelled rows. Every input includes the structured columns. Lower panels show the paired difference between answers and each text alternative on the same draws and test rows, with 95% intervals from resampling datasets. Scores are averaged over draws, the four predictors and then datasets. Hollow circles repeat the difference against frozen E5 without logistic regression or ridge, using the same datasets and draws. Arms with answers use the median score over the 16 decision models within each dataset and predictor. Classification uses binary or macro one-vs-rest ROC AUC and regression uses R². A k denotes 1,024 rows. The horizontal axis is logarithmic.
 
-**02_b5_main_curve** — `b5_main_curve`
+**02_b5_advantage_by_dataset** — `b5_advantage_by_dataset`
 
-Amount of labelled data (all datasets from 32 to 2,048 rows). Each point compares text with the structured baseline fitted on the same labelled rows for the mean over the common predictor panel (per dataset and draw). Positions are slightly offset within each label budget for readability. Each step doubles the labelled sample. A k denotes 1,024 rows. At each size, we average the five-fold gain over draws. We use DerSimonian–Laird random effects when every dataset has positive draw variance, dividing each variance by its number of draws. With a single draw or an undefined or zero variance, datasets receive equal weight and the interval uses the spread across datasets. Vertical lines give 95% intervals. The answer line uses the median across the complete decision-model cohort within each dataset, predictor and draw. Classification (ROC-AUC/macro AUC) and regression (R²) are separate panels.
-
-**03_b5_per_predictor_classification** — `b5_per_predictor_classification`
-
-Amount of labelled data, classification datasets (ΔAUC). Each panel shows the pooled mean gain over the structured baseline as the labelled training set doubles. A k denotes 1,024 rows. At each size, we average the five-fold gain over draws. We use DerSimonian–Laird random effects when every dataset has positive draw variance, dividing each variance by its number of draws. With a single draw or an undefined or zero variance, datasets receive equal weight and the interval uses the spread across datasets. The decision line is the per-dataset median over the complete decision-model cohort.
-
-**04_b5_per_predictor_regression** — `b5_per_predictor_regression`
-
-Amount of labelled data, regression datasets (ΔR²). Each panel shows the pooled mean gain over the structured baseline as the labelled training set doubles. A k denotes 1,024 rows. At each size, we average the five-fold gain over draws. We use DerSimonian–Laird random effects when every dataset has positive draw variance, dividing each variance by its number of draws. With a single draw or an undefined or zero variance, datasets receive equal weight and the interval uses the spread across datasets. The decision line is the per-dataset median over the complete decision-model cohort.
-
-**05_b5_extended_curve** — `b5_extended_curve`
-
-Amount of labelled data (seven datasets with at least 16,384 training rows in every fold). Each point compares text with the structured baseline fitted on the same labelled rows for the mean over the common predictor panel (per dataset and draw). Positions are slightly offset within each label budget for readability. Each step doubles the labelled sample. A k denotes 1,024 rows. At each size, we average the five-fold gain over draws. We use DerSimonian–Laird random effects when every dataset has positive draw variance, dividing each variance by its number of draws. With a single draw or an undefined or zero variance, datasets receive equal weight and the interval uses the spread across datasets. Vertical lines give 95% intervals. The answer line uses the median across the complete decision-model cohort within each dataset, predictor and draw. Classification (ROC-AUC/macro AUC) and regression (R²) are separate panels.
-
-**06_b5_slopes_per_doubling** — `b5_slopes_per_doubling`
-
-Amount of labelled data. Within each dataset we take the least-squares slope of the gain over the structured baseline against log₂ training size (all main budgets, draws averaged). Dots mark the median predictor slope. The complete predictor ranges are retained in the report. Negative slopes mean the gain shrinks as labelled rows double. Separate panels and axes for classification and regression.
-
-**07_b5_label_requirements** — `b5_label_requirements`
-
-Counts of datasets with complete paired curves. Panel A compares the first budgets at which each method reaches and retains the control’s final score within 0.001. Missed means the answers did not reach it at the last budget. Panel B compares both inputs at equal budgets. A catch-up requires an earlier answer lead and no later reversal. The two controls use E5-small. Counts exclude incomplete series, listed separately in the accompanying table.
+Score with answers minus score with frozen E5-small on the same draws and test rows, averaged over the four tabular predictors. Green favours the answers and brown the embedding. Colours saturate at ±0.1 AUC and ±0.2 R². Arms with answers use the median score over the 16 decision models within each dataset and predictor. Rows follow the difference at 2,048 labels. Budgets above 2,048 exist only for the seven tables with enough training rows. Blank cells are not part of the design.
 
 ## B/B6
 
-**01_b6_headroom_and_properties** — `b6_headroom_and_properties`
+**01_b6_behaviour_and_gain** — `b6_behaviour_and_gain`
 
-When decision features help: datasets. Pale bars show one minus the structured baseline score. Dark bars show the change after adding both views, taking the median across decision models within each predictor. The two bars summarise their respective quantities by the median across predictors. AUC uses macro one-vs-rest averaging for multiclass outcomes. All raw gains are retained.
+Panels a and b give Spearman correlations across the 16 models within a dataset and predictor, averaged first over predictors and then datasets. Numbers on the right count eligible datasets. Separation uses AUC or rank correlation with the outcome. Larger changes mean greater sensitivity. Panel c gives the frequency of selecting a top-four model across 72 dataset–predictor pairs. Ties share credit. The dotted line marks uniform random choice. Bars give 95% dataset bootstrap intervals.
 
-**02_b6_within_dataset** — `b6_within_dataset`
-
-Each dataset ranks decision models by a behaviour and by the gain from their combined views. Points average these Spearman correlations equally across eligible datasets (counts in parentheses). Lines show 95% dataset bootstrap intervals. The reversal ratio compares distances before and after realignment. It can be negative and is undefined without movement. It differs from the fraction of informative reversals followed in A2. These associations are descriptive.
-
-**03_b6_model_diagnostics_vs_usefulness** — `b6_model_diagnostics_vs_usefulness`
-
-When decision features help: decision models. Each dot represents one of 16 decision models. Horizontal axes describe answers from joint requests. The vertical axis measures the gain from adding separate and joint answers to tabular predictors, expressed as the mean share of the remaining gap closed across predictors and eligible datasets. Bars show exploratory Spearman correlations across models. The two blue bars correspond to the scatterplots above.
-
-**04_b6_text_column_refits** — `b6_text_column_refits`
+**02_b6_text_column_refits** — `b6_text_column_refits`
 
 When decision features help: text columns. Each mark compares separate answers from all fields with a refit that omits one field's probabilities. The availability flag stays in both fits. For each of 16 datasets the diamond and label identify the field with the largest observed drop and grey dots mark the other fields. Drops are medians over decision models and then predictors. The last column counts predictors for which the named field has the largest positive drop without a tie. A field's contribution depends on the other fields retained.
 
-**05_b6_row_cohorts** — `b6_row_cohorts`
+**03_b6_call_allocation** — `b6_call_allocation`
 
-When decision features help: rows. Each dot shows the reduction in held-out loss after adding both decision views. Positive values indicate improvement. Dots average eligible datasets and predictors and lines show the predictor range. Groups use text length or classification uncertainty available before extraction. Bands 1–4 use training length quartiles or fixed uncertainty thresholds. Ties go to the upper band and can leave bands empty. Counts in parentheses give contributing datasets. The fraction counts dataset–predictor pairs with a larger loss reduction in band 4 than in band 1, among pairs with both bands present. Regression error is scaled by the training target variance.
-
-**06_b6_transfer** — `b6_transfer`
-
-Forecasts for unseen datasets, made before requesting answers. (a, b) Percentage of dataset pairs ordered correctly by gain from decision features, where gain is the share of the baseline score gap closed. Both datasets in a pair are excluded from fitting. Equal true gains are excluded and tied forecasts count half. Squares and triangles restrict the comparison to pairs within classification or within regression. Ridge uses text length, missing and repeated text, the number of text fields and the task family. Length uses median text length only. Mean forecasts the same gain for both datasets, which gives 50% by definition. (c, d) Score with all separate answers minus the score after omitting one field's answers and refitting, for datasets with at least two text fields. Negative values mean that the score rose. Ridge selects the field using text descriptors and omission results from other datasets, Shortest selects the lowest median text length, and Random is the average over all fields. Results are averaged over tabular predictors and decision models within each dataset, then equally across datasets. Points are means, shown without intervals.
-
-**07_b6_replay_joint** — `b6_replay_joint`
-
-Joint questions. Top panels group rows needing a new answer by forecast benefit or text length. Loss reduction compares the structured and augmented predictors on the same rows. Within each dataset, quintile means are weighted by eligible row counts. Classification uses natural log loss. Regression scales squared error by training target variance. Bottom panels subtract each control’s score from the ridge policy’s score on the entire test fold. Positive values favour ridge. Each fold starts with its training cache and counts distinct new requests. Random averages 100 orders. Coverage prioritises the number of rows unlocked per request. Each dataset contributes equally within its task family. At the 25% cap, offset bars give descriptive 95% percentile intervals from 2,000 paired dataset resamples. The selectors share training datasets.
-
-**08_b6_budget_by_task** — `b6_budget_by_task`
-
-Ridge selection minus random order at 25% of new joint requests, on the same test rows with training answers cached. Random averages 100 orders. We average paired differences across folds first. Each predictor then contributes either the mean (dot) or median (tick) across decision models. Predictors receive equal weight. Zero indicates the same score.
+(a, c) Score lost when the answers for one text field are left out and the predictor is refitted. The omitted field is random, the one with the shortest text or the one a ridge regression trained on the other datasets expects to matter least (7 classification and 9 regression datasets with several fields). (b, d) Gain over structured inputs when only part of the new joint requests in a test fold may be sent and other rows keep the structured prediction. The learned order comes from a ridge regression trained on the other datasets of the task family. Coverage favours requests shared by many rows. Random averages 100 orders. Answers for the training rows are already available. Means weight models, predictors, folds and datasets equally (nine datasets per family).
 
 ## B/B_synthesis
 
 **01_b_ladder_headline** — `b_ladder_headline`
 
-Adding decisions to tabular predictors. Each column keeps the tabular predictor fixed. Dots show mean gains divided within each dataset by the gap between the structured baseline and 1. Lines give 95% bootstrap intervals across datasets. Green rows use decision features, with the median over all decision models computed separately for each dataset and predictor. Grey rows use other representations. Every positive gap counts. A perfect baseline leaves only the raw change.
-
-**02_b_dataset_arm_heatmap** — `b_dataset_arm_heatmap`
-
-Input choice by dataset. Each cell gives the median share of the gap to a perfect score closed across eligible tabular predictors. Teal shows gains and brown shows losses. Decision inputs use the median over the full model cohort within each predictor. A star marks a perfect baseline excluded from that cell. A cross means a missing fit or no positive gap. Compare cells within a row.
-
-**03_b_quality_vs_compute_fits** — `b_quality_vs_compute_fits`
-
-Time and predictive gain. The left panel shows the median across predictors of their mean gain as a share of the gap to a perfect score. Green indicates decision features. The right panel shows median time to fit the predictor per 1,000 training rows. Whole systems include their native text processing in the measured fit and use the median structured baseline as a reference.
+Adding decisions to tabular predictors. Each column keeps the tabular predictor fixed. Dots show mean gains divided within each dataset by the gap between the structured baseline and 1. Lines give 95% bootstrap intervals across datasets. Rows with answers use the median over all decision models within each dataset and predictor. A green dot with a coloured rim combines the answers with that embedding. Every positive gap counts. A perfect baseline leaves only the raw change.
 
 ## general/0
 
-**01_runtime_evidence** — `runtime_evidence`
-
-Qualification records for 17 decision models and 3 frozen encoders. (a) Checks cover the pinned runtime, questions with known answers, controlled input changes, exact token counts and extraction review. 16 of 16 open-weight models have all five records. Jev has separate hosted pilot evidence. (b) Peak allocated memory sets the open-weight row order. (c) Open circles show loading time and filled circles show total runtime, including loading, in the latest qualification run on one NVIDIA B200.
-
-**02_historical_0a_robustness** — `historical_0a_robustness`
-
-Historical Experiment 0 qualification probes on one deterministically selected input per task. Each row identifies the model in a dated receipt. Cells give total variation between the original and modified probability vectors (0 = identical, 1 = disjoint). An asterisk marks a changed top answer. The reversed multiclass options are realigned to their original identities. Shading grows from white (0) to dark red (0.6 or more). The separate A2 study measures sensitivity across sampled inputs.
+_No figures produced._
 
 ## general/1_data_and_questions
 
 **01_dataset_overview** — `dataset_overview`
 
-The 20 core MulTaBench text datasets: 18 in the benchmark (3 binary, 6 multiclass and 9 regression; K = number of classes) and the two exclusions (grey italic). Label and bar colour give the task. (a) Rows, log scale. (b) Official text columns (coloured) and non-text columns (grey), labelled text+other. (c) Share of the dataset's text columns of each label-free field type, from fixed thresholds on nonempty values: numeric if at least 90% parse as numbers; categorical if at most 50 distinct values or under 5% distinct; identifier/code if at least 90% contain no whitespace and the median length is at most 16 characters; short text if the median length is below 60 characters; otherwise long text. (d) Median length in characters over all nonempty text cells, log scale. (e) Percentage of text cells that are empty (null, nonfinite or whitespace only). (f) Percentage of nonempty text cells whose exact value occurs more than once in the same column. Panels (b) to (f) are the label-free dataset moderators of B6.
+The 18 text datasets of the study (3 binary, 6 multiclass and 9 regression; K = number of classes). Label and bar colour give the task. (a) Rows, log scale. (b) Official text columns (coloured) and non-text columns (grey), labelled text+other. (c) Share of the dataset's text columns of each label-free field type, from fixed thresholds on nonempty values: numeric if at least 90% parse as numbers; categorical if at most 50 distinct values or under 5% distinct; identifier/code if at least 90% contain no whitespace and the median length is at most 16 characters; short text if the median length is below 60 characters; otherwise long text. (d) Median length in characters over all nonempty text cells, log scale. (e) Percentage of text cells that are empty (null, nonfinite or whitespace only). (f) Percentage of nonempty text cells whose exact value occurs more than once in the same column.
 
-**02_text_column_profile** — `text_column_profile`
+**02_request_and_feature_design** — `request_and_feature_design`
 
-Each point is one of the 90 official text columns (80 in the benchmark: 16 long text, 42 short text, 14 categorical, 4 identifier / code, 4 numeric as text), coloured by its label-free field type (thresholds as in the dataset overview); points of one dataset are offset vertically in column order. Left: median length of the column's nonempty cells in characters (log scale). Middle: percentage of empty cells (null, nonfinite or whitespace only). Right: percentage of nonempty cells whose exact value occurs more than once in the column. Grey points mark the two excluded datasets.
-
-**03_text_volume_and_reuse** — `text_volume_and_reuse`
-
-For each dataset, the left panel summarizes rows with at least one nonempty text column. Lengths are the total characters across those columns divided by four and rounded up. Boxes span the 25th to 75th percentiles, with a median line, whiskers at the 1st and 99th percentiles, and a diamond at the maximum; colour gives the task. The middle panel stacks the distinct per-column requests and the additional joint requests after reusing identical inputs across views, labelled with their total; every decision model answers this same set. The right panel measures repetition within each view separately. Its denominator is all nonempty per-column slots for circles and all nonempty joint slots for triangles, including rows with one available text column. Grey rows show the two excluded datasets.
-
-**04_longest_column_tails** — `longest_column_tails`
-
-Of 90 official text columns across 20 datasets, the 12 with the largest 99th percentiles are shown to make long inputs visible. One row represents a column. Boxes show the middle 50% of nonempty cells, with the median marked. Whiskers reach the 1st and 99th percentiles. Diamonds mark individual maxima. Lengths use one token per four characters, rounded up. Box colour gives the column's label-free field type (dataset overview); grey boxes and italic labels belong to excluded datasets. Blue dotted lines mark encoder chunk sizes. Longer text is split and all chunks contribute to its embedding. Red dashed lines mark decision-model limits for complete requests, including the question and options. Experiment 0 checks the actual token counts. Grey italic labels mark datasets outside the benchmark.
-
-**05_request_and_feature_design** — `request_and_feature_design`
-
-(a) Contents of one provider-neutral decision request and the numeric features it returns. Every decision model receives the same task context, question, options and named text; adapters differ only in native prompt framing and readout. (b) Column blocks entering the four fixed predictors for a row with two text columns (A, B), with the study that uses each arm. The value f is 1 for binary, 9 for regression (all nine level probabilities) and K for multiclass. Frozen-embedding arms add training-only PCA (32 components per text column, or 64 jointly) of E5-small, E5-large or Qwen3 vectors; the decision + E5 arm adds E5-small per-column PCA32 to the both view. The label-trained classifier replaces each decision block by a cross-fitted logistic regression on frozen vectors with the same width (per column shown; a joint variant exists); TAR fine-tunes E5-small on each outer-training fold's labels. Native-text systems (B4) are not shown. Flags mark missing text and are shared by every arm. Identical requests are answered once and reused across rows; with a single text column the joint block equals the per-column block and is included once.
+(a) Contents of one provider-neutral decision request and the numeric features it returns. Every decision model receives the same task context, question, options and named text; adapters differ only in native prompt framing and readout. (b) Column blocks entering the four fixed predictors for a row with two text fields. Each arm starts from the same structured columns and one availability flag per field. The value f is 1 for binary, 9 for regression (all nine level probabilities) and K for multiclass. Frozen E5 adds 32 principal components per text field, fitted on training rows only. Fine-tuned E5 has the same shape after training on the labels of each outer training partition. The probe replaces every answer by the output of a cross-fitted classifier on frozen E5. Identical requests are answered once and reused across rows. With one text field the joint and separate answers coincide and enter once.
 
 ## general/2_feature_creation
 
 **01_extraction_compute** — `extraction_compute`
 
-Recorded extraction cost for the decision models (blue, ordered by pooled cost) and frozen encoders (grey). (a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides total recorded inference time by the pooled input count. Open circles divide all reviewed job time, including interrupted attempts by the audited workload in thousands of inputs. (b) Total recorded inference GPU-hours, labelled with successful timed input executions as a percentage of the audited number of distinct inputs. (c) Feature views (per-column and joint, per dataset) with a complete published feature block (green, count at right) or with recorded requests but no complete block (amber). Encoder vectors have a separate store. 375 verified native run journals supply these measurements, including 11 without a final summary. Repeated successful executions count each time they consumed compute. The decision-model workload is 1,698,127 distinct requests per model. The encoder workload is 1,181,154 distinct texts per encoder. Hosted model charges are recorded separately in USD.
-
-**02_predictor_input_widths** — `predictor_input_widths`
-
-Planned number of predictor input columns for each B1 (decision features) and B2 (frozen embedding) arm, per dataset. Symbols are staggered vertically to show equal widths. Joint, per-column and combined decision inputs have the same width on single-text-column datasets. Every arm includes one missing-text flag per text column. Decision widths are the same for the 16 selected decision models (1 feature per request for binary, 9 for regression, K for multiclass) and embedding widths the same for all three encoders. Per-column PCA adds 32 coordinates per text column and joint PCA adds 64 in total. The label-trained classifier has the corresponding joint or per-column decision width and TAR the corresponding embedding width. All arms are planned for the four paper predictors; no predictor in the paper roster has a column limit below these widths.
+Recorded extraction cost for the decision models (green, ordered by pooled cost) and frozen encoders (blue). (a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides total recorded inference time by the pooled input count. Open circles divide all reviewed job time, including interrupted attempts by the audited workload in thousands of inputs. (b) Total recorded inference GPU-hours, labelled with successful timed input executions as a percentage of the audited number of distinct inputs. 375 verified native run journals supply these measurements, including 11 without a final summary. Repeated successful executions count each time they consumed compute. The decision-model workload is 1,698,127 distinct requests per model. The encoder workload is 1,181,154 distinct texts per encoder. Hosted model charges are recorded separately in USD.
 
 ## general/3_study_audit
 
-**01_failure_register** — `failure_register`
-
-Terminal Slurm job attempts per pipeline stage from the compute ledger, ordered by the number of attempts. (a) Finished attempts, log scale. (b) Share of a stage's attempts by final state; the label gives the share not completed. “Cancelled” includes deliberate stops at handovers; failed attempts remain part of the record.
-
-**02_fit_runtime** — `fit_runtime`
-
-Mean fit time for observed outer folds against predictor input width (11904 arms) for the study predictors. Colour identifies the input family. Times below 0.01 s are drawn at 0.01 s. Extraction and PCA preparation are recorded separately and are not part of the fit time.
-
-**03_compute_and_spending** — `compute_and_spending`
-
-(a) GPU-hours (elapsed time × allocated GPUs) and (b) CPU core-hours per study from the Slurm compute ledger, in the same study order. Filled bars are hours of successful jobs; outlines include every finished attempt, also failed, cancelled and timed-out jobs. Labels give the total hours and the share used by successful jobs. (c) recorded Jev charges and open reservations per dataset from the stored job ledgers (one record per request), with the fixed per-dataset allocation as a vertical tick; the title gives committed spending against the cumulative ceiling.
+_No figures produced._
 
 ## general/4_synthesis
 
-**01_study_at_a_glance** — `study_at_a_glance`
+**01_replace_versus_add** — `replace_versus_add`
 
-Change over the structured baseline, including indicators of text availability. Diamonds include joint and per-field decision probabilities. Circles use other text features alone. Shading pairs the same E5-small representation with and without answers. We take the median across decision models for each dataset and predictor, then average the changes over predictors and datasets. Lines show 95% dataset bootstrap intervals for individual points. ROC AUC (macro one-vs-rest for multiclass) and R² use separate scales.
+Each dataset appears once per E5-small embedding and a line joins its two points. The horizontal axis gives the score with answers minus the score with the embedding. The vertical axis gives the score with both minus the score with the embedding, so both axes subtract the same score. All inputs include the structured columns and text availability flags. Arms with answers use the median score over the 16 decision models within each dataset and predictor. Differences are averaged over the four tabular predictors. Classification uses binary or macro one-vs-rest ROC AUC and regression uses R².
 
 **02_confirmatory_family** — `confirmatory_family`
 
-All 12 planned comparisons across 18 datasets. The reanalysis retains every positive baseline gap. Filled markers give the median paired dataset difference. Hollow circles give the paired mean where supplied. Positive values favour the first arm. Lines are 95% dataset-bootstrap percentile intervals. Red diamonds mark two-sided Wilcoxon tests with Holm-adjusted p < 0.05 across the full family. The bars give Bayesian signed-rank posterior probabilities below, within and above the region of practical equivalence (±0.01).
+All 12 planned comparisons across 18 datasets. Points give the median paired difference over datasets and lines 95% intervals from resampling datasets. Positive values favour the answers. Arms with answers use the median over the 16 decision models. Labels give two-sided Wilcoxon p-values with a Holm correction over the full family. Filled points have p < 0.05. Horizontal scales differ between panels.
 
 ## general/5_framework_results
 
-**01_matched_additions** — `matched_additions`
+**01_leaderboard** — `leaderboard`
 
-Change after adding joint and per-field decision probabilities to the same tabular predictor. B1 uses structured inputs and text availability. B2 and B3 also include frozen or fine-tuned E5-small, respectively. Dots show datasets. We take the median change across the fixed model roster for each predictor, then average predictors. Diamonds and labels give the mean across datasets. Zero marks no change. AUC and R² use separate scales.
-
-**02_leaderboard** — `leaderboard`
-
-B1 dots show the share of the remaining gap closed by adding decision features. Predictors are averaged within datasets and datasets receive equal weight. Lines give 95% dataset bootstrap intervals. B3 reports the additional raw gain over the same predictor with fine-tuned E5-small. The two columns average AUC and R² changes separately over all tasks in each family, including near-perfect baselines. Red values indicate a loss. A dash marks an unavailable comparison. Bars show measured extraction cost on B200, excluding predictor training. The largest loss is retained. On Video Games Sales, adding Intern 4B to Linear/logistic changes the score from 0.045 to -14.920.
-
-**03_extraction_frontier** — `extraction_frontier`
-
-Share of the gap to a perfect score closed over structured inputs (B1) versus allocated B200 time per 1,000 distinct requests. A row can generate several requests. A diamond marks a model for which no other model is both at least as accurate and at least as fast with a strict advantage in one measure. Steps connect point estimates in order of time. Timings exclude predictor training.
-
-**04_predictor_matrix** — `predictor_matrix`
-
-Each cell averages the gain from adding decision features to the indicated predictor over its own eligible datasets. Green denotes a gain and brown a loss. Each column can include a different set of tasks, so a row average need not equal the leaderboard score. The largest loss is retained. On Video Games Sales, adding Intern 4B to Linear/logistic changes the score from 0.045 to -14.920.
-
-**05_answers_beyond_embeddings** — `answers_beyond_embeddings`
-
-How much do decision probabilities add when the predictor already has text? Each point compares the same predictor with and without the answers. We take the median change across the fixed model roster, then the mean across predictors for each dataset. Both versions use E5-small with 32 components per field. Points left of zero indicate harm. The two task families have separate scales.
-
-**06_behaviour_profile** — `behaviour_profile`
-
-Points show means over all eligible datasets for each model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Binary ROC AUC (A1), Multiclass macro OvR AUC (A1), Regression rank correlation (A1).
-
-**07_behaviour_profile_2** — `behaviour_profile_2`
-
-Points show means over all eligible datasets for each model and measure. Lines show 95% bootstrap intervals from resampling datasets. Counts show incomplete coverage. These cells have no mean. Panels from left to right report Expected calibration error (A1), Meaning-following rate (single and joint requests).
-
-**08_behaviour_profile_3** — `behaviour_profile_3`
-
-Points show means over all eligible datasets for each model and measure. Lines show 95% bootstrap intervals from resampling datasets. Panels from left to right report Wording excess change over replay (A2), Field order excess change over replay (A2), Option order excess change over replay (A2).
-
-**09_within_task_links** — `within_task_links`
-
-Spearman correlation across decision models between each diagnostic and the gain in AUC or R² over structured inputs (B1), the same inputs with frozen E5 (B2) or with fine-tuned E5 (B3). We average within-task correlations over predictors, then over datasets. The count n includes only datasets with complete diagnostics and defined correlations. Dashes mark missing or inapplicable cells. Green denotes a positive correlation. Error and sensitivity retain their original signs.
+Dots show the share of the gap to a perfect score closed by adding a model's answers to the structured inputs. Predictors are averaged within datasets and datasets receive equal weight. Lines give 95% dataset bootstrap intervals. An arrow labels a lower interval bound below zero. Hollow diamonds omit the linear or logistic predictor on the same datasets. The middle columns give the raw gain over the same predictor with fine-tuned E5-small. The two columns average AUC and R² changes separately over all tasks in each family, including near-perfect baselines. Red values indicate a loss. A dash marks an unavailable comparison. Bars show measured extraction cost on B200, excluding predictor training. The largest loss is retained. On Video Games Sales, adding Intern 4B to Linear/logistic changes the score from 0.045 to -14.920.

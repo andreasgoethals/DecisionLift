@@ -14,11 +14,9 @@ from decisionlift.evaluations.common.gains import TIE_TOLERANCE
 from decisionlift.reporting import layout, style
 from study.notebook_views.group_b import (
     ENCODER_NAMES,
-    MARKERS,
     PREDICTORS,
     TASK_UNITS,
     ordered_datasets,
-    predictor_handles,
     reading,
 )
 
@@ -144,7 +142,7 @@ def pca_variance(table, *, name="pca_training_variance"):
                        zorder=2)
             ax.hlines(median, i - 0.34, i + 0.34, color=color, lw=2.2, zorder=3)
             ax.annotate(f"{median:.2f}", (i + 0.36, median), fontsize=6.5, va="center", color=color,
-                        fontweight="semibold")
+                        fontweight="bold")
         components = 32 if scope == "per_column" else 64
         ax.set_xticks(range(len(encoders)),
                       [f"{ENCODER_NAMES.get(e, e)}\n{RAW_WIDTHS.get(e, '?')} → {components}" for e in encoders],
@@ -173,59 +171,3 @@ def pca_variance(table, *, name="pca_training_variance"):
         "median, the shaded box the interquartile range (encoder colour). Read from the prepared PCA "
         "stores (outer-training partitions only; inner binary partitions excluded). Variance retained is "
         "not predictive information.")
-
-
-FAMILY_NAMES = {"embedding": "frozen", "tar": "TAR", "probe": "classifier"}
-
-
-def complementarity(summary, *, name, what):
-    """Row-benefit Spearman rho and top-10% overlap above chance, per decision view x family."""
-    if summary is None or summary.empty:
-        return
-    data = summary[summary.aggregation.eq("mode_by_family")].copy()
-    if data.empty:
-        return
-    data["row"] = (data.decision.str.split("/").str[1].str.replace("_", " ") + " vs "
-                   + data.other.map(FAMILY_NAMES).fillna(data.other))
-    data["excess"] = data.mean_jaccard_top - data.mean_jaccard_chance
-    rows = sorted(set(data.row), key=lambda r: (r.split(" vs ")[1], ["per column", "joint", "both"].index(
-        r.split(" vs ")[0]) if r.split(" vs ")[0] in ("per column", "joint", "both") else 9))
-    models = [m for m in PREDICTORS if m in set(data.model_id)]
-    offsets = dict(zip(models, np.linspace(-0.3, 0.3, max(len(models), 1))))
-    fig, axes = plt.subplots(1, 2, figsize=(style.WIDTH_FULL, min(style.MAX_HEIGHT, 1.4 + 0.42 * len(rows))),
-                             layout="constrained", sharey=True)
-    mode_of = {r: r.split(" vs ")[0].replace(" ", "_") for r in rows}
-    colors = [style.MODE_COLORS.get(mode_of[r], style.PREDICTOR_INK) for r in rows]
-    for ax in axes:
-        for i in range(0, len(rows), 2):
-            ax.axhspan(i - 0.5, i + 0.5, color=style.FAINT_COLOR, lw=0, zorder=0)
-    for model in models:
-        frame = data[data.model_id.eq(model)].set_index("row").reindex(rows)
-        y = np.arange(len(rows)) + offsets[model]
-        axes[0].hlines(y, frame.rho_ci_low, frame.rho_ci_high, colors=colors, lw=0.7, alpha=0.6)
-        axes[0].scatter(frame.mean_spearman_rho, y, marker=MARKERS[model], s=15, c=colors, linewidths=0,
-                        zorder=3)
-        axes[1].scatter(frame.excess, y, marker=MARKERS[model], s=15, c=colors, linewidths=0, zorder=3)
-    for ax, label, title in zip(axes, ("Rank correlation of loss reductions\n(1 = identical ordering)",
-                                       "Jaccard overlap above chance\n(0 = expected by chance)"),
-                                ("a  Do the same rows benefit?", "b  Do the most-improved rows coincide?")):
-        ax.axvline(0, color=style.MEDIAN_COLOR, lw=0.7)
-        layout.light_grid(ax)
-        ax.tick_params(labelsize=7)
-        ax.set_xlabel(label, fontsize=7)
-        ax.set_title(title, loc="left", fontsize=8)
-    axes[0].set_yticks(range(len(rows)), [f"Decision {r}" for r in rows], fontsize=7)
-    for tick, color in zip(axes[0].get_yticklabels(), colors):
-        tick.set_color(color)
-    axes[0].set_ylim(len(rows) - 0.5, -0.5)
-    axes[0].tick_params(axis="y", length=0)
-    fig.legend(handles=predictor_handles(models), loc="outside lower center", ncol=4, frameon=False, fontsize=7)
-    n = (str(int(data.n_datasets.min())) if data.n_datasets.nunique() == 1
-         else f"{int(data.n_datasets.min())}–{int(data.n_datasets.max())}")
-    yield fig, name, (
-        f"{what}. Each point compares the reductions in loss from two ways to use text on the same "
-        "held-out rows of one predictor. The left panel shows Spearman correlations and 95% dataset "
-        "bootstrap intervals. The right shows overlap among the most improved 10% of rows, measured "
-        "by the Jaccard index minus its expectation for independent sets. We average over decision "
-        f"models and text recipes within each dataset, then equally over {n} datasets. Marker shapes "
-        "identify predictors. Overlap alone cannot tell us whether combining the inputs improves scores.")

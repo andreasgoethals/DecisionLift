@@ -49,8 +49,8 @@ function answers(){
   const idList=distinct(a3?geometry.flatMap(p=>p.cells.map(c=>c[1])):
     D.site_per_dataset.filter(r=>r.measure===k).map(r=>r.dataset));
   const selected=loadLabel("data",idList,"");
-  intro("Group A · Answer diagnostics",g.question,g.intro);
-  segment(root,"Behaviour test",tabs.map(t=>[t,t+" · "+groups[t].name]),phase,
+  intro("Answer diagnostics",g.question,g.intro);
+  segment(root,"Behaviour test",tabs.map(t=>[t,groups[t].name]),phase,
     phase=>setState({phase,measure:"",data:"",units:"",sort:"",lens:"",detail:"",asc:false}));
   if(phase==="A2"){
     const all=state.detail!=="measure"&&!selected&&!state.measure;
@@ -66,6 +66,12 @@ function answers(){
   if(!a3)choose(controls,"test","Measure",entries(keys,titleOf),k,measure=>setState({measure,data:"",sort:""}));
   selectDataset(controls,"a-data",idList,selected,data=>setState({data}));
   if(!a3&&D.answer_reporting)segment(controls,"Units",[["raw","Original"],["relative","Normalised"]],relative?"relative":"raw",units=>setState({units,sort:""}));
+  if(phase==="A1"){
+    for(const d of catalogue){
+      if(d.interpretation_note&&idList.includes(d.id)&&(!selected||d.id===selected))
+        html("p",d.interpretation_note,card,"note");
+    }
+  }
   if(a3)geometryView(root,selected);
   if(a3){
     root.appendChild(card);
@@ -128,16 +134,16 @@ function answers(){
     table(block,["Decision model",...geometry.map(p=>asText(p.arm.split("/")[1]))],data,r=>[modelButton(r.id),...r.numbers.map(ordinary)]);
   }
   if(!a3&&D.answer_reporting){
-    const comparison=more(card,phase+" scores, ranks and optional averages");
+    const comparison=more(card,"Scores, ranks and optional averages");
     let displayMode="raw";
     function scores(){
       comparison.querySelector(".scores")?.remove();
       const host=node(comparison,"scores");
       segment(host,"Score display",[["raw","Original"],["rank","Ranks"],["scaled","Normalised"]],displayMode,v=>{displayMode=v;scores();});
       const normal=displayMode==="scaled",cols=normal?["a1_relative","a2_relative","a1_a2_relative"]:keys;
-      html("p",normal?"The optional A1 + A2 score gives the two groups equal weight. Only complete panels enter the average. A3 has no preferred direction and stays separate.":"All applicable datasets, independent of the dataset filter above. A dash denotes an incomplete measure.",host);
+      html("p",normal?"The optional combined score weights signal and sensitivity equally. Only complete panels enter the average. Text similarity has no preferred direction and stays separate.":"All applicable datasets, independent of the dataset filter above. A dash denotes an incomplete measure.",host);
       const ranks=cols.map(key=>rankColumn(models.map(c=>[c,val(c,key)]),lower(key)));
-      table(host,["Model",...(normal?["A1","A2","A1 + A2"]:cols.map(titleOf))],models,c=>[modelButton(c),...cols.map((key,i)=>normal?fmt(scoreByModel.get(c)?.[key],1):
+      table(host,["Model",...(normal?["Signal","Sensitivity","Combined"]:cols.map(titleOf))],models,c=>[modelButton(c),...cols.map((key,i)=>normal?fmt(scoreByModel.get(c)?.[key],1):
         displayMode==="rank"?ranks[i].get(c):showVal(val(c,key),key))]);
     }
     scores();

@@ -5,7 +5,7 @@ import numpy as np
 
 from decisionlift.evaluations.common.design import pca_grid
 from decisionlift.reporting import layout, style
-from study.notebook_views.research import ENCODER_LABELS
+from study.notebook_views import FROZEN_ENCODERS
 
 # Endpoints fixed before comparative outcomes; fold spread stays descriptive.
 METRIC_VIEWS = {
@@ -87,7 +87,7 @@ def embedding_effect_figures(paired):
                     matches.pca_scope.eq(scope) & matches.pca_components.eq(count)
                 ]
                 for encoder, part in selected_recipe.groupby("encoder", sort=False):
-                    position = list(ENCODER_LABELS).index(encoder)
+                    position = list(FROZEN_ENCODERS).index(encoder)
                     color = style.EMBEDDING_COLORS[encoder]
                     values = part.effect
                     ax.scatter(position + np.linspace(-0.1, 0.1, len(values)), values,

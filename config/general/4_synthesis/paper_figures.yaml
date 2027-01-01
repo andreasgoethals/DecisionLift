@@ -6,108 +6,125 @@
 # produce them yet. Read by study.paper_figures.
 schema: jevpfn.paper_figures.v1
 proposed: 19-11-2026
-revised: 27-12-2026
+revised: 31-12-2026
 figures:
-- id: fig1_headline_gain
-  title: What decision models add - per-dataset gains and model ranks
-  notebook: B/B1
-  section: summary
-  figures: [b1_gain_landscape, b1_model_ranks]
-  note: The per-dataset effect is the headline view. Ranks add context about heterogeneity across extractors.
+- id: fig1_replace_or_add
+  title: Should the answers replace a text embedding or join it?
+  notebook: general/4_synthesis
+  figures: [replace_versus_add]
+  note: The central comparison. Both axes subtract the same embedding score.
   placement: undecided
   status: available_when_results_exist
-- id: fig2_representation_ladder_and_compute
-  title: Decision features against embedding, label-trained and native alternatives, and compute
+- id: fig2_representation_ladder
+  title: Does the pattern hold for every predictor?
   notebook: B/B_synthesis
-  figures: [b_ladder_*, b_quality_vs_compute_fits]
-  note: Compare gains and fitting time per 1,000 training rows. The model leaderboard reports extraction separately.
+  figures: [b_ladder_headline]
+  note: Share of the remaining gap closed, with intervals over datasets.
   placement: undecided
   status: available_when_results_exist
-- id: fig3_dataset_and_model_explanations
-  title: When do decision features help - dataset moderators and decision models
-  notebook: B/B6
-  figures: [b6_headroom_and_properties, b6_model_diagnostics_vs_usefulness, b6_within_dataset]
-  note: Exploratory associations use datasets or models as indicated. Their sampling units differ.
-  placement: undecided
-  status: available_when_results_exist
-- id: fig4_fields_and_prediction_in_advance
-  title: Which text columns matter, and where should we spend calls?
-  notebook: B/B6
-  figures: [b6_text_column_refits, b6_row_cohorts, b6_transfer, b6_replay_joint, b6_budget_by_task]
-  note: Refits measure the loss from omitting a field. Held-out datasets test whether forecasts improve field choices and row selection at the same request budget.
-  placement: undecided
-  status: available_when_results_exist
-- id: fig_matched_additions
-  title: How much do decision probabilities add at each starting point?
-  notebook: general/5_framework_results
-  figures: [matched_additions, answers_beyond_embeddings]
-  note: Keep raw AUC and R² separate and include the distribution of changes across tasks.
-  placement: undecided
-  status: available_when_results_exist
-- id: fig_extraction_cost
-  title: How does the gain compare with the cost of obtaining the features?
-  notebook: general/5_framework_results
-  figures: [leaderboard, extraction_frontier]
-  note: Compare extraction time on the same GPU. The frontier uses point estimates.
-  placement: undecided
-  status: available_when_results_exist
-- id: fig_label_budgets
-  title: How the benefit changes with labelled training data
+- id: fig3_label_budgets
+  title: How the advantage changes with labelled training data
   notebook: B/B5
-  figures: [b5_paired_advantage, b5_main_curve, b5_label_requirements]
-  note: Keep the common 18-dataset curve separate from the seven larger datasets. Show missed targets.
+  figures: [b5_learning_curves, b5_advantage_by_dataset]
+  note: Keep the common 18-dataset curve separate from the seven larger datasets.
   placement: undecided
   status: available_when_results_exist
-- id: fig_behaviour_and_gain
-  title: Which behaviours correspond to larger gains on the same task?
+- id: fig4_models_and_cost
+  title: Which decision models add most, and at what cost?
   notebook: general/5_framework_results
-  figures: [within_task_links]
-  note: Hold the task and predictor fixed before averaging rank correlations. Retain the diagnostic-specific sample sizes.
+  figures: [leaderboard]
+  note: Compare extraction time on the same GPU.
+  placement: undecided
+  status: available_when_results_exist
+- id: fig5_behaviour_and_gain
+  title: Which properties go with a larger gain, and which rule finds a useful model?
+  notebook: B/B6
+  figures: [b6_behaviour_and_gain]
+  note: Exploratory. Hold the dataset and predictor fixed before averaging rank correlations.
+  placement: undecided
+  status: available_when_results_exist
+- id: fig_score_with_answers
+  title: What the answers add to structured inputs
+  notebook: B/B1
+  figures: [b1_score_with_answers]
+  note: Shows the level, the gain and the remaining gap together.
+  placement: undecided
+  status: available_when_results_exist
+- id: fig_request_views
+  title: Separate, joint or both kinds of request
+  notebook: B/B1
+  figures: [b1_view_contrasts]
+  placement: undecided
+  status: available_when_results_exist
+- id: fig_frozen_embeddings
+  title: Replacing or joining a frozen embedding on every dataset
+  notebook: B/B2
+  figures: [b2_replace_or_add]
+  note: Shows the spread over predictors behind the central figure.
+  placement: undecided
+  status: available_when_results_exist
+- id: fig_label_trained
+  title: Replacing or joining a representation trained on labels
+  notebook: B/B3
+  figures: [b3_replace_or_add]
+  placement: undecided
+  status: available_when_results_exist
+- id: fig_native_systems
+  title: Whole systems that read the raw text
+  notebook: B/B4
+  figures: [b4_native_references]
+  note: Predictor and text processing change together.
+  placement: undecided
+  status: available_when_results_exist
+- id: fig_fields_and_calls
+  title: Which fields matter, and does it pay to select requests?
+  notebook: B/B6
+  figures: [b6_text_column_refits, b6_call_allocation]
+  note: Learned rules are scored on datasets they have not seen. Row selection is a null result.
   placement: undecided
   status: available_when_results_exist
 - id: fig_primary_contrasts
-  title: Paired gains against structured inputs, frozen E5-small and fine-tuned E5-small
+  title: Planned contrasts with no text, frozen E5-small and fine-tuned E5-small
   notebook: general/4_synthesis
   figures: [confirmatory_family]
-  placement: undecided
-  status: available_when_results_exist
-  note: Three paired comparisons for each of four fixed predictors, with one correction over all 12 tests.
-- id: fig_study_at_a_glance
-  title: Study overview of selected representation families versus the same baseline
-  notebook: general/4_synthesis
-  figures: [study_at_a_glance]
+  note: Three comparisons for each of four predictors, with one correction over all 12 tests.
   placement: undecided
   status: available_when_results_exist
 - id: fig_model_profiles
-  title: How decision models answer the same requests
+  title: How the decision models answer the same requests
   notebook: A/A_synthesis
-  figures: [model_fingerprint, dataset_model_quality]
-  placement: undecided
-  status: available_when_results_exist
-- id: fig_wording_meaning
-  title: Stability under rewording and sensitivity to a change in meaning
-  notebook: A/A2
-  figures: [wording_and_meaning]
-  placement: undecided
-  status: available_when_results_exist
-  note: Include the fraction of informative reversals alongside the conditional score.
-- id: fig_geometry
-  title: How closely answer probabilities preserve text neighbourhoods
-  notebook: A/A3
-  figures: [global_and_local_geometry]
-  placement: undecided
-  status: available_when_results_exist
-- id: fig_direct_and_robust
-  title: Direct discrimination by task type and behaviour under controlled changes
-  notebook: general/5_framework_results
-  figures: [behaviour_profile, behaviour_profile_2, behaviour_profile_3]
-  note: Equal-dataset means and between-dataset intervals. The paper can pair these with the direct task map in the supplement.
+  figures: [model_fingerprint]
   placement: undecided
   status: available_when_results_exist
 - id: fig_direct_quality
   title: Direct answers by dataset and reliability of the most likely answer
   notebook: A/A1
   figures: [standalone_quality_map, standalone_reliability]
-  note: The matrix reports task-specific values and medians. Regression uses ordered evidence.
+  note: Regression uses ordered evidence levels.
+  placement: undecided
+  status: available_when_results_exist
+- id: fig_presentation_and_meaning
+  title: Stability under equivalent requests and response to a reversed meaning
+  notebook: A/A2
+  figures: [presentation_and_meaning]
+  note: Report the share of testable reversals beside the conditional score.
+  placement: undecided
+  status: available_when_results_exist
+- id: fig_geometry
+  title: How closely the answers preserve text neighbourhoods
+  notebook: A/A3
+  figures: [geometry_by_dataset]
+  placement: undecided
+  status: available_when_results_exist
+- id: fig_data_and_design
+  title: Datasets, request and predictor inputs
+  notebook: general/1_data_and_questions
+  figures: [dataset_overview, request_and_feature_design]
+  placement: undecided
+  status: available_when_results_exist
+- id: fig_extraction_cost
+  title: Cost of obtaining answers and embeddings
+  notebook: general/2_feature_creation
+  figures: [extraction_compute]
   placement: undecided
   status: available_when_results_exist

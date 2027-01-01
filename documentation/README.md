@@ -36,7 +36,7 @@ The default limit respects CPU affinity, scheduler allocation and available memo
 
 ## Transfer and recovery
 
-For [hosted runs](../study/README.md#hosted-runs), keep the live ledgers, working files and timings outside sync. With all providers stopped, run `python -B -m src.utils.dev run --extra dev -- python -m study.hosted_workspace activate` once per checkout. Keep using the launcher. Each provider can then save one private, verified ZIP in `data/hosted-results/`. Store the returned digest separately. Do not start a fresh run from the old copy.
+For [hosted runs](HOSTED_RUNS.md), keep the live ledgers, working files and timings outside sync. With all providers stopped, run `python -B -m src.utils.dev run --extra dev -- python -m study.hosted_workspace activate` once per checkout. Keep using the launcher. Each provider can then save one private, verified ZIP in `data/hosted-results/`. Store the returned digest separately. Do not start a fresh run from the old copy.
 
 The development launcher sets `DECISIONLIFT_RELEASE_STAGING` outside the checkout. Local downloads, atomic writes, input packing, cache rebuilds, result transfers, portable feature imports and prediction exports use that directory for temporary files. For direct use, choose an absolute, unlinked directory on the destination filesystem. A failed replacement can leave a completed recovery copy there. Check the reported paths before cleaning it.
 

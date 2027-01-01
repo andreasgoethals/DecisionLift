@@ -203,26 +203,10 @@ def test_reporting_imports_no_models_or_platform():
     assert not bad, "\n".join(sorted(bad))
 
 
-#: Compatibility paths left where executed notebooks or frozen job scripts still import a module
-#: that moved to the study. Each replaces itself by the study module and holds no code.
-STUDY_SHIMS = {
-    "evaluations/B/group_b_views.py": "study.group_b_views",
-}
-
-
 def test_nothing_in_the_framework_imports_the_study():
-    bad = [f"{_module_name(p)} -> {m}" for r, p in _modules()
-           for m in set(_imports(p)) if (m == "study" or m.startswith("study."))
-           and STUDY_SHIMS.get(r) != m]
+    bad = [f"{_module_name(p)} -> {m}" for _, p in _modules()
+           for m in set(_imports(p)) if m == "study" or m.startswith("study.")]
     assert not bad, "\n".join(sorted(bad))
-
-
-def test_study_shims_are_the_moved_modules():
-    for relative, target in STUDY_SHIMS.items():
-        tree = ast.parse((PACKAGE / relative).read_text(encoding="utf-8"))
-        assert not [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))], relative
-        shim = importlib.import_module(_module_name(PACKAGE / relative))
-        assert shim is importlib.import_module(target), relative
 
 
 #: The framework surface the paper's `study/` (including its notebook views) may use: the

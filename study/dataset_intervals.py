@@ -168,12 +168,6 @@ def verified_intervals(experiment: str, receipt: dict, cohort: str = COHORT) -> 
     return table
 
 
-def read_intervals(experiment: str, cohort: str = COHORT) -> pd.DataFrame:
-    """The collected interval table (empty, with the columns, before any dataset is finished)."""
-    path = output_dir(experiment, cohort) / "dataset_intervals.csv"
-    return pd.read_csv(path) if path.is_file() else pd.DataFrame(columns=COLUMNS)
-
-
 def coverage(table: pd.DataFrame) -> pd.DataFrame:
     """Per arm and metric: cells, cells with an interval, and cells without one."""
     if table.empty:

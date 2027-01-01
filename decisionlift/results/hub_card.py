@@ -57,16 +57,32 @@ def guide(suite, folder: Path, summary, *, repo: str, space_link: str, private_a
     lines = [
         "# DecisionLift",
         "",
-        space_link + " · ".join(filter(None, [primary, protocol_link(suite)])),
+        " · ".join(filter(None, [space_link.removesuffix(" · "), primary, protocol_link(suite)])),
         "",
-        "How do decision models interpret text, and when do their answers add information to a table? "
+        "How do decision models interpret text, and when do their answers improve prediction? "
         "DecisionLift studies both questions using the same responses. Compare model behaviour, "
         "changes in predictive performance and extraction time on a fixed set of tasks.",
         "",
-        "## Start here",
-        "",
-        "| I want to… | Open | What to look for |", "|---|---|---|",
     ]
+    if "leaderboard" in measured and repo:
+        lines += [
+            "## Read just the leaderboard",
+            "",
+            "Install `huggingface_hub`, `pandas` and `pyarrow`. Sign in first for a private release. "
+            "Save the printed revision to repeat this download later.",
+            "",
+            "```python",
+            "import pandas as pd",
+            "from huggingface_hub import HfApi, hf_hub_download",
+            f"repo = {repo!r}",
+            "revision = HfApi().dataset_info(repo).sha",
+            f"path = hf_hub_download(repo, {hub_layout.PATHS['leaderboard.parquet']!r}, "
+            "repo_type='dataset', revision=revision)",
+            "print(revision, pd.read_parquet(path).head())",
+            "```",
+            "",
+        ]
+    lines += ["## Start here", "", "| I want to… | Open | What to look for |", "|---|---|---|"]
     if "leaderboard" in measured:
         lines.append(f"| Compare models | {file('leaderboard.csv', 'Leaderboard')} | Scores, uncertainty and coverage |")
     lines += [

@@ -5,17 +5,11 @@ from __future__ import annotations
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Rectangle
-from matplotlib.ticker import PercentFormatter
 
 from decisionlift.evaluations.A import synthesis as synth
-from decisionlift.reporting import layout, style
+from decisionlift.reporting import style
 from study.notebook_views.decision_diagnostics import (
-    dataset_rows,
-    distribution,
-    distribution_key,
-    row_guides,
     short,
 )
 
@@ -34,17 +28,6 @@ HEADS = {
     "informative": "Reversal\ntestable",
     "following": "Follows\nmeaning",
     "encoder_spearman": "Distance\nρ",
-}
-COMPARISONS = {
-    "log_loss": "Classification log loss",
-    "ece": "Calibration error",
-    "mean_top_probability": "Top answer probability",
-    "consensus_agreement": "Agreement with peers",
-    "wording_excess": "Change after rewording",
-    "field_order_excess": "Change after field reversal",
-    "option_order_excess": "Change after option reversal",
-    "encoder_spearman": "Encoder similarity",
-    "parameters_billion": "Verified parameter count",
 }
 
 
@@ -106,15 +89,16 @@ def model_fingerprint(measures: pd.DataFrame, *, reversal: pd.DataFrame | None =
     ax.xaxis.tick_top()
     ax.tick_params(length=0, pad=3)
     ax.spines[:].set_visible(False)
-    labels = {"A1": "A1   ·   Outcomes", "A2": "A2   ·   Presentation and meaning" if has_reversal else "A2   ·   Presentation", "A3": "A3"}
+    labels = {"A1": "Agreement with outcomes", "A2": "Presentation and meaning" if has_reversal else "Presentation",
+              "A3": "Embeddings"}
     for i, (phase, start) in enumerate(groups):
         end = groups[i + 1][1] if i + 1 < len(groups) else len(keys)
         if start:
             ax.axvline(start - .5, color=style.BACKGROUND_COLOR, lw=3, zorder=4)
-        head = labels[phase] if end - start >= 2 else phase
+        head = labels[phase]
         ax.annotate(head, xy=((start + end - 1) / 2, 1), xycoords=ax.get_xaxis_transform(),
                     xytext=(0, 25), textcoords="offset points", ha="center", va="center",
-                    fontsize=8.5, fontweight="semibold")
+                    fontsize=8.5, fontweight="bold")
     fig.legend(handles=[
         Patch(facecolor=cmap(.78), label="Better position in column"),
         Patch(facecolor=cmap(.22), label="Worse position in column"),
@@ -123,100 +107,9 @@ def model_fingerprint(measures: pd.DataFrame, *, reversal: pd.DataFrame | None =
     note = (" Reversal columns give the mean testable share and the conditional meaning score across "
             "eligible datasets. Counts replace partial scores and report coverage." if has_reversal else "")
     yield fig, "model_fingerprint", (
-        "Rows follow the mean within-dataset percentile for A1 discrimination. A1 columns report median "
-        "classification AUC, regression rank correlation and classification calibration error. A2 shows "
-        f"mean total variation above unchanged repeats for joint requests.{note} A3 compares the ranking of text "
+        "Rows follow the mean within-dataset percentile for discrimination. The first block reports median "
+        "classification AUC, regression rank correlation and classification calibration error. The second block shows "
+        f"mean total variation above unchanged repeats for joint requests.{note} The last column compares the ranking of text "
         "distances from individual fields with those from frozen encoders. Arrows mark the preferred direction. "
         "Shading compares positions within a column. Values retain their original units."
     )
-
-
-def measure_correlations(correlations: pd.DataFrame, measures: pd.DataFrame):
-    """One interval per association with quality. Omit the two inputs used to define quality."""
-    if correlations.empty:
-        return
-    records = {r.right if r.left == "quality_percentile" else r.left: r for r in correlations.itertuples()
-               if "quality_percentile" in (r.left, r.right)}
-    keys = [key for key in COMPARISONS if key in records and np.isfinite(records[key].rho)]
-    if not keys:
-        return
-    fig, ax = plt.subplots(figsize=style.SYNTH_CORRELATION_SIZE)
-    row_guides(ax, len(keys))
-    for i, key in enumerate(keys):
-        row = records[key]
-        if np.isfinite([row.ci_low, row.ci_high]).all():
-            ax.hlines(i, row.ci_low, row.ci_high, color=style.TOTAL_COLOR, lw=1.35)
-        ax.scatter(row.rho, i, s=35, color=style.A2_DIAGNOSTIC_COLORS[0],
-                   edgecolor=style.BACKGROUND_COLOR, linewidth=.6, zorder=3)
-        suffix = f"  ({row.models})" if row.models < len(measures) else ""
-        ax.text(1.02, i, f"{row.rho:+.2f}" + suffix, fontsize=8, va="center", transform=ax.get_yaxis_transform())
-    ax.set_yticks(range(len(keys)), [COMPARISONS[k] for k in keys], fontsize=8)
-    ax.axvline(0, color=style.MEDIAN_COLOR, lw=.9, ls="--")
-    ax.set_xlim(-1.06, 1.06)
-    ax.set_xticks([-1, -.5, 0, .5, 1])
-    ax.set_xlabel("Rank correlation with answer quality across models")
-    fig.suptitle("Which properties go with a higher answer quality rank?", x=.01, ha="left")
-    fig.supxlabel("Lines show descriptive 95% intervals from resampling models.", fontsize=8)
-    yield fig, "measure_correlations", (
-        "Each dot gives the Spearman correlation of a model property with mean within-dataset quality "
-        f"percentile. The analysis uses up to {len(measures)} models. Parentheses give smaller sample sizes. "
-        "Lines span the middle 95% of bootstrap estimates over models. The two measures used to construct "
-        "the quality percentile appear only in the accompanying correlation table."
-    )
-
-
-def dataset_model_quality(matrix: pd.DataFrame, profile: pd.DataFrame):
-    """Compare model spread with wording sensitivity for the same dataset."""
-    if matrix.empty:
-        return
-    prof = profile.set_index("dataset_id").reindex(matrix.index)
-    has_a2 = prof.wording_excess.notna().any()
-    widths = [2.4, 1] if has_a2 else [1]
-    fig, grid = plt.subplots(1, len(widths), sharey=True, squeeze=False, figsize=style.SYNTH_DATASET_SIZE,
-                             gridspec_kw={"width_ratios": widths})
-    fig.suptitle("Which datasets distinguish the models?", x=.01, ha="left")
-    ax = grid[0, 0]
-    for panel in grid[0]:
-        row_guides(panel, len(prof))
-        layout.task_rules(panel, prof.task)
-    for i, values in enumerate(matrix.to_numpy(float)):
-        distribution(ax, i, values)
-    for regression, reference in ((False, .5), (True, 0)):
-        rows = np.flatnonzero(prof.task.eq("regression") == regression)
-        if rows.size:
-            ax.vlines(reference, rows.min() - .5, rows.max() + .5, color=style.WINDOW_COLOR, ls="--", lw=.9)
-    dataset_rows(ax, prof.name, prof.task)
-    ax.set_xlim(min(-.05, float(prof.low.min()) - .05), 1.04)
-    ax.set_title("Answer quality across models")
-    ax.set_xlabel("Classification AUC or regression ρ")
-    if has_a2:
-        sensitivity = grid[0, 1]
-        sensitivity.barh(np.arange(len(prof)), prof.wording_excess, color=style.TOTAL_COLOR, height=.54)
-        sensitivity.set_title("Rewording")
-        sensitivity.set_xlabel("Median excess TV")
-        sensitivity.xaxis.set_major_formatter(PercentFormatter(1, decimals=1))
-        sensitivity.locator_params(axis="x", nbins=3)
-    handles = distribution_key("models") + [Line2D([], [], color=style.WINDOW_COLOR, ls="--", label="Chance")]
-    fig.legend(handles=handles, loc="outside lower center", ncol=4, fontsize=7.5)
-    caption = ("Each row shows model scores from the joint text. The dashed line marks chance class separation "
-               "(AUC 0.5) on classification tasks and zero rank correlation on regression tasks. "
-               "Rows are ordered within task by median score.")
-    if has_a2:
-        caption += (" Bars give the median change across models after rewording, measured in total variation "
-                    "above the change observed on unchanged repeats.")
-    yield fig, "dataset_model_quality", caption
-
-
-def strands_lines(position: pd.DataFrame) -> list[str]:
-    """Plain-text summary lines of one model's cohort position (for the printed report)."""
-    lines = []
-    for row in position.itertuples():
-        label = synth.MEASURE_LABELS.get(row.measure, row.measure)
-        if not np.isfinite(row.value):
-            lines.append(f"{label}: not measured ({row.models} other models measured).")
-            continue
-        lines.append(f"{label}: {row.value:.3f} (cohort median {row.cohort_median:.3f}, others "
-                     f"{row.others_min:.3f}-{row.others_max:.3f}; "
-                     + (f"{int(row.rank_best)} of {row.models} from the best)." if np.isfinite(row.rank_best)
-                        else f"{int(row.rank_high)} of {row.models} from the highest)."))
-    return lines

@@ -262,35 +262,6 @@ def test_extraction_workload_pools_timed_requests_and_never_estimates_untimed_mo
     plt.close(fig)
 
 
-def test_reuse_separates_cross_view_workload_from_within_view_repetition(monkeypatch):
-    from matplotlib.colors import to_rgba
-
-    from decisionlift.datasets.support.text_reuse import text_reuse_profile
-    from study.notebook_views import exploration
-
-    fields = pd.DataFrame({"a": ["x", "x", "y", None], "b": ["z", "z", None, None]})
-    summary = pd.DataFrame([
-        {"dataset_id": name, "dataset": name, "task_type": "regression",
-         **text_reuse_profile(frame, dataset_id=name)["summary"]}
-        for name, frame in (("included", fields), ("excluded", fields[["a"]]))
-    ])
-    lengths = pd.DataFrame({"dataset_id": summary.dataset_id, "dataset": summary.dataset,
-                           "text_columns": [2, 1], **{f"joint_tokens_{q}": [1, 1] for q in
-                           ("p01", "p25", "median", "p75", "p99", "max")}})
-    monkeypatch.setattr(exploration, "_removed", lambda: {"excluded"})
-    fig, _, _ = exploration.reuse_figure(summary, lengths)
-    per_column, extra_joint = fig.axes[1].containers
-    assert [bar.get_width() for bar in per_column] == [3, 2]
-    assert [bar.get_width() for bar in extra_joint] == [1, 0]
-    per_column, joint = fig.axes[2].collections
-    np.testing.assert_allclose(per_column.get_offsets()[:, 0], [40, 100 / 3])
-    np.testing.assert_allclose(joint.get_offsets()[:, 0], [100 / 3, 100 / 3])
-    assert per_column.get_offsets()[1, 1] != joint.get_offsets()[1, 1]
-    for points in (per_column, joint):
-        np.testing.assert_allclose(points.get_facecolors()[1], to_rgba(style.REMOVED_COLOR))
-    plt.close(fig)
-
-
 def test_batched_gpu_rate_uses_requests_inside_batches(tmp_path):
     stage = {"stage": "decision_inference", "dataset_id": "d", "items": 8,
              "observations": 4, "wall_seconds": 36}
@@ -396,7 +367,7 @@ def test_ledger_views_keep_resolved_aliases_and_unclassified_attempts():
     assert register.loc[register.state.eq("TIMEOUT"), "gpu_hours"].item() == sample["gpu_hours"]
 
 
-def test_ledger_views_classify_group_b_jobs_and_draw():
+def test_ledger_views_classify_group_b_jobs():
     from decisionlift.platform.vsc.compute_ledger import stage_of
 
     assert stage_of("decisionlift-prepare-probe") == "label_trained_classifier"
@@ -406,31 +377,13 @@ def test_ledger_views_classify_group_b_jobs_and_draw():
     assert (by_study.successful_gpu_hours <= by_study.gpu_hours + 1e-12).all()
     register = study_audit.failure_register(jobs)
     assert register.jobs.sum() == len(jobs)
-    from study.notebook_views.audit import compute_figure, failure_register_figure
-
-    for fig, name, _ in (failure_register_figure(register), compute_figure(by_study)):
-        assert name in {"failure_register", "compute_and_spending"}
-        plt.close(fig)
 
 
-def test_runtime_table_and_figure_from_export_folds():
+def test_runtime_table_from_export_folds():
     plan = fixture_plan(("B1", "B2"))
     plan = plan[plan.provider.isna() | plan.provider.isin(["jev", "strands"])]
     fits = study_audit.fit_seconds(fixture_folds(plan, drop_models=()))
     assert set(fits.family) >= {"no text", "decision", "frozen", "decision+frozen"}
-    from study.notebook_views.audit import runtime_figure
-
-    families = sorted(set(study_audit.FEATURE_FAMILY.values()))
-    planned = fits[fits.model_id.isin(paper.MAIN_PREDICTORS)]
-    cases = pd.concat([planned.iloc[:1].assign(family=f) for f in families], ignore_index=True)
-    plotted = pd.concat([planned, cases], ignore_index=True)
-    fig, name, caption = runtime_figure(plotted)
-    assert name == "fit_runtime" and f"({len(plotted)} arms)" in caption
-    assert sum(len(c.get_offsets()) for ax in fig.axes for c in ax.collections) == len(plotted)
-    assert {t.get_text() for t in fig.legends[0].get_texts()} == set(families)
-    plt.close(fig)
-    with pytest.raises(ValueError, match="Unmapped audit"):
-        runtime_figure(fits.assign(family="new"))
 
 
 def test_fit_seconds_pairs_width_and_time_within_observed_folds():
@@ -444,7 +397,6 @@ def test_fit_seconds_pairs_width_and_time_within_observed_folds():
 
 
 def test_glance_table_keeps_task_families_apart_and_pools_only_the_share():
-    from study.notebook_views.overview import study_at_a_glance
     from study.synthesis_overview import glance_table
 
     table = glance_table(fixture_gains(), n_boot=200)
@@ -452,9 +404,6 @@ def test_glance_table_keeps_task_families_apart_and_pools_only_the_share():
     assert table[table.scope.eq("pooled")].datasets.eq(18).all()
     assert table[table.scope.ne("pooled")].datasets.eq(9).all()
     assert table.predictors.eq(len(PREDICTORS)).all()
-    fig, name, _ = study_at_a_glance(table)
-    assert name == "study_at_a_glance"
-    plt.close(fig)
 
 
 def test_glance_coverage_counts_only_defined_headroom_without_losing_raw_gains():
@@ -478,7 +427,6 @@ def test_qualification_uses_native_attempt_order_and_the_matching_profile_runtim
 
     from decisionlift.evaluations.common import acceptance, qualification
     from study import notebook_study
-    from study.notebook_views.study import qualification_figure
 
     arm = {"model": "causilo_1_5", "feature_set": "non_text", "dataset_id": "test_dataset"}
     monkeypatch.setattr(notebook_study.paths, "phase_path", lambda *args: tmp_path)
@@ -513,15 +461,10 @@ def test_qualification_uses_native_attempt_order_and_the_matching_profile_runtim
     table = notebook_study.predictor_evidence()
     model = table.set_index("model").loc["causilo_1_5"]
     assert model.contract_status == "failed" and model.profiles_passed == 0
-    fig, _, _ = qualification_figure(table)
-    labels = [text.get_text() for text in fig.axes[0].texts]
-    assert labels.count("failed") == 1 and "pending" in labels
-    plt.close(fig)
 
 
-def test_confirmatory_forest_and_qualification_matrix_draw():
+def test_confirmatory_forest_draws_a_partial_family():
     from study.notebook_views.overview import confirmatory_forest
-    from study.notebook_views.study import qualification_figure
 
     results = pd.DataFrame({"contrast": [f"contrast {i}" for i in range(8)],
                             "estimate": np.linspace(-0.02, 0.05, 8), "low": np.linspace(-0.04, 0.02, 8),
@@ -530,35 +473,55 @@ def test_confirmatory_forest_and_qualification_matrix_draw():
     fig, name, _ = confirmatory_forest(results)
     assert name == "confirmatory_family"
     plt.close(fig)
-    predictors, profiles = fixture_profiles()
+    _, profiles = fixture_profiles()
     # KumoTabular left the paper roster on 9 December 2026: no override profile is planned.
     assert "Kumo override" not in set(profiles.family)
-    predictors["qualification"] = ["pending qualification" if m == "causilo_1_5" else "qualified"
-                                   for m in predictors.model]
-    fig, name, caption = qualification_figure(predictors, profiles)
-    assert name == "predictor_qualification" and "500" not in caption and "Kumo" not in caption
-    assert "protocol and predictor still match" in caption and "stored predictions" in caption
-    assert {"column refit", "training size"} <= {tick.get_text() for tick in fig.axes[0].get_xticklabels()}
-    assert "Causilo 1.5 (pending qualification)" in {tick.get_text() for tick in fig.axes[0].get_yticklabels()}
-    plt.close(fig)
 
 
 def test_feature_design_wording_is_current():
-    from decisionlift.evaluations.common.campaign import benchmark_plan
     from decisionlift.reporting.build_review import regression_scale_figure
-    from study.notebook_views.feature_design import input_design_figure, predictor_width_figure
+    from study.notebook_views.feature_design import input_design_figure
 
     fig, _, caption = input_design_figure()
     plt.close(fig)
     assert "four fixed predictors" in caption
-    summary = pd.DataFrame([{"dataset_id": d, "dataset": d, "task_type": t} for d, t in roster()[1].items()])
-    fig, _, caption = predictor_width_figure(pd.DataFrame(benchmark_plan(cohort="open_weight")), summary)
-    plt.close(fig)
-    assert "16 selected decision models" in caption
-    assert "excluded for Kumo" not in caption and "Experiment" not in caption
     fig, _, caption = regression_scale_figure({str(i): f"Level {i}: text" for i in range(-4, 5)})
     plt.close(fig)
     assert "probability-weighted mean" not in caption
+
+
+def test_frozen_review_does_not_count_scoped_updates_as_additional_profiles(tmp_path, monkeypatch):
+    from decisionlift.api import file_sha256
+    from study import notebook_study
+
+    files = tmp_path / "accepted"
+    files.mkdir()
+    monkeypatch.setattr(notebook_study.paths, "phase_path", lambda *args: tmp_path)
+    arm = {"phase": "B5", "model": "linear"}
+    items = []
+    for i, body in enumerate([
+        {"status": "preflight_passed"},
+        {"status": "predictor_contracts_passed_requires_full_fold_profile", "model": "linear"},
+        {"status": "full_fold_profile_passed", "arm": arm},
+    ]):
+        path = tmp_path / f"report{i}.json"
+        path.write_text(json.dumps(body))
+        items.append({"path": "../" + path.name, "sha256": file_sha256(path)})
+    record = dict(accepted=True, stage="B0", decision_cohort="demo", reviewed_by="site", reviewed_at="2026-12-01",
+                  qualified_predictors=["linear"], verification_job="10", evidence=items,
+                  frozen={"frozen": True, "git_head": "a" * 40}, production_phases=["B1", "B5"])
+    latest = files / "demo.json"
+    latest.write_text(json.dumps(record))
+    (files / f"demo-{file_sha256(latest)}.json").write_bytes(latest.read_bytes())
+    scoped = files / "pending.json"
+    scoped.write_text(json.dumps(dict(record, verification_job="11", production_phases=["B5"], profile_scope="B5")))
+    scoped.rename(files / f"demo-B5-{file_sha256(scoped)}.json")
+    report = notebook_study.recorded_campaign(cohort="demo", plan=[arm, dict(arm, model="tree")])
+    assert report["profiles"] == 1 and not report["matches_plan"] and report["expected_profiles"] == 2
+    assert [r["verification_job"] for r in report["b5_reviews"]] == ["11"]
+    path.write_text("{}")
+    with pytest.raises(ValueError, match="missing or changed"):
+        notebook_study.recorded_campaign(cohort="demo", plan=[arm])
 
 
 def test_overview_retains_passed_contracts_of_the_frozen_b0_revision():

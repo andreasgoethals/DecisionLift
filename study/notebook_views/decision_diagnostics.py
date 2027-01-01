@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import numpy as np
-from matplotlib.lines import Line2D
 
 from decisionlift.reporting import layout, style
 
@@ -62,14 +61,6 @@ def distribution(ax, y, values):
     ax.scatter(median, y, s=22, color=color, edgecolor=style.BACKGROUND_COLOR, linewidth=0.55, zorder=4)
 
 
-def distribution_key(unit):
-    return [
-        Line2D([], [], color=style.NON_TEXT_COLOR, lw=1, label=f"Range across {unit}"),
-        Line2D([], [], color=style.A2_DIAGNOSTIC_COLORS[0], lw=4, alpha=0.45, label="Middle 50%"),
-        Line2D([], [], color=style.A2_DIAGNOSTIC_COLORS[0], ls="", marker="o", ms=4, label="Median"),
-    ]
-
-
 def dataset_rows(ax, names, tasks):
     """Directly label each task block, including in monochrome copies."""
     labels = list(names)
@@ -81,12 +72,12 @@ def dataset_rows(ax, names, tasks):
     axis = ax.secondary_yaxis("left")
     axis.set_yticks(range(len(labels)), [layout.TASK_LABELS[t] for t in tasks], fontsize=7.5)
     axis.spines["left"].set_visible(False)
-    axis.tick_params(length=0, pad=86)
+    axis.tick_params(length=0, pad=96)
     for i, tick in enumerate(axis.get_yticklabels()):
         if i and tasks[i] == tasks[i - 1]:
             tick.set_visible(False)
         tick.set_color(style.TASK_COLORS[tasks[i]])
-        tick.set_fontweight("semibold")
+        tick.set_fontweight("bold")
 
 
 def data_order(values, metric, *, descending=True, roster=None):

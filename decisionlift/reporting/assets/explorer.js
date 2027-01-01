@@ -1,7 +1,7 @@
 // All inputs are release metadata. Keep navigation and downloads local to the page.
 const asText = s => String(s ?? "").replaceAll("_", " ");
 const integer = n => Number.isFinite(n) ? n.toLocaleString("en-US") : "—";
-const distinct = values => [...new Set(values.filter(Boolean))].sort();
+const distinct = values => [...new Set(values.filter(v => v===0||Boolean(v)))].sort();
 function option(id, key, title) {
   const item = html("option", title, byId(id));
   item.value = key;
@@ -37,11 +37,11 @@ if (/^[\w.-]+\/[\w.-]+$/.test(D.hub)) linkOut(byId("hub"), "https://huggingface.
 const tableNames = {
   complements:"Added value beyond three baselines",
   within_task_links:"Behaviour vs gains by dataset and predictor",
-  after_tuning:"B3 · Gain over fine-tuned embeddings by model",
-  label_budget:"B5 · Matched changes by training size",
+  after_tuning:"Gain over fine-tuned embeddings by model",
+  label_budget:"Matched changes by training size",
   matched_associations:"Behaviour and lift on matching datasets",
   context_scores:"Study comparisons by task and predictor",
-  all_tests:"Group A · individual model measurements", controls:"Group A · encoder controls and compute",
+  all_tests:"Answer behaviour · individual model measurements", controls:"Answer behaviour · encoder controls and compute",
   leaderboard:"Model scores and coverage", behaviour:"Behaviour and uncertainty", models:"Model revisions",
   site_per_dataset:"Scores by dataset", cost:"Extraction cost", metric_intervals:"Metric intervals",
   model_differences:"Paired model differences", predictor_matrix:"Predictor matrix",

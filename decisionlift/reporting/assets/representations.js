@@ -153,7 +153,7 @@ function compareAddedValue(box,rows,data,selected,p,id,other,method,unit){
 function nativeResults(box,data,sets,ids,unit){
   const pairs=ids.flatMap(id=>nativePairs(data,sets,id));
   if(!pairs.some(p=>finite(p.change)))return;
-  const header=heading(box,"B4   /   Matched native predictors","Do the answers help systems that already read the text?",
+  const header=heading(box,"Matched native predictors","Do the answers help systems that already read the text?",
     "Each row holds the entire text-aware predictor fixed. A change requires both scores on every selected dataset.");
   table(box,["Text-aware predictor","Decision model","Without answers","With answers","Δ "+unit,"Tasks"],pairs,r=>[
     learner(r.predictor),label(r.model),ordinary(r.before),ordinary(r.after),delta(r.change,4),r.matched+"/"+r.datasets]);
@@ -170,7 +170,7 @@ function inputComparison(box,compact,focus,peer){
   const family=loadLabel("family",families.map(([k])=>k));
   const selected=catalogue.filter(d=>(d.task==="regression")===(family==="regression"));
   const unit=family==="regression"?"R²":"AUC";
-  const title=heading(box,compact?"Group B   /   Prediction gains":"Average held-out scores",
+  const title=heading(box,compact?"Prediction gains":"Average held-out scores",
     compact?"Which model adds more to this predictor?":"Which text inputs help the same predictor?",
     compact?null:"Compare decision features, generic embeddings and embeddings fine-tuned with training labels. Add the answers to each representation on the same test rows. Native systems change the entire pipeline.");
   const controls=node(box,"controls recipe");

@@ -189,6 +189,23 @@ assert.deepEqual(series(data),[]);
 """)
 
 
+def test_same_model_counts_keep_strict_signs_and_do_not_pool_metrics(run_js):
+    run_js("""
+const rows = [
+  {unit:"AUC",margin:.01,comparisons:4,worse_alone_but_helps:1},
+  {unit:"R²",margin:0,comparisons:3,worse_alone_but_helps:2},
+  {unit:"AUC",margin:0,comparisons:4,worse_alone_but_helps:3},
+  {unit:"AUC",margin:0,comparisons:2,worse_alone_but_helps:0}
+];
+assert.deepEqual(fixedSignCounts(rows),[
+  {unit:"AUC",margin:0,opposite:3,n:6},
+  {unit:"AUC",margin:.01,opposite:1,n:4},
+  {unit:"R²",margin:0,opposite:2,n:3}
+]);
+assert.deepEqual(fixedSignCounts([]),[]);
+""")
+
+
 def test_landing_view_switches_the_score_and_export_together_and_limits_the_claim(run_js):
     run_js("""
 const cells=["B1","B2","B3"].map((evaluation,i)=>({
@@ -197,15 +214,16 @@ const cells=["B1","B2","B3"].map((evaluation,i)=>({
 }));
 const typical=selectedComplements(cells,"median");
 const average=selectedComplements(cells,"mean");
-assert.equal(familySummary(typical).change,.375);
-assert.equal(familySummary(average).augmented,-2);
-assert.equal(familySummary(average).change,-2.25);
+assert.equal(mean(typical.map(r=>r.change)),.375);
+assert.equal(average[0].augmented,-2);
+assert.equal(average[0].change,-2.25);
 assert.equal(average[0].aggregate,"mean");
 assert.equal("median_score" in average[0],false);
 assert.equal("mean_score" in typical[0],false);
 assert.equal(cells[0].change,.5);
-assert.match(gainHeadline(typical),/remain positive/);
-assert.doesNotMatch(gainHeadline(typical.map((r,i)=>i===1?{...r,predictor:"q"}:r)),/remain positive/);
+assert.equal(replaceOrAdd(typical,"B2")[0].replace,.5);
+assert.equal(replaceOrAdd(typical,"B2")[0].add,.375);
+assert.deepEqual(replaceOrAdd(typical.map((r,i)=>i===1?{...r,predictor:"q"}:r),"B2"),[]);
 const alternative=typical.map((r,i)=>i===2?{...r,baseline:.875,augmented:.94,change:.065}:r);
 assert.equal(replaceOrAdd(alternative)[0].replace,-.125);
 assert.equal(replaceOrAdd(alternative)[0].add,.065);
@@ -216,9 +234,7 @@ assert.deepEqual(replaceOrAdd(coupled.slice(1)),[]);
 assert.deepEqual(replaceOrAdd([...alternative,alternative[0]]),[]);
 assert.deepEqual(replaceOrAdd(typical.map((r,i)=>i===2?{...r,models:1}:r)),[]);
 assert.deepEqual(replaceOrAdd(typical.map((r,i)=>i===2?{...r,baseline:null}:r)),[]);
-assert.doesNotMatch(gainHeadline(average),/remain positive/);
-assert.doesNotMatch(gainHeadline(typical.slice(0,2)),/remain positive/);
-assert.doesNotMatch(gainHeadline([...typical,{...typical[0],metric:"roc_auc",dataset:"c"}]),/remain positive/);
+assert.deepEqual(replaceOrAdd(typical.slice(0,2)),[]);
 assert.equal(selectedComplements([{...cells[0],mean_score:null}],"mean")[0].aggregate,"median");
 """)
 

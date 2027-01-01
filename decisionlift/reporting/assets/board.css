@@ -22,6 +22,9 @@ td .name:hover{color:var(--blue)}
   :is(.matrix,.paired) thead{display:none}
   :is(.matrix,.paired) tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--rule);padding:6px 0}
   .paired tr{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .matrix.sensitivity tr{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .matrix.sensitivity tr:has(>:nth-child(5)){grid-template-columns:repeat(4,minmax(0,1fr))}
+  .matrix.sensitivity td:not(:first-child)::before{min-height:2.7em}
   :is(.matrix,.paired) td{display:block;text-align:center;border:none}
   :is(.matrix,.paired) td:first-child{grid-column:1/-1;min-width:100%!important;text-align:left;font-size:13px}
   :is(.matrix,.paired) td:before{content:attr(data-heading);display:block;font-size:10px;color:var(--muted);font-weight:610;margin-bottom:4px}

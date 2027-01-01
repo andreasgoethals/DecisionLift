@@ -20,7 +20,7 @@ function ranking(){
   if(!tuned){
     const unranked=D.leaderboard.filter(r=>models.includes(r.component)&&utilityStatus(r));
     if(unranked.length){
-      const box=more(root,"Unranked B1 measurements · "+count(unranked.length,"model"));
+      const box=more(root,"Unranked measurements · "+count(unranked.length,"model"));
       table(box,["Model","Reason"],unranked,r=>[modelButton(r.component),utilityStatus(r)]);
     }
   }
@@ -34,7 +34,7 @@ function ranking(){
     exportRows(root,ordered.map(r=>({model:label(r.id),rank:rank.get(r.id),[yKey]:r.y})),"leaderboard-"+yKey);
     return;
   }
-  if(hasGain&&tuningKeys.length)segment(root,"Leaderboard outcome",targets.map(k=>[k,k==="utility"?"B1 · Gap closed":"B3 · "+titleOf(k)+" beyond fine-tuned E5"]),
+  if(hasGain&&tuningKeys.length)segment(root,"Leaderboard outcome",targets.map(k=>[k,k==="utility"?"Gap closed":titleOf(k)+" beyond fine-tuned E5"]),
     yKey,mode=>setState({mode,sort:""}));
   const grid=node(root,"split");
   const story=node(grid,"card analysis");
@@ -90,11 +90,14 @@ function ranking(){
       (finite(r.x)?"":" · incomplete "+titleOf(xKey)+" · view profile");
     if(ci.every(finite))html("span",conf(yKey)+" interval "+ci.map(v=>showVal(v,yKey)).join(" to "),b,"mobile-ci");
   }
-  html("small",tuned?"Positive values mean the predictor improved. B3 ranks use point estimates. Intervals are unavailable in this summary.":
+  html("small",tuned?"Positive values mean the predictor improved. Ranks use point estimates. Intervals are unavailable in this summary.":
     "Choose a row with both measurements. Ranks use unrounded scores. The vertical tick marks zero when it falls within the interval scale.",board);
   if(hasGain&&!tuned){
-    if(D.minimum_gap===0)html("p","B1 retains every positive gap after a revision to the rule. A small gap can amplify a small raw gain.",board,"fine");
+    if(D.minimum_gap===0)html("p","Every positive gap counts after a revision to the rule. A small gap can amplify a small raw gain.",board,"fine");
     tailMessage(board,D.paired_gains.filter(r=>preds.includes(r.predictor)),ranked);
+    if(ranked.some(id=>finite(scoreByModel.get(id)?.median_dataset_lift)))
+      button(board,"Check sensitivity to predictors and datasets →",
+        ()=>goTo("gains",{mode:"matrix",units:"sensitivity"}),"link");
   }
   const links=node(board,"links");
   button(links,"Inspect "+label(active)+" →",()=>openProfile(active),"link");

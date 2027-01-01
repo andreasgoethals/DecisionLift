@@ -374,6 +374,68 @@ Both summary and full downloads check the suite, version and record count. The f
 
 A complete evidence release is a separate choice. Prepare approved prediction cells under `results/<suite>/artifacts/predictions/` and use `decisionlift.results.fetch.stage` with `artifacts=True` after inspecting evidence for redistribution rights. The full installer uses `fetch --artifacts` and also checks the evidence digests, response inventory and every prediction fold. Missing or unreferenced folds block installation. Full metric verification requires matching local data. Verification and re-execution prefer installed predictions unless you pass `--artifacts DIR`.
 
+## What the first edition covers
+
+The [study audit](../notebooks/general/3_study_audit.ipynb) distinguishes saved folds from verified comparisons. The [framework notebook](../notebooks/general/5_framework_results.ipynb) reads the published records independently of the original prediction databases.
+
+### Answer behaviour
+
+The study has verified joint and per-column features for 16 decision models on 18 datasets, plus three frozen encoders on all 18. A1 covers all 576 decision-feature blocks. A2 includes 192 answer-meaning comparisons on the applicable binary and regression datasets. A3 compares decision and embedding distances. The suite records link each reported number to its source. For releases whose exporter omitted a revision, the [historical source evidence](../config/general/4_synthesis/historical_sources.yaml) binds the available native job evidence to the exact export checksum. A3 records identify the source used by all 18 dataset workers.
+
+The meaning test reverses the meanings of the answer options. A nearly symmetric answer would look the same whether the model followed the new meanings or ignored them. In 11 of the 192 comparisons, none of the 500 paired requests could distinguish the two behaviours at the registered threshold. The [coverage table](../results/decisionlift-v1/summaries/behaviour.csv) shows the available evidence and withholds a complete-panel rank for those four models on that measure.
+
+A2 compares each intervention with an unchanged request executed in the same run. For three batch-sensitive models, companion requests and their order are held fixed. Strands 2B reproduced the archived probabilities exactly on 11 datasets. On seven datasets, some fresh probabilities differed by up to 0.0192. The exports retain those differences and the paired intervention effects.
+
+The signed Strands audit counted 4,909 of 16,876 original requests above the 0.001 tolerance. Of those, 93 were at the boundary within floating-point precision. New native runs record `probability-ulp-v1` in their design and count those as ties. The [comparison code](../decisionlift/evaluations/A/replay_evidence.py) reproduces the original counts for historical evidence. Keep different protocol runs in separate output roots.
+
+### Product Sentiment
+
+Interpret the direct scores for this dataset with care. The [published MulTaBench mapping](https://github.com/alanarazi7/MulTaBench/blob/3bb95079a6146ed35d45187e98bcad5b063273a1/multabench/datasets/annotated/MUL_TEXT_CONSUMER_PRODUCT_SENTIMENT.py) follows the [competition description](https://analyticsindiamag.com/deep-tech/product-sentiment-classification-weekend-hackathon-19). Codes 2 and 3 mean “Positive” and “No Sentiment” in that description. Earlier annotations of the same posts suggest the reverse.
+
+We compared [the published table](https://huggingface.co/datasets/multabench/core-text-cls-product-sentiment) with [a 2021 copy of the SXSW annotations](https://github.com/lauravlad/Twitter-Sentiment-Analysis-Apple-Google/blob/42c620a9278645462060fdad2880bd0fdeb6f61d/list.csv) and [a second copy](https://huggingface.co/datasets/rahmaabusalma/Product_Tweets_Dataset/blob/3e5ca2d797b48ee8b68ab8bc2a11f289cbc992fe/final_data.csv). Both copies give the same counts and share a source. Each exact text counts once. We excluded conflicting labels in either file. We could match 5,079 of the 5,084 distinct texts unambiguously.
+
+| Released name | Earlier annotation | Distinct texts |
+| --- | --- | ---: |
+| Positive | No emotion toward brand or product | 3,009 |
+| No Sentiment | Positive emotion | 1,649 |
+| Negative | Negative emotion | 324 |
+| Cannot Say | I can't tell | 97 |
+
+**Effect on interpretation.** We reproduced the released joint scores on all 5,091 rows before testing a hypothetical exchange of the two names for scoring only. Median macro AUC across the 16 models rose from 0.540 to 0.800. Median calibration error fell from 0.504 to 0.102. A trained predictor can learn a mapping between probability columns and the published codes. Direct scoring instead assumes that the columns and names agree.
+
+The benchmark keeps the published labels, questions, splits and scores. The [direct comparison](../notebooks/A/A1.ipynb) and [model choice analysis](../notebooks/B/B6.ipynb) also report a sensitivity check that omits this dataset. The mean classification gain over tuned E5 changes from 0.0059 to 0.0053 AUC. Its average within-task rank correlation with direct discrimination rounds to 0.78 either way.
+
+To check the counts, download either linked reference CSV as published and run `python -m study.sentiment_audit PATH_TO_CSV` with the study table installed. Add `--scores` to repeat the scoring check with the verified A1 export and its local joint feature blocks. The [audit](../study/sentiment_audit.py) verifies the file hashes and prints aggregates only.
+
+### Predictive comparisons
+
+[Experiment 0](../notebooks/general/0.ipynb) qualifies extraction and [A0](../notebooks/A/A0.ipynb) qualifies the behavioural comparisons. [B0](../notebooks/B/B0.ipynb) qualified all seven runtimes for the original comparison using 174 full-fold profiles. The first B5 revision passed a fresh preflight, four predictor contracts and 27 measured folds. The revised linear contract covers the small-sample extrapolation checks. Each reported Group B result still requires five verified outer folds.
+
+Those 174 profiles refer to the original qualification. A fresh launch checks the current implementation against its own requirements. The catalogue now includes revised low-label checks and the optional native-system extension. A pending check on new code does not revoke a recorded qualification.
+
+**How many labels are available?** The [B5 notebook](../notebooks/B/B5.ipynb) compares 63,756 configurations across 318,780 fold scores, including draws of 32 and 64 labels. Early linear regressions were unstable with low-rank embeddings or inputs far outside the small training sample. The current version uses ridge regression and limits each numeric input to its training range, including for the baseline. Negative scores remain visible.
+
+**Which calls are worth making?** The [B6 study](../notebooks/B/B6.ipynb) replays predictions from all 18 tables. At a quarter of the new joint requests, a ridge rule trained on other tables gained 0.0518 AUC over the structured baseline, compared with 0.0508 for random allocation. On regression the corresponding gains were 0.0800 and 0.0894 R². The rule beat random allocation on five of nine classification tables and three of nine regression tables. A quarter of new joint requests still uses roughly 86% of all calls once training is included.
+
+When rows instead need both joint and per-field answers, ridge beats random allocation by 0.0074 AUC on average but trails it by 0.0205 R². These exploratory comparisons show why a useful answer alone is insufficient to decide which rows to query. The [replay reports](../study/README.md#reproducing-the-selection-analysis) are study diagnostics outside the model ranking.
+
+The revised B1 leaderboard includes all 18 datasets. On Montgomery Salaries the Causilo and TabPFN baselines exceed 0.98 R², so small changes can produce large percentages. Compare the raw scores too. We removed the original minimum gap after examining the scores. The 12 comparisons therefore use an amended analysis. Holm adjustment controls multiplicity within this family and cannot undo the decision to change the rule after seeing results. The original evidence remains available for replay.
+
+The current explorer accompanies the primary B1 mean with the median over datasets and a separate mean excluding the linear or logistic predictor. The sensitivity views retain the same datasets. Neither changes the official order. In the first edition the Intern 4B and linear regression combination on Video Games Sales has a very negative R². A finite negative score is a possible outcome on held-out data and remains in the primary mean.
+
+### Checking the original evidence
+
+A fresh clone can verify record schemas, component revisions and the published inventory with `--records-only`. With the original evidence available, omit the flag to reproduce Group A scores from the exports and Group B scores from saved outer-test predictions and labels joined by row ID. To rebuild one missing cell, run `python -m decisionlift cell --suite decisionlift-v1 --evaluation A2 --component strands --dataset BIN_TEXT_JIGSAW_TOXICITY`.
+
+For a fresh inference check, `decisionlift verify --plan-reexecution --suite decisionlift-v1` records the seed and sampled row IDs. Without the matching evidence the command reports what is unavailable and exits with status 2. Repeat a selection with `--seed`. In the qualified runtime, use `--reexecute` to refit the original fold and compare predictions by row ID. The full test batch is predicted before selecting the sample. Place compact historical evidence under `results/<suite>/artifacts/evidence/sha256/<digest>`.
+
+To prepare a portable copy from verified source stores, export both views and check them against the release index. The resulting tables omit raw text, outcomes and non-text predictors.
+
+```bash
+python -m decisionlift export responses --suite decisionlift-v1 --out results/decisionlift-v1/artifacts/responses
+python -m decisionlift verify --suite decisionlift-v1 --responses results/decisionlift-v1/artifacts/responses
+```
+
 ## Review and branch protection
 
 The [results workflow](../.github/workflows/results.yml) checks schemas, source commits, evidence and metric ranges. It independently rebuilds each suite's summary tables. A [separate check](../.github/workflows/result-ownership.yml) runs the base branch's ownership code with read-only access. It reads the pull request creator's numeric GitHub ID and examines Git changes without executing the contributor's code. A contributor can add a new component. An existing or reserved component needs a grant in [the base branch registry](../.github/result-owners.json), keyed by component name with an array of numeric account IDs. Only the repository owner can grant access, delete records or edit attestations.

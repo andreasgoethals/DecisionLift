@@ -41,4 +41,9 @@ DATASET = MulTaBenchDataset.create(
     semantics=SEMANTICS,
     task_type='multiclass_classification',
     target='Sentiment',
+    interpretation_note=(
+        'Product Sentiment retains the published labels. “Positive” and “No Sentiment” appear reversed '
+        'against earlier annotations of the same texts. Direct accuracy, discrimination and calibration '
+        'here measure agreement with the released codes. A trained predictor can learn their mapping.'
+    ),
 )

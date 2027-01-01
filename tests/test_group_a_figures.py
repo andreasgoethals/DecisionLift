@@ -57,14 +57,14 @@ def _check(figures, names):
     for fig, name, caption in figures:
         fig.canvas.draw()
         width, height = fig.get_size_inches()
-        expected = style.PAPER_SPAN if name == "wording_and_meaning" else style.WIDTH_FULL
+        expected = style.PAPER_SPAN if name == "presentation_and_meaning" else style.WIDTH_FULL
         assert width == expected and height <= style.MAX_HEIGHT + 1e-9
         assert caption and "significant" not in caption.lower()
         plt.close(fig)
 
 
-def test_meaning_figure_separates_undefined_from_low_following():
-    from study.notebook_views.stability import meaning_figure, meaning_profile
+def test_meaning_profile_separates_undefined_from_low_following():
+    from study.notebook_views.stability import meaning_profile
 
     rows = []
     for dataset, count in (("x", 0), ("y", 1)):
@@ -78,9 +78,6 @@ def test_meaning_figure_separates_undefined_from_low_following():
     row = profile.iloc[0]
     assert row.following == .75 and row.following_n == 1 and np.isnan(row.following_lo)
     assert row.informative == .25 and row.informative_n == 2
-    fig, name, caption = meaning_figure(profile)
-    assert [t.get_text() for t in fig.axes[-1].texts] == ["1/2"]
-    _check([(fig, name, caption)], ["wording_and_meaning"])
     with pytest.raises(ValueError, match="current score"):
         meaning_profile(dict(tables, _stale=["changed A2/file.json"]), ["kev"])
     tables["per_dataset"].loc[3, "value"] = 0
@@ -164,7 +161,7 @@ def test_geometry_summaries_leave_undefined_fields_out():
         group_a.geometry_by_dataset(pd.concat([combined, missing]))
 
 
-def test_a1_figures_render_from_fixture_exports(a1_values, properties):
+def test_a1_figures_render_from_fixture_exports():
     from study.notebook_views import outputs, zero_shot
 
     style.apply()
@@ -174,63 +171,42 @@ def test_a1_figures_render_from_fixture_exports(a1_values, properties):
     assert set(values.loc[values.metric.eq("overconfidence"), "task"]) <= set(group_a.CLASSIFICATION)
     order = outputs.profile_order(values)
     assert sorted(order) == sorted(values.provider.unique())
-    figures = [*outputs.model_profile_strip(values, properties, order=order),
-               *outputs.agreement_figure(group_a.agreement_matrices(a1["pairs"]), order),
-               *zero_shot.direct_score_figures(a1["quality"], a1["reliability"], highlight=("strands",), order=order)]
-    _check(figures, ["model_profile_strip", "pairwise_agreement_joint", "standalone_quality_map", "calibration_map",
-                     "standalone_reliability"])
+    figures = zero_shot.direct_score_figures(a1["quality"], a1["reliability"], highlight=("strands",), order=order)
+    _check(list(figures), ["standalone_quality_map", "standalone_reliability"])
     with pytest.raises(ValueError, match="At most"):
         list(zero_shot.reliability_figure(a1["reliability"], highlight=("jev", "kev", "sii", "h2o")))
-    assert list(outputs.model_profile_strip(a1_values.iloc[:0], properties)) == []
 
 
-def test_clustered_order_puts_similar_models_together():
-    from study.notebook_views.outputs import clustered_order
-
-    means = pd.DataFrame([("a", "b", 0.95), ("a", "c", 0.2), ("b", "c", 0.25), ("a", "d", 0.3), ("b", "d", 0.3),
-                          ("c", "d", 0.9)], columns=["model_a", "model_b", "top_agreement"])
-    order = clustered_order(means, ["a", "c", "b", "d"])
-    assert abs(order.index("a") - order.index("b")) == 1 and abs(order.index("c") - order.index("d")) == 1
-
-
-def test_a2_figures_render_with_and_without_the_gated_margin(properties):
+def test_a2_figure_keeps_stability_beside_meaning():
     from study.notebook_views import stability
 
     style.apply()
     a2 = a2_tables()
-    order = layout.model_order(properties.provider, properties)
-    skill = group_a.averaging_skill_summary(a2["averaging_quality"])
-    by_dataset = group_a.averaging_skill_by_dataset(a2["averaging_quality"])
-    tests = skill[["provider", "factor"]].assign(p_holm=0.04, bayes_p_worse=0.1, bayes_p_equivalent=0.3,
-                                                 bayes_p_better=0.6)
-    plain = list(stability.averaging_skill_forest(skill, by_dataset, order=order))
-    gated = list(stability.averaging_skill_forest(skill, by_dataset, order=order, tests=tests))
-    assert len(gated[0][0].axes) == 2 * len(plain[0][0].axes)
-    assert "Holm" in gated[0][2] and "Holm" not in plain[0][2]
     excess = group_a.excess_summary(a2["mode_effects"])
     flips = group_a.flip_rate_by_dataset(a2["mode_effects"])
     assert set(flips.factor) == {"wording", "field_order", "option_order"} and flips.flip_rate.between(0, 1).all()
-    _check([*stability.excess_change_figure(excess, order=stability.stability_order(excess), replay_max=0.0),
-            *stability.sensitivity_by_dataset(flips, replay_max=0.0), *plain, *gated],
-           ["excess_change", "sensitivity_by_dataset", "averaging_skill", "averaging_skill"])
+    order = stability.stability_order(excess)
+    profile = pd.DataFrame({"component": order, "following": .8, "following_lo": .7, "following_hi": .9,
+                            "following_n": 12, "following_total": 12, "informative": .5})
+    profile.loc[0, "following_n"] = 11
+    figures = list(stability.presentation_and_meaning(excess, profile, order=order, replay_max=0.0))
+    points = figures[0][0].axes[-1].collections[-1].get_facecolors()
+    assert not np.allclose(points[0], points[1])  # An incomplete meaning score is drawn open.
+    _check(figures, ["presentation_and_meaning"])
+    assert list(stability.presentation_and_meaning(excess, pd.DataFrame(), order=order)) == []
 
 
 def test_a3_and_synthesis_figures_render(a1_values, properties):
-    from study.notebook_views import geometry, model_map
+    from study.notebook_views import geometry
 
     style.apply()
     a3 = a3_tables()
-    _check([*geometry.geometry_figures(a3["comparisons"], a3["encoder_references"], n_boot=100),
-            *geometry.geometry_by_dataset(a3["comparisons"], a3["encoder_references"])],
-           ["global_and_local_geometry", "geometry_by_dataset"])
+    _check(list(geometry.geometry_by_dataset(a3["comparisons"], a3["encoder_references"])), ["geometry_by_dataset"])
     models, encoders = group_a.geometry_dataset_context(a3["comparisons"], a3["encoder_references"])
     assert not models.duplicated(["dataset", "provider"]).any() and encoders.dataset.is_unique
     excess = group_a.excess_summary(a2_tables()["mode_effects"])
     table = group_a.model_map_table(a1_values, excess, properties)
     assert set(table.provider) == set(properties.provider) and table.classification_auc.notna().all()
-    _check(list(model_map.decision_model_map(table)), ["decision_model_map"])
-    waiting = group_a.model_map_table(a1_values.iloc[:0], excess.iloc[:0], properties)
-    assert list(model_map.decision_model_map(waiting)) == []
 
 
 def test_group_a_notebooks_are_thin_and_state_the_a1_regression_decision():
@@ -248,44 +224,9 @@ def test_group_a_notebooks_are_thin_and_state_the_a1_regression_decision():
 
 
 def test_a0_replay_parity_keeps_undiagnosed_models_missing():
-    from study.notebook_views import replay_parity
-
-    style.apply()
     parity = pd.DataFrame({"provider": ["kev", "glide"], "datasets": [3, 3], "requests": [18, 18], "exact": [18, 6],
                            "largest difference (pp)": [0.0, 1.15]})
     batches = pd.DataFrame({"provider": ["glide"], "max batch gap (pp)": [0.0], "max repeat gap (pp)": [0.0],
                             "exact in archived batch": [18]})
     gaps = group_a.a0_replay_gaps(parity, batches).set_index("provider")
     assert gaps.loc["glide", "batch_gap_pp"] == 0 and np.isnan(gaps.loc["kev", "batch_gap_pp"])
-    _check(list(replay_parity.replay_parity_figure(gaps.reset_index(), 0.1)), ["replay_parity"])
-
-
-def test_a2_replay_adjusted_plot_keeps_negative_changes_and_interval_endpoints():
-    """An intervention can move probabilities less than an unchanged repeat."""
-    from study.notebook_views.stability import excess_change_figure
-
-    summary = pd.DataFrame([
-        {"provider": "kev", "mode": "joint", "factor": "wording", "mean": -.02,
-         "ci_low": -.04, "ci_high": .005, "datasets": 5}
-    ])
-    figure, _, _ = next(excess_change_figure(summary))
-    left, right = figure.axes[0].get_xlim()
-    assert left < -.04 and right > .005
-    plt.close(figure)
-
-
-def test_geometry_plot_weights_datasets_after_averaging_encoders():
-    """A dataset with fewer valid encoders still counts once in the study profile."""
-    from matplotlib.collections import PathCollection
-
-    from study.notebook_views.geometry import geometry_figures
-
-    rows = [
-        {"dataset": dataset, "field": "f", "encoder": encoder, "provider": "kev", "spearman": rho,
-         "null_mean": 0., "neighbour_overlap": .2, "chance_overlap": .1, "status": "measured"}
-        for dataset, encoder, rho in (("x", "a", .2), ("x", "b", .4), ("y", "a", .9))
-    ]
-    figure, _, _ = next(geometry_figures(pd.DataFrame(rows), pd.DataFrame(), n_boot=100))
-    marks = [item for item in figure.axes[0].collections if isinstance(item, PathCollection)]
-    assert marks[-1].get_offsets()[0, 0] == pytest.approx((.3 + .9) / 2)
-    plt.close(figure)

@@ -75,8 +75,11 @@ def test_public_space_gets_only_aggregate_data_and_public_links(monkeypatch):
 
     def build(tables, directory, hub):
         assert tables == {"only": "summaries"}
-        assert set(hub) == {"repository", "upstream_datasets"}
+        assert set(hub) == {"repository", "upstream_datasets", "upstream_sources"}
         assert len(hub["upstream_datasets"]) == 18
+        assert set(hub["upstream_sources"]) == set(suite.datasets)
+        assert all(url.startswith("https://huggingface.co/datasets/multabench/") and "/tree/" in url
+                   for _, url in hub["upstream_sources"].values())
         directory.mkdir()
         for name in ("README.md", "index.html"):
             (directory / name).write_bytes(b"summary")

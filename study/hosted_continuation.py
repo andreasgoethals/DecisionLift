@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
@@ -94,19 +95,20 @@ class _Gaps:
         return result
 
 
-def _gaps(path, usage, limits, *, excluded_scores=None):
+def _gaps(path, usage, limits, *, excluded_scores=None, interrupted=False):
     if excluded_scores is not None and not isinstance(excluded_scores, dict):
         raise ValueError("Review invalid scores individually by their stored reply hashes")
     remaining = dict(excluded_scores or {})
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         records = db.execute(
             "SELECT request_key, status, attempts, reserved_usd, spent_usd, error_type, "
-            "raw_response_json IS NULL, policy_sha256, raw_response_json, input_tokens FROM extraction_jobs "
+            "raw_response_json IS NULL, policy_sha256, raw_response_json, input_tokens, owner_session "
+            "FROM extraction_jobs "
             "WHERE reserved_usd != 0 OR status NOT IN ('completed','pending') ORDER BY request_key"
         ).fetchall()
     held, refused, rejected = [], [], []
     bound = limits.max_billed_input_tokens * limits.input_price_per_million / 1e6
-    for key, status, attempts, reserved, spent, error, missing, policy, raw, tokens in records:
+    for key, status, attempts, reserved, spent, error, missing, policy, raw, tokens, owner in records:
         row = (key, status, attempts, reserved, spent, error, missing, policy)
         if status == "invalid_response" and reserved == 0 and not missing:
             reply = json.loads(raw)
@@ -118,6 +120,12 @@ def _gaps(path, usage, limits, *, excluded_scores=None):
                 rejected.append((*row, tokens, sha, remaining.pop(sha)))
             else:
                 raise ValueError("Only metered refusals or explicitly reviewed invalid scores can be isolated")
+        elif (status == "sending" and interrupted and reserved == bound and bound > 0
+              and missing and tokens is None and spent == 0 and error is None and attempts > 0
+              and re.fullmatch("[a-f0-9]{32}", owner or "") and re.fullmatch("[a-f0-9]{64}", policy or "")):
+            # A stopped worker may have died after sending the request. Bind its
+            # session into the review and keep the original reservation untouched.
+            held.append((*row, owner))
         elif (status == "ambiguous" and reserved == bound and missing and error in {
             "HostedAPIError", "URLError", "ReadTimeout", "ReadError", "RemoteProtocolError",
             "ConnectError", "ConnectTimeout", "TimeoutError", "ConnectionResetError", "RemoteDisconnected",
@@ -134,9 +142,11 @@ def _gaps(path, usage, limits, *, excluded_scores=None):
     return _Gaps(tuple(held), tuple(refused), tuple(rejected))
 
 
-def reservation_snapshot(path, usage, limits, *, expected=None, excluded_scores=None):
-    """Bind missing replies. Map each reviewed invalid score's raw SHA-256 to its reported model."""
-    gaps = _gaps(path, usage, limits, excluded_scores=excluded_scores)
+def reservation_snapshot(path, usage, limits, *, expected=None, excluded_scores=None, writers_stopped=False):
+    """Bind missing replies. Sealing an interrupted dispatch requires a stopped writer and exact keys."""
+    if writers_stopped is not False and (writers_stopped is not True or not expected):
+        raise ValueError("Confirm stopped writers and list the exact reserved requests")
+    gaps = _gaps(path, usage, limits, excluded_scores=excluded_scores, interrupted=writers_stopped)
     if expected is not None and {row[0] for row in gaps.held} != expected:
         raise ValueError("Unresolved keys differ from the deferred requests")
     return gaps.snapshot(usage)
@@ -159,7 +169,8 @@ def check_reservations(campaign, report, selected, review, *, resume=False):
             scores = allowed[name].get("excluded_scores", {})
             if not isinstance(scores, dict) or any(m != _reported_model(campaign.model) for m in scores.values()):
                 raise ValueError("Reviewed score identity differs from the campaign")
-            gaps = _gaps(campaign.store(item), usage, campaign.limits, excluded_scores=scores)
+            # Only a matching, previously sealed snapshot may skip an interrupted dispatch.
+            gaps = _gaps(campaign.store(item), usage, campaign.limits, excluded_scores=scores, interrupted=True)
             actual[name] = gaps.snapshot(usage)
             if name == selected:
                 skipped = gaps
@@ -303,7 +314,7 @@ class UnavailableHolds:
             scores = dict(self._prior.get(dataset, {}).get("excluded_scores", {}))
             pending = {key: sha for key, (kind, sha) in self._pending.items() if kind == "score"}
             scores.update(dict.fromkeys(pending.values(), self._model))
-            gaps = _gaps(path, usage, limits, excluded_scores=scores)
+            gaps = _gaps(path, usage, limits, excluded_scores=scores, interrupted=True)
             new = set(gaps.rejected) - set(previous.rejected)
             if not set(previous.rejected) <= set(gaps.rejected) or {r[0]: r[-2] for r in new} != pending:
                 raise ValueError("An excluded score or its request changed during extraction")

@@ -45,7 +45,7 @@ function fieldPanel(card,short=false){
   if(!tasks.length)return;
   const summary=tasks.map(id=>({id,...leadingFields(fieldEffects.filter(r=>r.dataset===id),preds)}));
   const n=summary.filter(r=>r.consistent).length;
-  const header=heading(card,"B6   /   Value of individual text fields","Does the same text field matter to every predictor?");
+  const header=heading(card,"Value of individual text fields","Does the same text field matter to every predictor?");
   const example=summary.find(r=>!r.consistent&&!r.indices.includes(null));
   const d=loadLabel("fieldset",tasks,example?.id||tasks[0]);
   const rows=fieldEffects.filter(r=>r.dataset===d);

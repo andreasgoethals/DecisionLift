@@ -36,7 +36,7 @@ Google [excludes HTTP errors from billing](https://aistudio.google.com/docs/bill
 | [Google](https://aistudio.google.com/docs/models/gemini-decision-2) | `gemini_decision_2` | `gemini-decision-2` | `GEMINI_API_KEY` |
 | [OpenRouter, Google AI Studio](https://openrouter.ai/google/gemini-decision-1) | `gemini_decision_1_openrouter` | `google/gemini-decision-1` | `OPENROUTER_API_KEY` |
 | [OpenRouter, Google AI Studio](https://openrouter.ai/google/gemini-decision-2) | `gemini_decision_2_openrouter` | `google/gemini-decision-2` | `OPENROUTER_API_KEY` |
-| [Inception](https://docs.inceptionlabs.ai/api-reference/decisions/create-a-decision) | `mercury_decide` | `mercury-decide` | `INCEPTION_API_KEY` |
+| [Inception, retired](https://docs.inceptionlabs.ai/support/wind-down) | `mercury_decide` | `mercury-decide` | `INCEPTION_API_KEY` |
 | [Celeris](https://docs.celeris.ai/decisions) | `celeris_11` | `celeris-1.1-decision` | `CELERIS_API_KEY` |
 | [SubQ](https://docs.subq.ai/endpoints/decisions-api) | `subq_snap` | `subq-snap-1.3` | `SUBQ_API_KEY` |
 | [Sqwish](https://docs.sqwish.ai/quickstart) | `kettei_fat` | `kettei-fat` | `SQWISH_API_KEY` |
@@ -58,6 +58,8 @@ Google [excludes HTTP errors from billing](https://aistudio.google.com/docs/bill
 
 Liquid's two d1.3 routes share a workspace balance. Reserve a separate cap for each and verify their names and release dates against `GET /decisions/v1/models`. Keep their stores distinct from the earlier [d1.2-ultra adapter](../../decisionlift/models/decision/liquid_ultra.py). Check [the service terms](https://www.liquid.ai/terms-conditions) §§7 and 9 before using replies to train another predictor or publishing named results. Limit use to internal behaviour checks until permission covers those steps.
 
+Inception [retired the Mercury API](https://docs.inceptionlabs.ai/support/wind-down) after 28 December 2026. Keep the direct adapter for offline inspection of the original request format. Do not send it a key. Another provider would need its own route and fresh release evidence.
+
 Jev 1.16 stays separate from the benchmark's Jev 1.14 route.
 
 Jev 1.16 returned two-decimal probabilities and a score of 5.53 for a distribution whose displayed mean was 5.54. The adapter records this observation. It uses the shared rounding check only when the values lie on that decimal grid and could come from a single underlying distribution. The original reply is retained. The downstream direction always comes from the probability vector.
@@ -77,4 +79,4 @@ Jev 1.16 returned two-decimal probabilities and a score of 5.53 for a distributi
 
 ## Before admitting a release
 
-The fixtures test JSON translation, version checks, cache identity, credentials and malformed responses. They cannot establish production availability, token limits, billing, numerical agreement or benchmark results. Confirm evaluation rights, version evidence, context and pricing, enforce spending and rate limits, and check a separately authorised pilot against the provider reference. Run the normal qualification and [submission](../../CONTRIBUTING.md) checks before adding a participant. The [local campaign runner](../../study/README.md#hosted-runs) binds the reviewed plan to one release and provides the only study dispatch path for these adapters. Store credentials outside the checkout in `~/.config/decisionlift/credentials.json` or the documented environment variable. SubQ Snap uses `store: false`. Its versioned request mapping keeps earlier responses distinct.
+The fixtures test JSON translation, version checks, cache identity, credentials and malformed responses. They cannot establish production availability, token limits, billing, numerical agreement or benchmark results. Confirm evaluation rights, version evidence, context and pricing, enforce spending and rate limits, and check a separately authorised pilot against the provider reference. Run the normal qualification and [submission](../../CONTRIBUTING.md) checks before adding a participant. The [local campaign runner](../../documentation/HOSTED_RUNS.md) binds the reviewed plan to one release and provides the only study dispatch path for these adapters. Store credentials outside the checkout in `~/.config/decisionlift/credentials.json` or the documented environment variable. SubQ Snap uses `store: false`. Its versioned request mapping keeps earlier responses distinct.

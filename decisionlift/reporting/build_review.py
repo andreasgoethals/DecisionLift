@@ -26,7 +26,7 @@ def extraction_figure(workload, rates, *, charges_usd=None, labels=None, store=N
     data["_group"] = data.kind.map({"decision": 0, "hosted": 1, "encoder": 2}).fillna(1)
     data = data.sort_values(["_group", "inference_gpu_hours_per_1000"], kind="stable",
                             na_position="last").reset_index(drop=True)
-    colors = [style.MEDIAN_COLOR if kind == "encoder" else style.MODE_COLORS["per_column"] for kind in data.kind]
+    colors = [style.FROZEN_COLOR if kind == "encoder" else style.ANSWER_COLOR for kind in data.kind]
     y = np.arange(len(data))
     panels = 3 if store is not None else 2
     fig, axes = plt.subplots(1, panels, figsize=(style.WIDTH_FULL, 4.4), sharey=True,
@@ -47,13 +47,14 @@ def extraction_figure(workload, rates, *, charges_usd=None, labels=None, store=N
         ax.scatter(data.ledger_gpu_hours_per_1000[ledger], y[ledger], s=26, facecolors="none",
                    edgecolors=style.MEDIAN_COLOR, linewidths=0.8, zorder=3)
     ax.set_xscale("log")
+    ax.xaxis.set_major_formatter(lambda x, _: f"{x:g}")
     ax.set_xlabel("GPU-hours per 1,000 inputs (log)")
     ax.set_title("a  Cost per input", fontsize=8)
     has_hours = data.inference_gpu_hours.notna()
     axes[1].barh(y[has_hours], data.inference_gpu_hours[has_hours], height=0.62,
                  color=np.array(colors, dtype=object)[has_hours], linewidth=0)
     top = float(data.inference_gpu_hours[has_hours].max()) if has_hours.any() else 1.0
-    axes[1].set_xlim(0, max(top * 1.35, 1e-9))
+    axes[1].set_xlim(0, max(top * 1.5, 1e-9))
     axes[1].set_xlabel("Recorded inference GPU-hours")
     axes[1].set_title("b  Total inference", fontsize=8)
     for i, row in data.iterrows():
@@ -69,10 +70,10 @@ def extraction_figure(workload, rates, *, charges_usd=None, labels=None, store=N
                 if label == "100%" and row.timed_requests != row.distinct_requests:
                     label = "<100%" if row.timed_requests < row.distinct_requests else ">100%"
                 axes[1].text(row.inference_gpu_hours + top * 0.02, i,
-                             f"{row.inference_gpu_hours:.1f} h · {label}", va="center", fontsize=6.5,
+                             f"{row.inference_gpu_hours:.1f} h · {label}", va="center", fontsize=7,
                              color=style.MEDIAN_COLOR)
             continue
-        axes[1].text(0.02, i, note, va="center", fontsize=6.5, color=style.REMOVED_COLOR,
+        axes[1].text(0.02, i, note, va="center", fontsize=7, color=style.REMOVED_COLOR,
                      transform=axes[1].get_yaxis_transform())
     if store is not None:
         ax = axes[2]
@@ -89,10 +90,10 @@ def extraction_figure(workload, rates, *, charges_usd=None, labels=None, store=N
         for i, model in enumerate(data.model_id):
             if model in total:
                 done = int(counts["observed"].get(model, 0)) if "observed" in counts else 0
-                ax.text(total[model] * 1.03, i, f"{done}/{int(total[model])}", va="center", fontsize=6.5,
+                ax.text(total[model] * 1.03, i, f"{done}/{int(total[model])}", va="center", fontsize=7,
                         color=style.MEDIAN_COLOR)
             else:
-                ax.text(0.02, i, "own store", va="center", fontsize=6.5, color=style.REMOVED_COLOR,
+                ax.text(0.02, i, "own store", va="center", fontsize=7, color=style.REMOVED_COLOR,
                         transform=ax.get_yaxis_transform())
         ax.set_xlim(0, float(total.max()) * 1.45 if len(total) else 1)
         ax.set_xlabel("Views by status")
@@ -120,8 +121,8 @@ def extraction_figure(workload, rates, *, charges_usd=None, labels=None, store=N
     requests = data.loc[data.kind.eq("decision"), "distinct_requests"].dropna().unique()
     texts = data.loc[data.kind.eq("encoder"), "distinct_requests"].dropna().unique()
     caption = [
-        "Recorded extraction cost for the decision models (blue, ordered by pooled cost) "
-        "and frozen encoders (grey). "
+        "Recorded extraction cost for the decision models (green, ordered by pooled cost) "
+        "and frozen encoders (blue). "
         "(a) Inference GPU-hours per 1,000 timed inputs: light dots are datasets; the diamond divides "
         "total recorded inference time by the pooled input count.",
     ]

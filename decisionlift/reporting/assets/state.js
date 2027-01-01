@@ -147,7 +147,7 @@ function renderProfile(){
   const id=byId("profile-model").value,alignment=val(id,"a3_similarity");
   if(finite(alignment)){
     const row=node(byId("profile-body"),"profile-axis");
-    html("b","Text–answer alignment · A3",row);
+    html("b","Text–answer alignment",row);
     html("p","Spearman ρ = "+fmt(alignment)+". Similarity to the reference encoders has no preferred direction.",row);
   }
 }

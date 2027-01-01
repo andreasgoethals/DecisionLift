@@ -82,7 +82,7 @@ function drawProfile() {
   const unranked = utilityStatus(D.leaderboard?.find(r => r.component === model));
   if (unranked) {
     const section = html("div", undefined, body, "profile-axis");
-    html("b", "B1 · Share of remaining gap closed", section);
+    html("b", "Share of remaining gap closed", section);
     html("p", unranked + " · unranked", section);
   }
   const measures = Object.values(MEASURES).filter(m => m.has && !(unranked && m.key === "utility"));

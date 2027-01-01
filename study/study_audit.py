@@ -739,17 +739,29 @@ def study_status(exports=None):
             text += f"; Jev {int(jev.status.eq('observed').sum())}/{len(jev)} views"
         return ("verified" if not complete.empty and complete.all() else "partial"), text
 
-    def b0():
+    def frozen_b0():
         from decisionlift.evaluations.common.cohorts import cohort_name
         from decisionlift.evaluations.common.qualification import profile_plan
-        from study.notebook_study import predictor_evidence, profile_evidence, recorded_campaign
+        from study.notebook_study import recorded_campaign
+
+        cohort = cohort_name()
+        campaign = recorded_campaign(cohort=cohort, plan=profile_plan(cohort=cohort))
+        if not campaign:
+            return "waiting", "No archived B0 review in this checkout"
+        evidence = (f"Frozen {campaign['revision']} · {campaign['contracts']} contracts, "
+                    f"{campaign['profiles']} profiles")
+        if campaign["b5_reviews"]:
+            evidence += ". Separate B5 reviews (overlapping profiles) · " + ", ".join(
+                f"{r['profiles']} at {r['revision']}" for r in campaign["b5_reviews"])
+        return ("partial" if campaign["pending"] else "verified"), evidence
+
+    def next_run():
+        from decisionlift.evaluations.common.cohorts import cohort_name
+        from decisionlift.evaluations.common.qualification import profile_plan
+        from study.notebook_study import predictor_evidence, profile_evidence
 
         cohort = cohort_name()
         plan = profile_plan(cohort=cohort)
-        campaign = recorded_campaign(cohort=cohort, plan=plan)
-        if campaign and campaign["matches_plan"]:
-            return ("verified", f"Frozen {campaign['revision']} · {campaign['contracts']} contracts, "
-                    f"{campaign['profiles']} profiles")
         predictors = predictor_evidence(cohort=cohort, plan=plan)
         profiles = profile_evidence(predictors, cohort=cohort, plan=plan)
         return _b0_status(predictors, profiles)
@@ -759,7 +771,8 @@ def study_status(exports=None):
 
         return _confirmatory_status(learner_scores.run_confirmatory_family())
 
-    readers = {"0": runtime, "FC": features, "A0": lambda: _a0_status(exports), "B0": b0, "12": confirmatory}
+    readers = {"0": runtime, "FC": features, "A0": lambda: _a0_status(exports), "B0": frozen_b0,
+               "B0 · next run": next_run, "12": confirmatory}
     rows = []
     for group, stage, role, notebook in STAGES:
         status, evidence = _read(readers[stage]) if stage in readers else _export(exports, stage)

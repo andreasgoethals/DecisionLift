@@ -247,7 +247,8 @@ def evaluate_cv(
             # Assign every column before any fit; unknown columns fail loudly here.
             attribution_groups = attribution.feature_groups(features, dataset.metadata)
 
-    def partition_inputs(train, test, seed):
+    def partition_inputs(train, test):
+        # Fold generation owns randomisation. Slicing must preserve the supplied row order.
         return features.iloc[train].copy(), features.iloc[test].copy()
 
     # Fail before any fit if configuration metadata cannot be serialized reproducibly.
@@ -361,9 +362,7 @@ def evaluate_cv(
                     )
                     oof = np.full((len(train), 2), np.nan)
                     for inner_number, (a, b) in enumerate(partitions):
-                        inner_train, inner_test = partition_inputs(
-                            train[a], train[b], specification["seed"] + 1000 * number + inner_number
-                        )
+                        inner_train, inner_test = partition_inputs(train[a], train[b])
                         with timer.measure("inner_model_loading"):
                             model = estimator_factory()
                         try:
@@ -387,9 +386,7 @@ def evaluate_cv(
                         threshold = select_f1_threshold(
                             (encoded == canonical_json(positive)).astype(int), oof[:, -1]
                         )
-                outer_train, outer_test = partition_inputs(
-                    train, test, specification["seed"] + 1000 * number + 999
-                )
+                outer_train, outer_test = partition_inputs(train, test)
                 with timer.measure("model_loading"):
                     model = estimator_factory()
                 try:

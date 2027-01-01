@@ -727,7 +727,7 @@ def _stage_hub(args) -> int:
         space = hub.get("space")
         link = ""
         if (space and not args.dataset_id and re.fullmatch(r"[a-zA-Z0-9][\w.-]*/[a-zA-Z0-9][\w.-]*", space)):
-            link = f"[Explore the results](https://huggingface.co/spaces/{space}) · "
+            link = f"[Explore the results](https://huggingface.co/spaces/{space})"
         from decisionlift.results import hub_card
 
         if args.compact:
@@ -738,7 +738,7 @@ def _stage_hub(args) -> int:
             hub_catalogue.write(suite, release / "dataset", private_assets=args.private_assets, selection=selection)
             hub_layout.arrange(release / "dataset")
         else:
-            links = " · ".join(filter(None, [link.removesuffix(" · "), hub_card.protocol_link(suite)]))
+            links = " · ".join(filter(None, [link, hub_card.protocol_link(suite)]))
             card_text = (
                 f"# DecisionLift · {suite.name}\n\nProtocol {suite.version} · {snapshot['records']} records · "
                 f"snapshot `{snapshot['snapshot_sha256']}`\n\n{links}\n\n"
@@ -847,7 +847,8 @@ def reexecution_plan(root: Path, suite_name: str, component: str | None, artifac
     try:
         actual = artifacts.prediction_checksum(path)
     except FileNotFoundError:
-        row_ids = []
+        return {"seed": seed, "status": "missing_prediction_artifact", "evaluation": evaluation,
+                "artifact": str(path), "request_ids": []}
     else:
         if not checksum or actual != checksum:
             raise ValueError("The sampled prediction artifact differs from its score record")
@@ -877,12 +878,15 @@ def _verify(args) -> int:
             raise SystemExit("Spot re-execution requires --suite")
         plan = reexecution_plan(root, args.suite, args.component,
                                 Path(args.artifacts) if args.artifacts else None, seed=args.seed)
+        if plan.get("evaluation") is None or not plan.get("request_ids"):
+            reason = {"missing_prediction_artifact": "The sampled prediction file is missing",
+                      "no_prediction_artifacts": "No score record references a prediction file"}.get(
+                          plan.get("status"), "No held-out rows in the sampled prediction file")
+            print(json.dumps({"status": "unavailable", "reason": reason, "plan": plan}))
+            return 2
         if args.plan_reexecution:
             print(json.dumps(plan, indent=1))
             return 0
-        if plan.get("evaluation") is None or not plan.get("request_ids"):
-            print(json.dumps({"status": "unavailable", "reason": "No held-out prediction sample", "plan": plan}))
-            return 2
         hook = getattr(registry.evaluation(plan["evaluation"]), "reexecute", None)
         if not callable(hook):
             print(json.dumps({"status": "unavailable", "reason": "This evaluation has no model re-execution hook", "plan": plan}))

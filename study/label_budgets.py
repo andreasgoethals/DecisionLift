@@ -5,11 +5,12 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from decisionlift.evaluations.common.data_efficiency import over_draws
+from decisionlift.evaluations.common.data_efficiency import over_draws, planned_sizes
 from decisionlift.evaluations.common.gains import TIE_TOLERANCE
 from study.group_b_views import size_draw_gains
 
 ANSWERS = "decision/both/median"
+REFERENCE = "frozen/e5_small_v2/per_column32"  # The default control in every figure.
 CONTROLS = {
     "frozen/e5_small_v2/per_column32": "Frozen E5-small",
     "probe/e5_small_v2/per_column": "Probe on E5-small",
@@ -141,8 +142,8 @@ def matched_advantage(per, *, predictors, cfg):
                                     var_name="control", value_name="advantage"))
 
 
-def classification_sensitivity(per, full, *, predictors, cfg):
-    """Repeat the same complete, paired AUC comparison without logistic regression."""
+def predictor_sensitivity(per, full, *, predictors, cfg):
+    """Repeat each complete comparison without the linear arm, keeping task families separate."""
     others = tuple(model for model in predictors if model != "linear")
     if len(others) == len(predictors) or not others or full.empty:
         return pd.DataFrame()
@@ -153,10 +154,10 @@ def classification_sensitivity(per, full, *, predictors, cfg):
     paired = full.merge(reduced, on=keys, suffixes=("", "_without_linear"), validate="1:1", how="outer")
     if paired[["advantage", "advantage_without_linear"]].isna().any(axis=None):
         raise ValueError("Both comparisons must cover the same cells")
-    return paired[paired.task_family.eq("classification")].groupby(
-        ["control", "training_size"], observed=True, as_index=False
+    return paired.groupby(
+        ["task_family", "control", "training_size"], observed=True, as_index=False
     ).agg(datasets=("dataset_id", "nunique"), all_predictors=("advantage", "mean"),
-          without_logistic=("advantage_without_linear", "mean"))
+          without_linear=("advantage_without_linear", "mean"))
 
 
 def budget_summary(data):
@@ -177,3 +178,57 @@ def budget_summary(data):
                        answers_ahead_at_last=int(ok.crossover_status.eq("Answers ahead at last budget").sum()))
         out.append(row)
     return pd.DataFrame(out)
+
+
+def score_table(per, *, predictors, cfg):
+    """Absolute score per dataset, input and budget, averaged over the complete predictor panel.
+
+    Every dataset contributes its budgets up to 2,048 rows. The seven larger tables also
+    contribute the budgets of the extended curve. ``input`` is one of the text inputs or
+    ``structured`` for the matching baseline on the same draws.
+    """
+    from study.group_b_views import dataset_rows, with_family
+
+    if per.empty:
+        return pd.DataFrame()
+    selected = cfg["curves"]["main"]["datasets"]
+    datasets = list(dataset_rows()) if selected == "all_selected" else list(selected)
+    if not predictors or len(set(predictors)) != len(predictors):
+        raise ValueError("B5 requires distinct predictors")
+    # Define the grid from the study plan. Inferring it from observed means hides
+    # a missing size when the last draw is absent for every input at that size.
+    plan = pd.DataFrame([(d, n) for d in datasets for n in planned_sizes(d, cfg=cfg)],
+                        columns=["dataset_id", "training_size"])
+    arms = [ANSWERS, *CONTROLS]
+    keep = per[per.representation.isin(arms) & per.model_id.isin(predictors)].merge(
+        plan, on=["dataset_id", "training_size"], validate="many_to_one")
+    tasks = keep[["dataset_id", "task_type"]].drop_duplicates()
+    if (tasks.dataset_id.duplicated().any() or tasks.task_type.isna().any()
+            or set(tasks.dataset_id) != set(datasets)):
+        raise ValueError("B5 requires one task type for every planned dataset")
+    keys = ["dataset_id", "task_type", "model_id", "training_size"]
+    if not np.isfinite(keep[["baseline", "raw_gain"]].to_numpy(float)).all():
+        raise ValueError("Non-finite score in the label-budget grid")
+    means = over_draws(keep, cfg)
+    # Opposing baseline errors can cancel when averaged over draws.
+    base = keep.pivot(index=[*keys, "draw"], columns="representation", values="baseline").reindex(columns=arms)
+    if not np.allclose(base.to_numpy(float), base.to_numpy(float)[:, :1], rtol=0, atol=1e-12):
+        raise ValueError("Every input needs the same structured baseline on each draw")
+    means["score"] = means.baseline + means.raw_gain
+    want = plan.merge(tasks, on="dataset_id").merge(pd.DataFrame({"model_id": list(predictors)}), how="cross")
+    index = pd.MultiIndex.from_frame(want[keys])
+    wide = means.pivot(index=keys, columns="representation", values="score").reindex(index=index, columns=arms)
+    if not np.isfinite(wide.to_numpy(float)).all():
+        raise ValueError("The label-budget grid needs every input and predictor at each planned budget")
+    wide["structured"] = means[means.representation.eq(ANSWERS)].set_index(keys).baseline
+    groups = wide.groupby(level=["dataset_id", "task_type", "training_size"])
+    table = groups.mean().reset_index().melt(id_vars=["dataset_id", "task_type", "training_size"],
+                                             var_name="input", value_name="score")
+    return with_family(table)
+
+
+def advantage_table(scores, control=REFERENCE):
+    """Answers minus one control per dataset and budget, from `score_table`."""
+    wide = scores.pivot(index=["dataset_id", "task_type", "task_family", "training_size"],
+                        columns="input", values="score")
+    return (wide[ANSWERS] - wide[control]).rename("advantage").reset_index()
